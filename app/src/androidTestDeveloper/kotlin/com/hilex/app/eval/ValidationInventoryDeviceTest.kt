@@ -3,6 +3,7 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -33,14 +34,7 @@ class ValidationInventoryDeviceTest {
         storage.modelCalls.listByTurn(turn.id).forEach { report("LIVE_MODEL state=${it.state} usage=${it.usage}") }
         storage.toolCalls.listByTurn(turn.id).forEach { call ->
             val codes =
-                storage.auditEvents
-                    .listByCorrelation(call.callId)
-                    .filter { it.type == "tool_dispatch" }
-                    .map {
-                        kotlinx.serialization.json.Json
-                            .parseToJsonElement(it.redactedPayload)
-                            as kotlinx.serialization.json.JsonObject
-                    }.map { it["code"]?.toString() }
+                dispatchLog(call.id, turn.id).filter { it.terminal }.map { it.code }
             report("LIVE_TOOL name=${call.name} state=${call.state} codes=$codes")
             if (call.name == "tools_search") {
                 val search =
@@ -93,14 +87,7 @@ class ValidationInventoryDeviceTest {
                 ).forEach { report("COMPARISON_USAGE index=${index + 1} usage=${it.usage}") }
             storage.toolCalls.listByTurn(turn.id).forEach { call ->
                 val codes =
-                    storage.auditEvents
-                        .listByCorrelation(call.callId)
-                        .filter { it.type == "tool_dispatch" }
-                        .map {
-                            kotlinx.serialization.json.Json
-                                .parseToJsonElement(it.redactedPayload)
-                                as kotlinx.serialization.json.JsonObject
-                        }.map { it["code"]?.toString() }
+                    dispatchLog(call.id, turn.id).filter { it.terminal }.map { it.code }
                 report("COMPARISON_TOOL index=${index + 1} name=${call.name} state=${call.state} codes=$codes")
             }
         }

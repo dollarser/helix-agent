@@ -10,7 +10,6 @@ import com.hilex.core.model.input.SessionInputSpec
 import com.hilex.core.storage.content.ContentRef
 import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.storage.entity.ApprovalEntity
-import com.hilex.core.storage.entity.AuditEventEntity
 import com.hilex.core.storage.entity.MessageEntity
 import com.hilex.core.storage.entity.MessageReferenceSnapshotEntity
 import com.hilex.core.storage.entity.ModelCallEntity
@@ -369,9 +368,17 @@ class SessionExportSnapshotDeviceTest {
                 assertEquals("200000", call.getValue("omittedFields").jsonObject["argsJson"].toString())
                 val model = rows.single { it["recordId"].toString() == "\"model_call:model\"" }
                 assertEquals(JsonNull, model.getValue("data").jsonObject["usage"])
+                assertEquals(
+                    "{}",
+                    model
+                        .getValue("data")
+                        .jsonObject
+                        .getValue("budgetRequest")
+                        .jsonPrimitive.content,
+                )
                 assertTrue(rows.any { it["recordId"].toString() == "\"approval:approval\"" })
                 assertTrue(rows.any { it["recordId"].toString() == "\"tool_result:result\"" })
-                assertTrue(rows.any { it["recordId"].toString() == "\"usage:audit:budget\"" })
+                assertTrue(rows.none { it["recordId"].toString().contains("usage:audit:") })
             }
             assertTrue(directory.listFiles().orEmpty().isEmpty())
         }
@@ -436,12 +443,13 @@ class SessionExportSnapshotDeviceTest {
         }
 
     private fun seed(database: HelixDatabase) {
-        database.auditEventDao().append(AuditEventEntity("budget", "model", "budget.request", "agent", "{}", 1))
         database.sessionDao().insert(SessionEntity("selected", "title", null, null, 1, null))
         database.sessionDao().insert(SessionEntity("other", "other-session-body", null, null, 1, null))
         database.turnDao().insert(TurnEntity("turn", "selected", "RUNNING_TOOL", 1, 1, null, null))
         database.messageDao().insert(MessageEntity("message", "selected", "turn", "USER", "TEXT", null, 0))
-        database.modelCallDao().insert(ModelCallEntity("model", "turn", "{}", "COMPLETED", null, null))
+        database.modelCallDao().insert(
+            ModelCallEntity("model", "turn", "{}", "COMPLETED", null, null, budgetRequest = "{}"),
+        )
         database.toolCallDao().insert(
             ToolCallEntity(
                 "tool",

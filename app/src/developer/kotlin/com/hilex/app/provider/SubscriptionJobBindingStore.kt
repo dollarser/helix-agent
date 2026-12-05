@@ -3,6 +3,7 @@ package com.hilex.app.provider
 import com.hilex.core.agent.LocalModelCallContext
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SubscriptionJobEntity
 import com.hilex.runtime.cli.client.CliModelProvider
 import com.hilex.runtime.cli.client.CliModelRequestCodec
 import kotlinx.serialization.json.Json
@@ -28,32 +29,24 @@ internal class SubscriptionJobBindingStore(
         val turn = storage.turns.resolve(ownership.turnId)
         val payload = CliModelRequestCodec.encode(request, platform, images, replayOwner, accountRevision)
         val hash = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
-        storage.auditEvents.append(
-            id = eventId(ownership.modelCallId),
-            correlationId = turn.sessionId,
-            type = "cli.job_prepared",
-            actor = "platform",
-            redactedPayload =
-                buildJsonObject {
-                    put("version", 1)
-                    put("turnId", turn.id)
-                    put("modelCallId", ownership.modelCallId)
-                    put("jobId", jobId)
-                    put("platform", platform.name)
-                    put("requestSha256", hash)
-                }.toString(),
-            timestamp = System.currentTimeMillis(),
-        )
+        check(storage.modelCalls.resolve(ownership.modelCallId).turnId == turn.id)
+        val binding =
+            buildJsonObject {
+                put("version", 1)
+                put("turnId", turn.id)
+                put("modelCallId", ownership.modelCallId)
+                put("jobId", jobId)
+                put("platform", platform.name)
+                put("requestSha256", hash)
+            }.toString()
+        storage.runtimeJobs.prepare(SubscriptionJobEntity(ownership.modelCallId, binding))
     }
 
     fun resolve(modelCallId: String): JsonObject {
-        val event = storage.auditEvents.resolve(eventId(modelCallId))
-        check(event.type == "cli.job_prepared")
-        val payload = Json.parseToJsonElement(event.redactedPayload) as JsonObject
+        val row = requireNotNull(storage.runtimeJobs.subscription(modelCallId))
+        val payload = Json.parseToJsonElement(row.binding) as JsonObject
         check(payload.getValue("version").jsonPrimitive.content == "1")
         check(payload.getValue("modelCallId").jsonPrimitive.content == modelCallId)
         return payload
     }
-
-    private fun eventId(modelCallId: String): String = "cli-job-$modelCallId"
 }

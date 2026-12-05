@@ -1,6 +1,7 @@
 package com.hilex.app.infrastructure.agent
 
 import com.hilex.app.agent.AutomaticGoalContinuation
+import com.hilex.app.diagnostics.runObservationSink
 import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.TerminalCommitCommand
 import com.hilex.core.agent.TurnReviewCheckpoint
@@ -13,8 +14,12 @@ import com.hilex.core.agent.turn.TurnLifecycleStore
 import com.hilex.core.agent.turn.TurnTerminalReleaseReceipt
 import com.hilex.core.model.Clock
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.RunLogScope
 import com.hilex.core.model.TurnState
+import com.hilex.core.model.observe
 import com.hilex.core.storage.HelixStorage
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** The single Room lifecycle adapter. Durable facts commit before Core signals or releases owners. */
 @Suppress("TooManyFunctions") // Implements one closed durable lifecycle port.
@@ -26,8 +31,8 @@ internal class RoomTurnLifecycleStore(
 ) : TurnLifecycleStore {
     private val admission = TurnAdmission(storage, clock, idGenerator)
     private val settlement = TurnSettlement(storage, clock, idGenerator)
-    private val reviewParking = TurnReviewParking(storage, clock, idGenerator)
-    private val reviewResolution = TurnReviewResolution(storage, clock, idGenerator)
+    private val reviewParking = TurnReviewParking(storage)
+    private val reviewResolution = TurnReviewResolution(storage, clock)
 
     override fun admit(command: TurnAdmissionCommand) =
         synchronized(com.hilex.app.backup.ProfileReplacement.lock) {
@@ -89,6 +94,11 @@ internal class RoomTurnLifecycleStore(
                 clock.now().toEpochMilli(),
             )
         }
+        runObservationSink.observe(
+            RunLogScope(checkpoint.sessionId, checkpoint.turnId),
+            "turn.needs_review",
+            buildJsonObject { put("count", checkpoint.reviewCallIds.size) },
+        )
     }
 
     override fun prepareTerminalRelease(
@@ -111,7 +121,7 @@ internal class RoomTurnLifecycleStore(
                     storage.goalTurnBindings.byTurn(turnId)?.let { add(storage.goalRuns.resolve(it.runId).goalId) }
                     storage.goalControls.pendingForTurn(turnId).forEach { add(it.goalId) }
                 }
-            val discarded = RoomGoalEditSettlement(storage, clock, idGenerator).settle(turnId)
+            val discarded = RoomGoalEditSettlement(storage).settle(turnId)
             goalsToReconcile.forEach {
                 com.hilex.app.infrastructure.agent
                     .RoomGoalRoundAllowance(
@@ -169,19 +179,13 @@ internal class RoomTurnLifecycleStore(
     }
 
     override fun cancel(command: CancelTurnCommand): TurnCancellationReceipt {
+        var stoppedFrom: TurnState? = null
         var decision: TurnCancellationReceipt = TurnCancellationReceipt.NotFound
         storage.withTransaction {
             val turn = storage.turns.find(command.turnId) ?: return@withTransaction
             require(turn.sessionId == command.sessionId) { "turn/session mismatch" }
             val phase = TurnState.valueOf(turn.state)
-            storage.auditEvents.append(
-                idGenerator(),
-                turn.id,
-                "turn.stop_requested",
-                "runtime",
-                """{"source":"${command.source.name}","phase":"${phase.name}"}""",
-                clock.now().toEpochMilli(),
-            )
+            stoppedFrom = phase
             recordUserStop(turn, phase, command.reason, command.parkTerminalDelivery)
             decision =
                 when {
@@ -218,6 +222,16 @@ internal class RoomTurnLifecycleStore(
                         error("non-terminal Turn has no live driver and is not parked: $phase")
                     }
                 }
+        }
+        stoppedFrom?.let { phase ->
+            runObservationSink.observe(
+                RunLogScope(command.sessionId, command.turnId),
+                "turn.stop_requested",
+                buildJsonObject {
+                    put("source", command.source.name)
+                    put("phase", phase.name)
+                },
+            )
         }
         return decision
     }

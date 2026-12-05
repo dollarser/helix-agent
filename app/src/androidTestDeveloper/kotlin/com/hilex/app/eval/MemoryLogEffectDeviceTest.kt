@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.tools.ToolFailureContent
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
 import com.hilex.app.proot.InPlaceLogCloseoutDeviceTest
@@ -40,7 +41,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -487,10 +487,7 @@ class MemoryLogEffectDeviceTest {
         }
         val audits =
             calls.associate { call ->
-                call.id to
-                    c.storage.auditEvents
-                        .listByCorrelation(call.id)
-                        .filter { it.type == "tool_dispatch" }
+                call.id to dispatchLog(call.id, call.turnId)
             }
         val executionRecords =
             calls.associate { call ->
@@ -500,9 +497,8 @@ class MemoryLogEffectDeviceTest {
             calls.filter { call ->
                 executionRecords.getValue(call.id) ||
                     audits.getValue(call.id).any { event ->
-                        val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-                        payload["operationClass"]?.jsonPrimitive?.content == "CODE_EXECUTION" &&
-                            payload["executionStartedAt"]?.let { it != JsonNull } == true
+                        event.event == "tool.execution_started" &&
+                            event.record["operationClass"]?.jsonPrimitive?.content == "CODE_EXECUTION"
                     }
             }
         val settled = turn?.let { c.storage.turns.resolve(it) }
@@ -553,15 +549,7 @@ class MemoryLogEffectDeviceTest {
                                 put(
                                     "dispatchAudit",
                                     JsonArray(
-                                        audits.getValue(call.id).map { event ->
-                                            buildJsonObject {
-                                                put("id", event.id)
-                                                put("correlationId", event.correlationId)
-                                                put("timestamp", event.timestamp)
-                                                put("type", event.type)
-                                                put("payload", Json.parseToJsonElement(event.redactedPayload))
-                                            }
-                                        },
+                                        audits.getValue(call.id).map { it.record },
                                     ),
                                 )
                                 put(

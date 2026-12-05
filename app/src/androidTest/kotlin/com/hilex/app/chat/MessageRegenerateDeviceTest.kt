@@ -3,6 +3,8 @@ package com.hilex.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.diagnosticLines
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.hilex.app.infrastructure.agent.TurnAdmission
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
@@ -224,13 +226,14 @@ class MessageRegenerateDeviceTest {
             val goal = regenerationGoal(storage, "READY")
             val before = storage.goals.resolve(goal)
             val history = storage.messages.allRevisions("s")
-            val audit = storage.auditEvents.listByCorrelation(before.correlationId)
+            val goalLog = DiagnosticFilter(owner = goal)
+            val beforeLog = diagnosticLines(goalLog)
             assertThrows(IllegalArgumentException::class.java) {
                 regenerateGoal(storage, goal, "missing-answer")
             }
             assertEquals(before, storage.goals.resolve(goal))
             assertEquals(history, storage.messages.allRevisions("s"))
-            assertEquals(audit, storage.auditEvents.listByCorrelation(before.correlationId))
+            assertEquals(beforeLog, diagnosticLines(goalLog))
             assertTrue(storage.goalRuns.listByGoal(goal).isEmpty())
             assertNoProposedTurn(storage, "replacement")
         }

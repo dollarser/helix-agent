@@ -8,7 +8,7 @@ data class TurnMessageDraft(
     val role: ModelRole,
     val kind: String,
     val content: String,
-    val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
+    val visualArtifacts: List<com.hilex.core.model.VisualArtifact> = emptyList(),
 )
 
 enum class ResponseInputBoundary { RECHECK, CONTINUED, TERMINAL, CANCELLED }

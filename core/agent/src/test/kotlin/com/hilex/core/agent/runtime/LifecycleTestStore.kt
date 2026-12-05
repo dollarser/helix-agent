@@ -279,6 +279,12 @@ internal class LifecycleTestStore(
         nextModelCallId: String,
     ): ResponseCommitReceipt = unsupported()
 
+    override fun recordBudgetRequest(
+        modelCallId: String,
+        payload: String,
+        summary: Boolean,
+    ) = Unit
+
     override fun recordDiagnostic(
         modelCallId: String,
         type: String,

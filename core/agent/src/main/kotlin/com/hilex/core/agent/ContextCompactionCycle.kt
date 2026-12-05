@@ -33,6 +33,7 @@ data class PreparedContext(
     val failure: ModelStreamTerminal?,
     /** The exact projected context for diagnostics, manifests and prompt persistence. */
     val context: TurnContextRequest,
+    val summaryAttempt: Int? = null,
 )
 
 /** Per-Turn bounded summary cycle; only the journal can publish its resulting checkpoint. */

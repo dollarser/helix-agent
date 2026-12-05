@@ -29,6 +29,7 @@ class HeadlessLoopFixture(
     turnId: String = "turn",
     private val modelEvents: (Int) -> List<ModelEvent>,
 ) {
+    var observations = com.hilex.core.model.RunObservationSink.NONE
     val journal = HeadlessTurnJournal(turnId)
     val requests = mutableListOf<ModelRequest>()
     var verifyProviderSnapshot: (String?) -> Unit = {}
@@ -327,5 +328,6 @@ class HeadlessLoopFixture(
             },
             { "local-${++ids}" },
             beforeModelStream = guard,
+            observations = observations,
         )
 }

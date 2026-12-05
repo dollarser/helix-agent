@@ -241,7 +241,7 @@ object ChatHistoryBuilder {
         strict: Boolean,
     ): ModelMessage? {
         if (row.role != ModelRole.TOOL.name) return null
-        return row.content?.let { content -> parseToolResult(content, strict) }
+        return row.content?.let { content -> parseToolResult(content, strict, row.turnId) }
     }
 }
 
@@ -272,6 +272,7 @@ private fun failStrict(
 private fun parseToolResult(
     content: String,
     strict: Boolean,
+    turnId: String?,
 ): ModelMessage? =
     try {
         val parsed = Json.parseToJsonElement(content)
@@ -284,8 +285,17 @@ private fun parseToolResult(
         val delivery = JsonObject(obj.filterKeys { it in TOOL_DELIVERY_FIELDS })
         val text = ("[$status] $summary" + if (delivery.isEmpty()) "" else "\nDelivery facts: $delivery").trim()
         require(text.isNotBlank()) { "a tool result row needs a status or summary" }
+        val projection = resultProjection(obj, turnId, status, tool, summary, text, delivery)
         ModelMessage(
             role = ModelRole.TOOL,
+            toolTextDelivery = projection,
+            toolMediaOmissions =
+                (obj["mediaOmissions"] as? JsonArray)
+                    .orEmpty()
+                    .map {
+                        com.hilex.core.model.ToolMediaOmission
+                            .valueOf((it as JsonPrimitive).content)
+                    }.toSet(),
             text = text,
             toolCallId = ToolCallId(id),
             toolName = ToolName(tool),
@@ -299,6 +309,42 @@ private fun parseToolResult(
         if (strict) failStrict("malformed tool-result row", e)
         null
     }
+
+/** Only the host envelope marks a projection. Identically named fields in tool output are business data. */
+private fun resultProjection(
+    envelope: JsonObject,
+    turnId: String?,
+    status: String,
+    tool: String,
+    summary: String,
+    text: String,
+    delivery: JsonObject,
+): com.hilex.core.model.ToolTextDelivery? {
+    val limited = (envelope["inlineLimited"] as? JsonPrimitive)?.content?.toBooleanStrict()
+    if (limited == null || (!limited && summary.length <= 256)) return null
+    val preview =
+        if (limited) {
+            Json.parseToJsonElement(summary) as JsonObject
+        } else {
+            envelope["savedBodyPreview"] as? JsonObject
+                ?: com.hilex.app.chat.ToolModelResult
+                    .preview(tool, summary, null, maxCharacters = 192)
+        }
+    val bounded =
+        JsonObject(preview - setOf("resultRef", "readTool", "readHint", "nextOffset", "paginationUnavailable"))
+    val previewText = "[$status] $bounded" + if (delivery.isEmpty()) "" else "\nDelivery facts: $delivery"
+    val ref =
+        (envelope["callRef"] as? JsonPrimitive)?.content?.takeIf {
+            turnId != null && it.substringBefore('/') == turnId && it.substringAfter('/', "").isNotEmpty()
+        }
+    return com.hilex.core.model.ToolTextDelivery(
+        canonicalText = text,
+        previewText = previewText,
+        readReference = ref,
+        nextOffset = (preview["previewCharacters"] as JsonPrimitive).content.toInt(),
+        inlineLimited = limited,
+    )
+}
 
 // Keep actionable delivery facts in the model message. The payload hash stays in durable audit data;
 // it is not a file version, source identity, or evidence that an external effect succeeded.

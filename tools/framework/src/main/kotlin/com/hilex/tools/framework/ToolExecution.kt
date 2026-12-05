@@ -76,23 +76,38 @@ data class ExecutableToolCall(
  * every other tool. Null for tools that report none.
  */
 sealed interface ToolExecutorResult {
+    /** A completed remote or local invocation with output awaiting the same schema and byte checks. */
+    sealed interface Received : ToolExecutorResult {
+        val output: JsonElement
+        val modelContent: JsonElement
+        val visualArtifact: com.hilex.core.model.VisualArtifact?
+        val visualArtifacts: List<com.hilex.core.model.VisualArtifact>
+        val mediaOmissions: Set<com.hilex.core.model.ToolMediaOmission>
+    }
+
     /**
      * Finished within the deadline; [output] is the raw (unvalidated) tool output.
      * [auditDetail] is the optional redacted executor metadata — never model-visible (the model
      * sees [output] only), routed to the audit event by the dispatcher.
      */
     data class Completed(
-        val output: JsonElement,
+        override val output: JsonElement,
         val auditDetail: JsonObject? = null,
-        val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
-    ) : ToolExecutorResult
+        override val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
+        override val modelContent: JsonElement = output,
+        override val visualArtifacts: List<com.hilex.core.model.VisualArtifact> = emptyList(),
+        override val mediaOmissions: Set<com.hilex.core.model.ToolMediaOmission> = emptySet(),
+    ) : Received
 
     /** A received business failure with output, not an unknown transport outcome or replay instruction. */
     data class FailedWithOutput(
-        val output: JsonElement,
+        override val output: JsonElement,
         val auditDetail: JsonObject? = null,
-        val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
-    ) : ToolExecutorResult
+        override val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
+        override val modelContent: JsonElement = output,
+        override val visualArtifacts: List<com.hilex.core.model.VisualArtifact> = emptyList(),
+        override val mediaOmissions: Set<com.hilex.core.model.ToolMediaOmission> = emptySet(),
+    ) : Received
 
     /**
      * A terminal tool failure with a stable, model-visible message.

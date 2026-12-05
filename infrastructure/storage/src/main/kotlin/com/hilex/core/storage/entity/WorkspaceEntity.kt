@@ -45,6 +45,7 @@ data class SessionWorkspaceEntity(
     val workspaceId: String,
     val relativePath: String,
     val revision: Long,
+    val recoveredAt: Long? = null,
 )
 
 /** The resource/revision actually advertised to one model request; never overwritten on a switch. */

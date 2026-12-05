@@ -29,4 +29,8 @@ data class GoalUsageReservationEntity(
     val chargedTokens: Long?,
     /** TIME_LEASE checkpoints accumulate usage here while the row is still pending. */
     val chargedMillis: Long?,
+    /** Original detached Job allocation; reservedMillis can decrease independently on each heartbeat. */
+    val leaseTurnId: String? = null,
+    val leaseStartedElapsedMs: Long? = null,
+    val leaseDurationMs: Long? = null,
 )

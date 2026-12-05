@@ -4,6 +4,7 @@ import android.hardware.display.DisplayManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -49,7 +50,7 @@ class BackgroundOwnerLossRecoveryDeviceTest {
                     .size,
             )
             assertNull(app.getSystemService(DisplayManager::class.java).getDisplay(display))
-            verifyOriginalDispatches(c, session, dispatches, before)
+            verifyOriginalDispatches(session, dispatches, before)
             assertTrue(
                 c.chatService.displayExecutions.value
                     .none { it.sessionId == session },
@@ -64,26 +65,22 @@ class BackgroundOwnerLossRecoveryDeviceTest {
     }
 
     private fun verifyOriginalDispatches(
-        c: com.hilex.app.AppContainer,
         session: String,
         count: Int,
         before: Long,
     ) {
         val events =
             (1..count).flatMap { ordinal ->
-                c.storage.auditEvents
-                    .listByCorrelation("$session-$ordinal")
-                    .filter { it.type == "tool_dispatch" }
+                dispatchLog("$session-$ordinal").filter { it.terminal }
             }
         assertEquals("Exactly one audit per original direct dispatch", count, events.size)
-        assertEquals(count, events.map { it.correlationId }.distinct().size)
+        assertEquals(count, events.map { it.callId }.distinct().size)
         for (event in events) {
-            val finished = org.json.JSONObject(event.redactedPayload).getLong("finishedAt")
+            val finished = event.time
             assertTrue("No dispatch may finish after the captured pre-death boundary", finished <= before)
         }
         assertTrue(
-            c.storage.auditEvents
-                .listByCorrelation("$session-${count + 1}")
+            dispatchLog("$session-${count + 1}")
                 .isEmpty(),
         )
     }

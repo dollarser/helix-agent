@@ -77,6 +77,7 @@ class SessionDelegationStorageDeviceTest {
             storage = HelixStorage.open(context, name, dir)
             val recovered = storage.sessionInputs.delegationReceipt("source", "key")!!
             assertEquals(original, recovered)
+            assertTrue(storage.sessionInputs.delegationAllowed(recovered))
             assertEquals(spec().delegation, recovered.delegation)
             assertEquals("MODEL_DELEGATION", recovered.origin.name)
             assertTrue(storage.turns.listBySession("target").isEmpty())

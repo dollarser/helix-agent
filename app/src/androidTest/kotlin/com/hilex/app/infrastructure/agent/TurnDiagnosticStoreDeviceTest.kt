@@ -3,6 +3,8 @@ package com.hilex.app.infrastructure.agent
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.core.agent.RequestBudgetDiagnostics
 import com.hilex.core.agent.turn.TurnRoundCoordinator
 import com.hilex.core.model.Clock
@@ -40,14 +42,14 @@ class TurnDiagnosticStoreDeviceTest {
 
     @Test fun unknownDiagnosticsAndOversizedCostsAreRejectedWithoutJournalChanges() =
         fixture { storage, turn ->
-            val before = storage.auditEvents.listByCorrelation("model")
+            val before = runLog(DiagnosticFilter(modelCallId = "model"))
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { turn.recordDiagnostic("tools.unknown", "{}") }
             }
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { turn.recordDiagnostic("tools.cost", "x".repeat(513)) }
             }
-            assertEquals(before, storage.auditEvents.listByCorrelation("model"))
+            assertEquals(before, runLog(DiagnosticFilter(modelCallId = "model")))
             assertEquals(TurnState.WAITING_MODEL.name, storage.turns.resolve("turn").state)
             turn.beginModelStream()
             assertEquals(TurnState.RECEIVING_MODEL.name, storage.turns.resolve("turn").state)
@@ -58,11 +60,15 @@ class TurnDiagnosticStoreDeviceTest {
             val request = ModelRequest("model", listOf(ModelMessage(ModelRole.USER, "private question")), tools)
             val payload = RequestBudgetDiagnostics.tools(request)
             assertTrue(payload.length <= 512)
+            val prior = runLog(DiagnosticFilter(modelCallId = "model"))
             turn.recordDiagnostic("tools.cost", payload)
-            val record = storage.auditEvents.listByCorrelation("model").single { it.type == "tools.cost" }
-            assertEquals(payload, record.redactedPayload)
-            assertEquals("agent", record.actor)
-            assertFalse(record.redactedPayload.contains("private"))
+            val record =
+                runLog(DiagnosticFilter(modelCallId = "model"))
+                    .drop(prior.size)
+                    .single { it.event == "tools.cost" }
+            assertEquals(payload, record.body)
+            assertEquals("model", record.modelCallId)
+            assertFalse(record.body.contains("private"))
             assertEquals(TurnState.WAITING_MODEL.name, storage.turns.resolve("turn").state)
             turn.beginModelStream()
             assertEquals(TurnState.RECEIVING_MODEL.name, storage.turns.resolve("turn").state)

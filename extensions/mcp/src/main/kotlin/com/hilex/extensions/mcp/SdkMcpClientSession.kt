@@ -66,23 +66,13 @@ internal class SdkMcpClientSession(
             responseWitness.observe("tools/call") {
                 sdkClient.callTool(name, arguments.mapValues { (_, value) -> value.toSdkValue() }, options = it)
             }
-        require(result.content.size <= limits.maxBlocks) {
-            "MCP tool result exceeds ${limits.maxBlocks} blocks"
+        return try {
+            result.toBoundedResult(limits)
+        } catch (failure: IllegalArgumentException) {
+            throw McpRejectedToolResponse(result.isError == true, failure)
+        } catch (failure: IllegalStateException) {
+            throw McpRejectedToolResponse(result.isError == true, failure)
         }
-        val blocks = result.content.map { block -> block.toHelixBlock(limits) }
-        val structured = result.structuredContent
-        if (structured != null) {
-            require(structured.toString().toByteArray(Charsets.UTF_8).size <= limits.maxStructuredBytes) {
-                "MCP structured result exceeds ${limits.maxStructuredBytes} bytes"
-            }
-        }
-        val totalBytes =
-            blocks.sumOf { it.payloadBytes() } +
-                (structured?.toString()?.toByteArray(Charsets.UTF_8)?.size ?: 0)
-        require(totalBytes <= limits.maxTotalBytes) {
-            "MCP tool result exceeds ${limits.maxTotalBytes} total bytes"
-        }
-        return McpToolResult(result.isError == true, blocks, structured)
     }
 
     private fun resources(options: io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions): SdkMcpResources {

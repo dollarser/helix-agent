@@ -17,9 +17,9 @@ data class DiagnosticRetention(
 
     fun ttl(kind: DiagnosticKind): Long =
         when (kind) {
-            DiagnosticKind.NORMAL -> normalDays.toLong()
+            DiagnosticKind.NORMAL, DiagnosticKind.LOG -> normalDays.toLong()
             DiagnosticKind.FAILURE -> failureDays.toLong()
-            DiagnosticKind.LOG, DiagnosticKind.ATTACHMENT -> 7L
+            DiagnosticKind.ATTACHMENT -> 7L
             DiagnosticKind.FAILURE_ATTACHMENT -> 30L
             DiagnosticKind.TEMPORARY -> 1L
         } * DIAGNOSTIC_DAY
@@ -35,13 +35,117 @@ enum class DiagnosticKind {
 }
 
 internal data class DiagnosticRecord(
-    val id: String,
+    val processInstance: String,
+    val processSequence: Long,
     val owner: String?,
     val kind: DiagnosticKind,
     val event: String,
     val createdAt: Long,
-    val body: String?,
-    val clearedAt: Long? = null,
+    val body: String,
+    val sequence: Long?,
+    val context: DiagnosticContext,
+) {
+    init {
+        require(processSequence > 0 && createdAt >= 0 && (sequence == null || sequence > 0))
+        require(owner == null || DiagnosticContext.ID.matches(owner))
+        require(EVENT.matches(event))
+    }
+
+    companion object {
+        private val EVENT = Regex("[A-Za-z0-9_.-]{1,80}")
+    }
+
+    val id get() = "$processInstance-$processSequence"
+    val source get() = event.substringBefore('.')
+    val level get() = if (kind == DiagnosticKind.FAILURE) "error" else "info"
+    val protectionKey get() = context.turnId ?: owner ?: id
+}
+
+internal data class DiagnosticContext(
+    val sessionId: String? = null,
+    val turnId: String? = null,
+    val modelCallId: String? = null,
+    val toolCallId: String? = null,
+    val attempt: Int? = null,
+    val toolName: String? = null,
+    val operationClass: String? = null,
+) {
+    init {
+        require(listOfNotNull(sessionId, turnId, modelCallId, toolCallId).all { ID.matches(it) })
+        require(listOfNotNull(toolName, operationClass).all { it.matches(Regex("[A-Za-z0-9_.:-]{1,128}")) })
+        require(attempt == null || attempt >= 0)
+    }
+
+    companion object {
+        internal val ID = Regex("[A-Za-z0-9_-]{1,128}")
+    }
+}
+
+internal data class DiagnosticFilter(
+    val source: String? = null,
+    val event: String? = null,
+    val level: String? = null,
+    val from: Long = 0,
+    val through: Long = Long.MAX_VALUE,
+    val sessionId: String? = null,
+    val turnId: String? = null,
+    val modelCallId: String? = null,
+    val toolCallId: String? = null,
+    val owner: String? = null,
+    val keyword: String = "",
+    val toolName: String? = null,
+    val operationClass: String? = null,
+    val keywordAliases: Set<String> = emptySet(),
+) {
+    init {
+        require(from in 0..through)
+    }
+
+    fun matches(r: DiagnosticRecord) =
+        r.createdAt in from..through &&
+            source.accepts(r.source) && event.accepts(r.event) && level.accepts(r.level) && owner.accepts(r.owner) &&
+            matchesContext(r.context) && matchesKeyword(r)
+
+    private fun String?.accepts(value: String?) = this == null || this == value
+
+    private fun matchesContext(context: DiagnosticContext) =
+        sessionId.accepts(context.sessionId) && turnId.accepts(context.turnId) &&
+            modelCallId.accepts(context.modelCallId) && toolCallId.accepts(context.toolCallId) &&
+            toolName.accepts(context.toolName) && operationClass.accepts(context.operationClass)
+
+    private fun matchesKeyword(r: DiagnosticRecord) =
+        keyword.isEmpty() || r.source in keywordAliases || r.event in keywordAliases ||
+            listOfNotNull(
+                r.id,
+                r.event,
+                r.source,
+                r.level,
+                r.owner,
+                r.context.turnId,
+                r.context.sessionId,
+                r.context.toolCallId,
+                r.context.modelCallId,
+                r.context.toolName,
+                r.context.operationClass,
+            ).any { it.contains(keyword, ignoreCase = true) }
+}
+
+internal data class DiagnosticCursor(
+    val observedAt: Long,
+    val id: String,
+    val sequence: Long? = null,
+)
+
+internal data class DiagnosticGap(
+    val segment: String,
+    val start: Long,
+    val endExclusive: Long,
+)
+
+internal data class DiagnosticPage(
+    val entries: List<DiagnosticLogEntry>,
+    val next: DiagnosticCursor?,
+    val gaps: List<DiagnosticGap>,
 )
 
 internal data class DiagnosticArchiveConfig(
@@ -76,4 +180,19 @@ data class DiagnosticArchiveStatus(
     val dropped: Long,
     val unreadableFiles: Int,
     val rows: List<DiagnosticArchiveRow>,
+)
+
+internal data class DiagnosticLogEntry(
+    val id: String,
+    val source: String,
+    val event: String,
+    val owner: String?,
+    val observedAt: Long,
+    val sequence: Long?,
+    val cleared: Boolean,
+    val processInstance: String? = null,
+    val processSequence: Long? = null,
+    val level: String? = null,
+    val context: DiagnosticContext = DiagnosticContext(),
+    val measuredMs: Long? = null,
 )

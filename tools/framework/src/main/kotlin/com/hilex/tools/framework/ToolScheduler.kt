@@ -141,19 +141,21 @@ class ToolScheduler(
     ): BatchResult {
         val stamped =
             calls.map { call ->
-                call.copy(
-                    cancel = LatchedCancellation(call.cancel),
-                    queuedAt = clock.now().toEpochMilli(),
-                    bindingRef =
-                        call.bindingRef ?: if (call.bindingPinned) {
-                            null
-                        } else {
-                            runCatching {
-                                registry.resolveBinding(call.toolName, call.toolVersion).ref
-                            }.getOrNull()
-                        },
-                    bindingPinned = true,
-                )
+                call
+                    .copy(
+                        cancel = LatchedCancellation(call.cancel),
+                        queuedAt = clock.now().toEpochMilli(),
+                        queuedNanos = System.nanoTime(),
+                        bindingRef =
+                            call.bindingRef ?: if (call.bindingPinned) {
+                                null
+                            } else {
+                                runCatching {
+                                    registry.resolveBinding(call.toolName, call.toolVersion).ref
+                                }.getOrNull()
+                            },
+                        bindingPinned = true,
+                    ).also { dispatcher.lifecycle.event(it, "queued") }
             }
         val footprints =
             stamped.map { call ->

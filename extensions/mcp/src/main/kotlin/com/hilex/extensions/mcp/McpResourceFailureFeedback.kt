@@ -47,6 +47,12 @@ internal fun resourceFailureFeedback(
             guidance = listing.reason.guidance
         }
 
+        cause is McpRejectedToolResponse -> {
+            code = "RESULT_CONTENT_REJECTED"
+            guidance = "Server reported isError=${cause.serverReportedError}; content is invalid or over limit. " +
+                "Inspect effects before a new call."
+        }
+
         protocol != null -> {
             code = "JSON_RPC_ERROR"
             guidance = protocolGuidance(protocol.code)
@@ -60,7 +66,7 @@ internal fun resourceFailureFeedback(
     return ToolExecutorResult.Failed(
         detail = "MCP request=$state; originalCallId=$callId; $code: $guidance",
         sideEffectFree = local,
-        requiresReview = false,
+        requiresReview = cause is McpRejectedToolResponse,
         auditDetail =
             buildJsonObject {
                 put("requestSent", sent)

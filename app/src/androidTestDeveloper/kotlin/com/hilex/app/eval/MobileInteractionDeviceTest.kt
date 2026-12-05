@@ -4,7 +4,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
@@ -79,11 +79,8 @@ class MobileInteractionDeviceTest {
 
             val callId = session.lastCallId
             fixture.await("persisted click audit for $callId") {
-                val row =
-                    app.appContainer.storage.auditEvents
-                        .listByCorrelation(callId)
-                        .singleOrNull { it.type == StorageAuditSink.TYPE } ?: return@await false
-                val detail = fixture.json(row.redactedPayload).getValue("executionDetail").jsonObject
+                val row = dispatchLog(callId).singleOrNull { it.terminal } ?: return@await false
+                val detail = row.body.getValue("executionDetail").jsonObject
                 assertEquals("NODE_FINGERPRINT:bounds", detail["privilegedClickReason"]?.jsonPrimitive?.content)
                 true
             }

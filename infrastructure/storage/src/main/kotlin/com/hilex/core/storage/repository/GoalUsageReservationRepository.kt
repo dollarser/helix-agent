@@ -6,6 +6,17 @@ import com.hilex.core.storage.entity.GoalUsageReservationEntity
 class GoalUsageReservationRepository(
     private val dao: GoalUsageReservationDao,
 ) {
+    fun bindLease(
+        id: String,
+        runId: String,
+        turnId: String,
+        started: Long,
+        duration: Long,
+    ) {
+        require(started >= 0 && duration > 0)
+        check(dao.bindLease(id, runId, turnId, started, duration) == 1) { "Original lease cannot be bound" }
+    }
+
     fun byId(id: String): GoalUsageReservationEntity? = dao.byId(id)
 
     fun pendingForRun(runId: String): List<GoalUsageReservationEntity> = dao.pendingForRun(runId)

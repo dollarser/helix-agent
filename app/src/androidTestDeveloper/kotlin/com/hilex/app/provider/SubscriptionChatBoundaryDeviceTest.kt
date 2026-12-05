@@ -39,7 +39,7 @@ class SubscriptionChatBoundaryDeviceTest {
             // The assembled system context exhausts this one-token budget before dispatch.
             assertEquals("INPUT_TOKEN_LIMIT", turn.errorCode)
             assertEquals(TurnState.FAILED.name, turn.state)
-            assertTrue(storage.auditEvents.listByCorrelation(session).none { it.type == "cli.job_prepared" })
+            assertTrue(storage.runtimeJobs.subscriptionIds(session).isEmpty())
             assertTrue(storage.modelCalls.listByTurn(turn.id).all { it.state == "FAILED" })
         }
 
@@ -237,7 +237,7 @@ class SubscriptionChatBoundaryDeviceTest {
             val binding =
                 call
                     ?.takeIf { candidate ->
-                        storage.auditEvents.listByCorrelation(session).any { it.id == "cli-job-${candidate.id}" }
+                        storage.runtimeJobs.subscription(candidate.id) != null
                     }?.let { SubscriptionJobBindingStore(storage).resolve(it.id) }
             jobId = (binding?.get("jobId") as? JsonPrimitive)?.content
             jobId?.let { (client.query(it) as? CliModelJobClient.StateOutcome.Ok)?.record?.state } ==

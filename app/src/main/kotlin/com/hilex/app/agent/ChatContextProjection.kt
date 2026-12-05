@@ -48,9 +48,9 @@ internal object ChatContextProjection {
                         call.providerSnapshot,
                         call.usage,
                         call.state == "COMPLETED",
-                        isSummary(storage, call.id),
+                        call.summaryRequest,
                         checkpoint?.takeIf { it.sourceCallId == call.id }?.estimatedInputTokens,
-                        if (call.state == "COMPLETED" && !isSummary(storage, call.id)) {
+                        if (call.state == "COMPLETED" && !call.summaryRequest) {
                             retainedGrowth(storage, session.id, call.requestManifest)
                         } else {
                             null
@@ -138,23 +138,6 @@ internal object ChatContextProjection {
                 .of(messages, emptyList())
                 .total
         }.getOrNull()
-
-    internal fun isSummary(
-        storage: HelixStorage,
-        callId: String,
-    ): Boolean =
-        storage.auditEvents.listByCorrelation(callId).any { event ->
-            event.type == "context.compaction" || (
-                event.type == "budget.admitted" &&
-                    runCatching {
-                        Json
-                            .parseToJsonElement(event.redactedPayload)
-                            .jsonObject["kind"]
-                            ?.jsonPrimitive
-                            ?.content == "summary"
-                    }.getOrDefault(false)
-            )
-        }
 
     internal fun inputFor(
         snapshotJson: String,

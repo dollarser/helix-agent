@@ -236,7 +236,7 @@ object WriteTool {
                     expected,
                     call,
                 )
-            ToolExecutorResult.Completed(output(parsed.path, outcome, ok.exists, expected))
+            fileMutationResult(output(parsed.path, outcome, ok.exists, expected), setOf("encoding", "mimeType"))
         } catch (e: AppendText.Refused) {
             ToolExecutorResult.Failed(requireNotNull(e.message), sideEffectFree = true)
         } catch (e: WriteDestinationExists) {

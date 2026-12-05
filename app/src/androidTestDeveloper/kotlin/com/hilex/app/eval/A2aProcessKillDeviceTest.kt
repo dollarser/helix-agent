@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
@@ -209,14 +210,7 @@ class A2aProcessKillDeviceTest {
         assertEquals(facts.getProperty("call"), call.callId)
         assertEquals("INTERRUPTED", turn.state)
         assertEquals("INTERRUPTED", call.state)
-        val recoveryAudit =
-            storage.auditEvents
-                .listByCorrelation(turn.sessionId)
-                .single {
-                    it.type == "recovery.turn_interrupted" &&
-                        it.redactedPayload.contains("\"turn\":\"${turn.id}\"")
-                }
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[\"${call.callId}\"]"))
+        assertInterruptedTurnLog(turn.id, listOf(call.callId))
         assertEquals("BLOCKED(NEEDS_REVIEW)", run.outcome)
         assertTrue(run.endedAt != null)
         assertEquals(if (unknownTaskId) null else "task-kill", storage.a2aTasks.resolve(call.callId)?.taskId)

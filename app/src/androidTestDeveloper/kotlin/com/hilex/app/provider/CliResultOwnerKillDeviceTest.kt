@@ -128,7 +128,7 @@ class CliResultOwnerKillDeviceTest {
         assertNotNull(ack.record.reconciledAtEpochMillis)
         assertEquals(events, store.read(ownership, ack.record))
         assertEquals(1, storage.modelCalls.listByTurn(id).size)
-        assertEquals(1, storage.auditEvents.listByCorrelation(id).count { it.type == "cli.job_prepared" })
+        assertEquals(1, storage.runtimeJobs.subscriptionIds(id).size)
         assertTrue(storage.artifacts.listBySession(id).size == 1)
         InstrumentationRegistry.getInstrumentation().sendStatus(
             2,
@@ -243,7 +243,7 @@ class CliResultOwnerKillDeviceTest {
         assertEquals("INTERRUPTED", storage.turns.resolve(id).state)
         assertEquals("INTERRUPTED", storage.modelCalls.resolve(id).state)
         assertEquals(1, storage.modelCalls.listByTurn(id).size)
-        assertEquals(1, storage.auditEvents.listByCorrelation(id).count { it.type == "cli.job_prepared" })
+        assertEquals(1, storage.runtimeJobs.subscriptionIds(id).size)
         assertEquals(record, (client.query(record.jobId) as CliModelJobClient.StateOutcome.Ok).record)
         InstrumentationRegistry.getInstrumentation().sendStatus(
             2,

@@ -3,11 +3,10 @@ package com.hilex.app.eval
 import android.content.Context
 import android.os.SystemClock
 import com.hilex.app.AppContainer
-import kotlinx.serialization.json.Json
+import com.hilex.app.audit.dispatchLog
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 
@@ -80,13 +79,13 @@ private fun evidenceCalls(
                 put(
                     "dispatchTimings",
                     JsonArray(
-                        c.storage.auditEvents
-                            .listByCorrelation(call.callId)
-                            .filter { it.type == com.hilex.app.approval.StorageAuditSink.TYPE }
-                            .map { event ->
-                                val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-                                kotlinx.serialization.json.JsonObject(payload.filterKeys { it in TIMING_KEYS })
-                            },
+                        dispatchLog(call.id, call.turnId).map { event ->
+                            buildJsonObject {
+                                put("stage", event.event)
+                                put("observedAt", event.time)
+                                if (event.terminal) put("code", event.code)
+                            }
+                        },
                     ),
                 )
                 put("args", call.argsJson)
@@ -120,16 +119,4 @@ private fun evidenceTurns(
                 )
             }
         },
-    )
-
-private val TIMING_KEYS =
-    setOf(
-        "startedAt",
-        "queuedAt",
-        "policyDecidedAt",
-        "approvalAcquiredAt",
-        "executionStartedAt",
-        "finishedAt",
-        "code",
-        "attemptId",
     )

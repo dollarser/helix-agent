@@ -98,14 +98,9 @@ public abstract class WireModelProvider(
             var rejectedBytes = 0
             while (true) {
                 val evidence = WireFailureEvidence()
-                val prepared =
+                val (prepared, encodedProjection) =
                     try {
-                        WireRequest(
-                            "POST",
-                            wireUrl(streamPath()),
-                            headersFor(),
-                            encoder.encode(projection).toByteArray(Charsets.UTF_8),
-                        )
+                        prepareRequest(projection)
                     } catch (_: com.hilex.core.model.ImageReselectionRequiredException) {
                         emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
                         return@flow
@@ -134,7 +129,8 @@ public abstract class WireModelProvider(
                         return@flow
                     }
                 }
-                val failure = exchange(prepared, projection, evidence) { emit(it) } ?: return@flow
+                val failure =
+                    observedExchange(prepared, encodedProjection, evidence, rejected) { emit(it) } ?: return@flow
                 val recoverable = rejected == null && mayReduce(failure, evidence)
                 val smaller = if (recoverable) request.reducedAfterSizeRejection() else null
                 if (smaller == null) {
@@ -148,6 +144,32 @@ public abstract class WireModelProvider(
             }
         }.flowOn(Dispatchers.IO)
 
+    private suspend fun observedExchange(
+        prepared: WireRequest,
+        projection: ModelRequest,
+        evidence: WireFailureEvidence,
+        rejected: ModelEvent.Error?,
+        emit: suspend (ModelEvent) -> Unit,
+    ): ModelEvent.Error? {
+        val context = currentCoroutineContext()
+        val attempt = if (rejected == null) 1 else 2
+        context[ToolDeliveryObservation]?.record?.invoke(attempt, false, projection)
+        val observer = context[WireExchangeObservation]
+        return if (observer == null) {
+            exchange(prepared, projection, evidence, attempt, emit)
+        } else {
+            observer.exchange(attempt, rejected, evidence, emit) { publish ->
+                exchange(prepared, projection, evidence, attempt, publish)
+            }
+        }
+    }
+
+    private fun prepareRequest(request: ModelRequest): Pair<WireRequest, ModelRequest> {
+        val encoded = encoder.encodeObserved(request)
+        return WireRequest("POST", wireUrl(streamPath()), headersFor(), encoded.body.toByteArray(Charsets.UTF_8)) to
+            encoded.projection
+    }
+
     private fun mayReduce(
         failure: ModelEvent.Error,
         evidence: WireFailureEvidence,
@@ -159,12 +181,24 @@ public abstract class WireModelProvider(
         prepared: WireRequest,
         request: ModelRequest,
         evidence: WireFailureEvidence,
+        attempt: Int,
         emit: suspend (ModelEvent) -> Unit,
     ): ModelEvent.Error? {
         evidence.requestHeaders(prepared.headers)
+        val receipt = BodyWriteReceipt(prepared)
+
+        suspend fun recordSubmission() {
+            if (receipt.written) {
+                currentCoroutineContext()[ToolDeliveryObservation]?.record?.invoke(
+                    attempt,
+                    true,
+                    request,
+                )
+            }
+        }
         val response =
             try {
-                wire.open(prepared)
+                kotlinx.coroutines.withContext(receipt) { wire.open(prepared) }
             } catch (error: WireRequestRejectedException) {
                 return ModelEvent.Error(
                     ModelErrorCode.PROTOCOL,
@@ -177,19 +211,12 @@ public abstract class WireModelProvider(
                         ).copy(serverMessage = error.reason.guidance),
                 )
             } catch (error: IOException) {
+                recordSubmission()
                 return evidence.transport(error, Stage.CONNECT)
             }
-        return readExchange(response, request, evidence, emit)
-    }
-
-    private suspend fun readExchange(
-        response: WireResponse,
-        request: ModelRequest,
-        evidence: WireFailureEvidence,
-        emit: suspend (ModelEvent) -> Unit,
-    ): ModelEvent.Error? {
-        evidence.response = response
         return try {
+            recordSubmission()
+            evidence.response = response
             if (response.status in 200..299) {
                 readResponse(response, evidence, request, emit)
                 null

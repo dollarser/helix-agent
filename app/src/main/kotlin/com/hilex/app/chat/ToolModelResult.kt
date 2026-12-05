@@ -9,73 +9,40 @@ import kotlinx.serialization.json.put
 
 /** Model projection only. Full verified payloads remain in tool_results for UI/audit/recovery. */
 internal object ToolModelResult {
-    private val omitted =
-        mapOf(
-            "write" to setOf("usageBytesAfter", "encoding", "mimeType"),
-            "edit" to setOf("usageBytesAfter"),
-            "files_copy" to setOf("usageBytesAfter"),
-            "files_move" to setOf("usageBytesAfter"),
-            "files_delete" to setOf("usageBytesAfter"),
-            "files_extract" to setOf("usageBytesAfter"),
-            "files_archive" to setOf("usageBytesAfter"),
-        )
-
     fun project(
         name: String,
         payload: String,
         reference: String? = null,
-    ): String {
-        if (name == ToolResultReadTool.NAME) return payload
-        val projected = projectEnvelope(name, payload)
-        return if (reference != null && projected.toByteArray().size > MAX_INLINE_BYTES) {
-            // Offsets and preview always address the saved original, never the transformed envelope.
-            largePayload(name, payload, reference)
-        } else {
-            projected
-        }
-    }
+    ): String = if (inlineLimited(name, payload)) preview(name, payload, reference).toString() else payload
 
-    @Suppress("ReturnCount") // Independent lossless fallbacks for unknown output formats.
-    private fun projectEnvelope(
+    fun inlineLimited(
         name: String,
         payload: String,
-    ): String {
-        val excluded = omitted[name].orEmpty()
-        if (excluded.isEmpty() && name != "code_javascript_run") return payload
-        val document =
-            try {
-                Json.parseToJsonElement(payload) as? JsonObject
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-        // Never slice serialized JSON or recursively remove user content with matching keys.
-        if (name == "code_javascript_run" && document != null) {
-            val result = document["result"] as? JsonPrimitive
-            val decoded =
-                result?.takeIf { it.isString }?.let {
-                    runCatching {
-                        Json.parseToJsonElement(
-                            it.content,
-                        )
-                    }.getOrNull()
-                }
-            if (decoded != null) return JsonObject(document - "outputBytes" + ("result" to decoded)).toString()
-        }
-        return document
-            ?.let { JsonObject(it.filterKeys { key -> key !in excluded }).toString() }
-            ?: payload
-    }
+    ): Boolean =
+        name != ToolResultReadTool.NAME && com.hilex.core.agent.TokenEstimator
+            .utf8Bytes(payload) > MAX_INLINE_BYTES
 
-    private fun largePayload(
+    /** History has no authority to advertise (or deny) the reader for a future request. */
+    fun savedPreview(
         name: String,
         payload: String,
-        reference: String,
-    ): String {
+        maxCharacters: Int = PREVIEW_CHARACTERS,
+    ): JsonObject = JsonObject(preview(name, payload, null, maxCharacters) - "paginationUnavailable")
+
+    fun preview(
+        name: String,
+        payload: String,
+        reference: String?,
+        maxCharacters: Int = PREVIEW_CHARACTERS,
+    ): JsonObject {
+        val total = payload.codePointCount(0, payload.length)
+        val shown = minOf(total, maxCharacters)
         val document = runCatching { Json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
         return buildJsonObject {
             if (name == "goal_get") {
                 (document?.get("goal") as? JsonObject)?.let { goal ->
-                    put("goal", JsonObject(goal.filterKeys { it == "id" || it == "revision" }))
+                    val identity = JsonObject(goal.filterKeys { it == "id" || it == "revision" })
+                    if (identity.toString().length <= 512) put("goal", identity)
                 }
             }
             var remaining = 4096
@@ -99,13 +66,18 @@ internal object ToolModelResult {
             put("truncated", true)
             put("contentKind", "tool_result")
             put("paginationScope", "result_body")
-            put("resultRef", reference)
-            put("readTool", ToolResultReadTool.NAME)
-            put("readHint", ToolResultReadTool.PAGINATION_HINT)
-            put("totalCharacters", payload.codePointCount(0, payload.length))
-            put("preview", payload.substring(0, payload.offsetByCodePoints(0, PREVIEW_CHARACTERS)))
-            put("nextOffset", PREVIEW_CHARACTERS)
-        }.toString()
+            if (reference == null) {
+                put("paginationUnavailable", "No accessible saved result reader or reference for this request.")
+            } else {
+                put("resultRef", reference)
+                put("readTool", ToolResultReadTool.NAME)
+                put("readHint", ToolResultReadTool.PAGINATION_HINT)
+                put("nextOffset", shown)
+            }
+            put("totalCharacters", total)
+            put("previewCharacters", shown)
+            put("preview", payload.substring(0, payload.offsetByCodePoints(0, shown)))
+        }
     }
 
     private const val MAX_INLINE_BYTES = 32_768

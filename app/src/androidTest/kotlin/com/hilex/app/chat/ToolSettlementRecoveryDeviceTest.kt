@@ -12,6 +12,10 @@ import com.hilex.app.application.tools.ToolPresentationSink
 import com.hilex.app.application.tools.ToolSettlement
 import com.hilex.app.application.tools.ToolSettlementCommand
 import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.diagnosticLines
+import com.hilex.app.audit.fixtureToolObservation
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
 import com.hilex.app.infrastructure.agent.TurnRecovery
@@ -54,9 +58,8 @@ class ToolSettlementRecoveryDeviceTest {
     @Test fun gatewayPreparationRollsBackAndBudgetReservationCannotReplay() =
         Fixture().use { f ->
             val store =
-                com.hilex.app.infrastructure.tools.RoomToolGatewayStore(f.storage, f.clock) {
-                    UUID.randomUUID().toString()
-                }
+                com.hilex.app.infrastructure.tools
+                    .RoomToolGatewayStore(f.storage, f.clock)
             val command =
                 com.hilex.app.application.tools.PrepareToolCall(
                     "turn",
@@ -82,12 +85,11 @@ class ToolSettlementRecoveryDeviceTest {
             assertEquals("session", store.running(row.id).sessionId)
         }
 
-    @Test fun gatewayScriptParentChecksOwnershipAndCommitsAuditAtomically() =
+    @Test fun gatewayScriptParentChecksOwnershipAndCommitsProvenanceAtomically() =
         Fixture().use { f ->
             val store =
-                com.hilex.app.infrastructure.tools.RoomToolGatewayStore(f.storage, f.clock) {
-                    UUID.randomUUID().toString()
-                }
+                com.hilex.app.infrastructure.tools
+                    .RoomToolGatewayStore(f.storage, f.clock)
             val row = f.call("gateway-parent")
             val child =
                 com.hilex.app.application.tools.ScriptParentCommand(
@@ -99,37 +101,23 @@ class ToolSettlementRecoveryDeviceTest {
                     false,
                 )
             assertThrows(IllegalArgumentException::class.java) { store.recordScriptParent(child) }
-            assertTrue(
-                f.storage.auditEvents
-                    .recentByCorrelation("child-call", "script.bridge.call", 1)
-                    .isEmpty(),
-            )
+            assertNull(f.storage.scriptParentId("turn", child.callId))
             store.recordScriptParent(child.copy(sessionId = "session"))
-            assertEquals(
-                1,
-                f.storage.auditEvents
-                    .recentByCorrelation("child-call", "script.bridge.call", 1)
-                    .size,
-            )
+            assertEquals(row.id, f.storage.scriptParentId("turn", child.callId))
             assertThrows(IllegalStateException::class.java) {
                 f.storage.withTransaction {
                     store.recordScriptParent(child.copy(sessionId = "session", callId = "rolled-back-child"))
-                    error("rollback parent audit")
+                    error("rollback script provenance")
                 }
             }
-            assertTrue(
-                f.storage.auditEvents
-                    .recentByCorrelation("rolled-back-child", "script.bridge.call", 1)
-                    .isEmpty(),
-            )
+            assertNull(f.storage.scriptParentId("turn", "rolled-back-child"))
         }
 
     @Test fun gatewayLoopSnapshotHonorsSteeringAndRejectsUntrustedObservationAudit() =
         Fixture().use { f ->
             val store =
-                com.hilex.app.infrastructure.tools.RoomToolGatewayStore(f.storage, f.clock) {
-                    UUID.randomUUID().toString()
-                }
+                com.hilex.app.infrastructure.tools
+                    .RoomToolGatewayStore(f.storage, f.clock)
             f.call("first-loop-call")
             f.persist("first-loop-call")
             val snapshot = store.loopHistory("turn")
@@ -139,40 +127,39 @@ class ToolSettlementRecoveryDeviceTest {
             assertTrue(store.loopHistory("turn").calls.isEmpty())
             f.call("second-loop-call")
             f.persist("second-loop-call")
-            val payload =
-                StorageAuditSink.payload(
-                    DispatchAuditEvent(
-                        correlationId = "turn",
-                        turnId = "turn",
-                        sessionId = "session",
-                        toolName = "read",
-                        toolVersion = "1",
-                        startedAt = 1L,
-                        policyDecidedAt = null,
-                        approvalAcquiredAt = null,
-                        executionStartedAt = 1L,
-                        finishedAt = 1L,
-                        code = DispatchOutcomeCode.SUCCESS,
-                        decisionSource = DecisionSource.POLICY,
-                        operationClass = ToolOperationClass.READ_ONLY,
-                        bindingHash = null,
-                        actionFingerprint = null,
-                        outputHash = null,
-                        outputTruncated = false,
-                        executionDetail = buildJsonObject { put("trusted", true) },
-                        jobObservation = true,
-                    ),
+            val event =
+                DispatchAuditEvent(
+                    correlationId = "second-loop-call",
+                    turnId = "turn",
+                    sessionId = "session",
+                    toolName = "read",
+                    toolVersion = "1",
+                    startedAt = 1L,
+                    policyDecidedAt = null,
+                    approvalAcquiredAt = null,
+                    executionStartedAt = 1L,
+                    finishedAt = 1L,
+                    code = DispatchOutcomeCode.SUCCESS,
+                    decisionSource = DecisionSource.POLICY,
+                    operationClass = ToolOperationClass.READ_ONLY,
+                    bindingHash = null,
+                    actionFingerprint = null,
+                    outputHash = null,
+                    outputTruncated = false,
+                    executionDetail = buildJsonObject { put("trusted", true) },
+                    jobObservation = true,
                 )
-            f.storage.auditEvents.append("untrusted-audit", "second-loop-call", "tool_dispatch", "tool", payload, 2_001)
+            val payload = requireNotNull(event.executionDetail).toString()
+            val misleading =
+                fixtureToolObservation(
+                    DiagnosticContext(sessionId = "session", turnId = "turn", toolCallId = "second-loop-call"),
+                    "tool.execution_finished",
+                    payload,
+                )
             assertTrue(store.loopHistory("turn").observations.isEmpty())
-            f.storage.auditEvents.append(
-                "trusted-audit",
-                "second-loop-call",
-                "tool_dispatch",
-                "dispatcher",
-                payload,
-                2_002,
-            )
+            StorageAuditSink(f.storage).record(event)
+            assertEquals(1, DiagnosticArchives.clear(misleading))
+            assertTrue(diagnosticLines(misleading).isEmpty())
             val next = store.loopHistory("turn")
             assertEquals(listOf("second-loop-call"), next.calls.map { it.id })
             assertEquals(JsonPrimitive(true), next.observations["second-loop-call"]?.get("trusted"))
@@ -187,9 +174,7 @@ class ToolSettlementRecoveryDeviceTest {
                 ToolSettlement(
                     RoomToolSettlementStore(
                         f.storage,
-                        StorageAuditSink(f.storage.auditEvents) {
-                            UUID.randomUUID().toString()
-                        },
+                        StorageAuditSink(f.storage),
                         f.clock,
                     ) { UUID.randomUUID().toString() },
                     ToolPresentationSink { fact ->
@@ -235,16 +220,14 @@ class ToolSettlementRecoveryDeviceTest {
             )
         }
 
-    @Test fun preDispatchRejectionCommitsOriginalIdentityResultAndAuditBeforeProjection() =
+    @Test fun preDispatchRejectionCommitsOriginalIdentityResultAndDispatchFactsBeforeProjection() =
         Fixture().use { f ->
             var published = 0
             val settlement =
                 ToolSettlement(
                     RoomToolSettlementStore(
                         f.storage,
-                        StorageAuditSink(f.storage.auditEvents) {
-                            UUID.randomUUID().toString()
-                        },
+                        StorageAuditSink(f.storage),
                         f.clock,
                     ) { UUID.randomUUID().toString() },
                     ToolPresentationSink { fact ->
@@ -264,10 +247,10 @@ class ToolSettlementRecoveryDeviceTest {
                                 ?.status,
                         )
                         assertEquals(
-                            1,
-                            f.storage.auditEvents
-                                .listByCorrelation("malformed-call")
-                                .size,
+                            false,
+                            f.storage.toolCalls
+                                .resolve("malformed-call")
+                                .executionStarted,
                         )
                     },
                     { null },
@@ -283,14 +266,23 @@ class ToolSettlementRecoveryDeviceTest {
                     "Unavailable binding",
                     PreDispatchDenialKind.FRAMEWORK_REJECTED,
                 )
+            fixtureToolObservation(
+                DiagnosticContext(sessionId = "session", turnId = "turn", toolCallId = "malformed-call"),
+                "tool.execution_started",
+                "{}",
+            )
+            assertEquals(
+                com.hilex.feature.conversation.presentation.StopEffect.NOT_STARTED,
+                loadStopFacts(f.storage, "turn").actions.single().effect,
+            )
             assertEquals(DispatchOutcomeCode.UNKNOWN_TOOL, outcome.code)
             assertEquals(1, published)
         }
 
     @Test
     @Suppress("LongMethod") // Keep each injected transaction failure, rollback and retry assertion together.
-    fun preDispatchAuditAndBudgetFailureRollBackTheWholeCommand() {
-        for (phase in listOf("INSERT ON audit_events", "UPDATE ON goal_usage_reservations")) {
+    fun preDispatchFactAndBudgetFailureRollBackTheWholeCommand() {
+        for (phase in listOf("UPDATE OF executionStarted ON tool_calls", "UPDATE ON goal_usage_reservations")) {
             Fixture().use { f ->
                 val callId = "rejected"
                 check(RoomGoalToolCallBudget(f.storage, f.clock).reserve("turn", callId))
@@ -299,7 +291,7 @@ class ToolSettlementRecoveryDeviceTest {
                     ToolSettlement(
                         RoomToolSettlementStore(
                             f.storage,
-                            StorageAuditSink(f.storage.auditEvents) { UUID.randomUUID().toString() },
+                            StorageAuditSink(f.storage),
                             f.clock,
                         ) { UUID.randomUUID().toString() },
                         ToolPresentationSink { published++ },
@@ -321,11 +313,6 @@ class ToolSettlementRecoveryDeviceTest {
                 assertEquals(0, published)
                 assertNull(f.storage.toolCalls.byTurnAndCallId("turn", callId))
                 assertNull(f.storage.toolResults.byToolCall(callId))
-                assertTrue(
-                    f.storage.auditEvents
-                        .listByCorrelation(callId)
-                        .isEmpty(),
-                )
                 assertEquals(
                     0,
                     f.storage.goals
@@ -359,10 +346,10 @@ class ToolSettlementRecoveryDeviceTest {
                 )
                 assertNotNull(f.storage.toolResults.byToolCall(callId))
                 assertEquals(
-                    1,
-                    f.storage.auditEvents
-                        .listByCorrelation(callId)
-                        .size,
+                    false,
+                    f.storage.toolCalls
+                        .resolve(callId)
+                        .executionStarted,
                 )
             }
         }
@@ -759,9 +746,7 @@ class ToolSettlementRecoveryDeviceTest {
         fun persist(id: String) =
             RoomToolSettlementStore(
                 storage,
-                StorageAuditSink(storage.auditEvents) {
-                    UUID.randomUUID().toString()
-                },
+                StorageAuditSink(storage),
                 clock,
             ) { UUID.randomUUID().toString() }.persist(
                 ToolSettlementCommand(

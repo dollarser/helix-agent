@@ -126,6 +126,10 @@ data class ModelMessage(
     val isToolError: Boolean = false,
     val responseReviewControl: Boolean = false,
     val omittedUserImages: Int = 0,
+    val toolMediaOmissions: Set<ToolMediaOmission> = emptySet(),
+    val toolImageSelection: ToolImageSelection? = null,
+    val toolTextPreview: ToolTextPreview? = null,
+    val toolTextDelivery: ToolTextDelivery? = null,
 ) {
     /** The review instruction remains at the historical answer boundary. */
     val leadingSystem: Boolean get() = role == ModelRole.SYSTEM && !responseReviewControl
@@ -133,8 +137,20 @@ data class ModelMessage(
     /** Wire text includes a closed observation notice without changing canonical history text. */
     val modelText: String
         get() {
-            if (omittedUserImages == 0) return text + imageOmission?.notice.orEmpty()
-            val notice = "\n[Trailing user image attachments omitted from this request: $omittedUserImages.]"
+            val notice =
+                when {
+                    omittedUserImages > 0 -> {
+                        "\n[Trailing user image attachments omitted from this request: $omittedUserImages.]"
+                    }
+
+                    toolImageSelection != null -> {
+                        toolImageSelection.notice + imageOmission?.notice.orEmpty()
+                    }
+
+                    else -> {
+                        return text + imageOmission?.notice.orEmpty()
+                    }
+                }
             if (text.length + notice.length <= MAX_TEXT_LENGTH) return text + notice
             val suffix = "\n[End of earlier message text omitted.]$notice"
             return text.take(MAX_TEXT_LENGTH - suffix.length).dropLastWhile { it.isHighSurrogate() } + suffix
@@ -142,7 +158,7 @@ data class ModelMessage(
 
     /** Strip only typed visual projection, never arbitrary text, identity or tool-call changes. */
     fun withoutVisualProjection(): ModelMessage =
-        copy(images = emptyList(), imageOmission = null, omittedUserImages = 0)
+        copy(images = emptyList(), imageOmission = null, omittedUserImages = 0, toolImageSelection = null)
 
     init {
         require(!responseReviewControl || role == ModelRole.SYSTEM)
@@ -185,10 +201,10 @@ data class ModelMessage(
         }
     }
 
-    internal companion object {
-        const val MAX_TEXT_LENGTH = 262_144
+    companion object {
+        internal const val MAX_TEXT_LENGTH = 262_144
         const val MAX_IMAGES_PER_MESSAGE = 4
-        const val MAX_TOOL_CALLS_PER_MESSAGE = 32
+        internal const val MAX_TOOL_CALLS_PER_MESSAGE = 32
     }
 }
 

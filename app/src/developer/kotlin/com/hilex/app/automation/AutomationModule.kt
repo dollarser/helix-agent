@@ -2,10 +2,12 @@ package com.hilex.app.automation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.core.policy.UserScope
 import com.hilex.extensions.mobileuse.MobileUsePlugin
 import com.hilex.extensions.mobileuse.MobileWorkflowAccess
 import com.hilex.extensions.mobileuse.MobileWorkflowFiles
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayLifecycle
 import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedBackend
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
@@ -34,6 +36,7 @@ internal object AutomationModule {
                 com.hilex.tools.deviceaccess.DeviceAccess
                     .root("mobile-use")
             },
+            recordDisplayDiagnostic = BackgroundDisplayDiagnostics::record,
             adb = { computerAdbBackend },
         )
 
@@ -128,6 +131,11 @@ internal object AutomationModule {
                 }.also { runtime = it }
         if (plugins.find(MobileUsePlugin.PLUGIN_ID) == null) plugins.register(plugin)
         plugin.permissionCenter.displayPresentation = { event ->
+            if (event.lifecycle != AutomationDisplayLifecycle.ACTIVE &&
+                event.lifecycle != AutomationDisplayLifecycle.CREATING
+            ) {
+                android.util.Log.i("HelixDisplay", "generation=${event.generation} display=${event.lifecycle}")
+            }
             displayPresentation(
                 com.hilex.feature.conversation.presentation.DisplayExecutionUi(
                     event.sessionId,

@@ -40,9 +40,13 @@ class SessionCreationService(
     fun setAllowed(
         source: String,
         allowed: Boolean,
-    ) = store.transaction {
-        val revision = Math.addExact(store.grant(source)?.revision ?: 0L, 1L)
-        store.saveGrant(SessionCreationGrantEntity(source, allowed, revision))
+    ) {
+        val revision =
+            store.transaction {
+                val next = Math.addExact(store.grant(source)?.revision ?: 0L, 1L)
+                store.saveGrant(SessionCreationGrantEntity(source, allowed, next))
+                next
+            }
         store.auditGrant(source, allowed, revision, now())
     }
 

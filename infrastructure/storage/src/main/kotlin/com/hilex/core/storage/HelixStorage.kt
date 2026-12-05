@@ -13,7 +13,7 @@ import com.hilex.core.storage.repository.A2aCapabilityRepository
 import com.hilex.core.storage.repository.A2aTaskRepository
 import com.hilex.core.storage.repository.ApprovalRepository
 import com.hilex.core.storage.repository.ArtifactRepository
-import com.hilex.core.storage.repository.AuditEventRepository
+import com.hilex.core.storage.repository.AuthorizationChange
 import com.hilex.core.storage.repository.CapabilityGrantRepository
 import com.hilex.core.storage.repository.ExecutionRepository
 import com.hilex.core.storage.repository.ExecutionTargetRepository
@@ -64,6 +64,7 @@ class HelixStorage internal constructor(
         File(requireNotNull((contentStore as? FileContentStore)?.root?.parentFile), "workspaces"),
     private val composerDirectory: File =
         File(requireNotNull((contentStore as? FileContentStore)?.root), "composer-input"),
+    private val observeGrant: (AuthorizationChange) -> Unit = {},
 ) {
     val portableState by lazy {
         com.hilex.core.storage.backup
@@ -80,18 +81,6 @@ class HelixStorage internal constructor(
             database.projectDao(),
             ::withTransaction,
             directoryAvailable = { ref -> workspaces.find(ref.scopeId)?.availability == "READY" },
-            audit = { id, type ->
-                auditEvents.append(
-                    java.util.UUID
-                        .randomUUID()
-                        .toString(),
-                    id,
-                    type,
-                    "USER",
-                    "{}",
-                    System.currentTimeMillis(),
-                )
-            },
         )
     }
 
@@ -147,6 +136,7 @@ class HelixStorage internal constructor(
         com.hilex.core.storage.repository.SessionAccessRepository(
             database.sessionAccessDao(),
             database.sessionHistoryDao(),
+            { change -> afterCommit { observeGrant(change) } },
         )
     }
 
@@ -175,6 +165,7 @@ class HelixStorage internal constructor(
     val messageReferenceSnapshots: MessageReferenceSnapshotRepository by lazy {
         MessageReferenceSnapshotRepository(database.messageReferenceSnapshotDao(), contentStore)
     }
+    val turnTraces get() = database.turnTraceDao()
     val turns: TurnRepository by lazy { TurnRepository(database.turnDao()) }
     val turnRuntimeRecords: TurnRuntimeRecordRepository by lazy {
         TurnRuntimeRecordRepository(database.turnRuntimeRecordDao())
@@ -183,6 +174,32 @@ class HelixStorage internal constructor(
         TurnReviewReceiptRepository(database.turnReviewReceiptDao())
     }
     val modelCalls: ModelCallRepository by lazy { ModelCallRepository(database.modelCallDao(), ::withTransaction) }
+
+    fun recordScriptParent(
+        sessionId: String,
+        turnId: String,
+        childCallId: String,
+        parentCallId: String,
+        parentName: String,
+        retainingExecution: Boolean,
+    ) = withTransaction {
+        require(turns.resolve(turnId).sessionId == sessionId && childCallId != parentCallId) { "SCRIPT_OWNER_MISMATCH" }
+        val parent = toolCalls.byTurnAndCallId(turnId, parentCallId)
+        require(
+            parent != null && parent.name == parentName &&
+                (parent.state == "RUNNING" || (retainingExecution && parent.state == "COMPLETED")),
+        ) { "SCRIPT_PARENT_NOT_RUNNING" }
+        database.scriptCallParentDao().insert(
+            com.hilex.core.storage.entity
+                .ScriptCallParentEntity(turnId, childCallId, parent.id),
+        )
+    }
+
+    fun scriptParentId(
+        turnId: String,
+        childCallId: String,
+    ): String? = database.scriptCallParentDao().parentId(turnId, childCallId)
+
     val toolCalls: ToolCallRepository by lazy { ToolCallRepository(database.toolCallDao(), ::withTransaction) }
     val toolResults: ToolResultRepository by lazy { ToolResultRepository(database.toolResultDao(), contentStore) }
     val toolCallReviews: ToolCallReviewRepository by lazy {
@@ -247,7 +264,8 @@ class HelixStorage internal constructor(
             }
         }
     }
-    val auditEvents: AuditEventRepository by lazy { AuditEventRepository(database.auditEventDao()) }
+    val jobObservations by lazy { database.jobObservationDao() }
+    val runtimeJobs by lazy { database.runtimeJobDao() }
     val providerConfigs: ProviderConfigRepository by lazy {
         ProviderConfigRepository(database.providerConfigDao())
     }
@@ -293,8 +311,39 @@ class HelixStorage internal constructor(
     }
     val a2aTasks: A2aTaskRepository by lazy { A2aTaskRepository(database.a2aTaskDao()) }
 
+    private class CommitScope {
+        val observations = mutableListOf<() -> Unit>()
+        var rollbackOnly = false
+    }
+
+    private val commitScope = ThreadLocal<CommitScope>()
+
+    /** Synchronous commands share the outer Room transaction and its commit outcome. */
     fun withTransaction(block: () -> Unit) {
-        contentStore.withPublication { database.runInTransaction(Runnable { block() }) }
+        val outer = commitScope.get()
+        val scope = outer ?: CommitScope()
+        var completed = false
+        try {
+            if (outer == null) commitScope.set(scope)
+            contentStore.withPublication { database.runInTransaction(Runnable { block() }) }
+            completed = true
+        } finally {
+            if (!completed) scope.rollbackOnly = true
+            if (outer == null) commitScope.remove()
+        }
+        if (outer == null && !scope.rollbackOnly) {
+            scope.observations.forEach(::afterCommit)
+        }
+    }
+
+    /** Unmanaged Room transactions have no observable commit here. Omit diagnostics in that case. */
+    fun afterCommit(observe: () -> Unit) {
+        val scope = commitScope.get()
+        if (scope != null) {
+            scope.observations.add(observe)
+        } else if (!database.inTransaction()) {
+            observe()
+        }
     }
 
     /** Closes the database; a later [open] over the same file sees exactly the committed rows. */
@@ -332,14 +381,12 @@ class HelixStorage internal constructor(
                 goalControls.bySession(sessionId).forEach { control ->
                     val goal = goals.resolve(control.goalId)
                     check(goal.state != "RUNNING" && goalRuns.listOpenByGoal(goal.id).isEmpty())
-                    auditEvents.deleteByCorrelations(listOf(goal.correlationId, goal.id))
                     goals.delete(goal.id)
                     removedGoalIds += goal.id
                     goal.planId?.takeIf { goals.countByPlan(it) == 0 }?.let(plans::delete)
                 }
                 database.workspaceDao().releaseOwnership(sessionId)
                 database.interactionReceiptDao().deleteBySession(sessionId)
-                database.auditEventDao().deleteForSession(sessionId)
                 check(database.sessionDao().deletePermanently(sessionId) == 1) { "session deletion lost its target" }
             }
             val deletedBodies =
@@ -373,7 +420,10 @@ class HelixStorage internal constructor(
     }
 
     companion object {
-        fun create(context: Context): HelixStorage {
+        fun create(
+            context: Context,
+            observeGrant: (AuthorizationChange) -> Unit = {},
+        ): HelixStorage {
             val database = openDevelopmentDatabase(context, HelixDatabase.DATABASE_NAME)
             val contentStore = FileContentStore(File(context.filesDir, CONTENT_DIR))
             return HelixStorage(
@@ -382,6 +432,7 @@ class HelixStorage internal constructor(
                 AndroidKeystoreSecretStore.create(context),
                 File(context.filesDir, "workspaces"),
                 File(context.noBackupFilesDir, "composer-input"),
+                observeGrant,
             )
         }
 
@@ -393,6 +444,7 @@ class HelixStorage internal constructor(
             context: Context,
             databaseName: String,
             contentDir: File,
+            observeGrant: (AuthorizationChange) -> Unit = {},
         ): HelixStorage {
             val database = openDevelopmentDatabase(context, databaseName)
             return HelixStorage(
@@ -400,6 +452,7 @@ class HelixStorage internal constructor(
                 FileContentStore(contentDir),
                 AndroidKeystoreSecretStore.create(context),
                 File(contentDir.parentFile, "workspaces-$databaseName"),
+                observeGrant = observeGrant,
             )
         }
 

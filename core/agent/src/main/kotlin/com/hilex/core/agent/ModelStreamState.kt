@@ -29,7 +29,9 @@ class ModelStreamState(
     var failureDiagnostic: com.hilex.core.model.ModelFailureDiagnostic? = null
         private set
 
-    private var reportedUsage: String? = null
+    internal var lastReportedUsage: ModelEvent.Usage? = null
+        private set
+    private val reportedUsage: String? get() = lastReportedUsage?.let(::usageToJson)
     private var clientObservation: ModelClientObservation? = null
     val usageJson: String?
         get() {
@@ -122,7 +124,7 @@ class ModelStreamState(
             is ModelEvent.Usage -> {
                 inputTokens = event.inputTokens
                 outputTokens = event.outputTokens
-                reportedUsage = usageToJson(event)
+                lastReportedUsage = event
             }
 
             is ModelEvent.Refusal -> {

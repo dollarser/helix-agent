@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.model.SessionPermissionMode
@@ -51,11 +53,11 @@ class DetachedJobTasksDeviceTest {
                     .listByTurn(f.id)
                     .size,
             )
-            assertTrue(
-                f.storage.auditEvents
-                    .listByCorrelation(f.id)
-                    .any { it.type == "proot.job_user_action" },
-            )
+            val observations = mutableListOf<String>()
+            DiagnosticArchives.export(DiagnosticFilter(event = "proot.job_user_action", toolCallId = f.id)) {
+                observations.add(it)
+            }
+            assertTrue(observations.isNotEmpty())
         }
     }
 

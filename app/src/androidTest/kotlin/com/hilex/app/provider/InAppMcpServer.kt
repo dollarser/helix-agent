@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class InAppMcpServer(
     concurrentRequests: Boolean = false,
     private val readText: String = READ_TEXT,
+    private val toolReply: (() -> JSONObject)? = null,
+    private val readOnlyHint: Boolean = true,
     private val onMethod: (String) -> Unit = {},
 ) : AutoCloseable {
     private val workers =
@@ -157,7 +159,7 @@ internal class InAppMcpServer(
                                     ).put(
                                         "annotations",
                                         JSONObject()
-                                            .put("readOnlyHint", true)
+                                            .put("readOnlyHint", readOnlyHint)
                                             .put("destructiveHint", false),
                                     ),
                             ),
@@ -165,7 +167,7 @@ internal class InAppMcpServer(
             }
 
             "tools/call" -> {
-                JSONObject()
+                toolReply?.invoke() ?: JSONObject()
                     .put(
                         "content",
                         JSONArray().put(JSONObject().put("type", "text").put("text", readText)),

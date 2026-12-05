@@ -9,6 +9,34 @@ import com.hilex.core.storage.entity.TurnEntity
 @Dao
 @Suppress("TooManyFunctions") // One Turn query/CAS authority, including batched startup inspection.
 interface TurnDao {
+    @Query("UPDATE turns SET humanHandoffState = :state, humanHandoffAt = :at WHERE id = :id")
+    fun recordHumanHandoff(
+        id: String,
+        state: String,
+        at: Long,
+    ): Int
+
+    @Query(
+        "UPDATE turns SET recoveryClaimedAt = :at " +
+            "WHERE id = :id AND recoveryClaimedAt IS NULL AND recoveryEndedReason IS NULL",
+    )
+    fun claimRecovery(
+        id: String,
+        at: Long,
+    ): Int
+
+    @Query("UPDATE turns SET recoveryEndedReason = :reason WHERE id = :id AND recoveryEndedReason IS NULL")
+    fun endRecovery(
+        id: String,
+        reason: String,
+    ): Int
+
+    @Query(
+        "UPDATE turns SET loopResetOrdinal = (SELECT MAX(ordinal) FROM tool_calls WHERE turnId = :id) " +
+            "WHERE id = :id",
+    )
+    fun resetLoopProgress(id: String): Int
+
     @Query(
         "SELECT * FROM turns WHERE resultCollectedAt IS NULL " +
             "OR state NOT IN ('COMPLETED', 'FAILED', 'CANCELLED', 'INTERRUPTED') " +

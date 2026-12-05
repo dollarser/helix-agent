@@ -5,7 +5,6 @@ import com.hilex.app.goal.toStoredGoal
 import com.hilex.core.agent.GoalEvent
 import com.hilex.core.agent.GoalReducer
 import com.hilex.core.agent.turn.TurnGoalDeliveryInvalidation
-import com.hilex.core.model.Clock
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.GoalControlEntity
 import com.hilex.core.storage.mapping.StoredGoal
@@ -17,8 +16,6 @@ import kotlinx.serialization.json.jsonPrimitive
 /** One writer of accepted Goal edits after the original Turn durably settles. */
 internal class RoomGoalEditSettlement(
     private val storage: HelixStorage,
-    private val clock: Clock,
-    private val ids: () -> String,
 ) {
     fun settle(turnId: String): List<TurnGoalDeliveryInvalidation> {
         val discarded = mutableListOf<TurnGoalDeliveryInvalidation>()
@@ -32,14 +29,6 @@ internal class RoomGoalEditSettlement(
                         !storage.goalTurnBindings.hasUnsettledCalls(goal.id)
                 val applied = eligible && applyEdit(goal, control)
                 check(storage.goalControls.settle(control.goalId, control.revision) == 1)
-                storage.auditEvents.append(
-                    ids(),
-                    goal.correlationId,
-                    if (applied) "goal.edit_applied" else "goal.edit_discarded",
-                    "USER",
-                    """{"revision":${storage.goalControls.find(goal.id)?.revision}}""",
-                    clock.now().toEpochMilli(),
-                )
                 if (!applied) discarded += TurnGoalDeliveryInvalidation(control.sessionId, goal.id)
             }
         }
@@ -59,12 +48,7 @@ internal class RoomGoalEditSettlement(
         }
         pending["objective"]?.jsonPrimitive?.content?.let { storage.goals.updateObjective(goal.id, it) }
         if (pending["action"]?.jsonPrimitive?.content == "resume" && goal.state == "BLOCKED") {
-            com.hilex.app.infrastructure.agent
-                .RoomGoalBlockerResolution(
-                    storage,
-                    clock,
-                    ids,
-                ).resolve(goal.id, control.sessionId, contextFits = false)
+            RoomGoalBlockerResolution(storage).resolve(goal.id, control.sessionId, contextFits = false)
         }
         return true
     }

@@ -60,12 +60,7 @@ internal class RoomRecoveryObservationStore(
         return result
     }
 
-    private fun preparedCalls(sessionId: String): Set<String> =
-        storage.auditEvents
-            .listByCorrelation(sessionId)
-            .filter { it.type == "cli.job_prepared" }
-            .map { it.id }
-            .toSet()
+    private fun preparedCalls(sessionId: String): Set<String> = storage.runtimeJobs.subscriptionIds(sessionId).toSet()
 
     private fun interruptedModelCalls(
         turnId: String,
@@ -74,6 +69,6 @@ internal class RoomRecoveryObservationStore(
         storage.modelCalls
             .listByTurn(turnId)
             .filter {
-                it.state == "INTERRUPTED" && "cli-job-${it.id}" in prepared
+                it.state == "INTERRUPTED" && it.id in prepared
             }.map { it.id }
 }

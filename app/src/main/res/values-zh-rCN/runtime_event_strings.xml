@@ -1,0 +1,18 @@
+<resources>
+    <string name="event_model_attempt_started">模型请求开始</string>
+    <string name="event_model_attempt_finished">模型请求结束</string>
+    <string name="event_model_retry_scheduled">已安排模型重试</string>
+    <string name="event_model_exchange_started">服务商 HTTP 请求开始</string>
+    <string name="event_model_exchange_finished">服务商 HTTP 请求结束</string>
+    <string name="event_model_exchange_retry_scheduled">已安排服务商 HTTP 请求重试</string>
+    <string name="event_tool_queued">工具调用已排队</string>
+    <string name="event_tool_dispatch_started">工具调度开始</string>
+    <string name="event_tool_policy_decided">策略判定已记录</string>
+    <string name="event_tool_authorization_waiting">正在等待授权</string>
+    <string name="event_tool_authorization_decided">授权结果已记录</string>
+    <string name="event_tool_execution_started">工具执行开始</string>
+    <string name="event_tool_dispatch_finished">工具调度结束</string>
+    <string name="event_tool_execution_finished">工具执行结束</string>
+    <string name="event_model_call_id">模型调用 · %1$s</string>
+    <string name="event_tool_call_id">工具调用 · %1$s</string>
+</resources>

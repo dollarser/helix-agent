@@ -67,6 +67,7 @@ internal class AgentLoopHost(
             runtimeAccounting = TurnRuntimeAccounting(storage),
             provenance = RoomRequestProvenance(storage),
             beforeModelStream = beforeModelStream,
+            observations = com.hilex.app.diagnostics.runObservationSink,
             models =
                 object : AgentModelAccess {
                     override suspend fun modelProviderFor(

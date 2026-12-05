@@ -199,9 +199,10 @@ class ConversationToolFlowDeviceTest {
                 compose.onNodeWithTag(liveTag).performClick()
                 reveal("tool-row-${running.callId}")
                 compose.onNodeWithTag("tool-row-state-${running.callId}", true).assertIsDisplayed()
-                reveal("tool-group-toggle-$first")
-                compose.onNodeWithTag("tool-row-$first").assertDoesNotExist()
-                screenshot("running-and-collapsed")
+                reveal("tool-row-$first")
+                compose.onNodeWithTag("tool-row-$first").assertIsDisplayed()
+                compose.onNodeWithTag("tool-group-toggle-$first").assertDoesNotExist()
+                screenshot("running-process-expanded")
                 release.countDown()
                 compose.waitUntil(60_000) {
                     c.chatService.screen.value.toolTimeline
@@ -220,9 +221,11 @@ class ConversationToolFlowDeviceTest {
                         .any { it.state == ToolCallState.NEEDS_REVIEW }
                 }
                 compose.waitUntil(30_000) {
-                    c.chatService.screen.value.messages
-                        .any { it.content == "SYNTHETIC_NOISE_END" }
+                    c.storage.turns
+                        .resolve(running.turnId)
+                        .state == com.hilex.core.model.TurnState.NEEDS_REVIEW.name
                 }
+                assertEquals(8, step.get())
                 val state = c.chatService.screen.value
                 val failed = state.toolTimeline.single { it.state == ToolCallState.FAILED }
                 val unknown = state.toolTimeline.single { it.state == ToolCallState.NEEDS_REVIEW }

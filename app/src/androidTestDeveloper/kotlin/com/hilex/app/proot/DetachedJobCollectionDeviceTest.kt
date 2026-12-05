@@ -59,7 +59,7 @@ class DetachedJobCollectionDeviceTest {
                 "{}",
                 "FAILED",
             )
-            assertNull(f.storage.auditEvents.find("proot-job-$failedStart"))
+            assertNull(f.storage.runtimeJobs.proot(failedStart))
             val executor = f.ownership.guard(collector.executor())
             listOf("never-prepared", failedStart).forEach { original ->
                 val call = f.call.copy(args = buildJsonObject { put("originalCallId", original) })
@@ -128,13 +128,13 @@ class DetachedJobCollectionDeviceTest {
             assertTrue(foreign.sideEffectFree)
             assertFalse(foreign.requiresReview)
             assertEquals(0, settlements)
-            assertNull(f.storage.auditEvents.find("proot-collected-${f.job.binding.toolCallId}"))
+            assertNull(requireNotNull(f.storage.runtimeJobs.proot(f.job.binding.toolCallId)).collectedCommit)
             assertThrows(IOException::class.java) { first.execute(f.call) }
             assertEquals(f.owner, f.ownership.retainedOwners().singleOrNull())
             assertFalse(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)
             val reloaded = f.ownership.guard(collector().executor())
             assertTrue(reloaded.execute(f.call) is ToolExecutorResult.Completed)
-            assertTrue(f.storage.auditEvents.find("proot-collected-${f.job.binding.toolCallId}") != null)
+            assertTrue(requireNotNull(f.storage.runtimeJobs.proot(f.job.binding.toolCallId)).collectedCommit != null)
             assertEquals(2, settlements)
             assertNull(f.ownership.retainedOwners().singleOrNull())
             assertTrue(requireNotNull(DetachedJobObservationStore(f.storage).read(f.job.binding)).settled)

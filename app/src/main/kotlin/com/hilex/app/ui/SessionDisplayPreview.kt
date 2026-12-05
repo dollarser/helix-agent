@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.hilex.app.R
 import com.hilex.app.automation.CrossAppPreviewHost
+import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.feature.conversation.presentation.DisplayExecutionState
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 
@@ -53,7 +54,18 @@ private fun PinnablePreview(display: DisplayExecutionUi) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (CrossAppPreviewHost.available(context)) open()
         }
-    DisposableEffect(Unit) { onDispose { if (floating) CrossAppPreviewHost.close() } }
+    DisposableEffect(Unit) {
+        BackgroundDisplayDiagnostics.record(display.generation, "preview.host_attached")
+        android.util.Log.i("HelixDisplay", "generation=${display.generation} preview=host_attached")
+        onDispose {
+            BackgroundDisplayDiagnostics.record(display.generation, "preview.host_detached")
+            android.util.Log.i(
+                "HelixDisplay",
+                "generation=${display.generation} preview=host_detached floating=$floating",
+            )
+            if (floating) CrossAppPreviewHost.close()
+        }
+    }
     if (!floating) {
         BackgroundDisplayPreview(
             display,

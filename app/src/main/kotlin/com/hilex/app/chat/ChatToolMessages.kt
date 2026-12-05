@@ -26,7 +26,6 @@ internal class ChatToolMessages(
         val session = storage.turns.resolve(turnId).sessionId
         return encoder.toolResultDraft(
             settled,
-            readerEnabled = ToolResultContract.visible(pipeline, session, ToolResultReadTool.NAME),
             logAvailable =
                 ToolResultContract.logAvailable(storage, turnId, reference.substringAfter('/'), settled.toolName) {
                     ToolResultContract.visible(pipeline, session, ToolResultContract.LOG_READ_TOOL)

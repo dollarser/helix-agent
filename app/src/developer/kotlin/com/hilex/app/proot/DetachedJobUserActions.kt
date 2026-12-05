@@ -1,8 +1,11 @@
 package com.hilex.app.proot
 
 import android.os.SystemClock
+import com.hilex.app.diagnostics.runObservationSink
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.RunLogScope
+import com.hilex.core.model.observe
 import com.hilex.core.storage.HelixStorage
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ExecutionOwnership
@@ -42,14 +45,14 @@ internal class DetachedJobUserActions(
         check(binding.turnId == job.turnId) { "Original Job turn changed" }
         check(storage.toolCalls.byTurnAndCallId(job.turnId, job.callId)?.name == DetachedJobTools.START)
         val id = UUID.randomUUID().toString()
-        audit(id, job, action, "REQUESTED")
+        observeAction(id, job, action, "REQUESTED")
         val result =
             try {
                 execute(id, job, action, cancelled)
             } catch (_: Exception) {
                 BackgroundJobActionOutcome.FAILED
             }
-        audit("$id-result", job, action, result.name)
+        observeAction("$id-result", job, action, result.name)
         return result
     }
 
@@ -190,24 +193,21 @@ internal class DetachedJobUserActions(
         }
     }
 
-    private fun audit(
+    private fun observeAction(
         id: String,
         job: BackgroundJobUi,
         action: BackgroundJobAction,
         result: String,
     ) {
-        storage.auditEvents.append(
-            "user-job-$id",
-            job.sessionId,
+        runObservationSink.observe(
+            RunLogScope(job.sessionId, job.turnId, toolCallId = job.callId),
             "proot.job_user_action",
-            "user",
             buildJsonObject {
-                put("toolCallId", job.callId)
-                put("turnId", job.turnId)
+                put("actionId", id)
+                put("actor", "user")
                 put("action", action.name)
                 put("result", result)
-            }.toString(),
-            System.currentTimeMillis(),
+            },
         )
     }
 

@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.core.storage.entity.SessionEntity
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.entity.TurnEntity
+import com.hilex.core.storage.repository.AuthorizationChange
+import com.hilex.core.storage.repository.SessionAccessRepository
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -49,7 +51,9 @@ class SessionAccessStorageDeviceTest {
                 ToolCallEntity("call", "turn", "wire", "session_rename", "1", "{}", "a".repeat(64), "RUNNING"),
             )
             var dao = db.sessionAccessDao()
-            val initial = dao.setGrant("source", "target", false, true)
+            val changes = mutableListOf<AuthorizationChange>()
+            val repository = SessionAccessRepository(dao, db.sessionHistoryDao()) { changes.add(it) }
+            val initial = repository.setGrant("source", "target", false, true)
             assertEquals(listOf("target"), dao.list("source", null, 20).map { it.targetSessionId })
             assertEquals(
                 0,
@@ -60,7 +64,7 @@ class SessionAccessStorageDeviceTest {
                 dao.rename("source", "target", initial.revision, "turn", "call", "target", "renamed", "renamed"),
             )
             assertEquals("scope:unchanged", db.sessionDao().byId("target")?.directoryRef)
-            dao.setGrant("source", "target", false, false)
+            repository.setGrant("source", "target", false, false)
             assertEquals(emptyList<String>(), dao.list("source", null, 20).map { it.targetSessionId })
             assertEquals(
                 0,
@@ -70,14 +74,13 @@ class SessionAccessStorageDeviceTest {
             db = open()
             dao = db.sessionAccessDao()
             assertEquals(2L, dao.grant("source", "target")?.revision)
-            val audits = db.auditEventDao().listByCorrelation("source")
-            assertEquals(2, audits.size)
-            assertEquals("session.access_grant", audits.last().type)
-            assertEquals("user", audits.last().actor)
+            assertEquals(2, changes.size)
+            assertEquals("source", changes.last().sessionId)
+            assertEquals("session.access_grant", changes.last().event)
             assertEquals(
-                "{\"sourceSessionId\":\"source\",\"targetSessionId\":\"target\"," +
+                "{\"actor\":\"user\",\"sourceSessionId\":\"source\",\"targetSessionId\":\"target\"," +
                     "\"readHistory\":false,\"manageMetadata\":false,\"delegateTasks\":false,\"revision\":2}",
-                audits.last().redactedPayload,
+                changes.last().fields.toString(),
             )
             val renewed = dao.setGrant("source", "target", true, true)
             assertEquals(3L, renewed.revision)

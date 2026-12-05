@@ -303,10 +303,8 @@ internal class RoomConversationHistoryReader(
     private fun budgetDetail(turn: TurnEntity): String? {
         if (turn.errorCode !in BudgetStopReasons.turn) return null
         val call = storage.modelCalls.listByTurn(turn.id).lastOrNull() ?: return null
-        val event =
-            storage.auditEvents.listByCorrelation(call.id).lastOrNull { it.type == "budget.request" } ?: return null
-        val fields =
-            runCatching { Json.parseToJsonElement(event.redactedPayload).jsonObject }.getOrNull() ?: return null
+        val budget = call.budgetRequest ?: return null
+        val fields = runCatching { Json.parseToJsonElement(budget).jsonObject }.getOrNull() ?: return null
         val keys =
             listOf(
                 "input",
@@ -316,7 +314,6 @@ internal class RoomConversationHistoryReader(
                 "history",
                 "images",
                 "used",
-                "totalLimit",
                 "admissionInput",
                 "window",
             )

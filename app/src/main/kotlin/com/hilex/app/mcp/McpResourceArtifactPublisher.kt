@@ -18,11 +18,18 @@ internal class McpResourceArtifactPublisher(
     private val scopeId: String,
     private val ownsTurn: (String, String) -> Boolean,
 ) {
-    @Suppress("TooGenericExceptionCaught") // File publication survives a failed registration; report partial status.
     fun publish(
         call: ExecutableToolCall,
         blob: McpResourceBlob,
         index: Int,
+    ): JsonObject = publish(call, blob, index, discardUnregistered = null)
+
+    /** Only call-result captures are staged. Explicit resources/read publishes a user-recoverable file. */
+    fun publish(
+        call: ExecutableToolCall,
+        blob: McpResourceBlob,
+        index: Int,
+        discardUnregistered: ((String, FileScopePath) -> Unit)?,
     ): JsonObject {
         val session = requireNotNull(call.sessionId) { "SESSION_REQUIRED" }
         val turn = requireNotNull(call.turnId) { "TURN_REQUIRED" }
@@ -36,20 +43,22 @@ internal class McpResourceArtifactPublisher(
                 WorkspaceLayout.OUTPUT,
                 sessionId = session,
                 turnId = turn,
+                createOnly = true,
             )
-        check(written.record.sha256 == blob.contentHash) { "MCP_RESOURCE_HASH_MISMATCH" }
-        checkActive(call)
-        val registered =
-            try {
-                sink.register(session, written.record)
-                true
-            } catch (failure: java.util.concurrent.CancellationException) {
-                throw failure
-            } catch (failure: InterruptedException) {
-                throw failure
-            } catch (_: Exception) {
-                false
-            }
+        var registered = false
+        try {
+            check(written.record.sha256 == blob.contentHash) { "MCP_RESOURCE_HASH_MISMATCH" }
+            checkActive(call)
+            registered =
+                if (discardUnregistered == null) {
+                    registerPublished(session, written.record)
+                } else {
+                    sink.register(session, written.record)
+                    true
+                }
+        } finally {
+            if (!registered) discardUnregistered?.invoke(session, path)
+        }
         // A registration failure cannot roll back a published file. Return its verified recovery
         // reference without inventing an artifact ID; the caller can use the normal file tools.
         return buildJsonObject {
@@ -62,6 +71,23 @@ internal class McpResourceArtifactPublisher(
             if (!registered) put("error", "ARTIFACT_REGISTRATION_FAILED")
         }
     }
+
+    // Explicit resources/read retains a verified recovery path on registration failure.
+    @Suppress("TooGenericExceptionCaught")
+    private fun registerPublished(
+        session: String,
+        record: WorkspaceArtifactStore.ArtifactRecord,
+    ): Boolean =
+        try {
+            sink.register(session, record)
+            true
+        } catch (cancel: java.util.concurrent.CancellationException) {
+            throw cancel
+        } catch (interrupted: InterruptedException) {
+            throw interrupted
+        } catch (_: Exception) {
+            false
+        }
 
     private fun checkActive(call: ExecutableToolCall) {
         if (call.cancel.isCancelled() || !Instant.now().isBefore(call.deadline)) {

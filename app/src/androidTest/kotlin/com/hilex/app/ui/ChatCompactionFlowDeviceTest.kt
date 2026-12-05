@@ -7,7 +7,10 @@ import androidx.compose.ui.test.performTextInput
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.clearSessionRunLog
+import com.hilex.app.audit.runLog
 import com.hilex.app.chat.textAnswerStream
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
@@ -192,6 +195,15 @@ class ChatCompactionFlowDeviceTest {
                         it.id to storage.messages.readContent(it)
                     }
                 chat.openSession(session)
+                compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
+                chat.closeSession()
+                compose.waitUntil(10_000) { chat.screen.value.openSessionId != session }
+                clearSessionRunLog(session)
+                chat.openSession(session)
+                compose.waitUntil(10_000) {
+                    chat.screen.value.messages
+                        .any { it.id in originals }
+                }
                 chat.setMode(if (goal) AgentMode.GOAL else AgentMode.CHAT)
                 val budgets =
                     TurnBudgets(maxOutputTokens = outputTokens)
@@ -277,12 +289,12 @@ class ChatCompactionFlowDeviceTest {
                 }
                 if (oversized) {
                     assertEquals("CONTEXT_WINDOW_LIMIT", turn.errorCode)
-                    val rejected = storage.auditEvents.listByCorrelation(modelCalls.last().id)
-                    assertTrue(rejected.none { it.type == "budget.admitted" })
+                    val rejected = runLog(DiagnosticFilter(modelCallId = modelCalls.last().id))
+                    assertTrue(rejected.none { it.event == "budget.admitted" })
                     val budget =
                         Json
                             .parseToJsonElement(
-                                rejected.single { it.type == "budget.request" }.redactedPayload,
+                                requireNotNull(modelCalls.last().budgetRequest),
                             ).jsonObject
                     assertTrue(
                         budget.getValue("admissionInput").jsonPrimitive.long +

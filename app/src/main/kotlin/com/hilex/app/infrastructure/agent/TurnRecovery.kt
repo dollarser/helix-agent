@@ -1,5 +1,8 @@
 package com.hilex.app.infrastructure.agent
 
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.app.recovery.GoalUsageReservations
 import com.hilex.core.agent.GoalRecovery
 import com.hilex.core.agent.PersistedGoal
@@ -17,6 +20,11 @@ import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.mapping.enumByName
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.UUID
 import com.hilex.core.agent.TurnRecovery as CoreTurnRecovery
 
@@ -26,8 +34,7 @@ import com.hilex.core.agent.TurnRecovery as CoreTurnRecovery
  * recovers its state at the next start, it never resurrects mid-death).
  *
  * [RecoveryCoordinator] (core:agent) makes the decisions from the persisted facts; this class
- * pairs the resulting writes with their audit events in a single [HelixStorage.withTransaction]
- * (doc 9.2: a Turn/ToolCall state update and its audit event commit together).
+ * commits the resulting state changes together and publishes observations after the commit.
  *
  * Invariants (asserted by the process-recovery fixture):
  * - a leftover non-terminal Turn is marked INTERRUPTED; RUNNING calls are parked INTERRUPTED,
@@ -73,9 +80,10 @@ internal class TurnRecovery(
         val unreadableTurns = mutableSetOf<String>()
         val appliedTurns = mutableListOf<TurnApplied>()
         val appliedGoals = mutableListOf<GoalApplied>()
+        val observations = RecoveryObservations()
         storage.withTransaction {
             val turns = scanPersistedTurns(unreadableTurns)
-            reconcileUnsettledUnderTerminalTurns(now, unreadableTurns)
+            reconcileUnsettledUnderTerminalTurns(now, unreadableTurns, observations)
             val affectedGoals =
                 unreadableTurns
                     .mapNotNull { turnId ->
@@ -84,33 +92,31 @@ internal class TurnRecovery(
             val goals = scanPersistedGoals().filterNot { it.goalId.value in affectedGoals }
             val plan = RecoveryCoordinator.plan(turns, goals)
             unreadableTurns.forEach { turnId ->
-                val id = "recovery-unreadable-turn:$turnId"
-                if (storage.auditEvents.find(id) == null) {
-                    storage.auditEvents.append(id, turnId, "recovery.turn_unreadable", "recovery", "{}", now)
-                }
+                observations.add(turnId, "recovery.turn_unreadable", buildJsonObject {})
             }
             storage.sessionInputs.parkAllPending("PROCESS_INTERRUPTED", now)
             storage.goalControls.allPending().forEach { control ->
                 if (control.goalId in affectedGoals) return@forEach
                 check(storage.goalControls.settle(control.goalId, control.revision) == 1)
-                audit(
+                observations.add(
                     storage.goals.resolve(control.goalId).correlationId,
                     "goal.edit_interrupted",
-                    """{"revision":${control.revision}}""",
-                    now,
+                    buildJsonObject { put("revision", control.revision) },
                 )
             }
             plan.interruptedTurns.forEach { interrupt ->
-                appliedTurns += applyTurnInterruption(interrupt, now)
+                appliedTurns += applyTurnInterruption(interrupt, now, observations)
             }
             plan.parkedGoals.forEach { park ->
-                appliedGoals += applyGoalPark(park, now)
+                appliedGoals += applyGoalPark(park, now, observations)
             }
             val interruptedModels = storage.modelCalls.interruptForInterruptedTurns(now)
             if (interruptedModels > 0) {
-                audit("process-recovery", "recovery.model_calls_interrupted", """{"count":$interruptedModels}""", now)
+                val body = buildJsonObject { put("count", interruptedModels) }
+                observations.add("process-recovery", "recovery.model_calls_interrupted", body)
             }
         }
+        observations.publish()
         return TurnRecoveryReport(
             interruptedTurns = appliedTurns.associate { applied -> applied.turnId to applied.uncertainToolCalls },
             cancelledToolCalls =
@@ -130,6 +136,7 @@ internal class TurnRecovery(
     private fun reconcileUnsettledUnderTerminalTurns(
         now: Long,
         unreadableTurns: MutableSet<String>,
+        observations: RecoveryObservations,
     ) {
         // A local settlement failure can precede a successfully persisted Turn failure.
         // Reconcile those children too; a terminal parent is not proof of settled effects.
@@ -156,7 +163,12 @@ internal class TurnRecovery(
             if (storage.goalUsageReservations.byId(reservation) != null) {
                 GoalUsageReservations(storage).settle(reservation, 0, 0, now)
             }
-            audit(call.turnId, "recovery.tool_settlement_incomplete", """{"callId":"${call.callId}"}""", now)
+            observations.add(
+                call.turnId,
+                "recovery.tool_settlement_incomplete",
+                buildJsonObject { put("callId", call.id) },
+                turnId = call.turnId,
+            )
         }
     }
 
@@ -191,6 +203,7 @@ internal class TurnRecovery(
     private fun applyTurnInterruption(
         interrupt: CoreTurnRecovery.Interrupt,
         now: Long,
+        observations: RecoveryObservations,
     ): TurnApplied {
         val turn = storage.turns.resolve(interrupt.turnId.value)
         val calls = applyToolCallRecovery(turn.id, now)
@@ -205,7 +218,7 @@ internal class TurnRecovery(
             if (turn.state == TurnState.CANCELLING.name) "USER_STOP" else turn.errorCode,
         )
         val uncertain = interrupt.uncertainToolCalls.map { it.value }
-        auditRecoveredTurn(turn.id, turn.sessionId, uncertain, calls, now)
+        observations.recoveredTurn(turn.id, turn.sessionId, uncertain, calls)
         return TurnApplied(turn.id, uncertain, calls.cancelled, calls.parked)
     }
 
@@ -254,38 +267,29 @@ internal class TurnRecovery(
         return ToolCallsApplied(cancelled, parked)
     }
 
-    private fun auditRecoveredTurn(
+    private fun RecoveryObservations.recoveredTurn(
         turnId: String,
         correlationId: String,
         uncertain: List<String>,
         calls: ToolCallsApplied,
-        now: Long,
     ) {
-        audit(
-            correlationId = correlationId,
-            type = "recovery.turn_interrupted",
-            payload =
-                """{"turn":"$turnId","uncertainToolCalls":[${uncertain.joinToString(",") { "\"$it\"" }}]}""",
-            at = now,
-        )
+        fun recordCalls(
+            event: String,
+            key: String,
+            callIds: List<String>,
+        ) {
+            val body =
+                buildJsonObject {
+                    put("turn", turnId)
+                    put(key, JsonArray(callIds.map(::JsonPrimitive)))
+                }
+            add(correlationId, event, body, turnId)
+        }
+        recordCalls("recovery.turn_interrupted", "uncertainToolCalls", uncertain)
         if (calls.cancelled.isNotEmpty()) {
-            audit(
-                correlationId = correlationId,
-                type = "recovery.tool_calls_cancelled_before_start",
-                payload =
-                    """{"turn":"$turnId","toolCalls":[${calls.cancelled.joinToString(",") { "\"$it\"" }}]}""",
-                at = now,
-            )
+            recordCalls("recovery.tool_calls_cancelled_before_start", "toolCalls", calls.cancelled)
         }
-        if (calls.parked.isNotEmpty()) {
-            audit(
-                correlationId = correlationId,
-                type = "recovery.tool_calls_parked",
-                payload =
-                    """{"turn":"$turnId","toolCalls":[${calls.parked.joinToString(",") { "\"$it\"" }}]}""",
-                at = now,
-            )
-        }
+        if (calls.parked.isNotEmpty()) recordCalls("recovery.tool_calls_parked", "toolCalls", calls.parked)
     }
 
     /**
@@ -297,6 +301,7 @@ internal class TurnRecovery(
     private fun applyGoalPark(
         park: GoalRecovery.Park,
         now: Long,
+        observations: RecoveryObservations,
     ): GoalApplied {
         val recoveringRuns = storage.goalRuns.listOpenByGoal(park.goalId.value)
         recoveringRuns.forEach { GoalUsageReservations(storage).recoverRun(it.id, now) }
@@ -321,20 +326,22 @@ internal class TurnRecovery(
                     run.toolCalls,
                     run.tokens,
                 )
-                audit(
+                observations.add(
                     correlationId = goal.correlationId,
                     type = "recovery.run_closed",
                     payload =
-                        """{"goal":"${goal.id}","run":"${run.id}","outcome":"$outcome"}""",
-                    at = now,
+                        buildJsonObject {
+                            put("goal", goal.id)
+                            put("run", run.id)
+                            put("outcome", outcome)
+                        },
                 )
                 run.id
             }
-        audit(
+        observations.add(
             correlationId = goal.correlationId,
             type = "recovery.goal_parked",
-            payload = """{"goal":"${goal.id}"}""",
-            at = now,
+            payload = buildJsonObject { put("goal", goal.id) },
         )
         return GoalApplied(goal.id, (closedRuns + recoveringRuns.map { it.id }).distinct())
     }
@@ -344,20 +351,35 @@ internal class TurnRecovery(
         return state
     }
 
-    private fun audit(
-        correlationId: String,
-        type: String,
-        payload: String,
-        at: Long,
-    ) {
-        storage.auditEvents.append(
-            id = "recovery-${UUID.randomUUID()}",
-            correlationId = correlationId,
-            type = type,
-            actor = "recovery",
-            redactedPayload = payload,
-            timestamp = at,
-        )
+    private class RecoveryObservations {
+        private val pending = mutableListOf<() -> Unit>()
+
+        fun add(
+            correlationId: String,
+            type: String,
+            payload: JsonObject,
+            turnId: String? = null,
+        ) {
+            pending += {
+                val context =
+                    DiagnosticContext(
+                        sessionId =
+                            correlationId.takeIf {
+                                turnId != null && it != turnId && DiagnosticContext.ID.matches(it)
+                            },
+                        turnId = turnId?.takeIf(DiagnosticContext.ID::matches),
+                    )
+                DiagnosticArchives.record(
+                    DiagnosticKind.LOG,
+                    type,
+                    payload.toString(),
+                    owner = (turnId ?: correlationId).takeIf(DiagnosticContext.ID::matches),
+                    context = context,
+                )
+            }
+        }
+
+        fun publish() = pending.forEach { it() }
     }
 
     private companion object {

@@ -1,6 +1,7 @@
 package com.hilex.runtime.quickjs.tool
 
 import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.JsonInputLimits
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
@@ -18,8 +19,10 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolJsonBudget
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -256,6 +259,8 @@ object CodeJavascriptRunTool {
                 bridge?.finish()
             }
         val effectful = nativeAccess || bridge?.attempted == true
+        val childCount = if (bridge == null) 0 else bridge.admittedChildCount
+        val audit = executionDetail(result, code, inputBytes, limits, nativeAccess, childCount)
         // The isolated engine acknowledges an in-flight interrupt as INTERRUPTED. Only the
         // live caller cancellation signal authorizes interpreting that acknowledgement as Stop.
         return if (result.status == JsExecutionStatus.INTERRUPTED && call.cancel.isCancelled()) {
@@ -263,10 +268,10 @@ object CodeJavascriptRunTool {
                 detail = "JavaScript execution was cancelled; check any native or delegated effects.",
                 sideEffectFree = !effectful,
                 requiresReview = effectful,
-                auditDetail = executionDetail(result, code, inputBytes, limits, nativeAccess),
+                auditDetail = audit,
             )
         } else {
-            mapResult(result, code, inputBytes, limits, nativeAccess, effectful)
+            mapResult(result, audit, effectful)
         }
     }
 
@@ -286,14 +291,10 @@ object CodeJavascriptRunTool {
      */
     private fun mapResult(
         result: JsExecutionResult,
-        code: String,
-        inputBytes: ByteArray?,
-        limits: JsExecutionLimits,
-        nativeAccess: Boolean,
+        audit: JsonObject,
         effectful: Boolean,
-    ): ToolExecutorResult {
-        val audit = executionDetail(result, code, inputBytes, limits, nativeAccess)
-        return when (result.status) {
+    ): ToolExecutorResult =
+        when (result.status) {
             JsExecutionStatus.SUCCESS -> {
                 successResult(result, audit)
             }
@@ -321,7 +322,6 @@ object CodeJavascriptRunTool {
                 failureResult(result, audit, effectful)
             }
         }
-    }
 
     /** SUCCESS → the bounded JSON result (the only success path). */
     private fun successResult(
@@ -336,7 +336,20 @@ object CodeJavascriptRunTool {
                     put("outputBytes", JsonPrimitive(result.outputBytes))
                 },
             auditDetail = audit,
+            modelContent = modelResult(text),
         )
+    }
+
+    private fun modelResult(text: String): JsonObject {
+        val decoded =
+            try {
+                JsonInputLimits.requireSafeNesting(text)
+                buildJsonObject { put("result", Json.parseToJsonElement(text)) }
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        return decoded?.takeIf { ToolJsonBudget.violation(it) == null }
+            ?: buildJsonObject { put("result", JsonPrimitive(text)) }
     }
 
     /** Any non-success, non-timeout, non-cancelled status → a stable failure (never a fake success). */
@@ -417,9 +430,12 @@ object CodeJavascriptRunTool {
         inputBytes: ByteArray?,
         limits: JsExecutionLimits,
         nativeAccess: Boolean,
+        childCount: Int?,
     ): JsonObject =
         buildJsonObject {
             put("status", JsonPrimitive(result.status.name))
+            put("access", if (nativeAccess) "native" else "isolated")
+            childCount?.let { put("admittedChildCount", it) }
             put("executionId", result.executionId)
             put("servicePid", result.servicePid)
             put("sourceSha256", JsonPrimitive(JsHash.sha256Utf8(code)))

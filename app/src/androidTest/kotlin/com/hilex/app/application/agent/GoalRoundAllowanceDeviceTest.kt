@@ -51,9 +51,9 @@ class GoalRoundAllowanceDeviceTest {
                     .finishReason,
             )
             assertNull(f.coordinator().start(f.request(GoalWakeReason.FOREGROUND_CONTINUATION)))
-            assertFalse(RoomGoalBlockerResolution(f.storage, f.clock, f.ids).resolve(f.goal, "session", true))
+            assertFalse(RoomGoalBlockerResolution(f.storage).resolve(f.goal, "session", true))
             assertTrue(f.coordinator().updateBudgets(f.goal, GoalBudgetDefaults.VALUE.copy(maxGoalRounds = 257)))
-            assertTrue(RoomGoalBlockerResolution(f.storage, f.clock, f.ids).resolve(f.goal, "session", true))
+            assertTrue(RoomGoalBlockerResolution(f.storage).resolve(f.goal, "session", true))
             assertNotNull(f.coordinator().start(f.request(GoalWakeReason.FOREGROUND_CONTINUATION)))
             assertEquals(257, RoomGoalRoundAllowance(f.storage).used(f.goal))
         }

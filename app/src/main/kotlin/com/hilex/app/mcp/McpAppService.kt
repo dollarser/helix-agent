@@ -26,6 +26,9 @@ class McpAppService(
     lanScopes: () -> Set<com.hilex.core.policy.NetworkOriginScope> = { emptySet() },
     private val prepareCredential: suspend (McpServerConfig) -> Unit = {},
     publishResourceBlob: ((ExecutableToolCall, McpResourceBlob, Int) -> JsonObject)? = null,
+    private val media: com.hilex.extensions.mcp.McpResultMedia =
+        com.hilex.extensions.mcp
+            .McpResultMedia(),
     private val sourceAvailable: (String, String?) -> Boolean = { _, _ -> true },
 ) {
     private val callGate = Any()
@@ -125,6 +128,7 @@ class McpAppService(
                 config = enabledConfig,
                 identity = snapshot.identity,
                 metadata = selected,
+                media = media,
                 resourceCaller =
                     if (snapshot.metadata.capabilities.resources) {
                         guardedCaller(snapshot.serverId.value, { bridge }, resourceCaller)

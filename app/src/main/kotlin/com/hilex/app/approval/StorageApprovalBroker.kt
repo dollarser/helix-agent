@@ -35,7 +35,9 @@ private sealed interface WaitOutcome {
  * (not `notify`) because the waiter re-enters the loop after every wake: lost single
  * notifications are structurally impossible, and spurious wakes are re-checked.
  */
-private class DecisionWaiter {
+private class DecisionWaiter(
+    val onDecision: (ApprovalDecision) -> Unit,
+) {
     private val monitor = Object()
 
     /**
@@ -141,7 +143,7 @@ class StorageApprovalBroker(
     override fun acquire(request: ApprovalRequest): ApprovalAcquisition {
         val now = clock.now().toEpochMilli()
         val approvalId = idGenerator()
-        val wait = DecisionWaiter()
+        val wait = DecisionWaiter(request.onUserDecision)
         // The row can become visible to a decision thread before create() returns. Publish the
         // wait slot under the same lock decide() takes after its durable write, so such a decision
         // cannot pass the registration gap. No database connection is held while awaiting input.
@@ -154,6 +156,7 @@ class StorageApprovalBroker(
                 expiresAt = now + ApprovalRepository.MAX_APPROVAL_TTL_MILLIS,
             )
             waits[approvalId] = wait
+            request.onWaiting()
         }
         try {
             cardSink(approvalId, request)
@@ -229,6 +232,7 @@ class StorageApprovalBroker(
                 waits.remove(approvalId)
             }
         if (wait != null) {
+            wait.onDecision(decision)
             wait.offer(decision)
         }
     }

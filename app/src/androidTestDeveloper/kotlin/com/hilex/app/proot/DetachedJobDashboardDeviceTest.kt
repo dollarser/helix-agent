@@ -23,6 +23,7 @@ import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProotJobEntity
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -72,9 +73,9 @@ class DetachedJobDashboardDeviceTest {
         val storage = HelixStorage.open(context, name, File(root, "content"))
         try {
             val id = seed(storage, accepted = false)
-            val before = storage.auditEvents.listByCorrelation(id)
+            val before = storage.runtimeJobs.prootForSession(id)
             assertEquals(CommandDetailState.UNKNOWN, DetachedJobDashboard.read(storage).single().state)
-            assertEquals(before, storage.auditEvents.listByCorrelation(id))
+            assertEquals(before, storage.runtimeJobs.prootForSession(id))
             terminal(storage, id, settled = false)
             val pending = DetachedJobDashboard.read(storage).single()
             assertEquals(CommandDetailState.SUCCEEDED, pending.state)
@@ -92,7 +93,7 @@ class DetachedJobDashboardDeviceTest {
         val storage = context.appContainer.storage
         val id = seed(storage)
         storage.turns.collectResult(id, System.currentTimeMillis())
-        val before = storage.auditEvents.listByCorrelation(id)
+        val before = storage.runtimeJobs.prootForSession(id)
         compose.resetDeterministicUiState()
         compose.navigateTo("tasks")
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
@@ -106,7 +107,7 @@ class DetachedJobDashboardDeviceTest {
             compose.onAllNodesWithTag("command-detail-state-submitted").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("command-detail-settlement-pending").assertIsDisplayed()
-        assertEquals(before, storage.auditEvents.listByCorrelation(id))
+        assertEquals(before, storage.runtimeJobs.prootForSession(id))
         storage.sessions.archive(id, System.currentTimeMillis())
     }
 
@@ -177,22 +178,21 @@ class DetachedJobDashboardDeviceTest {
             settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         }
         storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", """{"script":"sleep 30"}""", "COMPLETED")
-        storage.auditEvents.append(
-            "proot-job-$id",
-            id,
-            "proot.job_prepared",
-            "platform",
-            buildJsonObject {
-                put("version", 3)
-                put("executionMode", "DETACHED")
-                put("sessionId", id)
-                put("turnId", id)
-                put("toolCallId", id)
-                put("jobId", if (malformed) id else jobId(id))
-                put("executionId", id)
-                put("inputManifestSha256", "a".repeat(64))
-            }.toString(),
-            2,
+        storage.runtimeJobs.prepare(
+            ProotJobEntity(
+                id,
+                id,
+                buildJsonObject {
+                    put("version", ProotJobBindingStore.PAYLOAD_VERSION)
+                    put("executionMode", "DETACHED")
+                    put("sessionId", id)
+                    put("turnId", id)
+                    put("toolCallId", id)
+                    put("jobId", if (malformed) id else jobId(id))
+                    put("executionId", id)
+                    put("inputManifestSha256", "a".repeat(64))
+                }.toString(),
+            ),
         )
         if (accepted) storage.toolResults.append("$id-result", id, "SUCCEEDED", "Accepted", """{"accepted":true}""")
         return id
@@ -203,11 +203,8 @@ class DetachedJobDashboardDeviceTest {
         id: String,
         settled: Boolean,
     ) {
-        storage.auditEvents.append(
-            "proot-terminal-$id",
+        storage.runtimeJobs.recordTerminal(
             id,
-            "proot.job_terminal",
-            "platform",
             buildJsonObject {
                 put("version", 1)
                 put("jobId", jobId(id))
@@ -215,7 +212,6 @@ class DetachedJobDashboardDeviceTest {
                 put("state", "SUCCEEDED")
                 put("exitCode", 0)
             }.toString(),
-            3,
         )
         if (settled) settle(storage, id)
     }
@@ -224,7 +220,7 @@ class DetachedJobDashboardDeviceTest {
         storage: HelixStorage,
         id: String,
     ) {
-        storage.auditEvents.append("proot-settled-$id", id, "proot.job_settled", "platform", "b".repeat(64), 4)
+        storage.runtimeJobs.settle(id, "b".repeat(64))
     }
 
     private fun jobId(id: String) = "job_${id.replace("-", "").take(12)}"

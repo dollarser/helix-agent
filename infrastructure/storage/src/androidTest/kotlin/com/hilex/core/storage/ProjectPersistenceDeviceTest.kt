@@ -43,7 +43,7 @@ class ProjectPersistenceDeviceTest {
             }
         }
 
-    @Test fun activeTurnRejectsMembershipChangeAndAuditFailureRollsBack() =
+    @Test fun activeTurnRejectsMembershipChangeAndOuterFailureRollsBack() =
         fixture { context, name, _ ->
             withDatabase(context, name) { db ->
                 seed(db)
@@ -51,23 +51,27 @@ class ProjectPersistenceDeviceTest {
                 db.projectDao().insert(project)
                 db.projectDao().bind(ProjectSessionEntity("session", project.id))
                 db.turnDao().insert(TurnEntity("turn", "session", "RUNNING_TOOL", 0, 1, null, null))
-                var auditFails = false
                 val repository =
                     ProjectRepository(
                         db.projectDao(),
                         { block -> db.runInTransaction(block) },
                         { true },
-                        { _, _ -> check(!auditFails) },
                     )
                 assertTrue(db.projectDao().busy("session"))
                 assertThrows(IllegalStateException::class.java) { repository.assign("session", null) }
                 assertThrows(IllegalStateException::class.java) { repository.delete(project.id, 1) }
                 db.openHelper.writableDatabase.execSQL("UPDATE turns SET state = 'COMPLETED' WHERE id = 'turn'")
                 assertFalse(db.projectDao().busy("session"))
-                auditFails = true
-                assertThrows(IllegalStateException::class.java) { repository.assign("session", null) }
+                assertThrows(IllegalStateException::class.java) {
+                    db.runInTransaction(
+                        Runnable {
+                            repository.assign("session", null)
+                            check(db.projectDao().forSession("session") == null)
+                            error("Abort outer transaction after successful membership write")
+                        },
+                    )
+                }
                 assertEquals(project.id, db.projectDao().forSession("session")?.id)
-                auditFails = false
                 repository.assign("session", null)
                 assertNull(db.projectDao().forSession("session"))
             }

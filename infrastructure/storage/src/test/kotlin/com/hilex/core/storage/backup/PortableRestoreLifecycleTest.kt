@@ -4,10 +4,42 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PortableRestoreLifecycleTest {
     private fun row(text: String) = Json.parseToJsonElement(text) as JsonObject
+
+    @Test fun restoredDelegationKeepsItsOriginButCannotResumeAsUserInput() {
+        val input =
+            row(
+                """{"inputOrigin":"MODEL_DELEGATION","delegationSourceSessionId":"source","delegationSourceTurnId":"turn",
+                   "delegationSourceCallId":"call","delegationRequestKey":"request",
+                   "delegationGrantRevision":2,"state":"PENDING"}""",
+            )
+        validatePortableInputOrigin(input)
+        val restored = PortableRestoreLifecycle.apply("session_inputs", input, emptySet(), emptySet(), 20)
+        assertEquals(input - "state", restored - setOf("state", "blockedReason"))
+        assertEquals("NEEDS_ATTENTION", restored.getValue("state").jsonPrimitive.content)
+        listOf(
+            """{"inputOrigin":"USER"}""",
+            """{"delegationGrantRevision":0}""",
+            """{"delegationSourceTurnId":null}""",
+        ).forEach {
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { validatePortableInputOrigin(JsonObject(input + row(it))) }
+        }
+    }
+
+    @Test fun restoredInputKeepsItsSpentRecoveryAttemptWithoutRequeueing() {
+        val resumed = row("""{"state":"PENDING","revision":4,"recoveryClaimRevision":3,"recoveryResumedAt":7}""")
+        val restored = PortableRestoreLifecycle.apply("session_inputs", resumed, emptySet(), emptySet(), 20)
+        assertEquals("NEEDS_ATTENTION", restored.getValue("state").jsonPrimitive.content)
+        assertEquals("RESTORE_INTERRUPTED", restored.getValue("blockedReason").jsonPrimitive.content)
+        assertEquals(resumed.getValue("recoveryClaimRevision"), restored.getValue("recoveryClaimRevision"))
+        assertEquals(resumed.getValue("recoveryResumedAt"), restored.getValue("recoveryResumedAt"))
+    }
 
     @Test fun importedHistoryCannotAssertNativeScreenshotRegistration() {
         val capture = row("""{"artifactId":"a","purpose":"SCREEN_CAPTURE"}""")
@@ -51,6 +83,18 @@ class PortableRestoreLifecycleTest {
                     else -> state
                 }
             assertEquals(expected, restored.getValue("state").jsonPrimitive.content)
+        }
+    }
+
+    @Test fun terminalTurnCannotOfferTheSourceDevicesPendingHandoff() {
+        val terminal = row("""{"state":"COMPLETED","humanHandoffState":null,"humanHandoffAt":null}""")
+        val request = row("""{"humanHandoffState":"REQUESTED","humanHandoffAt":7}""")
+        val pending = JsonObject(terminal + request)
+        val restored = PortableRestoreLifecycle.apply("turns", pending, emptySet(), emptySet(), 10)
+        assertEquals(terminal, restored)
+        for (state in listOf("SUBMITTED", "FINISHED", "CANCELLED")) {
+            val history = JsonObject(terminal + row("""{"humanHandoffState":"$state","humanHandoffAt":7}"""))
+            assertEquals(history, PortableRestoreLifecycle.apply("turns", history, emptySet(), emptySet(), 10))
         }
     }
 

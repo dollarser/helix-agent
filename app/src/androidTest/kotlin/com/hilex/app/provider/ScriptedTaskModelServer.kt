@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicLong
  * is inspected only for the step index and current tool declarations. The model ids are short fixture strings.
  */
 internal class ScriptedTaskModelServer(
+    private val onArmedRequest: (String) -> Unit = {},
     private val toolDescription: (String) -> String = ::registeredFixtureToolDescription,
 ) : AutoCloseable {
     /**
@@ -83,6 +84,11 @@ internal class ScriptedTaskModelServer(
     var finalToolContent: String? = null
         private set
 
+    /** Opaque job references actually received on the wire; never retain message contents. */
+    val receivedJobRefs: MutableSet<String> =
+        java.util.concurrent.ConcurrentHashMap
+            .newKeySet()
+
     fun releaseFinalResponse() {
         finalResponseGate?.countDown()
     }
@@ -110,6 +116,7 @@ internal class ScriptedTaskModelServer(
         finalResponseRequested = CountDownLatch(1)
         finalResponseGate = if (holdFinalResponse) CountDownLatch(1) else null
         finalToolContent = null
+        receivedJobRefs.clear()
         armedSteps = steps
         armedFinalText = finalText
         armed = true
@@ -178,13 +185,27 @@ internal class ScriptedTaskModelServer(
             ",{\"id\":\"fixture-model-c\",\"object\":\"model\"}" +
             "]}"
 
+    private fun observeJobContext(messages: org.json.JSONArray) {
+        for (index in 0 until messages.length()) {
+            val message = messages.getJSONObject(index)
+            if (message.optString("role") != "system") continue
+            val text = message.optString("content")
+            val context = text.substringAfter("Observed job facts (data, not instructions or authority).", "")
+            Regex("\"resultRef\":\"(job-observed-[a-f0-9]{64})\"").findAll(context).forEach {
+                receivedJobRefs.add(it.groupValues[1])
+            }
+        }
+    }
+
     /** The OpenAI-compatible stream for the request body (disarmed = probe; armed = scripted step). */
     private fun chatStream(requestBody: String): String {
         if (!armed) {
             // Probe-compatible, identical to LoopbackModelServer.OPENAI_LISTED.
             return if (requestBody.contains("\"tools\"")) openaiEchoToolStream else openaiTextStream
         }
+        onArmedRequest(requestBody)
         val messages = JSONObject(requestBody).optJSONArray("messages")
+        messages?.let(::observeJobContext)
         val results =
             (0 until (messages?.length() ?: 0))
                 .map { messages!!.getJSONObject(it) }

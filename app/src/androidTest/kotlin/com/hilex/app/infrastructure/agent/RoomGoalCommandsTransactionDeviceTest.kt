@@ -35,29 +35,26 @@ class RoomGoalCommandsTransactionDeviceTest {
     private val budgets = GoalBudgets(maxGoalRounds = 10)
 
     @Test
-    fun outerFailureRollsBackCreationAndAudit() =
+    fun outerFailureRollsBackCreation() =
         withStorage { storage ->
             val commands = commands(storage)
             var goalId: String? = null
-            var correlation: String? = null
             assertThrows(IllegalStateException::class.java) {
                 storage.withTransaction {
                     goalId = commands.create("atomic creation", emptyList(), budgets)
-                    correlation = storage.goals.resolve(requireNotNull(goalId)).correlationId
                     error("outer plan transition failed")
                 }
             }
             assertNull(storage.goals.find(requireNotNull(goalId)))
-            assertTrue(storage.auditEvents.listByCorrelation(requireNotNull(correlation)).isEmpty())
+            assertTrue(storage.goalRuns.listByGoal(requireNotNull(goalId)).isEmpty())
         }
 
     @Test
-    fun outerFailureRollsBackRunTurnBindingAndAudit() =
+    fun outerFailureRollsBackRunTurnBinding() =
         withStorage { storage ->
             val commands = commands(storage)
             val goalId = commands.create("atomic admission", emptyList(), budgets)
             val before = storage.goals.resolve(goalId)
-            val audit = storage.auditEvents.listByCorrelation(before.correlationId)
             assertThrows(IllegalStateException::class.java) {
                 storage.withTransaction {
                     assertNotNull(commands.start(request(goalId, "rolled-back")))
@@ -68,7 +65,6 @@ class RoomGoalCommandsTransactionDeviceTest {
             assertTrue(storage.goalRuns.listByGoal(goalId).isEmpty())
             assertNull(storage.turns.find("rolled-back"))
             assertNull(storage.goalTurnBindings.byTurn("rolled-back"))
-            assertEquals(audit, storage.auditEvents.listByCorrelation(before.correlationId))
         }
 
     @Test
@@ -83,7 +79,7 @@ class RoomGoalCommandsTransactionDeviceTest {
         }
 
     @Test
-    fun concurrentBudgetRevisionCommitsOneUpdateAndAudit() =
+    fun concurrentBudgetRevisionCommitsOneUpdate() =
         withStorage { storage ->
             val goalId = commands(storage).create("one edit", emptyList(), budgets)
             RoomGoalOwnership(storage).bind(goalId, "session")
@@ -99,12 +95,6 @@ class RoomGoalCommandsTransactionDeviceTest {
             assertEquals(1L, storage.goalControls.find(goalId)?.revision)
             val goal = storage.goals.resolve(goalId)
             assertEquals(20 + changed.indexOf(true), goal.budgets.maxGoalRounds)
-            assertEquals(
-                1,
-                storage.auditEvents
-                    .listByCorrelation(goal.correlationId)
-                    .count { it.type == "goal.budgets_updated" },
-            )
             assertTrue(storage.goalRuns.listByGoal(goalId).isEmpty())
         }
 
@@ -152,7 +142,7 @@ class RoomGoalCommandsTransactionDeviceTest {
         }
 
     @Test
-    fun standaloneInspectionFailureRollsBackItsGoalRunTurnAndAudit() =
+    fun standaloneInspectionFailureRollsBackItsGoalRunTurn() =
         withStorage { storage ->
             val commands = commands(storage)
             val goalId = commands.create("inspect after recovery", emptyList(), budgets)
@@ -160,8 +150,6 @@ class RoomGoalCommandsTransactionDeviceTest {
             TurnRecovery(storage, clock).recover()
             val beforeGoal = storage.goals.resolve(goalId)
             val beforeRuns = storage.goalRuns.listByGoal(goalId)
-            val beforeGoalAudit = storage.auditEvents.listByCorrelation(beforeGoal.correlationId)
-            val beforeSessionAudit = storage.auditEvents.listByCorrelation("session")
             val inspection =
                 request(goalId, "inspection").let {
                     it.copy(turn = it.turn.copy(recoveryFromTurnId = "original"), recoveryInspection = true)
@@ -173,8 +161,6 @@ class RoomGoalCommandsTransactionDeviceTest {
             assertEquals(beforeRuns, storage.goalRuns.listByGoal(goalId))
             assertNull(storage.turns.find("inspection"))
             assertNull(storage.goalTurnBindings.byTurn("inspection"))
-            assertEquals(beforeGoalAudit, storage.auditEvents.listByCorrelation(beforeGoal.correlationId))
-            assertEquals(beforeSessionAudit, storage.auditEvents.listByCorrelation("session"))
             assertNotNull(commands.start(inspection))
             assertEquals(beforeRuns.size + 1, storage.goalRuns.listByGoal(goalId).size)
         }

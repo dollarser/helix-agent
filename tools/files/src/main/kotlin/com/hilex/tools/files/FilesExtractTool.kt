@@ -188,7 +188,7 @@ object FilesExtractTool {
                             }
                         }
                     }
-                    ToolExecutorResult.Completed(
+                    fileMutationResult(
                         buildJsonObject {
                             put("destination", JsonPrimitive(dest.toModelReference()))
                             put("format", JsonPrimitive(format.name.lowercase()))

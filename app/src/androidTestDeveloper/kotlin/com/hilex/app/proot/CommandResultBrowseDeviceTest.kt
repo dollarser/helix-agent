@@ -27,6 +27,7 @@ import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.ProotJobEntity
 import com.hilex.runtime.proot.core.JobManifest
 import com.hilex.runtime.proot.core.JobManifestCodec
 import com.hilex.runtime.proot.core.JobManifestEntry
@@ -98,15 +99,13 @@ class CommandResultBrowseDeviceTest {
                 "Command succeeded",
                 """{"state":"SUCCEEDED","exitCode":0,"stdout":"stale persisted output","stderr":""}""",
             )
-            storage.auditEvents.append(
-                id = "proot-job-$CALL",
-                correlationId = SESSION,
-                type = "proot.job_prepared",
-                actor = "platform",
-                redactedPayload =
+            storage.runtimeJobs.prepare(
+                ProotJobEntity(
+                    CALL,
+                    TURN,
                     """{"version":1,"toolCallId":"$CALL","turnId":"$TURN","jobId":"$JOB_ID",
                     "executionId":"$EXECUTION_ID","inputManifestSha256":"$INPUT_MANIFEST"}""",
-                timestamp = SystemClock().now().toEpochMilli(),
+                ),
             )
         }
         persistVerifiedArchive(storage, context)

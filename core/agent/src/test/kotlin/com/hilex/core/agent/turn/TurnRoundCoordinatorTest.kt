@@ -193,6 +193,12 @@ class TurnRoundCoordinatorTest {
             return response
         }
 
+        override fun recordBudgetRequest(
+            modelCallId: String,
+            payload: String,
+            summary: Boolean,
+        ) = Unit
+
         override fun recordDiagnostic(
             modelCallId: String,
             type: String,

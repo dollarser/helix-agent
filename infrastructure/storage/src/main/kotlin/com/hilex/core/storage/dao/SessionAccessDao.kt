@@ -5,10 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import com.hilex.core.storage.entity.AuditEventEntity
 import com.hilex.core.storage.entity.SessionAccessGrantEntity
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** Metadata-only projection. No credentials, directory, provider or transcript fields. */
 data class SessionAccessSummary(
@@ -50,9 +47,6 @@ interface SessionAccessDao : UserSessionMetadataCommands {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun put(grant: SessionAccessGrantEntity)
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    fun appendGrantAudit(event: AuditEventEntity)
-
     @Transaction
     fun setGrant(
         source: String,
@@ -72,27 +66,6 @@ interface SessionAccessDao : UserSessionMetadataCommands {
                 delegateTasks,
             )
         put(row)
-        appendGrantAudit(
-            AuditEventEntity(
-                id =
-                    java.util.UUID
-                        .randomUUID()
-                        .toString(),
-                correlationId = source,
-                type = "session.access_grant",
-                actor = "user",
-                redactedPayload =
-                    buildJsonObject {
-                        put("sourceSessionId", source)
-                        put("targetSessionId", target)
-                        put("readHistory", read)
-                        put("manageMetadata", manage)
-                        put("delegateTasks", delegateTasks)
-                        put("revision", row.revision)
-                    }.toString(),
-                timestamp = System.currentTimeMillis(),
-            ),
-        )
         return row
     }
 

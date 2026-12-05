@@ -14,6 +14,7 @@ import com.hilex.app.R
 import com.hilex.app.proot.ProotJobBindingStore
 import com.hilex.app.proot.ProotToolModule
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
@@ -125,9 +126,9 @@ class ProotGoalProcessKillDeviceTest {
         chat.continueGoal(goal, "PROOT_GOAL_KILL_TOOL=${facts.getProperty("tool")} Run the exact synthetic loop once.")
         awaitRunning(facts)
         await {
-            container.storage.auditEvents
-                .listByCorrelation(session)
-                .any { it.type == "proot.job_prepared" }
+            container.storage.runtimeJobs
+                .prootForSession(session)
+                .isNotEmpty()
         }
         recordJobBinding(session, facts)
         val run =
@@ -237,15 +238,13 @@ class ProotGoalProcessKillDeviceTest {
         assertEquals(facts.getProperty("call"), call.callId)
         assertEquals("INTERRUPTED", turn.state)
         assertEquals(if (awaitingApproval) "CANCELLED" else "INTERRUPTED", call.state)
-        val recoveryAudit =
-            storage.auditEvents
-                .listByCorrelation(turn.sessionId)
-                .single {
-                    it.type == "recovery.turn_interrupted" &&
-                        it.redactedPayload.contains("\"turn\":\"${turn.id}\"")
-                }
-        val uncertain = if (awaitingApproval) "" else "\"${call.callId}\""
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
+        val original =
+            com.hilex.app.infrastructure.chat
+                .RoomRecoveryObservationStore(storage)
+                .originalTurn(turn.id)
+        val uncertain = if (awaitingApproval) emptyList() else listOf(call.callId)
+        assertEquals(uncertain, original.unknownProotCallIds)
+        assertInterruptedTurnLog(turn.id, uncertain)
         assertEquals(if (awaitingApproval) "INTERRUPTED" else "BLOCKED(NEEDS_REVIEW)", run.outcome)
         assertTrue(run.endedAt != null)
         val approval = requireNotNull(storage.approvals.byToolCall(call.callId))
@@ -390,9 +389,9 @@ class ProotGoalProcessKillDeviceTest {
                     .singleOrNull { it.callId == call }
             row?.prootRecoveredOutput?.acknowledged == true
         }
-        val audit = container.storage.auditEvents.listByCorrelation(session)
-        assertEquals(1, audit.count { it.type == "proot.job_prepared" })
-        assertEquals(1, audit.count { it.type == "proot.result_saved" })
+        val jobs = container.storage.runtimeJobs.prootForSession(session)
+        assertEquals(1, jobs.size)
+        assertEquals(1, jobs.count { it.savedResult != null })
         val artifacts = container.storage.artifacts.listBySession(session)
         assertEquals("proot-result-$call", artifacts.single { it.purpose == "RUNTIME_EVIDENCE" }.id)
     }

@@ -55,17 +55,17 @@ class ScheduledAgentRuntimeDeviceTest {
                 )
                 assertEquals(2, wire.callCount)
                 assertTrue(wire.lastRequestBody.contains("tool_call_id"))
-                assertEquals(
-                    "time_now",
+                val call =
                     f.storage.toolCalls
                         .listByTurn(attempt.turnId)
                         .single()
-                        .name,
-                )
-                assertTrue(
-                    f.storage.auditEvents
-                        .recent(20)
-                        .any { it.type == "tool_dispatch" },
+                assertEquals("time_now", call.name)
+                assertEquals(true, call.executionStarted)
+                assertEquals(
+                    "SUCCEEDED",
+                    f.storage.toolResults
+                        .byToolCall(call.id)
+                        ?.status,
                 )
             }
         }

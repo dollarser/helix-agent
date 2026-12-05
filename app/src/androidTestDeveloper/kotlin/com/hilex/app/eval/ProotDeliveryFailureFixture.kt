@@ -59,7 +59,7 @@ internal fun verifyProotDeliveryFailure(
     val record = (jobs.query(job) as ProotJobClient.JobStateOutcome.Ok).record
     assertEquals("SUCCEEDED", record.state.wire)
     assertTrue(record.reconciledAtEpochMs != null)
-    assertEquals(1, storage.auditEvents.listByCorrelation(turn.sessionId).count { it.type == "proot.job_prepared" })
+    assertEquals(1, storage.runtimeJobs.prootForSession(turn.sessionId).size)
     InstrumentationRegistry.getInstrumentation().sendStatus(
         2,
         Bundle().apply { putString("stream", "PROOT_RESULT_VERIFIED normal=$normalResult job=$job\n") },

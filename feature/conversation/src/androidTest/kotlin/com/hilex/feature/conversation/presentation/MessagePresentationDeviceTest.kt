@@ -64,6 +64,27 @@ class MessagePresentationDeviceTest : ConversationDeviceTestFixture() {
         compose.onNodeWithTag("message-progress-toggle-progress").assertExists()
     }
 
+    @Test fun messageActionOpensItsOwnTurnLogAndOmitsUnboundHistory() {
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            Column {
+                listOf(
+                    MessageUi("older", "assistant", "Older answer", "older-turn"),
+                    MessageUi("latest", "user", "Latest request", "latest-turn"),
+                    MessageUi("inherited", "assistant", "Inherited answer"),
+                ).forEach { MessageRow(it, onOpenTurnLog = { turnId -> opened.add(turnId) }) }
+            }
+        }
+        for (id in listOf("older", "latest")) {
+            compose.onNodeWithTag("chat-turn-log-$id").assertDoesNotExist()
+            compose.onNodeWithTag("chat-message-toggle-$id").performClick()
+            compose.onNodeWithTag("chat-turn-log-$id").performClick()
+        }
+        compose.onNodeWithTag("chat-message-toggle-inherited").performClick()
+        compose.onNodeWithTag("chat-turn-log-inherited").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("older-turn", "latest-turn"), opened) }
+    }
+
     @Test fun progressDisclosureDoesNotInvokeMessageActions() {
         var actions = 0
         compose.setContent {

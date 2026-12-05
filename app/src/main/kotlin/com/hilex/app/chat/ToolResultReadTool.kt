@@ -183,6 +183,26 @@ internal object ToolResultReadTool {
         }
     }
 
+    /** Result execution still re-enters the dispatcher and rechecks scope; this is suggestion eligibility only. */
+    @Suppress("ReturnCount") // Each missing local ownership or publication fact independently disqualifies the action.
+    fun available(
+        storage: HelixStorage,
+        sessionId: String,
+        reference: String,
+    ): Boolean {
+        val parts = reference.split('/')
+        if (parts.size != 2) return false
+        val source = storage.toolCalls.byTurnAndCallId(parts[0], parts[1]) ?: return false
+        if (storage.turns.resolve(parts[0]).sessionId != sessionId) return false
+        val result = storage.toolResults.byToolCall(source.id) ?: return false
+        val content = result.contentRef ?: return false
+        return readable(source.state, result.status, result.verified) &&
+            storage.contentStore.exists(
+                com.hilex.core.storage.content.ContentRef
+                    .parse(content),
+            )
+    }
+
     private fun readable(
         state: String,
         status: String,

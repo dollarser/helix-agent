@@ -79,7 +79,7 @@ class FileEditObservationTest {
         val batch = LocalToolCallBatch(listOf(call)) { id }
         val encoder = ChatToolMessageEncoder { _, _ -> error("unexpected failure") }
         val success = ToolDispatchOutcome.Succeeded(BoundToolResult(payload, Sha256(sha(payload)), false, 1))
-        val result = encoder.toolResultDraft(SettledCall("wire-$id", "read", success, "t/$id"), readerEnabled = true)
+        val result = encoder.toolResultDraft(SettledCall("wire-$id", "read", success, "t/$id"))
         val step = encoder.assistantToolStepJson(batch)
         val assistant = ChatHistoryBuilder.PersistedRow("t", "ASSISTANT", "TOOL_CALLS", step)
         return ChatHistoryBuilder.toModelMessagesStrict(

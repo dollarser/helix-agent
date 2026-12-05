@@ -1171,10 +1171,15 @@ private fun AuditScreenDestination(
     sourceEntry: androidx.navigation.NavBackStackEntry,
 ) {
     val sessions by container.chatService.sessions.collectAsStateWithLifecycle()
+    val diagnostics = container.diagnosticReport
+    if (diagnostics == null) {
+        Text(stringResource(R.string.turn_log_error))
+        return
+    }
     AuditScreen(
-        container.auditLogService,
+        container.commandOutputSearch,
         sessions,
-        container.diagnosticReport,
+        diagnostics,
         onReadiness = { navController.navigateFrom(sourceEntry, SETUP_READINESS_ROUTE) },
         onCapabilities = { navController.navigateFrom(sourceEntry, SETUP_CAPABILITIES_ROUTE) },
         onOpenCommand = { turnId, callId ->

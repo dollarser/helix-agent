@@ -3,6 +3,7 @@ package com.hilex.app.proot
 import android.content.Context
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProotJobEntity
 import com.hilex.runtime.proot.client.ProotJobClient
 import com.hilex.runtime.proot.client.ProotResultClient
 import com.hilex.runtime.proot.client.ProotRuntimeSupervisor
@@ -83,5 +84,5 @@ private fun seedProotRecoveryOwner(
             put("executionId", record.executionId)
             put("inputManifestSha256", record.inputManifestSha256)
         }
-    storage.auditEvents.append("proot-job-call", "session", "proot.job_prepared", "platform", payload.toString(), 3)
+    storage.runtimeJobs.prepare(ProotJobEntity("call", "turn", payload.toString()))
 }

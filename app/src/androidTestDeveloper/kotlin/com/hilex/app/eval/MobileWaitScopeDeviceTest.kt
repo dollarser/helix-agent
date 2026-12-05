@@ -5,7 +5,7 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
@@ -111,14 +111,15 @@ class MobileWaitScopeDeviceTest {
                 val id = session.lastCallId
                 assertTrue(callIds.add(id))
                 assertTrue(failure.detail, failure.sideEffectFree && reason in failure.detail)
-                val audit =
-                    app.appContainer.storage.auditEvents
-                        .listByCorrelation(id)
-                        .single { it.type == StorageAuditSink.TYPE }
-                assertEquals(id, audit.correlationId)
-                val payload = fixture.json(audit.redactedPayload)
-                assertEquals("ui_click_match", payload.getValue("toolName").jsonPrimitive.content)
-                val detail = payload.getValue("executionDetail").jsonObject
+                val audit = dispatchLog(id).single { it.terminal }
+                assertEquals(id, audit.callId)
+                assertEquals(
+                    "ui_click_match",
+                    audit.record
+                        .getValue("toolName")
+                        .jsonPrimitive.content,
+                )
+                val detail = audit.body.getValue("executionDetail").jsonObject
                 assertEquals(setOf("clickMatchReason", "pollCount", "finalCaptureTruncated"), detail.keys)
                 assertEquals(reason, detail.getValue("clickMatchReason").jsonPrimitive.content)
                 assertFalse(detail.getValue("finalCaptureTruncated").jsonPrimitive.boolean)

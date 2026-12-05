@@ -69,10 +69,7 @@ internal class SessionExportProjection(
             }
 
             SessionExportType.USAGE -> {
-                data["source"] =
-                    JsonPrimitive(
-                        if (source.containsKey("correlationId")) "persisted_diagnostic" else "persisted_goal_aggregate",
-                    )
+                data["source"] = JsonPrimitive("persisted_goal_aggregate")
                 data["aggregation"] = JsonPrimitive("overlapping_levels_do_not_sum")
             }
 
@@ -173,10 +170,9 @@ internal class SessionExportProjection(
                 "summary",
                 "limitsJson",
                 "budgets",
-                "redactedPayload",
                 "promptSections",
             )
-        private val STRUCTURED_FIELDS = setOf("argsJson", "limitsJson", "budgets", "redactedPayload", "promptSections")
+        private val STRUCTURED_FIELDS = setOf("argsJson", "limitsJson", "budgets", "promptSections")
 
         fun unknown(reason: String): JsonObject =
             buildJsonObject {

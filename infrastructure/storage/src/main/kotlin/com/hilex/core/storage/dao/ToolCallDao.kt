@@ -33,6 +33,25 @@ interface ToolCallDao {
     )
     fun unsettledUnderTerminalTurns(): List<ToolCallEntity>
 
+    @Query(
+        "UPDATE tool_calls SET executionStarted = (COALESCE(executionStarted, 0) OR :started), " +
+            "correctableRejection = (executionStarted IS NULL AND :correctable), jobObservation = :observation " +
+            "WHERE turnId = :turnId AND id = :callId " +
+            "AND name = :name AND version = :version " +
+            "AND EXISTS (SELECT 1 FROM turns WHERE id = :turnId AND sessionId = :sessionId)",
+    )
+    @Suppress("LongParameterList") // Bind dispatcher facts to the exact local call.
+    fun recordDispatch(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+        name: String,
+        version: String,
+        started: Boolean,
+        observation: String?,
+        correctable: Boolean,
+    )
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insert(call: ToolCallEntity)
 
@@ -108,16 +127,10 @@ interface ToolCallDao {
 
     /** Pending background work survives the recent-Turn window; settled history stays bounded. */
     @Query(
-        "SELECT c.* FROM tool_calls c WHERE c.name = 'code_linux_job_start' " +
-            "AND EXISTS (SELECT 1 FROM audit_events p WHERE p.id = 'proot-job-' || c.callId " +
-            "AND p.type = 'proot.job_prepared' AND p.actor = 'platform') " +
-            "AND (((c.state NOT IN ('FAILED', 'DENIED') OR EXISTS " +
-            "(SELECT 1 FROM audit_events t WHERE t.id = 'proot-terminal-' || c.callId " +
-            "AND t.type = 'proot.job_terminal' AND t.actor = 'platform')) AND NOT EXISTS " +
-            "(SELECT 1 FROM audit_events s WHERE s.id = 'proot-settled-' || c.callId " +
-            "AND s.type = 'proot.job_settled' AND s.actor = 'platform') AND NOT EXISTS " +
-            "(SELECT 1 FROM audit_events d WHERE d.id = 'proot-disposed-' || c.callId " +
-            "AND d.type = 'proot.job_disposed' AND d.actor = 'platform')) " +
+        "SELECT c.* FROM tool_calls c JOIN proot_jobs j ON j.toolCallId = c.callId AND j.turnId = c.turnId " +
+            "WHERE c.name = 'code_linux_job_start' " +
+            "AND (((c.state NOT IN ('FAILED', 'DENIED') OR j.terminal IS NOT NULL) " +
+            "AND j.settledCommit IS NULL AND j.disposed IS NULL) " +
             "OR c.id IN (SELECT id FROM tool_calls WHERE name = 'code_linux_job_start' " +
             "ORDER BY rowid DESC LIMIT :recentLimit)) ORDER BY c.rowid DESC",
     )

@@ -240,9 +240,6 @@ class ScriptBridgeApprovalDeviceTest {
         assertEquals(setOf(parentId, childId), calls.map { it.callId }.toSet())
         assertTrue(calls.all { it.state == "COMPLETED" })
         assertTrue(storage.toolResults.byToolCall(childId)?.verified == true)
-        val link = storage.auditEvents.listByCorrelation(childId).single { it.type == "script.bridge.call" }
-        val facts = Json.parseToJsonElement(link.redactedPayload).jsonObject
-        assertEquals(parentId, facts.getValue("parentToolCallId").jsonPrimitive.content)
-        assertEquals(id, facts.getValue("turnId").jsonPrimitive.content)
+        assertEquals(calls.single { it.callId == parentId }.id, storage.scriptParentId(id, childId))
     }
 }

@@ -32,7 +32,7 @@ class McpDynamicToolBridgeTest {
             assertFalse(result.sideEffectFree)
             assertEquals(sent, result.requiresReview)
             assertTrue(result.detail.contains("originalCallId=local-call"))
-            assertTrue(result.detail.contains("connectionAttempts=2"))
+            assertEquals("2", result.auditDetail?.get("connectionAttempts").toString())
             assertFalse(result.detail.contains("private server detail"))
         }
     }
@@ -94,7 +94,7 @@ class McpDynamicToolBridgeTest {
             }
         val rejected = executeFailure(failure) as ToolExecutorResult.Failed
         assertTrue(rejected.detail.contains("request=NOT_SENT"))
-        assertTrue(rejected.detail.contains("connectionAttempts=0"))
+        assertEquals("0", rejected.auditDetail?.get("connectionAttempts").toString())
         assertFalse(rejected.requiresReview)
         assertEquals(kotlinx.serialization.json.JsonPrimitive(false), rejected.auditDetail?.get("requestSent"))
         val unknown = executeFailure(IllegalStateException("unclassified runtime failure")) as ToolExecutorResult.Failed
@@ -161,6 +161,45 @@ class McpDynamicToolBridgeTest {
                 ?.jsonPrimitive
                 ?.boolean,
         )
+    }
+
+    @Test fun cancellationDuringBinaryCaptureRetainsRepliedState() {
+        val media = McpResultMedia(publish = { _, _, _ -> throw java.util.concurrent.CancellationException() })
+        val registry = ToolRegistry()
+        bridge(metadata(), media) {
+            McpToolResult(false, listOf(McpResultBlock.Audio("audio/wav", byteArrayOf(1))), null)
+        }.register(registry)
+        val descriptor = registry.all().single()
+        val call =
+            ExecutableToolCall(
+                "local",
+                descriptor.name.value,
+                "1",
+                buildJsonObject {
+                },
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.MAX,
+                NoCancellation,
+            )
+        val stopped =
+            registry
+                .executor(
+                    descriptor.name,
+                    descriptor.version,
+                ).execute(call) as ToolExecutorResult.CancelledWithEffectTruth
+        assertTrue(stopped.detail.contains("request=REPLIED"))
+        assertFalse(stopped.sideEffectFree)
+        assertTrue(stopped.requiresReview)
+    }
+
+    @Test fun locallyRejectedReplyIsNotReportedAsTransportLossOrSafeReplay() {
+        val rejected = McpRejectedToolResponse(false, IllegalArgumentException("private text"))
+        val result = executeFailure(McpCallException(true, 1, rejected)) as ToolExecutorResult.Failed
+        assertTrue(result.requiresReview)
+        assertFalse(result.sideEffectFree)
+        assertTrue(result.detail.contains("request=REPLIED"))
+        assertTrue(result.detail.contains("RESULT_CONTENT_REJECTED"))
+        assertFalse(result.detail.contains("private text"))
     }
 
     private fun executeFailure(failure: Throwable): ToolExecutorResult {
@@ -396,6 +435,7 @@ class McpDynamicToolBridgeTest {
 
     private fun bridge(
         tool: McpToolMetadata,
+        media: McpResultMedia = McpResultMedia(),
         result: (ExecutableToolCall) -> McpToolResult = {
             McpToolResult(false, listOf(McpResultBlock.Text("ok")), null)
         },
@@ -409,6 +449,7 @@ class McpDynamicToolBridgeTest {
                 ),
             identity = McpServerIdentity("fixture", "1", "2025-03-26"),
             metadata = listOf(tool),
+            media = media,
             caller = McpToolCaller { call, _ -> result(call) },
         )
 

@@ -468,6 +468,7 @@ fun ChatScreen(
                                     referenceContent = messageReferenceContent,
                                     onViewMetrics = onViewMetrics,
                                     message = message,
+                                    onOpenTurnLog = intents.onOpenTurnLog,
                                     readAloudAction = { readAloudAction(message) },
                                     onOpenTaskResult = intents.onOpenTaskResult,
                                     onSaveReply =
@@ -581,8 +582,9 @@ fun ChatScreen(
                             if (!turn.state.isTerminal && !turn.streamingText.isNullOrBlank()) {
                                 MessageRow(
                                     referenceContent = messageReferenceContent,
-                                    onViewMetrics = onViewMetrics,
-                                    message = MessageUi("streaming", "assistant", turn.streamingText.orEmpty()),
+                                    onOpenTurnLog = intents.onOpenTurnLog,
+                                    message =
+                                        MessageUi("streaming", "assistant", turn.streamingText.orEmpty(), turn.id),
                                     readAloud = false,
                                     searchQuery = activeSearchQuery,
                                     isCurrentMatch = "streaming" == currentTargetId,

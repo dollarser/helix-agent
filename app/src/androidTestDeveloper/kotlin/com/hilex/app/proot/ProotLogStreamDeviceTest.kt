@@ -19,6 +19,7 @@ import com.hilex.app.ui.navigateTo
 import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.agent.turn.TurnRoundCoordinator
 import com.hilex.core.model.SystemClock
+import com.hilex.core.storage.entity.ProotJobEntity
 import com.hilex.runtime.proot.client.ProotConnection
 import com.hilex.runtime.proot.client.ProotJobClient
 import com.hilex.runtime.proot.client.ProotLogClient
@@ -114,14 +115,13 @@ class ProotLogStreamDeviceTest {
             """{"command":["printf LIVE_BEFORE_EXIT"]}""",
             "RUNNING",
         )
-        storage.auditEvents.append(
-            "proot-job-$call",
-            session,
-            "proot.job_prepared",
-            "platform",
-            """{"version":1,"toolCallId":"$call","turnId":"$turn","jobId":"${job.id}",""" +
-                """"executionId":"${job.execution}","inputManifestSha256":"${job.hash}"}""",
-            System.currentTimeMillis(),
+        storage.runtimeJobs.prepare(
+            ProotJobEntity(
+                call,
+                turn,
+                """{"version":1,"toolCallId":"$call","turnId":"$turn","jobId":"${job.id}",""" +
+                    """"executionId":"${job.execution}","inputManifestSha256":"${job.hash}"}""",
+            ),
         )
         val modelCalls = storage.modelCalls.listByTurn(turn).size
         compose.navigateTo("tasks")

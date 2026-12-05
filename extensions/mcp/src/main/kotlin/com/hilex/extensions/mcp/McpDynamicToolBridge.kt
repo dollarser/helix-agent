@@ -17,9 +17,6 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -97,6 +94,7 @@ class McpDynamicToolBridge(
     metadata: List<McpToolMetadata>,
     caller: McpToolCaller,
     resourceCaller: McpToolCaller? = null,
+    media: McpResultMedia = McpResultMedia(),
 ) {
     init {
         require(config.enabled) { "MCP tools can only be registered from a user-enabled server" }
@@ -123,6 +121,7 @@ class McpDynamicToolBridge(
                 McpToolExecutor(
                     tool.name,
                     if (resourceCaller != null && tool.name in McpResourceTools.names) resourceCaller else caller,
+                    media,
                 )
         }
 
@@ -208,6 +207,7 @@ class McpDynamicToolBridge(
 private class McpToolExecutor(
     private val serverToolName: String,
     private val caller: McpToolCaller,
+    private val media: McpResultMedia,
 ) : ToolExecutor {
     @Suppress("ReturnCount") // cancellation and deadline are terminal pre-network exits
     override fun execute(call: ExecutableToolCall): ToolExecutorResult {
@@ -215,83 +215,57 @@ private class McpToolExecutor(
         if (java.time.Instant.now() >= call.deadline) return ToolExecutorResult.TimedOut
         return runCatching { caller.call(call, serverToolName) }
             .fold(
-                onSuccess = { result ->
-                    val output = result.toJson()
-                    val audit =
-                        buildJsonObject {
-                            put("mcpServerResultError", result.isError)
-                            put("mcpResultBlocks", result.blocks.size)
-                            put("mcpStructuredResult", result.structuredContent != null)
-                            put("mcpConnectionAttempts", result.connectionAttempts)
-                            put("mcpConnectionClosed", result.connectionClosed)
-                        }
-                    if (result.isError) {
-                        ToolExecutorResult.FailedWithOutput(output, audit)
-                    } else {
-                        ToolExecutorResult.Completed(output, audit)
-                    }
-                },
+                onSuccess = { result -> received(call, result) },
                 onFailure = { failure ->
                     mcpFailure(call, failure)
                 },
             )
     }
-}
 
-private fun McpToolResult.toJson(): JsonObject =
-    buildJsonObject {
-        put("isError", isError)
-        put("connectionAttempts", connectionAttempts)
-        put("connectionClosed", connectionClosed)
-        put("blocks", buildJsonArray { blocks.forEach { add(it.toJson()) } })
-        structuredContent?.let { put("structuredContent", it) }
-    }
-
-private fun McpResultBlock.toJson(): JsonObject =
-    buildJsonObject {
-        when (this@toJson) {
-            is McpResultBlock.Text -> {
-                put("kind", "text")
-                put("text", text)
+    private fun received(
+        call: ExecutableToolCall,
+        result: McpToolResult,
+    ): ToolExecutorResult {
+        val audit =
+            buildJsonObject {
+                put("mcpServerResultError", result.isError)
+                put("mcpResultBlocks", result.blocks.size)
+                put("mcpStructuredResult", result.structuredContent != null)
+                put("mcpConnectionAttempts", result.connectionAttempts)
+                put("mcpConnectionClosed", result.connectionClosed)
             }
-
-            is McpResultBlock.Image -> {
-                put("kind", "image")
-                put("mimeType", mimeType)
-                put("data", base64Data)
+        return try {
+            val (output, visuals, omissions) = media.capture(call, result)
+            if (result.isError) {
+                ToolExecutorResult.FailedWithOutput(
+                    output,
+                    audit,
+                    visualArtifacts = visuals,
+                    mediaOmissions = omissions,
+                )
+            } else {
+                ToolExecutorResult.Completed(output, audit, visualArtifacts = visuals, mediaOmissions = omissions)
             }
-
-            is McpResultBlock.Audio -> {
-                put("kind", "audio")
-                put("mimeType", mimeType)
-                put("data", base64Data)
-            }
-
-            is McpResultBlock.ResourceLink -> {
-                put("kind", "resource_link")
-                put("uri", uri)
-                put("name", name)
-                title?.let { put("title", it) }
-                description?.let { put("description", it) }
-                mimeType?.let { put("mimeType", it) }
-                size?.let { put("size", it) }
-            }
-
-            is McpResultBlock.EmbeddedText -> {
-                put("kind", "embedded_text")
-                put("uri", uri)
-                mimeType?.let { put("mimeType", it) }
-                put("text", text)
-            }
-
-            is McpResultBlock.EmbeddedBlob -> {
-                put("kind", "embedded_blob")
-                put("uri", uri)
-                mimeType?.let { put("mimeType", it) }
-                put("data", base64Data)
-            }
+        } catch (_: CancellationException) {
+            stoppedAfterReply(call, audit)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            stoppedAfterReply(call, audit)
         }
     }
+
+    private fun stoppedAfterReply(
+        call: ExecutableToolCall,
+        audit: JsonObject,
+    ): ToolExecutorResult {
+        val detail = "MCP request=REPLIED; originalCallId=${call.toolCallId}; capture interrupted. Inspect effects."
+        return if (java.time.Instant.now() >= call.deadline) {
+            ToolExecutorResult.TimedOutWithEffectTruth(detail, false, true, audit)
+        } else {
+            ToolExecutorResult.CancelledWithEffectTruth(detail, false, true, audit)
+        }
+    }
+}
 
 private fun String.sha256(): String =
     MessageDigest
@@ -306,15 +280,6 @@ private val MCP_RESULT_SCHEMA =
             "properties",
             buildJsonObject {
                 put("isError", buildJsonObject { put("type", "boolean") })
-                put("connectionClosed", buildJsonObject { put("type", "boolean") })
-                put(
-                    "connectionAttempts",
-                    buildJsonObject {
-                        put("type", "integer")
-                        put("minimum", 1)
-                        put("maximum", 3)
-                    },
-                )
                 put(
                     "blocks",
                     buildJsonObject {
@@ -361,7 +326,6 @@ private fun mcpFailure(
     val resourceFailure = resourceFailureCode(cause)
     val detail =
         "MCP request=$state; originalCallId=${call.toolCallId}; " +
-            "connectionAttempts=${facts?.connectionAttempts ?: 1}; " +
             "cause=${cause::class.simpleName}$resourceFailure; $guidance"
     val audit =
         buildJsonObject {

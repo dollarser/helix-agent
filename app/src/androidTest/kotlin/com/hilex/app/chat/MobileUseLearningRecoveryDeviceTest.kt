@@ -12,6 +12,11 @@ import com.hilex.app.application.tools.PrepareToolCall
 import com.hilex.app.application.tools.ToolSettlementCommand
 import com.hilex.app.application.tools.ToolSettlementOrigin
 import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.diagnosticLines
+import com.hilex.app.audit.fixtureToolObservation
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.RoomTurnLifecycleStore
 import com.hilex.app.infrastructure.agent.RoomTurnRoundStore
 import com.hilex.app.infrastructure.tools.RoomToolGatewayStore
@@ -98,7 +103,23 @@ class MobileUseLearningRecoveryDeviceTest {
                         assertTrue(f.saveAvailable())
                         f.rejectInput(round, index)
                     }
+                    val misleading =
+                        (0 until attempts).map { index ->
+                            val call = f.storage.toolCalls.resolve("rejected-$index")
+                            assertEquals(true, call.correctableRejection)
+                            assertEquals(false, call.executionStarted)
+                            fixtureToolObservation(
+                                DiagnosticContext(sessionId = SESSION, turnId = TURN, toolCallId = call.id),
+                                "tool.execution_started",
+                                "{}",
+                            )
+                        }
                     f.reopen()
+                    assertEquals(attempts == 1, f.saveAvailable())
+                    misleading.forEach { filter ->
+                        assertEquals(1, DiagnosticArchives.clear(filter))
+                        assertTrue(diagnosticLines(filter).isEmpty())
+                    }
                     assertEquals(attempts == 1, f.saveAvailable())
                     if (attempts == 1) f.assertCorrectionBoundToOriginalDocument()
                     val before = f.storage.toolCalls.listByTurn(TURN)
@@ -153,7 +174,7 @@ class MobileUseLearningRecoveryDeviceTest {
                 val body = """{"path":"$PATH","overwritten":false,"sizeBytes":42}"""
                 RoomToolSettlementStore(
                     f.storage,
-                    StorageAuditSink(f.storage.auditEvents, ::id),
+                    StorageAuditSink(f.storage),
                     f.clock,
                     ::id,
                 ).persist(
@@ -236,7 +257,7 @@ class MobileUseLearningRecoveryDeviceTest {
             val model = round.snapshot().modelCallId
             val args = """{"path":"$PATH","content":false}"""
             beginSave(round, call, args)
-            RoomToolSettlementStore(storage, StorageAuditSink(storage.auditEvents, ::id), clock, ::id).persistDenied(
+            RoomToolSettlementStore(storage, StorageAuditSink(storage), clock, ::id).persistDenied(
                 PreDispatchDenialCommand(
                     TURN,
                     call,
@@ -280,7 +301,7 @@ class MobileUseLearningRecoveryDeviceTest {
             val args = """{"path":"$PATH",
                 "content":"# 步骤\n\n打开目标列表并确认标题。"}"""
             beginSave(round, CALL, args)
-            val gateway = RoomToolGatewayStore(storage, clock, ::id)
+            val gateway = RoomToolGatewayStore(storage, clock)
             val row =
                 gateway.prepare(
                     PrepareToolCall(TURN, CALL, SAVE, "1", args, null, ToolSettlementOrigin(REVIEW, 0)),
@@ -291,7 +312,9 @@ class MobileUseLearningRecoveryDeviceTest {
 
         fun assertRepeatedRecovery(checkReceipt: () -> Unit) {
             val messages = storage.messages.byTurn(TURN)
-            val audit = storage.auditEvents.listByCorrelation(SESSION)
+            val sessionLog = DiagnosticFilter(sessionId = SESSION)
+            val observations = diagnosticLines(sessionLog)
+            val calls = storage.toolCalls.listByTurn(TURN)
             repeat(2) { pass ->
                 if (pass > 0) {
                     reopen()
@@ -303,7 +326,8 @@ class MobileUseLearningRecoveryDeviceTest {
                 assertEquals("INTERRUPTED", storage.turns.resolve(TURN).state)
                 assertEquals(REVIEW, storage.toolCalls.resolve(CALL).modelCallId)
                 assertEquals(messages, storage.messages.byTurn(TURN))
-                assertEquals(audit, storage.auditEvents.listByCorrelation(SESSION))
+                assertEquals(calls, storage.toolCalls.listByTurn(TURN))
+                assertEquals(observations, diagnosticLines(sessionLog))
                 checkReceipt()
             }
         }

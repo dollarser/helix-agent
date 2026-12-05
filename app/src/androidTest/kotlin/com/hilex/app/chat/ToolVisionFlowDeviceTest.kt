@@ -232,7 +232,7 @@ class ToolVisionFlowDeviceTest {
                         ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                         ChatHistoryBuilder.toModelMessages(rows),
                         rows,
-                    ) { id -> listOf(fixture.image(id)) }
+                    ) { fixture.image(it.messageId) }
                 val image = projected.last().images.single()
                 assertEquals(null, image.binding!!.consentId)
                 assertTrue(
@@ -282,7 +282,7 @@ class ToolVisionFlowDeviceTest {
                                 ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                                 ChatHistoryBuilder.toModelMessages(rows),
                                 rows,
-                            ) { id -> listOf(fixture.image(id)) }
+                            ) { fixture.image(it.messageId) }
                         }
                     val image = projected.last().images.single()
                     val binding = requireNotNull(image.binding)
@@ -331,7 +331,7 @@ class ToolVisionFlowDeviceTest {
                                 ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                                 ChatHistoryBuilder.toModelMessages(rows),
                                 rows,
-                            ) { id -> listOf(fixture.image(id)) }
+                            ) { fixture.image(it.messageId) }
                         }
                     assertTrue(
                         fixture.consent.pending.value
@@ -377,7 +377,7 @@ class ToolVisionFlowDeviceTest {
                         ToolVisualFeedback.Target("s", "turn", fixture.config, "vision"),
                         ChatHistoryBuilder.toModelMessages(rows),
                         rows,
-                    ) { id -> listOf(fixture.image(id)) }
+                    ) { fixture.image(it.messageId) }
                 }
             assertFalse(pending.isCompleted)
             assertTrue(fixture.consent.hasPending("s", "turn"))
@@ -408,7 +408,7 @@ class ToolVisionFlowDeviceTest {
         Fixture().use { fixture ->
             val result = fixture.prepare() as ToolExecutorResult.Completed
             val draft = fixture.draft(result)
-            val invalid = draft.copy(visualArtifact = result.visualArtifact!!.copy(sha256 = "b".repeat(64)))
+            val invalid = draft.copy(visualArtifacts = listOf(result.visualArtifact!!.copy(sha256 = "b".repeat(64))))
             fixture.coordinator.settleBatchCall("call", false)
             val before = fixture.storage.messages.listBySession("s")
             assertThrows(IllegalStateException::class.java) {

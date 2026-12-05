@@ -123,12 +123,7 @@ class SessionInputProcessRecoveryDeviceTest {
                 assertNull(queued.consumedTurnId)
                 assertNull(queued.messageId)
                 assertNull(queued.requestModelCallId)
-                assertTrue(
-                    storage.auditEvents.listByCorrelation(session).none {
-                        it.id ==
-                            "input-recovery:${queued.inputId}"
-                    },
-                )
+                assertTrue(storage.sessionInputs.recoveryClaimRevision(queued.inputId) == null)
             } else {
                 assertEquals(SessionInputState.APPENDED, queued.state)
                 val successor = turns.last()
@@ -145,13 +140,7 @@ class SessionInputProcessRecoveryDeviceTest {
                         .single()
                         .state,
                 )
-                assertEquals(
-                    1,
-                    storage.auditEvents.listByCorrelation(session).count {
-                        it.id ==
-                            "input-recovery:${queued.inputId}"
-                    },
-                )
+                assertTrue(storage.sessionInputs.recoveryClaimRevision(queued.inputId) != null)
             }
         } else {
             assertNull(queued)

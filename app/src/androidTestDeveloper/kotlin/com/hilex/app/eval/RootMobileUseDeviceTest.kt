@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -95,11 +96,8 @@ class RootMobileUseDeviceTest {
             assertTrue("$root", root.toString().contains("\"backend\":\"root\""))
             awaitClicks(1)
             assertEquals(
-                1,
-                container.storage.auditEvents.listByCorrelation("$session-root").count {
-                    it.type ==
-                        "tool_dispatch"
-                },
+                "SUCCESS",
+                dispatchLog("$session-root").single { it.terminal }.code,
             )
             verifyLossAndFreshFallback()
             println("ROOT_MOBILE_USE_PASSED=root->accessibility;clicks=2;root=$root")
@@ -145,11 +143,8 @@ class RootMobileUseDeviceTest {
             assertTrue("Unexpected measured duration: $touch", fields[3].toLong() in 60L..250L)
             assertEquals("true", fields[4])
             assertEquals(
-                1,
-                container.storage.auditEvents.listByCorrelation("$session-press-$count").count {
-                    it.type ==
-                        "tool_dispatch"
-                },
+                "SUCCESS",
+                dispatchLog("$session-press-$count").single { it.terminal }.code,
             )
             reportTouch("TOUCH_PRESS_RESULT=$backend;$touch;clicks=$count")
         }

@@ -14,13 +14,14 @@ import org.junit.Test
 class ProjectRepositoryTest {
     private val dao = FakeProjects()
     private var directoryReady = true
-    private var auditFails = false
+    private var commitFails = false
     private val repository =
         ProjectRepository(dao, { block ->
             val projects = dao.rows.toMap()
             val members = dao.members.toMap()
             try {
                 block()
+                check(!commitFails) { "Test transaction commit rejected" }
             } catch (failure: Exception) {
                 dao.rows.clear()
                 dao.rows.putAll(projects)
@@ -28,7 +29,7 @@ class ProjectRepositoryTest {
                 dao.members.putAll(members)
                 throw failure
             }
-        }, { directoryReady }, { _, _ -> check(!auditFails) })
+        }, { directoryReady })
     private val a = project("a")
     private val b = project("b")
 
@@ -154,9 +155,9 @@ class ProjectRepositoryTest {
         assertTrue(dao.rows.isEmpty())
     }
 
-    @Test fun failedAuditRollsBackMutation() {
+    @Test fun failedCommitRollsBackMutation() {
         repository.create(a)
-        auditFails = true
+        commitFails = true
         assertThrows(IllegalStateException::class.java) { repository.update(a.copy(name = "changed")) }
         assertEquals(a, repository.find(a.id))
         assertThrows(IllegalStateException::class.java) { repository.assign("s", a.id) }

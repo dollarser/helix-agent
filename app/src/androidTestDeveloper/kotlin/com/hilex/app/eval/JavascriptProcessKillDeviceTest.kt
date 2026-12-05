@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
@@ -183,12 +184,7 @@ class JavascriptProcessKillDeviceTest {
         assertEquals(facts.getProperty("call"), call.callId)
         assertEquals("INTERRUPTED", turn.state)
         assertEquals(if (awaitingApproval) "CANCELLED" else "INTERRUPTED", call.state)
-        val recoveryAudit =
-            storage.auditEvents
-                .listByCorrelation(turn.sessionId)
-                .single { it.type == "recovery.turn_interrupted" }
-        val uncertain = if (awaitingApproval) "" else "\"${call.callId}\""
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
+        assertInterruptedTurnLog(turn.id, if (awaitingApproval) emptyList() else listOf(call.callId))
         assertEquals("INTERRUPTED", run.outcome)
         assertTrue(run.endedAt != null)
         val approval = requireNotNull(storage.approvals.byToolCall(call.callId))
@@ -224,9 +220,7 @@ class JavascriptProcessKillDeviceTest {
         container.chatService.openSession(session)
         await {
             storage.goals.resolve(goalId).state == "FAILED" &&
-                storage.auditEvents.listByCorrelation(session).any {
-                    it.id == "recovery-ended:${facts.getProperty("turn")}"
-                }
+                storage.turns.resolve(facts.getProperty("turn")).recoveryEndedReason != null
         }
         val parent = storage.turns.resolve(facts.getProperty("turn"))
         assertEquals("INTERRUPTED", parent.state)
@@ -239,9 +233,8 @@ class JavascriptProcessKillDeviceTest {
         assertEquals("APPROVED", approval.decision)
         assertTrue(approval.consumedAt != null)
         assertEquals(1, storage.goals.resolve(goalId).modelCalls)
-        val audit = storage.auditEvents.listByCorrelation(session)
-        assertTrue(audit.any { it.type == "recovery.turn_interrupted" && it.redactedPayload.contains(call.callId) })
-        assertEquals(1, audit.count { it.id == "recovery-ended:${parent.id}" })
+        assertInterruptedTurnLog(parent.id, listOf(call.callId))
+        assertTrue(parent.recoveryEndedReason != null)
         Thread.sleep(1000)
         assertEquals(turns, storage.turns.listBySession(session))
         val durableCall = storage.toolCalls.listByTurn(parent.id).single()

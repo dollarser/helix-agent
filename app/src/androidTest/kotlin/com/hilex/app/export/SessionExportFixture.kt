@@ -15,8 +15,10 @@ internal class SessionExportFixture(
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val databaseName = "session-export-test-$id"
     private val bodies = File(context.filesDir, "session-export-test-$id")
-    val storage = HelixStorage.open(context, databaseName, bodies)
-    val service = SessionExportService(context, storage.sessionExports, "fixture")
+    var storage = HelixStorage.open(context, databaseName, bodies)
+        private set
+    var service = SessionExportService(context, storage.sessionExports, "fixture")
+        private set
     private val authority = InstrumentationRegistry.getInstrumentation().context.packageName + ".sessionexport"
     private val control = authority + "control"
     private val owned = mutableListOf<Uri>()
@@ -33,6 +35,12 @@ internal class SessionExportFixture(
                 "message $index " + "x".repeat(1024),
             )
         }
+    }
+
+    fun reopen() {
+        storage.close()
+        storage = HelixStorage.open(context, databaseName, bodies)
+        service = SessionExportService(context, storage.sessionExports, "fixture")
     }
 
     fun create(kind: String): Uri {

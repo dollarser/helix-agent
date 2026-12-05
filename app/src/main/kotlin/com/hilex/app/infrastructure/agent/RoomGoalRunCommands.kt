@@ -77,7 +77,6 @@ internal class RoomGoalRunCommands(
             )
         val ready = GoalReducer.reduce(goal, GoalEvent.Ready(null, null)).state
         storage.goals.save(ready.toStoredGoal())
-        audit(ready, "goal.created")
         return ready.id.value
     }
 
@@ -121,7 +120,6 @@ internal class RoomGoalRunCommands(
                         idGenerator,
                         request.turn.copy(goalRunId = runId),
                     )
-                audit(step.state, "goal.run_started")
                 started = StartedGoalTurn(runId, turn, limits)
             }
         }
@@ -148,7 +146,6 @@ internal class RoomGoalRunCommands(
             if (!step.ignored) {
                 storage.goals.updateGoal(step.state.toStoredGoal())
                 if (control != null) check(storage.goalControls.settle(goalId, control.revision) == 1)
-                audit(step.state, "goal.budgets_updated")
                 changed = true
             }
         }
@@ -165,24 +162,9 @@ internal class RoomGoalRunCommands(
             val step = GoalReducer.reduce(storage.goals.resolve(goalId).toRuntimeGoal(), event)
             if (!step.ignored) {
                 storage.goals.updateGoal(step.state.toStoredGoal())
-                audit(step.state, "goal.checkpoint_updated")
                 changed = true
             }
         }
         return changed
-    }
-
-    private fun audit(
-        goal: Goal,
-        type: String,
-    ) {
-        storage.auditEvents.append(
-            idGenerator(),
-            goal.correlationId.value,
-            type,
-            "USER",
-            """{"runCount":${goal.runCount},"state":"${goal.state.name}"}""",
-            clock.now().toEpochMilli(),
-        )
     }
 }

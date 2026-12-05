@@ -1,18 +1,14 @@
 package com.hilex.app.chat
 
 import com.hilex.app.agent.WorkflowReviewTarget
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import com.hilex.app.approval.StorageAuditSink
+import com.hilex.core.model.DispatchOutcomeCode
+import com.hilex.tools.framework.DecisionSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReviewSaveAvailabilityTest {
-    private val tool = "write"
-
     @Test fun journalRestoresOnlyConcreteFileMaintenanceTargets() {
         val path = "scope:mobile-use:org.example.app/打开列表.md"
         val target = requireNotNull(WorkflowReviewTarget.create(path, setOf("edit", "files_delete")))
@@ -35,25 +31,12 @@ class ReviewSaveAvailabilityTest {
         assertTrue(WorkflowReviewTarget.create(directory, setOf("write", "edit")) == null)
     }
 
-    @Test fun schemaRejectionRequiresExplicitPreExecutionFrameworkAudit() {
-        val rejected =
-            buildJsonObject {
-                put("turnId", "turn")
-                put("toolName", tool)
-                put("code", "INVALID_ARGUMENTS")
-                put("decisionSource", "FRAMEWORK")
-                put("executionStartedAt", JsonNull)
-            }
-        assertTrue(correctableSaveReceipt("turn", tool, rejected))
-        assertFalse(correctableSaveReceipt("other", tool, rejected))
-        assertFalse(correctableSaveReceipt("turn", "edit", rejected))
-        for (changed in listOf(
-            JsonObject(rejected + ("code" to JsonPrimitive("TOOL_FAILED"))),
-            JsonObject(rejected - "executionStartedAt"),
-            JsonObject(rejected + ("executionStartedAt" to JsonPrimitive(7))),
-            JsonObject(rejected + ("code" to JsonPrimitive("POLICY_DENIED"))),
-        )) {
-            assertFalse(correctableSaveReceipt("turn", tool, changed))
-        }
+    @Test fun schemaRejectionRequiresExplicitPreExecutionFrameworkDecision() {
+        val invalid = DispatchOutcomeCode.INVALID_ARGUMENTS
+        assertTrue(StorageAuditSink.correctableRejection(invalid, DecisionSource.FRAMEWORK, null))
+        assertFalse(StorageAuditSink.correctableRejection(invalid, DecisionSource.FRAMEWORK, 7L))
+        assertFalse(StorageAuditSink.correctableRejection(invalid, DecisionSource.USER, null))
+        val denied = DispatchOutcomeCode.POLICY_DENIED
+        assertFalse(StorageAuditSink.correctableRejection(denied, DecisionSource.FRAMEWORK, null))
     }
 }

@@ -8,7 +8,6 @@ import com.hilex.app.application.tools.ToolDispatchTurn
 import com.hilex.app.application.tools.ToolGatewayStore
 import com.hilex.app.application.tools.ToolLoopHistory
 import com.hilex.app.application.tools.ToolLoopResult
-import com.hilex.app.approval.StorageAuditSink
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
 import com.hilex.core.agent.ToolLoopProgress
 import com.hilex.core.model.Clock
@@ -16,17 +15,14 @@ import com.hilex.core.model.ToolCallState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.repository.ToolCallOrigin
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** Storage ownership checks and writes share one transaction; scheduler and UI stay outside it. */
 @Suppress("TooManyFunctions") // One adapter implements the gateway persistence boundary.
 internal class RoomToolGatewayStore(
     private val storage: HelixStorage,
     private val clock: Clock,
-    private val ids: () -> String,
 ) : ToolGatewayStore {
     override fun verifiedReadPayloadHash(
         sessionId: String,
@@ -124,40 +120,20 @@ internal class RoomToolGatewayStore(
     ): Boolean = transaction { RoomGoalToolCallBudget(storage, clock).reserve(turnId, callId) }
 
     override fun recordScriptParent(command: ScriptParentCommand) {
-        storage.withTransaction {
-            require(storage.turns.resolve(command.turnId).sessionId == command.sessionId) { "SCRIPT_OWNER_MISMATCH" }
-            val original = storage.toolCalls.byTurnAndCallId(command.turnId, command.parentCallId)
-            require(
-                original != null && original.name == command.parentName &&
-                    (
-                        original.state == ToolCallState.RUNNING.name ||
-                            (command.retainingExecution && original.state == ToolCallState.COMPLETED.name)
-                    ),
-            ) { "SCRIPT_PARENT_NOT_RUNNING" }
-            storage.auditEvents.append(
-                ids(),
-                command.callId,
-                "script.bridge.call",
-                "platform",
-                buildJsonObject {
-                    put("parentToolCallId", command.parentCallId)
-                    put("turnId", command.turnId)
-                }.toString(),
-                clock.now().toEpochMilli(),
-            )
-        }
+        storage.recordScriptParent(
+            command.sessionId,
+            command.turnId,
+            command.callId,
+            command.parentCallId,
+            command.parentName,
+            command.retainingExecution,
+        )
     }
 
     override fun loopHistory(turnId: String): ToolLoopHistory =
         transaction {
-            val reset =
-                storage.auditEvents
-                    .recentByCorrelation(turnId, RESET, 1)
-                    .singleOrNull()
-                    ?.redactedPayload
-            val recent = storage.toolCalls.recentByTurn(turnId, ToolLoopProgress.WINDOW)
-            val start = if (reset == null) 0 else recent.indexOfLast { it.id == reset } + 1
-            val calls = recent.drop(start)
+            val boundary = storage.turns.resolve(turnId).loopResetOrdinal ?: -1L
+            val calls = storage.toolCalls.recentByTurn(turnId, ToolLoopProgress.WINDOW).filter { it.ordinal > boundary }
             val results =
                 calls
                     .mapNotNull { call ->
@@ -185,28 +161,10 @@ internal class RoomToolGatewayStore(
             ToolLoopHistory(calls.map { it.fact() }, results, observations)
         }
 
-    override fun resetLoopProgress(turnId: String) {
-        storage.withTransaction {
-            val last = storage.toolCalls.recentByTurn(turnId, 1).lastOrNull() ?: return@withTransaction
-            storage.auditEvents.append(ids(), turnId, RESET, "agent", last.id, clock.now().toEpochMilli())
-        }
-    }
+    override fun resetLoopProgress(turnId: String) = storage.turns.resetLoopProgress(turnId)
 
-    private fun trustedObservation(call: ToolCallEntity): JsonObject? {
-        val payload =
-            storage.auditEvents
-                .recentByCorrelation(call.callId, StorageAuditSink.TYPE, 1)
-                .singleOrNull()
-                ?.takeIf { it.actor == StorageAuditSink.ACTOR }
-                ?.let { StorageAuditSink.parsePayloadObject(it.redactedPayload) } ?: return null
-        val trusted =
-            payload["jobObservation"] == JsonPrimitive(true) &&
-                payload["turnId"] == JsonPrimitive(call.turnId) &&
-                payload["toolName"] == JsonPrimitive(call.name) &&
-                payload["toolVersion"] == JsonPrimitive(call.version) &&
-                payload["code"] == JsonPrimitive("SUCCESS")
-        return if (trusted) payload["executionDetail"] as? JsonObject else null
-    }
+    private fun trustedObservation(call: ToolCallEntity): JsonObject? =
+        call.jobObservation?.let { Json.parseToJsonElement(it) as? JsonObject }
 
     private fun ToolCallEntity.fact() =
         ToolDispatchCall(
@@ -225,9 +183,5 @@ internal class RoomToolGatewayStore(
         var result: Result<T>? = null
         storage.withTransaction { result = Result.success(block()) }
         return checkNotNull(result).getOrThrow()
-    }
-
-    private companion object {
-        const val RESET = "loop.user_steering"
     }
 }

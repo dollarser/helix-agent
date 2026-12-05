@@ -13,6 +13,9 @@ import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.storage.repository.MessageAttachmentRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,7 +56,10 @@ class SessionForkDeviceTest {
             assertEquals(sourceDirectory, storage.sessions.resolve("s").directoryRef)
             assertTrue(storage.turns.listBySession("fork").isEmpty())
             assertEquals(originals, storage.messages.listBySession("s"))
-            assertEquals(1, storage.auditEvents.listByCorrelation("fork").count { it.type == "session.fork" })
+            val origin = storage.messages.listBySession("fork").single { it.kind == SessionForkPlan.KIND }
+            val payload = Json.parseToJsonElement(requireNotNull(storage.messages.readContent(origin))).jsonObject
+            assertEquals("s", payload.getValue("sourceSessionId").jsonPrimitive.content)
+            assertEquals("answer", payload.getValue("boundaryMessageId").jsonPrimitive.content)
         }
 
     @Test fun sharedManagedFilesSurviveSourceDeletionAndForkCanChooseItsOwnDirectory() =
@@ -76,6 +82,11 @@ class SessionForkDeviceTest {
             storage.sessions.updateDetails("fork", "Branch", null)
             assertTrue(workspace != requireNotNull(storage.workspaces.binding("fork")).workspaceId)
             assertEquals("changed by fork", file.readText())
+            val origin = storage.messages.listBySession("fork").single { it.kind == SessionForkPlan.KIND }
+            assertTrue(storage.messages.readContent(origin) != null)
+            storage.deleteSessionPermanently("fork")
+            assertTrue(storage.messages.listBySession("fork").isEmpty())
+            assertNull(storage.workspaces.binding("fork"))
         }
 
     @Test fun externalPathAndSafSubdirectoriesAreSharedWithoutFollowingLaterSwitches() =
@@ -178,23 +189,6 @@ class SessionForkDeviceTest {
                 java.nio.file.Files
                     .move(retained, managed)
             }
-        }
-
-    @Test fun explicitDirectoryChoiceClearsRecoveryNoticeEvenForSameBinding() =
-        withStorage { storage, _ ->
-            val recovery = RoomConversationWorkspace(storage) { it }
-            recovery.record("s", 2)
-            assertTrue(recovery.hasNotice("s"))
-            val binding = requireNotNull(storage.workspaces.binding("s"))
-            storage.auditEvents.append(
-                "chosen",
-                "s",
-                "workspace.bound",
-                "user",
-                """{"workspaceId":"${binding.workspaceId}","revision":${binding.revision}}""",
-                2,
-            )
-            assertFalse(recovery.hasNotice("s"))
         }
 
     @Test fun checkpointBeforeBoundaryIsRebasedButLaterSummaryCannotLeak() =
@@ -327,7 +321,6 @@ class SessionForkDeviceTest {
             assertNull(storage.workspaces.binding("fork"))
             assertEquals(1, storage.workspaces.list().size)
             assertEquals(1, storage.workspaces.references(requireNotNull(storage.workspaces.binding("s")).workspaceId))
-            assertTrue(storage.auditEvents.listByCorrelation("fork").isEmpty())
         }
 
     @Test fun oversizedActiveBodyAndWrongSessionAreRejectedWithoutPartialSession() =

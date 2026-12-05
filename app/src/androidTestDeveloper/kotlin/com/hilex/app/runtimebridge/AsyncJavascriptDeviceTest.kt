@@ -2,6 +2,7 @@ package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.policy.SessionPermissionConfig
@@ -55,11 +56,7 @@ class AsyncJavascriptDeviceTest {
             val calls = storage.toolCalls.listByTurn(id)
             assertEquals("COMPLETED", calls.single { it.name == "write" }.state)
             assertEquals("written", file.readText())
-            val audit =
-                storage.auditEvents.recent(200).single {
-                    it.correlationId == "$id-parent" && "executionDetail" in it.redactedPayload
-                }
-            val payload = Json.parseToJsonElement(audit.redactedPayload).jsonObject
+            val payload = dispatchLog("$id-parent", id).single { it.event == "tool.execution_finished" }.body
             val detail = payload.getValue("executionDetail").jsonObject
             assertEquals("TIMEOUT", detail.getValue("status").jsonPrimitive.content)
         } finally {

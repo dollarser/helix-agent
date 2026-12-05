@@ -184,6 +184,14 @@ internal class ChatRequestAssembler(
             prompt = system,
             directory = directory,
             workspaceBinding = binding?.snapshot(),
+            readableResultRefs =
+                if (tools.any { it.name.value == ToolResultReadTool.NAME }) {
+                    messages.mapNotNull { it.toolTextDelivery?.readReference }.distinct().filterTo(mutableSetOf()) {
+                        ToolResultReadTool.available(storage, sessionId, it)
+                    }
+                } else {
+                    emptySet()
+                },
         ).let { bindHistory(NativeWebSearchAdmission.apply(it, searchNames), history) }
             .let { request ->
                 // Job evidence needs an actual Turn identity for its authorization check.
@@ -434,7 +442,7 @@ internal class ChatRequestAssembler(
                 userImages,
                 historyRows,
                 responseReview = review != null,
-                imagesFor = imageVerifier::imageReferencesFor,
+                imageFor = { imageVerifier.verifiedImageBinding(it)?.reference },
             )
         val selected = selectHistoryMessages(system, sessionId, predecessorId, checkpoint, restored)
         val reviewTarget =

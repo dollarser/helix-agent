@@ -1,5 +1,6 @@
 package com.hilex.provider.api.wire
 
+import com.hilex.provider.api.BodyWriteReceipt
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -63,10 +64,11 @@ class OkHttpWireClientTest {
                 assertArrayEquals(payload, body)
                 200 to "{}"
             }
-            val response =
-                OkHttpWireClient().open(
-                    WireRequest("PATCH", "$base/account/profile", mapOf("Content-Type" to "application/json"), payload),
-                )
+            val request =
+                WireRequest("PATCH", "$base/account/profile", mapOf("Content-Type" to "application/json"), payload)
+            val receipt = BodyWriteReceipt(request)
+            val response = kotlinx.coroutines.withContext(receipt) { OkHttpWireClient().open(request) }
+            assertTrue(receipt.written)
             response.body.close()
             assertEquals("PATCH", requestMethod)
             assertEquals("application/json", requestContentType)
@@ -108,13 +110,12 @@ class OkHttpWireClientTest {
                 accepted.incrementAndGet()
                 exchange.close()
             }
+            val request = WireRequest("POST", "$base/lost", emptyMap(), "action".toByteArray())
+            val receipt = BodyWriteReceipt(request)
             assertThrows(IOException::class.java) {
-                runBlocking {
-                    OkHttpWireClient().open(
-                        WireRequest("POST", "$base/lost", emptyMap(), "action".toByteArray()),
-                    )
-                }
+                runBlocking(receipt) { OkHttpWireClient().open(request) }
             }
+            assertTrue(receipt.written)
             assertEquals(1, accepted.get())
         }
 

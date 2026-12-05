@@ -82,18 +82,10 @@ internal class ProotResultStore(
         callId: String,
         record: ProotJobRecord,
     ) {
-        val id = "proot-result-record-$callId"
         storage.withTransaction {
             val existing = savedRecord(turnId, callId)
             if (existing == null) {
-                storage.auditEvents.append(
-                    id,
-                    storage.turns.resolve(turnId).sessionId,
-                    "proot.result_saved",
-                    "platform",
-                    ProotJobRecordCodec.encode(record),
-                    System.currentTimeMillis(),
-                )
+                check(storage.runtimeJobs.saveResult(callId, ProotJobRecordCodec.encode(record)) == 1)
             } else {
                 check(existing.terminalCommit == record.terminalCommit)
             }
@@ -105,15 +97,8 @@ internal class ProotResultStore(
         callId: String,
     ): ProotJobRecord? {
         val original = binding(turnId, callId)
-        val event =
-            try {
-                storage.auditEvents.resolve("proot-result-record-$callId")
-            } catch (
-                _: IllegalArgumentException,
-            ) {
-                return null
-            }
-        val record = ProotJobRecordCodec.parse(event.redactedPayload)
+        val saved = requireNotNull(storage.runtimeJobs.proot(callId)).savedResult ?: return null
+        val record = ProotJobRecordCodec.parse(saved)
         check(record.jobId == original.getValue("jobId").jsonPrimitive.content)
         check(record.executionId == original.getValue("executionId").jsonPrimitive.content)
         check(record.inputManifestSha256 == original.getValue("inputManifestSha256").jsonPrimitive.content)

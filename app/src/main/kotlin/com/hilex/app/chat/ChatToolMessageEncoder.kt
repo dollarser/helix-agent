@@ -46,58 +46,51 @@ internal class ChatToolMessageEncoder(
      */
     fun toolResultDraft(
         settled: SettledCall,
-        readerEnabled: Boolean = false,
         logAvailable: Boolean = false,
     ): TurnMessageDraft {
-        val status: String
-        val summary: String
-        when (val o = settled.outcome) {
-            is ToolDispatchOutcome.Succeeded -> {
-                status = "SUCCEEDED"
-                summary =
-                    withTestSummary(
-                        settled.toolName,
-                        ToolModelResult.project(
-                            settled.toolName,
-                            o.result.payload,
-                            settled.resultReference.takeIf { readerEnabled },
-                        ),
-                    )
-            }
-
-            is ToolDispatchOutcome.Denied -> {
-                status = o.code.name
-                summary = o.detail
-            }
-
-            is ToolDispatchOutcome.ExecutionFailed -> {
-                status = o.code.name
-                summary = failureSummary(settled, o, readerEnabled)
-            }
-
-            ToolDispatchOutcome.Cancelled -> {
-                status = "CANCELLED"
-                summary = str(ConversationR.string.tool_summary_cancelled_before_start)
-            }
-        }
-        val visual = visualArtifact(settled)
+        val projection = modelBody(settled)
+        val visuals = visualArtifacts(settled)
         val body =
             buildJsonObject {
                 put("id", settled.callId)
                 put("tool", settled.toolName)
-                put("status", status)
-                put("summary", summary)
-                deliveryFacts(this, settled, logAvailable)
-                visual?.let { image ->
+                put("status", projection.status)
+                put("summary", projection.summary)
+                projection.savedPreview?.let { put("savedBodyPreview", it) }
+                val omissions =
+                    when (val outcome = settled.outcome) {
+                        is ToolDispatchOutcome.Succeeded -> outcome.result.mediaOmissions
+                        is ToolDispatchOutcome.ExecutionFailed -> outcome.result?.mediaOmissions.orEmpty()
+                        else -> emptySet()
+                    }
+                if (omissions.isNotEmpty()) {
                     put(
-                        "visualArtifact",
-                        buildJsonObject {
-                            put("artifactId", image.artifactId)
-                            put("sha256", image.sha256)
-                            put("mediaType", image.mediaType)
-                            put("sizeBytes", image.sizeBytes)
-                            put("width", image.width)
-                            put("height", image.height)
+                        "mediaOmissions",
+                        buildJsonArray {
+                            omissions.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.name)) }
+                        },
+                    )
+                }
+                deliveryFacts(this, settled, logAvailable)
+                if (settled.toolName != ToolResultReadTool.NAME) {
+                    projection.limited?.let { put("inlineLimited", it) }
+                }
+                if (visuals.isNotEmpty()) {
+                    put(
+                        "visualArtifacts",
+                        buildJsonArray {
+                            visuals.forEach { image ->
+                                add(
+                                    buildJsonObject {
+                                        put("artifactId", image.artifactId)
+                                        put("sha256", image.sha256)
+                                        put("mediaType", image.mediaType)
+                                        put("sizeBytes", image.sizeBytes)
+                                        put("width", image.width)
+                                        put("height", image.height)
+                                    },
+                                )
+                            }
                         },
                     )
                 }
@@ -106,37 +99,74 @@ internal class ChatToolMessageEncoder(
             role = ModelRole.TOOL,
             kind = ChatHistoryBuilder.KIND_TOOL_RESULT,
             content = body.toString(),
-            visualArtifact = visual,
+            visualArtifacts = visuals,
         )
     }
 
-    private fun visualArtifact(settled: SettledCall): com.hilex.core.model.VisualArtifact? {
-        val outcome = settled.outcome
-        val visual =
-            when (outcome) {
-                is ToolDispatchOutcome.Succeeded -> outcome.result.visualArtifact
-                is ToolDispatchOutcome.ExecutionFailed -> outcome.result?.visualArtifact
-                else -> null
-            } ?: return null
-        val nativeSuccess = settled.toolName == "ui_screenshot" && outcome is ToolDispatchOutcome.Succeeded
-        return if (!nativeSuccess &&
-            visual.registeredScreenCapture
-        ) {
-            visual.copy(registeredScreenCapture = false)
-        } else {
-            visual
+    private data class Body(
+        val status: String,
+        val summary: String,
+        val limited: Boolean? = null,
+        val savedPreview: kotlinx.serialization.json.JsonObject? = null,
+    )
+
+    private fun modelBody(settled: SettledCall): Body =
+        when (val o = settled.outcome) {
+            is ToolDispatchOutcome.Succeeded -> {
+                executedBody(
+                    settled.toolName,
+                    "SUCCEEDED",
+                    o.result.payload,
+                    o.result.modelContent?.toString() ?: o.result.payload,
+                )
+            }
+
+            is ToolDispatchOutcome.ExecutionFailed -> {
+                ToolFailureContent.encode(o).let {
+                    executedBody(settled.toolName, o.code.name, it, it)
+                }
+            }
+
+            is ToolDispatchOutcome.Denied -> {
+                Body(o.code.name, o.detail)
+            }
+
+            ToolDispatchOutcome.Cancelled -> {
+                Body("CANCELLED", str(ConversationR.string.tool_summary_cancelled_before_start))
+            }
         }
+
+    private fun executedBody(
+        name: String,
+        status: String,
+        saved: String,
+        semantic: String,
+    ): Body {
+        if (ToolModelResult.inlineLimited(name, semantic)) {
+            return Body(status, ToolModelResult.savedPreview(name, saved).toString(), true)
+        }
+        val summary = if (status == "SUCCEEDED") withTestSummary(name, semantic) else semantic
+        val budgetPreview =
+            if (summary != saved && summary.length > 256) {
+                ToolModelResult.savedPreview(name, saved, maxCharacters = 192)
+            } else {
+                null
+            }
+        return Body(status, summary, false, budgetPreview)
     }
 
-    private fun failureSummary(
-        settled: SettledCall,
-        failure: ToolDispatchOutcome.ExecutionFailed,
-        readerEnabled: Boolean,
-    ) = ToolModelResult.project(
-        settled.toolName,
-        ToolFailureContent.encode(failure),
-        settled.resultReference.takeIf { readerEnabled },
-    )
+    private fun visualArtifacts(settled: SettledCall): List<com.hilex.core.model.VisualArtifact> {
+        val outcome = settled.outcome
+        val result =
+            when (outcome) {
+                is ToolDispatchOutcome.Succeeded -> outcome.result
+                is ToolDispatchOutcome.ExecutionFailed -> outcome.result
+                else -> null
+            } ?: return emptyList()
+        val visuals = listOfNotNull(result.visualArtifact) + result.visualArtifacts
+        val nativeSuccess = settled.toolName == "ui_screenshot" && outcome is ToolDispatchOutcome.Succeeded
+        return if (nativeSuccess) visuals else visuals.map { it.copy(registeredScreenCapture = false) }
+    }
 
     private fun deliveryFacts(
         builder: kotlinx.serialization.json.JsonObjectBuilder,

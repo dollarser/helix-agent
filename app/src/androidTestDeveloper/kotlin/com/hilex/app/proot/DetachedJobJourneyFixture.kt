@@ -133,7 +133,7 @@ internal class DetachedJobJourneyFixture(
             return
         }
         try {
-            if (storage.auditEvents.listByCorrelation(id).none { it.type == "proot.job_prepared" }) return
+            if (storage.runtimeJobs.prootForSession(id).isEmpty()) return
             val binding = ProotJobBindingStore(storage).resolveDetached(id, id)
             DetachedJobClient(app).cancel(binding)
             awaitTerminal()

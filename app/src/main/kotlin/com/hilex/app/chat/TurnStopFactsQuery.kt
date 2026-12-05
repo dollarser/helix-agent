@@ -1,12 +1,10 @@
 package com.hilex.app.chat
 
-import com.hilex.app.approval.StorageAuditSink
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.presentation.StopActionFact
 import com.hilex.feature.conversation.presentation.TurnStopFacts
 import com.hilex.feature.conversation.presentation.stopEffect
-import kotlinx.serialization.json.JsonNull
 
 internal fun loadStopFacts(
     storage: HelixStorage,
@@ -14,10 +12,7 @@ internal fun loadStopFacts(
 ): TurnStopFacts =
     TurnStopFacts(
         storage.toolCalls.listByTurn(turnId).map { call ->
-            val result = storage.toolResults.byToolCall(call.callId)
-            val dispatch = storage.auditEvents.recentByCorrelation(call.callId, "tool_dispatch", 1).singleOrNull()
-            val neverStarted =
-                dispatch?.actor == StorageAuditSink.ACTOR && auditProvesNotStarted(dispatch.redactedPayload)
+            val result = storage.toolResults.byToolCall(call.id)
             StopActionFact(
                 call.callId,
                 call.name,
@@ -25,12 +20,9 @@ internal fun loadStopFacts(
                     ToolCallState.entries.firstOrNull { it.name == call.state },
                     result?.status,
                     result?.verified == true,
-                    neverStarted,
+                    call.executionStarted == false,
                 ),
             )
         },
         storage.artifacts.listByTurn(turnId).count { it.purpose == "OUTPUT" },
     )
-
-internal fun auditProvesNotStarted(payload: String?): Boolean =
-    payload?.let { StorageAuditSink.parsePayloadObject(it) }?.get("executionStartedAt") == JsonNull

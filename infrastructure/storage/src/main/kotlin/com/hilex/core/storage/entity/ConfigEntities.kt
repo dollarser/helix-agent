@@ -4,17 +4,6 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** architecture doc 9.1: `audit_events` — append-only, redacted payload only. */
-@Entity(tableName = "audit_events", indices = [Index("correlationId"), Index("timestamp")])
-data class AuditEventEntity(
-    @PrimaryKey val id: String,
-    val correlationId: String,
-    val type: String,
-    val actor: String,
-    val redactedPayload: String,
-    val timestamp: Long,
-)
-
 /**
  * architecture doc 9.1: `provider_configs` — the table stores `secretAlias` only; no plaintext
  * key or token column exists in the schema (architecture/overview §9.1 and

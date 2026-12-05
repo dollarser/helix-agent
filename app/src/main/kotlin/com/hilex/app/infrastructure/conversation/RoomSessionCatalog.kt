@@ -1,6 +1,7 @@
 package com.hilex.app.infrastructure.conversation
 
 import com.hilex.app.chat.SessionFork
+import com.hilex.app.projects.recordProjectMembership
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.runcontrol.SessionRunControlStore
 import com.hilex.core.agent.RunControlConfig
@@ -19,8 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /** Session metadata persistence. No execution lease, pending input or approval owner. */
 @Suppress("LongParameterList", "TooManyFunctions") // One session metadata aggregate; no execution ownership.
@@ -55,7 +54,7 @@ internal class RoomSessionCatalog(
         }
     }
 
-    override fun persistDraft(draft: SessionDraft): Unit =
+    override fun persistDraft(draft: SessionDraft) {
         storage.withTransaction {
             val row = draft.session
             validateProject(draft.project)
@@ -72,8 +71,9 @@ internal class RoomSessionCatalog(
             if (row.directoryRef != null && directory == null) workspaceRecovery.record(row.id, row.createdAt)
             draft.project?.let { storage.projects.assign(row.id, it.id) }
             controls.set(row.id, draft.control, row.createdAt)
-            Unit
         }
+        if (draft.project != null) recordProjectMembership(draft.session.id)
+    }
 
     override fun projectSelection(
         id: String?,
@@ -106,12 +106,15 @@ internal class RoomSessionCatalog(
     override fun selectProject(
         id: String,
         selection: DraftProject?,
-    ) = storage.withTransaction {
-        validateProject(selection)
-        val row = storage.sessions.resolve(id)
-        val isNew = isNewConversation(id)
-        storage.projects.assign(id, selection?.id)
-        if (isNew) storage.sessions.updateDetails(id, row.title, selection?.directory)
+    ) {
+        storage.withTransaction {
+            validateProject(selection)
+            val row = storage.sessions.resolve(id)
+            val isNew = isNewConversation(id)
+            storage.projects.assign(id, selection?.id)
+            if (isNew) storage.sessions.updateDetails(id, row.title, selection?.directory)
+        }
+        recordProjectMembership(id)
     }
 
     override fun rename(
@@ -158,13 +161,16 @@ internal class RoomSessionCatalog(
                         .take(160),
                 )
             val now = clock.now().toEpochMilli()
+            var joinedProject = false
             storage.withTransaction {
                 SessionFork(
                     storage,
                     bindDirectory,
                 ).create(sessionId, messageId, id, title, now) { context.ensureActive() }
                 controls.set(id, controls.defaultSnapshot().copy(mode = AgentMode.ACT), now)
+                joinedProject = storage.projects.forSession(id) != null
             }
+            if (joinedProject) recordProjectMembership(id)
             id
         }
 
@@ -193,18 +199,7 @@ internal class RoomSessionCatalog(
         storage.withTransaction {
             val row = storage.sessions.find(id) ?: return@withTransaction
             storage.sessions.updateDetails(row.id, row.title, bound)
-            val binding = storage.workspaces.binding(row.id)
-            storage.auditEvents.append(
-                ids(),
-                row.id,
-                "workspace.bound",
-                "user",
-                buildJsonObject {
-                    put("workspaceId", binding?.workspaceId.orEmpty())
-                    put("revision", binding?.revision ?: 0L)
-                }.toString(),
-                clock.now().toEpochMilli(),
-            )
+            storage.workspaces.setRecoveryTime(row.id, null)
             updated = true
         }
         return updated

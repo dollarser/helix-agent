@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilex · 日志交互原型</title>
+<style>
+:root{font:16px Roboto,system-ui,sans-serif;color:#202623;background:#eff2ef}*{box-sizing:border-box}body{margin:0}main{max-width:430px;min-height:100dvh;margin:auto;padding:24px 18px;background:#fcfdfa}h1{font-size:29px;margin:0}header,nav{display:flex;align-items:center;gap:8px;margin-bottom:16px}header{justify-content:space-between}button,input,select{font:inherit;border-radius:12px;border:1px solid #c3cbc4;background:white;padding:10px}input{width:100%;margin-bottom:12px}button{cursor:pointer}article{padding:16px 0;border-bottom:1px solid #dce1db}small{color:#4e6055}details{margin-top:6px}summary{cursor:pointer}dialog{width:min(360px,90vw);border:0;border-radius:16px;padding:22px}dialog button{display:block;margin:8px 0}button:focus-visible,summary:focus-visible{outline:3px solid #397056}
+</style>
+<main><header><h1>日志</h1><button id="more">更多</button></header><input id="q" aria-label="搜索日志" placeholder="搜索事件、来源或调用 ID"><nav><select id="scope" aria-label="事件范围"><option>全部事件</option><option>工具操作</option></select><button id="session">按会话查看</button></nav><section id="events" aria-live="polite"></section></main>
+<dialog id="sheet"><h2 id="heading"></h2><div id="choices"></div><form method="dialog"><button>返回</button></form></dialog>
+<script>
+const rows=[['模型请求完成','模型','18:42:12','model-3','耗时 860 ms'],['文件未找到','工具操作','18:42:11','call-2','read · 执行结束'],['用户允许读取','工具操作','18:42:10','call-2','read · 授权决定']];
+const byId=id=>document.getElementById(id); const search=byId('q'),scope=byId('scope'),list=byId('events'),sheet=byId('sheet');
+function render(){list.replaceChildren();for(const row of rows.filter(r=>(scope.selectedIndex===0||r[1]===scope.value)&&r.join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))){const a=document.createElement('article');a.innerHTML=`<small>${row[2]} · ${row[1]}</small><details><summary>${row[0]}</summary><p>${row[4]}</p><code>${row[3]}</code></details>`;list.append(a)}if(!list.childElementCount)list.textContent='没有匹配的事件'}
+function panel(title,options){byId('heading').textContent=title;const choices=byId('choices');choices.replaceChildren();for(const [text,action] of options){const b=document.createElement('button');b.textContent=text;b.onclick=action;choices.append(b)}if(!sheet.open)sheet.showModal()}
+byId('session').onclick=()=>panel('按会话查看',[['检查文件',()=>panel('检查文件',[['第 1 轮 · 读取文件',()=>{sheet.close();search.value='call-2';render()}]])]]);
+byId('more').onclick=()=>panel('更多',[['Android 实时日志',()=>panel('Android 实时日志',[['当前进程 · 等待新日志',()=>sheet.close()]])],['日志存储',()=>panel('日志存储',[['普通 14 天 · 故障 90 天',()=>sheet.close()]])]]);search.oninput=scope.onchange=render;render();
+</script></html>

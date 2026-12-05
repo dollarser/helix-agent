@@ -19,9 +19,8 @@ enum class DecisionSource {
 }
 
 /**
- * The audit record for ONE dispatch — the only event the dispatcher emits, so a dispatch
- * is reconstructable from a single row (doc 11: model-visible ⇔ persisted; doc 02 §9.1
- * `audit_events`).
+ * Settlement facts from one tool dispatch. The storage sink records the facts required for
+ * recovery on the original ToolCall. Lifecycle events also describe the observed stages in the runtime log.
  *
  * Redaction: the event carries NO argument or output BODY — only hashes (the approval
  * binding hash, the action fingerprint, the output hash) and bounded metadata. Timestamps
@@ -34,8 +33,7 @@ enum class DecisionSource {
  * [executionDetail] is the optional bounded, REDACTED executor metadata (HXA-053) — for an
  * execution that has its own audit fields (QuickJS source/output SHA-256, input summary,
  * applied limits, terminal JS status; doc 03 section 4.8). It carries hashes/sizes/limits only,
- * NEVER a body, and is null for tools that report none. The storage sink allowlists it as one
- * stable key so the payload shape stays detectable (an absent fact is a null, not a missing key).
+ * and is null for tools that report none. The lifecycle logger selects supported fields for the runtime log.
  *
  * [sessionPermissionEvaluated] / [sessionPermissionAtStart] (HXA-209, ADR-PERMISSIONS-001
  * section 5): the session-permission decision of this attempt — the mode version, the
@@ -95,10 +93,7 @@ data class DispatchAuditEvent(
 }
 
 /**
- * The dispatcher's audit sink (doc 02 §9.1 `audit_events`). The dispatcher treats it as a
- * fail-closed dependency: a sink that throws propagates (a dispatch that cannot be audited
- * is not a successful dispatch — AGENTS: no catch-all success). The storage-backed
- * implementation lands with the audit page (HXA-036).
+ * Persists dispatch settlement facts. A storage failure propagates to the dispatcher.
  */
 interface AuditSink {
     fun record(event: DispatchAuditEvent)

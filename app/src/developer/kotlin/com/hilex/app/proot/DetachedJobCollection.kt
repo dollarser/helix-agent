@@ -14,10 +14,8 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ExecutionOwnership
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
@@ -133,15 +131,8 @@ internal class DetachedJobCollection(
         binding: DetachedJobBinding,
         record: ProotJobRecord,
     ): Boolean {
-        val event =
-            try {
-                storage.auditEvents.resolve(receiptId(binding))
-            } catch (_: IllegalArgumentException) {
-                return false
-            }
-        check(event.correlationId == binding.sessionId && event.type == "proot.job_collected")
-        val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-        check(payload.getValue("terminalCommit").jsonPrimitive.content == record.terminalCommit)
+        val commit = requireNotNull(storage.runtimeJobs.proot(binding.toolCallId)).collectedCommit ?: return false
+        check(commit == record.terminalCommit)
         return true
     }
 
@@ -149,18 +140,7 @@ internal class DetachedJobCollection(
         binding: DetachedJobBinding,
         record: ProotJobRecord,
     ) {
-        storage.auditEvents.append(
-            receiptId(binding),
-            binding.sessionId,
-            "proot.job_collected",
-            "platform",
-            buildJsonObject {
-                put("jobId", binding.jobId)
-                put("toolCallId", binding.toolCallId)
-                put("terminalCommit", record.terminalCommit)
-            }.toString(),
-            System.currentTimeMillis(),
-        )
+        check(storage.runtimeJobs.collect(binding.toolCallId, requireNotNull(record.terminalCommit)) == 1)
     }
 
     private fun binding(call: ExecutableToolCall): DetachedJobBinding =
@@ -172,8 +152,6 @@ internal class DetachedJobCollection(
         )
 
     private fun DetachedJobBinding.owner() = ExecutionOwnership.Owner(executionId, jobId)
-
-    private fun receiptId(binding: DetachedJobBinding) = "proot-collected-${binding.toolCallId}"
 
     private fun failure(reason: String) = ToolExecutorResult.Failed(reason, sideEffectFree = true)
 }

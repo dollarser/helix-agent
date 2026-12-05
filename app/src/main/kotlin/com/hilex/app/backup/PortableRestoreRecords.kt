@@ -73,7 +73,9 @@ internal class PortableRestoreRecords(
             }
 
             "projects", "session_workspaces" -> {
-                set("workspaceId", workspaceClones[text("workspaceId")])
+                set("workspaceId", workspaceClones.getValue(text("workspaceId")))
+                // The recovery notice belonged to the original binding, not this new managed copy.
+                if (table == "session_workspaces") row["recoveredAt"] = JsonNull
             }
 
             "sessions" -> {
@@ -97,18 +99,17 @@ internal class PortableRestoreRecords(
             }
 
             "connector_installations" -> {
-                val manifest = Json.parseToJsonElement(text("manifest")) as JsonObject
-                val endpoints =
-                    (manifest["endpoints"] as? JsonArray)?.map {
-                        JsonObject((it as JsonObject) - "authBindingHash")
-                    }
-                if (endpoints != null) {
-                    val restored = JsonObject(manifest + ("endpoints" to JsonArray(endpoints)))
-                    set("manifest", restored.toString())
-                }
+                set("manifest", unbindConnectorEndpoints(text("manifest")))
             }
         }
         return JsonObject(row)
+    }
+
+    private fun unbindConnectorEndpoints(source: String): String {
+        val manifest = Json.parseToJsonElement(source) as JsonObject
+        val endpoints = manifest["endpoints"] as? JsonArray ?: return source
+        val unbound = endpoints.map { JsonObject((it as JsonObject) - "authBindingHash") }
+        return JsonObject(manifest + ("endpoints" to JsonArray(unbound))).toString()
     }
 
     private fun clone(row: JsonObject): JsonObject {

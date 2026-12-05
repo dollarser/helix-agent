@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.diagnosticLines
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
 import com.hilex.app.ui.ASYNC_UI_TIMEOUT_MILLIS
@@ -331,18 +333,18 @@ class CommandExecutionDetailsDeviceTest {
 
     // ---------- fixture fact checks ----------
 
-    /** The durable rows a detail read must never grow: turns, tool calls, audit events. */
+    /** A detail read preserves turn and call counts and the session’s diagnostic records. */
     private data class FixtureFacts(
         val turns: Int,
         val calls: Int,
-        val audits: Int,
+        val observations: List<String>,
     )
 
     private fun fixtureFacts(storage: HelixStorage): FixtureFacts =
         FixtureFacts(
             storage.turns.listBySession(SESSION).size,
             storage.toolCalls.listByTurn(TURN).size,
-            storage.auditEvents.listByCorrelation(SESSION).size,
+            diagnosticLines(DiagnosticFilter(sessionId = SESSION)),
         )
 
     // ---------- UI helpers ----------

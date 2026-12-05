@@ -102,7 +102,7 @@ internal fun TurnCommandListDialog(
 }
 
 /** The call's persisted state as the list label (same states the tool timeline shows). */
-private fun commandStateTextRes(state: String): Int =
+internal fun commandStateTextRes(state: String): Int =
     when (runCatching { ToolCallState.valueOf(state) }.getOrNull()) {
         ToolCallState.PENDING -> ConversationR.string.tool_state_processing
         ToolCallState.AWAITING_APPROVAL -> ConversationR.string.tool_state_awaiting_approval

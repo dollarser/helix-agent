@@ -10,9 +10,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.audit.runLog
 import com.hilex.app.chat.sseResponse
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.ui.container
 import com.hilex.core.model.AgentMode
@@ -246,9 +248,8 @@ class ModelRequestRecoveryDeviceTest {
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 val models = c.storage.modelCalls.listByTurn(turn.id)
                 val diagnostics =
-                    models
-                        .flatMap { c.storage.auditEvents.listByCorrelation(it.id) }
-                        .filter { it.type in setOf("model.failure", "model.automatic_retry") }
+                    runLog(DiagnosticFilter(turnId = turn.id, source = "model"))
+                        .filter { it.event in setOf("model.failure", "model.automatic_retry") }
                 val expectedRequests = if (outcome == "auth") 1 else 18
                 assertEquals(expectedRequests, requests.get())
                 assertEquals(expectedRequests, models.size)
@@ -257,7 +258,7 @@ class ModelRequestRecoveryDeviceTest {
                 assertTrue(calls.all { it.state == "COMPLETED" })
                 assertEquals(
                     if (outcome == "auth") 0 else 5,
-                    diagnostics.count { it.type == "model.automatic_retry" },
+                    diagnostics.count { it.event == "model.automatic_retry" },
                 )
                 assertEquals(if (outcome == "success") "COMPLETED" else "FAILED", turn.state)
                 compose.waitUntil(10_000) {
@@ -277,7 +278,7 @@ class ModelRequestRecoveryDeviceTest {
                                 setLocale(java.util.Locale.ENGLISH)
                             },
                         )
-                    val facts = diagnostics.last { it.type == "model.failure" }.redactedPayload
+                    val facts = requireNotNull(models.last().failureFacts)
                     val englishLabel =
                         com.hilex.app.chat.ModelFailureLabels.format(
                             requireNotNull(turn.errorCode),
@@ -341,13 +342,21 @@ class ModelRequestRecoveryDeviceTest {
                         prepared.deliver(exported.outputStream(), checkCancelled)
                     }
                 val exportText = exported.readText()
+                val exportedModels =
+                    exportText
+                        .lineSequence()
+                        .filter { it.isNotBlank() }
+                        .map { JSONObject(it) }
+                        .filter { it.getString("type") == "model_call" }
+                        .associateBy { it.getString("recordId") }
+                for (model in models) {
+                    val data = exportedModels.getValue("model_call:${model.id}").getJSONObject("data")
+                    val exportedFailure = if (data.isNull("failureFacts")) null else data.getString("failureFacts")
+                    assertEquals(model.failureFacts, exportedFailure)
+                }
                 assertEquals(
-                    diagnostics.count { it.type == "model.failure" },
-                    exportText.lineSequence().count { it.contains("\"type\":\"model.failure\"") },
-                )
-                assertEquals(
-                    diagnostics.count { it.type == "model.automatic_retry" },
-                    exportText.lineSequence().count { it.contains("\"type\":\"model.automatic_retry\"") },
+                    models.count { it.failureFacts != null },
+                    diagnostics.count { it.event == "model.failure" },
                 )
                 assertTrue(!exportText.contains("PRIVATE_HTTP_BODY_SENTINEL"))
                 val report =
@@ -365,9 +374,9 @@ class ModelRequestRecoveryDeviceTest {
                             JSONArray(
                                 diagnostics.map {
                                     JSONObject()
-                                        .put("modelCallId", it.correlationId)
-                                        .put("type", it.type)
-                                        .put("data", JSONObject(it.redactedPayload))
+                                        .put("modelCallId", it.modelCallId)
+                                        .put("type", it.event)
+                                        .put("data", JSONObject(it.body).apply { remove("serverMessage") })
                                 },
                             ),
                         )

@@ -29,6 +29,15 @@ internal object SessionExportDelivery {
         target: Uri,
         prepared: PreparedSessionExport,
         onProgress: (Long) -> Unit,
+    ) = writeCreatedDocument(resolver, target) { output, checkpoint ->
+        prepared.deliver(output, checkpoint, onProgress)
+    }
+
+    /** Shared SAF transport only; the caller owns payload, staging and destination lifecycle. */
+    suspend fun writeCreatedDocument(
+        resolver: ContentResolver,
+        target: Uri,
+        write: (OutputStream, () -> Unit) -> Unit,
     ) = coroutineScope {
         val signal = CancellationSignal()
         val active = AtomicReference<OutputStream?>()
@@ -57,7 +66,7 @@ internal object SessionExportDelivery {
                 active.set(output)
                 val context = currentCoroutineContext()
                 try {
-                    prepared.deliver(output, context::ensureActive, onProgress)
+                    write(output, context::ensureActive)
                 } catch (failure: IOException) {
                     // Closing a blocked Android descriptor surfaces InterruptedIOException; preserve user cancellation.
                     if (cancelling.get()) throw CancellationException("Export cancelled", failure)

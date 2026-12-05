@@ -3,12 +3,11 @@ package com.hilex.app.recovery
 import com.hilex.core.model.GoalState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.mapping.StoredGoal
-import java.util.UUID
 
 /**
  * Atomic, monotonic Goal usage accounting required by ADR-0004.
  *
- * The run row, goal lifetime counters and redacted audit event commit in one Room transaction.
+ * The run row and goal lifetime counters commit in one Room transaction.
  * Each supplied duration delta is bounded by [MAX_UNACCOUNTED_MILLIS]. This validation alone
  * does not prove a bounded crash window: production callers must persist admission before
  * execution and reconcile outstanding usage. Post-call checkpoints can be lost before commit.
@@ -38,7 +37,7 @@ class GoalDurableUsageLedger(
         atMillis: Long,
     ) {
         validate(boundary, delta, atMillis)
-        storage.withTransaction { persist(goalId, runId, boundary, delta, atMillis) }
+        storage.withTransaction { persist(goalId, runId, delta) }
     }
 
     private fun validate(
@@ -63,9 +62,7 @@ class GoalDurableUsageLedger(
     private fun persist(
         goalId: String,
         runId: String,
-        boundary: Boundary,
         delta: Delta,
-        atMillis: Long,
     ) {
         val goal = storage.goals.resolve(goalId)
         val run = storage.goalRuns.resolve(runId)
@@ -80,7 +77,6 @@ class GoalDurableUsageLedger(
             Math.addExact(run.tokens, delta.tokens),
             Math.addExact(run.wakeDurationMillis ?: 0L, delta.durationMillis),
         )
-        appendAudit(goal, goalId, runId, boundary, delta, null, atMillis)
     }
 
     private fun add(
@@ -94,30 +90,6 @@ class GoalDurableUsageLedger(
             runTimeMillis = Math.addExact(goal.runTimeMillis, delta.durationMillis),
             currentWakeMillis = Math.addExact(goal.currentWakeMillis, delta.durationMillis),
         )
-
-    @Suppress("LongParameterList")
-    private fun appendAudit(
-        goal: StoredGoal,
-        goalId: String,
-        runId: String,
-        boundary: Boundary,
-        delta: Delta,
-        exhausted: String?,
-        atMillis: Long,
-    ) {
-        storage.auditEvents.append(
-            id = "goal-usage-${UUID.randomUUID()}",
-            correlationId = goal.correlationId,
-            type = "goal.usage_checkpoint",
-            actor = "SYSTEM",
-            redactedPayload =
-                "{\"goal\":\"$goalId\",\"run\":\"$runId\",\"boundary\":\"${boundary.name}\"," +
-                    "\"modelCalls\":${delta.modelCalls},\"toolCalls\":${delta.toolCalls}," +
-                    "\"tokens\":${delta.tokens},\"durationMillis\":${delta.durationMillis}," +
-                    "\"exhausted\":${exhausted?.let { "\"$it\"" } ?: "null"}}",
-            timestamp = atMillis,
-        )
-    }
 
     companion object {
         const val MAX_UNACCOUNTED_MILLIS: Long = 5_000

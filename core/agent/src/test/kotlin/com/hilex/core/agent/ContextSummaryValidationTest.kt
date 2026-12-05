@@ -488,6 +488,11 @@ private class SummaryValidationFixture(
 
             override suspend fun retryEmptyModelStream(nextModelCallId: String): Unit = error("Unused")
 
+            override suspend fun recordBudgetRequest(
+                payload: String,
+                summary: Boolean,
+            ) = Unit
+
             override suspend fun recordDiagnostic(
                 kind: String,
                 body: String,

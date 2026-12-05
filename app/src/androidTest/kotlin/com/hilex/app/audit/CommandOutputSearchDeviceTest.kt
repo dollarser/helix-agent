@@ -20,6 +20,7 @@ class CommandOutputSearchDeviceTest {
             val name = "output-search-${UUID.randomUUID()}.db"
             val content = File(context.cacheDir, "$name/content")
             val storage = HelixStorage.open(context, name, content)
+            val search = CommandOutputSearch(storage)
             try {
                 storage.sessions.create("synthetic", "Synthetic output", null, null, 1)
                 storage.turns.start("turn", "synthetic", 1)
@@ -36,8 +37,8 @@ class CommandOutputSearchDeviceTest {
                         )
                     if (index != 0) storage.toolResults.markVerified(result)
                 }
-                val first = CommandOutputSearch.find(storage, "marker", null)
-                val second = CommandOutputSearch.find(storage, "marker", requireNotNull(first.next))
+                val first = search.find("marker", null)
+                val second = search.find("marker", requireNotNull(first.next))
                 val matches = first.matches + second.matches
                 assertEquals(50, first.scanned)
                 assertEquals(5, second.scanned)
@@ -57,8 +58,8 @@ class CommandOutputSearchDeviceTest {
                     com.hilex.app.proot.CommandResultBrowser
                         .browseSync(storage, "turn", "call-1")
                 assertEquals(com.hilex.app.proot.CommandDetailState.READ_FAILED, corrupted?.state)
-                val after = CommandOutputSearch.find(storage, "marker", null)
-                val older = CommandOutputSearch.find(storage, "marker", requireNotNull(after.next))
+                val after = search.find("marker", null)
+                val older = search.find("marker", requireNotNull(after.next))
                 assertEquals(53, after.matches.size + older.matches.size)
                 assertTrue(after.limited || older.limited)
             } finally {

@@ -2,6 +2,8 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.conversation.RoomConversationWorkspace
 import com.hilex.app.infrastructure.conversation.RoomSessionCatalog
 import com.hilex.app.internal.InMemoryLineStore
@@ -33,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.time.Instant
@@ -158,6 +161,40 @@ class SessionCatalogDeviceTest {
                     .size,
             )
             // No claim that a filesystem side effect was rolled back with the Room transaction.
+        }
+
+    @Test fun failedOuterDraftControlWriteNeverPublishesMembership() =
+        Fixture().use { f ->
+            val id = "draft-${UUID.randomUUID()}"
+            val selected = requireNotNull(f.catalog.projectSelection(f.storage.createProjectFixture("Nested")))
+            val control = f.controls.defaultSnapshot()
+            val draft =
+                SessionDraft(
+                    DraftSession(id, "draft", null, null, 3000, directoryRef = selected.directory),
+                    control,
+                    project = selected,
+                )
+            val invalid = control.copy(budgets = TurnBudgetBounds.DEFAULT.copy(maxOutputTokens = 0))
+
+            fun countMembership(): Int {
+                var count = 0
+                val filter = DiagnosticFilter(event = "project.membership.changed", sessionId = id)
+                val gaps = DiagnosticArchives.export(filter) { count++ }
+                assertTrue(gaps.isEmpty())
+                return count
+            }
+            assertThrows(IllegalArgumentException::class.java) { f.catalog.persistDraft(draft.copy(control = invalid)) }
+            assertNull(f.storage.sessions.find(id))
+            assertNull(f.storage.projects.forSession(id))
+            assertEquals(0, countMembership())
+            f.catalog.persistDraft(draft)
+            assertEquals(
+                selected.id,
+                f.storage.projects
+                    .forSession(id)
+                    ?.id,
+            )
+            assertEquals(1, countMembership())
         }
 
     @Test fun projectDraftCommitsMembershipWithControlsAndRejectsStaleOrUnavailableContext() =
@@ -320,7 +357,26 @@ class SessionCatalogDeviceTest {
             assertNull(f.storage.projects.lastStartedProject())
         }
 
-    @Test fun missingDirectoryTargetDoesNotAllocateAnAuditIdentity() =
+    @Test fun explicitDirectoryChoiceClearsRecoveryNoticeEvenForSameBinding() =
+        Fixture().use { f ->
+            f.storage.sessions.create("s", "Source", null, null, 1)
+            val recovery = RoomConversationWorkspace(f.storage) { it }
+            recovery.record("s", 2)
+            val before = requireNotNull(f.storage.workspaces.binding("s"))
+            assertTrue(recovery.hasNotice("s"))
+            assertTrue(
+                f.catalog.setDirectory(
+                    "s",
+                    f.storage.sessions
+                        .resolve("s")
+                        .directoryRef,
+                ),
+            )
+            assertFalse(recovery.hasNotice("s"))
+            assertEquals(before.copy(recoveredAt = null), f.storage.workspaces.binding("s"))
+        }
+
+    @Test fun missingDirectoryTargetDoesNotAllocateAnIdentity() =
         Fixture().use { f ->
             assertFalse(f.catalog.setDirectory("missing", null))
             assertEquals(0, f.ids)

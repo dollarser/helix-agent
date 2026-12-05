@@ -95,6 +95,58 @@ class SessionSearchQueryDeviceTest {
         }
     }
 
+    @Test fun diagnosticSessionSearchKeepsExactIdsAndOrdersMatchesByActivity() {
+        withStorage("log-search.db") { storage ->
+            storage.sessions.create("old-id", "归档", null, null, 1)
+            storage.sessions.archive("old-id", 2)
+            repeat(110) { storage.sessions.create("new-$it", "Old-id %_", null, null, 10L + it) }
+            val logs = storage.turnTraces
+            assertEquals(100, logs.recentLogSessions(100).size)
+            assertEquals("new-109", logs.recentLogSessions(1).single().id)
+            assertEquals("old-id", logs.recentLogSessions(111).last().id)
+            assertEquals(111, logs.findLogSessions("old-id", "old-id", 200).size)
+            val matches = logs.findLogSessions("old-id", "old-id", 100)
+            assertEquals(100, matches.size)
+            assertEquals("old-id", matches.last().id)
+            assertEquals("new-109", matches.first().id)
+            assertEquals(listOf("new-109"), logs.findLogSessions("W-109", "w-109", 100).map { it.id })
+            assertEquals(110, logs.findLogSessions("%_", "%_", 200).size)
+        }
+    }
+
+    @Test fun diagnosticTurnContextMatchesTheSessionOrderAndOnlyUsesCurrentUserText() {
+        withStorage("log-turns.db") { storage ->
+            storage.sessions.create("s", "session", null, null, 1)
+            storage.sessions.create("other", "empty", null, null, 1)
+            storage.turns.start("b", "s", 3)
+            storage.turns.start("a", "s", 3)
+            storage.turns.start("c", "s", 2)
+            val body = "文".repeat(120)
+            storage.messages.append("assistant", "s", "c", "ASSISTANT", "TEXT", "private output")
+            storage.messages.append("first", "s", "c", "USER", "TEXT", body + "end")
+            storage.messages.append("later", "s", "c", "USER", "TEXT", "follow-up")
+            storage.messages.append("stale", "s", "a", "USER", "TEXT", "outdated")
+            storage.database.openHelper.writableDatabase.execSQL(
+                "UPDATE message_search SET contentRef = '' WHERE messageId = 'stale'",
+            )
+            storage.messages.append("foreign", "other", "b", "USER", "TEXT", "foreign body")
+            val logs = storage.turnTraces
+            val session = requireNotNull(logs.sessionLog("s"))
+            assertEquals(listOf("c", "a", "b"), session.turns.map { it.id })
+            assertEquals(listOf(body, null, null), session.turns.map { it.summary })
+            session.turns.forEachIndexed { index, turn ->
+                val context = requireNotNull(logs.logTurnContext(turn.id))
+                assertEquals(index + 1, context.number)
+                assertEquals(session.session.id, context.sessionId)
+                assertEquals(session.session.title, context.sessionTitle)
+                assertEquals(turn, context.turn)
+            }
+            assertTrue(requireNotNull(logs.sessionLog("other")).turns.isEmpty())
+            org.junit.Assert.assertNull(logs.sessionLog("missing"))
+            org.junit.Assert.assertNull(logs.logTurnContext("missing"))
+        }
+    }
+
     @Test fun projectionFailureRollsBackMessageAndActivity() {
         withStorage("search-atomic.db") { storage ->
             storage.sessions.create("s", "plain", null, null, 1)

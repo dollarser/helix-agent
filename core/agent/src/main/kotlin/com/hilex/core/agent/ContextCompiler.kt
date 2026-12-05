@@ -136,7 +136,7 @@ class ContextCompiler(
             inputScale: Double = 1.0,
         ): TurnContextRequest {
             require(inputScale.isFinite() && inputScale >= 1.0)
-            val snapshot = request.prompt ?: return request
+            val snapshot = request.prompt ?: return ToolTextBudget.project(request, settings, inputScale)
             val all = snapshot.sections + snapshot.omittedSections
             val candidates =
                 all
@@ -162,13 +162,19 @@ class ContextCompiler(
                     .toMutableList()
             val targetWindow =
                 if (settings.autoCompact) settings.window * settings.triggerPercent / 100 - 1 else settings.window
+            val base =
+                ToolTextBudget.project(
+                    replacePrompt(request, assemblePromptSnapshot(selected, otherOmissions + omitted)),
+                    settings,
+                    inputScale,
+                )
             for (candidate in optional) {
                 val trialSnapshot =
                     assemblePromptSnapshot(
                         selected + candidate,
                         otherOmissions + omitted.filterNot { it.name == candidate.name },
                     )
-                val trial = replacePrompt(request, trialSnapshot)
+                val trial = replacePrompt(base, trialSnapshot)
                 val calibrated = (trial.inputTokens() * inputScale).toLong()
                 if (ContextCapacity.failure(
                         trial.messages.size,
@@ -182,7 +188,7 @@ class ContextCompiler(
                     omitted.removeAll { it.name == candidate.name }
                 }
             }
-            return replacePrompt(request, assemblePromptSnapshot(selected, otherOmissions + omitted))
+            return replacePrompt(base, assemblePromptSnapshot(selected, otherOmissions + omitted))
         }
 
         private fun replacePrompt(

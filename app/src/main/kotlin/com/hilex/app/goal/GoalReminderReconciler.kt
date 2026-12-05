@@ -43,22 +43,15 @@ internal class GoalReminderReconciler(
         goalId: String,
         checkpoint: Long,
     ) {
+        var consumed = false
         storage.withTransaction {
             val current = storage.goals.find(goalId)
             if (current?.nextCheckpoint == checkpoint && current.state in setOf("RUNNING", "PAUSED")) {
                 storage.goals.updateGoal(current.copy(nextCheckpoint = null))
-                storage.auditEvents.append(
-                    java.util.UUID
-                        .randomUUID()
-                        .toString(),
-                    current.correlationId,
-                    "goal.checkpoint_delivered",
-                    "SYSTEM",
-                    """{"checkpoint":$checkpoint}""",
-                    clock.now().toEpochMilli(),
-                )
+                consumed = true
             }
         }
+        if (consumed) recordGoalChange(goalId, "goal.checkpoint_delivered", """{"checkpoint":$checkpoint}""")
     }
 
     companion object {

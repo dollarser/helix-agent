@@ -1,5 +1,8 @@
 package com.hilex.app.projects
 
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.ProjectEntity
 import com.hilex.core.workspace.FileScopePath
@@ -65,6 +68,7 @@ class ProjectService internal constructor(
                                 null,
                             )
                         storage.projects.create(record, observed)
+                        recordProjectChange(record.id, "project.created")
                         ProjectCreationResult.Created(record.id, path.toModelReference())
                     }
                 }
@@ -154,6 +158,7 @@ class ProjectService internal constructor(
                         updatedAt = System.currentTimeMillis(),
                     )
                 storage.projects.update(record, observed)
+                recordProjectChange(record.id, "project.updated")
                 record.id
             }
         }
@@ -172,11 +177,13 @@ class ProjectService internal constructor(
         archived: Boolean,
     ) = withContext(Dispatchers.IO) {
         storage.projects.archive(project.id, project.revision, archived, System.currentTimeMillis())
+        recordProjectChange(project.id, if (archived) "project.archived" else "project.restored")
     }
 
     suspend fun delete(project: ProjectEntity) =
         withContext(Dispatchers.IO) {
             storage.projects.delete(project.id, project.revision)
+            recordProjectChange(project.id, "project.deleted")
         }
 
     suspend fun assign(
@@ -184,6 +191,7 @@ class ProjectService internal constructor(
         projectId: String?,
     ) = withContext(Dispatchers.IO) {
         storage.projects.assign(sessionId, projectId)
+        recordProjectMembership(sessionId)
     }
 
     internal val sessions get() = projectSessionRows(storage.sessions.observeSummaries())
@@ -192,6 +200,27 @@ class ProjectService internal constructor(
         withContext(Dispatchers.IO) {
             readProjectRecords(storage, members)
         }
+}
+
+// Project text and workspace paths never enter diagnostics. Call only after the owning Room transaction returns.
+private const val PROJECT_USER = """{"actor":"USER"}"""
+
+private fun recordProjectChange(
+    projectId: String,
+    event: String,
+) {
+    DiagnosticArchives.record(DiagnosticKind.NORMAL, event, PROJECT_USER, owner = projectId)
+}
+
+internal fun recordProjectMembership(sessionId: String) {
+    val id = sessionId.takeIf(DiagnosticContext.ID::matches)
+    DiagnosticArchives.record(
+        DiagnosticKind.NORMAL,
+        "project.membership.changed",
+        PROJECT_USER,
+        owner = id,
+        context = DiagnosticContext(sessionId = id),
+    )
 }
 
 private fun ProjectEntity.path() = FileScopePath(workspaceId, relativePath)

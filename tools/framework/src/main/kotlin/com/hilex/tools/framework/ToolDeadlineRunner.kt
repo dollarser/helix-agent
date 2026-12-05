@@ -34,6 +34,7 @@ internal class ToolDeadlineRunner(
     fun executeWithinDeadline(
         executor: ToolExecutor,
         call: ExecutableToolCall,
+        onWorkerStart: () -> Unit = {},
         observedStop: (String) -> Unit = {},
     ): ToolExecutorResult? {
         val remaining = call.deadline.toEpochMilli() - clock.now().toEpochMilli()
@@ -49,6 +50,7 @@ internal class ToolDeadlineRunner(
                     Callable {
                         attempt.start()
                         try {
+                            onWorkerStart()
                             executor.execute(call)
                         } finally {
                             // A timeout's cancel(true) may have flagged this pooled thread; clear the

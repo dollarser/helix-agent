@@ -7,10 +7,9 @@ import org.junit.Test
 
 class HumanHandoffStateTest {
     @Test fun malformedOrUnknownDecisionsNeverBecomeReturnAuthority() {
-        assertNull(parseHumanHandoffState("broken"))
-        assertNull(parseHumanHandoffState("[]"))
-        assertNull(parseHumanHandoffState("{}"))
-        assertNull(parseHumanHandoffState("{\"state\":\"unknown\"}"))
-        assertEquals(HumanHandoffState.SUBMITTED, parseHumanHandoffState("{\"state\":\"SUBMITTED\"}"))
+        assertNull(parseHumanHandoffState(null))
+        assertNull(parseHumanHandoffState("unknown"))
+        assertNull(parseHumanHandoffState("requested"))
+        HumanHandoffState.entries.forEach { assertEquals(it, parseHumanHandoffState(it.name)) }
     }
 }

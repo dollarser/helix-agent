@@ -19,13 +19,13 @@ FILE_BYTES = 128 * 1024 * 1024
 TYPES = ("header session turn message model_call tool_call tool_result execution approval "
          "attachment conversation_reference artifact compaction usage goal_run goal_binding content complete").split()
 GROUPS = ("header session turn message model_call tool_call tool_result execution approval "
-          "artifact attachment conversation_reference goal_run goal_binding usage:goal usage:audit compaction content complete").split()
+          "artifact attachment conversation_reference goal_run goal_binding usage:goal compaction content complete").split()
 AVAILABILITY = "inline reference_only missing changed redacted omitted_limit".split()
 FIELDS = {
     "turn": {"sessionId": "session:"},
     "message": {"sessionId": "session:", "turnId": "turn:", "contentId": ""},
     "model_call": {"turnId": "turn:", "toolMessageId": "message:"},
-    "tool_call": {"turnId": "turn:", "modelCallId": "model_call:"},
+    "tool_call": {"turnId": "turn:", "modelCallId": "model_call:", "parentToolCallId": "tool_call:"},
     "tool_result": {"toolCallId": "tool_call:", "contentId": ""},
     "execution": {"toolCallId": "tool_call:"},
     "approval": {"toolCallId": "tool_call:"},
@@ -77,8 +77,6 @@ def content_statistics(value, counts):
 
 def expected_edges(kind, data):
     fields = dict(FIELDS.get(kind, {}))
-    if kind == "usage" and "correlationId" in data:
-        fields["correlationId"] = "model_call:"
     result = {field: None if data.get(field) is None else prefix + str(data[field])
               for field, prefix in fields.items()}
     if kind == "compaction":

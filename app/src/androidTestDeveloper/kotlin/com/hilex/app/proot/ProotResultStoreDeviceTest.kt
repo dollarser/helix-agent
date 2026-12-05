@@ -3,8 +3,11 @@ package com.hilex.app.proot
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.storage.entity.ProotJobEntity
 import com.hilex.runtime.proot.core.JobManifest
 import com.hilex.runtime.proot.core.JobManifestCodec
 import com.hilex.runtime.proot.core.JobManifestEntry
@@ -12,6 +15,9 @@ import com.hilex.runtime.proot.core.JobZipWriter
 import com.hilex.runtime.proot.ipc.ProotJobArchive
 import com.hilex.runtime.proot.ipc.ProotJobRecord
 import com.hilex.runtime.proot.ipc.ProotJobState
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -82,6 +88,7 @@ class ProotResultStoreDeviceTest {
                 listOf("scope:app:$relative"),
                 storage.deleteSessionPermanently("session").unreferencedWorkspacePaths,
             )
+            assertEquals(null, storage.runtimeJobs.proot("call"))
         }
     }
 
@@ -233,11 +240,28 @@ class ProotResultStoreDeviceTest {
     @Test
     fun unavailableAcknowledgementKeepsVerifiedLocalResult() {
         withStore { storage, _, store, archive, record ->
+            val filter =
+                DiagnosticFilter(
+                    event = "proot.result_ack",
+                    sessionId = "session",
+                    turnId = "turn",
+                    toolCallId = "call",
+                )
+            val before = mutableSetOf<String>()
+            DiagnosticArchives.export(filter) { before.add(it) }
             val committer = ProotResultCommitter(storage, store) { throw android.os.RemoteException("lost") }
             assertEquals(false, committer.commit("turn", "call", record, archive))
             assertTrue(requireNotNull(store.readLocal("turn", "call")).isFile)
-            val event = storage.auditEvents.listByCorrelation("session").single { it.type == "proot.result_ack" }
-            assertTrue(event.redactedPayload.contains("\"acknowledged\":false"))
+            val after = mutableSetOf<String>()
+            DiagnosticArchives.export(filter) { after.add(it) }
+            val line = (after - before).single()
+            val body =
+                Json
+                    .parseToJsonElement(line)
+                    .jsonObject
+                    .getValue("body")
+                    .jsonPrimitive.content
+            assertTrue(body.contains("\"acknowledged\":false"))
         }
     }
 
@@ -334,14 +358,13 @@ class ProotResultStoreDeviceTest {
             storage.sessions.create("session", "Result fixture", null, null, 1)
             storage.turns.start("turn", "session", 2)
             storage.toolCalls.append("stored-call", "turn", "call", "bash", "1", "{}", "INTERRUPTED")
-            storage.auditEvents.append(
-                "proot-job-call",
-                "session",
-                "proot.job_prepared",
-                "platform",
-                """{"version":1,"toolCallId":"call","turnId":"turn","jobId":"job_0123456789ab",
+            storage.runtimeJobs.prepare(
+                ProotJobEntity(
+                    "call",
+                    "turn",
+                    """{"version":1,"toolCallId":"call","turnId":"turn","jobId":"job_0123456789ab",
                 "sessionId":"session","executionId":"execution","inputManifestSha256":"${"a".repeat(64)}"}""",
-                3,
+                ),
             )
             val (archive, manifestHash) = archive(root, produced)
             val record =

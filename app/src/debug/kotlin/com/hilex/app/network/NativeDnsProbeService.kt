@@ -15,6 +15,16 @@ class NativeDnsProbeService : Service() {
     private val messenger =
         Messenger(
             Handler(Looper.getMainLooper()) { request ->
+                if (request.what == ARCHIVE_EVENT) {
+                    val owner = requireNotNull(request.data.getString("owner"))
+                    com.hilex.app.diagnostics.DiagnosticArchives.record(
+                        com.hilex.app.diagnostics.DiagnosticKind.LOG,
+                        "fixture.remote",
+                        Process.myPid().toString(),
+                        owner = owner,
+                        observedAt = request.data.getLong("observedAt"),
+                    )
+                }
                 val addresses = NativeNetwork.settings?.lookup("helix-dns-fixture.invalid").orEmpty()
                 request.replyTo.send(
                     Message.obtain().apply {
@@ -22,6 +32,7 @@ class NativeDnsProbeService : Service() {
                             Bundle().apply {
                                 putStringArrayList("addresses", ArrayList(addresses.map { it.hostAddress!! }))
                                 putInt("pid", Process.myPid())
+                                putLong("observedAt", System.currentTimeMillis())
                             }
                     },
                 )
@@ -30,4 +41,8 @@ class NativeDnsProbeService : Service() {
         )
 
     override fun onBind(intent: Intent) = messenger.binder
+
+    companion object {
+        const val ARCHIVE_EVENT = 1
+    }
 }

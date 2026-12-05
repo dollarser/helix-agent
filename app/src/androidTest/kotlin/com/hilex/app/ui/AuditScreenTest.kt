@@ -1,28 +1,36 @@
 package com.hilex.app.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
 import com.hilex.app.test.requireSessionApproval
+import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
+import com.hilex.core.model.TurnState
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
@@ -40,6 +48,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
@@ -58,6 +67,8 @@ class AuditScreenTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private lateinit var container: AppContainer
+    private val sessionId = "audit-${UUID.randomUUID()}"
+    private val turnId = "$sessionId-turn"
 
     /** A distinctive marker that must NEVER appear on the audit page. */
     private val secretMarker = "hxasecret-7f3a9c-marker"
@@ -77,15 +88,12 @@ class AuditScreenTest {
         // open by other test classes (the app process survives across test classes within
         // one instrumentation run). Without this, the pending-card rows are filtered out
         // of `screen.value.toolTimeline`.
+        // Same-turn denial is intentionally sticky. Each case models a fresh user action.
         val now = System.currentTimeMillis()
-        if (container.storage.sessions
-                .list()
-                .none { it.id == "audit-session" }
-        ) {
-            container.storage.sessions.create("audit-session", "audit session", null, null, now)
-        }
-        container.storage.requireSessionApproval("audit-session")
-        container.chatService.openSession("audit-session")
+        container.storage.sessions.create(sessionId, "audit session", null, null, now)
+        container.storage.requireSessionApproval(sessionId)
+        container.storage.turns.start(turnId, sessionId, now)
+        container.chatService.openSession(sessionId)
         // Register the audit-page test tool (L2) exactly once per process.
         val name = ToolName(AUDIT_TOOL_NAME)
         if (container.toolPipeline.registry.resolveLatest(name) == null) {
@@ -130,10 +138,10 @@ class AuditScreenTest {
         // record: the "no pending approval record" cascade seen in the full developer
         // suite). Cancel any approval still pending on this class's seeded session and
         // wait for its dispatch to settle (CANCELLED) so the slot is free.
-        container.storage.pendingApprovalIdsOn("audit-session").forEach { container.toolPipeline.broker.cancel(it) }
+        container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline &&
-            container.storage.pendingApprovalIdsOn("audit-session").isNotEmpty()
+            container.storage.pendingApprovalIdsOn(sessionId).isNotEmpty()
         ) {
             Thread.sleep(50)
         }
@@ -142,70 +150,110 @@ class AuditScreenTest {
     @Test
     fun auditPageShowsRedactedRowsAndFiltersByTool() {
         // Seed: one denied dispatch of the audit tool with a marker in its arguments.
-        seedDeniedDispatch("audit-call-${System.nanoTime()}")
+        val callId = "audit-call-${System.nanoTime()}"
+        seedDeniedDispatch(callId)
 
         composeRule.navigateTo("settings/audit")
+        composeRule.onNodeWithTag("log-operations").performClick()
 
-        // The first page load (unfiltered, on IO) must land: the seeded row is visible, and
-        // the tool pick list is published in the SAME emit — so it is populated by now.
-        assertTrue(
-            "the seeded row must be on the unfiltered page",
-            awaitAuditRows().isNotEmpty(),
-        )
-
-        // The tool filter narrows the page to the audit tool's rows. EXACT text match: the
-        // audit rows themselves contain the tool name (substring would match two nodes).
-        composeRule.onNodeWithTag("audit-filter-tool").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(AUDIT_TOOL_NAME).performClick()
-        composeRule.waitForIdle()
-
-        // The service reloads the page on IO: poll (bounded) until the filtered page lands.
-        val rows = awaitAuditRows()
-        assertTrue("the audit tool's row must be on the page", rows.isNotEmpty())
-        // Every row shown is an audit-tool row (the filter did its job).
-        val pageText = rows.joinToString(" ") { node -> nodeText(node) }
-        // REDACTION: the marker travels in the arguments (persisted in tool_calls) but the
-        // audit payload is allowlisted — the marker must not appear on the page.
-        assertTrue("argument body leaked to the audit page", !pageText.contains(secretMarker))
-        assertTrue("the row must show the stable code", pageText.contains("用户拒绝审批"))
-        assertTrue("the row must show the tool name", pageText.contains(AUDIT_TOOL_NAME))
-        assertTrue("the row must show the operation", pageText.contains("本地修改"))
-
-        composeRule.onNodeWithTag("audit-history-keyword").performScrollTo().performTextInput(AUDIT_TOOL_NAME)
-        composeRule.waitForIdle()
-        assertTrue(awaitAuditRows().isNotEmpty())
-        composeRule.onNodeWithTag("audit-history-keyword").performTextReplacement(secretMarker)
-        composeRule.waitForIdle()
+        awaitAuditRows()
+        composeRule.onNodeWithTag("log-operation-filters").performClick()
+        composeRule.onNodeWithTag("audit-filter-tool").performTextReplacement(AUDIT_TOOL_NAME)
+        androidx.test.espresso.Espresso
+            .closeSoftKeyboard()
+        composeRule.onNodeWithTag("log-filter-done").performClick()
         composeRule.waitUntil(10_000) {
-            !container.auditLogService.history.value.loading &&
-                container.auditLogService.records.value
-                    .isEmpty()
+            val rows = auditRows()
+            rows.isNotEmpty() && rows.all { nodeText(it).contains(AUDIT_TOOL_NAME) }
         }
-        assertTrue("A raw argument must not match the keyword field", auditRows().isEmpty())
-
-        // Clearing the filters restores the unfiltered page (the row is still there).
+        composeRule.onNodeWithTag("audit-history-keyword").performTextReplacement("tool.authorization_decided")
+        androidx.test.espresso.Espresso
+            .closeSoftKeyboard()
+        val authorization = hasText("tool.authorization_decided") and hasText(callId, substring = true)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(authorization).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNode(authorization).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText("DENY", substring = true),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithText(secretMarker, substring = true).assertDoesNotExist()
+        androidx.test.espresso.Espresso
+            .pressBack()
+        composeRule.onNodeWithTag("audit-history-keyword").performTextReplacement(secretMarker)
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodes(
+                    androidx.compose.ui.test.hasText(
+                        composeRule.activity.getString(com.hilex.app.R.string.log_browser_empty),
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertTrue(auditRows().isEmpty())
+        androidx.test.espresso.Espresso
+            .closeSoftKeyboard()
+        composeRule.onNodeWithTag("log-operation-filters").performClick()
         composeRule.onNodeWithTag("audit-clear-filters").performClick()
-        composeRule.waitForIdle()
-        assertTrue(
-            "the row must survive clearing the filters",
-            awaitAuditRows().isNotEmpty(),
+        composeRule.onNodeWithTag("log-filter-done").performClick()
+        awaitAuditRows()
+    }
+
+    @Test
+    fun clearingLogsPreservesSessionAndRefreshesFilteredEvents() {
+        val callId = "clear-log-${System.nanoTime()}"
+        seedDeniedDispatch(callId)
+        val turns = container.storage.turns
+        val turn = turns.resolve(turnId)
+        val now = System.currentTimeMillis()
+        turns.updateState(turn, TurnState.INTERRUPTED, turn.stepCount, now, null)
+        assertTrue(turns.collectResult(turnId, now))
+        assertTrue(turnId !in turns.diagnosticProtectedOwners())
+        composeRule.navigateTo("settings/audit")
+        composeRule.onNodeWithTag("log-operations").performClick()
+        composeRule.onNodeWithTag("audit-history-keyword").performTextReplacement(callId)
+        androidx.test.espresso.Espresso
+            .closeSoftKeyboard()
+        composeRule.waitUntil(10_000) { auditRows().any { nodeText(it).contains(callId) } }
+        composeRule.onNodeWithTag("log-more").performClick()
+        composeRule.onNodeWithTag("diagnostic-storage-open").performClick()
+        val clear = hasTestTag("diagnostic-storage-clear") and isEnabled()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(clear).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNode(clear).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        val confirm = hasTestTag("log-clear-confirm") and isEnabled()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNode(confirm).performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasTestTag("log-clear-result")).fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodes(clear).fetchSemanticsNodes().isNotEmpty()
+        }
+        val filter = DiagnosticFilter(sessionId = sessionId, toolCallId = callId)
+        assertTrue(DiagnosticArchives.query(filter).entries.isEmpty())
+        androidx.test.espresso.Espresso
+            .pressBack()
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodes(
+                    androidx.compose.ui.test.hasText(
+                        composeRule.activity.getString(com.hilex.app.R.string.log_browser_empty),
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        assertEquals(
+            sessionId,
+            container.storage.sessions
+                .resolve(sessionId)
+                .id,
         )
     }
 
-    /** Polls (bounded) until the audit page has rendered at least one row: the service
-     * reloads the bounded page off the main thread, so the filtered list lands a tick
-     * after the filter change. */
-    private fun awaitAuditRows(): List<SemanticsNode> {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
-            val rows = auditRows()
-            if (rows.isNotEmpty()) return rows
-            composeRule.waitForIdle()
-            Thread.sleep(50)
-        }
-        return auditRows()
-    }
+    private fun awaitAuditRows() = composeRule.waitUntil(10_000) { auditRows().isNotEmpty() }
 
     private fun auditRows(): List<SemanticsNode> =
         composeRule
@@ -218,7 +266,7 @@ class AuditScreenTest {
                     } else {
                         null
                     }
-                )?.startsWith("audit-row-") == true
+                )?.startsWith("log-entry-") == true
             }
 
     /** A row's own text plus all descendant text (the row's lines are child Text nodes). */
@@ -242,19 +290,6 @@ class AuditScreenTest {
         val args = buildJsonObject { put("path", secretMarker) }
         container.toolPipeline.registry.resolveLatest(ToolName(AUDIT_TOOL_NAME))
             ?: error("audit tool not registered")
-        val now = System.currentTimeMillis()
-        if (container.storage.sessions
-                .list()
-                .none { it.id == "audit-session" }
-        ) {
-            container.storage.sessions.create("audit-session", "audit session", null, null, now)
-        }
-        if (container.storage.turns
-                .listBySession("audit-session")
-                .none { it.id == "audit-turn-1" }
-        ) {
-            container.storage.turns.start("audit-turn-1", "audit-session", now)
-        }
         val latch = CountDownLatch(1)
         val outcome = arrayOf<ToolDispatchOutcome?>(null)
         val thread =
@@ -262,7 +297,7 @@ class AuditScreenTest {
                 outcome[0] =
                     container.toolExecution.dispatchToolCall(
                         callId,
-                        "audit-turn-1",
+                        turnId,
                         AUDIT_TOOL_NAME,
                         args.toString(),
                     )
@@ -273,13 +308,13 @@ class AuditScreenTest {
         // Wait for the pending card, then deny it (the production broker polls at 500 ms).
         container.chatService.denyApproval(container.storage.approvalIdOf(callId))
         assertTrue("the dispatch must finish", latch.await(30, TimeUnit.SECONDS))
-        assertTrue(
-            "the seeded dispatch must be denied: ${outcome[0]}",
-            outcome[0] is ToolDispatchOutcome.Denied,
-        )
+        assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, (outcome[0] as? ToolDispatchOutcome.Denied)?.code)
+        val observed =
+            DiagnosticFilter(sessionId = sessionId, toolCallId = callId, event = "tool.authorization_decided")
+        composeRule.waitUntil(10_000) { DiagnosticArchives.query(observed).entries.isNotEmpty() }
     }
 
     companion object {
-        const val AUDIT_TOOL_NAME = "hxatest.auditrow"
+        const val AUDIT_TOOL_NAME = "hxatest_auditrow"
     }
 }

@@ -38,6 +38,17 @@ class MessageAttachmentRepositoryTest {
     }
 
     @Test
+    fun toolResultPersistsMoreImagesThanOneModelRequestCanCarry() {
+        val repo = MessageAttachmentRepository(FakeMessageAttachmentDao())
+        val images = List(5) { binding("art-$it", AttachmentPurpose.TOOL_OBSERVATION) }
+        repo.bind("result", images)
+        assertEquals(images.map { it.artifactId }, repo.listByMessage("result").map { it.artifactId })
+        assertThrows("input with mixed references retains input limit") {
+            repo.bind("user", images + binding("user-attachment"))
+        }
+    }
+
+    @Test
     fun bindFailsClosedBeforeAnyInsert() {
         val dao = FakeMessageAttachmentDao()
         val repo = MessageAttachmentRepository(dao)

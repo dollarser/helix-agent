@@ -39,6 +39,8 @@ class SessionInputRepository internal constructor(
     ): Boolean = transaction { SessionInputDelegation(database).targetAllowed(sourceTurnId, targetSessionId) }
 
     /** Same transaction as append; checking after context publication would be too late. */
+    fun recoveryClaimRevision(inputId: String): Long? = dao.byId(inputId)?.recoveryClaimRevision
+
     fun delegationAllowed(record: SessionInputRecord): Boolean =
         transaction { SessionInputDelegation(database).allowed(record) }
 
@@ -268,6 +270,8 @@ class SessionInputRepository internal constructor(
                     ).copy(
                         state = old.state,
                         blockedReason = old.blockedReason,
+                        recoveryClaimRevision = old.recoveryClaimRevision,
+                        recoveryResumedAt = old.recoveryResumedAt,
                         createdAt = old.createdAt,
                         updatedAt = maxOf(old.updatedAt, replacement.createdAt),
                     )

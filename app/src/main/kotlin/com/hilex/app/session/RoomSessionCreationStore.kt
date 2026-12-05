@@ -1,5 +1,8 @@
 package com.hilex.app.session
 
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.SessionCreationGrantEntity
 import com.hilex.core.storage.entity.SessionCreationReceiptEntity
@@ -38,18 +41,16 @@ internal class RoomSessionCreationStore(
         revision: Long,
         at: Long,
     ) {
-        storage.auditEvents.append(
-            java.util.UUID
-                .randomUUID()
-                .toString(),
-            source,
+        DiagnosticArchives.record(
+            DiagnosticKind.NORMAL,
             "session.creation_grant",
-            "user",
             buildJsonObject {
+                put("actor", "user")
                 put("allowed", allowed)
                 put("revision", revision)
             }.toString(),
-            at,
+            observedAt = at,
+            context = DiagnosticContext(sessionId = source),
         )
     }
 }

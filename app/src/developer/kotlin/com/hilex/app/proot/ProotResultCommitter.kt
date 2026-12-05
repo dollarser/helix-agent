@@ -1,12 +1,14 @@
 package com.hilex.app.proot
 
 import android.os.RemoteException
+import com.hilex.app.diagnostics.runObservationSink
+import com.hilex.core.model.RunLogScope
+import com.hilex.core.model.observe
 import com.hilex.core.storage.HelixStorage
 import com.hilex.runtime.proot.ipc.ProotJobRecord
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
-import java.util.UUID
 
 /** Execution success and cleanup receipt are separate: an unavailable ACK never causes command replay. */
 internal class ProotResultCommitter(
@@ -38,13 +40,11 @@ internal class ProotResultCommitter(
                 put("terminalCommit", record.terminalCommit)
                 put("acknowledged", acknowledged)
             }
-        storage.auditEvents.append(
-            "proot-result-ack-${UUID.randomUUID()}",
-            storage.turns.resolve(turnId).sessionId,
+        runObservationSink.observe(
+            RunLogScope(storage.turns.resolve(turnId).sessionId, turnId, toolCallId = callId),
             "proot.result_ack",
-            "platform",
-            payload.toString(),
-            System.currentTimeMillis(),
+            payload,
+            failure = !acknowledged,
         )
         return acknowledged
     }

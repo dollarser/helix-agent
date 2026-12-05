@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
@@ -220,15 +221,7 @@ class FileGoalProcessKillDeviceTest {
         assertEquals("INTERRUPTED", turn.state)
         val wasUnsettled = facts.getProperty("unsettled").toBoolean()
         assertEquals(if (wasUnsettled) "INTERRUPTED" else "COMPLETED", call.state)
-        val recoveryAudit =
-            storage.auditEvents
-                .listByCorrelation(turn.sessionId)
-                .single {
-                    it.type == "recovery.turn_interrupted" &&
-                        it.redactedPayload.contains("\"turn\":\"${turn.id}\"")
-                }
-        val uncertain = if (wasUnsettled) "\"${call.callId}\"" else ""
-        assertTrue(recoveryAudit.redactedPayload.contains("\"uncertainToolCalls\":[$uncertain]"))
+        assertInterruptedTurnLog(turn.id, if (wasUnsettled) listOf(call.callId) else emptyList())
         assertEquals(if (wasUnsettled) "BLOCKED(NEEDS_REVIEW)" else "INTERRUPTED", run.outcome)
         assertTrue(run.endedAt != null)
         assertEquals("file goal published\n", target.readText())

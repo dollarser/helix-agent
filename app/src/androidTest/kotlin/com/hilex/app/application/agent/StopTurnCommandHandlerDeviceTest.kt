@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.GoalContinuationDriver
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.RoomGoalContinuationFacts
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
 import com.hilex.app.test.startFixtureTurn
@@ -211,10 +213,8 @@ class StopTurnCommandHandlerDeviceTest {
         }
 
     private fun Fixture.assertStopFact(source: String) {
-        val event = storage.auditEvents.listByCorrelation("turn").single { it.type == "turn.stop_requested" }
-        assertEquals("turn", event.correlationId)
-        assertEquals(clock.now().toEpochMilli(), event.timestamp)
-        assertEquals("""{"source":"$source","phase":"WAITING_MODEL"}""", event.redactedPayload)
+        val event = runLog(DiagnosticFilter(turnId = "turn", event = "turn.stop_requested")).last()
+        assertEquals("""{"source":"$source","phase":"WAITING_MODEL"}""", event.body)
     }
 
     private fun withFixture(block: suspend (Fixture) -> Unit) =

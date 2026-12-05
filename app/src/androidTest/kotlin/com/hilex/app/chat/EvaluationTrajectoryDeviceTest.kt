@@ -2,6 +2,7 @@ package com.hilex.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.hilex.app.MainActivity
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.ui.container
@@ -60,12 +61,13 @@ class EvaluationTrajectoryDeviceTest {
             assertEquals(inputs, calls.map { it.argsJson })
             calls.forEach { call ->
                 assertEquals("FAILED", storage.toolResults.byToolCall(call.id)?.status)
-                val event = storage.auditEvents.listByCorrelation(call.id).single { it.type == "tool_dispatch" }
-                val audit = Json.parseToJsonElement(event.redactedPayload).jsonObject
-                assertEquals("INVALID_ARGUMENTS", audit.getValue("code").jsonPrimitive.content)
-                assertEquals("FRAMEWORK", audit.getValue("decisionSource").jsonPrimitive.content)
-                assertEquals(kotlinx.serialization.json.JsonNull, audit.getValue("operationClass"))
-                assertEquals(kotlinx.serialization.json.JsonNull, audit.getValue("executionStartedAt"))
+                val history = dispatchLog(call.id, turn.id)
+                val terminal = history.single { it.terminal }
+                assertEquals("INVALID_ARGUMENTS", terminal.code)
+                assertEquals("tool.dispatch_finished", terminal.event)
+                assertTrue(history.none { it.event == "tool.policy_decided" || it.event == "tool.execution_started" })
+                assertEquals(false, call.executionStarted)
+                assertEquals(true, call.correctableRejection)
             }
         }
     }

@@ -135,10 +135,16 @@ class AppBackupRestoreDeviceTest {
                     source.secrets.put(SecretAlias("helix-account-session"), "FAKE_ACCOUNT_SESSION_NOT_A_LOGIN")
                     source.sessions.create("session", "Synthetic chat", "provider", "synthetic-chat", 1)
                     source.turns.start("turn", "session", 1, ScheduledAttempt.REQUEST_PREFIX + "linked")
+                    source.modelCalls.append("failed-attempt", "turn", "{}", "FAILED")
+                    source.modelCalls.recordFailure("failed-attempt", "turn", """{"code":"PROTOCOL"}""")
                     source.modelCalls.append("model-call", "turn", "{}", "RUNNING")
+                    source.modelCalls.markSummary("model-call")
+                    source.modelCalls.recordBudgetRequest("model-call", "{}")
                     source.messages.append("message", "session", "turn", "USER", "TEXT", "SYNTHETIC_BACKUP_BODY")
                     source.toolCalls.append("running", "turn", "external-running", "write", "1", "{}", "RUNNING")
                     source.toolCalls.append("pending", "turn", "external-pending", "write", "1", "{}", "PENDING")
+                    source.toolCalls.recordDispatch("session", "turn", "running", "write", "1", true, "{}", false)
+                    source.recordScriptParent("session", "turn", "external-pending", "external-running", "write", false)
                     source.experts.save(
                         ExpertDefinition(ExpertProfile("expert", "Synthetic expert", "Use selected sources")),
                     )
@@ -180,6 +186,7 @@ class AppBackupRestoreDeviceTest {
                     sourceSearch.save(true, "FAKE_KEY_DEEPSEEK", WebSearchProvider.DEEPSEEK)
                     val capture = AppBackupCapture(sourceContext, source, manager, knowledge)
                     assertSearchConfigOnly(capture, base, root, source)
+                    source.workspaces.setRecoveryTime("session", 123L)
                     val stage = File(root, "capture").apply { check(mkdirs()) }
                     val captured =
                         capture.prepare(
@@ -236,7 +243,11 @@ class AppBackupRestoreDeviceTest {
                                         ?.displayName,
                                 )
                                 assertEquals("NEEDS_REVIEW", restored.turns.resolve("turn").state)
-                                assertEquals("NEEDS_REVIEW", restored.toolCalls.resolve("running").state)
+                                val running = restored.toolCalls.resolve("running")
+                                assertEquals("NEEDS_REVIEW", running.state)
+                                assertEquals(true, running.executionStarted)
+                                assertEquals(null, running.jobObservation)
+                                assertEquals("running", restored.scriptParentId("turn", "external-pending"))
                                 assertEquals("CANCELLED", restored.toolCalls.resolve("pending").state)
                                 assertEquals("UNKNOWN", restored.toolResults.byToolCall("running")?.status)
                                 assertEquals("CANCELLED", restored.toolResults.byToolCall("pending")?.status)
@@ -259,8 +270,12 @@ class AppBackupRestoreDeviceTest {
                             val actual = HelixStorage.create(targetContext)
                             try {
                                 assertEquals("Synthetic chat", actual.sessions.resolve("session").title)
+                                val failed = actual.modelCalls.resolve("failed-attempt")
+                                assertEquals("""{"code":"PROTOCOL"}""", failed.failureFacts)
                                 val call = actual.modelCalls.resolve("model-call")
                                 assertEquals("INTERRUPTED", call.state)
+                                assertTrue(call.summaryRequest)
+                                assertEquals("{}", call.budgetRequest)
                                 assertTrue(requireNotNull(call.settledAt) >= call.createdAt)
                                 val clone =
                                     File(targetContext.filesDir, "workspaces/app")
@@ -288,6 +303,7 @@ class AppBackupRestoreDeviceTest {
                                 assertFalse(actual.secrets.contains(SecretAlias("helix-account-session")))
                                 assertEquals(null, actual.sessions.find("old"))
                                 val binding = requireNotNull(actual.workspaces.binding("session"))
+                                assertEquals(null, binding.recoveredAt)
                                 assertTrue(
                                     actual.workspaces
                                         .managedDirectory(binding.workspaceId)

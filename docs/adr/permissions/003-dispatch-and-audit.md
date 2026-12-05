@@ -15,7 +15,7 @@ Owner 授权实施分层清理，并允许修正不合理的 Room 设计。执�
 
 仅主进程启动补查；进程存活时每日机会性检查，并在写入达到水位时处理。强停/进程不在时不保证每天执行；不常驻唤醒，不触发模型或工具。每批最多处理 256 条，可中断重做；写入、保留标记、读取和清理共用一个存储所有者。导出暂存沿原 export mutex，只回收超过 24 小时且不属于未解决操作的本地 UUID 目录，不操作 SAF 目标、授权或重新导出。用户已保存的导出、备份、产物与源文件不在范围内。
 
-入口为诊断页“诊断存储”，显示占用、期限/预算、过期清理及按需展开的最近记录和保留操作。详情缺失、容量拒绝、损坏或存储失败如实展示。现行接入包括模型失败、宿主操作故障、下一次启动归档的最近崩溃摘要、诊断预览及用户主动读取的日志快照；不是持续 logcat 采集。附件分类/TTL 已覆盖主机测试，不新增自动截图采集。原 Room 历史诊断不批量搬迁或删除。
+“日志与审计”页的“日志存储”显示占用、期限/预算、过期清理及按需展开的最近记录和保留操作。详情缺失、容量拒绝、损坏或存储失败如实展示。现行接入包括模型失败、宿主操作故障、下一次启动归档的最近崩溃摘要、诊断预览及用户主动读取的日志快照；不是持续 logcat 采集。附件分类/TTL 已覆盖主机测试，不新增自动截图采集。原 Room 历史诊断不批量搬迁或删除。
 
 参考 [Claude Code cleanupPeriodDays](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) 的可配置后台留存及 [LangSmith TTL](https://docs.langchain.com/langsmith/self-host-ttl) 的普通/重要追踪分层。移动端预算为本项目选择，不照搬云端天数或引入远程遥测。设计接受不代表设备验收，具体证据与边界记录在本轮 ignored 收据。
 
@@ -125,3 +125,31 @@ Owner 要求全项目以当前最优和未来兼容为准、不兼容旧 Helix �
 ## Decision history — 2026-12-02：当前内部格式边界
 
 调度审计读取要求顶层字段集合与当前写入端一致，起止时间取自调度事件。带已退役偏好字段或缺字段的行不用于审计展示、未启动证明、观察回填或工作流保存纠错。会话权限子记录仅展示当前模式。读取失败保留原行。
+
+## Decision history — 2026-12-05：后台屏本机诊断试点
+
+后台屏生命周期、会话授权失效、预览宿主和用户显式窗口操作写入本机 LOG 归档，复用其容量、保留期、固定和清理机制。进程实例与显示 generation 共同标识一次显示，观测序号决定展示顺序，时间取自观测端。日志页统一列出全部保留索引，显示来源、事件、时间和可用的实例关联。可以按来源、事件或实例搜索；同一后台屏实例按观测顺序展示。索引不加载正文，清理过的正文单独标识。连接丢失只证明当前连接不可用。进程终止、队列丢弃和清理可能造成缺口，不能据此推断上游原因。事件使用封闭字段，不含画面、应用包名、提示词或工具正文。诊断不授予权限、不参与执行恢复。
+
+关联事件与默认隐藏内容的参考：[Codex 高级配置](https://developers.openai.com/codex/config-advanced/)、[Claude Code 监控](https://code.claude.com/docs/en/monitoring-usage)、[Gemini CLI 遥测](https://geminicli.com/docs/cli/telemetry/)。本试点只写设备私有归档。
+
+API 36 Developer Debug 已验证跨进程读取。`BackgroundDisplayDeviceTest` 产生真实撤权或辅助连接断开事件，`DisplayDiagnosticReadbackDeviceTest` 在新进程从「浏览日志」按原实例搜索。撤权时先看到 `owner_invalid.grant_missing`，随后是 `display.RELEASED`。主动断连时先看到 `display.CONNECTION_LOST`，随后才看到测试清理引起的授权缺失。
+
+## Decision history — 2026-12-05：从会话查看单轮调用
+
+消息操作和「浏览日志」的完整 Turn ID 搜索共用一个只读视图。按持久化的模型调用顺序展示该轮调用，按调用身份关联工具和审计尝试。并行工具的列表位置只表示其原调用次序。模型耗时采用有记录的创建和结算时间，token 用量取自该次报告。工具分段耗时按实际审计时间计算，「执行至结算」包括执行开始后的验证和收尾。后续请求的清单与原工具结果身份都能核对时，才标明该结果被哪次请求携带。打开或刷新视图只读取本机记录。
+
+Claude Code 通过调用 ID 关联工具决定与结果，区分等待授权与运行耗时，默认关闭原始请求/响应正文记录。Codex 也分别提供工具决定、结果与模型请求事件。Hilex 复用已有会话和审计记录，让用户直接从手机对话排查耗时；诊断归档无需另存聊天或工具正文。[Claude Code 监控](https://code.claude.com/docs/en/monitoring-usage) · [Codex 高级配置](https://developers.openai.com/codex/config-advanced/)
+
+2026-12-05 验证：完整 Debug 门禁通过，Consumer 和 Developer 的 `TurnTraceTest` 各通过 3 项。API 36 模拟器上，Developer Debug 应用通过历史消息、完整 Turn ID 搜索与统一 logcat 入口的 2 项测试；会话模块另通过 1 项消息入口边界测试。历史数据使用同一会话下复用提供商调用 ID 的两轮合成记录，验证了轮次隔离、分段耗时和缺失审计的展示。
+
+## Decision history — 2026-12-05：按会话定位轮次
+
+统一日志支持按名称或 ID 选择会话，再按时间顺序查看轮次。轮次行提供序号、开始时间和可用的用户消息摘录。会话详情菜单可直接进入当前会话日志；从消息或准确 Turn ID 进入调用明细也显示所属会话和轮次。没有会话关联的进程和后台屏事件保留在全局日志中。浏览与刷新只读取设备已有记录。
+
+Claude Code 的会话选择器按会话组织本地对话历史；Codex App Server 通过 `thread/list`、`thread/read` 和 `thread/turns/list` 分开读取会话与轮次。Hilex 在手机上沿用这一层级，用户无需先记住 Turn ID。[Claude Code 会话](https://code.claude.com/docs/en/sessions) · [Codex App Server](https://developers.openai.com/codex/app-server/)
+
+完整 Debug 门禁通过；Consumer 和 Developer 的 `TurnTraceTest` 各通过 4 项。设备验证（API 36，Developer Debug）：`HistoricalTurnLogDeviceTest` 与 `IaAuthorityDeviceTest` 的 4 项界面用例覆盖当前会话入口、设置搜索、跨会话隔离、轮次摘录、返回路径和原有日志入口。`SessionSearchQueryDeviceTest` 的 2 项用例验证旧会话可继续加载和精确查找、同一开始时间的稳定轮序，以及正文缺失或版本不符时的摘录处理。
+
+## Decision history — 2026-12-05：运行日志留存与 Android 日志实时查看
+
+已确认[本地存储目标设计](../../architecture/session-history-and-logging.md)。会话与应用运行日志独立删除，授权决定适用普通事件的保留期。分段 JSONL 采用普通事件 14 天、故障及其同轮排障上下文 90 天的默认期限。Android logcat 只在查看期间读取当前进程，结束即释放，取消此前的快照归档和相应留存。以上为重构目标，实施与设备验收另行记录。

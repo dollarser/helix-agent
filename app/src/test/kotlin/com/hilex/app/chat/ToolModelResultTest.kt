@@ -47,27 +47,33 @@ class ToolModelResultTest {
         }
     }
 
-    @Test fun knownEnvelopeIsReducedBeforeApplyingTheInlineBudget() {
+    @Test fun producerModelContentIsUsedBeforeApplyingTheInlineBudget() {
         val data = "\"".repeat(9000)
-        val inner =
-            kotlinx.serialization.json
-                .JsonPrimitive(data)
-                .toString()
-        val original =
-            kotlinx.serialization.json
-                .buildJsonObject {
-                    put("result", kotlinx.serialization.json.JsonPrimitive(inner))
-                    put("outputBytes", kotlinx.serialization.json.JsonPrimitive(inner.toByteArray().size))
-                }.toString()
-        assertTrue(original.toByteArray().size > 32_768)
-        val projected = ToolModelResult.project("code_javascript_run", original, "t/c")
+        val result =
+            com.hilex.core.model.BoundToolResult(
+                payload = "x".repeat(40_000),
+                modelContent = kotlinx.serialization.json.JsonPrimitive(data),
+                outputHash =
+                    com.hilex.core.model
+                        .Sha256("a".repeat(64)),
+                truncated = false,
+                executionMillis = 1,
+            )
+        val draft =
+            ChatToolMessageEncoder { _, _ -> "" }.toolResultDraft(
+                com.hilex.core.agent.SettledCall(
+                    "wire",
+                    "future_tool",
+                    com.hilex.core.model.ToolDispatchOutcome
+                        .Succeeded(result),
+                ),
+            )
         val body =
             kotlinx.serialization.json.Json
-                .parseToJsonElement(projected)
+                .parseToJsonElement(draft.content)
                 .jsonObject
-        assertEquals(data, body.getValue("result").jsonPrimitive.content)
-        assertFalse(body.containsKey("truncated"))
-        assertFalse(body.containsKey("outputBytes"))
+        assertEquals(result.modelContent.toString(), body.getValue("summary").jsonPrimitive.content)
+        assertFalse(body.getValue("inlineLimited").jsonPrimitive.boolean)
     }
 
     @Test fun stillLargeDecodedResultsKeepOffsetsIntoOriginalSavedBody() {
@@ -117,36 +123,11 @@ class ToolModelResultTest {
         )
     }
 
-    @Test fun fileMutationsRemoveOnlyTopLevelAccountingAndPreserveOutcome() {
+    @Test fun historyDoesNotGuessAudienceFromAToolNameOrFieldName() {
         val payload =
-            """{"usageBytesAfter":100,"sha256":"version","overwritten":true,"trashRef":"recovery",""" +
-                """"content":{"usageBytesAfter":5}}"""
-        for (name in listOf(
-            "write",
-            "edit",
-            "files_copy",
-            "files_move",
-            "files_delete",
-            "files_archive",
-            "files_extract",
-        )) {
-            val projected =
-                kotlinx.serialization.json.Json
-                    .parseToJsonElement(
-                        ToolModelResult.project(name, payload),
-                    ).jsonObject
-            assertFalse(projected.containsKey("usageBytesAfter"))
-            assertEquals("version", projected.getValue("sha256").jsonPrimitive.content)
-            assertTrue(projected.getValue("overwritten").jsonPrimitive.boolean)
-            assertEquals("recovery", projected.getValue("trashRef").jsonPrimitive.content)
-            assertEquals(
-                5,
-                projected
-                    .getValue("content")
-                    .jsonObject
-                    .getValue("usageBytesAfter")
-                    .jsonPrimitive.int,
-            )
+            """{"usageBytesAfter":100,"result":"{not business JSON}","outputBytes":10,"encoding":"business"}"""
+        for (tool in listOf("write", "edit", "files_copy", "files_delete", "code_javascript_run", "mcp.write")) {
+            assertEquals(payload, ToolModelResult.project(tool, payload))
         }
     }
 
@@ -203,9 +184,17 @@ class ToolModelResultTest {
         }
     }
 
-    @Test fun missingReadCapabilityPreservesFullBodyAndReadResultsAreNeverReprojected() {
+    @Test fun unreadableOverLimitBodyCarriesAnHonestUnicodePreviewWithoutAReadAction() {
         val payload = "😀".repeat(10_000)
-        assertEquals(payload, ToolModelResult.project("ui_snapshot", payload))
+        val preview =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(
+                    ToolModelResult.project("ui_snapshot", payload),
+                ).jsonObject
+        assertEquals(10_000, preview.getValue("totalCharacters").jsonPrimitive.int)
+        assertEquals("😀".repeat(2048), preview.getValue("preview").jsonPrimitive.content)
+        assertTrue("paginationUnavailable" in preview)
+        assertFalse("readTool" in preview || "nextOffset" in preview || "resultRef" in preview)
         assertEquals(payload, ToolModelResult.project(ToolResultReadTool.NAME, payload, "turn/call"))
     }
 
@@ -313,7 +302,7 @@ class ToolModelResultTest {
             offset = page["nextOffset"]?.jsonPrimitive?.int ?: -1
         } while (offset >= 0)
         assertEquals(payload, restored.toString())
-        assertEquals(payload, ToolModelResult.project("mcp.search", payload))
+        assertTrue(ToolModelResult.project("mcp.search", payload).contains("paginationUnavailable"))
     }
 
     @Test fun largerResultPagesAreBoundedAndUnicodeLossless() {
@@ -377,32 +366,11 @@ class ToolModelResultTest {
         assertEquals("original-token", source.getValue("token").jsonPrimitive.content)
     }
 
-    @Test fun javascriptResultIsDecodedOnlyAtItsKnownEnvelopeBoundary() {
-        assertEquals(
-            """{"result":{"status":"user data","values":[1,2]}}""",
-            ToolModelResult.project(
-                "code_javascript_run",
-                """{"outputBytes":30,"result":"{\"status\":\"user data\",\"values\":[1,2]}"}""",
-            ),
-        )
-        val opaque = """{"result":"not json","outputBytes":8}"""
-        assertEquals(opaque, ToolModelResult.project("code_javascript_run", opaque))
+    @Test fun pageOffsetCannotExceedSavedText() {
         org.junit.Assert.assertThrows(
             IllegalArgumentException::class.java,
         ) { ToolResultReadTool.page("t/c", "abc", -1) }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { ToolResultReadTool.page("t/c", "abc", 4) }
-    }
-
-    @Test fun writesKeepVersionAndOutcomeButOmitAccounting() {
-        val payload =
-            """{"path":"scope:ws:a","sha256":"hash","overwritten":true,"usageBytesAfter":50,""" +
-                """"encoding":"utf-8","mimeType":"text/plain"}"""
-        val model = ToolModelResult.project("write", payload)
-        assertTrue(model.contains("sha256"))
-        assertTrue(model.contains("overwritten"))
-        assertFalse(model.contains("usageBytesAfter"))
-        assertFalse(model.contains("encoding"))
-        assertTrue(payload.contains("usageBytesAfter"))
     }
 
     @Test fun readsExternalToolsAndUnrecognizedFormatsRemainLossless() {
@@ -412,12 +380,5 @@ class ToolModelResultTest {
         }
         assertEquals("not json", ToolModelResult.project("write", "not json"))
         assertEquals(payload, ToolModelResult.project("write", payload))
-    }
-
-    @Test fun deletionPreservesRecoveryReference() {
-        assertEquals(
-            """{"trashRef":"ref","sizeBytes":9}""",
-            ToolModelResult.project("files_delete", """{"trashRef":"ref","sizeBytes":9,"usageBytesAfter":99}"""),
-        )
     }
 }

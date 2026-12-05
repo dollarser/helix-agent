@@ -9,12 +9,13 @@ import com.hilex.app.approval.SessionPermissionEditService
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.approval.StorageApprovalBroker
 import com.hilex.app.approval.StorageAuditSink
-import com.hilex.app.audit.AuditLogService
+import com.hilex.app.audit.CommandOutputSearch
 import com.hilex.app.automation.AutomationModule
 import com.hilex.app.capability.StorageCapabilityGrantRecorder
 import com.hilex.app.capability.SystemCapabilityResolver
 import com.hilex.app.diagnostics.DiagnosticReportService
 import com.hilex.app.diagnostics.ProcessEvidenceStore
+import com.hilex.app.diagnostics.recordAuthorizationChange
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.foreground.AndroidForegroundServiceLauncher
@@ -90,6 +91,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import java.nio.file.Files
 import java.nio.file.Path
 
 @Suppress("LargeClass") // Existing composition root; stateful runtime recovery is delegated, not duplicated here.
@@ -102,10 +104,10 @@ internal class DefaultAppContainer(
     private val processEvidenceStore = ProcessEvidenceStore(context.applicationContext as Application)
     override val storageUsage = StorageUsageService(appContext)
     override val diagnosticReport by lazy {
-        DiagnosticReportService(appContext as Application) { pluginRegistry.performance.json() }
+        DiagnosticReportService(appContext as Application, storage) { pluginRegistry.performance.json() }
     }
 
-    override val storage: HelixStorage = HelixStorage.create(context)
+    override val storage: HelixStorage = HelixStorage.create(context, ::recordAuthorizationChange)
 
     init {
         com.hilex.app.diagnostics.DiagnosticArchives.bindProtectedOwners {
@@ -848,7 +850,7 @@ internal class DefaultAppContainer(
                         approvalCardSink.deliver(approvalId, request)
                     },
                 )
-            val auditSink = StorageAuditSink(storage.auditEvents) { idGenerator.next() }
+            val auditSink = StorageAuditSink(storage)
             // HXA-209 B3: the additive session-permission + tool-availability path. ONE service
             // instance backs both dispatcher seams (config + availability), and the shared
             // disabled predicate feeds the model schema, the search window and the execution
@@ -895,6 +897,7 @@ internal class DefaultAppContainer(
                     policyEngine = PolicyEngine(appClock),
                     approvals = broker,
                     audit = auditSink,
+                    observations = com.hilex.app.diagnostics.runObservationSink,
                     // ADVANCED high-sensitivity egress rules (HXA-068, ADR-0005/0012): rehydrated
                     // from Room on every evaluation. [LiveEgressRules.current] is the single
                     // fail-closed gate — it hands the engine the full bound set ONLY while the
@@ -949,19 +952,16 @@ internal class DefaultAppContainer(
      * settings UI's ONLY path to a mode / rule-set / tool-availability change. It shares the
      * SAME B2 repositories the read path ([SessionPermissionService]) reads, so a write is
      * linearized against execution starts by the single-row atomic upsert + monotonic revision
-     * (section 4: an approval WAIT holds no mode write lock). The audit seam appends an
-     * INDEPENDENT config-change row through the repository the read path queries; a storage
-     * failure propagates (section 2: a refused write is never shown as saved).
+     * (section 4: an approval WAIT holds no mode write lock). JSONL observes the change after
+     * the outer Room transaction commits. Storage failures propagate to the caller.
      */
     override val sessionPermissionEdit: SessionPermissionEditService =
         SessionPermissionEditService(
             configs = storage.sessionPermissionConfigs,
             transaction = storage::withTransaction,
             availability = storage.toolAvailability,
-            idGenerator = { idGenerator.next() },
-            appendAudit = { id, correlationId, type, actor, payload, timestamp ->
-                storage.auditEvents.append(id, correlationId, type, actor, payload, timestamp)
-            },
+            afterCommit = storage::afterCommit,
+            observeChange = ::recordAuthorizationChange,
         )
 
     override val turnEngine: com.hilex.core.agent.runtime.TurnEngine by lazy {
@@ -986,18 +986,32 @@ internal class DefaultAppContainer(
         )
     }
 
-    override val auditLogService: AuditLogService = AuditLogService(storage)
+    override val commandOutputSearch: CommandOutputSearch = CommandOutputSearch(storage)
+
+    private val mcpArtifacts =
+        com.hilex.app.mcp.McpResourceArtifactPublisher(
+            workspaceStore,
+            toolVision.artifactSink,
+            APP_SCOPE_ID,
+        ) { session, turn -> storage.turns.resolve(turn).sessionId == session }
 
     override val mcpService: McpAppService =
         McpAppService(
             storage = McpStorageBridge(storage),
-            publishResourceBlob = com.hilex.app.mcp.McpResourceArtifactPublisher(
-                workspaceStore,
-                ToolArtifactRegistrationSink(storage, workspaceStore::openRead) { path ->
-                    resolveFileScopePath(path, scopeRoots).toFile()
-                },
-                APP_SCOPE_ID,
-            ) { session, turn -> storage.turns.resolve(turn).sessionId == session }::publish,
+            publishResourceBlob = mcpArtifacts::publish,
+            media =
+                com.hilex.extensions.mcp.McpResultMedia(
+                    publish = { call, blob, index ->
+                        mcpArtifacts.publish(call, blob, index) { session, path ->
+                            val registered = storage.artifacts.findBySessionAndPath(session, path.toModelReference())
+                            if (registered == null) {
+                                val file = resolveFileScopePath(path, scopeRoots)
+                                Files.deleteIfExists(file)
+                            }
+                        }
+                    },
+                    prepareImage = toolVision.preparation::prepareForResult,
+                ),
             prepareCredential = { config -> mcpOAuthCoordinator.prepareCredential(config) },
             sourceAvailable = pluginCatalog::endpointAvailable,
             profile = { profileStore.profile },

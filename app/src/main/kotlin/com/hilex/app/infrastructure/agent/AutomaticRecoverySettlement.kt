@@ -82,8 +82,7 @@ internal class AutomaticRecoverySettlement(
     ) {
         storage.withTransaction {
             val parent = storage.turns.resolve(parentId)
-            val key = "recovery-ended:$parentId"
-            if (storage.auditEvents.find(key) != null) return@withTransaction
+            if (!storage.turns.endRecovery(parentId, reason)) return@withTransaction
             val now = clock.now().toEpochMilli()
             if (parent.state == "NEEDS_REVIEW") {
                 storage.turns.updateState(
@@ -96,17 +95,6 @@ internal class AutomaticRecoverySettlement(
             }
             storage.goalTurnBindings.byTurn(parentId)?.let { finishGoal(it.runId, reason, now) }
             appendNotice(parent, inspectionFailed)
-            storage.auditEvents.append(
-                key,
-                parent.sessionId,
-                "recovery.ended",
-                "SYSTEM",
-                kotlinx.serialization.json
-                    .JsonObject(
-                        mapOf("reason" to kotlinx.serialization.json.JsonPrimitive(reason)),
-                    ).toString(),
-                now,
-            )
         }
     }
 }

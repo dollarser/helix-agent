@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.hilex.app.MainActivity
 import com.hilex.app.R
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
@@ -71,9 +73,8 @@ class ConversationStopConsistencyDeviceTest {
                     // Check persistence in storage
                     val turnEntity = storage.turns.resolve(turnId)
                     assertEquals("CANCELLED", turnEntity.state)
-                    val stop = storage.auditEvents.listByCorrelation(turnId).single { it.type == "turn.stop_requested" }
-                    assertEquals("CHAT_STOP", org.json.JSONObject(stop.redactedPayload).getString("source"))
-                    assertTrue(stop.timestamp > 0)
+                    val stop = runLog(DiagnosticFilter(turnId = turnId, event = "turn.stop_requested")).last()
+                    assertEquals("CHAT_STOP", org.json.JSONObject(stop.body).getString("source"))
 
                     // Check Tasks background task query returns cancelled
                     val bgTasks = BackgroundTaskQuery(storage).read()

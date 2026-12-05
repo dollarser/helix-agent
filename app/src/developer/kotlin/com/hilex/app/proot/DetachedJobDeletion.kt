@@ -25,14 +25,13 @@ internal object DetachedJobDeletion {
         val client = DetachedJobClient(context)
         // Write-ahead facts, not the bounded recent-jobs projection or the start ToolResult:
         // both AUTO and BACKGROUND can outlive their originating Turn.
-        lateinit var jobs: List<com.hilex.core.storage.entity.AuditEventEntity>
+        lateinit var jobs: List<com.hilex.core.storage.entity.ProotJobEntity>
         storage.withTransaction {
-            jobs = storage.auditEvents.listByCorrelationAndType(sessionId, "proot.job_prepared")
+            jobs = storage.runtimeJobs.prootForSession(sessionId)
             storage.turns.countForDeletion(sessionId)
         }
         stopEach(jobs) { job ->
-            check(job.actor == "platform")
-            val callId = job.id.removePrefix("proot-job-")
+            val callId = job.toolCallId
             val payload = bindings.resolve(callId)
             val turnId = payload.getValue("turnId").jsonPrimitive.content
             val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))

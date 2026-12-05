@@ -1,7 +1,9 @@
 package com.hilex.app.provider
 
 import com.hilex.core.model.ModelMessage
+import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
+import com.hilex.provider.api.EncodedModelRequest
 import com.hilex.provider.api.RequestEncoder
 import com.hilex.provider.api.historicalToolPreview
 import com.hilex.provider.api.omitToolPixelsForSize
@@ -36,43 +38,13 @@ internal object HilexLunaRequestContract {
     fun budgetToolHistory(
         encoder: RequestEncoder,
         responses: Boolean,
-    ) = RequestEncoder { request ->
-        var encoded = encoder.encode(request)
-        if (request.model != BuiltInModel.MODEL_ID) return@RequestEncoder encoded
-        var excess = excessBytes(encoded, responses)
-        if (excess <= 0) return@RequestEncoder encoded
-        val messages = request.messages.toMutableList()
-        val latestBatch =
-            maxOf(
-                0,
-                messages.indexOfLast { it.toolCalls.isNotEmpty() },
-                messages.indexOfLast { it.role == ModelRole.USER },
-            )
+    ): RequestEncoder =
+        object : RequestEncoder {
+            override fun encode(request: ModelRequest): String = encodeObserved(request).body
 
-        fun omitImage(index: Int) {
-            messages[index] = omitToolPixelsForSize(messages[index]) ?: return
-            encoded = encoder.encode(request.copy(messages = messages.toList()))
-            excess = excessBytes(encoded, responses)
+            override fun encodeObserved(request: ModelRequest): EncodedModelRequest =
+                budget(request, encoder) { excessBytes(it, responses) }
         }
-        val observations =
-            messages.indices.filter {
-                messages[it].role == ModelRole.TOOL && messages[it].images.isNotEmpty()
-            }
-        for (index in observations.takeWhile { it < latestBatch }) {
-            omitImage(index)
-            if (excess <= 0) return@RequestEncoder encoded
-        }
-        // Preserve the latest batch's full text and prefer its pixels over older output detail.
-        if (shortenHistoricalResults(messages, latestBatch, excess)) {
-            encoded = encoder.encode(request.copy(messages = messages.toList()))
-            excess = excessBytes(encoded, responses)
-        }
-        for (index in observations.dropWhile { it < latestBatch }) {
-            if (excess <= 0) break
-            omitImage(index)
-        }
-        encoded
-    }
 
     private fun excessBytes(
         encoded: String,
@@ -256,6 +228,47 @@ internal object HilexLunaRequestContract {
     private val IMAGE_DATA_URL = Regex("data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}")
 
     private val ENDPOINTS = setOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL)
+}
+
+private fun budget(
+    request: ModelRequest,
+    encoder: RequestEncoder,
+    excessBytes: (String) -> Long,
+): EncodedModelRequest {
+    var encoded = encoder.encode(request)
+    var excess = if (request.model == BuiltInModel.MODEL_ID) excessBytes(encoded) else 0L
+    if (excess <= 0) return EncodedModelRequest(encoded, request)
+    val messages = request.messages.toMutableList()
+    val latestBatch =
+        maxOf(
+            0,
+            messages.indexOfLast { it.toolCalls.isNotEmpty() },
+            messages.indexOfLast { it.role == ModelRole.USER },
+        )
+
+    fun omitImage(index: Int) {
+        messages[index] = omitToolPixelsForSize(messages[index]) ?: return
+        encoded = encoder.encode(request.copy(messages = messages.toList()))
+        excess = excessBytes(encoded)
+    }
+    val observations =
+        messages.indices.filter {
+            messages[it].role == ModelRole.TOOL && messages[it].images.isNotEmpty()
+        }
+    for (index in observations.takeWhile { it < latestBatch }) {
+        omitImage(index)
+        if (excess <= 0) break
+    }
+    // Preserve the latest batch's full text and prefer its pixels over older output detail.
+    if (excess > 0 && shortenHistoricalResults(messages, latestBatch, excess)) {
+        encoded = encoder.encode(request.copy(messages = messages.toList()))
+        excess = excessBytes(encoded)
+    }
+    for (index in observations.dropWhile { it < latestBatch }) {
+        if (excess <= 0) break
+        omitImage(index)
+    }
+    return EncodedModelRequest(encoded, request.copy(messages = messages.toList()))
 }
 
 private fun shortenHistoricalResults(

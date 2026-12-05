@@ -38,9 +38,7 @@ internal class RoomTurnRecoveryStore(
             ) {
                 return@command TurnRecoveryClaim.Unavailable
             }
-            val id = AutomaticRecoveryPolicy.requestId(turnId)
-            if (storage.auditEvents.find(id) != null) return@command TurnRecoveryClaim.AlreadyClaimed
-            storage.auditEvents.append(id, turn.sessionId, "recovery.claimed", "SYSTEM", "{}", at)
+            if (!storage.turns.claimRecovery(turnId, at)) return@command TurnRecoveryClaim.AlreadyClaimed
             TurnRecoveryClaim.Claimed(inspectionSnapshot(turnId))
         }
 

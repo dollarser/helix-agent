@@ -26,15 +26,94 @@ class ChatToolDeliveryFactsTest {
             name: String,
             outcome: ToolDispatchOutcome,
         ) = encoder.toolResultDraft(SettledCall("c", name, outcome))
-        assertEquals(capture, draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        assertEquals(
+            capture,
+            draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
+        )
         val ordinary = capture.copy(registeredScreenCapture = false)
-        assertEquals(ordinary, draft("browser_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifact)
+        assertEquals(
+            ordinary,
+            draft("browser_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
+        )
         val unmarked = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = ordinary))
-        assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifact)
+        assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifacts.singleOrNull())
         val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result)
-        assertEquals(ordinary, draft("ui_screenshot", failure).visualArtifact)
+        assertEquals(ordinary, draft("ui_screenshot", failure).visualArtifacts.singleOrNull())
         val payloadOnly = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = null))
-        assertEquals(null, draft("ui_screenshot", payloadOnly).visualArtifact)
+        assertEquals(null, draft("ui_screenshot", payloadOnly).visualArtifacts.singleOrNull())
+    }
+
+    @Test fun requestPreviewOffsetsAlwaysAddressSavedUnicodeNotTheProducerProjection() {
+        val saved = "😀".repeat(4000) + "actual saved tail"
+        for (semantic in listOf("x".repeat(40_000), "y".repeat(8000))) {
+            val result =
+                BoundToolResult(
+                    saved,
+                    Sha256("a".repeat(64)),
+                    false,
+                    1,
+                    modelContent = kotlinx.serialization.json.JsonPrimitive(semantic),
+                )
+            val draft =
+                encoder.toolResultDraft(
+                    SettledCall("wire", "future", ToolDispatchOutcome.Succeeded(result), "turn/local"),
+                )
+            val row =
+                com.hilex.app.agent.ChatHistoryBuilder
+                    .PersistedRow("turn", "TOOL", draft.kind, draft.content)
+            val message =
+                com.hilex.app.agent.ChatHistoryBuilder
+                    .toModelMessagesStrict(listOf(row))
+                    .single()
+            val delivery = requireNotNull(message.toolTextDelivery)
+            val prefix = saved.substring(0, saved.offsetByCodePoints(0, delivery.nextOffset))
+            assertTrue(delivery.previewText.contains(prefix))
+            assertFalse(delivery.previewText.contains(semantic.take(192)))
+            assertEquals("turn/local", delivery.readReference)
+            assertEquals(semantic.length > 32_768, delivery.inlineLimited)
+            val suffix = ToolResultReadTool.page("turn/local", saved, delivery.nextOffset, maxCharacters = 8192)
+            assertEquals(saved, prefix + suffix.getValue("content").jsonPrimitive.content)
+            val forked =
+                com.hilex.app.agent.ChatHistoryBuilder
+                    .toModelMessagesStrict(
+                        listOf(row.copy(turnId = null)),
+                    ).single()
+            assertEquals(null, forked.toolTextDelivery?.readReference)
+        }
+    }
+
+    @Test fun orderedVisualsAndOmissionsComeOnlyFromHostMetadataEvenOnExecutionFailure() {
+        val captures =
+            listOf("first", "second").map {
+                com.hilex.core.model
+                    .VisualArtifact(it, "a".repeat(64), "image/png", 3, 1, 1, true)
+            }
+        val business = """{"inlineLimited":true,"mediaOmissions":["ATTACKER"],"visualArtifacts":["unverified"]}"""
+        val result =
+            BoundToolResult(
+                business,
+                Sha256("b".repeat(64)),
+                false,
+                1,
+                visualArtifacts = captures,
+                mediaOmissions = setOf(com.hilex.core.model.ToolMediaOmission.AUDIO_NOT_SUPPORTED),
+            )
+        for (outcome in listOf(
+            ToolDispatchOutcome.Succeeded(result),
+            ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result),
+        )) {
+            val draft = encoder.toolResultDraft(SettledCall("c", "remote", outcome))
+            assertEquals(captures.map { it.copy(registeredScreenCapture = false) }, draft.visualArtifacts)
+            val row =
+                com.hilex.app.agent.ChatHistoryBuilder
+                    .PersistedRow("t", "TOOL", draft.kind, draft.content)
+            val message =
+                com.hilex.app.agent.ChatHistoryBuilder
+                    .toModelMessagesStrict(listOf(row))
+                    .single()
+            assertEquals(result.mediaOmissions, message.toolMediaOmissions)
+            assertEquals(null, message.toolTextPreview)
+        }
     }
 
     @Test fun declaredFailureRetainsStructuredOutputInModelHistory() {
@@ -78,7 +157,6 @@ class ChatToolDeliveryFactsTest {
         val draft =
             encoder.toolResultDraft(
                 SettledCall("reader", ToolResultReadTool.NAME, ToolDispatchOutcome.Succeeded(result), "current/reader"),
-                readerEnabled = true,
             )
         val history =
             com.hilex.app.agent.ChatHistoryBuilder
@@ -101,7 +179,7 @@ class ChatToolDeliveryFactsTest {
         val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "no output")
         val call = SettledCall("wire", "bash", failure, "turn/local-call")
         for (available in listOf(false, true)) {
-            val draft = encoder.toolResultDraft(call, readerEnabled = !available, logAvailable = available)
+            val draft = encoder.toolResultDraft(call, logAvailable = available)
             val body = Json.parseToJsonElement(draft.content).jsonObject
             assertEquals(available, "logReadTool" in body)
             assertEquals(if (available) "turn/local-call" else null, body["logRef"]?.jsonPrimitive?.content)

@@ -19,9 +19,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
-import com.hilex.app.audit.AuditLogService
 import com.hilex.app.audit.CommandOutputCursor
 import com.hilex.app.audit.CommandOutputPage
+import com.hilex.app.audit.CommandOutputSearch
 import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.CancellationException
 
@@ -37,7 +37,7 @@ private data class OutputRequest(
 @Composable
 @Suppress("FunctionName", "LongMethod", "TooGenericExceptionCaught") // Explicit error state; dismissal cancels read.
 internal fun CommandOutputSearchDialog(
-    service: AuditLogService,
+    service: CommandOutputSearch,
     onOpen: (String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -52,7 +52,7 @@ internal fun CommandOutputSearchDialog(
         failed = false
         result = null
         try {
-            result = service.searchCommandOutput(current.query, current.cursor)
+            result = service.find(current.query, current.cursor)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

@@ -29,46 +29,44 @@ import java.util.concurrent.TimeUnit
 
 /** Isolated Room fixtures only. No application container, provider account or production files. */
 class ConversationGoalPlanBoundaryDeviceTest {
-    @Test fun approvalAndAuditRollbackTogether() =
+    @Test fun outerFailureRollsBackAllReviewDecisions() =
         Fixture().use { fixture ->
             val plan = fixture.plan()
-            val port = StoragePlanReviewPort(fixture.storage, fixture.clock) { error("audit fault") }
-            val service = PlanReviewService(port)
-            assertThrows(IllegalStateException::class.java) { service.approve(plan.id.value) }
-            val row = fixture.storage.plans.resolveEntity(plan.id.value)
-            assertEquals("READY", row.state)
-            assertNull(row.approvedSnapshot)
-            assertTrue(
-                fixture.storage.auditEvents
-                    .listByCorrelation(plan.id.value)
-                    .isEmpty(),
-            )
+            val service = PlanReviewService(StoragePlanReviewPort(fixture.storage, fixture.clock, fixture::id))
+            val decisions =
+                listOf<() -> Unit>(
+                    { service.approve(plan.id.value) },
+                    { service.revise(plan.id.value) },
+                    { service.cancel(plan.id.value) },
+                )
+            decisions.forEach { decide ->
+                assertThrows(IllegalStateException::class.java) {
+                    fixture.storage.withTransaction {
+                        decide()
+                        error("outer transaction failed")
+                    }
+                }
+                val row = fixture.storage.plans.resolveEntity(plan.id.value)
+                assertEquals("READY", row.state)
+                assertNull(row.approvedSnapshot)
+            }
         }
 
-    @Test fun reviseAndCancelAuditFailuresLeaveThePlanReviewable() =
+    @Test fun outerFailureAfterNestedGoalCreationLeavesOnlyTheApprovedPlan() =
         Fixture().use { fixture ->
             val plan = fixture.plan()
-            val port = StoragePlanReviewPort(fixture.storage, fixture.clock) { error("audit fault") }
-            val service = PlanReviewService(port)
-            assertThrows(IllegalStateException::class.java) { service.revise(plan.id.value) }
-            assertEquals(
-                "READY",
-                fixture.storage.plans
-                    .resolveEntity(plan.id.value)
-                    .state,
-            )
-            assertThrows(IllegalStateException::class.java) { service.cancel(plan.id.value) }
-            assertEquals(
-                "READY",
-                fixture.storage.plans
-                    .resolveEntity(plan.id.value)
-                    .state,
-            )
-            assertTrue(
-                fixture.storage.auditEvents
-                    .listByCorrelation(plan.id.value)
-                    .isEmpty(),
-            )
+            val service = PlanReviewService(StoragePlanReviewPort(fixture.storage, fixture.clock, fixture::id))
+            val binding = service.approve(plan.id.value)
+            assertThrows(IllegalStateException::class.java) {
+                fixture.storage.withTransaction {
+                    service.execute(binding, GoalBudgets(5))
+                    error("outer transaction failed")
+                }
+            }
+            val row = fixture.storage.plans.resolveEntity(plan.id.value)
+            assertEquals("APPROVED", row.state)
+            assertNull(row.evidenceRef)
+            assertEquals(0, fixture.storage.goals.countByPlan(plan.id.value))
         }
 
     @Test fun adapterRejectsStaleExecutionBindingsWithoutCreatingGoals() =
@@ -87,7 +85,7 @@ class ConversationGoalPlanBoundaryDeviceTest {
             assertEquals(0, fixture.storage.goals.countByPlan(plan.id.value))
         }
 
-    @Test fun concurrentApprovedExecutionReturnsOneBoundGoalAndOneAudit() =
+    @Test fun concurrentApprovedExecutionReturnsOneBoundGoal() =
         Fixture().use { fixture ->
             val plan = fixture.plan()
             val service = PlanReviewService(StoragePlanReviewPort(fixture.storage, fixture.clock, fixture::id))
@@ -109,8 +107,12 @@ class ConversationGoalPlanBoundaryDeviceTest {
                 val ids = results.map { it.get(20, TimeUnit.SECONDS) }
                 assertEquals(ids[0], ids[1])
                 assertEquals(1, fixture.storage.goals.countByPlan(plan.id.value))
-                val executionAudits = fixture.storage.auditEvents.listByCorrelation(plan.id.value)
-                assertEquals(1, executionAudits.count { it.type == "plan.execution_started" })
+                assertEquals(
+                    ids[0],
+                    fixture.storage.plans
+                        .resolveEntity(plan.id.value)
+                        .evidenceRef,
+                )
             } finally {
                 pool.shutdownNow()
                 fixture.workersStopped = pool.awaitTermination(10, TimeUnit.SECONDS)
@@ -136,7 +138,7 @@ class ConversationGoalPlanBoundaryDeviceTest {
             }
         }
 
-    @Test fun objectiveEditCommitsOwnershipRevisionAndAuditTogether() =
+    @Test fun objectiveEditCommitsOwnershipAndRevisionTogether() =
         Fixture().use { fixture ->
             runBlocking {
                 val goal = fixture.goal()
@@ -168,20 +170,21 @@ class ConversationGoalPlanBoundaryDeviceTest {
                         .resolve(goal)
                         .objective,
                 )
-                val correlationId =
-                    fixture.storage.goals
-                        .resolve(goal)
-                        .correlationId
-                val editAudits = fixture.storage.auditEvents.listByCorrelation(correlationId)
-                assertEquals(1, editAudits.count { it.type == "goal.objective_updated" })
+                assertEquals(
+                    1L,
+                    fixture.storage.goalControls
+                        .find(goal)
+                        ?.revision,
+                )
             }
         }
 
-    @Test fun objectiveAuditFailureRollsBackTheEditAndNewOwnership() =
+    @Test fun objectiveRevisionFailureRollsBackTheEditAndNewOwnership() =
         Fixture().use { fixture ->
             val goal = fixture.goal()
-            val actions = fixture.goals { error("audit fault") }
-            assertThrows(IllegalStateException::class.java) {
+            fixture.rejectControlSettlement()
+            val actions = fixture.goals()
+            assertThrows(android.database.sqlite.SQLiteConstraintException::class.java) {
                 runBlocking { actions.editGoalObjective("session", goal, 0, "changed") }
             }
             assertNull(fixture.storage.goalControls.find(goal))
@@ -213,7 +216,16 @@ class ConversationGoalPlanBoundaryDeviceTest {
 
         fun goal(): String = RoomGoalRunCommands(storage, clock, ::id).create("original", emptyList(), GoalBudgets(5))
 
-        fun goals(ids: () -> String = ::id) = RoomConversationGoals(storage, clock, ids, { _, _ -> true }, Any(), {})
+        fun rejectControlSettlement() {
+            context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { db ->
+                db.execSQL(
+                    "CREATE TRIGGER reject_revision BEFORE UPDATE OF revision ON goal_controls " +
+                        "BEGIN SELECT RAISE(ABORT, 'fixture revision failure'); END",
+                )
+            }
+        }
+
+        fun goals() = RoomConversationGoals(storage, clock, ::id, { _, _ -> true }, Any(), {})
 
         fun plan(): PlanArtifact =
             PlanArtifact(

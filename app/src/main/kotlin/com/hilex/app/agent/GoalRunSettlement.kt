@@ -16,7 +16,6 @@ import com.hilex.core.storage.HelixStorage
 internal class GoalRunSettlement(
     private val storage: HelixStorage,
     private val clock: Clock,
-    private val idGenerator: () -> String,
 ) {
     fun settle(turnId: String) {
         storage.withTransaction {
@@ -71,7 +70,6 @@ internal class GoalRunSettlement(
         check(!next.ignored) { "Goal settlement was not applicable" }
         val settledOutcome = settledOutcome(next.state.state, outcome)
         storage.goals.updateGoal(next.state.toStoredGoal())
-        recordReport(goal, report)
         storage.goalRuns.finish(
             run,
             settledOutcome,
@@ -80,14 +78,6 @@ internal class GoalRunSettlement(
             run.modelCalls,
             run.toolCalls,
             run.tokens,
-        )
-        storage.auditEvents.append(
-            idGenerator(),
-            goal.correlationId.value,
-            "goal.run_finished",
-            "SYSTEM",
-            """{"outcome":"$settledOutcome","turnState":"${state.name}"}""",
-            clock.now().toEpochMilli(),
         )
     }
 
@@ -100,22 +90,6 @@ internal class GoalRunSettlement(
         } else {
             outcome
         }
-
-    private fun recordReport(
-        goal: com.hilex.core.agent.Goal,
-        report: com.hilex.app.goal.GoalModelReport?,
-    ) {
-        if (report != null) {
-            storage.auditEvents.append(
-                idGenerator(),
-                goal.correlationId.value,
-                "goal.model_report",
-                "MODEL",
-                """{"status":"${report.status}","toolCallId":"${report.callId}"}""",
-                clock.now().toEpochMilli(),
-            )
-        }
-    }
 
     internal companion object {
         private fun inspectionFinished(correlationId: com.hilex.core.model.CorrelationId): Pair<GoalEvent, String> =

@@ -10,7 +10,10 @@ object ContextSegments {
     fun sameHistoryMessage(
         actual: com.hilex.core.model.ModelMessage,
         persisted: com.hilex.core.model.ModelMessage,
-    ): Boolean = actual.withoutVisualProjection() == persisted.withoutVisualProjection()
+    ): Boolean = canonicalMessage(actual) == canonicalMessage(persisted)
+
+    private fun canonicalMessage(message: com.hilex.core.model.ModelMessage) =
+        ToolTextBudget.canonicalForComparison(message).withoutVisualProjection()
 
     fun candidates(
         history: List<ContextSourceRow>,

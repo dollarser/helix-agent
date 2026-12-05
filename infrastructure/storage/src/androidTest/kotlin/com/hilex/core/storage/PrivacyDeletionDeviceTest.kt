@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.core.storage.content.ContentRef
+import com.hilex.core.storage.entity.JobObservationEntity
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -35,12 +36,23 @@ class PrivacyDeletionDeviceTest {
         val ref = ContentRef.parse(requireNotNull(first.contentRef))
         assertTrue(storage.contentStore.exists(ref))
         assertTrue(second.contentRef == first.contentRef)
-        storage.auditEvents.append("audit-a", "session-a", "test", "USER", "{}", 3L)
+        storage.jobObservations.record(
+            JobObservationEntity(id = "observation-a", sessionId = "session-a", payload = "{}"),
+        )
+        storage.jobObservations.record(
+            JobObservationEntity(id = "observation-b", sessionId = "session-b", payload = "{}"),
+        )
 
         val firstDeletion = storage.deleteSessionPermanently("session-a")
         assertTrue(firstDeletion.deletedContentBodies == 0)
         assertTrue(storage.contentStore.exists(ref))
-        assertTrue(storage.auditEvents.listByCorrelation("session-a").isEmpty())
+        assertTrue(storage.jobObservations.recent("session-a", 1).isEmpty())
+        assertTrue(
+            storage.jobObservations
+                .recent("session-b", 1)
+                .single()
+                .id == "observation-b",
+        )
         assertThrows(IllegalArgumentException::class.java) { storage.sessions.resolve("session-a") }
 
         val secondDeletion = storage.deleteSessionPermanently("session-b")

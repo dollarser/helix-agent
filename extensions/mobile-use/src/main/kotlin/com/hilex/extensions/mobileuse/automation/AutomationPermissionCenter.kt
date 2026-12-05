@@ -1,10 +1,14 @@
 package com.hilex.extensions.mobileuse.automation
 
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuExecutionGuard
+import com.hilex.extensions.mobileuse.config.MobileUseGrant
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 enum class AutomationServiceState {
     DISABLED,
@@ -22,6 +26,7 @@ class AutomationPermissionCenter(
     context: Context,
     private val shizuku: AutomationPrivilegedBackend? = null,
     private val root: AutomationPrivilegedBackend? = null,
+    private val recordDisplayDiagnostic: (Long, String) -> Unit = { _, _ -> },
     private val adb: () -> AutomationPrivilegedBackend? = { null },
 ) {
     private val appContext = context.applicationContext
@@ -155,9 +160,6 @@ class AutomationPermissionCenter(
         }
 
     var displayPresentation: (AutomationDisplayPresentation) -> Unit = {}
-    private val backgroundGeneration =
-        java.util.concurrent.atomic
-            .AtomicLong()
     private val backgroundOwners =
         java.util.concurrent.ConcurrentHashMap<
             String,
@@ -202,17 +204,12 @@ class AutomationPermissionCenter(
         val original = session?.let(::conversationGrant)
         // Resource ownership survives individual Turns. The per-request backend guard still
         // checks the current call's authorization, cancellation and deadline before input.
-        val lifetime = {
-            original != null && session != null && turn != null &&
-                conversationGrant(session) == original && original.backgroundDisplay &&
-                !appContext.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
-        }
         val key =
             java.security.MessageDigest
                 .getInstance("SHA-256")
                 .digest("${call.sessionId}:${call.authorizationScopeRef}".toByteArray())
                 .joinToString("") { "%02x".format(it) }
-        if (original == null || session == null || turn == null) {
+        if (original == null || turn == null) {
             return AutomationBackgroundBackend(
                 backgroundBindings.available(),
                 AutomationBackgroundRoute(
@@ -226,12 +223,14 @@ class AutomationPermissionCenter(
         val owner =
             backgroundOwners.computeIfAbsent(key) {
                 lateinit var guard: ShizukuExecutionGuard
+                val generation = backgroundGeneration.incrementAndGet()
+                val lifetime = backgroundLifetime(session, original, generation)
                 val lifecycle =
                     com.hilex.extensions.mobileuse.automation.backend.ShizukuDisplayLifecycle(
                         requireNotNull(session),
                         requireNotNull(turn),
-                        backgroundGeneration.incrementAndGet(),
-                        { event -> displayPresentation(event) },
+                        generation,
+                        displayPublisher(),
                         { target -> conversationGrant(session) == original && original.scope.permitsPackage(target) },
                         {
                             backgroundOwners.remove(key, guard)
@@ -252,9 +251,46 @@ class AutomationPermissionCenter(
             AutomationBackgroundRoute(
                 key,
                 owner,
-                original?.allowMoveFromMain == true,
+                original.allowMoveFromMain,
             ),
         )
+    }
+
+    private fun displayPublisher(): (AutomationDisplayPresentation) -> Unit {
+        // Each lifecycle serializes publication for its own generation, including package refreshes.
+        var previous: AutomationDisplayLifecycle? = null
+        return { event ->
+            if (previous != event.lifecycle) {
+                previous = event.lifecycle
+                recordDisplayDiagnostic(event.generation, "display.${event.lifecycle.name}")
+            }
+            displayPresentation(event)
+        }
+    }
+
+    private fun backgroundLifetime(
+        session: String,
+        original: MobileUseGrant,
+        generation: Long,
+    ): () -> Boolean {
+        val invalidReported = AtomicBoolean()
+        val keyguard = appContext.getSystemService(KeyguardManager::class.java)
+        return {
+            val grant = conversationGrant(session)
+            val reason =
+                when {
+                    grant == null -> "grant_missing"
+                    !grant.backgroundDisplay -> "background_disabled"
+                    grant != original -> "grant_changed"
+                    keyguard.isDeviceLocked -> "device_locked"
+                    else -> null
+                }
+            if (reason != null && invalidReported.compareAndSet(false, true)) {
+                recordDisplayDiagnostic(generation, "owner_invalid.$reason")
+                android.util.Log.i("HelixDisplay", "generation=$generation owner_invalid=$reason")
+            }
+            reason == null
+        }
     }
 
     private fun displayLease(
@@ -563,4 +599,9 @@ class AutomationPermissionCenter(
             appContext,
             ComponentName(appContext, HelixAccessibilityService::class.java),
         )
+
+    private companion object {
+        // Diagnostic owner identity pairs the process instance with this generation.
+        val backgroundGeneration = AtomicLong()
+    }
 }

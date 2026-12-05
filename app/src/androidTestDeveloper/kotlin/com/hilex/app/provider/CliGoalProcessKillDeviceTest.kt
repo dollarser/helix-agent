@@ -128,17 +128,17 @@ class CliGoalProcessKillDeviceTest {
         if (successful) holdSuccessfulProviderResult(container, resultHeld)
         chat.continueGoal(goal, "Wait for the synthetic Runtime fixture.")
         await {
-            container.storage.auditEvents
-                .listByCorrelation(session)
-                .any { it.type == "cli.job_prepared" }
+            container.storage.runtimeJobs
+                .subscriptionIds(session)
+                .isNotEmpty()
         }
-        val audit =
-            container.storage.auditEvents
-                .listByCorrelation(session)
-                .single { it.type == "cli.job_prepared" }
+        val callId =
+            container.storage.runtimeJobs
+                .subscriptionIds(session)
+                .single()
         val binding =
             kotlinx.serialization.json.Json.parseToJsonElement(
-                audit.redactedPayload,
+                requireNotNull(container.storage.runtimeJobs.subscription(callId)).binding,
             ) as kotlinx.serialization.json.JsonObject
         facts.setProperty("call", binding.getValue("modelCallId").jsonPrimitive.content)
         facts.setProperty("binding", binding.toString())
@@ -261,7 +261,7 @@ class CliGoalProcessKillDeviceTest {
         Thread.sleep(2000)
         assertEquals(
             1,
-            storage.auditEvents.listByCorrelation(facts.getProperty("session")).count { it.type == "cli.job_prepared" },
+            storage.runtimeJobs.subscriptionIds(facts.getProperty("session")).size,
         )
         assertEquals(run, storage.goalRuns.listByGoal(goalId).single { it.id == run.id })
         com.hilex.app.test

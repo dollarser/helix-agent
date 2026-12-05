@@ -21,14 +21,7 @@ internal object ModelFailureLabels {
         strings: (Int, Array<out Any>) -> String,
     ): String {
         val model = storage.modelCalls.listByTurn(turnId).lastOrNull()
-        val payload =
-            model?.let {
-                storage.auditEvents
-                    .recentByCorrelation(it.id, "model.failure", 1)
-                    .firstOrNull()
-                    ?.redactedPayload
-            }
-        return format(code, base, payload, strings)
+        return format(code, base, model?.failureFacts, strings)
     }
 
     @Suppress("CyclomaticComplexMethod") // Closed error-stage and recovery facts mapped to localized labels.

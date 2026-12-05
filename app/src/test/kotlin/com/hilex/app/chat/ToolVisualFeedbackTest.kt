@@ -352,6 +352,29 @@ class ToolVisualFeedbackTest {
             assertTrue(observations.all { it.imageOmission == null })
         }
 
+    @Test fun multipleToolImagesRespectOriginalOrderAndRequestLimit() =
+        runBlocking {
+            val fixture = Fixture()
+            val ids = List(6) { "saved-$it" }
+            fixture.prepareImageBlocks(ids)
+            val message = fixture.restore(config = fixture.destination).single()
+            assertEquals(ids.take(4), message.images.map { it.ref.value })
+            assertEquals(4, fixture.imageReads)
+            assertEquals(listOf(1, 2, 3, 4), message.toolImageSelection?.included)
+            assertTrue(message.modelText.contains("IMAGE_BUDGET_EXCEEDED"))
+            assertEquals(fixture.messages.single(), message.withoutVisualProjection())
+        }
+
+    @Test fun forkedBindingNeverReadsOriginalImage() =
+        runBlocking {
+            val fixture = Fixture()
+            fixture.prepareImageBlocks(listOf("forked"), listOf("source"))
+            val message = fixture.restore(config = fixture.destination).single()
+            assertEquals(ToolImageOmission.ARTIFACT_UNAVAILABLE, message.imageOmission)
+            assertTrue(message.images.isEmpty())
+            assertEquals(0, fixture.imageReads)
+        }
+
     private class Fixture(
         private val toolName: String = "view_image",
         private val purpose: String = AttachmentPurpose.TOOL_OBSERVATION,
@@ -410,13 +433,14 @@ class ToolVisualFeedbackTest {
             image: ArtifactEntity,
         ): ChatHistoryBuilder.PersistedRow {
             val json = """{"id":"$call","tool":"$toolName","status":"SUCCEEDED","summary":"prepared",
-              "visualArtifact":{"artifactId":"${image.id}","sha256":"${image.sha256}","mediaType":"image/png",
-              "sizeBytes":${image.size},"width":1,"height":1}}"""
+              "visualArtifacts":[{"artifactId":"${image.id}","sha256":"${image.sha256}","mediaType":"image/png",
+              "sizeBytes":${image.size},"width":1,"height":1}]}"""
             return ChatHistoryBuilder.PersistedRow("turn", "TOOL", "TOOL_RESULT", json, message)
         }
 
         private var rows = listOf(toolRow("call", "message", artifact))
         private var imageByMessage = mapOf("message" to artifact.id)
+        private var blockIds: List<String>? = null
         private var additionalArtifacts = emptyMap<String, ArtifactEntity>()
         var messages =
             listOf(
@@ -431,16 +455,9 @@ class ToolVisualFeedbackTest {
             ToolVisualFeedback(
                 attachmentsFor = { id ->
                     if (relationPresent) {
-                        listOf(
-                            MessageAttachmentEntity(
-                                1,
-                                id,
-                                imageByMessage.getValue(id),
-                                0,
-                                purpose,
-                                hash,
-                            ),
-                        )
+                        (blockIds ?: listOf(imageByMessage.getValue(id))).mapIndexed { index, ref ->
+                            MessageAttachmentEntity(1, id, ref, index, purpose, hash)
+                        }
                     } else {
                         emptyList()
                     }
@@ -465,15 +482,39 @@ class ToolVisualFeedbackTest {
             messages,
             rows,
             responseReview,
-        ) { id ->
+        ) { relation ->
             imageReads++
-            listOf(ImageReference(ArtifactRef(imageByMessage.getValue(id)), "image/png", ImageBinding("s", id, hash)))
+            ImageReference(ArtifactRef(relation.artifactId), "image/png", ImageBinding("s", relation.messageId, hash))
         }
 
         suspend fun restoreCurrentDestination() =
             kotlinx.coroutines.withTimeout(2000) {
                 restore(config = destination).single()
             }
+
+        fun prepareImageBlocks(
+            ids: List<String>,
+            recorded: List<String> = ids,
+        ) {
+            destination = localConfig()
+            blockIds = ids
+            additionalArtifacts = ids.associateWith { artifact.copy(id = it) }
+            val blocks =
+                recorded.joinToString { id ->
+                    """{"artifactId":"$id","sha256":"$hash","mediaType":"image/png",""" +
+                        """"sizeBytes":70,"width":1,"height":1}"""
+                }
+            rows =
+                listOf(
+                    ChatHistoryBuilder.PersistedRow(
+                        "turn",
+                        "TOOL",
+                        "TOOL_RESULT",
+                        """{"visualArtifacts":[$blocks]}""",
+                        "message",
+                    ),
+                )
+        }
 
         fun prepareCompetingImages(referenceCount: Int) {
             destination = localConfig()

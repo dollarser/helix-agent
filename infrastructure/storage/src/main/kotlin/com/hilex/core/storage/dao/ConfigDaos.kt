@@ -1,81 +1,13 @@
 package com.hilex.core.storage.dao
 
 import androidx.room.Dao
-import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import com.hilex.core.storage.entity.AuditEventEntity
 import com.hilex.core.storage.entity.CapabilityGrantEntity
 import com.hilex.core.storage.entity.ExecutionTargetEntity
 import com.hilex.core.storage.entity.ProviderConfigEntity
 import com.hilex.core.storage.entity.RuntimeInstallEntity
-
-/** Append-order witness for bounded audit pagination; not a resource grant. */
-data class AuditEventPageRow(
-    @Embedded val event: AuditEventEntity,
-    val cursorRowId: Long,
-)
-
-@Dao
-interface AuditEventDao {
-    @Query("SELECT COALESCE(MAX(rowid), 0) FROM audit_events")
-    fun lastRowId(): Long
-
-    @Query(
-        "SELECT *, rowid AS cursorRowId FROM audit_events WHERE rowid <= :ceiling AND " +
-            "(:beforeTime IS NULL OR timestamp < :beforeTime OR (timestamp = :beforeTime AND rowid < :beforeRow)) " +
-            "ORDER BY timestamp DESC, rowid DESC LIMIT :limit",
-    )
-    fun page(
-        ceiling: Long,
-        beforeTime: Long?,
-        beforeRow: Long?,
-        limit: Int,
-    ): List<AuditEventPageRow>
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    fun append(event: AuditEventEntity)
-
-    @Query("SELECT * FROM audit_events WHERE id = :id")
-    fun byId(id: String): AuditEventEntity?
-
-    @Query("SELECT * FROM audit_events WHERE correlationId = :correlationId ORDER BY timestamp ASC, rowid ASC")
-    fun listByCorrelation(correlationId: String): List<AuditEventEntity>
-
-    /**
-     * The NEWEST [limit] rows, newest first — the bounded load of the audit log page
-     * (roadmap HXA-036; security doc section 10: the page never loads the whole table).
-     * `rowid` breaks timestamp ties so the page is deterministic.
-     */
-    @Query("SELECT * FROM audit_events ORDER BY timestamp DESC, rowid DESC LIMIT :limit")
-    fun recent(limit: Int): List<AuditEventEntity>
-
-    @Query(
-        "SELECT * FROM audit_events WHERE correlationId = :correlationId AND type = :type " +
-            "ORDER BY rowid DESC LIMIT :limit",
-    )
-    fun recentByCorrelation(
-        correlationId: String,
-        type: String,
-        limit: Int,
-    ): List<AuditEventEntity>
-
-    @Query("DELETE FROM audit_events WHERE correlationId IN (:correlationIds)")
-    fun deleteByCorrelations(correlationIds: List<String>): Int
-
-    @Query(
-        "DELETE FROM audit_events WHERE correlationId = :sessionId " +
-            "OR correlationId IN (SELECT id FROM turns WHERE sessionId = :sessionId) " +
-            "OR correlationId IN (SELECT id FROM model_calls WHERE turnId IN " +
-            "(SELECT id FROM turns WHERE sessionId = :sessionId)) " +
-            "OR correlationId IN (SELECT id FROM tool_calls WHERE turnId IN " +
-            "(SELECT id FROM turns WHERE sessionId = :sessionId)) " +
-            "OR correlationId IN (SELECT callId FROM tool_calls WHERE turnId IN " +
-            "(SELECT id FROM turns WHERE sessionId = :sessionId))",
-    )
-    fun deleteForSession(sessionId: String): Int
-}
 
 @Dao
 interface ProviderConfigDao {

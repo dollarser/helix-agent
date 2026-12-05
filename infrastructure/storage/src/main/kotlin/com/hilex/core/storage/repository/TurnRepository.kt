@@ -53,6 +53,28 @@ class TurnRepository(
         return entity ?: throw IllegalArgumentException("turn not found: $id")
     }
 
+    fun claimRecovery(
+        id: String,
+        at: Long,
+    ): Boolean = dao.claimRecovery(id, at) == 1
+
+    fun endRecovery(
+        id: String,
+        reason: String,
+    ): Boolean = dao.endRecovery(id, reason) == 1
+
+    fun resetLoopProgress(id: String) {
+        check(dao.resetLoopProgress(id) == 1)
+    }
+
+    fun recordHumanHandoff(
+        id: String,
+        state: String,
+        at: Long,
+    ) {
+        check(dao.recordHumanHandoff(id, state, at) == 1) { "Unknown handoff Turn" }
+    }
+
     fun find(id: String): TurnEntity? = dao.byId(id)
 
     fun listBySession(sessionId: String): List<TurnEntity> = dao.listBySession(sessionId)

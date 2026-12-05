@@ -132,7 +132,7 @@ internal class TurnSettlement(
                 null,
             )
         }
-        GoalRunSettlement(storage, clock, idGenerator).settle(checkpoint.turnId)
+        GoalRunSettlement(storage, clock).settle(checkpoint.turnId)
         return settled
     }
 

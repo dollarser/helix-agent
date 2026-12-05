@@ -30,9 +30,6 @@ internal class SessionExportReferences(
                         ) == true,
                     )
                 }.toMutableList()
-        if (type == SessionExportType.USAGE && data.containsKey("correlationId")) {
-            references += edge("correlationId", "model_call:", data["correlationId"] as? JsonPrimitive)
-        }
         if (type == SessionExportType.COMPACTION) {
             (data["preservedMessageIds"] as? JsonArray)?.forEachIndexed { index, id ->
                 require(id is JsonPrimitive && id.isString) { "Invalid preserved message identity" }
@@ -92,7 +89,8 @@ internal class SessionExportReferences(
                         "contentId" to "",
                     ),
                 SessionExportType.MODEL_CALL to listOf("turnId" to "turn:", "toolMessageId" to "message:"),
-                SessionExportType.TOOL_CALL to listOf("turnId" to "turn:", "modelCallId" to "model_call:"),
+                SessionExportType.TOOL_CALL to
+                    listOf("turnId" to "turn:", "modelCallId" to "model_call:", "parentToolCallId" to "tool_call:"),
                 SessionExportType.TOOL_RESULT to listOf("toolCallId" to "tool_call:", "contentId" to ""),
                 SessionExportType.EXECUTION to listOf("toolCallId" to "tool_call:"),
                 SessionExportType.APPROVAL to listOf("toolCallId" to "tool_call:"),

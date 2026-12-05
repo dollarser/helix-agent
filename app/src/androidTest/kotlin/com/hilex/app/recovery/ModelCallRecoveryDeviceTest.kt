@@ -3,6 +3,8 @@ package com.hilex.app.recovery
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnState
@@ -32,6 +34,8 @@ class ModelCallRecoveryDeviceTest {
             }
             val completed = storage.modelCalls.resolve("completed-active")
             val recovery = TurnRecovery(storage, SystemClock())
+            val filter = DiagnosticFilter(owner = "process-recovery", event = "recovery.model_calls_interrupted")
+            val baseline = runLog(filter)
             recovery.recover()
             listOf("old", "active").forEach { turn ->
                 val call = storage.modelCalls.resolve("running-$turn")
@@ -40,10 +44,14 @@ class ModelCallRecoveryDeviceTest {
                 assertEquals("known-request", call.requestId)
             }
             assertEquals(completed, storage.modelCalls.resolve("completed-active"))
-            val audit = storage.auditEvents.listByCorrelation("process-recovery")
-            assertEquals(1, audit.count { it.type == "recovery.model_calls_interrupted" })
+            val observations = runLog(filter)
+            assertEquals(baseline.size + 1, observations.size)
+            val countBody = """{"count":2}"""
+            assertEquals(baseline.count { it.body == countBody } + 1, observations.count { it.body == countBody })
+            val settled = listOf("old", "active").associateWith(storage.modelCalls::listByTurn)
             recovery.recover()
-            assertEquals(audit, storage.auditEvents.listByCorrelation("process-recovery"))
+            assertEquals(settled, settled.keys.associateWith(storage.modelCalls::listByTurn))
+            assertEquals(observations, runLog(filter))
         } finally {
             storage.close()
             context.deleteDatabase(name)

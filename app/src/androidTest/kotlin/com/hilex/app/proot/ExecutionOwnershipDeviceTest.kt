@@ -3,6 +3,7 @@ package com.hilex.app.proot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -63,10 +64,8 @@ class ExecutionOwnershipDeviceTest {
             assertTrue(reopened.compareAndSet(owner, null))
             val success = container.toolPipeline.dispatcher.dispatch(request.copy(toolCallId = "$session-released"))
             assertTrue(success is ToolDispatchOutcome.Succeeded)
-            val independentAudit = container.storage.auditEvents.listByCorrelation("$session-independent")
-            val releasedAudit = container.storage.auditEvents.listByCorrelation("$session-released")
-            assertEquals(1, independentAudit.count { it.type == "tool_dispatch" })
-            assertEquals(1, releasedAudit.count { it.type == "tool_dispatch" })
+            assertEquals("SUCCESS", dispatchLog("$session-independent").single { it.terminal }.code)
+            assertEquals("SUCCESS", dispatchLog("$session-released").single { it.terminal }.code)
         } finally {
             // Never remove a foreign owner's record, even on test failure.
             store.compareAndSet(owner, null)

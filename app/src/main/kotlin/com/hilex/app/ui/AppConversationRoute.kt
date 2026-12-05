@@ -110,6 +110,7 @@ internal fun AppConversationRoute(
     onConfigureModelSource: ((ProviderProvisioningKind) -> Unit)? = null,
     onMobileUseSession: (String) -> Unit = {},
     userQuestions: com.hilex.app.chat.UserQuestionService? = null,
+    diagnostics: com.hilex.app.diagnostics.DiagnosticReportService? = null,
     onPluginConfigure: (String, com.hilex.app.plugin.PluginSetupReason?) -> Unit = { _, _ -> onExtensions() },
 ) {
     val screen by chatService.screen.collectAsStateWithLifecycle()
@@ -125,6 +126,14 @@ internal fun AppConversationRoute(
     var renameId by remember { mutableStateOf<String?>(null) }
     var accessSource by remember { mutableStateOf<com.hilex.feature.conversation.presentation.SessionRowUi?>(null) }
     val sessionId = screen.openSessionId
+    var logTurnId by androidx.compose.runtime.key(sessionId) { rememberSaveable { mutableStateOf<String?>(null) } }
+    var sessionLogOpen by rememberSaveable(sessionId) { mutableStateOf(false) }
+    if (diagnostics != null) {
+        if (sessionLogOpen && sessionId != null) {
+            SessionLogBrowser(diagnostics, sessionId) { sessionLogOpen = false }
+        }
+        logTurnId?.let { TurnLogBrowser(diagnostics, it) { logTurnId = null } }
+    }
     val boundProvider = screen.selectedModel?.providerId
     LaunchedEffect(sessionId, boundProvider) {
         if (com.hilex.app.provider.BuiltInModel
@@ -864,6 +873,16 @@ internal fun AppConversationRoute(
                         ),
                     modelSourceGroups = providerService.sourceGroups,
                     artifacts = { closeDetails ->
+                        if (diagnostics != null && sessionId != null && !screen.isDraft) {
+                            ConversationMenuRow(
+                                stringResource(R.string.session_log_current),
+                                {
+                                    closeDetails()
+                                    sessionLogOpen = true
+                                },
+                                Modifier.testTag("chat-session-log-open"),
+                            )
+                        }
                         if (fileManager != null) {
                             if (onOpenWorkingDirectory != null && screen.directoryRef != null) {
                                 WorkingDirectoryMenuRow(fileManager, requireNotNull(screen.directoryRef)) { path ->
@@ -974,6 +993,12 @@ internal fun AppConversationRoute(
                             },
                             onManageGoal = { goalsOpen = true },
                             onTasks = { tasksOpen = true },
+                            onOpenTurnLog =
+                                diagnostics?.let {
+                                    { turnId ->
+                                        if (chatService.screen.value.openSessionId == sessionId) logTurnId = turnId
+                                    }
+                                },
                             onOpenTaskResult = { original ->
                                 if (chatService.screen.value.openSessionId == sessionId) interruptionResult = original
                             },

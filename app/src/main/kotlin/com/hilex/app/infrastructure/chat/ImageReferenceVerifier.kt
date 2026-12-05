@@ -47,7 +47,7 @@ internal class ImageReferenceVerifier(
     )
 
     @Suppress("ThrowsCount") // one throw per closed re-verification failure (existence / path / hash / magic)
-    private suspend fun verifiedImageBinding(
+    suspend fun verifiedImageBinding(
         binding: com.hilex.core.storage.entity.MessageAttachmentEntity,
     ): ImageBindingFacts? {
         val artifact =

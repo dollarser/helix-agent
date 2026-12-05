@@ -4,6 +4,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.agent.TurnInputFingerprint
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.infrastructure.conversation.toInputSnapshot
 import com.hilex.app.test.settleFixtureTerminal
@@ -181,13 +183,13 @@ class ComposerProcessRecoveryDeviceTest {
         val models = storage.modelCalls.listByTurn(CANCEL_TURN)
         assertEquals(listOf(CANCEL_MODEL), models.map { it.id })
         assertEquals("COMPLETED", models.single().state)
-        val audit = storage.auditEvents.listByCorrelation(CANCEL_SESSION)
+        val audit = runLog(DiagnosticFilter(turnId = CANCEL_TURN, source = "recovery"))
         assertEquals(3, audit.size)
-        val interrupted = audit.single { it.type == "recovery.turn_interrupted" }
-        assertTrue(interrupted.redactedPayload.contains("\"uncertainToolCalls\":[\"$RUNNING_CALL\"]"))
-        assertTrue(audit.single { it.type == "recovery.tool_calls_parked" }.redactedPayload.contains(RUNNING_CALL))
+        val interrupted = audit.single { it.event == "recovery.turn_interrupted" }
+        assertTrue(interrupted.body.contains("\"uncertainToolCalls\":[\"$RUNNING_CALL\"]"))
+        assertTrue(audit.single { it.event == "recovery.tool_calls_parked" }.body.contains(RUNNING_CALL))
         assertTrue(
-            audit.single { it.type == "recovery.tool_calls_cancelled_before_start" }.redactedPayload.contains(
+            audit.single { it.event == "recovery.tool_calls_cancelled_before_start" }.body.contains(
                 PENDING_CALL,
             ),
         )
@@ -201,7 +203,7 @@ class ComposerProcessRecoveryDeviceTest {
         assertEquals(calls, storage.toolCalls.listByTurn(CANCEL_TURN))
         assertEquals(models, storage.modelCalls.listByTurn(CANCEL_TURN))
         assertEquals(execution, storage.executions.byToolCall(RUNNING_CALL))
-        assertEquals(audit, storage.auditEvents.listByCorrelation(CANCEL_SESSION))
+        assertEquals(audit, runLog(DiagnosticFilter(turnId = CANCEL_TURN, source = "recovery")))
         File(compose.activity.filesDir, "composer-cancellation-verified.json").writeText(
             buildJsonObject {
                 put("turnId", CANCEL_TURN)

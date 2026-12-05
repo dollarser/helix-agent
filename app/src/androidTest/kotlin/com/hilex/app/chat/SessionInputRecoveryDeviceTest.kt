@@ -8,7 +8,6 @@ import com.hilex.app.agent.TurnSteeringDraft
 import com.hilex.app.agent.toRoundInput
 import com.hilex.app.infrastructure.agent.RoomTurnRoundStore
 import com.hilex.app.infrastructure.agent.TurnRecovery
-import com.hilex.core.agent.turn.TurnRoundCoordinator
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputConfiguration
@@ -78,11 +77,12 @@ class SessionInputRecoveryDeviceTest {
             }
             assertEquals(if (requested) "model" else null, inputAfter.requestModelCallId)
             val modelsAfter = storage.modelCalls.listByTurn("turn")
-            val auditAfter = storage.auditEvents.listByCorrelation("session")
+            val turnsAfter = storage.turns.listBySession("session")
             assertTrue(TurnRecovery(storage, SystemClock()).recover().interruptedTurns.isEmpty())
             assertEquals(inputAfter, storage.sessionInputs.get("input"))
             assertEquals(modelsAfter, storage.modelCalls.listByTurn("turn"))
-            assertEquals(auditAfter, storage.auditEvents.listByCorrelation("session"))
+            assertEquals(turnsAfter, storage.turns.listBySession("session"))
+            assertEquals(messagesBefore, storage.messages.listBySession("session"))
         } finally {
             storage.close()
             context.deleteDatabase(database)

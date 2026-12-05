@@ -112,13 +112,13 @@ class HelixIsolatedRoomTestRunner : AndroidJUnitRunner() {
                     ),
                 "com.hilex.app.infrastructure.conversation.ConversationGoalPlanBoundaryDeviceTest" to
                     setOf(
-                        "approvalAndAuditRollbackTogether",
-                        "reviseAndCancelAuditFailuresLeaveThePlanReviewable",
+                        "outerFailureRollsBackAllReviewDecisions",
+                        "outerFailureAfterNestedGoalCreationLeavesOnlyTheApprovedPlan",
                         "adapterRejectsStaleExecutionBindingsWithoutCreatingGoals",
-                        "concurrentApprovedExecutionReturnsOneBoundGoalAndOneAudit",
+                        "concurrentApprovedExecutionReturnsOneBoundGoal",
                         "invalidAndStaleObjectiveEditsDoNotClaimAnUnboundGoal",
-                        "objectiveEditCommitsOwnershipRevisionAndAuditTogether",
-                        "objectiveAuditFailureRollsBackTheEditAndNewOwnership",
+                        "objectiveEditCommitsOwnershipAndRevisionTogether",
+                        "objectiveRevisionFailureRollsBackTheEditAndNewOwnership",
                     ),
                 "com.hilex.app.chat.ConversationScreenSnapshotDeviceTest" to
                     setOf(

@@ -339,6 +339,17 @@ class ToolCallReviewRepositoryTest {
     }
 
     private class FakeToolCallDao : ToolCallDao {
+        override fun recordDispatch(
+            sessionId: String,
+            turnId: String,
+            callId: String,
+            name: String,
+            version: String,
+            started: Boolean,
+            observation: String?,
+            correctable: Boolean,
+        ): Unit = error("unused")
+
         override fun messagePosition(
             turnId: String,
             callId: String,
@@ -391,6 +402,28 @@ class ToolCallReviewRepositoryTest {
     }
 
     private class FakeTurnDao : TurnDao {
+        override fun recordHumanHandoff(
+            id: String,
+            state: String,
+            at: Long,
+        ): Int {
+            val row = turns[id] ?: return 0
+            turns[id] = row.copy(humanHandoffState = state, humanHandoffAt = at)
+            return 1
+        }
+
+        override fun claimRecovery(
+            id: String,
+            at: Long,
+        ): Int = error("unused")
+
+        override fun endRecovery(
+            id: String,
+            reason: String,
+        ): Int = error("unused")
+
+        override fun resetLoopProgress(id: String): Int = error("unused")
+
         private val turns = mutableMapOf<String, TurnEntity>()
 
         override fun pendingTasks(): List<TurnEntity> = emptyList()

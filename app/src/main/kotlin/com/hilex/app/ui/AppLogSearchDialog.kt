@@ -19,39 +19,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.hilex.app.R
-import com.hilex.app.diagnostics.AppLogSnapshot
 import com.hilex.app.diagnostics.DiagnosticReportService
 import com.hilex.ui.shared.indicatedVerticalScroll
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 
 @Composable
-@Suppress("FunctionName", "LongMethod", "TooGenericExceptionCaught") // Failed OS reads remain visible failures.
-internal fun AppLogSearchDialog(service: DiagnosticReportService, onDismiss: () -> Unit) {
+@Suppress("FunctionName")
+internal fun AppLogSearchDialog(
+    service: DiagnosticReportService,
+    onDismiss: () -> Unit,
+) {
+    AppLogSearchDialog(remember(service) { service.appLogs() }, onDismiss)
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod")
+internal fun AppLogSearchDialog(
+    logs: Flow<List<String>>,
+    onDismiss: () -> Unit,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember { mutableIntStateOf(0) }
-    var snapshot by remember { mutableStateOf<AppLogSnapshot?>(null) }
+    var lines by remember { mutableStateOf<List<String>?>(null) }
     var query by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(attempt) {
-        snapshot = null
-        failed = false
-        try {
-            snapshot = service.appLogs()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed = true
+    LaunchedEffect(logs, lifecycle, attempt) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            failed = false
+            try {
+                logs.catch { failed = true }.collect { lines = it }
+            } finally {
+                lines = null
+            }
         }
     }
     val matches =
-        remember(snapshot, query) {
-            snapshot
-                ?.text
-                ?.lineSequence()
-                ?.filter { it.contains(query, ignoreCase = true) }
-                ?.take(101)
-                ?.toList()
+        remember(lines, query) {
+            lines
                 .orEmpty()
+                .asReversed()
+                .asSequence()
+                .filter {
+                    it.contains(
+                        query,
+                        ignoreCase = true,
+                    )
+                }.take(100)
+                .joinToString("\n")
         }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -66,15 +85,15 @@ internal fun AppLogSearchDialog(service: DiagnosticReportService, onDismiss: () 
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.audit_search_label)) },
                 )
-                if (failed) Text(stringResource(R.string.command_output_failed))
-                if (snapshot == null && !failed) Text(stringResource(R.string.command_output_loading))
-                if (snapshot != null) {
+                if (failed) Text(stringResource(R.string.app_log_failed))
+                if (lines == null && !failed) Text(stringResource(R.string.command_output_loading))
+                if (lines != null) {
                     Text(stringResource(R.string.app_log_limit))
-                    SelectionContainer { Text(matches.take(100).joinToString("\n").ifEmpty { "—" }) }
+                    SelectionContainer { Text(matches.ifEmpty { "—" }) }
                 }
             }
         },
-        dismissButton = { TextButton({ attempt++ }) { Text(stringResource(R.string.app_log_refresh)) } },
+        dismissButton = { if (failed) TextButton({ attempt++ }) { Text(stringResource(R.string.app_log_retry)) } },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.command_detail_back)) } },
     )
 }

@@ -97,6 +97,18 @@ class ToolCallRepository(
         return dao.detachedJobCandidates(recentLimit)
     }
 
+    @Suppress("LongParameterList") // Bind dispatcher facts to the exact local call.
+    fun recordDispatch(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+        name: String,
+        version: String,
+        started: Boolean,
+        observation: String?,
+        correctable: Boolean,
+    ) = dao.recordDispatch(sessionId, turnId, callId, name, version, started, observation, correctable)
+
     fun byTurnAndCallId(
         turnId: String,
         callId: String,

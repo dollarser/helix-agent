@@ -32,12 +32,15 @@ class GoalDetachedBudgetDeviceTest {
             assertTrue(f.timer.start())
             f.now = 400
             assertEquals(8_000L, f.bridge.prepare("session", "turn", "execution", 8_000))
+            val lease = requireNotNull(f.storage.goalUsageReservations.byId("proot-lease-execution"))
+            assertEquals("turn", lease.leaseTurnId)
+            assertEquals(400L, lease.leaseStartedElapsedMs)
+            assertEquals(8_000L, lease.leaseDurationMs)
             assertEquals(
                 1,
-                f.storage.auditEvents.listByCorrelation("session").count {
-                    it.type ==
-                        "proot.goal_lease_prepared"
-                },
+                f.storage.goalUsageReservations
+                    .pendingForRun(lease.runId)
+                    .count { it.id == lease.id },
             )
             f.now = 800
             f.bridge.reject("session", "turn", "execution")
@@ -306,7 +309,6 @@ class GoalDetachedBudgetDeviceTest {
                     storage,
                     clock,
                     { if (!live) null else (if (deadlineOnly) deadline else timer) as? GoalLeaseControl },
-                    { UUID.randomUUID().toString() },
                     { now },
                 )
         }

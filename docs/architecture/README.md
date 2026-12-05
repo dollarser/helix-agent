@@ -17,6 +17,8 @@
 
 目标设计与重构：
 
+- [会话历史、运行日志与本地存储架构（目标设计）](session-history-and-logging.md)：会话生命周期、数据所有权、JSONL 事件、存储清理、切换与验收。
+
 - [本机 Harness 总体蓝图与渐进路线](harness-refactor-plan.md#24-总体架构蓝图与渐进重构路线)：2026-11-06 一手实践与当前源码复核、目标目录/模块、[命名与归属优化](harness-refactor-plan.md#2441-命名与归属优化随职责迁移不做全仓美容式改名)、分阶段路线及修订机制；设计不等于实施授权。第 23 节 保留执行边界与已交付完整 Turn 宿主的设计衔接，旧 R/J 与 286～287 顺序不作为新待办，不重新执行已交付卡片。
 - [Plugin Platform 专项设计](plugin-platform-plan.md)：保留包格式与 Mobile Use MVP 的详细设计输入；通用生命周期目标以 Harness 方案 第 17 节 为唯一正文，旧问题列表不是当前未实现清单。
 - [功能与重构的推进原则](../development/feature-refactor-strategy.md)：选择顺序与停止条件，不重复上述技术契约。

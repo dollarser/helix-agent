@@ -11,6 +11,7 @@ import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRole
 import com.hilex.core.model.ProviderTransport
 import com.hilex.core.model.ToolImageOmission
+import com.hilex.core.model.ToolImageSelection
 import com.hilex.core.model.VisualArtifact
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.MessageAttachmentEntity
@@ -18,6 +19,7 @@ import com.hilex.feature.conversation.application.EgressDisclosure
 import com.hilex.provider.api.ProviderConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -43,7 +45,7 @@ internal class ToolVisualFeedback(
         messages: List<ModelMessage>,
         rows: List<ChatHistoryBuilder.PersistedRow>,
         responseReview: Boolean = false,
-        imagesFor: suspend (String) -> List<ImageReference>,
+        imageFor: suspend (MessageAttachmentEntity) -> ImageReference?,
     ): List<ModelMessage> {
         val toolRows = rows.filter { it.role == ModelRole.TOOL.name && it.kind == ChatHistoryBuilder.KIND_TOOL_RESULT }
         val toolIndices = messages.indices.filter { messages[it].role == ModelRole.TOOL }
@@ -80,7 +82,7 @@ internal class ToolVisualFeedback(
                 when {
                     index !in selected -> Projection(note(message, ToolImageOmission.OUTSIDE_RECENT_WINDOW))
                     !vision -> Projection(note(message, ToolImageOmission.VISION_UNAVAILABLE))
-                    else -> observe(target, toolRows[index], message, bound[index].single(), remaining, imagesFor)
+                    else -> observe(target, toolRows[index], message, bound[index], remaining, imageFor)
                 }
             output[messageIndex] = projected.message
             remaining -= projected.bytes
@@ -104,40 +106,80 @@ internal class ToolVisualFeedback(
         target: Target,
         row: ChatHistoryBuilder.PersistedRow,
         message: ModelMessage,
-        attachment: MessageAttachmentEntity,
+        attachments: List<MessageAttachmentEntity>,
         remaining: Long,
-        imagesFor: suspend (String) -> List<ImageReference>,
+        imageFor: suspend (MessageAttachmentEntity) -> ImageReference?,
     ): Projection {
-        val image = imagesFor(requireNotNull(row.messageId)).single()
+        val facts = visualFacts(requireNotNull(row.content))
+        // Forks copy the attachment, not the original receipt. Never follow a stale source-session ID.
+        if (facts.map { it.artifactId } != attachments.map { it.artifactId }) {
+            return Projection(note(message, ToolImageOmission.ARTIFACT_UNAVAILABLE))
+        }
+        val bound = mutableListOf<ImageReference>()
+        val included = mutableListOf<Int>()
+        val omitted = mutableSetOf<ToolImageOmission>()
+        var bytes = 0L
+        attachments.forEachIndexed { index, attachment ->
+            val size = ToolImageWindow.base64Bytes(facts[index].sizeBytes)
+            if (bound.size == ModelMessage.MAX_IMAGES_PER_MESSAGE || bytes + size > remaining) {
+                omitted += ToolImageOmission.IMAGE_BUDGET_EXCEEDED
+            } else {
+                val image =
+                    try {
+                        imageFor(attachment)
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                if (image == null) {
+                    omitted += ToolImageOmission.ARTIFACT_UNAVAILABLE
+                } else {
+                    val authorized = bindObservation(target, message, attachment, facts[index], image)
+                    if (authorized == null) {
+                        omitted += ToolImageOmission.DISCLOSURE_UNAVAILABLE
+                    } else {
+                        bound += authorized
+                        included += index + 1
+                        bytes += size
+                    }
+                }
+            }
+        }
+        return if (bound.isEmpty() && omitted.size == 1) {
+            Projection(note(message, omitted.single()))
+        } else {
+            bound.firstOrNull()?.let { verifyTarget(target, it) }
+            val selection = if (omitted.isEmpty()) null else ToolImageSelection(included, attachments.size, omitted)
+            Projection(message.copy(images = bound, toolImageSelection = selection), bytes)
+        }
+    }
+
+    private suspend fun bindObservation(
+        target: Target,
+        message: ModelMessage,
+        attachment: MessageAttachmentEntity,
+        facts: VisualArtifact,
+        image: ImageReference,
+    ): ImageReference? {
         require(attachment.artifactId == image.ref.value && attachment.boundSha256 == image.binding?.sha256) {
             "Tool image attachment changed"
         }
         val artifact = artifactFor(image.ref.value)
-        val bytes = ToolImageWindow.base64Bytes(artifact.size)
-        if (bytes > remaining) return Projection(note(message, ToolImageOmission.IMAGE_BUDGET_EXCEEDED))
-        val facts = visualFacts(requireNotNull(row.content))
         require(
             facts.artifactId == artifact.id && facts.sha256 == artifact.sha256 &&
                 facts.sizeBytes == artifact.size && facts.mediaType == artifact.mediaType &&
                 artifact.sessionId == target.sessionId && artifact.turnId == target.turnId,
-        ) {
-            "Tool image provenance changed"
-        }
+        ) { "Tool image provenance changed" }
         val requested =
             image.copy(
-                binding =
-                    requireNotNull(image.binding).copy(
-                        turnId = target.turnId,
-                        modelId = target.model,
-                    ),
+                binding = requireNotNull(image.binding).copy(turnId = target.turnId, modelId = target.model),
             )
-        val binding = requestBinding(target, message, requested, attachment.purpose, facts)
-        return if (binding == null) {
-            Projection(note(message, ToolImageOmission.DISCLOSURE_UNAVAILABLE))
-        } else {
-            verifyTarget(target, requested)
-            Projection(message.copy(images = listOf(requested.copy(binding = binding))), bytes)
-        }
+        return requestBinding(
+            target,
+            message,
+            requested,
+            attachment.purpose,
+            facts,
+        )?.let { requested.copy(binding = it) }
     }
 
     private suspend fun requestBinding(
@@ -224,22 +266,18 @@ internal class ToolVisualFeedback(
         check(visionAvailable(target.config.id, target.model)) { "Vision capability changed" }
     }
 
-    private fun visualFacts(content: String): VisualArtifact {
-        val value =
-            Json
-                .parseToJsonElement(content)
-                .jsonObject
-                .getValue("visualArtifact")
-                .jsonObject
-        return VisualArtifact(
-            value.getValue("artifactId").jsonPrimitive.content,
-            value.getValue("sha256").jsonPrimitive.content,
-            value.getValue("mediaType").jsonPrimitive.content,
-            value.getValue("sizeBytes").jsonPrimitive.long,
-            value.getValue("width").jsonPrimitive.int,
-            value.getValue("height").jsonPrimitive.int,
-        )
-    }
+    private fun visualFacts(content: String): List<VisualArtifact> =
+        Json.parseToJsonElement(content).jsonObject.getValue("visualArtifacts").jsonArray.map { element ->
+            val value = element.jsonObject
+            VisualArtifact(
+                value.getValue("artifactId").jsonPrimitive.content,
+                value.getValue("sha256").jsonPrimitive.content,
+                value.getValue("mediaType").jsonPrimitive.content,
+                value.getValue("sizeBytes").jsonPrimitive.long,
+                value.getValue("width").jsonPrimitive.int,
+                value.getValue("height").jsonPrimitive.int,
+            )
+        }
 
     private fun note(
         message: ModelMessage,

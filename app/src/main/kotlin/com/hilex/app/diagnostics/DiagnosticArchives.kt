@@ -9,9 +9,10 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/** Main-process diagnostic owner. Failures here never change an execution's durable outcome. */
+/** Trusted processes write diagnostics. The main process owns maintenance. */
 @Suppress("TooManyFunctions") // Single main-process diagnostic facade for producers, settings and lifecycle.
 internal object DiagnosticArchives {
     @Volatile private var owners: (() -> Set<String>)? = null
@@ -20,6 +21,8 @@ internal object DiagnosticArchives {
 
     @Volatile var failure: String? = null
         private set
+    private val pending = DiagnosticWriteBuffer()
+    private val scheduled = AtomicBoolean()
     private val dropped = AtomicLong()
     private var installed = false
 
@@ -32,7 +35,8 @@ internal object DiagnosticArchives {
     @Synchronized
     // Check commit success before marking a crash as durably archived; KTX edit returns Unit.
     @SuppressLint("UseKtx")
-    fun install(application: Application) {
+    fun install(application: Application, writerOnly: Boolean = false) {
+        require(!android.os.Process.isIsolated())
         if (installed) return
         installed = true
         enqueue {
@@ -41,6 +45,10 @@ internal object DiagnosticArchives {
                     application.noBackupFilesDir.toPath().resolve("diagnostic-archive"),
                     { owners?.invoke() },
                 )
+            if (writerOnly) {
+                requireArchive().append(DiagnosticKind.LOG, "process.start", "{}")
+                return@enqueue
+            }
             requireArchive().clean()
             val evidence = ProcessEvidenceStore(application).read()
             if (evidence.crashAtMillis != null) {
@@ -54,6 +62,7 @@ internal object DiagnosticArchives {
             }
             requireArchive().append(DiagnosticKind.LOG, "process.start", "{}")
         }
+        if (writerOnly) return
         Executors
             .newSingleThreadScheduledExecutor {
                 Thread(it, "diagnostic-maintenance").apply { isDaemon = true }
@@ -76,10 +85,50 @@ internal object DiagnosticArchives {
         event: String,
         body: String,
         owner: String? = null,
+        observedAt: Long? = null,
+        sequence: Long? = null,
+        context: DiagnosticContext = DiagnosticContext(),
     ) {
-        require(body.toByteArray().size <= DiagnosticArchive.MAX_BODY_BYTES)
-        val redacted = DiagnosticRedaction.redact(body)
-        enqueue { requireArchive().append(kind, event, redacted, owner) }
+        // System logcat is live-only; the archive never accepts snapshot bodies.
+        if (event.substringBefore('.') == "logcat") return
+        if (body.length > DiagnosticArchive.MAX_BODY_BYTES ||
+            body.toByteArray().size > DiagnosticArchive.MAX_BODY_BYTES
+        ) {
+            dropped.incrementAndGet()
+            failure = "DIAGNOSTIC_EVENT_TOO_LARGE"
+            return
+        }
+        val record =
+            DiagnosticArchive.observe(
+                kind,
+                event,
+                DiagnosticRedaction.redact(body),
+                owner,
+                observedAt ?: System.currentTimeMillis(),
+                sequence,
+                context,
+            )
+        if (!pending.offer(record)) {
+            dropped.incrementAndGet()
+            failure = "DIAGNOSTIC_QUEUE_FULL"
+        } else {
+            scheduleDrain()
+        }
+    }
+
+    private fun scheduleDrain() {
+        if (scheduled.compareAndSet(false, true)) {
+            val accepted =
+                enqueue {
+                    try {
+                        pending.flush({ requireArchive().appendBatch(it) }) {}
+                    } finally {
+                        scheduled.set(false)
+                        if (pending.hasPending()) scheduleDrain()
+                    }
+                }
+            if (!accepted) scheduled.set(false)
+        }
     }
 
     fun operation(
@@ -108,6 +157,27 @@ internal object DiagnosticArchives {
 
     fun detail(id: String): String? = requireArchive().inspect(id)
 
+    fun query(
+        filter: DiagnosticFilter = DiagnosticFilter(),
+        cursor: DiagnosticCursor? = null,
+        limit: Int = 100,
+        checkpoint: () -> Unit = {
+        },
+    ) = requireArchive().query(filter, cursor, limit, checkpoint)
+
+    fun clear(filter: DiagnosticFilter) =
+        pending.flush({ requireArchive().appendBatch(it) }) {
+            requireArchive().clear(filter)
+        }
+
+    fun export(
+        filter: DiagnosticFilter,
+        checkpoint: () -> Unit = {},
+        line: (String) -> Unit,
+    ) = pending.flush({ requireArchive().appendBatch(it) }) {
+        requireArchive().export(filter, checkpoint, line)
+    }
+
     fun clean() {
         requireArchive().clean()
         maintenance?.let { action -> kotlinx.coroutines.runBlocking { action() } }
@@ -117,19 +187,43 @@ internal object DiagnosticArchives {
 
     // Diagnostic failure is visible in status and never changes execution success.
     @Suppress("TooGenericExceptionCaught")
-    private fun enqueue(action: () -> Unit) {
+    private fun enqueue(action: () -> Unit): Boolean {
         try {
             writer.execute {
                 try {
                     action()
-                    failure = null
                 } catch (_: Exception) {
                     failure = "DIAGNOSTIC_STORAGE_FAILED"
                 }
             }
+            return true
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             dropped.incrementAndGet()
             failure = "DIAGNOSTIC_QUEUE_FULL"
+            return false
         }
+    }
+}
+
+/** Producers never wait for disk. A clear/export drains exactly the prefix present when it acquired the writer lock. */
+internal class DiagnosticWriteBuffer {
+    private val pending = ArrayBlockingQueue<DiagnosticRecord>(256)
+
+    fun offer(record: DiagnosticRecord): Boolean = pending.offer(record)
+
+    fun hasPending(): Boolean = pending.isNotEmpty()
+
+    @Synchronized
+    fun <T> flush(
+        write: (List<DiagnosticRecord>) -> Unit,
+        after: () -> T,
+    ): T {
+        var remaining = pending.size
+        while (remaining > 0) {
+            val batch = ArrayList<DiagnosticRecord>(32)
+            remaining -= pending.drainTo(batch, minOf(32, remaining))
+            write(batch)
+        }
+        return after()
     }
 }

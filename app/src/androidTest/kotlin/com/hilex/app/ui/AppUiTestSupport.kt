@@ -134,11 +134,11 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
     val path =
         when (route) {
             SETUP_READINESS_ROUTE, "setup" -> {
-                SETTINGS_AUDIT_ROUTE to listOf("diagnostics-open-readiness")
+                SETTINGS_AUDIT_ROUTE to listOf("log-more", "log-maintenance", "diagnostics-open-readiness")
             }
 
             SETUP_CAPABILITIES_ROUTE -> {
-                SETTINGS_AUDIT_ROUTE to listOf("diagnostics-open-capabilities")
+                SETTINGS_AUDIT_ROUTE to listOf("log-more", "log-maintenance", "diagnostics-open-capabilities")
             }
 
             else -> {
@@ -147,7 +147,9 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
         }
     navigatePrimary(path.first)
     path.second.forEach { tag ->
-        onNodeWithTag(tag).performScrollTo().performClick()
+        val node = onNodeWithTag(tag)
+        if (tag != "log-more" && tag != "log-maintenance") node.performScrollTo()
+        node.performClick()
         waitForIdle()
     }
 }

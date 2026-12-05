@@ -209,7 +209,7 @@ class ConnectorDeviceTest {
             assertTrue(mcp.isActive(config.id.value))
             val replaced = captured.execute(call) as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertTrue(replaced.detail.contains("request=NOT_SENT"))
-            assertTrue(replaced.detail.contains("connectionAttempts=0"))
+            assertFalse(replaced.detail.contains("connectionAttempts"))
             assertFalse(replaced.requiresReview)
             assertEquals(kotlinx.serialization.json.JsonPrimitive(false), replaced.auditDetail?.get("requestSent"))
             val current = registry.executor(descriptor.name, descriptor.version)
@@ -218,7 +218,7 @@ class ConnectorDeviceTest {
             assertTrue(registry.all().isEmpty())
             val disabled = current.execute(call) as com.hilex.tools.framework.ToolExecutorResult.Failed
             assertTrue(disabled.detail.contains("request=NOT_SENT"))
-            assertTrue(disabled.detail.contains("connectionAttempts=0"))
+            assertFalse(disabled.detail.contains("connectionAttempts"))
             assertFalse(disabled.requiresReview)
             assertEquals(kotlinx.serialization.json.JsonPrimitive(false), disabled.auditDetail?.get("requestSent"))
         } finally {

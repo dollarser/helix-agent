@@ -80,6 +80,25 @@ class McpResourceArtifactPublisherTest {
         assertArrayEquals(blob.bytes, store.openRead(path).use { it.readBytes() })
     }
 
+    @Test fun resultMediaRegistrationFailureReclaimsOnlyTheNewUnregisteredFile() {
+        val unrelated = temporary.root.resolve("keep").also { it.writeText("keep") }
+        val publisher =
+            McpResourceArtifactPublisher(store, { _, _ -> error("registration failed") }, "app") { _, _ -> true }
+        assertThrows(IllegalStateException::class.java) {
+            publisher.publish(call(), blob, 1) { session, target ->
+                assertEquals("session", session)
+                assertTrue(temporary.root.resolve(target.relativePath).delete())
+            }
+        }
+        assertTrue(
+            temporary.root
+                .resolve("output")
+                .listFiles()!!
+                .isEmpty(),
+        )
+        assertEquals("keep", unrelated.readText())
+    }
+
     @Test fun cancellationAfterSaveDoesNotRegisterOrEraseTheFile() {
         val publisher =
             McpResourceArtifactPublisher(store, { _, _ -> fail("must not register") }, "app") { _, _ -> true }

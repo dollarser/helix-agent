@@ -57,6 +57,8 @@ internal class ScheduledRuntimeFixture(
     private val capabilityCenter: com.hilex.core.policy.CapabilityCenter? = null,
     val databaseName: String = "scheduled-runtime-${UUID.randomUUID()}.db",
     private val retainStorage: Boolean = false,
+    reopenExisting: Boolean = false,
+    beforeModelWire: (suspend (String, com.hilex.core.model.ModelRequest) -> Unit)? = null,
 ) : AutoCloseable {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val name = databaseName
@@ -117,6 +119,10 @@ internal class ScheduledRuntimeFixture(
             }
         providers = ProviderService(storage, factory, status, idGenerator = ::newId, scope = scope)
         listOf("bound", "foreground").forEach {
+            if (reopenExisting) {
+                checkNotNull(storage.sessions.find(it)) { "Missing owned recovery session: $it" }
+                return@forEach
+            }
             storage.sessions.create(
                 it,
                 "Synthetic $it",
@@ -145,7 +151,17 @@ internal class ScheduledRuntimeFixture(
                 turnEngine = engine,
                 scope = scope,
                 attachmentStaging = staging,
-                scheduledModelGuard = modelGuard,
+                scheduledModelGuard =
+                    if (beforeModelWire == null) {
+                        modelGuard
+                    } else {
+                        ScheduledModelRequestGuard().apply {
+                            install { turnId, callId, provider, request ->
+                                modelGuard.verify(turnId, callId, provider, request)
+                                beforeModelWire(turnId, request)
+                            }
+                        }
+                    },
             ).also { it.start() }.chatService
         execution =
             RuntimeScheduledAgentExecution(
@@ -268,7 +284,7 @@ internal class ScheduledRuntimeFixture(
                 ->
                 error("Synthetic safe tools need no approval")
             })
-        val audit = StorageAuditSink(storage.auditEvents, ::newId)
+        val audit = StorageAuditSink(storage)
         val workspace: (String) -> String? = { storage.sessions.find(it)?.directoryRef ?: "app" }
         val permissions =
             SessionPermissionService(storage.sessionPermissionConfigs, storage.toolAvailability, workspace)

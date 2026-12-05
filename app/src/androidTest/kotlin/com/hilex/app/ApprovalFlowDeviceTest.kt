@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
@@ -37,10 +38,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -411,13 +413,8 @@ class ApprovalFlowDeviceTest {
         container.chatService.denyApproval(approvalId)
         val denied1 = h1.join() as ToolDispatchOutcome.Denied
         assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denied1.code)
-        // Exactly one audit row for the dispatch; the correlationId is the TOOL CALL id
-        // (the dispatch audit contract's per-call correlation, HXA-035).
-        val rowsAfterDenial =
-            container.storage.auditEvents
-                .recent(1000)
-                .count { it.correlationId == "flow-call-a-$run" }
-        assertEquals("one audit row per dispatch", 1, rowsAfterDenial)
+        val first = dispatchLog("flow-call-a-$run")
+        assertEquals("APPROVAL_DENIED", first.single { it.terminal }.code)
 
         // Call 2: identical action, same turn — rejected SAME_TURN_DENIED. NO second
         // approval record exists (no second card was published).
@@ -433,23 +430,19 @@ class ApprovalFlowDeviceTest {
         assertNull("the reprompted action must not carry a card", rowB.card)
         assertEquals("本回合已拒绝该动作", rowB.stateLabel)
 
-        // REDACTION on real storage: the audit payloads of both dispatches are
-        // allowlisted — the marker (an argument value) never appears in any audit row.
-        val turnRows =
-            container.storage.auditEvents
-                .recent(1000)
-                .filter { it.correlationId in setOf("flow-call-a-$run", "flow-call-b-$run") }
-        assertEquals(2, turnRows.size)
-        turnRows.forEach { row ->
-            val payload = Json.parseToJsonElement(row.redactedPayload).jsonObject
-            assertEquals(
-                com.hilex.app.approval.StorageAuditSink.PAYLOAD_KEYS,
-                payload.keys,
-            )
-            assertTrue(
-                "argument body leaked into the audit payload",
-                !row.redactedPayload.contains(marker),
-            )
+        val second = dispatchLog("flow-call-b-$run")
+        assertEquals("SAME_TURN_DENIED", second.single { it.terminal }.code)
+        for (row in first + second) {
+            assertFalse("argument body leaked into persisted lifecycle", row.record.toString().contains(marker))
+            if (row.terminal) {
+                assertEquals(setOf("resultCode", "decisionSource"), row.body.keys)
+                assertEquals(
+                    "USER",
+                    row.body
+                        .getValue("decisionSource")
+                        .jsonPrimitive.content,
+                )
+            }
         }
     }
 

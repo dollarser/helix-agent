@@ -66,6 +66,8 @@ data class ApprovalRequest(
     val operationClass: ToolOperationClass,
     val cancel: CancelSignal = NoCancellation,
     val boundedEgressRule: HighSensitivityRule? = null,
+    val onWaiting: () -> Unit = {},
+    val onUserDecision: (com.hilex.core.model.ApprovalDecision) -> Unit = {},
 )
 
 /** The broker's typed answer; only [Approved] is a credential. */

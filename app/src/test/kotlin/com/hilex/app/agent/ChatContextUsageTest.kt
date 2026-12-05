@@ -126,7 +126,7 @@ class ChatContextUsageTest {
             .ModelCallEntity(id, "turn", snapshot, state, usage, null)
         val measured = call("measured", """{"inputTokens":7474}""")
         val timing = call("timing", """{"clientObservation":{"durationMs":12,"summary":false}}""")
-        val summary = call("summary", """{"inputTokens":9000}""")
+        val summary = call("summary", """{"inputTokens":9000}""").copy(summaryRequest = true)
         val failed = call("failed", """{"inputTokens":10000}""", "FAILED")
         assertEquals(
             7474L,
@@ -134,17 +134,15 @@ class ChatContextUsageTest {
                 listOf(measured, timing, summary, failed),
                 "endpoint",
                 "a",
-                { it == "summary" },
             ),
         )
-        assertNull(ContextPressure.lastMeasuredInput(listOf(measured, timing), "other", "a", { false }))
+        assertNull(ContextPressure.lastMeasuredInput(listOf(measured, timing), "other", "a"))
         assertEquals(
             0L,
             ContextPressure.lastMeasuredInput(
                 listOf(measured, call("zero", """{"inputTokens":0}""")),
                 "endpoint",
                 "a",
-                { false },
             ),
         )
     }

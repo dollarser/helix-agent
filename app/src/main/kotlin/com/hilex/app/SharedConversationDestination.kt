@@ -38,6 +38,7 @@ internal fun SharedConversationDestination(
         container.privacyDeletionService,
         container.fileManager,
         userQuestions = container.userQuestions,
+        diagnostics = container.diagnosticReport,
         accountEntry = { changed ->
             com.hilex.app.ui.AccountAccessEntry(
                 com.hilex.app.ui.AccountEntryPresentation.MODEL_PICKER,

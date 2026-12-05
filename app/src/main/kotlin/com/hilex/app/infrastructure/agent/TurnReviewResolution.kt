@@ -1,19 +1,23 @@
 package com.hilex.app.infrastructure.agent
 
+import com.hilex.app.diagnostics.runObservationSink
 import com.hilex.core.agent.turn.ReviewResolutionCommand
 import com.hilex.core.agent.turn.ToolReviewSubmission
 import com.hilex.core.agent.turn.TurnReviewResolutionResult
 import com.hilex.core.model.Clock
+import com.hilex.core.model.RunLogScope
 import com.hilex.core.model.ToolEffectReviewDecision
 import com.hilex.core.model.TurnState
+import com.hilex.core.model.observe
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.TurnEntity
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** Engine-owned immutable effect-review settlement. Review resolves facts; it never revives an old Turn. */
 internal class TurnReviewResolution(
     private val storage: HelixStorage,
     private val clock: Clock,
-    private val idGenerator: () -> String,
 ) {
     private val receipts = ReviewResolutionReceipt()
     private val batches = ReviewBatchReconciler(storage, clock)
@@ -28,8 +32,16 @@ internal class TurnReviewResolution(
         requireReviewable(before, command.expectedTurnState)
         val batch = batches.capture(before)
         var committed: TurnReviewResolutionResult? = null
+        var resolvedUnknown: Boolean? = null
         storage.withTransaction {
-            committed = resolveTransaction(command, fingerprint, batch)
+            committed = resolveTransaction(command, fingerprint, batch) { resolvedUnknown = it }
+        }
+        resolvedUnknown?.let { unknown ->
+            runObservationSink.observe(
+                RunLogScope(before.sessionId, before.id),
+                "turn.review_resolved",
+                buildJsonObject { put("acknowledgedUnknown", unknown) },
+            )
         }
         return requireNotNull(committed)
     }
@@ -38,6 +50,7 @@ internal class TurnReviewResolution(
         command: ReviewResolutionCommand,
         fingerprint: String,
         batch: ReviewParkedBatch,
+        resolved: (Boolean) -> Unit,
     ): TurnReviewResolutionResult {
         val turn = storage.turns.resolve(command.turnId)
         val receipt = storage.turnReviewReceipts.find(command.turnId)
@@ -58,7 +71,7 @@ internal class TurnReviewResolution(
         )
         val closed = closeOldAttempt(turn, acknowledgedUnknown)
         goals.closeForContinuation(closed, acknowledgedUnknown)
-        appendAudit(closed, command.clientActionId, acknowledgedUnknown)
+        resolved(acknowledgedUnknown)
         return TurnReviewResolutionResult.Resolved(closed.id)
     }
 
@@ -88,21 +101,6 @@ internal class TurnReviewResolution(
         expected?.let {
             require(turn.state == it.name) { "STALE_TURN_STATE: expected $it, was ${turn.state}" }
         }
-    }
-
-    private fun appendAudit(
-        turn: TurnEntity,
-        clientActionId: String,
-        acknowledgedUnknown: Boolean,
-    ) {
-        storage.auditEvents.append(
-            idGenerator(),
-            turn.sessionId,
-            "turn.review_resolved",
-            "user",
-            """{"turnId":"${turn.id}","clientActionId":"$clientActionId","acknowledgedUnknown":$acknowledgedUnknown}""",
-            clock.now().toEpochMilli(),
-        )
     }
 
     private fun validateCommand(command: ReviewResolutionCommand) {

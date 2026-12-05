@@ -1,6 +1,7 @@
 package com.hilex.app.infrastructure.conversation
 
 import com.hilex.app.chat.GoalSummaryQuery
+import com.hilex.app.goal.recordGoalChange
 import com.hilex.app.infrastructure.agent.RoomGoalBlockerResolution
 import com.hilex.app.infrastructure.agent.RoomGoalOwnership
 import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
@@ -28,7 +29,9 @@ internal class RoomConversationGoals(
         budgets: com.hilex.core.model.GoalBudgets,
     ): String =
         withContext(Dispatchers.IO) {
-            RoomGoalRunCommands(storage, clock, idGenerator).create(objective, criteria, budgets)
+            RoomGoalRunCommands(storage, clock, idGenerator).create(objective, criteria, budgets).also {
+                recordGoalChange(it, "goal.created")
+            }
         }
 
     override suspend fun goalSummaries(sessionId: String?): List<GoalSummaryUi> =
@@ -52,7 +55,10 @@ internal class RoomConversationGoals(
                         .Checkpoint(Math.addExact(clock.now().toEpochMilli(), it))
                 }
             val changed = RoomGoalRunCommands(storage, clock, idGenerator).setCheckpoint(goalId, checkpoint)
-            if (changed) goalReminderSync(goalId)
+            if (changed) {
+                recordGoalChange(goalId, "goal.checkpoint_updated")
+                goalReminderSync(goalId)
+            }
             changed
         }
 
@@ -72,7 +78,9 @@ internal class RoomConversationGoals(
             val fits =
                 outcome != "BLOCKED(CONTEXT_WINDOW_LIMIT)" ||
                     contextFits(session, goal)
-            RoomGoalBlockerResolution(storage, clock, idGenerator).resolve(goalId, session, fits)
+            RoomGoalBlockerResolution(storage).resolve(goalId, session, fits).also {
+                if (it) recordGoalChange(goalId, "goal.blocker_resolved", sessionId = session)
+            }
         }
 
     override suspend fun updateGoalBudgets(
@@ -81,7 +89,9 @@ internal class RoomConversationGoals(
         expectedRevision: Long?,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            RoomGoalRunCommands(storage, clock, idGenerator).updateBudgets(goalId, budgets, expectedRevision)
+            RoomGoalRunCommands(storage, clock, idGenerator).updateBudgets(goalId, budgets, expectedRevision).also {
+                if (it) recordGoalChange(goalId, "goal.budgets_updated")
+            }
         }
 
     override suspend fun editGoalObjective(
@@ -109,16 +119,11 @@ internal class RoomConversationGoals(
                         RoomGoalOwnership(storage).bind(goalId, sessionId)
                         storage.goals.updateObjective(goalId, objective)
                         check(storage.goalControls.settle(goalId, revision) == 1)
-                        storage.auditEvents.append(
-                            idGenerator(),
-                            goal.correlationId,
-                            "goal.objective_updated",
-                            "USER",
-                            """{"revision":${revision + 1}}""",
-                            clock.now().toEpochMilli(),
-                        )
                         changed = true
                     }
+                }
+                if (changed) {
+                    recordGoalChange(goalId, "goal.objective_updated", """{"revision":${revision + 1}}""", sessionId)
                 }
                 changed
             }

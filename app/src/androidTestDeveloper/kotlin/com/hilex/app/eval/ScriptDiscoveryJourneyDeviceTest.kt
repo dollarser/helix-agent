@@ -149,20 +149,13 @@ class ScriptDiscoveryJourneyDeviceTest {
         val storage = app.appContainer.storage
         val turn = storage.turns.listBySession(session).last()
         val calls = storage.toolCalls.listByTurn(turn.id)
-        val scriptIds = calls.filter { it.name == "code_javascript_run" }.map { it.callId }.toSet()
+        val scriptIds = calls.filter { it.name == "code_javascript_run" }.map { it.id }.toSet()
         val lookups =
             calls.filter {
                 it.name == "read" && it.state == "COMPLETED" &&
                     org.json.JSONObject(it.argsJson).optString("path") == path
             }
-        check(
-            lookups.any { child ->
-                storage.auditEvents.listByCorrelation(child.callId).any { event ->
-                    event.type == "script.bridge.call" &&
-                        org.json.JSONObject(event.redactedPayload).getString("parentToolCallId") in scriptIds
-                }
-            },
-        )
+        check(lookups.any { storage.scriptParentId(turn.id, it.callId) in scriptIds })
     }
 
     private fun journeyPrompt(

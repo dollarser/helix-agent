@@ -63,12 +63,9 @@ class GoalModelReportDeviceTest {
                     .single()
                     .status.modelSummary,
             )
-            assertTrue(
-                s.auditEvents.listByCorrelation(s.goals.resolve(g).correlationId).any {
-                    it.type ==
-                        "goal.model_report"
-                },
-            )
+            val accepted = requireNotNull(s.goalModelReport("t"))
+            assertEquals("complete", accepted.status)
+            assertTrue(requireNotNull(s.toolResults.byToolCall(accepted.callId)).verified)
         }
 
     @Test fun noReportDoesNotCompleteOrBlockForMissingBindings() =
@@ -94,7 +91,7 @@ class GoalModelReportDeviceTest {
             start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
             assertFalse(GoalSummaryQuery(s).forSession("s").single().canContinue)
-            assertTrue(RoomGoalBlockerResolution(s, clock, ::id).resolve(g, "s", true))
+            assertTrue(RoomGoalBlockerResolution(s).resolve(g, "s", true))
             assertEquals("PAUSED", s.goals.resolve(g).state)
             assertEquals(1, s.goalRuns.listByGoal(g).size)
         }
@@ -256,7 +253,7 @@ class GoalModelReportDeviceTest {
                     ),
                 )
             next.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
-            assertFalse(RoomGoalBlockerResolution(s, clock, ::id).resolve(g, "s", false))
+            assertFalse(RoomGoalBlockerResolution(s).resolve(g, "s", false))
             assertEquals("BLOCKED", s.goals.resolve(g).state)
         }
 

@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.test.parkFixtureForReview
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
@@ -253,7 +255,7 @@ class TurnCoordinatorDeviceTest {
             assertEquals("SUCCEEDED", storage.toolResults.byToolCall("tc-ok")?.status)
             assertEquals(ToolCallState.NEEDS_REVIEW.name, storage.toolCalls.resolve("tc-unknown").state)
             assertTrue(
-                storage.auditEvents.listByCorrelation("session-review").any { it.type == "turn.needs_review" },
+                runLog(DiagnosticFilter(turnId = "turn-review", event = "turn.needs_review")).isNotEmpty(),
             )
         } finally {
             storage.close()

@@ -2,6 +2,9 @@ package com.hilex.app.projects
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.diagnostics.DiagnosticArchiveCodec
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.workspace.FileScopePath
@@ -174,6 +177,43 @@ class ProjectServiceDeviceTest {
                     val archived = f.service.create("Third", selected) as ProjectCreationResult.Matched
                     assertEquals(created.projectId, archived.project.id)
                     assertNotNull(archived.project.archivedAt)
+                }
+            }
+        }
+
+    @Test fun lifecycleLogsOnlyCommittedProjectChangesWithoutProjectContents() =
+        fixture { storage ->
+            ProjectDirectoryFixture(storage).use { f ->
+                runBlocking {
+                    val created = f.service.create("private-project-title", f.parent) as ProjectCreationResult.Created
+                    val id = created.projectId
+
+                    fun row() = requireNotNull(storage.projects.find(id))
+                    val stale = row()
+                    f.service.save(stale, "private-rename", "private-description", "private-instructions", null)
+                    assertTrue(runCatching { f.service.archive(stale, true) }.isFailure)
+                    f.service.archive(row(), true)
+                    f.service.archive(row(), false)
+                    f.service.delete(row())
+                    val events = mutableListOf<String>()
+                    val gaps =
+                        DiagnosticArchives.export(DiagnosticFilter(source = "project", owner = id)) { line ->
+                            val record = DiagnosticArchiveCodec.readRecord(line)
+                            assertEquals("""{"actor":"USER"}""", record.body)
+                            assertTrue(!line.contains("private-"))
+                            events += record.event
+                        }
+                    assertTrue(gaps.isEmpty())
+                    assertEquals(
+                        listOf(
+                            "project.archived",
+                            "project.created",
+                            "project.deleted",
+                            "project.restored",
+                            "project.updated",
+                        ),
+                        events.sorted(),
+                    )
                 }
             }
         }

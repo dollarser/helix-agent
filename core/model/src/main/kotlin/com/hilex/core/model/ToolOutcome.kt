@@ -50,7 +50,10 @@ data class BoundToolResult(
     val outputHash: Sha256,
     val truncated: Boolean,
     val executionMillis: Long,
-    val visualArtifact: com.hilex.core.model.VisualArtifact? = null,
+    val visualArtifact: VisualArtifact? = null,
+    val modelContent: kotlinx.serialization.json.JsonElement? = null,
+    val visualArtifacts: List<VisualArtifact> = emptyList(),
+    val mediaOmissions: Set<ToolMediaOmission> = emptySet(),
 ) {
     init {
         require(executionMillis >= 0) { "executionMillis must not be negative" }

@@ -146,7 +146,16 @@ class ContextCompactionRound(
             }
         if (code != null) return failedPreparation(request, code)
         if (plan != null) attempts++
-        return PreparedContext(plan?.request ?: request.modelRequest(), plan, null, request)
+        return PreparedContext(
+            plan?.request ?: request.modelRequest(),
+            plan,
+            null,
+            request,
+            attempts.takeIf {
+                plan !=
+                    null
+            },
+        )
     }
 
     private fun failedPreparation(

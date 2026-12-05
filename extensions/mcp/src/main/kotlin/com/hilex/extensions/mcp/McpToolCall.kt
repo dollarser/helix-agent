@@ -33,12 +33,12 @@ sealed interface McpResultBlock {
 
     data class Image(
         val mimeType: String,
-        val base64Data: String,
+        val bytes: ByteArray,
     ) : McpResultBlock
 
     data class Audio(
         val mimeType: String,
-        val base64Data: String,
+        val bytes: ByteArray,
     ) : McpResultBlock
 
     data class ResourceLink(
@@ -59,6 +59,6 @@ sealed interface McpResultBlock {
     data class EmbeddedBlob(
         val uri: String,
         val mimeType: String?,
-        val base64Data: String,
+        val bytes: ByteArray,
     ) : McpResultBlock
 }

@@ -4,6 +4,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.provider.ScriptedTaskModelServer
 import com.hilex.app.ui.resetDeterministicUiState
 import kotlinx.coroutines.runBlocking
@@ -128,7 +130,7 @@ class JobAwaitLoopDeviceTest {
                     }
                     val job = DetachedJobDashboard.read(fixture.storage).single { it.sessionId == fixture.session }
                     assertFalse(job.settlementPending)
-                    if (!fast) assertObservationContext(fixture, calls.first().callId)
+                    if (!fast) assertObservationContext(fixture, calls.first().callId, server)
                     if (auto) {
                         val body =
                             fixture.storage.toolResults
@@ -150,8 +152,8 @@ class JobAwaitLoopDeviceTest {
                             assertEquals("\"TIMED_OUT\"", result["state"]?.toString())
                             assertEquals("false", result["resultAvailable"]?.toString())
                         }
-                        val prepared = fixture.storage.auditEvents.resolve("proot-job-${calls.first().callId}")
-                        assertEquals("proot.job_prepared", prepared.type)
+                        val prepared = requireNotNull(fixture.storage.runtimeJobs.proot(calls.first().callId))
+                        assertEquals(fixture.turn, prepared.turnId)
                     }
                     terminalId?.let { id ->
                         assertFalse(requireNotNull(fixture.container.manualTerminal).query(id).canSettle)
@@ -186,19 +188,40 @@ class JobAwaitLoopDeviceTest {
     private fun assertObservationContext(
         fixture: DetachedGoalFixture,
         originalCallId: String,
+        server: ScriptedTaskModelServer,
     ) {
         val observations =
-            fixture.storage.auditEvents.recentByCorrelation(
+            fixture.storage.jobObservations.recent(
                 fixture.session,
-                com.hilex.app.chat.JobObservationJournal.TYPE,
                 64,
             )
         assertTrue(observations.isNotEmpty())
-        val diagnostics =
+        val modelCalls =
             fixture.storage.modelCalls
                 .listByTurn(fixture.turn)
-                .flatMap { fixture.storage.auditEvents.listByCorrelation(it.id) }
-        assertTrue(diagnostics.any { it.type == "context.job_observations" })
+                .map { it.id }
+                .toSet()
+        val observedIds = observations.map { it.id }.toSet()
+        val received = observedIds.intersect(server.receivedJobRefs)
+        assertTrue("No persisted job observation reached the provider request", received.isNotEmpty())
+        var found = false
+        val gaps =
+            DiagnosticArchives.export(
+                DiagnosticFilter(
+                    event = "context.job_observations",
+                    sessionId = fixture.session,
+                    turnId = fixture.turn,
+                ),
+            ) { line ->
+                val event = org.json.JSONObject(line)
+                val references = org.json.JSONObject(event.getString("body")).getJSONArray("references")
+                val matchesRequest = (0 until references.length()).any { references.getString(it) in received }
+                if (matchesRequest && event.getString("modelCallId") in modelCalls) {
+                    found = true
+                }
+            }
+        assertTrue(gaps.isEmpty())
+        assertTrue("No model call referenced a persisted job observation", found)
         val binding = ProotJobBindingStore(fixture.storage).resolveDetached(fixture.session, originalCallId)
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
             ProotJobBindingStore(fixture.storage).resolveDetached("fork", binding.toolCallId)

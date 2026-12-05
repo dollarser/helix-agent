@@ -17,6 +17,11 @@ interface AgentTurnJournal {
 
     suspend fun retryEmptyModelStream(nextModelCallId: String)
 
+    suspend fun recordBudgetRequest(
+        payload: String,
+        summary: Boolean,
+    )
+
     suspend fun recordDiagnostic(
         kind: String,
         body: String,

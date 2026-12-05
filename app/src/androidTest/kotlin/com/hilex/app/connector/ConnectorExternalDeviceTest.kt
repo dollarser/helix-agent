@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.plugin.InstalledPlugin
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.ExecutionTargetType
@@ -182,11 +183,7 @@ class ConnectorExternalDeviceTest {
                 container.chatService.denyApproval(approvalId)
             }
             val result = task.get(90, TimeUnit.SECONDS)
-            assertTrue(
-                container.storage.auditEvents
-                    .recent(1000)
-                    .any { it.correlationId == call },
-            )
+            assertTrue(dispatchLog(call, turn).any { it.terminal })
             if (approve) {
                 assertEquals(
                     ToolCallState.COMPLETED.name,

@@ -5,6 +5,7 @@ import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.agent.promptSnapshotRecord
+import com.hilex.app.diagnostics.runObservationSink
 import com.hilex.app.infrastructure.agent.TurnSettlement
 import com.hilex.core.agent.ContextCompactionPlan
 import com.hilex.core.agent.ModelFailureDiagnostics
@@ -22,8 +23,10 @@ import com.hilex.core.agent.turn.TurnSteeringInput
 import com.hilex.core.model.AttachmentPurpose
 import com.hilex.core.model.Clock
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.RunLogScope
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.ConversationReferenceSnapshotInput
+import com.hilex.core.model.observe
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.repository.MessageAttachmentRepository
 import com.hilex.core.storage.repository.SessionInputState
@@ -70,6 +73,18 @@ internal class RoomTurnRoundStore(
         }
     }
 
+    override fun recordBudgetRequest(
+        modelCallId: String,
+        payload: String,
+        summary: Boolean,
+    ) {
+        require(payload.length <= 512)
+        storage.withTransaction {
+            storage.modelCalls.recordBudgetRequest(modelCallId, payload)
+            if (summary) storage.modelCalls.markSummary(modelCallId)
+        }
+    }
+
     override fun recordDiagnostic(
         modelCallId: String,
         type: String,
@@ -84,14 +99,13 @@ internal class RoomTurnRoundStore(
             require(
                 refs.all { ref ->
                     ref is kotlinx.serialization.json.JsonPrimitive && ref.isString &&
-                        Regex("audit:job-observed-[a-f0-9]{64}").matches(ref.content)
+                        Regex("job-observed-[a-f0-9]{64}").matches(ref.content)
                 },
             )
         } else {
             require(
                 type in
                     setOf(
-                        "budget.request",
                         "budget.admitted",
                         "budget.result",
                         "tools.cost",
@@ -101,37 +115,16 @@ internal class RoomTurnRoundStore(
             )
             require(payload.length <= 512)
         }
-        // Free-form server text belongs to the expiring diagnostic archive, not the durable execution ledger.
-        val auditPayload =
-            if (type == ModelFailureDiagnostics.TYPE) {
-                durableModelFailurePayload(payload)
-            } else {
-                payload
-            }
-        storage.auditEvents.append(
-            idGenerator(),
-            modelCallId,
-            type,
-            "agent",
-            auditPayload,
-            clock.now().toEpochMilli(),
-        )
+        val fields = Json.parseToJsonElement(payload)
         if (type == ModelFailureDiagnostics.TYPE) {
-            com.hilex.app.diagnostics.DiagnosticArchives.record(
-                com.hilex.app.diagnostics.DiagnosticKind.FAILURE,
-                type,
-                buildJsonObject {
-                    put("modelCallId", modelCallId)
-                    put("turnId", turnId)
-                    put(
-                        "diagnostic",
-                        kotlinx.serialization.json.Json
-                            .parseToJsonElement(payload),
-                    )
-                }.toString(),
-                turnId,
-            )
+            storage.modelCalls.recordFailure(modelCallId, turnId, durableModelFailurePayload(payload))
         }
+        runObservationSink.observe(
+            RunLogScope(sessionId, turnId, modelCallId),
+            type,
+            fields as? kotlinx.serialization.json.JsonObject ?: buildJsonObject { put("references", fields) },
+            failure = type == ModelFailureDiagnostics.TYPE,
+        )
     }
 
     override fun recordPromptSnapshot(
@@ -141,17 +134,12 @@ internal class RoomTurnRoundStore(
     ) {
         if (snapshot == null) return
         val record = promptSnapshotRecord(snapshot, modelCallId, turnId, compacting = summary) ?: return
-        storage.withTransaction {
-            storage.modelCalls.recordPrompt(record.modelCallId, record.fingerprint, record.sectionsJson)
-            storage.auditEvents.append(
-                idGenerator(),
-                record.modelCallId,
-                AUDIT_PROMPT_ASSEMBLED,
-                "assembler",
-                record.auditPayload,
-                clock.now().toEpochMilli(),
-            )
-        }
+        storage.modelCalls.recordPrompt(record.modelCallId, record.fingerprint, record.sectionsJson)
+        runObservationSink.observe(
+            RunLogScope(sessionId, turnId, modelCallId),
+            AUDIT_PROMPT_ASSEMBLED,
+            Json.parseToJsonElement(record.auditPayload) as kotlinx.serialization.json.JsonObject,
+        )
     }
 
     override fun recordRequestManifest(
@@ -231,17 +219,15 @@ internal class RoomTurnRoundStore(
                     message.kind,
                     message.content,
                 )
-                message.visualArtifact?.let { image ->
+                if (message.visualArtifacts.isNotEmpty()) {
                     check(message.role == ModelRole.TOOL) { "Visual observation must belong to a tool result" }
-                    val artifact = storage.artifacts.resolve(image.artifactId)
-                    check(
-                        artifact.sessionId == sessionId && artifact.turnId == turnId && artifact.sha256 == image.sha256,
-                    ) {
-                        "Tool visual artifact ownership mismatch"
-                    }
-                    storage.messageAttachments.bind(
-                        messageId,
-                        listOf(
+                    val bindings =
+                        message.visualArtifacts.map { image ->
+                            val artifact = storage.artifacts.resolve(image.artifactId)
+                            check(
+                                artifact.sessionId == sessionId && artifact.turnId == turnId &&
+                                    artifact.sha256 == image.sha256,
+                            ) { "Tool visual artifact ownership mismatch" }
                             MessageAttachmentRepository.Binding(
                                 image.artifactId,
                                 if (image.registeredScreenCapture) {
@@ -250,9 +236,9 @@ internal class RoomTurnRoundStore(
                                     AttachmentPurpose.TOOL_OBSERVATION
                                 },
                                 image.sha256,
-                            ),
-                        ),
-                    )
+                            )
+                        }
+                    storage.messageAttachments.bind(messageId, bindings)
                 }
             }
             if (!cancelled) {

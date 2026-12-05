@@ -20,9 +20,9 @@ internal class DetachedJobObservationStore(
     ) = storage.withTransaction {
         check(binding.jobId == record.jobId && binding.executionId == record.executionId)
         check(binding.inputManifestSha256 == record.inputManifestSha256)
-        if (event(binding, "disposed") != null) return@withTransaction
+        if (row(binding).disposed != null) return@withTransaction
         // Do not publish a late RUNNING reply after a terminal receipt was committed.
-        if (record.state.isTerminal || event(binding, "terminal") == null) recordObservation(binding, record, false)
+        if (record.state.isTerminal || row(binding).terminal == null) recordObservation(binding, record, false)
         if (!record.state.isTerminal) return@withTransaction
         val payload =
             buildJsonObject {
@@ -32,7 +32,7 @@ internal class DetachedJobObservationStore(
                 put("state", record.state.wire)
                 put("exitCode", record.exitCode)
             }.toString()
-        appendOnce(binding, "terminal", payload)
+        appendOnce(binding, row(binding).terminal, payload, storage.runtimeJobs::recordTerminal)
     }
 
     /** Written only after imports, budget settlement and ownership release have completed. */
@@ -41,8 +41,13 @@ internal class DetachedJobObservationStore(
         record: ProotJobRecord,
     ) = storage.withTransaction {
         observe(binding, record)
-        check(event(binding, "disposed") == null) { "Original Job was disposed as unknown" }
-        appendOnce(binding, "settled", requireNotNull(record.terminalCommit))
+        check(row(binding).disposed == null) { "Original Job was disposed as unknown" }
+        appendOnce(
+            binding,
+            row(binding).settledCommit,
+            requireNotNull(record.terminalCommit),
+            storage.runtimeJobs::settle,
+        )
         recordObservation(binding, record, true)
     }
 
@@ -57,7 +62,7 @@ internal class DetachedJobObservationStore(
                 record.state.wire,
                 record.state.isTerminal,
                 record.state == com.hilex.runtime.proot.ipc.ProotJobState.ORPHANED,
-                !(settled || event(binding, "settled") != null),
+                !(settled || row(binding).settledCommit != null),
                 record.terminalCommit ?: record.state.wire,
                 System.currentTimeMillis(),
                 record.exitCode,
@@ -77,8 +82,8 @@ internal class DetachedJobObservationStore(
         )
 
     fun read(binding: DetachedJobBinding): DetachedCommandFacts? {
-        event(binding, "disposed")?.let {
-            val payload = Json.parseToJsonElement(it.redactedPayload).jsonObject
+        row(binding).disposed?.let {
+            val payload = Json.parseToJsonElement(it).jsonObject
             check(payload.getValue("executionId").jsonPrimitive.content == binding.executionId)
             check(payload.getValue("reason").jsonPrimitive.content == "RECORD_MISSING_AFTER_REBOOT")
             return DetachedCommandFacts("UNKNOWN", null, true)
@@ -87,12 +92,13 @@ internal class DetachedJobObservationStore(
     }
 
     private fun readTerminal(binding: DetachedJobBinding): DetachedCommandFacts? {
-        val terminal = event(binding, "terminal") ?: return null
-        val payload = Json.parseToJsonElement(terminal.redactedPayload).jsonObject
+        val row = row(binding)
+        val terminal = row.terminal ?: return null
+        val payload = Json.parseToJsonElement(terminal).jsonObject
         check(payload.getValue("version").jsonPrimitive.content == "1")
         check(payload.getValue("jobId").jsonPrimitive.content == binding.jobId)
-        val settled = event(binding, "settled")
-        check(settled == null || settled.redactedPayload == payload.getValue("terminalCommit").jsonPrimitive.content)
+        val settled = row.settledCommit
+        check(settled == null || settled == payload.getValue("terminalCommit").jsonPrimitive.content)
         return DetachedCommandFacts(
             payload.getValue("state").jsonPrimitive.content,
             payload["exitCode"]?.jsonPrimitive?.intOrNull,
@@ -106,15 +112,16 @@ internal class DetachedJobObservationStore(
     ) {
         // Stable receipt does not change when a later retry runs after another reboot.
         storage.withTransaction {
-            if (event(binding, "disposed") == null) {
+            if (row(binding).disposed == null) {
                 appendOnce(
                     binding,
-                    "disposed",
+                    null,
                     buildJsonObject {
                         put("executionId", binding.executionId)
                         put("bootCount", boot)
                         put("reason", "RECORD_MISSING_AFTER_REBOOT")
                     }.toString(),
+                    storage.runtimeJobs::dispose,
                 )
             }
             // The existing qualified reboot/missing-record disposition is not a Runtime success or terminal record.
@@ -134,39 +141,19 @@ internal class DetachedJobObservationStore(
 
     private fun appendOnce(
         binding: DetachedJobBinding,
-        kind: String,
+        existing: String?,
         payload: String,
+        write: (String, String) -> Int,
     ) {
-        storage.withTransaction {
-            val existing = event(binding, kind)
-            if (existing == null) {
-                storage.auditEvents.append(
-                    id(binding, kind),
-                    binding.sessionId,
-                    "proot.job_$kind",
-                    "platform",
-                    payload,
-                    System.currentTimeMillis(),
-                )
-            } else {
-                check(existing.redactedPayload == payload) { "Original Job observation changed" }
-            }
+        if (existing == null) {
+            check(write(binding.toolCallId, payload) == 1)
+        } else {
+            check(existing == payload) { "Original Job observation changed" }
         }
     }
 
-    private fun event(
-        binding: DetachedJobBinding,
-        kind: String,
-    ) = try {
-        storage.auditEvents.resolve(id(binding, kind)).also {
-            check(it.correlationId == binding.sessionId && it.type == "proot.job_$kind")
+    private fun row(binding: DetachedJobBinding) =
+        requireNotNull(storage.runtimeJobs.proot(binding.toolCallId)).also {
+            check(it.turnId == binding.turnId)
         }
-    } catch (_: IllegalArgumentException) {
-        null
-    }
-
-    private fun id(
-        binding: DetachedJobBinding,
-        kind: String,
-    ) = "proot-$kind-${binding.toolCallId}"
 }

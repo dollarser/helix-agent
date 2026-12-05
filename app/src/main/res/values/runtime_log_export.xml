@@ -1,0 +1,9 @@
+<resources>
+    <string name="runtime_export_action">导出筛选的事件</string>
+    <string name="runtime_export_cancel">取消导出</string>
+    <string name="runtime_export_result">已保存 %1$d 条留存事件。不可读区间：%2$d。已过期或已清理的事件及实时 logcat 不在导出范围内。</string>
+    <string name="runtime_export_interrupted">导出已中断，所选文档可能不完整。</string>
+    <string name="runtime_export_cancelled">已取消导出，所选文档可能不完整。</string>
+    <string name="runtime_export_failed">导出失败，所选文档可能不完整。</string>
+    <string name="runtime_export_picker_unavailable">没有可用的文档选择器。</string>
+</resources>

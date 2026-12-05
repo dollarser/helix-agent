@@ -378,35 +378,33 @@ class ExistingAccountCloudReadinessDeviceTest {
         index: Int,
         callId: String,
     ) {
-        // Room's exact correlated event is model.failure; never inspect other calls or archive bodies.
-        val events =
-            app.appContainer.storage.auditEvents
-                .listByCorrelation(callId)
-                .filter { it.type == com.hilex.core.agent.ModelFailureDiagnostics.TYPE }
-        events.forEach { event ->
-            val payload =
-                try {
-                    org.json.JSONObject(event.redactedPayload)
-                } catch (_: org.json.JSONException) {
-                    record("luna.model_call[$index].diagnostic=malformed")
-                    return@forEach
-                }
-            val safe = org.json.JSONObject()
-            (payload.opt("httpStatus") as? Int)?.takeIf { it in 100..599 }?.let { safe.put("httpStatus", it) }
-            diagnosticEnums().forEach { (key, allowed) ->
-                (payload.opt(key) as? String)?.takeIf { it in allowed }?.let { safe.put(key, it) }
+        // Use only the original model call's bounded failure facts, never free-form archive bodies.
+        val facts =
+            app.appContainer.storage.modelCalls
+                .resolve(callId)
+                .failureFacts ?: return
+        val payload =
+            try {
+                org.json.JSONObject(facts)
+            } catch (_: org.json.JSONException) {
+                record("luna.model_call[$index].diagnostic=malformed")
+                return
             }
-            val patterns =
-                mapOf(
-                    "serverCode" to Regex("[A-Za-z0-9_.:-]{1,96}"),
-                    "errorParameter" to Regex("[A-Za-z0-9_.\\[\\]-]{1,128}"),
-                    "requestId" to Regex("[A-Za-z0-9._:-]{1,128}"),
-                )
-            patterns.forEach { (key, pattern) ->
-                (payload.opt(key) as? String)?.takeIf(pattern::matches)?.let { safe.put(key, it) }
-            }
-            record("luna.model_call[$index].diagnostic=$safe")
+        val safe = org.json.JSONObject()
+        (payload.opt("httpStatus") as? Int)?.takeIf { it in 100..599 }?.let { safe.put("httpStatus", it) }
+        diagnosticEnums().forEach { (key, allowed) ->
+            (payload.opt(key) as? String)?.takeIf { it in allowed }?.let { safe.put(key, it) }
         }
+        val patterns =
+            mapOf(
+                "serverCode" to Regex("[A-Za-z0-9_.:-]{1,96}"),
+                "errorParameter" to Regex("[A-Za-z0-9_.\\[\\]-]{1,128}"),
+                "requestId" to Regex("[A-Za-z0-9._:-]{1,128}"),
+            )
+        patterns.forEach { (key, pattern) ->
+            (payload.opt(key) as? String)?.takeIf(pattern::matches)?.let { safe.put(key, it) }
+        }
+        record("luna.model_call[$index].diagnostic=$safe")
     }
 
     private fun diagnosticEnums(): Map<String, Set<String>> =

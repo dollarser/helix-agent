@@ -5,19 +5,12 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.goals.DetachedGoalBudget
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
-import kotlinx.serialization.json.put
 
 /** Host bridge from one authorized Job to the original Goal clock. No new run, wake or authorization. */
 internal class GoalDetachedBudget(
     private val storage: HelixStorage,
     private val clock: Clock,
     private val timerFor: (String) -> GoalLeaseControl?,
-    private val idGenerator: () -> String,
     private val monotonicMillis: () -> Long = android.os.SystemClock::elapsedRealtime,
 ) : DetachedGoalBudget {
     @Suppress("ReturnCount") // Ordinary Turn, missing live Goal clock and accepted lease have distinct outcomes.
@@ -33,21 +26,12 @@ internal class GoalDetachedBudget(
         val allocation =
             timer.transferToLease(reservationId(executionId), requestedMillis) { lease ->
                 check(lease.runId == binding.runId)
-                val payload =
-                    buildJsonObject {
-                        put("version", 1)
-                        put("turnId", turnId)
-                        put("runId", lease.runId)
-                        put("startedElapsedMs", lease.startedElapsedMs)
-                        put("durationMs", lease.durationMs)
-                    }
-                storage.auditEvents.append(
-                    eventId(executionId),
-                    sessionId,
-                    "proot.goal_lease_prepared",
-                    "platform",
-                    payload.toString(),
-                    clock.now().toEpochMilli(),
+                storage.goalUsageReservations.bindLease(
+                    lease.id,
+                    lease.runId,
+                    turnId,
+                    lease.startedElapsedMs,
+                    lease.durationMs,
                 )
             }
         return allocation?.durationMs ?: 0
@@ -88,7 +72,7 @@ internal class GoalDetachedBudget(
         }
         // Retry run settlement even if a previous attempt already settled its lease.
         if (TurnState.valueOf(storage.turns.resolve(turnId).state).isTerminal) {
-            GoalRunSettlement(storage, clock, idGenerator).settle(turnId)
+            GoalRunSettlement(storage, clock).settle(turnId)
         }
     }
 
@@ -99,21 +83,14 @@ internal class GoalDetachedBudget(
         val reservation = storage.goalUsageReservations.byId(reservationId(executionId)) ?: return null
         if (reservation.state != "PENDING") return null
         check(reservation.runId == binding.runId && reservation.kind == "TIME_LEASE")
-        val event = storage.auditEvents.resolve(eventId(executionId))
-        check(event.correlationId == sessionId && event.type == "proot.goal_lease_prepared")
-        val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-        check(payload.getValue("version").jsonPrimitive.content == "1")
-        check(payload.getValue("turnId").jsonPrimitive.content == turnId)
-        check(payload.getValue("runId").jsonPrimitive.content == binding.runId)
+        check(reservation.leaseTurnId == turnId)
         return GoalLeaseAllocation(
             reservation.id,
             binding.runId,
-            payload.getValue("startedElapsedMs").jsonPrimitive.long,
-            payload.getValue("durationMs").jsonPrimitive.long,
+            checkNotNull(reservation.leaseStartedElapsedMs),
+            checkNotNull(reservation.leaseDurationMs),
         )
     }
 
     private fun reservationId(executionId: String) = "proot-lease-$executionId"
-
-    private fun eventId(executionId: String) = "proot-goal-lease-$executionId"
 }

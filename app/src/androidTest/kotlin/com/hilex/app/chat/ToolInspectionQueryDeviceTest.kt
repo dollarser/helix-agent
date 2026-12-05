@@ -2,6 +2,10 @@ package com.hilex.app.chat
 
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.diagnosticLines
+import com.hilex.app.audit.fixtureToolObservation
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.core.model.SecretAlias
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.repository.ToolCallOrigin
@@ -65,14 +69,7 @@ class ToolInspectionQueryDeviceTest {
         try {
             storage.sessions.create("s", "Original tool log", null, null, 1)
             val turn = storage.turns.start("t", "s", 2)
-            val model =
-                storage.modelCalls.append(
-                    "model",
-                    "t",
-                    """{"snapshotHash":"provider-snapshot"}""",
-                    "COMPLETED",
-                    requestManifest = """{"snapshotHash":"request-snapshot","toolCallId":"original-call"}""",
-                )
+            val model = appendOriginalModelCall(storage)
             val call =
                 storage.toolCalls.append(
                     "row",
@@ -85,7 +82,15 @@ class ToolInspectionQueryDeviceTest {
                     origin = ToolCallOrigin("model", 0),
                 )
             val savedResult = storage.toolResults.append("result", "row", "FAILED", "文件读取失败", result)
-            val audit = storage.auditEvents.append("audit", "s", "tool.failed", "SYSTEM", auditPayload, 3)
+            val filter =
+                fixtureToolObservation(
+                    DiagnosticContext(sessionId = "s", turnId = "t", modelCallId = "model", toolCallId = call.id),
+                    "tool.execution_finished",
+                    auditPayload,
+                )
+            val originalLog = diagnosticLines(filter)
+            val sessionLog = DiagnosticFilter(sessionId = "s")
+            val beforeLog = diagnosticLines(sessionLog)
             storage.close()
             storage = HelixStorage.open(app, name, root)
 
@@ -100,8 +105,8 @@ class ToolInspectionQueryDeviceTest {
             assertEquals(listOf(call), storage.toolCalls.listByTurn("t"))
             assertEquals(savedResult, storage.toolResults.resolve("result"))
             assertEquals(result, storage.toolResults.readContent(storage.toolResults.resolve("result")))
-            assertEquals(listOf(audit), storage.auditEvents.listByCorrelation("s"))
-            assertEquals(listOf(audit), storage.auditEvents.recent(10))
+            assertEquals(originalLog, diagnosticLines(filter))
+            assertEquals(beforeLog, diagnosticLines(sessionLog))
             assertNull(storage.executions.byToolCall("row"))
         } finally {
             storage.close()
@@ -109,6 +114,15 @@ class ToolInspectionQueryDeviceTest {
             root.deleteRecursively()
         }
     }
+
+    private fun appendOriginalModelCall(storage: HelixStorage) =
+        storage.modelCalls.append(
+            "model",
+            "t",
+            """{"snapshotHash":"provider-snapshot"}""",
+            "COMPLETED",
+            requestManifest = """{"snapshotHash":"request-snapshot","toolCallId":"original-call"}""",
+        )
 
     private fun inspectRepeatedly(
         storage: HelixStorage,

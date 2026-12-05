@@ -2,10 +2,12 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.hilex.app.agent.ChatContextProjection
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.audit.clearSessionRunLog
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.test.completeResponseOrContinueFixture
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
@@ -57,6 +59,7 @@ class ContextCompactionDeviceTest {
                     val prepared = round.prepare(request(storage))
                     assertNull(prepared.failure)
                     val plan = requireNotNull(prepared.plan).copy(originalInputTokens = 32)
+                    coordinator.recordBudgetRequest("{}", summary = true)
                     val stream = coordinator.beginModelStream(compacting = true)
                     stream.apply(ModelEvent.TextDelta("No useful reduction is possible."))
                     stream.apply(ModelEvent.Usage(872, 971))
@@ -87,11 +90,12 @@ class ContextCompactionDeviceTest {
             assertEquals(before, storage.messages.listBySession("s"))
             val calls = storage.modelCalls.listByTurn(coordinator.id)
             assertEquals(3, calls.size)
-            calls.forEach { call ->
+            DiagnosticArchives.clear(DiagnosticFilter(turnId = coordinator.id))
+            storage.modelCalls.listByTurn(coordinator.id).forEach { call ->
                 assertEquals("FAILED", call.state)
                 assertTrue(call.usage!!.contains("\"inputTokens\":872"))
                 assertTrue(call.usage!!.contains("\"outputTokens\":971"))
-                assertTrue(ChatContextProjection.isSummary(storage, call.id))
+                assertTrue(call.summaryRequest)
             }
         }
     }
@@ -140,7 +144,11 @@ class ContextCompactionDeviceTest {
         val files = File(context.filesDir, name)
         var storage = HelixStorage.open(context, name, files)
         try {
-            val coordinator = seed(storage)
+            seedHistory(storage)
+            clearSessionRunLog("s")
+            storage.close()
+            storage = HelixStorage.open(context, name, files)
+            val coordinator = startContinuation(storage)
             val before = storage.messages.listBySession("s")
             val original = before.associate { it.id to storage.messages.readContent(it) }
             val request = request(storage)
@@ -411,6 +419,11 @@ class ContextCompactionDeviceTest {
     }
 
     private fun seed(storage: HelixStorage): TurnRoundCoordinator {
+        seedHistory(storage)
+        return startContinuation(storage)
+    }
+
+    private fun seedHistory(storage: HelixStorage) {
         storage.sessions.create("s", "Compaction fixture", null, null, 1000)
         repeat(3) { index ->
             val old =
@@ -426,13 +439,10 @@ class ContextCompactionDeviceTest {
             stream.apply(ModelEvent.Completed("stop"))
             old.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         }
-        return startFixtureTurn(
-            storage,
-            clock,
-            ::next,
-            TurnStartSpec("s", "current", next(), "{}", "Continue the work"),
-        )
     }
+
+    private fun startContinuation(storage: HelixStorage) =
+        startFixtureTurn(storage, clock, ::next, TurnStartSpec("s", "current", next(), "{}", "Continue the work"))
 
     private fun seedToolPair(
         storage: HelixStorage,

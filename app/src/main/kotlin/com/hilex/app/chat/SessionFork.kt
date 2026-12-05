@@ -61,17 +61,6 @@ internal class SessionFork(
                 SessionForkPlan.KIND,
                 origin(sourceSessionId, messageId, plan, identities),
             )
-            storage.auditEvents.append(
-                UUID.randomUUID().toString(),
-                newSessionId,
-                "session.fork",
-                "user",
-                buildJsonObject {
-                    put("sourceSessionId", sourceSessionId)
-                    put("boundaryMessageId", plan.boundaryId)
-                }.toString(),
-                now,
-            )
             checkActive()
         }
     }

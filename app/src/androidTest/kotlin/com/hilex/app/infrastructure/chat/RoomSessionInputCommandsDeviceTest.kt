@@ -259,7 +259,7 @@ class RoomSessionInputCommandsDeviceTest {
             assertEquals("INPUT_EDITED", edited.blockedReason)
             assertFalse(recoveryStore.resume(candidate, 4))
             assertFalse(recoveryStore.fail(candidate, "INPUT_RECOVERY_UNAVAILABLE", "Must not appear", 4))
-            assertTrue(storage.auditEvents.find("input-recovery:input") != null)
+            assertTrue(storage.sessionInputs.recoveryClaimRevision("input") != null)
             assertTrue(recoveryStore.candidates("session").isEmpty())
             assertEquals(
                 InputRecoveryClaim.Unavailable,
@@ -274,7 +274,7 @@ class RoomSessionInputCommandsDeviceTest {
             assertEquals(edited, storage.sessionInputs.get("input"))
             assertEquals("user edited text", commands.readText("input"))
             assertTrue(storage.messages.listBySession("session").isEmpty())
-            assertNull(storage.auditEvents.find("input-recovery-ended:input"))
+            assertNull(storage.messages.find("input-ended:input"))
         }
 
     private data class DrainObservation(

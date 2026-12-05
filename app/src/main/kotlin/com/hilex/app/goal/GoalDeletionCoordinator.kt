@@ -18,7 +18,6 @@ internal class GoalDeletionCoordinator(
                     "GOAL_ACTIVE_STOP_REQUIRED"
                 }
                 cancelReminder(goalId)
-                storage.auditEvents.deleteByCorrelations(listOf(goal.correlationId, goal.id))
                 storage.goals.delete(goalId)
                 goal.planId?.takeIf { storage.goals.countByPlan(it) == 0 }?.let(storage.plans::delete)
             }

@@ -13,7 +13,7 @@ import com.hilex.feature.conversation.application.goals.PlanReviewState
 
 /**
  * Explicit Plan decisions. A review snapshot is inert; only approval returns an execution binding.
- * Storage owns atomic decision/audit and bound-Goal creation, including checks against stale snapshots.
+ * Storage owns atomic decisions and bound-Goal creation, including checks against stale snapshots.
  */
 internal class PlanReviewService(
     private val port: PlanReviewPort,
@@ -65,18 +65,17 @@ internal class PlanReviewService(
 
 internal enum class PlanReviewDecision(
     val target: PlanLifecycleState,
-    val event: String,
 ) {
-    APPROVE(PlanLifecycleState.APPROVED, "plan.approved"),
-    REVISE(PlanLifecycleState.DRAFT, "plan.revise_requested"),
-    CANCEL(PlanLifecycleState.REJECTED, "plan.rejected"),
+    APPROVE(PlanLifecycleState.APPROVED),
+    REVISE(PlanLifecycleState.DRAFT),
+    CANCEL(PlanLifecycleState.REJECTED),
 }
 
 /** Concrete persistence operations, not caller-supplied transaction bodies or Room DTOs. */
 internal interface PlanReviewPort {
     fun review(planId: String): PlanReview
 
-    /** Compare the reviewed artifact and record the decision + audit in one transaction. */
+    /** Compare the reviewed artifact and record the decision in one transaction. */
     fun decide(
         expected: PlanArtifact,
         decision: PlanReviewDecision,
@@ -112,20 +111,6 @@ internal class StoragePlanReviewPort(
             require(row.state == PlanLifecycleState.READY.name) { "Plan is no longer review-required" }
             require(row.version == expected.version && row.hash == expected.sha256().hex) { "Reviewed plan changed" }
             storage.plans.review(expected.id.value, decision.target.name, null)
-            val detail =
-                if (decision == PlanReviewDecision.APPROVE) {
-                    """{"version":${row.version},"hash":"${row.hash}"}"""
-                } else {
-                    "{}"
-                }
-            storage.auditEvents.append(
-                idGenerator(),
-                expected.id.value,
-                decision.event,
-                "USER",
-                detail,
-                clock.now().toEpochMilli(),
-            )
         }
     }
 
@@ -160,14 +145,6 @@ internal class StoragePlanReviewPort(
                 require(storage.plans.transitionFromApproved(planId, PlanLifecycleState.EXECUTING.name, goalId) == 1) {
                     "Plan left APPROVED before execution began"
                 }
-                storage.auditEvents.append(
-                    idGenerator(),
-                    planId,
-                    "plan.execution_started",
-                    "USER",
-                    """{"goalId":"$goalId"}""",
-                    clock.now().toEpochMilli(),
-                )
                 committedGoalId = goalId
             }
         }

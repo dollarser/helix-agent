@@ -54,7 +54,6 @@ class PlanReviewServiceTest {
         private val artifact: PlanArtifact,
     ) : PlanReviewPort {
         val transitions = mutableListOf<Pair<PlanLifecycleState, String?>>()
-        val audits = mutableListOf<Pair<String, String>>()
 
         data class GoalCreation(
             val objective: String,
@@ -82,7 +81,6 @@ class PlanReviewServiceTest {
             require(row.state == "READY" && row.version == expected.version && row.hash == expected.sha256().hex)
             transitions += decision.target to null
             row = row.copy(state = decision.target.name, evidenceRef = null)
-            audits += decision.event to "{}"
         }
 
         override fun beginExecution(
@@ -101,7 +99,6 @@ class PlanReviewServiceTest {
                     binding.planHash.hex,
                 )
             row = row.copy(state = PlanLifecycleState.EXECUTING.name, evidenceRef = goalId)
-            audits += "plan.execution_started" to """{"goalId":"$goalId"}"""
             return goalId
         }
     }
@@ -123,7 +120,6 @@ class PlanReviewServiceTest {
         assertEquals(1, binding.planVersion)
         assertEquals(artifact.sha256(), binding.planHash)
         assertEquals(listOf<Pair<PlanLifecycleState, String?>>(PlanLifecycleState.APPROVED to null), port.transitions)
-        assertEquals(listOf("plan.approved"), port.audits.map { it.first })
         assertEquals(PlanLifecycleState.APPROVED, port.resolveEntity(planId).state.let(PlanLifecycleState::valueOf))
     }
 
@@ -134,7 +130,6 @@ class PlanReviewServiceTest {
             val service = PlanReviewService(port)
             assertThrows(IllegalArgumentException::class.java) { service.approve(planId) }
             assertTrue(port.transitions.isEmpty())
-            assertTrue(port.audits.isEmpty())
         }
     }
 
@@ -145,7 +140,6 @@ class PlanReviewServiceTest {
         val (service, port, _) = readyFixture()
         service.revise(planId)
         assertEquals(listOf(PlanLifecycleState.DRAFT), port.transitions.map { it.first })
-        assertEquals(listOf("plan.revise_requested"), port.audits.map { it.first })
     }
 
     @Test
@@ -153,7 +147,6 @@ class PlanReviewServiceTest {
         val (service, port, _) = readyFixture()
         service.cancel(planId)
         assertEquals(listOf(PlanLifecycleState.REJECTED), port.transitions.map { it.first })
-        assertEquals(listOf("plan.rejected"), port.audits.map { it.first })
     }
 
     @Test
@@ -191,7 +184,6 @@ class PlanReviewServiceTest {
         val row = port.resolveEntity(planId)
         assertEquals(PlanLifecycleState.EXECUTING, PlanLifecycleState.valueOf(row.state))
         assertEquals(port.goalId, row.evidenceRef)
-        assertEquals(listOf("plan.execution_started"), port.audits.map { it.first })
     }
 
     @Test
@@ -208,7 +200,6 @@ class PlanReviewServiceTest {
         assertEquals(port.goalId, first)
         assertEquals(first, second)
         assertEquals(1, port.beginExecutions)
-        assertEquals(listOf("plan.execution_started"), port.audits.map { it.first })
     }
 
     @Test

@@ -42,6 +42,10 @@ class ApprovalProofLifecycleTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         context.deleteDatabase(DB_NAME)
+        openStorage()
+    }
+
+    private fun openStorage() {
         val db = Room.databaseBuilder(context, HelixDatabase::class.java, DB_NAME).build()
         storage = HelixStorage(db, FileContentStore(File(context.cacheDir, "content-$DB_NAME")), TestSecretStore())
     }
@@ -82,6 +86,10 @@ class ApprovalProofLifecycleTest {
         // Inside the window the proof mints and consumes.
         val proof = (storage.approvals.mint(approval.id, 900L) as ApprovalMintOutcome.Minted).proof
         storage.approvals.consume(proof, 900L, 900L)
+        storage.close()
+        openStorage()
+        assertEquals(900L, storage.approvals.resolve(approval.id).consumedAt)
+        assertThrows(IllegalArgumentException::class.java) { storage.approvals.consume(proof, 901L, 901L) }
 
         val secondCall = seedToolCall("call-expired-2")
         val expired =

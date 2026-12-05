@@ -158,7 +158,7 @@ internal class ConversationComposition(
     private val toolCalls =
         ApplicationToolGateway(
             com.hilex.app.infrastructure.tools
-                .RoomToolGatewayStore(storage, clock, idGenerator),
+                .RoomToolGatewayStore(storage, clock),
             com.hilex.app.infrastructure.tools.RoomToolSettlementStore(
                 storage,
                 toolPipeline.auditSink,
@@ -277,7 +277,6 @@ internal class ConversationComposition(
             storage,
             clock,
             { turn -> turnEngine.liveHandles.goalTime(turn) as? GoalLeaseControl },
-            idGenerator,
         )
     val agentRuntime: AgentRuntime = AppAgentRuntime(submissionCommands, stopCommands, turnEngine.runtimeView)
     private val workspaceRecovery = RoomConversationWorkspace(storage, bindSessionDirectory)

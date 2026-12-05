@@ -3,12 +3,7 @@ package com.hilex.app.infrastructure.conversation
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.feature.conversation.application.ConversationWorkspace
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import java.io.IOException
-import java.util.UUID
 
 /** Recovery is confined to future session work. Existing request/ToolCall bindings never move. */
 internal class RoomConversationWorkspace(
@@ -57,38 +52,9 @@ internal class RoomConversationWorkspace(
     override fun record(
         sessionId: String,
         now: Long,
-    ) {
-        val binding = requireNotNull(storage.workspaces.binding(sessionId))
-        storage.auditEvents.append(
-            UUID.randomUUID().toString(),
-            sessionId,
-            "workspace.recovered",
-            "system",
-            buildJsonObject {
-                put("workspaceId", binding.workspaceId)
-                put("revision", binding.revision)
-                put("reason", "SOURCE_UNAVAILABLE")
-            }.toString(),
-            now,
-        )
-    }
+    ) = storage.workspaces.setRecoveryTime(sessionId, now)
 
-    override fun hasNotice(sessionId: String): Boolean {
-        val binding = storage.workspaces.binding(sessionId) ?: return false
-        val events =
-            storage.auditEvents.listByCorrelation(sessionId).filter { event ->
-                event.type in setOf("workspace.recovered", "workspace.bound") &&
-                    runCatching {
-                        val data =
-                            kotlinx.serialization.json.Json
-                                .parseToJsonElement(event.redactedPayload)
-                                .jsonObject
-                        data["workspaceId"]?.jsonPrimitive?.content == binding.workspaceId &&
-                            data["revision"]?.jsonPrimitive?.content == binding.revision.toString()
-                    }.getOrDefault(false)
-            }
-        return events.any { it.type == "workspace.recovered" } && events.none { it.type == "workspace.bound" }
-    }
+    override fun hasNotice(sessionId: String): Boolean = storage.workspaces.binding(sessionId)?.recoveredAt != null
 }
 
 /** Only resource availability failures permit fallback; cancellation and storage failures propagate. */

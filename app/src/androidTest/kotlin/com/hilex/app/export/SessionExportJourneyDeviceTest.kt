@@ -1,5 +1,9 @@
 package com.hilex.app.export
 
+import com.hilex.app.audit.clearSessionRunLog
+import com.hilex.app.chat.SessionFork
+import com.hilex.app.infrastructure.conversation.UserMessageEditor
+import com.hilex.feature.conversation.application.MessageEditResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -7,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,14 +53,7 @@ class SessionExportJourneyDeviceTest {
                     0,
                     fixture.cancellations(target),
                 )
-                val rows =
-                    fixture
-                        .read(target)
-                        .lineSequence()
-                        .filter(String::isNotEmpty)
-                        .map {
-                            Json.parseToJsonElement(it).jsonObject
-                        }.toList()
+                val rows = parseExportRows(fixture.read(target))
                 assertEquals("\"header\"", rows.first()["type"].toString())
                 assertEquals("\"complete\"", rows.last()["type"].toString())
                 assertEquals(
@@ -71,6 +69,74 @@ class SessionExportJourneyDeviceTest {
                 assertFalse(fixture.service.cleanupInterrupted().interrupted)
             }
         }
+
+    @Test fun clearedSessionReopensForHistoryEditForkAndContentExport() =
+        runBlocking {
+            SessionExportFixture().use { fixture ->
+                fixture.seed()
+                fixture.storage.messages.append("answer", "selected", null, "ASSISTANT", "TEXT", "original reply")
+                clearSessionRunLog("selected")
+                fixture.reopen()
+
+                val storage = fixture.storage
+                val history = storage.messages.listBySession("selected").map { storage.messages.readContent(it) }
+                assertEquals(listOf("message 0 " + "x".repeat(1024), "original reply"), history)
+                val editor = UserMessageEditor(storage)
+                val editResult = editor.save(editor.load("selected", "message-0"), "edited question")
+                assertEquals(MessageEditResult.SAVED, editResult)
+                SessionFork(storage).create("selected", "answer", "branch", "History branch", 2)
+                val copied = storage.messages.listBySession("branch").filter { it.kind == "TEXT" }
+                val copiedContent = copied.map { storage.messages.readContent(it) }
+                assertEquals(listOf("edited question", "original reply"), copiedContent)
+                assertTrue(copied.none { it.id == "message-0" || it.id == "answer" })
+
+                val target = fixture.create("normal")
+                fixture.service.export("selected", target)
+                val rows = parseExportRows(fixture.read(target))
+                assertEquals(
+                    "header",
+                    rows
+                        .first()
+                        .getValue("type")
+                        .jsonPrimitive.content,
+                )
+                assertEquals(
+                    "complete",
+                    rows
+                        .last()
+                        .getValue("type")
+                        .jsonPrimitive.content,
+                )
+                val count =
+                    rows
+                        .last()
+                        .getValue("data")
+                        .jsonObject
+                        .getValue("recordCount")
+                        .jsonPrimitive.content
+                assertEquals(rows.size.toString(), count)
+                val byId = rows.associateBy { it.getValue("recordId").jsonPrimitive.content }
+                mapOf("message-0" to "edited question", "answer" to "original reply").forEach { (id, expected) ->
+                    val message = byId.getValue("message:$id").getValue("data").jsonObject
+                    val content = byId.getValue(message.getValue("contentId").jsonPrimitive.content)
+                    assertEquals(
+                        expected,
+                        content
+                            .getValue("data")
+                            .jsonObject
+                            .getValue("text")
+                            .jsonPrimitive.content,
+                    )
+                }
+            }
+        }
+
+    private fun parseExportRows(document: String) =
+        document
+            .lineSequence()
+            .filter(String::isNotEmpty)
+            .map { Json.parseToJsonElement(it).jsonObject }
+            .toList()
 
     @Test fun revokedWriteFailureAndRealEnospcRejectSuccessAndCleanOnlyCreatedTarget() =
         runBlocking {

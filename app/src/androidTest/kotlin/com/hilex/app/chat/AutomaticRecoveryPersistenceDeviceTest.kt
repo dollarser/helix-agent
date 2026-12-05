@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.AutomaticRecoverySettlement
 import com.hilex.app.infrastructure.agent.ProviderSubmissionSnapshots
 import com.hilex.app.infrastructure.agent.RoomTurnLifecycleStore
@@ -198,7 +200,11 @@ class AutomaticRecoveryPersistenceDeviceTest {
                         },
                         { throw it },
                     )
-                repeat(2) { recovery.recover("parent") }
+                recovery.recover("parent")
+                DiagnosticArchives.clear(DiagnosticFilter(turnId = "parent"))
+                val ended = storage.turns.resolve("parent")
+                recovery.recover("parent")
+                assertEquals(ended, storage.turns.resolve("parent"))
                 assertEquals(1, storage.turns.listBySession("session").size)
                 assertEquals(
                     1,
@@ -207,7 +213,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                             com.hilex.core.agent.TurnInterruptionNotice.KIND
                     },
                 )
-                assertTrue(storage.auditEvents.listByCorrelation("session").any { it.type == "recovery.ended" })
+                assertTrue(ended.recoveryClaimedAt != null && ended.recoveryEndedReason != null)
             }
         }
 
@@ -365,7 +371,12 @@ class AutomaticRecoveryPersistenceDeviceTest {
 
     private suspend fun awaitRecovery(f: ScheduledRuntimeFixture) {
         withTimeout(15_000) {
-            while (f.storage.auditEvents.find("recovery-ended:parent") == null) delay(20)
+            while (f.storage.turns
+                    .resolve("parent")
+                    .recoveryEndedReason == null
+            ) {
+                delay(20)
+            }
         }
     }
 

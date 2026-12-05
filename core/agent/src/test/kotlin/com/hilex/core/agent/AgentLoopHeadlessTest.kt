@@ -2,6 +2,7 @@ package com.hilex.core.agent
 
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.RunLogScope
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.async
@@ -245,6 +246,47 @@ class AgentLoopHeadlessTest {
             assertEquals(2, fixture.requests.size)
             assertTrue(fixture.dispatched.isEmpty())
             assertEquals(1, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+        }
+
+    @Test fun attemptEventsLinkActualRetriesWithoutCopyingAnswerTextOrDependingOnTheSink() =
+        runBlocking {
+            val fixture =
+                HeadlessLoopFixture { index ->
+                    if (index == 0) {
+                        listOf(ModelEvent.Error(com.hilex.core.model.ModelErrorCode.TRANSPORT, true))
+                    } else {
+                        listOf(
+                            ModelEvent.TextDelta("private answer"),
+                            ModelEvent.Usage(5, 2),
+                            ModelEvent.Completed("stop"),
+                        )
+                    }
+                }
+            fixture.inferenceRecovery = true
+            val seen =
+                mutableListOf<Triple<RunLogScope, String, kotlinx.serialization.json.JsonObject>>()
+            fixture.observations =
+                com.hilex.core.model.RunObservationSink { scope, event, fields, _ ->
+                    seen += Triple(scope, event, fields)
+                    error("diagnostic storage unavailable")
+                }
+            val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+            assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)), result)
+            assertEquals(
+                listOf(
+                    "model.attempt_started",
+                    "model.attempt_finished",
+                    "model.retry_scheduled",
+                    "model.attempt_started",
+                    "model.attempt_finished",
+                ),
+                seen.map { it.second },
+            )
+            assertEquals(listOf(1, 1, 1, 2, 2), seen.map { it.first.attempt })
+            assertEquals(2, seen.map { it.first.modelCallId }.distinct().size)
+            assertEquals(seen.last().first.modelCallId, seen[2].third["nextModelCallId"]?.toString()?.trim('"'))
+            assertEquals("5", seen.last().third["inputTokens"].toString())
+            assertTrue(seen.none { "private answer" in it.third.toString() })
         }
 
     @Test fun aPartialToolCallIsNotReplayedAfterTransportFailure() =

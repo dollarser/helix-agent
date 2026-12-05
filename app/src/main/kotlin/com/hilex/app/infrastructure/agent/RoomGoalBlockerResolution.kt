@@ -10,8 +10,6 @@ import com.hilex.core.storage.HelixStorage
 /** Explicit repair action. No run, model call, budget reset or evidence completion is created. */
 internal class RoomGoalBlockerResolution(
     private val storage: HelixStorage,
-    private val clock: com.hilex.core.model.Clock,
-    private val idGenerator: () -> String,
 ) {
     fun resolve(
         goalId: String,
@@ -38,14 +36,6 @@ internal class RoomGoalBlockerResolution(
             val step = GoalReducer.reduce(goal, GoalEvent.BlockerResolved)
             if (!step.ignored) {
                 storage.goals.updateGoal(step.state.toStoredGoal())
-                storage.auditEvents.append(
-                    idGenerator(),
-                    goal.correlationId.value,
-                    "goal.blocker_resolved",
-                    "USER",
-                    """{"state":"PAUSED","runCount":${goal.runCount}}""",
-                    clock.now().toEpochMilli(),
-                )
                 resolved = true
             }
         }

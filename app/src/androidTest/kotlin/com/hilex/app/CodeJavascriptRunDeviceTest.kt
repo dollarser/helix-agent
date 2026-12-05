@@ -3,6 +3,7 @@ package com.hilex.app
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.test.approvalIdOf
 import com.hilex.app.test.pendingApprovalIdsOn
 import com.hilex.app.test.requireSessionApproval
@@ -18,7 +19,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -196,26 +196,12 @@ class CodeJavascriptRunDeviceTest {
         }
     }
 
-    /** The single tool-dispatch audit row for a call (the dispatcher is the only emitter). */
-    private fun auditRow(toolCallId: String): com.hilex.core.storage.entity.AuditEventEntity {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
-            container.storage.auditEvents
-                .recent(1000)
-                .firstOrNull { it.correlationId == toolCallId }
-                ?.let { return it }
-            Thread.sleep(100)
-        }
-        error("no audit row for $toolCallId")
-    }
-
     private fun executionDetailOf(toolCallId: String): JsonObject =
-        Json
-            .parseToJsonElement(auditRow(toolCallId).redactedPayload)
+        dispatchLog(toolCallId)
+            .single { it.event == "tool.execution_finished" }
+            .body
+            .getValue("executionDetail")
             .jsonObject
-            .get("executionDetail")
-            ?.jsonObject
-            ?: error("no executionDetail in the audit row for $toolCallId")
 
     private fun sha256Hex(text: String): String =
         MessageDigest
@@ -380,7 +366,7 @@ class CodeJavascriptRunDeviceTest {
         assertEquals("67108864", limits["memoryBytes"]?.jsonPrimitive?.content)
         assertEquals("262144", limits["maxOutputBytes"]?.jsonPrimitive?.content)
         // REDACTION: the code and the input value never enter the audit payload.
-        val rowPayload = auditRow("js-s1-$run").redactedPayload
+        val rowPayload = dispatchLog("js-s1-$run").joinToString { it.body.toString() }
         assertTrue("code body leaked into the audit", !rowPayload.contains("hxadev-js-ok"))
         assertTrue("input value leaked into the audit", !rowPayload.contains("\"n\":21"))
     }
@@ -408,14 +394,10 @@ class CodeJavascriptRunDeviceTest {
                 .resolve("js-s2-$run")
                 .state,
         )
-        val payload = Json.parseToJsonElement(auditRow("js-s2-$run").redactedPayload).jsonObject
-        assertEquals("APPROVAL_DENIED", payload["code"]?.jsonPrimitive?.content)
-        // A pre-execution denial has NO executionDetail (the code never ran) — it stays a
-        // present-but-null key (stable allowlist shape), not a missing key.
-        assertTrue(
-            "a denied run must have no executionDetail",
-            payload["executionDetail"] is kotlinx.serialization.json.JsonNull,
-        )
+        val records = dispatchLog("js-s2-$run")
+        assertEquals("APPROVAL_DENIED", records.single { it.terminal }.code)
+        assertTrue(records.none { it.event == "tool.execution_started" || it.event == "tool.execution_finished" })
+        assertTrue(records.none { it.body["executionDetail"] is JsonObject })
     }
 
     // ------------------------------------------------------------------ S3
@@ -460,7 +442,7 @@ class CodeJavascriptRunDeviceTest {
             }
 
             is ToolDispatchOutcome.ExecutionFailed -> {
-                val payload = Json.parseToJsonElement(auditRow(callId).redactedPayload).jsonObject
+                val payload = dispatchLog(callId).single { it.terminal }.body
                 val detail = payload["executionDetail"] as? JsonObject
                 val status = (detail?.get("status") as? kotlinx.serialization.json.JsonPrimitive)?.content
                 val known =
@@ -501,7 +483,7 @@ class CodeJavascriptRunDeviceTest {
         )
         // The audit carries the JS_ERROR terminal status; the engine error body is redacted out.
         assertEquals("JS_ERROR", executionDetailOf("js-s4-$run")["status"]?.jsonPrimitive?.content)
-        val rowPayload = auditRow("js-s4-$run").redactedPayload
+        val rowPayload = dispatchLog("js-s4-$run").joinToString { it.body.toString() }
         assertTrue("the JS engine error body leaked into the audit", !rowPayload.contains("hxadev-jsboom"))
     }
 
@@ -559,12 +541,9 @@ class CodeJavascriptRunDeviceTest {
             ?: error("the successful dispatch must backfill a `result` field, was: ${succeeded.result.payload}")
 
     private fun executionWindow(toolCallId: String): Pair<Long, Long> {
-        val obj = Json.parseToJsonElement(auditRow(toolCallId).redactedPayload).jsonObject
-        val start =
-            obj["executionStartedAt"]?.jsonPrimitive?.longOrNull
-                ?: error("executionStartedAt missing for $toolCallId (no real execution?)")
-        val end = obj["finishedAt"]?.jsonPrimitive?.longOrNull ?: error("finishedAt missing for $toolCallId")
-        return start to end
+        val records = dispatchLog(toolCallId)
+        return records.single { it.event == "tool.execution_started" }.time to
+            records.single { it.event == "tool.execution_finished" }.time
     }
 
     companion object {

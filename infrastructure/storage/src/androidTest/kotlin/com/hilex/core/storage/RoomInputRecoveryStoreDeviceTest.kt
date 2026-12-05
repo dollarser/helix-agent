@@ -35,7 +35,7 @@ class RoomInputRecoveryStoreDeviceTest {
             assertFalse(store.fail(parked, "INPUT_RECOVERY_INTERRUPTED", "Ended", 9))
             assertEquals(SessionInputState.FAILED, storage.sessionInputs.get("input")?.state)
             assertEquals(1, storage.messages.listBySession("session").size)
-            assertEquals("input.recovery_ended", storage.auditEvents.resolve("input-recovery-ended:input").type)
+            assertEquals("INPUT_RECOVERY_INTERRUPTED", storage.sessionInputs.get("input")?.blockedReason)
         }
 
     @Test fun claimBeforeResumeReopensForReadOnlyValidationAndOnlyOneResumeWins() {
@@ -107,7 +107,7 @@ class RoomInputRecoveryStoreDeviceTest {
             assertTrue(store.resume(current, 9))
         }
 
-    @Test fun noticeFailureRollsBackInputFailureAndAudit() =
+    @Test fun noticeFailureRollsBackInputFailureAndPreservesClaim() =
         fixture { storage, store ->
             val candidate = store.candidates("session").single()
             store.claim(candidate, 3)
@@ -115,7 +115,7 @@ class RoomInputRecoveryStoreDeviceTest {
             assertThrows(Exception::class.java) { store.fail(candidate, "INPUT_REVALIDATION_FAILED", "Ended", 4) }
             assertEquals(SessionInputState.NEEDS_ATTENTION, storage.sessionInputs.get("input")?.state)
             assertEquals(candidate.revision, storage.sessionInputs.get("input")?.revision)
-            assertNull(storage.auditEvents.find("input-recovery-ended:input"))
+            assertEquals(candidate.revision, storage.sessionInputs.recoveryClaimRevision("input"))
         }
 
     @Test fun editedArchivedAndDeletedInputsRejectOldCommands() {

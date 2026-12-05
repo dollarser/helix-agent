@@ -2,13 +2,8 @@ package com.hilex.app.chat
 
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.WorkflowReviewTarget
-import com.hilex.app.approval.StorageAuditSink
-import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.MessageEntity
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** Count immutable assistant call steps, including ones whose execution never produced a receipt. */
 internal fun availableReviewTarget(
@@ -44,27 +39,6 @@ private fun correctableSaveStep(
     if (call.state !in setOf("DENIED", "FAILED")) return null
     val result = storage.toolResults.byToolCall(call.id) ?: return null
     if (result.status != call.state) return null
-    val event =
-        storage.auditEvents
-            .listByCorrelation(
-                call.id,
-            ).filter { it.type == StorageAuditSink.TYPE }
-            .singleOrNull()
-    if (event?.actor != StorageAuditSink.ACTOR) return null
-    val audit = StorageAuditSink.parsePayloadObject(event.redactedPayload) ?: return null
-    return WorkflowReviewTarget
-        .create(
-            path,
-            setOf(call.name),
-        )?.takeIf { correctableSaveReceipt(turn, call.name, audit) }
-}
-
-internal fun correctableSaveReceipt(
-    turn: String,
-    name: String,
-    audit: JsonObject,
-): Boolean {
-    if (audit["turnId"] != JsonPrimitive(turn) || audit["toolName"] != JsonPrimitive(name)) return false
-    return audit["code"] == JsonPrimitive(DispatchOutcomeCode.INVALID_ARGUMENTS.name) &&
-        audit["executionStartedAt"] == JsonNull && audit["decisionSource"] == JsonPrimitive("FRAMEWORK")
+    if (call.correctableRejection != true || call.executionStarted != false) return null
+    return WorkflowReviewTarget.create(path, setOf(call.name))
 }

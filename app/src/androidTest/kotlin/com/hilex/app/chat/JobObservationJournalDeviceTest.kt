@@ -2,6 +2,8 @@ package com.hilex.app.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.core.storage.HelixStorage
 import com.hilex.tools.framework.JobObservation
 import com.hilex.tools.framework.JobObservationBinding
@@ -21,8 +23,8 @@ class JobObservationJournalDeviceTest {
             val journal = JobObservationJournal(storage)
             journal.record(value())
             journal.record(value().copy(observedAtMillis = 99))
-            assertEquals(1, storage.auditEvents.recentByCorrelation("s", JobObservationJournal.TYPE, 64).size)
-            assertTrue(storage.auditEvents.recentByCorrelation("fork", JobObservationJournal.TYPE, 64).isEmpty())
+            assertEquals(1, storage.jobObservations.recent("s", 64).size)
+            assertTrue(storage.jobObservations.recent("fork", 64).isEmpty())
         }
 
     @Test fun publicationOrderSurvivesClockRollbackAndSettlementIsDistinct() =
@@ -38,9 +40,9 @@ class JobObservationJournalDeviceTest {
                 )
             journal.record(terminal)
             journal.record(terminal.copy(settlementPending = false))
-            val rows = storage.auditEvents.recentByCorrelation("s", JobObservationJournal.TYPE, 64)
+            val rows = storage.jobObservations.recent("s", 64)
             assertEquals(3, rows.size)
-            val last = Json.parseToJsonElement(rows.first().redactedPayload).jsonObject
+            val last = Json.parseToJsonElement(rows.first().payload).jsonObject
             assertEquals("false", last.getValue("settlementPending").jsonPrimitive.content)
         }
 
@@ -49,12 +51,16 @@ class JobObservationJournalDeviceTest {
         val name = "job-observation-${UUID.randomUUID()}.db"
         val files = File(context.filesDir, name)
         try {
-            withStorage(context, name, files) { JobObservationJournal(it).record(value()) }
+            withStorage(context, name, files) {
+                it.sessions.create("s", "Job", null, null, 1)
+                JobObservationJournal(it).record(value())
+                DiagnosticArchives.clear(DiagnosticFilter(sessionId = "s"))
+            }
             withStorage(context, name, files) { storage ->
-                val row = storage.auditEvents.recentByCorrelation("s", JobObservationJournal.TYPE, 64).single()
-                assertEquals("s", row.correlationId)
+                val row = storage.jobObservations.recent("s", 64).single()
+                assertEquals("s", row.sessionId)
                 JobObservationJournal(storage).record(value())
-                assertEquals(1, storage.auditEvents.recentByCorrelation("s", JobObservationJournal.TYPE, 64).size)
+                assertEquals(1, storage.jobObservations.recent("s", 64).size)
             }
         } finally {
             context.deleteDatabase(name)
@@ -92,7 +98,10 @@ class JobObservationJournalDeviceTest {
         val name = "job-observation-${UUID.randomUUID()}.db"
         val files = File(context.filesDir, name)
         try {
-            withStorage(context, name, files, block)
+            withStorage(context, name, files) {
+                it.sessions.create("s", "Job", null, null, 1)
+                block(it)
+            }
         } finally {
             context.deleteDatabase(name)
             files.deleteRecursively()

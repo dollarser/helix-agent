@@ -61,6 +61,11 @@ class TurnRoundCoordinator(
         return runtime.beginModelStream()
     }
 
+    override suspend fun recordBudgetRequest(
+        payload: String,
+        summary: Boolean,
+    ) = store.recordBudgetRequest(snapshot().modelCallId, payload, summary)
+
     override suspend fun recordDiagnostic(
         kind: String,
         body: String,

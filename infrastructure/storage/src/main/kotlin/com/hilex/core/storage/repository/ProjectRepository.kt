@@ -11,7 +11,6 @@ class ProjectRepository(
     private val dao: ProjectDao,
     private val transaction: (() -> Unit) -> Unit,
     private val directoryAvailable: (FileScopePath) -> Boolean,
-    private val audit: (String, String) -> Unit,
 ) {
     val projects get() = dao.observe()
     val memberships get() = dao.observeMemberships()
@@ -49,7 +48,6 @@ class ProjectRepository(
         validateAdmission(project, observed, admissionCandidates())
         validate(project)
         dao.insert(project)
-        audit(project.id, "project.created")
     }
 
     fun update(
@@ -70,7 +68,6 @@ class ProjectRepository(
                 project.updatedAt,
             ) == 1,
         ) { "PROJECT_CHANGED" }
-        audit(project.id, "project.updated")
     }
 
     fun archive(
@@ -82,7 +79,6 @@ class ProjectRepository(
         require(now >= 0)
         check(dao.archive(id, revision, now.takeIf { archived }, now) == 1) { "PROJECT_CHANGED" }
         if (archived) dao.forgetStartedProject(id)
-        audit(id, if (archived) "project.archived" else "project.restored")
     }
 
     fun assign(
@@ -97,7 +93,6 @@ class ProjectRepository(
             check(project.archivedAt == null) { "PROJECT_ARCHIVED" }
             dao.bind(ProjectSessionEntity(sessionId, projectId))
         }
-        audit(sessionId, "project.membership.changed")
     }
 
     fun delete(
@@ -106,7 +101,6 @@ class ProjectRepository(
     ) = transaction {
         check(dao.sessionIds(id).none(dao::busy)) { "PROJECT_SESSION_BUSY" }
         check(dao.delete(id, revision) == 1) { "PROJECT_CHANGED" }
-        audit(id, "project.deleted")
     }
 
     // Compare inside the write transaction, after provider identity checks done outside Room.

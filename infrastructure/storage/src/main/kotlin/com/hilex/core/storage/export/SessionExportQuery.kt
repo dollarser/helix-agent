@@ -30,7 +30,6 @@ internal data class SessionExportQuery(
         const val PAGE_ROWS = 128
         private const val TURN_SCOPE = "SELECT id FROM turns WHERE sessionId = ?"
         private const val TOOL_SCOPE = "SELECT id FROM tool_calls WHERE turnId IN ($TURN_SCOPE)"
-        private const val MODEL_SCOPE = "SELECT id FROM model_calls WHERE turnId IN ($TURN_SCOPE)"
 
         val ALL =
             listOf(
@@ -100,11 +99,15 @@ internal data class SessionExportQuery(
                         "createdAt",
                         "settledAt",
                         "toolMessageId",
+                        "summaryRequest",
+                        "budgetRequest",
+                        "failureFacts",
                     ),
                 ),
                 SessionExportQuery(
                     SessionExportType.TOOL_CALL,
-                    "tool_calls x",
+                    "(SELECT c.*, p.parentToolCallId FROM tool_calls c LEFT JOIN script_call_parents p " +
+                        "ON p.turnId = c.turnId AND p.childCallId = c.callId) x",
                     "x.turnId IN ($TURN_SCOPE)",
                     listOf(
                         "id",
@@ -114,6 +117,8 @@ internal data class SessionExportQuery(
                         "version",
                         "argsJson",
                         "argsHash",
+                        "executionStarted",
+                        "parentToolCallId",
                         "state",
                         "modelIntent",
                         "modelCallId",
@@ -213,16 +218,6 @@ internal data class SessionExportQuery(
                         "finishReason",
                     ),
                     identityPrefix = "usage:goal",
-                ),
-                SessionExportQuery(
-                    SessionExportType.USAGE,
-                    "audit_events x",
-                    "x.correlationId IN ($MODEL_SCOPE) AND x.type IN " +
-                        "('budget.request','budget.admitted','budget.result','context.compaction'," +
-                        "'model.failure','model.automatic_retry')",
-                    listOf("id", "correlationId", "type", "redactedPayload", "timestamp"),
-                    "x.timestamp, x.id",
-                    "usage:audit",
                 ),
             )
     }

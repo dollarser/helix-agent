@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.AppInitialization
+import com.hilex.app.audit.runLog
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.infrastructure.agent.RoomTurnRecoveryStore
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
 import com.hilex.core.agent.GoalWakeReason
@@ -19,6 +22,9 @@ import com.hilex.core.model.input.SessionInputSpec
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.mapping.StoredGoal
 import com.hilex.feature.conversation.application.recovery.TurnRecoveryClaim
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +85,11 @@ class ProcessRecoveryTest {
 
         // A fresh process opens the same file and recovers.
         val storage = isolatedStorage(context, "death-1")
+        val filters =
+            listOf("turn-1", "turn-2", "corr-goal-1", "session-3").associateWith {
+                DiagnosticFilter(owner = it, source = "recovery")
+            }
+        val baseline = filters.mapValues { runLog(it.value).size }
         val report = engine(storage, FixedClock(2_000L)).recoverOnStartup()
 
         // --- the report: exactly the leftover work, nothing else
@@ -94,10 +105,10 @@ class ProcessRecoveryTest {
         assertTurnsRecovered(storage)
         assertToolCallsParkedCorrectly(storage)
         assertGoalParkedAndRunClosed(storage)
-        assertRecoveryAuditEvents(storage)
+        assertRecoveryObservations(filters.mapValues { (key, filter) -> runLog(filter).drop(baseline.getValue(key)) })
 
         // --- idempotent: the next start finds nothing left to recover and writes nothing.
-        val auditBefore = storage.auditEvents.recent(1000)
+        val before = filters.mapValues { runLog(it.value) }
         val again = engine(storage, FixedClock(2_000L)).recoverOnStartup()
         assertTrue(again.interruptedTurns.isEmpty())
         assertTrue(again.cancelledToolCalls.isEmpty())
@@ -105,9 +116,7 @@ class ProcessRecoveryTest {
         assertTrue(again.parkedGoals.isEmpty())
         assertTrue(again.closedRuns.isEmpty())
         assertToolCallsParkedCorrectly(storage)
-        assertEquals(auditBefore, storage.auditEvents.recent(1000))
-        assertEquals(3, storage.auditEvents.listByCorrelation("session-1").size)
-        assertEquals(2, storage.auditEvents.listByCorrelation("corr-goal-1").size)
+        assertEquals(before, filters.mapValues { runLog(it.value) })
     }
 
     @Test
@@ -145,10 +154,7 @@ class ProcessRecoveryTest {
                 for (id in report.unreadableTurns) {
                     assertEquals(TurnRecoveryClaim.Unavailable, inspections.claim(id, 4L))
                     assertNull(storage.toolResults.byToolCall("tc-$id"))
-                    assertEquals(
-                        listOf("recovery.turn_unreadable"),
-                        storage.auditEvents.listByCorrelation(id).map { it.type },
-                    )
+                    assertTrue(runLog(DiagnosticFilter(owner = id, event = "recovery.turn_unreadable")).isNotEmpty())
                 }
             } finally {
                 storage.close()
@@ -423,29 +429,52 @@ class ProcessRecoveryTest {
         assertEquals(0L, run1.tokens)
     }
 
-    private fun assertRecoveryAuditEvents(storage: HelixStorage) {
-        // Every state change has its event in the same committed state (doc 9.2).
-        val s1Audit = storage.auditEvents.listByCorrelation("session-1")
+    private fun assertRecoveryObservations(records: Map<String, List<com.hilex.app.audit.RunLogEvidence>>) {
+        val s1Audit = records.getValue("turn-1")
         assertEquals(3, s1Audit.size)
-        val turnEvent = s1Audit.single { it.type == "recovery.turn_interrupted" }
-        assertTrue(turnEvent.redactedPayload.contains("\"turn\":\"turn-1\""))
-        assertTrue(turnEvent.redactedPayload.contains("\"uncertainToolCalls\":[\"call-1\"]"))
-        val cancelledEvent = s1Audit.single { it.type == "recovery.tool_calls_cancelled_before_start" }
-        assertTrue(cancelledEvent.redactedPayload.contains("\"call-2\""))
-        val parkedEvent = s1Audit.single { it.type == "recovery.tool_calls_parked" }
-        assertTrue(parkedEvent.redactedPayload.contains("\"call-1\""))
-        val s2Audit = storage.auditEvents.listByCorrelation("session-2")
+        val turnEvent = s1Audit.single { it.event == "recovery.turn_interrupted" }
+        assertTrue(turnEvent.body.contains("\"turn\":\"turn-1\""))
+        assertTrue(turnEvent.body.contains("\"uncertainToolCalls\":[\"call-1\"]"))
+        val cancelledEvent = s1Audit.single { it.event == "recovery.tool_calls_cancelled_before_start" }
+        assertTrue(cancelledEvent.body.contains("\"call-2\""))
+        val parkedEvent = s1Audit.single { it.event == "recovery.tool_calls_parked" }
+        assertTrue(parkedEvent.body.contains("\"call-1\""))
+        val s2Audit = records.getValue("turn-2")
         assertEquals(2, s2Audit.size)
-        val turn2Event = s2Audit.single { it.type == "recovery.turn_interrupted" }
-        assertTrue(turn2Event.redactedPayload.contains("\"uncertainToolCalls\":[]"))
-        val cancelled2Event = s2Audit.single { it.type == "recovery.tool_calls_cancelled_before_start" }
-        assertTrue(cancelled2Event.redactedPayload.contains("\"call-3\""))
-        val g1Audit = storage.auditEvents.listByCorrelation("corr-goal-1")
+        val turn2Event = s2Audit.single { it.event == "recovery.turn_interrupted" }
+        assertTrue(turn2Event.body.contains("\"uncertainToolCalls\":[]"))
+        val cancelled2Event = s2Audit.single { it.event == "recovery.tool_calls_cancelled_before_start" }
+        assertTrue(cancelled2Event.body.contains("\"call-3\""))
+        val g1Audit = records.getValue("corr-goal-1")
         assertEquals(2, g1Audit.size)
-        assertTrue(g1Audit.any { it.type == "recovery.goal_parked" })
-        val runClosed = g1Audit.single { it.type == "recovery.run_closed" }
-        assertTrue(runClosed.redactedPayload.contains("\"outcome\":\"INTERRUPTED\""))
-        assertEquals(0, storage.auditEvents.listByCorrelation("session-3").size)
+        assertTrue(g1Audit.any { it.event == "recovery.goal_parked" })
+        val runClosed = g1Audit.single { it.event == "recovery.run_closed" }
+        assertTrue(runClosed.body.contains("\"outcome\":\"INTERRUPTED\""))
+        assertEquals(0, records.getValue("session-3").size)
+    }
+
+    @Test
+    fun closedRunObservationRoundTripsThePersistedRunId() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val storage = isolatedStorage(context, "escaped-run")
+        val goal = goal("goal-$runId", GoalState.RUNNING.name)
+        val escapedId = "run-\"\\\n\t雪"
+        storage.goals.save(goal)
+        storage.goalRuns.open(escapedId, goal.id, GoalWakeReason.USER_OPEN.name, 1_000L)
+
+        val report = engine(storage, FixedClock(2_000L)).recoverOnStartup()
+        assertEquals(listOf(escapedId), report.closedRuns)
+        assertEquals("INTERRUPTED", storage.goalRuns.resolve(escapedId).outcome)
+        val filter = DiagnosticFilter(owner = goal.correlationId, event = "recovery.run_closed")
+        val body = Json.parseToJsonElement(runLog(filter).single().body)
+        assertEquals(
+            buildJsonObject {
+                put("goal", goal.id)
+                put("run", escapedId)
+                put("outcome", "INTERRUPTED")
+            },
+            body,
+        )
     }
 
     private fun seedPreDeathState(storage: HelixStorage) {
@@ -495,6 +524,7 @@ class ProcessRecoveryTest {
             GoalDurableUsageLedger.Delta(toolCalls = 1, durationMillis = 1_000),
             6_000L,
         )
+        DiagnosticArchives.clear(DiagnosticFilter(owner = dying.goals.resolve("goal-usage").correlationId))
         dying.close()
 
         val recovered = isolatedStorage(context, "usage-checkpoint")
@@ -541,9 +571,6 @@ class ProcessRecoveryTest {
         assertNull(run.outcome)
         assertNull(run.endedAt)
         assertEquals(listOf(run), storage.goalRuns.listOpenByGoal(goal.id))
-        val audit = storage.auditEvents.listByCorrelation(goal.correlationId).single()
-        assertTrue(audit.redactedPayload.contains("\"exhausted\":null"))
-        assertTrue(audit.redactedPayload.contains("\"modelCalls\":1"))
     }
 
     @Test
@@ -567,7 +594,7 @@ class ProcessRecoveryTest {
         val first = engine(reopened, FixedClock(999_999L)).recoverOnStartup()
         assertEquals(listOf("exhausted-run"), first.closedRuns)
         val recovered = reopened.goalRuns.resolve("exhausted-run")
-        val auditCount = reopened.auditEvents.listByCorrelation(seeded.correlationId).size
+        val auditCount = runLog(DiagnosticFilter(owner = seeded.correlationId, source = "recovery")).size
         repeat(2) {
             val report = engine(reopened, FixedClock(999_999L)).recoverOnStartup()
             assertTrue(report.closedRuns.isEmpty())
@@ -579,7 +606,7 @@ class ProcessRecoveryTest {
         assertEquals(100L, recovered.wakeDurationMillis)
         assertEquals(7L, recovered.tokens)
         assertEquals(before.modelCalls, recovered.modelCalls)
-        assertEquals(auditCount, reopened.auditEvents.listByCorrelation(seeded.correlationId).size)
+        assertEquals(auditCount, runLog(DiagnosticFilter(owner = seeded.correlationId, source = "recovery")).size)
         assertEquals(GoalState.PAUSED.name, reopened.goals.resolve(seeded.id).state)
     }
 

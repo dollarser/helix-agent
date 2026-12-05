@@ -65,6 +65,8 @@ data class SessionInputEntity(
     val delegationSourceCallId: String? = null,
     val delegationRequestKey: String? = null,
     val delegationGrantRevision: Long? = null,
+    val recoveryClaimRevision: Long? = null,
+    val recoveryResumedAt: Long? = null,
 )
 
 /** NO_ACTION protects accepted attachment references from independent artifact deletion. */

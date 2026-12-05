@@ -19,6 +19,7 @@ import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.Sha256
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
+import com.hilex.core.model.observe
 import com.hilex.core.policy.DataOrigin
 import com.hilex.tools.browser.BrowserSearchExecutor
 import com.hilex.tools.framework.ApprovalRequest
@@ -30,6 +31,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Owns tool dispatch facts, approval decisions and ordered durable tool settlement. Also the
@@ -392,39 +395,54 @@ internal class ApplicationToolGateway(
         origin: ToolSettlementOrigin? = null,
     ): PreparedToolCall {
         val businessArgs = rawArgsJson
-        return if (store.reserveGoalCall(turn.id, toolCallId)) {
-            prepareAdmittedToolCall(
-                turn,
-                toolCallId,
-                toolNameRaw,
-                businessArgs,
-                modelIntent,
-                mode,
-                chatToolsEnabled,
-                bindingRef,
-                bindingRequired,
-                origin,
-            )
-        } else {
-            PreparedToolCall(
-                toolCallId,
-                toolNameRaw,
-                null,
-                null,
-                outcomeStore.persistPreDispatchDenied(
-                    turn.id,
+        val prepared =
+            if (store.reserveGoalCall(turn.id, toolCallId)) {
+                prepareAdmittedToolCall(
+                    turn,
                     toolCallId,
                     toolNameRaw,
                     businessArgs,
-                    "unknown",
-                    DispatchOutcomeCode.BUDGET_EXHAUSTED,
-                    "Goal tool-call budget exhausted.",
-                    PreDispatchDenialKind.FRAMEWORK_REJECTED,
                     modelIntent,
+                    mode,
+                    chatToolsEnabled,
+                    bindingRef,
+                    bindingRequired,
                     origin,
-                ),
+                )
+            } else {
+                PreparedToolCall(
+                    toolCallId,
+                    toolNameRaw,
+                    null,
+                    null,
+                    outcomeStore.persistPreDispatchDenied(
+                        turn.id,
+                        toolCallId,
+                        toolNameRaw,
+                        businessArgs,
+                        "unknown",
+                        DispatchOutcomeCode.BUDGET_EXHAUSTED,
+                        "Goal tool-call budget exhausted.",
+                        PreDispatchDenialKind.FRAMEWORK_REJECTED,
+                        modelIntent,
+                        origin,
+                    ),
+                )
+            }
+        prepared.preSettled?.let { stop ->
+            val scope =
+                com.hilex.core.model
+                    .RunLogScope(turn.sessionId, turn.id, origin?.modelCallId, toolCallId)
+            com.hilex.app.diagnostics.runObservationSink.observe(
+                scope,
+                "tool.dispatch_finished",
+                buildJsonObject {
+                    put("resultCode", stop.code.name)
+                    put("stage", "PRE_DISPATCH")
+                },
             )
         }
+        return prepared
     }
 
     private fun prepareAdmittedToolCall(
@@ -532,6 +550,8 @@ internal class ApplicationToolGateway(
                     bindingRef = bindingRef,
                     bindingPinned = true,
                     onExecutionStarting = executionStarting(toolCallId, row),
+                    modelCallId = origin?.modelCallId,
+                    logOperationClass = descriptor?.operationClass,
                 )
         dispatchFacts[toolCallId] =
             DispatchFacts(

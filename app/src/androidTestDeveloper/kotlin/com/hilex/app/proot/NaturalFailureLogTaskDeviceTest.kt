@@ -6,6 +6,7 @@ import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.application.tools.ToolFailureContent
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
@@ -32,7 +33,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -415,18 +415,14 @@ class NaturalFailureLogTaskDeviceTest {
             } == true
         val audits =
             calls.associate { call ->
-                call.id to
-                    c.storage.auditEvents
-                        .listByCorrelation(call.id)
-                        .filter { it.type == "tool_dispatch" }
+                call.id to dispatchLog(call.id, call.turnId)
             }
         val unexpected =
             calls.filter { call ->
                 c.storage.executions.byToolCall(call.id) != null ||
                     audits.getValue(call.id).any { event ->
-                        val payload = Json.parseToJsonElement(event.redactedPayload).jsonObject
-                        payload["operationClass"]?.jsonPrimitive?.content == "CODE_EXECUTION" &&
-                            payload["executionStartedAt"]?.let { it != JsonNull } == true
+                        event.event == "tool.execution_started" &&
+                            event.record["operationClass"]?.jsonPrimitive?.content == "CODE_EXECUTION"
                     }
             }
         val unchanged =
@@ -528,9 +524,7 @@ class NaturalFailureLogTaskDeviceTest {
                             put(
                                 "dispatchAudit",
                                 JsonArray(
-                                    audits.getValue(call.id).map {
-                                        Json.parseToJsonElement(it.redactedPayload)
-                                    },
+                                    audits.getValue(call.id).map { it.record },
                                 ),
                             )
                         }

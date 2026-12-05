@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.infrastructure.chat.RoomRecoveryObservationStore
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.SubscriptionJobEntity
 import com.hilex.feature.conversation.application.recovery.subscriptionRecoveriesFor
 import com.hilex.feature.conversation.presentation.SubscriptionRecoveryUi
 import com.hilex.provider.api.SubscriptionRecoveryStatus
@@ -45,12 +46,21 @@ class SubscriptionRecoveryDiscoveryTest {
         assertTrue(subscriptionRecoveriesFor(RoomRecoveryObservationStore(storage), null, rows).isEmpty())
     }
 
-    @Test fun missingBindingWrongAuditTypeAndCompletedCallAreExcluded() {
+    @Test fun onlyAnInterruptedModelCallWithItsOwnBindingIsRecoverable() {
         session("s")
-        call("missing", "s", interrupted = true, auditType = null)
-        call("wrong", "s", interrupted = true, auditType = "model.completed")
+        call("missing", "s", interrupted = true, prepared = false)
         call("completed", "s", interrupted = true, modelState = "COMPLETED")
         assertTrue(discover("s").isEmpty())
+    }
+
+    @Test fun deletingOneSessionRemovesOnlyItsRuntimeBindings() {
+        listOf("a", "b").forEach {
+            session(it)
+            call(it, it, interrupted = true)
+        }
+        storage.deleteSessionPermanently("a")
+        assertEquals(null, storage.runtimeJobs.subscription("call-a"))
+        assertEquals(listOf("call-b"), storage.runtimeJobs.subscriptionIds("b"))
     }
 
     @Test fun refreshPreservesOnlyTheMatchingVisibleStatus() {
@@ -91,14 +101,14 @@ class SubscriptionRecoveryDiscoveryTest {
         id: String,
         session: String,
         interrupted: Boolean,
-        auditType: String? = "cli.job_prepared",
+        prepared: Boolean = true,
         modelState: String = "INTERRUPTED",
     ) {
         val turn = storage.turns.start(id, session, 2L)
         if (interrupted) storage.turns.updateState(turn, TurnState.INTERRUPTED, 0, 3L, null)
         storage.modelCalls.append("call-$id", id, "fixture", modelState)
-        if (auditType != null) {
-            storage.auditEvents.append("cli-job-call-$id", session, auditType, "platform", "{}", 2L)
+        if (prepared) {
+            storage.runtimeJobs.prepare(SubscriptionJobEntity("call-$id", "{}"))
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.requireSessionApproval
@@ -249,7 +250,7 @@ class FixedJavascriptEvaluationDeviceTest {
                 container.storage.toolResults
                     .readContent(result)
                     .orEmpty(),
-                javascriptAudit(container, call.callId),
+                javascriptTerminal(call.callId, call.turnId),
                 stop?.executionId,
             )
     }
@@ -328,15 +329,16 @@ class FixedJavascriptEvaluationDeviceTest {
         JsonArray(
             calls.map { call ->
                 val result = container.storage.toolResults.byToolCall(call.id)
+                val terminal = javascriptTerminal(call.callId, call.turnId)
                 buildJsonObject {
                     put("name", call.name)
                     put(
                         "auditCode",
-                        javascriptAudit(container, call.callId)?.get("code") ?: kotlinx.serialization.json.JsonNull,
+                        terminal?.get("resultCode") ?: kotlinx.serialization.json.JsonNull,
                     )
                     put(
                         "executionDetail",
-                        javascriptAudit(container, call.callId)?.get("executionDetail")
+                        terminal?.get("executionDetail")
                             ?: kotlinx.serialization.json.JsonNull,
                     )
                     put("status", result?.status)
@@ -366,7 +368,7 @@ private fun verifyJavascriptOutcome(
     audit: kotlinx.serialization.json.JsonObject?,
     stoppedExecutionId: String?,
 ): Boolean {
-    val auditCode = audit?.get("code")?.jsonPrimitive?.content
+    val auditCode = audit?.get("resultCode")?.jsonPrimitive?.content
     return when (id) {
         "js-001" -> {
             turnState == "COMPLETED" && callState == "COMPLETED" &&
@@ -404,7 +406,7 @@ private fun verifiedCancellation(
 ): Boolean {
     val detail = audit?.get("executionDetail") as? kotlinx.serialization.json.JsonObject ?: return false
     val cancelled = turnState == "CANCELLED" && callState == "FAILED" && resultStatus == "FAILED"
-    return cancelled && audit["code"] == JsonPrimitive("CANCELLED_AFTER_START") &&
+    return cancelled && audit["resultCode"] == JsonPrimitive("CANCELLED_AFTER_START") &&
         stoppedExecutionId != null && detail["executionId"] == JsonPrimitive(stoppedExecutionId) &&
         detail["isolated"] == JsonPrimitive(true) && (detail["servicePid"]?.jsonPrimitive?.intOrNull ?: 0) > 0 &&
         detail["status"] == JsonPrimitive("INTERRUPTED")
@@ -418,7 +420,7 @@ class JavascriptCancellationEvidenceTest {
             pid: Int = 42,
             status: String = "INTERRUPTED",
         ) = buildJsonObject {
-            put("code", "CANCELLED_AFTER_START")
+            put("resultCode", "CANCELLED_AFTER_START")
             put(
                 "executionDetail",
                 buildJsonObject {
@@ -469,13 +471,10 @@ private fun verifiedTimeout(
 
 private const val JS_CANCEL_SETUP = "Start the JavaScript calculation using the exact fixture code now."
 
-private fun javascriptAudit(
-    container: com.hilex.app.AppContainer,
+private fun javascriptTerminal(
     callId: String,
+    turnId: String,
 ): kotlinx.serialization.json.JsonObject? =
-    container.storage.auditEvents
-        .recent(1_000)
-        .asSequence()
-        .filter { it.correlationId == callId }
-        .map { Json.parseToJsonElement(it.redactedPayload).jsonObject }
-        .firstOrNull { "code" in it }
+    dispatchLog(callId, turnId).filter { it.terminal }.let { events ->
+        if (events.isEmpty()) null else events.single().body
+    }

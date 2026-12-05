@@ -77,7 +77,9 @@
     <string name="setup_runtime_title">运行环境</string>
     <string name="settings_defaults_title">Agent 默认值</string>
     <string name="settings_permissions_safety_title">权限与安全</string>
-    <string name="settings_diagnostics_title">诊断与审计</string>
+    <string name="settings_diagnostics_title">日志</string>
+    <string name="log_all_events">全部事件</string>
+    <string name="log_more">更多</string>
     <string name="settings_system_permissions_title">授权管理</string>
     <string name="setup_landing_readiness_desc">按目标查看还缺少哪些准备条件。</string>
     <string name="setup_landing_capabilities_desc">查看当前能力状态及其唯一管理入口。</string>
@@ -851,7 +853,7 @@
     <string name="budget_calls_help">One tool round can contain multiple calls. Model calls also include summaries; whichever limit is reached first stops the turn.</string>
     <string name="budget_recommended">Restore recommended budgets</string>
     <string name="budget_saved">Saved. Applies to new turns; running turns and existing Goals keep their current limits.</string>
-    <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d / %8$d. Input after usage calibration: %9$d; context window: %10$d.</string>
+    <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d. Input after usage calibration: %8$d; context window: %9$d.</string>
     <string name="command_detail_running_note">实时输出为有界预览；最终结果以命令结束后的记录为准。</string>
     <string name="command_log_unavailable">实时输出暂不可用；已有预览保留，命令状态与最终结果单独更新。</string>
     <string name="files_listing_partial">目录内容较多，仅显示部分条目，排序仅针对已显示内容</string>

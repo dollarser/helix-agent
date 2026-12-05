@@ -87,6 +87,12 @@ interface TurnRoundStore {
         nextModelCallId: String,
     ): ResponseCommitReceipt
 
+    fun recordBudgetRequest(
+        modelCallId: String,
+        payload: String,
+        summary: Boolean,
+    )
+
     fun recordDiagnostic(
         modelCallId: String,
         type: String,

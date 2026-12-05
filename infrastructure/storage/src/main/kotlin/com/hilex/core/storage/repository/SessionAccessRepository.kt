@@ -6,6 +6,8 @@ import com.hilex.core.storage.dao.SessionAccessDao
 import com.hilex.core.storage.dao.SessionAccessExecution
 import com.hilex.core.storage.dao.SessionAccessSummary
 import com.hilex.core.storage.dao.SessionHistoryDao
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** An immutable resolved scope, not authority supplied by tool arguments. */
 class SessionAccess internal constructor(
@@ -21,6 +23,7 @@ class SessionAccess internal constructor(
 class SessionAccessRepository(
     private val dao: SessionAccessDao,
     private val history: SessionHistoryDao,
+    private val observeGrant: (AuthorizationChange) -> Unit = {},
 ) {
     /** Called only by the explicit user scope editor, never by model tools. */
     fun setGrant(
@@ -29,7 +32,24 @@ class SessionAccessRepository(
         read: Boolean,
         manage: Boolean,
         delegateTasks: Boolean = false,
-    ) = dao.setGrant(source, target, read, manage, delegateTasks)
+    ) = dao.setGrant(source, target, read, manage, delegateTasks).also { row ->
+        observeGrant(
+            AuthorizationChange(
+                "session.access_grant",
+                row.sourceSessionId,
+                System.currentTimeMillis(),
+                buildJsonObject {
+                    put("actor", "user")
+                    put("sourceSessionId", row.sourceSessionId)
+                    put("targetSessionId", row.targetSessionId)
+                    put("readHistory", row.readHistory)
+                    put("manageMetadata", row.manageMetadata)
+                    put("delegateTasks", row.delegateTasks)
+                    put("revision", row.revision)
+                },
+            ),
+        )
+    }
 
     fun grants(source: String) = dao.grants(source)
 

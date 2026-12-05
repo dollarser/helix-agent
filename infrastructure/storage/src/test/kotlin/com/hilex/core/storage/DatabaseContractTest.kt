@@ -34,12 +34,15 @@ class DatabaseContractTest {
             "turns",
             "model_calls",
             "tool_calls",
+            "script_call_parents",
             "tool_results",
             "approvals",
             "interaction_receipts",
+            "job_observations",
+            "proot_jobs",
+            "subscription_jobs",
             "executions",
             "artifacts",
-            "audit_events",
             "provider_configs",
             "runtime_installs",
             "plans",
@@ -163,17 +166,46 @@ class DatabaseContractTest {
     @Test
     fun `every portable backup table and typed column exists in the current schema`() {
         assertEquals(PortableTables.columns.keys, PortableTables.integers.keys)
-        assertTrue(expectedTables.containsAll(PortableTables.columns.keys))
+        val localOnly =
+            setOf(
+                "conversation_start_project",
+                "session_access_grants",
+                "session_creation_grants",
+                "session_creation_receipts",
+                "message_search",
+                "approvals",
+                "interaction_receipts",
+                "job_observations",
+                "runtime_installs",
+                "goal_usage_reservations",
+                "mcp_capabilities",
+                "capability_grants",
+                "execution_targets",
+                "high_sensitivity_rules",
+                "a2a_capabilities",
+                "a2a_tasks",
+                "session_permission_configs",
+                "tool_availability",
+                "session_permission_defaults",
+                "session_permission_drafts",
+                "session_delegation_receipts",
+                "turn_runtime_records",
+                "proot_jobs",
+                "subscription_jobs",
+            )
+        assertEquals(expectedTables - localOnly, PortableTables.columns.keys)
         PortableTables.columns.forEach { (table, portableColumns) ->
-            assertTrue("Unknown portable column in $table", columns(table).containsAll(portableColumns))
+            // Only the original host can attest that a job handle is a current observation.
+            val excluded = if (table == "tool_calls") setOf("jobObservation") else emptySet()
+            assertEquals("Portable fields in $table", columns(table).toSet() - excluded, portableColumns.toSet())
             assertEquals("Duplicate portable column in $table", portableColumns.size, portableColumns.toSet().size)
-            val integers = PortableTables.integers.getValue(table)
-            assertTrue("Unknown integer column in $table", portableColumns.containsAll(integers))
             val fields = (entity(table).entries.getValue("fields") as Value.Arr).items.map { it as Value.Obj }
-            integers.forEach { name ->
-                val field = fields.single { (it.entries.getValue("columnName") as Value.Str).value == name }
-                assertEquals("$table.$name", "INTEGER", (field.entries.getValue("affinity") as Value.Str).value)
-            }
+            val integers = fields.filter { (it.entries.getValue("affinity") as Value.Str).value == "INTEGER" }
+            assertEquals(
+                "Portable integer fields in $table",
+                integers.map { (it.entries.getValue("columnName") as Value.Str).value }.toSet() - excluded,
+                PortableTables.integers.getValue(table),
+            )
         }
     }
 
@@ -217,6 +249,9 @@ class DatabaseContractTest {
                 "callIndex",
                 "ordinal",
                 "createdAt",
+                "executionStarted",
+                "jobObservation",
+                "correctableRejection",
             ),
             columns("tool_calls"),
         )
@@ -318,6 +353,7 @@ class DatabaseContractTest {
     @Test
     fun `legacy internal tables are absent from the baseline`() {
         val tables = entities().map { (it.entries.getValue("tableName") as Value.Str).value }.toSet()
+        assertFalse("audit_events" in tables)
         assertFalse("tool_approval_preferences" in tables)
         assertFalse("tool_registration_baseline" in tables)
         assertFalse("tool_baseline_meta" in tables)

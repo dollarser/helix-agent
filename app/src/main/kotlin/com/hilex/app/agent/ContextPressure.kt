@@ -23,19 +23,16 @@ internal object ContextPressure {
         val eligible = if (boundary >= 0) calls.drop(boundary + 1) else calls
         val providerId = storage.sessions.resolve(sessionId).providerId ?: return 0
         val config = storage.providerConfigs.resolve(providerId)
-        return lastMeasuredInput(eligible, config.transportIdentity, model) {
-            ChatContextProjection.isSummary(storage, it)
-        } ?: 0
+        return lastMeasuredInput(eligible, config.transportIdentity, model) ?: 0
     }
 
     internal fun lastMeasuredInput(
         calls: List<com.hilex.core.storage.entity.ModelCallEntity>,
         endpoint: String,
         model: String,
-        summary: (String) -> Boolean,
     ): Long? =
         calls.asReversed().firstNotNullOfOrNull {
-            if (it.state == "COMPLETED" && !summary(it.id)) {
+            if (it.state == "COMPLETED" && !it.summaryRequest) {
                 ChatContextProjection.inputFor(it.providerSnapshot, it.usage, endpoint, model)
             } else {
                 null

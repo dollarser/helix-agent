@@ -123,7 +123,7 @@ object FilesDeleteTool {
                     }
                     val entry = store.moveToTrash(path)
                     val trashRef = FileScopePath(path.scopeId, WorkspaceLayout.TRASH + "/" + entry.trashName)
-                    ToolExecutorResult.Completed(
+                    fileMutationResult(
                         buildJsonObject {
                             put("path", JsonPrimitive(path.toModelReference()))
                             put("trashRef", JsonPrimitive(trashRef.toModelReference()))

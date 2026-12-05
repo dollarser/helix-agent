@@ -4,8 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
-import com.hilex.app.approval.DispatchAuditRecord
-import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.DispatchOutcomeCode
@@ -165,26 +164,6 @@ class PlanSubmitIntegrationDeviceTest {
         return holder[0] ?: error("no batch result")
     }
 
-    /** The durable audit rows for the given call ids, parsed back into their typed records. */
-    private fun auditRows(toolCallIds: Set<String>): List<Pair<JsonObject, DispatchAuditRecord>> {
-        val rows =
-            container.storage.auditEvents
-                .recent(1000)
-                .filter { it.correlationId in toolCallIds }
-        return rows.map { row ->
-            val record =
-                StorageAuditSink.parseRow(
-                    row.id,
-                    row.correlationId,
-                    row.type,
-                    row.actor,
-                    row.redactedPayload,
-                )
-                    ?: error("audit row must parse")
-            Json.parseToJsonElement(row.redactedPayload).jsonObject to record
-        }
-    }
-
     // ------------------------------------------------- R2 task 2: production pipeline + real Room
 
     @Test
@@ -245,10 +224,10 @@ class PlanSubmitIntegrationDeviceTest {
         )
 
         // The durable audit row settles SUCCESS and correlates to the exact call.
-        val rows = auditRows(setOf(callId))
+        val rows = dispatchLog(callId).filter { it.terminal }
         assertEquals(1, rows.size)
-        assertEquals(DispatchOutcomeCode.SUCCESS, rows.single().second.code)
-        assertEquals(callId, rows.single().second.correlationId)
+        assertEquals(DispatchOutcomeCode.SUCCESS.name, rows.single().code)
+        assertEquals(callId, rows.single().callId)
     }
 
     // --------------------------------------------- R2 task 3: forged Turn is rejected up front
@@ -362,8 +341,8 @@ class PlanSubmitIntegrationDeviceTest {
                 .list()
                 .size,
         )
-        val rows = auditRows(setOf(callId))
+        val rows = dispatchLog(callId).filter { it.terminal }
         assertEquals(1, rows.size)
-        assertEquals(DispatchOutcomeCode.CANCELLED_BEFORE_START, rows.single().second.code)
+        assertEquals(DispatchOutcomeCode.CANCELLED_BEFORE_START.name, rows.single().code)
     }
 }

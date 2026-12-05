@@ -685,7 +685,7 @@ class SessionInputQueueDeviceTest {
                 val displayed = chat.pendingInputViews(session).await().single { it.inputId == parked.inputId }
                 assertTrue(displayed.needsAttention)
                 assertEquals(parked.blockedReason, displayed.blockedReason)
-                assertNull(storage.auditEvents.find("input-recovery:${parked.inputId}"))
+                assertNull(storage.sessionInputs.recoveryClaimRevision(parked.inputId))
                 assertEquals(queued.text, storage.sessionInputs.readText(parked))
                 assertNull(parked.consumedTurnId)
                 assertNull(parked.messageId)
@@ -784,12 +784,7 @@ class SessionInputQueueDeviceTest {
         input: com.hilex.core.storage.repository.SessionInputRecord,
     ) {
         assertEquals(SessionInputState.FAILED, input.state)
-        assertEquals(
-            1,
-            storage.auditEvents.listByCorrelation(input.sessionId).count {
-                it.id == "input-recovery:${input.inputId}"
-            },
-        )
+        assertTrue(storage.sessionInputs.recoveryClaimRevision(input.inputId) != null)
         assertEquals(
             1,
             storage.messages.listBySession(input.sessionId).count {

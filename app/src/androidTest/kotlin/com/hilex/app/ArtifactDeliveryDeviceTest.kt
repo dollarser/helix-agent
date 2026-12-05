@@ -1,5 +1,7 @@
 package com.hilex.app
 
+import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +18,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.audit.diagnosticLines
 import com.hilex.app.chat.ArtifactRowUi
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.files.ConflictPolicy
 import com.hilex.app.files.ExportTarget
 import com.hilex.app.files.TransferItemStatus
@@ -337,28 +341,35 @@ class ArtifactDeliveryDeviceTest {
         compose.resetDeterministicUiState()
         val container = compose.container()
         seedWorkspaceArtifact("output/ext-viewer.txt", "HXA203 external body\n".toByteArray())
-        val context = compose.activity
-        assertEquals(
-            ArtifactExternalOpenResult.NoViewer,
-            openArtifactExternal(
-                context,
-                container.fileManager,
-                APP_SCOPE,
-                "output/ext-viewer.txt",
-                "application/x-helix-never-registered",
-            ),
-        )
-        val real =
-            openArtifactExternal(context, container.fileManager, APP_SCOPE, "output/ext-viewer.txt", null)
-        assertTrue(
-            "staging + provider + launch must not fail for a real file (got $real)",
-            real != ArtifactExternalOpenResult.Failed,
-        )
-        if (real == ArtifactExternalOpenResult.Launched) {
-            // A chooser is now on top of the test activity: send a back key and let it settle.
-            Thread.sleep(800)
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-            compose.waitForIdle()
+        val activity = compose.activity
+        val launches = mutableListOf<String?>()
+        val context =
+            object : ContextWrapper(activity) {
+                @Suppress("DEPRECATION") // The request code lets this fixture finish only its own chooser.
+                override fun startActivity(intent: Intent) {
+                    launches += intent.action
+                    compose.runOnUiThread { activity.startActivityForResult(intent, VIEWER_REQUEST) }
+                }
+            }
+        try {
+            assertEquals(
+                ArtifactExternalOpenResult.NoViewer,
+                openArtifactExternal(
+                    context,
+                    container.fileManager,
+                    APP_SCOPE,
+                    "output/ext-viewer.txt",
+                    "application/x-helix-never-registered",
+                ),
+            )
+            assertTrue(launches.isEmpty())
+            val real = openArtifactExternal(context, container.fileManager, APP_SCOPE, "output/ext-viewer.txt", null)
+            assertTrue("staging + provider + launch failed", real != ArtifactExternalOpenResult.Failed)
+            val expected =
+                if (real == ArtifactExternalOpenResult.Launched) listOf(Intent.ACTION_CHOOSER) else emptyList()
+            assertEquals(expected, launches)
+        } finally {
+            compose.runOnUiThread { activity.finishActivity(VIEWER_REQUEST) }
         }
     }
 
@@ -611,18 +622,18 @@ class ArtifactDeliveryDeviceTest {
 
     // ---------- fact checks + utilities ----------
 
-    /** The durable rows a delivery read must never grow: turns, tool calls, audit events. */
+    /** A delivery read preserves turn and call counts and the session’s diagnostic records. */
     private data class Facts(
         val turns: Int,
         val calls: Int,
-        val audits: Int,
+        val observations: List<String>,
     )
 
     private fun facts(storage: HelixStorage): Facts =
         Facts(
             storage.turns.listBySession(fixtureSessionId).size,
             storage.toolCalls.listByTurn(fixtureTurnId).size,
-            storage.auditEvents.listByCorrelation(fixtureSessionId).size,
+            diagnosticLines(DiagnosticFilter(sessionId = fixtureSessionId)),
         )
 
     /** Polls [condition] every 25 ms for up to 30 s. */
@@ -641,6 +652,7 @@ class ArtifactDeliveryDeviceTest {
             .joinToString("") { "%02x".format(it) }
 
     companion object {
+        private const val VIEWER_REQUEST = 203
         private const val APP_SCOPE = "app"
     }
 }

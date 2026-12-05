@@ -6,6 +6,8 @@ import com.hilex.core.storage.dao.SessionAccessSummary
 import com.hilex.core.storage.dao.SessionHistoryDao
 import com.hilex.core.storage.entity.SessionAccessGrantEntity
 import com.hilex.core.storage.entity.SessionEntity
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,24 +26,22 @@ class SessionAccessRepositoryTest {
         fixture.repository.setGrant("source", "target", true, false)
         unavailable { fixture.repository.validate(caller, access) }
         assertEquals(3L, fixture.repository.resolve(caller, "target").revision)
-        assertEquals(3, fixture.dao.audits.size)
+        assertEquals(
+            listOf(1L, 2L, 3L),
+            fixture.events.map {
+                it.fields
+                    .getValue("revision")
+                    .jsonPrimitive.long
+            },
+        )
+        assertEquals("session.access_grant", fixture.events.last().event)
         assertEquals(
             "user",
-            fixture.dao.audits
+            fixture.events
                 .last()
-                .actor,
-        )
-        assertEquals(
-            "session.access_grant",
-            fixture.dao.audits
-                .last()
-                .type,
-        )
-        assertTrue(
-            fixture.dao.audits
-                .last()
-                .redactedPayload
-                .contains("\"revision\":3"),
+                .fields
+                .getValue("actor")
+                .jsonPrimitive.content,
         )
     }
 
@@ -141,7 +141,8 @@ class SessionAccessRepositoryTest {
                     else -> error("Unexpected query ${method.name}")
                 }
             } as SessionHistoryDao
-        val repository = SessionAccessRepository(dao, history)
+        val events = mutableListOf<AuthorizationChange>()
+        val repository = SessionAccessRepository(dao, history) { events.add(it) }
 
         private fun session(id: String) = if (id == "missing") null else SessionEntity(id, id, null, null, 0L, null)
     }
@@ -156,12 +157,6 @@ class SessionAccessRepositoryTest {
             target: String,
             terminalStates: List<String>,
         ): SessionAccessExecution? = targetExecution?.takeIf { it.state !in terminalStates }.also { afterExecution() }
-
-        val audits = mutableListOf<com.hilex.core.storage.entity.AuditEventEntity>()
-
-        override fun appendGrantAudit(event: com.hilex.core.storage.entity.AuditEventEntity) {
-            audits.add(event)
-        }
 
         override fun grant(
             source: String,

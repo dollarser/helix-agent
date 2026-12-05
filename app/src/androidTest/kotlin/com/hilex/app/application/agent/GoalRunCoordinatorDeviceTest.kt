@@ -215,7 +215,7 @@ class GoalRunCoordinatorDeviceTest {
             assertEquals(GoalState.PAUSED.name, storage.goals.resolve(id).state)
             val closed = storage.goalRuns.resolve(first.runId)
             assertEquals("RUN_FINISHED", closed.outcome)
-            GoalRunSettlement(storage, clock) { UUID.randomUUID().toString() }.settle("first")
+            GoalRunSettlement(storage, clock).settle("first")
             assertEquals(closed, storage.goalRuns.resolve(first.runId))
             assertNotNull(coordinator.start(request(id, "second")))
             assertEquals(closed, storage.goalRuns.resolve(first.runId))

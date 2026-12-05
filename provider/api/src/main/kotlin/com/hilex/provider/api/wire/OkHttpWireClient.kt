@@ -1,5 +1,6 @@
 package com.hilex.provider.api.wire
 
+import com.hilex.provider.api.BodyWriteReceipt
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -57,6 +58,7 @@ public class OkHttpWireClient(
 ) : WireClient {
     override suspend fun open(request: WireRequest): WireResponse =
         suspendCancellableCoroutine { continuation ->
+            val receipt = continuation.context[BodyWriteReceipt]
             val call =
                 client.newCall(
                     Request0Builder.build(
@@ -67,7 +69,7 @@ public class OkHttpWireClient(
                             request.body,
                         ),
                         JSON_MEDIA_TYPE,
-                        singleUse = true,
+                        onWritten = { receipt?.mark(request) },
                     ),
                 )
             continuation.invokeOnCancellation { call.cancel() }
@@ -180,7 +182,7 @@ public class OkHttpWireClient(
         fun build(
             request: WireRequest,
             mediaType: okhttp3.MediaType,
-            singleUse: Boolean,
+            onWritten: () -> Unit,
         ): okhttp3.Request =
             okhttp3.Request
                 .Builder()
@@ -195,7 +197,7 @@ public class OkHttpWireClient(
                                 }?.value
                                 ?.toMediaType() ?: mediaType
                         val body = it.toRequestBody(contentType)
-                        if (singleUse) SingleUseBody(body) else body
+                        SingleUseBody(body, onWritten)
                     },
                 ).apply { request.headers.forEach { (name, value) -> header(name, value) } }
                 .build()
@@ -204,6 +206,7 @@ public class OkHttpWireClient(
     /** Also blocks HTTP follow-ups (for example 503 + Retry-After: 0), not just connection recovery. */
     private class SingleUseBody(
         private val body: okhttp3.RequestBody,
+        private val onWritten: () -> Unit,
     ) : okhttp3.RequestBody() {
         override fun contentType() = body.contentType()
 
@@ -211,6 +214,9 @@ public class OkHttpWireClient(
 
         override fun isOneShot() = true
 
-        override fun writeTo(sink: okio.BufferedSink) = body.writeTo(sink)
+        override fun writeTo(sink: okio.BufferedSink) {
+            body.writeTo(sink)
+            onWritten()
+        }
     }
 }

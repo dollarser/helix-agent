@@ -22,7 +22,12 @@ import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelFailureDiagnostic
 import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.RunLogScope
+import com.hilex.core.model.RunObservationSink
 import com.hilex.core.model.TurnState
+import com.hilex.core.model.observe
+import com.hilex.provider.api.WireExchangeObservation
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -43,6 +48,7 @@ class AgentLoop(
     private val clock: Clock,
     private val idGenerator: () -> String,
     private val monotonicClock: () -> Long = System::nanoTime,
+    private val observations: RunObservationSink = RunObservationSink.NONE,
     private val beforeModelStream: (
         suspend (String, String, com.hilex.provider.api.ProviderDescriptor, ModelRequest) -> Unit
     )? = null,
@@ -88,6 +94,7 @@ class AgentLoop(
         var compactionRound = compactionCycles.create(sessionId, turnId, providerId, context)
         var toolRounds = runtimeRecord?.admittedToolRounds ?: 0
         var finalResponsePending = false
+        var previousSummary: RunLogScope? = null
         var modelRetries = 0
         var recoveryStartedNanos: Long? = null
         val budgetTracker =
@@ -112,8 +119,7 @@ class AgentLoop(
             if (finalResponsePending) context = context.copy(tools = emptyList())
             val prepared = compactionRound.prepare(context)
             context = prepared.context
-            coordinator.recordDiagnostic(
-                "budget.request",
+            val budgetRequest =
                 RequestBudgetDiagnostics.request(
                     context,
                     control.budgets,
@@ -121,8 +127,8 @@ class AgentLoop(
                     budgetTracker,
                     compactionRound.admissionInput(context),
                     contextSettings.windowSource,
-                ),
-            )
+                )
+            coordinator.recordBudgetRequest(budgetRequest, prepared.plan != null)
             prepared.failure?.let {
                 coordinator.recordDiagnostic(
                     "budget.result",
@@ -181,6 +187,27 @@ class AgentLoop(
                 )
             }
             beforeModelStream?.invoke(turnId, coordinator.snapshot().modelCallId, provider.descriptor, request)
+            val attemptScope =
+                RunLogScope(
+                    sessionId,
+                    turnId,
+                    coordinator.snapshot().modelCallId,
+                    attempt =
+                        prepared.summaryAttempt ?: (modelRetries + 1),
+                )
+            if ((prepared.summaryAttempt ?: 0) > 1) {
+                previousSummary?.let { prior ->
+                    observations.observe(
+                        prior,
+                        "model.retry_scheduled",
+                        kotlinx.serialization.json.buildJsonObject {
+                            put("nextModelCallId", JsonPrimitive(attemptScope.modelCallId))
+                            put("summary", JsonPrimitive(true))
+                        },
+                    )
+                }
+            }
+            previousSummary = attemptScope.takeIf { compaction != null }
             val acc =
                 collectModelStream(
                     coordinator,
@@ -192,6 +219,7 @@ class AgentLoop(
                     if (compaction == null) context.sourceMessageIds else emptySet(),
                     manifestJson,
                     inputDelivery,
+                    attemptScope,
                 )
             val decision = acc.terminal(execution.isCancelled(turnId))
             val accountingFailure = admission.finish(acc)
@@ -239,7 +267,16 @@ class AgentLoop(
                     "{\"attempt\":${modelRetries + 1},\"delayMillis\":$retryDelay," +
                         "\"elapsedMillis\":$recoveryElapsed,\"phase\":\"BACKOFF\"}",
                 )
-                coordinator.retryEmptyModelStream(idGenerator())
+                val nextModelCallId = idGenerator()
+                coordinator.retryEmptyModelStream(nextModelCallId)
+                observations.observe(
+                    attemptScope,
+                    "model.retry_scheduled",
+                    kotlinx.serialization.json.buildJsonObject {
+                        put("delayMillis", JsonPrimitive(retryDelay))
+                        put("nextModelCallId", JsonPrimitive(nextModelCallId))
+                    },
+                )
                 modelRetries += 1
                 kotlinx.coroutines.delay(retryDelay)
                 continue
@@ -442,11 +479,13 @@ class AgentLoop(
         sourceMessageIds: Set<String>,
         manifestJson: String? = null,
         inputDelivery: AgentInputBoundary?,
+        attemptScope: RunLogScope,
     ): ModelStreamState {
         // Per-request prompt record (research doc section 4.4): commits to THIS model-call row
         // plus its audit event before the wire call; summary calls carry no record.
         coordinator.recordPromptSnapshot(prompt, !publishText)
-        coordinator.recordRequestManifest(manifestJson)
+        val deliveries = ToolDeliveryManifest(manifestJson, coordinator::recordRequestManifest)
+        deliveries.compiled(request)
         val acc = coordinator.beginModelStream(compacting = !publishText)
         execution.checkActive(coordinator.id)
         if (publishText) {
@@ -463,8 +502,9 @@ class AgentLoop(
                 .LocalModelCallContext(coordinator.id, coordinator.snapshot().modelCallId),
         ) {
             val observation = ModelRequestObservation(monotonicClock)
-            try {
-                provider.stream(request).collect {
+            observations.collectAttempt(attemptScope, acc, observation, summary = !publishText) {
+                val context = WireExchangeObservation(attemptScope, observations) + deliveries.observer
+                provider.stream(request).flowOn(context).collect {
                     execution.checkActive(coordinator.id)
                     val update = acc.apply(it)
                     observation.event(it, update.textChanged)
@@ -472,8 +512,6 @@ class AgentLoop(
                         events.emit(AgentLoopEvent.TextChanged(coordinator.id, acc.text))
                     }
                 }
-            } finally {
-                acc.recordClientObservation(observation.finish(summary = !publishText))
             }
         }
         return acc

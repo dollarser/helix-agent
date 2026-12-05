@@ -36,6 +36,11 @@ class HeadlessTurnJournal(
         runtime.closeSummary(nextModelCallId)
     }
 
+    override suspend fun recordBudgetRequest(
+        payload: String,
+        summary: Boolean,
+    ) = Unit
+
     override suspend fun recordDiagnostic(
         kind: String,
         body: String,

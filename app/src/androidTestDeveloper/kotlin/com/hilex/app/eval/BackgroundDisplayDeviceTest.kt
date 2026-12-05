@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
@@ -291,6 +292,11 @@ class BackgroundDisplayDeviceTest {
                 com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE,
                 activePresentation.state,
             )
+            val diagnosticOwner =
+                com.hilex.app.diagnostics.BackgroundDisplayDiagnostics.owner(
+                    activePresentation.generation,
+                )
+            report("BACKGROUND_DIAGNOSTIC_OWNER=$diagnosticOwner;pid=${android.os.Process.myPid()}")
             assertEquals("com.hilex.agent.pro.test", activePresentation.lastObservedPackage)
             val preview = awaitPreview(activePresentation, 240)
             assertEquals(240, preview.width)
@@ -357,11 +363,7 @@ class BackgroundDisplayDeviceTest {
                 com.hilex.app.automation.AutomationModule
                     .backgroundPreview(activePresentation, 240),
             )
-            assertFalse(
-                container.storage.auditEvents
-                    .listByCorrelation("$session-1")
-                    .isEmpty(),
-            )
+            assertEquals("SUCCESS", dispatchLog("$session-1").single { it.terminal }.code)
 
             fun hostPresentation() =
                 container.chatService.displayExecutions.value.singleOrNull {

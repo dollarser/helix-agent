@@ -16,6 +16,7 @@ import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.hilex.app.R
+import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ internal class CrossAppPreviewWindow(
             override fun onReceive(
                 context: Context,
                 intent: Intent,
-            ) = close()
+            ) = finish(remove = true, reason = "screen_off")
         }
     private var closed: (() -> Unit)? = null
 
@@ -77,12 +78,18 @@ internal class CrossAppPreviewWindow(
             }
 
     private val panel =
-        CrossAppPreviewViewport(context, labels, manager, parameters, ::close).apply {
+        CrossAppPreviewViewport(
+            context,
+            labels,
+            manager,
+            parameters,
+            { finish(remove = true, reason = "user_closed") },
+        ).apply {
             addOnAttachStateChangeListener(
                 object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(v: View) = Unit
 
-                    override fun onViewDetachedFromWindow(v: View) = finish(remove = false)
+                    override fun onViewDetachedFromWindow(v: View) = finish(remove = false, reason = "window_detached")
                 },
             )
         }
@@ -113,7 +120,7 @@ internal class CrossAppPreviewWindow(
         closed = onClosed
         scope.launch {
             while (permitted()) delay(250)
-            close()
+            finish(remove = true, reason = "eligibility_lost")
         }
         scope.launch {
             displays
@@ -121,7 +128,7 @@ internal class CrossAppPreviewWindow(
                 .distinctUntilChanged()
                 .onEach { active ->
                     panel.render(null)
-                    if (active == null) close()
+                    if (active == null) finish(remove = true, reason = "display_inactive_or_replaced")
                 }.collectLatest { active ->
                     if (active != null) {
                         while (permitted()) {
@@ -131,18 +138,23 @@ internal class CrossAppPreviewWindow(
                             panel.render(frame.takeIf { valid })
                             delay(250)
                         }
-                        close()
+                        finish(remove = true, reason = "eligibility_lost")
                     }
                 }
         }
         return true
     }
 
-    fun close() = finish(remove = true)
+    fun close() = finish(remove = true, reason = "host_closed")
 
-    private fun finish(remove: Boolean) {
+    private fun finish(
+        remove: Boolean,
+        reason: String,
+    ) {
         val notify = closed ?: return
         closed = null
+        BackgroundDisplayDiagnostics.record(original.generation, "overlay_closed.$reason")
+        android.util.Log.i("HelixDisplay", "generation=${original.generation} overlay_closed=$reason")
         scope.cancel()
         panel.render(null)
         context.unregisterReceiver(screenOff)

@@ -8,6 +8,19 @@ import com.hilex.core.storage.entity.GoalUsageReservationEntity
 
 @Dao
 interface GoalUsageReservationDao {
+    @Query(
+        "UPDATE goal_usage_reservations SET leaseTurnId = :turnId, leaseStartedElapsedMs = :started, " +
+            "leaseDurationMs = :duration WHERE id = :id AND runId = :runId AND state = 'PENDING' " +
+            "AND kind = 'TIME_LEASE' AND leaseTurnId IS NULL AND reservedMillis >= :duration",
+    )
+    fun bindLease(
+        id: String,
+        runId: String,
+        turnId: String,
+        started: Long,
+        duration: Long,
+    ): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insert(value: GoalUsageReservationEntity)
 

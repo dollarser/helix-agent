@@ -233,7 +233,20 @@ class HilexLunaRequestContractTest {
                             add(0, ModelMessage(ModelRole.SYSTEM, "观".repeat(50_000)))
                         },
                 )
-            val body = adapted.encode(longRequest)
+            val observed = adapted.encodeObserved(longRequest)
+            val body = observed.body
+            assertEquals(
+                emptyList<ImageReference>(),
+                observed.projection.messages
+                    .last()
+                    .images,
+            )
+            assertEquals(
+                com.hilex.core.model.ToolImageOmission.IMAGE_BUDGET_EXCEEDED,
+                observed.projection.messages
+                    .last()
+                    .imageOmission,
+            )
             assertTrue(body.contains("IMAGE_BUDGET_EXCEEDED"))
             assertTrue(body.contains("saved"))
             assertTrue(body.contains("capture"))

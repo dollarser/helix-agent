@@ -32,6 +32,7 @@ import com.hilex.core.policy.UserScope
 import com.hilex.core.policy.WorkspaceScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -89,10 +90,222 @@ class ToolDispatcherTest {
         assertFalse(failed.sideEffectFree)
         val output = requireNotNull(failed.result)
         assertTrue(output.truncated)
+        assertNull(output.modelContent)
+        assertTrue(output.visualArtifacts.isEmpty())
         assertTrue(output.payload.toByteArray().size <= 20)
         assertEquals(sha256Hex(CanonicalArgs.canonicalize(payload)), output.outputHash.hex)
         assertEquals(output.outputHash.hex, sink.events.single().outputHash)
         assertEquals(1, executor.calls.size)
+    }
+
+    @Test fun oversizedSemanticContentCannotBypassRawOutputValidationOrByteCap() {
+        val descriptor = descriptor(operationClass = ToolOperationClass.READ_ONLY, maxOutputBytes = 10L)
+        registry.register(
+            descriptor,
+            CaptureExecutor {
+                ToolExecutorResult.Completed(emptyArgs(), modelContent = JsonPrimitive("多".repeat(4)))
+            },
+        )
+        val outcome = dispatcher.dispatch(request(descriptor.name, descriptor.version, emptyArgs()))
+        assertEquals(DispatchOutcomeCode.INVALID_OUTPUT, (outcome as ToolDispatchOutcome.ExecutionFailed).code)
+        assertNull(outcome.result)
+    }
+
+    @Test fun invalidAlternateModelTreesSettleAsInvalidOutputInsteadOfEscaping() {
+        var deep: kotlinx.serialization.json.JsonElement = JsonPrimitive("leaf")
+        repeat(ToolJsonBudget.MAX_DEPTH + 1) { deep = kotlinx.serialization.json.JsonArray(listOf(deep)) }
+        val wide = kotlinx.serialization.json.JsonArray(List(ToolJsonBudget.MAX_NODES) { JsonPrimitive(0) })
+        listOf(deep, wide).forEachIndexed { index, value ->
+            val d = descriptor(name = "invalid_model_$index", operationClass = ToolOperationClass.READ_ONLY)
+            registry.register(
+                d,
+                CaptureExecutor { ToolExecutorResult.FailedWithOutput(emptyArgs(), modelContent = value) },
+            )
+            val failed =
+                dispatcher.dispatch(
+                    request(d.name, d.version, emptyArgs()),
+                ) as ToolDispatchOutcome.ExecutionFailed
+            assertEquals(DispatchOutcomeCode.INVALID_OUTPUT, failed.code)
+            assertNull(failed.result)
+        }
+    }
+
+    @Test fun businessFailureCarriesTypedSemanticContentSeparateFromValidatedOutput() {
+        val descriptor = descriptor(operationClass = ToolOperationClass.READ_ONLY)
+        val semantic = json("""{"reason":"retry with a valid id"}""")
+        registry.register(
+            descriptor,
+            CaptureExecutor {
+                ToolExecutorResult.FailedWithOutput(emptyArgs(), modelContent = semantic)
+            },
+        )
+        val outcome = dispatcher.dispatch(request(descriptor.name, descriptor.version, emptyArgs()))
+        val received = (outcome as ToolDispatchOutcome.ExecutionFailed).result!!
+        assertEquals(semantic, received.modelContent)
+        assertEquals("{}", received.payload)
+    }
+
+    private fun safeClickDetail() =
+        buildJsonObject {
+            put("privilegedClickReason", "NODE_FINGERPRINT:bounds")
+            put("clickMatchReason", "BOUNDED_WAIT_EXPIRED")
+            put("pollCount", 3)
+            put("finalCaptureTruncated", false)
+        }
+
+    @Test fun permissionAndExecutorResultsAreSeparateEvenWhenTheLogWriterFails() {
+        val events = java.util.concurrent.CopyOnWriteArrayList<Pair<String, JsonObject>>()
+        val scopes = java.util.concurrent.CopyOnWriteArrayList<com.hilex.core.model.RunLogScope>()
+        val observing =
+            ToolDispatcher(
+                clock,
+                registry,
+                CapabilityCenter(RecordingResolver(usableCaps, clock)),
+                PolicyEngine(clock),
+                broker,
+                sink,
+                observations =
+                    com.hilex.core.model.RunObservationSink { scope, name, fields, _ ->
+                        scopes += scope
+                        events += name to fields
+                        error("diagnostic queue unavailable")
+                    },
+            )
+        val d = descriptor()
+        val safeDetail = safeClickDetail()
+        val detail = JsonObject(safeDetail + ("url" to JsonPrimitive("private failure detail")))
+        val executor =
+            CaptureExecutor {
+                ToolExecutorResult.Failed(
+                    "private failure detail",
+                    sideEffectFree = true,
+                    auditDetail = detail,
+                )
+            }
+        registerTool(d, executor)
+        val original = request(d.name, d.version, emptyArgs()).copy(modelCallId = "local-model")
+        broker.acquireHook = { approval ->
+            approval.onWaiting()
+            approval.onUserDecision(com.hilex.core.model.ApprovalDecision.APPROVED)
+        }
+        broker.script(ApprovalAcquisition.Approved(proofFor(original.toolCallId)))
+        val outcome = observing.dispatch(original)
+        assertEquals(DispatchOutcomeCode.TOOL_FAILED, (outcome as ToolDispatchOutcome.ExecutionFailed).code)
+        assertEquals(
+            listOf(
+                "tool.dispatch_started",
+                "tool.policy_decided",
+                "tool.authorization_waiting",
+                "tool.authorization_decided",
+                "tool.execution_started",
+                "tool.execution_finished",
+            ),
+            events.map { it.first },
+        )
+        assertEquals("\"ALLOW\"", events[3].second["decision"].toString())
+        assertEquals("\"TOOL_FAILED\"", events.last().second["resultCode"].toString())
+        assertTrue(scopes.all { it.toolCallId == original.toolCallId && it.modelCallId == "local-model" })
+        assertEquals(safeDetail, events.last().second["executionDetail"])
+        assertFalse(events.toString().contains("private failure detail"))
+        assertEquals(1, executor.calls.size)
+    }
+
+    @Test fun javascriptReceiptRetainsOnlyBoundedHostDiagnostics() {
+        val limits =
+            buildJsonObject {
+                put("timeoutMs", 100)
+                put("memoryBytes", 65536)
+                put("maxOutputBytes", 1024)
+            }
+        val safe =
+            buildJsonObject {
+                put("sourceSha256", "a".repeat(64))
+                put("inputSha256", "b".repeat(64))
+                put("outputSha256", "c".repeat(64))
+                put("access", "native")
+                put("status", "JS_ERROR")
+                put("isolated", false)
+                put("limits", limits)
+                put("admittedChildCount", 3)
+                put("unresolvedChildCount", 1)
+            }
+        val incoming =
+            JsonObject(
+                safe + mapOf("code" to JsonPrimitive("private source"), "input" to JsonPrimitive("private input")),
+            )
+        assertEquals(safe, ExecutionDetailLog.project(incoming))
+    }
+
+    @Test fun executionDetailRejectsUnknownCodesWrongTypesAndNestedContent() {
+        val detail =
+            buildJsonObject {
+                put("privilegedClickReason", "NODE_FINGERPRINT:private")
+                put("clickMatchReason", "private")
+                put("pollCount", "123")
+                put("finalCaptureTruncated", "true")
+                put("sourceSha256", "private")
+                put("observations", buildJsonObject { put("body", "private") })
+                put(
+                    "limits",
+                    buildJsonObject {
+                        put("timeoutMs", 20)
+                        put("maxInputBytes", -5)
+                        put("code", "private")
+                    },
+                )
+            }
+        assertEquals(
+            buildJsonObject {
+                put("limits", buildJsonObject { put("timeoutMs", 20) })
+            },
+            ExecutionDetailLog.project(detail),
+        )
+    }
+
+    @Test fun userDenialAndCancelledQueuedCallNeverLogExecutorEntryOrInventADecision() {
+        val events = mutableListOf<Pair<String, JsonObject>>()
+        val observing =
+            ToolDispatcher(
+                clock,
+                registry,
+                CapabilityCenter(RecordingResolver(usableCaps, clock)),
+                PolicyEngine(clock),
+                broker,
+                sink,
+                observations =
+                    com.hilex.core.model
+                        .RunObservationSink { _, name, fields, _ -> events += name to fields },
+            )
+        val d = descriptor()
+        val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        registerTool(d, executor)
+        val original = request(d.name, d.version, emptyArgs())
+        broker.acquireHook = { approval ->
+            approval.onWaiting()
+            approval.onUserDecision(com.hilex.core.model.ApprovalDecision.DENIED)
+        }
+        broker.script(ApprovalAcquisition.Denied)
+        assertEquals(
+            DispatchOutcomeCode.APPROVAL_DENIED,
+            (observing.dispatch(original) as ToolDispatchOutcome.Denied).code,
+        )
+        assertEquals(
+            "\"DENY\"",
+            events.single { it.first == "tool.authorization_decided" }.second["decision"].toString(),
+        )
+        assertFalse(events.any { it.first.startsWith("tool.execution_") })
+        events.clear()
+        val cancelled =
+            original.copy(
+                toolCallId = "another-local-call",
+                cancel =
+                    object : CancelSignal {
+                        override fun isCancelled() = true
+                    },
+            )
+        assertEquals(ToolDispatchOutcome.Cancelled, observing.dispatch(cancelled))
+        assertEquals(listOf("tool.dispatch_started", "tool.dispatch_finished"), events.map { it.first })
+        assertTrue(executor.calls.isEmpty())
     }
 
     @Test fun receivedFailureStillValidatesOutputSchema() {
@@ -1326,7 +1539,7 @@ class ToolDispatcherTest {
         dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs()).copy(queuedAt = queuedAt))
         val event = sink.events.single()
         assertEquals(queuedAt, event.queuedAt)
-        assertTrue(event.queuedAt != null && event.startedAt >= event.queuedAt!!)
+        assertTrue(event.startedAt >= requireNotNull(event.queuedAt))
     }
 
     @Test

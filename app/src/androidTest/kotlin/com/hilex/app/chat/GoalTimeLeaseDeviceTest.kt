@@ -106,7 +106,7 @@ class GoalTimeLeaseDeviceTest {
                     .runTimeMillis,
             )
             assertTrue(f.journal.checkpointLease("lease", 7_000, 8_000, terminal = true))
-            GoalRunSettlement(f.storage, f.clock) { UUID.randomUUID().toString() }.settle(f.started.coordinator.id)
+            GoalRunSettlement(f.storage, f.clock).settle(f.started.coordinator.id)
             assertNotNull(
                 f.storage.goalRuns
                     .resolve(f.started.runId)

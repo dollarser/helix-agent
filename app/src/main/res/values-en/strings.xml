@@ -76,7 +76,9 @@
     <string name="setup_runtime_title">Environment</string>
     <string name="settings_defaults_title">Agent defaults</string>
     <string name="settings_permissions_safety_title">Permissions &amp; safety</string>
-    <string name="settings_diagnostics_title">Diagnostics &amp; audit</string>
+    <string name="settings_diagnostics_title">Logs</string>
+    <string name="log_all_events">All events</string>
+    <string name="log_more">More</string>
     <string name="settings_system_permissions_title">Permissions center</string>
     <string name="setup_landing_readiness_desc">Check what your current task still needs before it can run.</string>
     <string name="setup_landing_capabilities_desc">Inspect capability state and follow its single management entry.</string>
@@ -851,7 +853,7 @@
     <string name="budget_calls_help">One tool round can contain multiple calls. Model calls also include summaries; whichever limit is reached first stops the turn.</string>
     <string name="budget_recommended">Restore recommended budgets</string>
     <string name="budget_saved">Saved. Applies to new turns; running turns and existing Goals keep their current limits.</string>
-    <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d / %8$d. Input after usage calibration: %9$d; context window: %10$d.</string>
+    <string name="budget_request_detail">Task context input estimate before compaction (tokens): %1$d / %2$d. Instructions: %3$d; tool definitions: %4$d; history/results: %5$d; images: %6$d. Total used at that point: %7$d. Input after usage calibration: %8$d; context window: %9$d.</string>
     <string name="command_detail_running_note">Live output is a bounded preview. The completed command record is authoritative.</string>
     <string name="command_log_unavailable">Live output is unavailable. The preview is retained; command status and final results update separately.</string>
     <string name="files_listing_partial">Partial directory listing. Sorting applies to displayed entries.</string>

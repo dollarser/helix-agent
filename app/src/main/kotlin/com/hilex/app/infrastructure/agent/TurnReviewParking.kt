@@ -6,7 +6,6 @@ import com.hilex.core.agent.BatchCallResolution
 import com.hilex.core.agent.GoalEvent
 import com.hilex.core.agent.GoalReducer
 import com.hilex.core.agent.TurnReviewCheckpoint
-import com.hilex.core.model.Clock
 import com.hilex.core.model.GoalState
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.TurnState
@@ -15,8 +14,6 @@ import com.hilex.core.storage.HelixStorage
 /** Engine-owned durable parking of a fully settled UNKNOWN tool batch. */
 internal class TurnReviewParking(
     private val storage: HelixStorage,
-    private val clock: Clock,
-    private val idGenerator: () -> String,
 ) {
     /** Caller owns the outer Room transaction. */
     fun persist(checkpoint: TurnReviewCheckpoint) {
@@ -53,14 +50,5 @@ internal class TurnReviewParking(
                 }
             }
         }
-        storage.auditEvents.append(
-            idGenerator(),
-            checkpoint.sessionId,
-            "turn.needs_review",
-            "agent",
-            "{\"turn\":\"${checkpoint.turnId}\",\"toolCalls\":[" +
-                checkpoint.reviewCallIds.joinToString(",") { "\"$it\"" } + "]}",
-            clock.now().toEpochMilli(),
-        )
     }
 }

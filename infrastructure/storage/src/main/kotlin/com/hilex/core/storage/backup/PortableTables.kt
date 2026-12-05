@@ -1,5 +1,12 @@
 package com.hilex.core.storage.backup
 
+import com.hilex.core.model.input.ModelDelegationOrigin
+import com.hilex.core.model.input.SessionInputOrigin
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+
 /** Closed current-format product records. Authorization tickets, caches and live ownership are excluded. */
 internal object PortableTables {
     val columns =
@@ -68,6 +75,7 @@ internal object PortableTables {
                     "workspaceId",
                     "relativePath",
                     "revision",
+                    "recoveredAt",
                 ),
             "turns" to
                 listOf(
@@ -83,6 +91,11 @@ internal object PortableTables {
                     "clientRequestId",
                     "inputFingerprint",
                     "recoveryFromTurnId",
+                    "loopResetOrdinal",
+                    "recoveryClaimedAt",
+                    "recoveryEndedReason",
+                    "humanHandoffState",
+                    "humanHandoffAt",
                 ),
             "model_calls" to
                 listOf(
@@ -99,6 +112,9 @@ internal object PortableTables {
                     "createdAt",
                     "settledAt",
                     "toolMessageId",
+                    "summaryRequest",
+                    "budgetRequest",
+                    "failureFacts",
                 ),
             "model_call_workspaces" to
                 listOf(
@@ -175,7 +191,10 @@ internal object PortableTables {
                     "callIndex",
                     "ordinal",
                     "createdAt",
+                    "executionStarted",
+                    "correctableRejection",
                 ),
+            "script_call_parents" to listOf("turnId", "childCallId", "parentToolCallId"),
             "tool_results" to
                 listOf(
                     "id",
@@ -369,6 +388,14 @@ internal object PortableTables {
                     "skillActivationsJson",
                     "skillActivationsRevoked",
                     "knowledgeReferencesJson",
+                    "inputOrigin",
+                    "delegationSourceSessionId",
+                    "delegationSourceTurnId",
+                    "delegationSourceCallId",
+                    "delegationRequestKey",
+                    "delegationGrantRevision",
+                    "recoveryClaimRevision",
+                    "recoveryResumedAt",
                 ),
             "session_input_attachments" to
                 listOf(
@@ -387,16 +414,27 @@ internal object PortableTables {
             "provider_configs" to setOf(),
             "sessions" to setOf("createdAt", "archivedAt", "lastActivityAt"),
             "project_sessions" to setOf(),
-            "session_workspaces" to setOf("revision"),
-            "turns" to setOf("stepCount", "startedAt", "endedAt", "resultCollectedAt", "pauseRequestedAt"),
-            "model_calls" to setOf("ordinal", "createdAt", "settledAt"),
+            "session_workspaces" to setOf("revision", "recoveredAt"),
+            "turns" to
+                setOf(
+                    "stepCount",
+                    "startedAt",
+                    "endedAt",
+                    "resultCollectedAt",
+                    "pauseRequestedAt",
+                    "loopResetOrdinal",
+                    "recoveryClaimedAt",
+                    "humanHandoffAt",
+                ),
+            "model_calls" to setOf("ordinal", "createdAt", "settledAt", "summaryRequest"),
             "model_call_workspaces" to setOf("bindingRevision"),
             "messages" to setOf("sequence", "createdAt"),
             "artifacts" to setOf("size"),
             "message_attachments" to setOf("rowId", "ordinal"),
             "message_reference_snapshots" to setOf("rowId", "ordinal", "createdAtEpoch"),
             "document_snapshots" to setOf(),
-            "tool_calls" to setOf("callIndex", "ordinal", "createdAt"),
+            "tool_calls" to setOf("callIndex", "ordinal", "createdAt", "executionStarted", "correctableRejection"),
+            "script_call_parents" to emptySet(),
             "tool_results" to setOf("verified"),
             "executions" to setOf("exitCode"),
             "plans" to setOf("version"),
@@ -441,7 +479,44 @@ internal object PortableTables {
                     "createdAt",
                     "updatedAt",
                     "skillActivationsRevoked",
+                    "delegationGrantRevision",
+                    "recoveryClaimRevision",
+                    "recoveryResumedAt",
                 ),
             "session_input_attachments" to setOf("ordinal"),
         )
+}
+
+internal fun validatePortableInputOrigin(row: JsonObject) {
+    fun text(key: String) =
+        row
+            .getValue(key)
+            .takeUnless { it == JsonNull }
+            ?.jsonPrimitive
+            ?.content
+    val session = text("delegationSourceSessionId")
+    val turn = text("delegationSourceTurnId")
+    val call = text("delegationSourceCallId")
+    val request = text("delegationRequestKey")
+    val revision =
+        row
+            .getValue("delegationGrantRevision")
+            .takeUnless { it == JsonNull }
+            ?.jsonPrimitive
+            ?.long
+    when (SessionInputOrigin.valueOf(row.getValue("inputOrigin").jsonPrimitive.content)) {
+        SessionInputOrigin.USER -> {
+            require(session == null && turn == null && call == null && request == null && revision == null)
+        }
+
+        SessionInputOrigin.MODEL_DELEGATION -> {
+            ModelDelegationOrigin(
+                requireNotNull(session),
+                requireNotNull(turn),
+                requireNotNull(call),
+                requireNotNull(request),
+                requireNotNull(revision),
+            )
+        }
+    }
 }

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -130,9 +131,9 @@ class ShizukuMobileUseDeviceTest {
             val deadline = SystemClock.elapsedRealtime() + 60_000
             while (packageTime() <= before && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(250)
             assertTrue("No new package update", packageTime() > before)
-            val audit = container.storage.auditEvents.listByCorrelation(successRequest.toolCallId)
-            assertEquals(1, audit.count { it.type == "tool_dispatch" })
-            println("SHIZUKU_PRODUCTION_UPDATE=$before->${packageTime()};audit=${audit.map { it.type }}")
+            val audit = dispatchLog(successRequest.toolCallId)
+            assertEquals("SUCCESS", audit.single { it.terminal }.code)
+            println("SHIZUKU_PRODUCTION_UPDATE=$before->${packageTime()};audit=${audit.map { it.event }}")
         } finally {
             if (rootMode) DeviceAccess.disconnectRoot("mobile-use")
             com.hilex.app.eval

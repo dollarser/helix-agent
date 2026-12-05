@@ -7,7 +7,6 @@ import com.hilex.core.storage.dao.A2aCapabilityDao
 import com.hilex.core.storage.dao.A2aTaskDao
 import com.hilex.core.storage.dao.ApprovalDao
 import com.hilex.core.storage.dao.ArtifactDao
-import com.hilex.core.storage.dao.AuditEventDao
 import com.hilex.core.storage.dao.CapabilityGrantDao
 import com.hilex.core.storage.dao.ExecutionDao
 import com.hilex.core.storage.dao.ExecutionTargetDao
@@ -17,6 +16,7 @@ import com.hilex.core.storage.dao.GoalTurnBindingDao
 import com.hilex.core.storage.dao.GoalUsageReservationDao
 import com.hilex.core.storage.dao.HighSensitivityRuleDao
 import com.hilex.core.storage.dao.InteractionReceiptDao
+import com.hilex.core.storage.dao.JobObservationDao
 import com.hilex.core.storage.dao.McpCapabilityDao
 import com.hilex.core.storage.dao.McpServerDao
 import com.hilex.core.storage.dao.MessageAttachmentDao
@@ -26,6 +26,7 @@ import com.hilex.core.storage.dao.ModelCallDao
 import com.hilex.core.storage.dao.PlanDao
 import com.hilex.core.storage.dao.ProviderConfigDao
 import com.hilex.core.storage.dao.RuntimeInstallDao
+import com.hilex.core.storage.dao.RuntimeJobDao
 import com.hilex.core.storage.dao.SessionDao
 import com.hilex.core.storage.dao.SessionExpertDao
 import com.hilex.core.storage.dao.SessionPermissionConfigDao
@@ -45,7 +46,6 @@ import com.hilex.core.storage.entity.A2aCapabilityEntity
 import com.hilex.core.storage.entity.A2aTaskEntity
 import com.hilex.core.storage.entity.ApprovalEntity
 import com.hilex.core.storage.entity.ArtifactEntity
-import com.hilex.core.storage.entity.AuditEventEntity
 import com.hilex.core.storage.entity.CapabilityGrantEntity
 import com.hilex.core.storage.entity.ExecutionEntity
 import com.hilex.core.storage.entity.ExecutionTargetEntity
@@ -112,12 +112,15 @@ import com.hilex.core.storage.entity.TurnRuntimeRecordEntity
             TurnEntity::class,
             ModelCallEntity::class,
             ToolCallEntity::class,
+            com.hilex.core.storage.entity.ScriptCallParentEntity::class,
             ToolResultEntity::class,
             ApprovalEntity::class,
             InteractionReceiptEntity::class,
             ExecutionEntity::class,
             ArtifactEntity::class,
-            AuditEventEntity::class,
+            com.hilex.core.storage.entity.JobObservationEntity::class,
+            com.hilex.core.storage.entity.ProotJobEntity::class,
+            com.hilex.core.storage.entity.SubscriptionJobEntity::class,
             ProviderConfigEntity::class,
             RuntimeInstallEntity::class,
             PlanEntity::class,
@@ -185,11 +188,15 @@ abstract class HelixDatabase : RoomDatabase() {
 
     abstract fun turnDao(): TurnDao
 
+    abstract fun turnTraceDao(): com.hilex.core.storage.dao.TurnTraceDao
+
     abstract fun turnRuntimeRecordDao(): TurnRuntimeRecordDao
 
     abstract fun turnReviewReceiptDao(): TurnReviewReceiptDao
 
     abstract fun modelCallDao(): ModelCallDao
+
+    abstract fun scriptCallParentDao(): com.hilex.core.storage.dao.ScriptCallParentDao
 
     abstract fun toolCallDao(): ToolCallDao
 
@@ -205,7 +212,9 @@ abstract class HelixDatabase : RoomDatabase() {
 
     abstract fun artifactDao(): ArtifactDao
 
-    abstract fun auditEventDao(): AuditEventDao
+    abstract fun jobObservationDao(): JobObservationDao
+
+    abstract fun runtimeJobDao(): RuntimeJobDao
 
     abstract fun providerConfigDao(): ProviderConfigDao
 

@@ -1,0 +1,29 @@
+<resources>
+    <string name="turn_log_open_calls">查看这轮调用</string>
+    <string name="turn_log_identity">轮次 %1$s</string>
+    <string name="turn_log_missing">找不到这轮对话</string>
+    <string name="turn_log_empty">这轮尚无调用记录</string>
+    <string name="turn_log_error">无法读取这轮调用记录，请重试</string>
+    <string name="turn_log_unlinked">未关联模型调用的工具</string>
+    <string name="turn_log_model">模型调用 %1$d</string>
+    <string name="turn_log_tool">工具 · %1$s</string>
+    <string name="turn_log_attempt">第 %1$d 次尝试</string>
+    <string name="turn_log_millis">%1$d 毫秒</string>
+    <string name="turn_log_elapsed">调用耗时 %1$s</string>
+    <string name="turn_log_input_tokens">输入 token %1$d</string>
+    <string name="turn_log_output_tokens">输出 token %1$d</string>
+    <string name="turn_log_queue">排队 %1$s</string>
+    <string name="turn_log_policy">策略检查 %1$s</string>
+    <string name="turn_log_approval">等待审批 %1$s</string>
+    <string name="turn_log_execution">执行至结算 %1$s</string>
+    <string name="turn_log_total">调度开始至结算 %1$s</string>
+    <string name="turn_log_referenced">编译第 %1$d 次模型请求时引用了此结果</string>
+    <string name="turn_log_delivery_compiled">请求编译结果 · 不代表已发送</string>
+    <string name="turn_log_delivery_encoded">第 %1$d 次尝试 · 已编码，未确认提交</string>
+    <string name="turn_log_delivery_written">第 %1$d 次尝试 · 已写入请求体，模型是否使用未知</string>
+    <string name="turn_log_delivery_inline">内联文本</string>
+    <string name="turn_log_delivery_preview">文本预览（%1$s）</string>
+    <string name="turn_log_delivery_images">%1$d 张原生图片</string>
+    <string name="turn_log_delivery_omitted">已省略媒体（%1$s）</string>
+    <string name="turn_log_delivery_more">另有 %1$d 条较早结果未列出</string>
+</resources>

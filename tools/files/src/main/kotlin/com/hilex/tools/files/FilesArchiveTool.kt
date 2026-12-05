@@ -179,7 +179,7 @@ object FilesArchiveTool {
                     }
                     archiveToolsEnsureParentDir(store, dest, WorkspaceLayout.WORK)
                     val out = store.writeArtifact(dest, bytes, WorkspaceLayout.WORK)
-                    ToolExecutorResult.Completed(
+                    fileMutationResult(
                         buildJsonObject {
                             put("destination", JsonPrimitive(dest.toModelReference()))
                             put("format", JsonPrimitive(format.name.lowercase()))

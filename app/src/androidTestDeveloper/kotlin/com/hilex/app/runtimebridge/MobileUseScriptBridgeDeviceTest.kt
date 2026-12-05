@@ -100,11 +100,8 @@ class MobileUseScriptBridgeDeviceTest {
                 .single { it.callId == childId }
         assertEquals(runtime, tool, child.name)
         assertEquals(runtime, path, JSONObject(child.argsJson).getString("path"))
-        val audit =
-            c.storage.auditEvents
-                .listByCorrelation(childId)
-                .single { it.type == "script.bridge.call" }
-        assertEquals(parentId, JSONObject(audit.redactedPayload).getString("parentToolCallId"))
+        val parentRow = c.storage.toolCalls.byTurnAndCallId(id, parentId)!!
+        assertEquals(parentRow.id, c.storage.scriptParentId(id, childId))
         android.util.Log.i(
             "PluginBridgeProbe",
             "$runtime $tool ${reply.getString(

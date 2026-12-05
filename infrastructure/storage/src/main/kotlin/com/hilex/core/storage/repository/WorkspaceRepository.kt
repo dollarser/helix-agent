@@ -25,6 +25,15 @@ class WorkspaceRepository(
 
     fun binding(sessionId: String): SessionWorkspaceEntity? = dao.binding(sessionId)
 
+    /** Changes only the recovery notice on the current binding, never its resource identity or revision. */
+    fun setRecoveryTime(
+        sessionId: String,
+        recoveredAt: Long?,
+    ) = transaction {
+        val binding = requireNotNull(dao.binding(sessionId))
+        if (binding.recoveredAt != recoveredAt) dao.bind(binding.copy(recoveredAt = recoveredAt))
+    }
+
     fun references(workspaceId: String): Int = dao.references(workspaceId)
 
     fun retentionReferences(workspaceId: String): com.hilex.core.storage.entity.WorkspaceReferences {

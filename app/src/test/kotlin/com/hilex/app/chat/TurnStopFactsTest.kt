@@ -36,13 +36,7 @@ class TurnStopFactsTest {
         assertEquals(true, facts.continuationContext().contains("never replayed blindly"))
     }
 
-    @Test fun missingOrMalformedEvidenceNeverProvesNotStarted() {
-        assertEquals(false, auditProvesNotStarted(null))
-        assertEquals(false, auditProvesNotStarted("broken"))
-        assertEquals(false, auditProvesNotStarted("[]"))
-        assertEquals(false, auditProvesNotStarted("{}"))
-        assertEquals(false, auditProvesNotStarted("{\"executionStartedAt\":12}"))
-        assertEquals(false, auditProvesNotStarted("{\"executionStartedAt\":null}"))
+    @Test fun missingSettlementDoesNotProveNotStarted() {
         assertEquals(StopEffect.UNKNOWN, stopEffect(null, null, false, false))
     }
 }

@@ -2,6 +2,9 @@ package com.hilex.app.infrastructure.conversation
 
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.chat.MessageEditHistory
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.ConversationMessageEditor
 import com.hilex.feature.conversation.application.MessageEditResult
@@ -54,6 +57,7 @@ internal class UserMessageEditor(
         text: String,
     ): MessageEditResult {
         require(text.isNotBlank() && text.toByteArray(Charsets.UTF_8).size <= MessageEditHistory.MAX_BYTES)
+        var savedEditId: String? = null
         var result = MessageEditResult.CHANGED
         storage.withTransaction {
             if (storage.turns.admissionBlockers(snapshot.sessionId).isNotEmpty() ||
@@ -70,15 +74,7 @@ internal class UserMessageEditor(
             }
             val row = storage.messages.resolve(snapshot.messageId)
             val previous = storage.messages.readContentBounded(row, MessageEditHistory.MAX_BYTES).orEmpty()
-            val replacement =
-                if (original.text.isEmpty() &&
-                    !previous.startsWith("\n\n") &&
-                    previous.isNotEmpty()
-                ) {
-                    "$text\n\n$previous"
-                } else {
-                    text + previous.substring(original.text.length)
-                }
+            val replacement = replaceAuthoredText(previous, original.text, text)
             require(replacement.toByteArray(Charsets.UTF_8).size <= MessageEditHistory.MAX_BYTES)
             val end =
                 storage.messages
@@ -106,11 +102,23 @@ internal class UserMessageEditor(
                     MessageEditHistory.encode(MessageEditHistory.merge(ranges, row.sequence..end)),
                 )
             }
-            recordAudit(snapshot, editId, row.contentRef)
+            savedEditId = editId
             result = MessageEditResult.SAVED
         }
+        savedEditId?.let { recordEdit(snapshot, it) }
         return result
     }
+
+    private fun replaceAuthoredText(
+        body: String,
+        original: String,
+        replacement: String,
+    ): String =
+        if (original.isEmpty() && body.isNotEmpty() && !body.startsWith("\n\n")) {
+            "$replacement\n\n$body"
+        } else {
+            replacement + body.substring(original.length)
+        }
 
     private fun version(reference: String?): String? =
         reference?.let {
@@ -121,23 +129,20 @@ internal class UserMessageEditor(
                 .joinToString("") { byte -> "%02x".format(byte) }
         }
 
-    private fun recordAudit(
+    private fun recordEdit(
         snapshot: MessageEditSnapshot,
         editId: String,
-        originalContentRef: String?,
     ) {
-        storage.auditEvents.append(
-            UUID.randomUUID().toString(),
-            snapshot.sessionId,
+        DiagnosticArchives.record(
+            DiagnosticKind.NORMAL,
             "user_message.edited",
-            "USER",
             buildJsonObject {
+                put("actor", "USER")
                 put("messageId", snapshot.messageId)
                 put("retainedEvidenceId", editId)
-                put("originalContentRef", originalContentRef)
                 put("automaticSend", false)
             }.toString(),
-            System.currentTimeMillis(),
+            context = DiagnosticContext(sessionId = snapshot.sessionId),
         )
     }
 }

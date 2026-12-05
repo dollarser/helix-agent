@@ -1,5 +1,6 @@
 package com.hilex.core.storage.repository
 
+import com.hilex.core.model.AttachmentPurpose
 import com.hilex.core.storage.dao.MessageAttachmentDao
 import com.hilex.core.storage.entity.MessageAttachmentEntity
 
@@ -28,7 +29,7 @@ class MessageAttachmentRepository(
 
     /**
      * Binds [messageId] to [bindings] in list order — the caller's order IS the ordinal, assigned
-     * here as 0..n-1. Enforces the ADR-0014 closed limit of [MAX_ATTACHMENTS_PER_MESSAGE] per
+     * here as 0..n-1. The four-reference user input limit and the tool observation limit apply per
      * message as a fail-closed persistence guard (independent of the UI). All validation happens
      * before any insert, so a rejected bind leaves no partial rows; the message/artifact FKs are
      * CASCADE, so deleting a message removes its bindings.
@@ -38,8 +39,14 @@ class MessageAttachmentRepository(
         bindings: List<Binding>,
     ) {
         require(messageId.isNotBlank()) { "messageId must not be blank" }
-        require(bindings.size <= MAX_ATTACHMENTS_PER_MESSAGE) {
-            "a message may bind at most $MAX_ATTACHMENTS_PER_MESSAGE attachments, got ${bindings.size}"
+        val limit =
+            if (bindings.all { AttachmentPurpose.isToolObservation(it.purpose) }) {
+                MAX_TOOL_OBSERVATIONS_PER_MESSAGE
+            } else {
+                MAX_ATTACHMENTS_PER_MESSAGE
+            }
+        require(bindings.size <= limit) {
+            "a message may bind at most $limit attachments, got ${bindings.size}"
         }
         bindings.forEachIndexed { ordinal, binding ->
             require(binding.artifactId.isNotBlank()) { "attachment $ordinal artifactId must not be blank" }
@@ -68,5 +75,8 @@ class MessageAttachmentRepository(
     companion object {
         /** ADR-0014 closed limit: at most 4 attachments per message (mirrors the classifier cap). */
         const val MAX_ATTACHMENTS_PER_MESSAGE = 4
+
+        // The MCP ingress contract admits up to 256 ordered blocks before request-specific projection.
+        private const val MAX_TOOL_OBSERVATIONS_PER_MESSAGE = 256
     }
 }

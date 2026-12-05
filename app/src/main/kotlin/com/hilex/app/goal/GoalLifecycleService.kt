@@ -1,5 +1,8 @@
 package com.hilex.app.goal
 
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticContext
+import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.app.infrastructure.agent.RoomGoalEditSettlement
 import com.hilex.app.infrastructure.agent.RoomGoalOwnership
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
@@ -28,11 +31,13 @@ internal class GoalLifecycleService(
     private val staged: (String, String, String, Boolean?) -> Unit,
     private val armed: (String, String) -> Boolean = { _, _ -> false },
 ) {
+    fun execute(call: ExecutableToolCall): ToolExecutorResult =
+        if (call.cancel.isCancelled()) ToolExecutorResult.Cancelled else executeActive(call)
+
     @Suppress("SwallowedException") // Invalid model arguments become a bounded tool rejection.
-    fun execute(call: ExecutableToolCall): ToolExecutorResult {
-        if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
-        return try {
-            var output: JsonObject? = null
+    private fun executeActive(call: ExecutableToolCall): ToolExecutorResult {
+        var output: JsonObject? = null
+        try {
             storage.withTransaction {
                 val turn = storage.turns.resolve(requireNotNull(call.turnId))
                 require(turn.sessionId == call.sessionId && turn.endedAt == null) { "No owned live turn" }
@@ -56,10 +61,21 @@ internal class GoalLifecycleService(
                         }
                     }
             }
-            ToolExecutorResult.Completed(requireNotNull(output))
         } catch (error: IllegalArgumentException) {
-            ToolExecutorResult.Failed(error.message ?: "Goal request rejected", sideEffectFree = true)
+            return ToolExecutorResult.Failed(error.message ?: "Goal request rejected", sideEffectFree = true)
         }
+        val result = requireNotNull(output)
+        val goal = result["goal"] as? JsonObject
+        if (goal != null && call.toolName != "goal_get") {
+            val event = if (call.toolName == "goal_create") "goal.model_created" else "goal.edit_staged"
+            recordGoalChange(
+                goal.getValue("id").jsonPrimitive.content,
+                event,
+                sessionId = call.sessionId,
+                turnId = call.turnId,
+            )
+        }
+        return ToolExecutorResult.Completed(result)
     }
 
     fun bind(
@@ -94,7 +110,6 @@ internal class GoalLifecycleService(
         bind(id, session)
         val pending = buildJsonObject { put("action", "resume") }
         check(storage.goalControls.stage(id, 0, call.turnId, pending.toString()) == 1)
-        audit(id, "goal.model_created")
         staged(session, requireNotNull(call.turnId), id, true)
         return snapshot(storage.goals.resolve(id))
     }
@@ -150,7 +165,6 @@ internal class GoalLifecycleService(
         }
         budgets(call.args, goal.budgets)
         check(storage.goalControls.stage(id, revision, call.turnId, call.args.toString()) == 1)
-        audit(id, "goal.edit_staged")
         val activate =
             when (action) {
                 "resume" -> true
@@ -188,7 +202,7 @@ internal class GoalLifecycleService(
 
     /** Called after durable turn settlement, under the host's admission gate. */
     fun settle(turnId: String) {
-        RoomGoalEditSettlement(storage, clock, ids).settle(turnId).forEach {
+        RoomGoalEditSettlement(storage).settle(turnId).forEach {
             staged(it.sessionId, turnId, it.goalId, false)
         }
     }
@@ -231,20 +245,6 @@ internal class GoalLifecycleService(
             )
         }
 
-    private fun audit(
-        id: String,
-        type: String,
-    ) {
-        storage.auditEvents.append(
-            ids(),
-            storage.goals.resolve(id).correlationId,
-            type,
-            "USER",
-            """{"revision":${storage.goalControls.find(id)?.revision}}""",
-            clock.now().toEpochMilli(),
-        )
-    }
-
     private fun budgets(
         args: JsonObject,
         previous: GoalBudgets,
@@ -265,4 +265,25 @@ internal class GoalLifecycleService(
                 .map { it.name }
                 .toSet()
     }
+}
+
+/** Call from the committing business entry point, never from a nested mutation. No objective or user text. */
+internal fun recordGoalChange(
+    goalId: String,
+    event: String,
+    detail: String = "{}",
+    sessionId: String? = null,
+    turnId: String? = null,
+) {
+    DiagnosticArchives.record(
+        DiagnosticKind.LOG,
+        event,
+        detail,
+        owner = goalId.takeIf(DiagnosticContext.ID::matches),
+        context =
+            DiagnosticContext(
+                sessionId = sessionId?.takeIf(DiagnosticContext.ID::matches),
+                turnId = turnId?.takeIf(DiagnosticContext.ID::matches),
+            ),
+    )
 }

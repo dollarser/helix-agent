@@ -203,14 +203,14 @@ class MobileUseNumberReadbackDeviceTest {
         assertTrue(calls.any { it.name in setOf("ui_screenshot", "ui_snapshot") && it.state == "COMPLETED" })
         val imageConsumed =
             c.storage.modelCalls.listByTurn(turn.id).any { model ->
-                c.storage.auditEvents.listByCorrelation(model.id).any { event ->
-                    event.type == "budget.request" && Json
-                        .parseToJsonElement(event.redactedPayload)
+                model.budgetRequest?.let { payload ->
+                    Json
+                        .parseToJsonElement(payload)
                         .jsonObject["images"]
                         ?.jsonPrimitive
                         ?.intOrNull
                         ?.let { it > 0 } == true
-                }
+                } == true
             }
         assertTrue("Context budget must include estimated image tokens; not transport evidence", imageConsumed)
         val answer =

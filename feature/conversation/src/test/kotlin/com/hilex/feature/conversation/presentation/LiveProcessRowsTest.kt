@@ -58,6 +58,25 @@ class LiveProcessRowsTest {
         assertEquals(listOf(user.id, "process-${progress.id}", answer.id), projection.rows.map { it.key })
     }
 
+    @Test fun expandingWaitingModelRevealsEachCompletedCallInOrder() {
+        val calls =
+            (0..3).map { index ->
+                call.copy(
+                    callId = "call-$index",
+                    position = ToolTimelinePosition(3, index),
+                    state = ToolCallState.COMPLETED,
+                    stateLabel = "COMPLETED",
+                    resultSummary = "ok",
+                )
+            }
+        val screen = screen(turn, tools = calls)
+        val collapsed = conversationHistoryRows(screen)
+        val live = collapsed.filterIsInstance<ConversationRow.LiveProcess>().single()
+        assertEquals(listOf(user.id, live.key), collapsed.map { it.key })
+        val expanded = conversationHistoryRows(screen, expandedProcesses = setOf(live.key))
+        assertEquals(listOf(user.id, live.key, progress.id) + calls.map { it.timelineKey }, expanded.map { it.key })
+    }
+
     @Test fun exceptionalTurnsLeaveActivityDetailsVisible() {
         for (state in listOf(
             TurnState.CANCELLING,

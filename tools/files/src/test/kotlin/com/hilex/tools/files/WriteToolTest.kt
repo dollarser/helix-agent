@@ -309,7 +309,9 @@ class WriteToolTest {
     @Test
     fun writesNewFileAtomicallyAndReportsItsHash() {
         val root = root()
-        val out = json(write(root, "scope:ws:work/a.txt", "hello"))
+        val completed = write(root, "scope:ws:work/a.txt", "hello") as ToolExecutorResult.Completed
+        val out = json(completed)
+        assertEquals(out - setOf("usageBytesAfter", "encoding", "mimeType"), completed.modelContent.jsonObject)
         assertEquals("scope:ws:work/a.txt", out.getValue("path").jsonPrimitive.content)
         assertEquals(
             5L,

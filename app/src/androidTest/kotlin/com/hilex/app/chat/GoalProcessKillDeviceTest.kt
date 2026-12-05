@@ -155,13 +155,12 @@ class GoalProcessKillDeviceTest {
         }
         assertTrue(TurnRecovery(storage, clock(wallTime)).recover().closedRuns.isEmpty())
         assertEquals(goal, storage.goals.resolve(goalId))
-        if (runs == 2) verifyExhaustedAllowance(storage, goalId, wallTime)
+        if (runs == 2) verifyExhaustedAllowance(storage, goalId)
     }
 
     private fun verifyExhaustedAllowance(
         storage: HelixStorage,
         goalId: String,
-        wallTime: Long,
     ) {
         val goal = storage.goals.resolve(goalId)
         repeat(2) { assertNull(coordinator(storage).start(request(goalId, "third"))) }
@@ -172,7 +171,7 @@ class GoalProcessKillDeviceTest {
         assertEquals(2, storage.turns.listBySession("session").size)
         assertEquals(2, storage.goalRuns.listByGoal(goalId).size)
         assertEquals(2, RoomGoalRoundAllowance(storage).used(goalId))
-        val resolution = RoomGoalBlockerResolution(storage, clock(wallTime)) { UUID.randomUUID().toString() }
+        val resolution = RoomGoalBlockerResolution(storage)
         assertFalse(resolution.resolve(goalId, "session", true))
         assertTrue(coordinator(storage).updateBudgets(goalId, GoalBudgets(maxGoalRounds = 3)))
         assertTrue(resolution.resolve(goalId, "session", true))

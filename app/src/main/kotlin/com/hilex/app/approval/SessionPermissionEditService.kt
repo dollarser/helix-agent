@@ -6,6 +6,7 @@ import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolAvailabilityScope
 import com.hilex.core.model.ToolAvailabilityState
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.repository.AuthorizationChange
 import com.hilex.core.storage.repository.SessionPermissionConfigRepository
 import com.hilex.core.storage.repository.SessionPermissionDraft
 import com.hilex.core.storage.repository.ToolAvailabilityRepository
@@ -15,38 +16,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * The app's WRITE path for the session authorization (HXA-209 D, ADR-PERMISSIONS-001
- * sections 4 + 5): the service the settings UI operates through ("UI 经服务操作，不直接写
- * DAO"). Every change is a USER action — only the UI may change a mode, the root binding or
- * a rule (section 4) — and each one (a) is linearized against execution starts by the B2
- * store's single-row atomic upsert + monotonic [revision], and (b) produces an INDEPENDENT
- * audit event recording the mode, the rule-set version, the user change time and the binding
- * (section 5). A config change is never disguised as a per-call approval.
- *
- * This service and the read seam [SessionPermissionService] share ONE linearization
- * contract: both go through the same B2 repositories, whose rows are upserted atomically and
- * re-read LIVE at the dispatcher's start gate and the PRoot not-yet-launched recheck. An
- * approval WAIT never holds a mode write lock — the approval acquisition is asynchronous and
- * holds no Room write lock, so a mode change always lands and the next start-gate re-read
- * sees it (section 4: 等待审批不得持有模式写入锁).
- *
- * Fail-closed (section 2: CAS 冲突或存储失败不显示保存成功): a storage failure PROPAGATES
- * out of a save — nothing is audited when the write fails, and there is no catch-all success
- * path the UI could mistake for "saved".
+ * Writes user permission settings under the same Room transaction as their revision. The
+ * dispatcher and PRoot start gate read that state when execution starts. Approval waits hold
+ * no write lock. Nested edits register a JSONL observation with the outer transaction owner.
+ * A failed or conflicting write propagates to the caller and publishes no committed change.
  */
 @Suppress("TooManyFunctions") // One transactional entry per user permission command plus read projections.
 class SessionPermissionEditService(
     private val configs: SessionPermissionConfigRepository,
     private val availability: ToolAvailabilityRepository,
-    private val idGenerator: () -> String,
-    private val appendAudit: (
-        id: String,
-        correlationId: String,
-        type: String,
-        actor: String,
-        payload: String,
-        timestamp: Long,
-    ) -> Unit,
+    private val observeChange: (AuthorizationChange) -> Unit,
+    private val afterCommit: (() -> Unit) -> Unit,
     private val transaction: (() -> Unit) -> Unit = { it() },
 ) {
     /**
@@ -62,19 +42,15 @@ class SessionPermissionEditService(
     ): Long =
         atomic {
             val revision = configs.setForSession(sessionId, config, nowEpochMillis)
-            appendAudit(
-                idGenerator(),
-                sessionId,
-                TYPE,
-                ACTOR,
+            record(
                 Change(
+                    binding = sessionId,
                     action = ACTION_SESSION_CONFIG,
                     changedAt = nowEpochMillis,
                     mode = config.mode.name,
                     configVersion = config.configVersion,
                     revision = revision,
-                ).encode(),
-                nowEpochMillis,
+                ).event(),
             )
             return@atomic revision
         }
@@ -89,18 +65,14 @@ class SessionPermissionEditService(
         nowEpochMillis: Long,
     ) = atomic {
         configs.resetToDefault(sessionId, nowEpochMillis)
-        appendAudit(
-            idGenerator(),
-            sessionId,
-            TYPE,
-            ACTOR,
+        record(
             Change(
+                binding = sessionId,
                 action = ACTION_RESET,
                 changedAt = nowEpochMillis,
                 mode = configs.appDefault().mode.name,
                 configVersion = configs.appDefault().configVersion,
-            ).encode(),
-            nowEpochMillis,
+            ).event(),
         )
     }
 
@@ -116,19 +88,15 @@ class SessionPermissionEditService(
     ): Long =
         atomic {
             val revision = configs.setAppDefault(mode, nowEpochMillis)
-            appendAudit(
-                idGenerator(),
-                APP_DEFAULT_CORRELATION,
-                TYPE,
-                ACTOR,
+            record(
                 Change(
+                    binding = APP_DEFAULT_CORRELATION,
                     action = ACTION_APP_DEFAULT,
                     changedAt = nowEpochMillis,
                     mode = mode.name,
                     configVersion = configs.appDefault().configVersion,
                     revision = revision,
-                ).encode(),
-                nowEpochMillis,
+                ).event(),
             )
             return@atomic revision
         }
@@ -150,7 +118,7 @@ class SessionPermissionEditService(
         nowEpochMillis: Long,
     ): Boolean =
         atomic {
-            val changed =
+            val revision =
                 if (disabled) {
                     availability.set(
                         sourceRef,
@@ -160,53 +128,36 @@ class SessionPermissionEditService(
                         ToolAvailabilityState.DISABLED,
                         nowEpochMillis,
                     )
-                    true
                 } else {
-                    val present =
-                        availability
-                            .byTool(sourceRef, toolName)
-                            .any { it.scopeKind == scope.name && it.scopeRef == scopeRef }
-                    if (present) {
-                        availability.remove(sourceRef, toolName, scope, scopeRef)
-                        true
-                    } else {
-                        false
-                    }
+                    val rows = availability.byTool(sourceRef, toolName)
+                    if (rows.none { it.scopeKind == scope.name && it.scopeRef == scopeRef }) return@atomic false
+                    availability.remove(sourceRef, toolName, scope, scopeRef)
+                    null
                 }
-            if (changed) {
-                appendAudit(
-                    idGenerator(),
-                    scopeRef.ifBlank { GLOBAL_CORRELATION },
-                    TYPE,
-                    ACTOR,
-                    Change(
-                        action = ACTION_TOOL_AVAILABILITY,
-                        changedAt = nowEpochMillis,
-                        toolName = toolName,
-                        toolState =
-                            if (disabled) {
-                                ToolAvailabilityState.DISABLED.name
-                            } else {
-                                ToolAvailabilityState.ENABLED.name
-                            },
-                        scope = scope.name,
-                    ).encode(),
-                    nowEpochMillis,
-                )
-            }
-            return@atomic changed
+            record(
+                Change(
+                    binding = scopeRef.ifBlank { GLOBAL_CORRELATION },
+                    action = ACTION_TOOL_AVAILABILITY,
+                    changedAt = nowEpochMillis,
+                    toolName = toolName,
+                    toolState = (if (disabled) ToolAvailabilityState.DISABLED else ToolAvailabilityState.ENABLED).name,
+                    scope = scope.name,
+                    revision = revision,
+                ).event(),
+            )
+            return@atomic true
         }
 
     /**
      * The stored CUSTOM draft for one session, or null when it has none yet — the read seam the
-     * settings editor uses to repopulate the snapshot. A pure read: it produces no audit row
+     * settings editor uses to repopulate the snapshot. A pure read: it emits no change event
      * (section 5 — a change is audited, a read is not).
      */
     fun customDraftFor(sessionId: String): SessionPermissionDraft? = configs.customDraftFor(sessionId)
 
     /**
      * The NEW-SESSION DEFAULT the settings picker shows and edits (section 4 — a preset only;
-     * the write path [setNewSessionDefault] refuses a CUSTOM default). A pure read: no audit row.
+     * the write path [setNewSessionDefault] refuses a CUSTOM default). Reading emits no change event.
      */
     fun appDefault(): SessionPermissionConfig = configs.appDefault()
 
@@ -236,7 +187,7 @@ class SessionPermissionEditService(
      * executes: if the session's active mode is already CUSTOM the active config is synced to the
      * new draft (so the draft and the active rules never drift); otherwise the draft stays INERT
      * (re-select CUSTOM to apply it). A user change, so it produces an independent
-     * `session_permission_change` audit (action `custom_draft`). Storage failures propagate.
+     * `permission.changed` event (action `custom_draft`). Storage failures propagate.
      */
     fun saveCustomDraft(
         sessionId: String,
@@ -249,19 +200,15 @@ class SessionPermissionEditService(
         if (active.mode == SessionPermissionMode.CUSTOM) {
             configs.setForSession(sessionId, SessionPermissionConfig.custom(rules), nowEpochMillis)
         }
-        appendAudit(
-            idGenerator(),
-            sessionId,
-            TYPE,
-            ACTOR,
+        record(
             Change(
+                binding = sessionId,
                 action = ACTION_CUSTOM_DRAFT,
                 changedAt = nowEpochMillis,
                 mode = active.mode.name,
                 configVersion = SessionPermissionConfig.CURRENT_CONFIG_VERSION,
                 sourcePreset = sourcePreset.name,
-            ).encode(),
-            nowEpochMillis,
+            ).event(),
         )
     }
 
@@ -283,7 +230,7 @@ class SessionPermissionEditService(
             return@atomic true
         }
 
-    /** Applies one rule against the latest durable draft, in the same transaction as its audit. */
+    /** Applies one rule against the latest durable draft, in the same transaction as the active config update. */
     fun setCustomRule(
         sessionId: String,
         effect: OperationEffect,
@@ -294,22 +241,16 @@ class SessionPermissionEditService(
         saveCustomDraft(sessionId, draft.sourcePreset, draft.rules + (effect to rule), nowEpochMillis)
     }
 
+    private fun record(change: AuthorizationChange) = afterCommit { observeChange(change) }
+
     private fun <T> atomic(block: () -> T): T {
         var result: Result<T>? = null
         transaction { result = Result.success(block()) }
         return checkNotNull(result).getOrThrow()
     }
 
-    /**
-     * The redacted inputs of one authorization CHANGE: the action, the resulting mode +
-     * rule-set version (when a mode/rule change), the store revision (when one was produced),
-     * the source preset (when a CUSTOM draft is saved) and, for a tool change, the tool name,
-     * the new state and the scope. The binding is the row's correlationId, not repeated here.
-     * Enum names and a timestamp only — no tool arguments, scope paths or bodies. [encode]
-     * always emits every key (JsonNull where a field does not apply), so a reader of either row
-     * shape never sees a missing field.
-     */
     private data class Change(
+        val binding: String,
         val action: String,
         val changedAt: Long,
         val mode: String? = null,
@@ -320,19 +261,28 @@ class SessionPermissionEditService(
         val scope: String? = null,
         val sourcePreset: String? = null,
     ) {
-        fun encode(): String =
-            buildJsonObject {
-                put("version", VERSION)
-                put("action", action)
-                put("changedAt", changedAt)
-                put("mode", mode?.let(::JsonPrimitive) ?: JsonNull)
-                put("configVersion", configVersion?.let(::JsonPrimitive) ?: JsonNull)
-                put("revision", revision?.let(::JsonPrimitive) ?: JsonNull)
-                put("toolName", toolName?.let(::JsonPrimitive) ?: JsonNull)
-                put("toolState", toolState?.let(::JsonPrimitive) ?: JsonNull)
-                put("scope", scope?.let(::JsonPrimitive) ?: JsonNull)
-                put("sourcePreset", sourcePreset?.let(::JsonPrimitive) ?: JsonNull)
-            }.toString()
+        fun event() =
+            AuthorizationChange(
+                TYPE,
+                binding.takeIf {
+                    action != ACTION_APP_DEFAULT && (scope == null || scope == ToolAvailabilityScope.SESSION.name)
+                },
+                changedAt,
+                buildJsonObject {
+                    put("actor", ACTOR)
+                    put("binding", binding)
+                    put("version", VERSION)
+                    put("action", action)
+                    put("changedAt", changedAt)
+                    put("mode", mode?.let(::JsonPrimitive) ?: JsonNull)
+                    put("configVersion", configVersion?.let(::JsonPrimitive) ?: JsonNull)
+                    put("revision", revision?.let(::JsonPrimitive) ?: JsonNull)
+                    put("toolName", toolName?.let(::JsonPrimitive) ?: JsonNull)
+                    put("toolState", toolState?.let(::JsonPrimitive) ?: JsonNull)
+                    put("scope", scope?.let(::JsonPrimitive) ?: JsonNull)
+                    put("sourcePreset", sourcePreset?.let(::JsonPrimitive) ?: JsonNull)
+                },
+            )
 
         private companion object {
             const val VERSION = 1
@@ -340,8 +290,8 @@ class SessionPermissionEditService(
     }
 
     companion object {
-        /** The `audit_events.type` for session-authorization CHANGE rows (section 5). */
-        const val TYPE = "session_permission_change"
+        /** The retained event for a committed permission configuration write. */
+        const val TYPE = "permission.changed"
 
         /** The actor of every change — the user, via the settings UI (section 4). */
         const val ACTOR = "user"

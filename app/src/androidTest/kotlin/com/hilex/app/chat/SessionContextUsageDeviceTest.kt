@@ -2,6 +2,8 @@ package com.hilex.app.chat
 
 import com.hilex.app.agent.ChatContextProjection
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.diagnostics.DiagnosticArchives
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.provider.ProviderModelsIntegrationDeviceTest
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
@@ -20,6 +22,37 @@ import java.time.Instant
 import java.util.UUID
 
 class SessionContextUsageDeviceTest {
+    @Test fun stoppedBudgetDetailSurvivesAuditRemovalWithoutInventingATotalLimit() {
+        ProviderModelsIntegrationDeviceTest.Fixture().use { f ->
+            f.storage.sessions.create("s", "Budget", null, null, 1)
+            val clock =
+                object : Clock {
+                    override fun now(): Instant = Instant.ofEpochMilli(10)
+                }
+            val turn =
+                startFixtureTurn(
+                    f.storage,
+                    clock,
+                    { UUID.randomUUID().toString() },
+                    TurnStartSpec("s", "turn", "call", "{}", "fixture"),
+                )
+            val budget =
+                """{"input":12,"inputLimit":16,"instructions":2,"tools":3,"history":6,""" +
+                    """"images":1,"used":5,"totalLimit":null,"admissionInput":14,"window":16}"""
+            kotlinx.coroutines.runBlocking { turn.recordBudgetRequest(budget, summary = false) }
+            turn.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_WINDOW_LIMIT"))
+            DiagnosticArchives.clear(DiagnosticFilter(turnId = "turn"))
+            val reader =
+                com.hilex.app.infrastructure.conversation.RoomConversationHistoryReader(
+                    f.storage,
+                    f.service,
+                    { _, args -> args.joinToString(",") },
+                    { 0 },
+                )
+            assertEquals("12,16,2,3,6,1,5,14,16", reader.turn("turn")?.budgetDetail)
+        }
+    }
+
     @Test fun anEmptyUnboundSessionIsZeroButImportedHistoryWithoutTelemetryIsUnknown() {
         ProviderModelsIntegrationDeviceTest.Fixture().use { f ->
             f.storage.sessions.create("empty-unbound", "Empty", null, null, 1)
@@ -78,7 +111,7 @@ class SessionContextUsageDeviceTest {
             val pending = start("a")
             assertEquals(7474L, input("a"))
             val stream = kotlinx.coroutines.runBlocking { pending.beginModelStream(compacting = true) }
-            kotlinx.coroutines.runBlocking { pending.recordDiagnostic("budget.admitted", """{"kind":"summary"}""") }
+            kotlinx.coroutines.runBlocking { pending.recordBudgetRequest("{}", summary = true) }
             stream.apply(ModelEvent.TextDelta("oversized summary"))
             stream.apply(ModelEvent.Usage(872, 971))
             stream.apply(ModelEvent.Completed("stop"))

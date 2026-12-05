@@ -7,7 +7,24 @@ import androidx.room.Query
 import com.hilex.core.storage.entity.ModelCallEntity
 
 @Dao
+@Suppress("TooManyFunctions") // Model-call lifecycle and historical facts share one storage owner.
 interface ModelCallDao {
+    @Query("UPDATE model_calls SET failureFacts = :facts WHERE id = :id AND turnId = :turnId")
+    fun recordFailure(
+        id: String,
+        turnId: String,
+        facts: String,
+    ): Int
+
+    @Query("UPDATE model_calls SET budgetRequest = :payload WHERE id = :id")
+    fun recordBudgetRequest(
+        id: String,
+        payload: String,
+    ): Int
+
+    @Query("UPDATE model_calls SET summaryRequest = 1 WHERE id = :id")
+    fun markSummary(id: String): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insert(call: ModelCallEntity)
 

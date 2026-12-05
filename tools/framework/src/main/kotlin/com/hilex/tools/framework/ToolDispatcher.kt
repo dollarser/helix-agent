@@ -89,6 +89,9 @@ data class ToolDispatchRequest(
     /** Trusted runtime budget, sampled after approval and persistence; never supplied by tool arguments. */
     val remainingExecutionMillis: () -> Long = { Long.MAX_VALUE },
     val observedFileVersion: Sha256? = null,
+    val modelCallId: String? = null,
+    val logOperationClass: ToolOperationClass? = null,
+    val queuedNanos: Long? = null,
 )
 
 /**
@@ -166,7 +169,10 @@ class ToolDispatcher(
     private val effectClassifier: ToolEffectClassifier? = null,
     /** Application-wide execution ownership; independent of capability and authorization. */
     private val executionOwnership: ExecutionOwnership? = null,
+    observations: com.hilex.core.model.RunObservationSink = com.hilex.core.model.RunObservationSink.NONE,
 ) {
+    internal val lifecycle = ToolLifecycleLog(observations)
+
     init {
         val wired = sessionPermissions != null
         require((toolAvailability != null) == wired && (effectClassifier != null) == wired) {
@@ -272,12 +278,18 @@ class ToolDispatcher(
         val submission =
             when (executor) {
                 is JobObservationExecutor -> {
+                    recordExecutorEntry(request, ctx)
                     executor.start(prepared.call, permitted)
                 }
 
                 is JobLaunchWaitExecutor -> {
                     val guarded = executionOwnership?.guard(executor) ?: executor
-                    val launched = executionRunner(executor).executeWithinDeadline(guarded, prepared.call)
+                    val launched =
+                        executionRunner(executor).executeWithinDeadline(
+                            guarded,
+                            prepared.call,
+                            onWorkerStart = { recordExecutorEntry(request, ctx) },
+                        )
                     if (launched == null) {
                         JobObservationSubmission.immediate(
                             ToolExecutorResult.Failed(
@@ -369,6 +381,9 @@ class ToolDispatcher(
         request: ToolDispatchRequest,
         ctx: DispatchContext,
     ): ApprovalProof? {
+        lifecycle.event(request, "dispatch_started") {
+            request.queuedNanos?.let { put("queueMs", (System.nanoTime() - it).coerceAtLeast(0L) / 1_000_000) }
+        }
         val descriptor = validateStage(request, ctx)
         if (descriptor != null && request.cancel.isCancelled()) {
             recordFrameworkStop(ctx, "CANCEL_SIGNAL_BEFORE_EXECUTION")
@@ -401,6 +416,7 @@ class ToolDispatcher(
             )
         ctx.policyDecidedAt = clock.now().toEpochMilli()
         ctx.operationClass = policy.operationClass
+        lifecycle.policy(request, policy.decision)
         // ADR section 2 step 1: hard-fact denials stop before any authorization source —
         // ungranted capabilities, credential/reserved/LAN egress, and the Chat/Plan
         // boundaries that no preset relaxes. Authorization follows these hard checks.
@@ -668,7 +684,7 @@ class ToolDispatcher(
                     ctx.operationClass ?: error("operation class unset before the approval stage"),
                     request.cancel,
                     matchedEgressRule,
-                ),
+                ).let { lifecycle.observeApproval(it, request, ctx.sessionPermissionEvaluated) },
             )
         ctx.approvalAcquiredAt = clock.now().toEpochMilli()
         return when (acquisition) {
@@ -734,10 +750,22 @@ class ToolDispatcher(
         val call = prepared.call
         val guardedExecutor = executionOwnership?.guard(executor) ?: executor
         val result =
-            executionRunner(executor).executeWithinDeadline(guardedExecutor, call) { source ->
+            executionRunner(executor).executeWithinDeadline(
+                guardedExecutor,
+                call,
+                onWorkerStart = { recordExecutorEntry(request, ctx) },
+            ) { source ->
                 recordFrameworkStop(ctx, source)
             }
         return settleExecutionResult(request, startedAt, ctx, execStart, result)
+    }
+
+    private fun recordExecutorEntry(
+        request: ToolDispatchRequest,
+        ctx: DispatchContext,
+    ) {
+        ctx.workerStartNanos = System.nanoTime()
+        lifecycle.event(request, "execution_started")
     }
 
     private fun recordFrameworkStop(
@@ -792,35 +820,31 @@ class ToolDispatcher(
                 )
             }
 
-            is ToolExecutorResult.FailedWithOutput -> {
-                bindOutput(result.output, descriptor, execStart, ctx)?.let { bound ->
+            is ToolExecutorResult.Received -> {
+                bindOutput(result.output, result.modelContent, descriptor, execStart, ctx)?.let { bound ->
                     ctx.outputHash = bound.outputHash.hex
                     ctx.outputTruncated = bound.truncated
-                    finish(
-                        request,
-                        startedAt,
-                        ctx,
-                        ToolDispatchOutcome.ExecutionFailed(
-                            DispatchOutcomeCode.TOOL_FAILED,
-                            "Tool returned a failure result",
-                            result = bound.copy(visualArtifact = result.visualArtifact),
-                        ),
-                        sourceOf(ctx.attemptProof),
-                    )
-                } ?: finishStop(request, startedAt, ctx)
-            }
+                    val received =
+                        bound.copy(
+                            visualArtifact = result.visualArtifact,
+                            visualArtifacts = if (bound.truncated) emptyList() else result.visualArtifacts,
+                            mediaOmissions = result.mediaOmissions,
+                        )
+                    val outcome =
+                        when (result) {
+                            is ToolExecutorResult.FailedWithOutput -> {
+                                ToolDispatchOutcome.ExecutionFailed(
+                                    DispatchOutcomeCode.TOOL_FAILED,
+                                    "Tool returned a failure result",
+                                    result = received,
+                                )
+                            }
 
-            is ToolExecutorResult.Completed -> {
-                bindOutput(result.output, descriptor, execStart, ctx)?.let { bound ->
-                    ctx.outputHash = bound.outputHash.hex
-                    ctx.outputTruncated = bound.truncated
-                    finish(
-                        request,
-                        startedAt,
-                        ctx,
-                        ToolDispatchOutcome.Succeeded(bound.copy(visualArtifact = result.visualArtifact)),
-                        sourceOf(ctx.attemptProof),
-                    )
+                            is ToolExecutorResult.Completed -> {
+                                ToolDispatchOutcome.Succeeded(received)
+                            }
+                        }
+                    finish(request, startedAt, ctx, outcome, sourceOf(ctx.attemptProof))
                 } ?: finishStop(request, startedAt, ctx)
             }
 
@@ -876,6 +900,21 @@ class ToolDispatcher(
                     "tool binding was replaced or revoked before admission; rediscover before a new call",
                 ),
                 DecisionSource.FRAMEWORK,
+            )
+        }
+        if (proof == null) {
+            val permission = ctx.sessionPermissionEvaluated
+            lifecycle.authorization(
+                request,
+                "ALLOW",
+                if (permission ==
+                    null
+                ) {
+                    "POLICY"
+                } else {
+                    "SESSION_PERMISSION"
+                },
+                permission,
             )
         }
         proof?.let { approvals.consume(it) }
@@ -1037,6 +1076,7 @@ class ToolDispatcher(
     /** Stage 7: output schema verification + canonical hash + byte-cap truncation. */
     private fun bindOutput(
         output: JsonElement,
+        modelContent: JsonElement,
         descriptor: ToolDescriptor,
         execStart: Instant,
         ctx: DispatchContext,
@@ -1077,7 +1117,25 @@ class ToolDispatcher(
         val truncated = end < canonical.length
         val payload = canonical.substring(0, end)
         val millis = Duration.between(execStart, clock.now()).toMillis()
-        return BoundToolResult(payload, fullHash, truncated, millis)
+        return if (modelContent !== output && !ToolJsonBudget.fitsOutput(modelContent, maxBytes)) {
+            stopped(
+                ctx,
+                ToolDispatchOutcome.ExecutionFailed(
+                    DispatchOutcomeCode.INVALID_OUTPUT,
+                    "tool model content is invalid or exceeds the registered output bound",
+                    requiresReview = true,
+                ),
+                DecisionSource.FRAMEWORK,
+            )
+        } else {
+            BoundToolResult(
+                payload,
+                fullHash,
+                truncated,
+                millis,
+                modelContent = modelContent.takeUnless { truncated },
+            )
+        }
     }
 
     /** Finishes a dispatch that a stage stopped: emits the audit event and returns the stop outcome. */
@@ -1119,7 +1177,7 @@ class ToolDispatcher(
                 ToolDispatchOutcome.Cancelled -> DispatchOutcomeCode.CANCELLED_BEFORE_START
                 is ToolDispatchOutcome.Succeeded -> DispatchOutcomeCode.SUCCESS
             }
-        audit.record(
+        val fact =
             DispatchAuditEvent(
                 correlationId = request.toolCallId,
                 turnId = request.turnId,
@@ -1146,8 +1204,9 @@ class ToolDispatcher(
                         !ctx.outputTruncated && ctx.executionDetail != null,
                 sessionPermissionEvaluated = ctx.sessionPermissionEvaluated,
                 sessionPermissionAtStart = ctx.sessionPermissionAtStart,
-            ),
-        )
+            )
+        audit.record(fact)
+        lifecycle.settled(request, outcome, fact, ctx.workerStartNanos)
         return outcome
     }
 
@@ -1254,6 +1313,8 @@ class ToolDispatcher(
         var policyDecidedAt: Long? = null
         var operationClass: ToolOperationClass? = null
         var approvalAcquiredAt: Long? = null
+
+        @Volatile var workerStartNanos: Long? = null
         var executionStartedAt: Long? = null
         var bindingHash: String? = null
         var actionFingerprint: String? = null

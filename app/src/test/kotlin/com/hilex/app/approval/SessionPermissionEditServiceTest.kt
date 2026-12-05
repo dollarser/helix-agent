@@ -14,10 +14,9 @@ import com.hilex.core.storage.entity.SessionPermissionConfigEntity
 import com.hilex.core.storage.entity.SessionPermissionDefaultsEntity
 import com.hilex.core.storage.entity.SessionPermissionDraftEntity
 import com.hilex.core.storage.entity.ToolAvailabilityEntity
+import com.hilex.core.storage.repository.AuthorizationChange
 import com.hilex.core.storage.repository.SessionPermissionConfigRepository
 import com.hilex.core.storage.repository.ToolAvailabilityRepository
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,9 +49,10 @@ class SessionPermissionEditServiceTest {
         assertEquals(1L, revision)
         assertEquals(SessionPermissionMode.WORKSPACE_TRUSTED, fx.configs.forSession("s1")!!.mode)
         val audit = fx.audit.single()
-        assertEquals(SessionPermissionEditService.TYPE, audit.type)
-        assertEquals(SessionPermissionEditService.ACTOR, audit.actor)
-        assertEquals("s1", audit.correlationId)
+        assertEquals(SessionPermissionEditService.TYPE, audit.event)
+        assertEquals(SessionPermissionEditService.ACTOR, audit.str("actor"))
+        assertEquals("s1", audit.sessionId)
+        assertEquals("s1", audit.str("binding"))
         assertEquals("session_config", audit.action())
         assertEquals("WORKSPACE_TRUSTED", audit.str("mode"))
         assertEquals("1", audit.str("configVersion"))
@@ -102,7 +102,8 @@ class SessionPermissionEditServiceTest {
         val audit = fx.audit[1]
         assertEquals("reset_to_default", audit.action())
         assertEquals("FULL_ACCESS", audit.str("mode"))
-        assertEquals("s1", audit.correlationId)
+        assertEquals("s1", audit.sessionId)
+        assertEquals("s1", audit.str("binding"))
     }
 
     @Test
@@ -114,7 +115,7 @@ class SessionPermissionEditServiceTest {
         val audit = fx.audit.single()
         assertEquals("app_default", audit.action())
         assertEquals("WORKSPACE_TRUSTED", audit.str("mode"))
-        assertEquals(SessionPermissionEditService.TYPE, audit.type)
+        assertEquals(SessionPermissionEditService.TYPE, audit.event)
     }
 
     @Test
@@ -152,7 +153,26 @@ class SessionPermissionEditServiceTest {
         assertEquals("fs.write", audit.str("toolName"))
         assertEquals("DISABLED", audit.str("toolState"))
         assertEquals("WORKSPACE", audit.str("scope"))
-        assertEquals("w1", audit.correlationId)
+        assertNull(audit.sessionId)
+        assertEquals("w1", audit.str("binding"))
+    }
+
+    @Test
+    fun disablingAnAlreadyDisabledToolRecordsItsNewStoredRevision() {
+        val fx = Fixture()
+
+        fun disable(now: Long) =
+            fx.service.setToolAvailability("builtin", "fs.write", ToolAvailabilityScope.SESSION, "s1", true, now)
+        assertTrue(disable(1L))
+        assertTrue(disable(2L))
+        assertEquals(
+            2L,
+            fx.availability
+                .byTool("builtin", "fs.write")
+                .single()
+                .revision,
+        )
+        assertEquals(listOf("1", "2"), fx.audit.map { it.str("revision") })
     }
 
     @Test
@@ -275,33 +295,19 @@ class SessionPermissionEditServiceTest {
                 FakeSessionPermissionDraftDao(),
             )
         val availability = ToolAvailabilityRepository(FakeToolAvailabilityDao())
-        val audit = mutableListOf<AuditRecord>()
-        private var seq = 0
+        val audit = mutableListOf<AuthorizationChange>()
         val service =
             SessionPermissionEditService(
                 configs,
                 availability,
-                idGenerator = { "evt-${++seq}" },
-                appendAudit = { id, correlationId, type, actor, payload, timestamp ->
-                    audit.add(AuditRecord(id, correlationId, type, actor, payload, timestamp))
-                },
+                afterCommit = { it() },
+                observeChange = { audit.add(it) },
             )
     }
 
-    private class AuditRecord(
-        val id: String,
-        val correlationId: String,
-        val type: String,
-        val actor: String,
-        val payload: String,
-        val timestamp: Long,
-    ) {
-        private val obj: JsonObject get() = Json.parseToJsonElement(payload) as JsonObject
+    private fun AuthorizationChange.str(key: String): String = fields.getValue(key).jsonPrimitive.content
 
-        fun str(key: String): String = obj.getValue(key).jsonPrimitive.content
-
-        fun action(): String = str("action")
-    }
+    private fun AuthorizationChange.action(): String = str("action")
 
     private class FakeToolAvailabilityDao : ToolAvailabilityDao {
         private val rows = LinkedHashMap<String, ToolAvailabilityEntity>()

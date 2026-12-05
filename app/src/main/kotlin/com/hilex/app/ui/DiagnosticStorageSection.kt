@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
 import com.hilex.app.diagnostics.DiagnosticArchiveStatus
+import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.diagnostics.DiagnosticKind
 import com.hilex.app.diagnostics.DiagnosticReportService
 import com.hilex.app.diagnostics.DiagnosticRetention
@@ -38,17 +38,8 @@ import kotlinx.coroutines.CancellationException
 import com.hilex.feature.conversation.R as ConversationR
 
 @Composable
-internal fun DiagnosticStorageSection(service: DiagnosticReportService) {
-    var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, Modifier.testTag("diagnostic-storage-open")) {
-        Text(stringResource(R.string.diagnostic_storage_title))
-    }
-    if (open) DiagnosticStorageDialog(service) { open = false }
-}
-
-@Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod") // One stateful settings form, all storage work delegated off main.
-private fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: () -> Unit) {
+internal fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: () -> Unit) {
     var status by remember { mutableStateOf<DiagnosticArchiveStatus?>(null) }
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -57,9 +48,10 @@ private fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: (
     var budget by remember { mutableStateOf("256") }
     var request by remember { mutableStateOf<suspend () -> Unit>({}) }
     var generation by remember { mutableStateOf(0) }
-    var detail by remember { mutableStateOf<String?>(null) }
+    var detailId by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var clearedCount by remember { mutableStateOf<Int?>(null) }
     var showRecent by remember { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
     LaunchedEffect(generation) {
         busy = true
         error = false
@@ -168,6 +160,19 @@ private fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: (
                         modifier = Modifier.testTag("diagnostic-storage-clean"),
                     ) { Text(stringResource(R.string.diagnostic_storage_clean)) }
                 }
+                TextButton(
+                    { confirmClear = true },
+                    enabled = !busy,
+                    modifier = Modifier.testTag("diagnostic-storage-clear"),
+                ) {
+                    Text(stringResource(R.string.log_clear_action))
+                }
+                clearedCount?.let {
+                    Text(
+                        stringResource(R.string.log_clear_count, it),
+                        Modifier.testTag("log-clear-result"),
+                    )
+                }
                 TextButton({ showRecent = !showRecent }) { Text(stringResource(R.string.diagnostic_storage_recent)) }
                 if (showRecent) {
                     status?.rows?.forEach { row ->
@@ -194,8 +199,7 @@ private fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: (
                             }
                             if (!row.cleared) {
                                 TextButton({
-                                    request = { detail = service.diagnosticDetail(row.id) }
-                                    generation++
+                                    detailId = row.id
                                 }, enabled = !busy) { Text(stringResource(R.string.diagnostic_storage_detail)) }
                             }
                         }
@@ -210,29 +214,69 @@ private fun DiagnosticStorageDialog(service: DiagnosticReportService, dismiss: (
             ) { Text(stringResource(ConversationR.string.files_close)) }
         },
     )
-    detail?.let { body ->
-        val formatted = remember(body) { formatToolPayload(body) }
+    if (confirmClear) {
         AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(stringResource(R.string.diagnostic_storage_detail)) },
-            text = {
-                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                    if (formatted.length > 65_536) Text(stringResource(R.string.diagnostic_storage_preview_limit))
-                    Text(formatted.take(65_536))
-                }
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.log_clear_action)) },
+            text = { Text(stringResource(R.string.log_clear_scope)) },
+            confirmButton = {
+                TextButton({
+                    confirmClear = false
+                    clearedCount = null
+                    request = { clearedCount = service.clearEvents(DiagnosticFilter()) }
+                    generation++
+                }, modifier = Modifier.testTag("log-clear-confirm")) { Text(stringResource(R.string.log_clear_action)) }
             },
             dismissButton = {
-                TextButton({ clipboard.setText(AnnotatedString(formatted)) }) {
-                    Text(stringResource(R.string.diagnostics_preview_copy))
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    { detail = null },
-                ) { Text(stringResource(ConversationR.string.files_close)) }
+                TextButton({ confirmClear = false }) { Text(stringResource(android.R.string.cancel)) }
             },
         )
     }
+    detailId?.let { DiagnosticDetailDialog(service, it) { detailId = null } }
+}
+
+@Composable
+internal fun DiagnosticDetailDialog(
+    service: DiagnosticReportService,
+    id: String,
+    dismiss: () -> Unit,
+) {
+    var body by remember(id) { mutableStateOf<String?>(null) }
+    var status by remember(id) { mutableStateOf(R.string.command_output_loading) }
+    val clipboard = LocalClipboardManager.current
+    LaunchedEffect(service, id) {
+        try {
+            body = service.diagnosticDetail(id)?.let { formatToolPayload(it) }
+            status = R.string.diagnostic_storage_cleared
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            status = R.string.diagnostic_storage_error
+        }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.diagnostic_storage_detail)) },
+        text = {
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                val formatted = body
+                if (formatted == null) {
+                    Text(stringResource(status))
+                } else {
+                    if (formatted.length > 65_536) Text(stringResource(R.string.diagnostic_storage_preview_limit))
+                    Text(formatted.take(65_536))
+                }
+            }
+        },
+        dismissButton = {
+            body?.let { formatted ->
+                TextButton({ clipboard.setText(AnnotatedString(formatted)) }) {
+                    Text(stringResource(R.string.diagnostics_preview_copy))
+                }
+            }
+        },
+        confirmButton = { TextButton(dismiss) { Text(stringResource(ConversationR.string.files_close)) } },
+    )
 }
 
 @Composable

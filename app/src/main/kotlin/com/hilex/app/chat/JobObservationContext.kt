@@ -30,13 +30,12 @@ internal class JobObservationContext(
         control: RunControlConfig,
         profile: SafetyProfile,
     ): TurnContextRequest {
-        val rows = storage.auditEvents.recentByCorrelation(sessionId, JobObservationJournal.TYPE, 64)
+        val rows = storage.jobObservations.recent(sessionId, 64)
         val candidates =
             rows.mapNotNull { row ->
-                if (row.actor != "platform") return@mapNotNull null
                 val facts =
                     try {
-                        Json.parseToJsonElement(row.redactedPayload).jsonObject
+                        Json.parseToJsonElement(row.payload).jsonObject
                     } catch (_: IllegalArgumentException) {
                         return@mapNotNull null
                     }
@@ -104,7 +103,7 @@ internal class JobObservationContext(
                         ).toString(),
                         value.revision,
                         value.observedAtMillis,
-                        "audit:$id",
+                        id,
                         value.terminal,
                         clean,
                     )

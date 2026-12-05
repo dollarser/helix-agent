@@ -175,6 +175,7 @@ class CodeJavascriptRunToolTest {
             object : HostToolBridge {
                 override val endpoint: ToolBridgeEndpoint get() = error("QuickJS must not open a Linux endpoint")
                 override val executionDeadline: Instant = Instant.MAX
+                override val admittedChildCount: Int get() = count
 
                 override fun bindPeer(
                     pid: Int,
@@ -205,6 +206,13 @@ class CodeJavascriptRunToolTest {
             val timeout = result as ToolExecutorResult.TimedOutWithEffectTruth
             assertEquals(!attempt, timeout.sideEffectFree)
             assertEquals(attempt, timeout.requiresReview)
+            assertEquals(
+                count.toLong(),
+                timeout.auditDetail
+                    ?.get("admittedChildCount")
+                    ?.jsonPrimitive
+                    ?.longOrNull,
+            )
             assertThrows(IllegalStateException::class.java) { callback.request("{}") }
         }
         assertEquals(1, count)
@@ -241,6 +249,20 @@ class CodeJavascriptRunToolTest {
     // ---------------------------------------------------------------- status mapping
 
     @Test
+    fun nonJsonAndDeepDocumentsStayReadableText() {
+        for (text in listOf("unquoted", "[".repeat(100) + "0" + "]".repeat(100))) {
+            val runner = CapturingExecutor(jsResult(JsExecutionStatus.SUCCESS, output = text, isolated = true))
+            val completed =
+                CodeJavascriptRunTool
+                    .executor(
+                        runner,
+                    ).execute(call(successArgs())) as ToolExecutorResult.Completed
+            assertEquals(JsonPrimitive(text), completed.modelContent.jsonObject.getValue("result"))
+            assertEquals(JsonPrimitive(text), completed.output.jsonObject.getValue("result"))
+        }
+    }
+
+    @Test
     fun successBackfillsBoundedResultWithAuditBlock() {
         val outDoc = """{"doubled":42}"""
         val runner = CapturingExecutor(jsResult(JsExecutionStatus.SUCCESS, output = outDoc, isolated = true))
@@ -250,12 +272,21 @@ class CodeJavascriptRunToolTest {
         val out = completed.output.jsonObject
         assertEquals(outDoc, out["result"]?.jsonPrimitive?.content)
         assertEquals(
+            outDoc,
+            completed.modelContent.jsonObject
+                .getValue("result")
+                .toString(),
+        )
+        assertFalse("outputBytes" in completed.modelContent.jsonObject)
+        assertEquals(
             outDoc.toByteArray(StandardCharsets.UTF_8).size.toLong(),
             out["outputBytes"]?.jsonPrimitive?.longOrNull,
         )
         // The §4.8 audit block is present, redacted, and correct.
         val audit = completed.auditDetail!!.jsonObject
         assertEquals("SUCCESS", audit["status"]?.jsonPrimitive?.content)
+        assertEquals("isolated", audit["access"]?.jsonPrimitive?.content)
+        assertEquals("0", audit["admittedChildCount"]?.jsonPrimitive?.content)
         assertEquals(
             JsHash.sha256Utf8("return { doubled: input.n * 2 }"),
             audit["sourceSha256"]?.jsonPrimitive?.content,
@@ -400,6 +431,13 @@ class CodeJavascriptRunToolTest {
         val failed = CodeJavascriptRunTool.executor(runner).execute(call(args)) as ToolExecutorResult.Failed
         assertTrue(failed.sideEffectFree)
         assertTrue(failed.detail.contains("busy"))
+        assertEquals(
+            "native",
+            failed.auditDetail
+                ?.get("access")
+                ?.jsonPrimitive
+                ?.content,
+        )
     }
 
     @Test
@@ -467,6 +505,8 @@ class CodeJavascriptRunToolTest {
                 "outputSha256",
                 "limits",
                 "isolated",
+                "access",
+                "admittedChildCount",
             ),
             audit.keys,
         )

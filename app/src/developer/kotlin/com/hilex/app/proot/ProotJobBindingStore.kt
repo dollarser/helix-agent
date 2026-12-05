@@ -2,6 +2,7 @@ package com.hilex.app.proot
 
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ProotJobEntity
 import com.hilex.runtime.proot.ipc.DetachedJobBinding
 import com.hilex.runtime.proot.ipc.ProotJobSpec
 import com.hilex.tools.framework.ExecutionOwnership
@@ -69,20 +70,13 @@ internal class ProotJobBindingStore(
                             },
                     )
                 }
-        storage.auditEvents.append(
-            id = eventId(call.toolCallId),
-            correlationId = turn.sessionId,
-            type = "proot.job_prepared",
-            actor = "platform",
-            redactedPayload = payload.toString(),
-            timestamp = System.currentTimeMillis(),
-        )
+        storage.runtimeJobs.prepare(ProotJobEntity(call.toolCallId, turn.id, payload.toString()))
     }
 
     fun resolve(toolCallId: String): JsonObject {
-        val event = storage.auditEvents.resolve(eventId(toolCallId))
-        check(event.type == "proot.job_prepared")
-        val payload = Json.parseToJsonElement(event.redactedPayload) as JsonObject
+        val row = requireNotNull(storage.runtimeJobs.proot(toolCallId))
+        val payload = Json.parseToJsonElement(row.binding) as JsonObject
+        check(payload.getValue("turnId").jsonPrimitive.content == row.turnId)
         requireVersion(payload)
         check(payload.getValue("toolCallId").jsonPrimitive.content == toolCallId)
         return payload
@@ -107,10 +101,10 @@ internal class ProotJobBindingStore(
         toolCallId: String,
     ): DetachedJobBinding {
         val event =
-            storage.auditEvents.find(eventId(toolCallId))
+            storage.runtimeJobs.proot(toolCallId)
                 ?: throw ExecutionOwnership.ControlBindingRejected()
-        if (event.type != "proot.job_prepared") throw ExecutionOwnership.ControlBindingRejected()
-        val binding = controlBinding(event.redactedPayload, sessionId, toolCallId)
+        val binding = controlBinding(event.binding, sessionId, toolCallId)
+        if (event.turnId != binding.turnId) throw ExecutionOwnership.ControlBindingRejected()
         val turn = storage.turns.find(binding.turnId) ?: throw ExecutionOwnership.ControlBindingRejected()
         if (turn.sessionId != sessionId || storage.toolCalls.byTurnAndCallId(turn.id, toolCallId) == null) {
             throw ExecutionOwnership.ControlBindingRejected()
@@ -123,8 +117,6 @@ internal class ProotJobBindingStore(
         val version = payload.getValue("version").jsonPrimitive.content
         check(version == PAYLOAD_VERSION.toString()) { "unsupported proot job payload version: $version" }
     }
-
-    private fun eventId(toolCallId: String): String = "proot-job-$toolCallId"
 
     companion object {
         const val PAYLOAD_VERSION = 1

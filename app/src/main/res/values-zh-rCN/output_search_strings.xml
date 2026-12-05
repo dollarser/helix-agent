@@ -6,8 +6,9 @@
     <string name="command_output_scanned">本页检查 %1$d 条命令，找到 %2$d 条匹配。</string>
     <string name="command_output_limited">部分输出已截断、不可用或尚未核验；没有匹配不代表原始完整日志中没有。</string>
     <string name="command_output_more">继续检索更早历史</string>
-    <string name="app_log_search">搜索应用日志</string>
-    <string name="app_log_scope">仅当前 Hilex 进程的近期 logcat，先遮蔽已知凭据格式；不含其他应用、旧进程或全设备历史。</string>
-    <string name="app_log_limit">快照最多 500 行／256 KiB，每次展示前 100 条匹配；日志可能已被系统丢弃。</string>
-    <string name="app_log_refresh">刷新快照</string>
+    <string name="app_log_search">实时应用日志</string>
+    <string name="app_log_scope">仅查看当前 Hilex 进程的 logcat。已遮蔽已知凭据格式，关闭或转入后台后即释放查看缓冲。</string>
+    <string name="app_log_limit">最多保留 500 行、256 KiB，最新的 100 条匹配优先显示。</string>
+    <string name="app_log_failed">无法读取实时应用日志。</string>
+    <string name="app_log_retry">重试</string>
 </resources>

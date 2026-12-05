@@ -2,7 +2,6 @@ package com.hilex.app.proot
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.hilex.app.chat.JobObservationJournal
 import com.hilex.core.storage.HelixStorage
 import com.hilex.runtime.proot.ipc.DetachedJobBinding
 import com.hilex.runtime.proot.ipc.ProotJobRecord
@@ -63,10 +62,10 @@ class JobObservationReceiptDeviceTest {
         JobObservationEvidence.decode(
             Json
                 .parseToJsonElement(
-                    storage.auditEvents
-                        .recentByCorrelation("s", JobObservationJournal.TYPE, 1)
+                    storage.jobObservations
+                        .recent("s", 1)
                         .single()
-                        .redactedPayload,
+                        .payload,
                 ).jsonObject,
         )
 
@@ -76,6 +75,7 @@ class JobObservationReceiptDeviceTest {
         val files = File(context.filesDir, name)
         val storage = HelixStorage.open(context, name, files)
         try {
+            storage.sessions.create("s", "Job", null, null, 1)
             block(storage, DetachedJobObservationStore(storage))
         } finally {
             storage.close()

@@ -96,6 +96,7 @@ fun MessageRow(
     imageContent: @Composable () -> Unit = {},
     referenceContent: @Composable (MessageUi) -> Unit = {},
     onViewMetrics: ((String) -> Unit)? = null,
+    onOpenTurnLog: ((String) -> Unit)? = null,
 ) {
     val isUser = message.role == "user"
     var actionsVisible by remember(message.id) { mutableStateOf(false) }
@@ -189,6 +190,7 @@ fun MessageRow(
                     readAloudAction = readAloudAction,
                     onSaveReply = onSaveReply,
                     onViewMetrics = onViewMetrics,
+                    onOpenTurnLog = onOpenTurnLog,
                     modifier =
                         Modifier
                             .bringIntoViewRequester(
@@ -197,6 +199,22 @@ fun MessageRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun TurnLogAction(
+    message: MessageUi,
+    open: ((String) -> Unit)?,
+) {
+    val turnId = message.turnId ?: return
+    if (open == null) return
+    IconButton(
+        onClick = { open(turnId) },
+        modifier = Modifier.size(48.dp).testTag("chat-turn-log-${message.id}"),
+    ) {
+        Icon(painterResource(SharedR.drawable.ic_files_search), stringResource(R.string.chat_open_turn_log))
     }
 }
 
@@ -212,11 +230,13 @@ private fun MessageActionRow(
     readAloudAction: @Composable () -> Unit,
     onSaveReply: ((String) -> Unit)?,
     onViewMetrics: ((String) -> Unit)?,
+    onOpenTurnLog: ((String) -> Unit)?,
     modifier: Modifier,
 ) {
     val metrics = onViewMetrics
     FlowRow(modifier) {
         CopyTextButton(message.content, "chat-copy-${message.id}")
+        TurnLogAction(message, onOpenTurnLog)
         if (!isUser && message.turnId != null && metrics != null) {
             IconButton(
                 onClick = { metrics(message.id) },

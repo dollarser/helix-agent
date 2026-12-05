@@ -23,7 +23,10 @@ public fun historicalToolPreview(
     if (message.role != ModelRole.TOOL || message.isToolError || fitsPreview) return null
     val prefix = text.take(previewChars).dropLastWhile { it.isHighSurrogate() }
     val suffix = text.substring(delivery - previewChars, delivery).dropWhile { it.isLowSurrogate() }
-    return message.copy(text = prefix + HISTORY_OMISSION + suffix + text.substring(delivery))
+    return message.copy(
+        text = prefix + HISTORY_OMISSION + suffix + text.substring(delivery),
+        toolTextPreview = com.hilex.core.model.ToolTextPreview.REQUEST_BUDGET,
+    )
 }
 
 /** A single smaller inference projection. The original call/result transcript remains authoritative. */
@@ -49,7 +52,18 @@ public fun omitToolPixelsForSize(message: ModelMessage): ModelMessage? {
     ) {
         return null
     }
-    return message.copy(images = emptyList(), imageOmission = omission)
+    return message.copy(
+        images = emptyList(),
+        imageOmission = omission,
+        toolImageSelection =
+            message.toolImageSelection?.let {
+                it.copy(
+                    included = emptyList(),
+                    omitted =
+                        it.omitted + omission,
+                )
+            },
+    )
 }
 
 /** Re-enter the host's bound-target checks before a second network submission in the same stream. */

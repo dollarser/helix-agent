@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "4bae0f965122570a7534781004fd069d",
+    "identityHash": "0c5915bcdccc6274ce052b663faaeefc",
     "entities": [
       {
         "tableName": "projects",
@@ -588,7 +588,7 @@
       },
       {
         "tableName": "session_workspaces",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `workspaceId` TEXT NOT NULL, `relativePath` TEXT NOT NULL, `revision` INTEGER NOT NULL, PRIMARY KEY(`sessionId`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`workspaceId`) REFERENCES `workspaces`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `workspaceId` TEXT NOT NULL, `relativePath` TEXT NOT NULL, `revision` INTEGER NOT NULL, `recoveredAt` INTEGER, PRIMARY KEY(`sessionId`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`workspaceId`) REFERENCES `workspaces`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "sessionId",
@@ -613,6 +613,11 @@
             "columnName": "revision",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "recoveredAt",
+            "columnName": "recoveredAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1302,7 +1307,7 @@
       },
       {
         "tableName": "turns",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `state` TEXT NOT NULL, `stepCount` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `errorCode` TEXT, `resultCollectedAt` INTEGER, `pauseRequestedAt` INTEGER, `clientRequestId` TEXT, `inputFingerprint` TEXT, `recoveryFromTurnId` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `state` TEXT NOT NULL, `stepCount` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `errorCode` TEXT, `resultCollectedAt` INTEGER, `pauseRequestedAt` INTEGER, `clientRequestId` TEXT, `inputFingerprint` TEXT, `recoveryFromTurnId` TEXT, `loopResetOrdinal` INTEGER, `recoveryClaimedAt` INTEGER, `recoveryEndedReason` TEXT, `humanHandoffState` TEXT, `humanHandoffAt` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1368,6 +1373,31 @@
             "fieldPath": "recoveryFromTurnId",
             "columnName": "recoveryFromTurnId",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "loopResetOrdinal",
+            "columnName": "loopResetOrdinal",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recoveryClaimedAt",
+            "columnName": "recoveryClaimedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recoveryEndedReason",
+            "columnName": "recoveryEndedReason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "humanHandoffState",
+            "columnName": "humanHandoffState",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "humanHandoffAt",
+            "columnName": "humanHandoffAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1421,7 +1451,7 @@
       },
       {
         "tableName": "model_calls",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `providerSnapshot` TEXT NOT NULL, `state` TEXT NOT NULL, `usage` TEXT, `requestId` TEXT, `promptFingerprint` TEXT, `promptSections` TEXT, `requestManifest` TEXT, `ordinal` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `settledAt` INTEGER, `toolMessageId` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`turnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toolMessageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `providerSnapshot` TEXT NOT NULL, `state` TEXT NOT NULL, `usage` TEXT, `requestId` TEXT, `promptFingerprint` TEXT, `promptSections` TEXT, `requestManifest` TEXT, `ordinal` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `settledAt` INTEGER, `toolMessageId` TEXT, `summaryRequest` INTEGER NOT NULL, `budgetRequest` TEXT, `failureFacts` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`turnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`toolMessageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1493,6 +1523,22 @@
             "fieldPath": "toolMessageId",
             "columnName": "toolMessageId",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "summaryRequest",
+            "columnName": "summaryRequest",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "budgetRequest",
+            "columnName": "budgetRequest",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "failureFacts",
+            "columnName": "failureFacts",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1559,7 +1605,7 @@
       },
       {
         "tableName": "tool_calls",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `callId` TEXT NOT NULL, `name` TEXT NOT NULL, `version` TEXT NOT NULL, `argsJson` TEXT NOT NULL, `argsHash` TEXT NOT NULL, `state` TEXT NOT NULL, `modelIntent` TEXT, `modelCallId` TEXT, `callIndex` INTEGER, `ordinal` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`turnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`modelCallId`, `turnId`) REFERENCES `model_calls`(`id`, `turnId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `turnId` TEXT NOT NULL, `callId` TEXT NOT NULL, `name` TEXT NOT NULL, `version` TEXT NOT NULL, `argsJson` TEXT NOT NULL, `argsHash` TEXT NOT NULL, `state` TEXT NOT NULL, `modelIntent` TEXT, `modelCallId` TEXT, `callIndex` INTEGER, `ordinal` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `executionStarted` INTEGER, `jobObservation` TEXT, `correctableRejection` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`turnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`modelCallId`, `turnId`) REFERENCES `model_calls`(`id`, `turnId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1635,6 +1681,21 @@
             "columnName": "createdAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "executionStarted",
+            "columnName": "executionStarted",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "jobObservation",
+            "columnName": "jobObservation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "correctableRejection",
+            "columnName": "correctableRejection",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1708,6 +1769,61 @@
             "referencedColumns": [
               "id",
               "turnId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "script_call_parents",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`turnId` TEXT NOT NULL, `childCallId` TEXT NOT NULL, `parentToolCallId` TEXT NOT NULL, PRIMARY KEY(`turnId`, `childCallId`), FOREIGN KEY(`parentToolCallId`) REFERENCES `tool_calls`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "turnId",
+            "columnName": "turnId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "childCallId",
+            "columnName": "childCallId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentToolCallId",
+            "columnName": "parentToolCallId",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "turnId",
+            "childCallId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_script_call_parents_parentToolCallId",
+            "unique": false,
+            "columnNames": [
+              "parentToolCallId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_script_call_parents_parentToolCallId` ON `${TABLE_NAME}` (`parentToolCallId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "tool_calls",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "parentToolCallId"
+            ],
+            "referencedColumns": [
+              "id"
             ]
           }
         ]
@@ -2099,9 +2215,15 @@
         ]
       },
       {
-        "tableName": "audit_events",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `correlationId` TEXT NOT NULL, `type` TEXT NOT NULL, `actor` TEXT NOT NULL, `redactedPayload` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "tableName": "job_observations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sequence` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `payload` TEXT NOT NULL, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
           {
             "fieldPath": "id",
             "columnName": "id",
@@ -2109,60 +2231,179 @@
             "notNull": true
           },
           {
-            "fieldPath": "correlationId",
-            "columnName": "correlationId",
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "type",
-            "columnName": "type",
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "sequence"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_job_observations_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_job_observations_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          },
+          {
+            "name": "index_job_observations_id",
+            "unique": true,
+            "columnNames": [
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_job_observations_id` ON `${TABLE_NAME}` (`id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "proot_jobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`toolCallId` TEXT NOT NULL, `turnId` TEXT NOT NULL, `binding` TEXT NOT NULL, `observedBoot` INTEGER, `savedResult` TEXT, `terminal` TEXT, `settledCommit` TEXT, `disposed` TEXT, `collectedCommit` TEXT, PRIMARY KEY(`toolCallId`), FOREIGN KEY(`turnId`, `toolCallId`) REFERENCES `tool_calls`(`turnId`, `callId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "toolCallId",
+            "columnName": "toolCallId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "actor",
-            "columnName": "actor",
+            "fieldPath": "turnId",
+            "columnName": "turnId",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "redactedPayload",
-            "columnName": "redactedPayload",
+            "fieldPath": "binding",
+            "columnName": "binding",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "timestamp",
-            "columnName": "timestamp",
-            "affinity": "INTEGER",
+            "fieldPath": "observedBoot",
+            "columnName": "observedBoot",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "savedResult",
+            "columnName": "savedResult",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "terminal",
+            "columnName": "terminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "settledCommit",
+            "columnName": "settledCommit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "disposed",
+            "columnName": "disposed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "collectedCommit",
+            "columnName": "collectedCommit",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "toolCallId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_proot_jobs_turnId_toolCallId",
+            "unique": false,
+            "columnNames": [
+              "turnId",
+              "toolCallId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_proot_jobs_turnId_toolCallId` ON `${TABLE_NAME}` (`turnId`, `toolCallId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "tool_calls",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "turnId",
+              "toolCallId"
+            ],
+            "referencedColumns": [
+              "turnId",
+              "callId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "subscription_jobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`modelCallId` TEXT NOT NULL, `binding` TEXT NOT NULL, PRIMARY KEY(`modelCallId`), FOREIGN KEY(`modelCallId`) REFERENCES `model_calls`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "modelCallId",
+            "columnName": "modelCallId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "binding",
+            "columnName": "binding",
+            "affinity": "TEXT",
             "notNull": true
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "id"
+            "modelCallId"
           ]
         },
-        "indices": [
+        "foreignKeys": [
           {
-            "name": "index_audit_events_correlationId",
-            "unique": false,
-            "columnNames": [
-              "correlationId"
+            "table": "model_calls",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "modelCallId"
             ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_audit_events_correlationId` ON `${TABLE_NAME}` (`correlationId`)"
-          },
-          {
-            "name": "index_audit_events_timestamp",
-            "unique": false,
-            "columnNames": [
-              "timestamp"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_audit_events_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
+            "referencedColumns": [
+              "id"
+            ]
           }
         ]
       },
@@ -2642,7 +2883,7 @@
       },
       {
         "tableName": "goal_usage_reservations",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `runId` TEXT NOT NULL, `kind` TEXT NOT NULL, `reservedTokens` INTEGER NOT NULL, `reservedMillis` INTEGER NOT NULL, `state` TEXT NOT NULL, `chargedTokens` INTEGER, `chargedMillis` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`runId`) REFERENCES `goal_runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `runId` TEXT NOT NULL, `kind` TEXT NOT NULL, `reservedTokens` INTEGER NOT NULL, `reservedMillis` INTEGER NOT NULL, `state` TEXT NOT NULL, `chargedTokens` INTEGER, `chargedMillis` INTEGER, `leaseTurnId` TEXT, `leaseStartedElapsedMs` INTEGER, `leaseDurationMs` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`runId`) REFERENCES `goal_runs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -2688,6 +2929,21 @@
           {
             "fieldPath": "chargedMillis",
             "columnName": "chargedMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "leaseTurnId",
+            "columnName": "leaseTurnId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leaseStartedElapsedMs",
+            "columnName": "leaseStartedElapsedMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "leaseDurationMs",
+            "columnName": "leaseDurationMs",
             "affinity": "INTEGER"
           }
         ],
@@ -3923,7 +4179,7 @@
       },
       {
         "tableName": "session_inputs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`inputId` TEXT NOT NULL, `schemaVersion` INTEGER NOT NULL, `sessionId` TEXT NOT NULL, `sequence` INTEGER NOT NULL, `delivery` TEXT NOT NULL, `expectedTurnId` TEXT, `revision` INTEGER NOT NULL, `textRef` TEXT NOT NULL, `textBytes` INTEGER NOT NULL, `referenceSourceSessionId` TEXT, `referenceSourceSessionTitle` TEXT, `referenceSelectionKind` TEXT, `referenceSourceMessageIdsJson` TEXT, `referenceContentRef` TEXT, `referenceContentBytes` INTEGER NOT NULL, `referenceContentSha256` TEXT, `providerId` TEXT NOT NULL, `modelId` TEXT NOT NULL, `mode` TEXT NOT NULL, `configurationFingerprint` TEXT NOT NULL, `state` TEXT NOT NULL, `consumedTurnId` TEXT, `messageId` TEXT, `requestModelCallId` TEXT, `blockedReason` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `skillActivationsJson` TEXT NOT NULL, `skillActivationsRevoked` INTEGER NOT NULL, `knowledgeReferencesJson` TEXT NOT NULL DEFAULT '[]', `inputOrigin` TEXT NOT NULL DEFAULT 'USER', `delegationSourceSessionId` TEXT, `delegationSourceTurnId` TEXT, `delegationSourceCallId` TEXT, `delegationRequestKey` TEXT, `delegationGrantRevision` INTEGER, PRIMARY KEY(`inputId`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`expectedTurnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`consumedTurnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`messageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`requestModelCallId`) REFERENCES `model_calls`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`inputId` TEXT NOT NULL, `schemaVersion` INTEGER NOT NULL, `sessionId` TEXT NOT NULL, `sequence` INTEGER NOT NULL, `delivery` TEXT NOT NULL, `expectedTurnId` TEXT, `revision` INTEGER NOT NULL, `textRef` TEXT NOT NULL, `textBytes` INTEGER NOT NULL, `referenceSourceSessionId` TEXT, `referenceSourceSessionTitle` TEXT, `referenceSelectionKind` TEXT, `referenceSourceMessageIdsJson` TEXT, `referenceContentRef` TEXT, `referenceContentBytes` INTEGER NOT NULL, `referenceContentSha256` TEXT, `providerId` TEXT NOT NULL, `modelId` TEXT NOT NULL, `mode` TEXT NOT NULL, `configurationFingerprint` TEXT NOT NULL, `state` TEXT NOT NULL, `consumedTurnId` TEXT, `messageId` TEXT, `requestModelCallId` TEXT, `blockedReason` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `skillActivationsJson` TEXT NOT NULL, `skillActivationsRevoked` INTEGER NOT NULL, `knowledgeReferencesJson` TEXT NOT NULL DEFAULT '[]', `inputOrigin` TEXT NOT NULL DEFAULT 'USER', `delegationSourceSessionId` TEXT, `delegationSourceTurnId` TEXT, `delegationSourceCallId` TEXT, `delegationRequestKey` TEXT, `delegationGrantRevision` INTEGER, `recoveryClaimRevision` INTEGER, `recoveryResumedAt` INTEGER, PRIMARY KEY(`inputId`), FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`expectedTurnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`consumedTurnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`messageId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`requestModelCallId`) REFERENCES `model_calls`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "inputId",
@@ -4125,6 +4381,16 @@
           {
             "fieldPath": "delegationGrantRevision",
             "columnName": "delegationGrantRevision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recoveryClaimRevision",
+            "columnName": "recoveryClaimRevision",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recoveryResumedAt",
+            "columnName": "recoveryResumedAt",
             "affinity": "INTEGER"
           }
         ],
@@ -4603,7 +4869,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4bae0f965122570a7534781004fd069d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0c5915bcdccc6274ce052b663faaeefc')"
     ]
   }
 }

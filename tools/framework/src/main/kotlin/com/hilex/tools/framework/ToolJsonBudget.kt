@@ -45,6 +45,40 @@ object ToolJsonBudget {
         return null
     }
 
+    /** Bound a separate model value before encoding. Key ordering does not change its canonical byte count. */
+    internal fun fitsOutput(
+        root: JsonElement,
+        maxBytes: Int,
+    ): Boolean {
+        if (violation(root) != null) return false
+        var remaining = maxBytes
+
+        fun consume(size: Int): Boolean {
+            remaining -= size
+            return remaining >= 0
+        }
+
+        fun literal(value: JsonPrimitive): Boolean =
+            value.content.length <= remaining && consume(value.toString().toByteArray(Charsets.UTF_8).size)
+
+        fun fits(value: JsonElement): Boolean =
+            when (value) {
+                is JsonPrimitive -> {
+                    literal(value)
+                }
+
+                is JsonArray -> {
+                    consume(2 + (value.size - 1).coerceAtLeast(0)) && value.all(::fits)
+                }
+
+                is JsonObject -> {
+                    consume(2 + (value.size - 1).coerceAtLeast(0) + value.size) &&
+                        value.all { (key, child) -> literal(JsonPrimitive(key)) && fits(child) }
+                }
+            }
+        return fits(root)
+    }
+
     private fun invalidNumber(value: JsonPrimitive): Boolean {
         if (value == JsonNull || value.isString || ToolJsonPrimitives.isBoolean(value)) return false
         return ToolJsonNumbers.decimalOrNull(value) == null

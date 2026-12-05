@@ -12,7 +12,7 @@ internal fun liveProcessRows(
     val routine = !state.isTerminal && state !in setOf(TurnState.CANCELLING, TurnState.NEEDS_REVIEW)
     val needsAttention = entry.recoveries.isNotEmpty() || entry.tools.any { !it.isRoutineActivity() }
     if (!routine || needsAttention) return null
-    val contents = groupCompletedTools(entry.timeline)
+    val contents = entry.timeline
     val firstDetail = contents.indexOfFirst { it.isActivityDetail() }
     val live =
         ConversationRow.LiveProcess(

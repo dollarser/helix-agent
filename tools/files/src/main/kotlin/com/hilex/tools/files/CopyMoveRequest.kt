@@ -54,7 +54,7 @@ internal class CopyMoveRequest(
             )
         }
         val outcome = transfer(source, destination, region, overwrite)
-        return ToolExecutorResult.Completed(
+        return fileMutationResult(
             buildJsonObject {
                 put("source", JsonPrimitive(source.toModelReference()))
                 put("destination", JsonPrimitive(destination.toModelReference()))

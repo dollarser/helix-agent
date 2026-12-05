@@ -10,7 +10,16 @@ import com.hilex.core.model.ModelRequest
  */
 public fun interface RequestEncoder {
     public fun encode(request: ModelRequest): String
+
+    /** Budgeting decorators must report the projection that actually produced the body. */
+    public fun encodeObserved(request: ModelRequest): EncodedModelRequest =
+        EncodedModelRequest(encode(request), request)
 }
+
+public data class EncodedModelRequest(
+    public val body: String,
+    public val projection: ModelRequest,
+)
 
 /**
  * The stream-side seam of a protocol island (HXA-025): consumes raw HTTP body

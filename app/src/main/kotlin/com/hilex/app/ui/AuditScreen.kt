@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,217 +26,204 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hilex.app.R
 import com.hilex.app.approval.ApprovalUiMapper
 import com.hilex.app.approval.AuditLogFilter
-import com.hilex.app.audit.AuditLogService
+import com.hilex.app.audit.CommandOutputSearch
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.feature.conversation.presentation.SessionRowUi
 import com.hilex.ui.shared.indicatedVerticalScroll
 import com.hilex.feature.conversation.R as ConversationR
 
-/**
- * The audit log page (roadmap HXA-036; doc 01 section 7): tool-dispatch audit records
- * filterable by 会话、工具、风险、日期, showing ONLY redacted records / bounded summaries.
- *
- * The page renders [com.hilex.app.audit.AuditLogService] output — already parsed through
- * the payload allowlist into [com.hilex.app.approval.DispatchAuditRecord] (no bodies
- * exist in the type to render). Bounded batches can continue through all history;
- * the service never loads the whole table at once.
- */
 @Composable
 @Suppress("FunctionName", "LongMethod") // One declarative filter form with a single scoped request.
 fun AuditScreen(
-    service: AuditLogService,
+    service: CommandOutputSearch,
     sessions: List<SessionRowUi>,
-    diagnostics: com.hilex.app.diagnostics.DiagnosticReportService? = null,
+    diagnostics: com.hilex.app.diagnostics.DiagnosticReportService,
     onReadiness: (() -> Unit)? = null,
     onCapabilities: (() -> Unit)? = null,
     onOpenCommand: (String, String) -> Unit = { _, _ -> },
 ) {
-    var outputSearch by remember { mutableStateOf(false) }
+    var operations by rememberSaveable { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var outputSearch by rememberSaveable { mutableStateOf(false) }
+    var logRevision by remember { mutableStateOf(0) }
+    var storage by rememberSaveable { mutableStateOf(false) }
+    var maintenance by rememberSaveable { mutableStateOf(false) }
+    var live by rememberSaveable { mutableStateOf(false) }
+    var browseSessions by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(16.dp).testTag("screen-audit")) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.material3.FilterChip(
+                selected = !operations,
+                onClick = { operations = false },
+                label = { Text(stringResource(R.string.log_all_events)) },
+            )
+            androidx.compose.material3.FilterChip(
+                selected = operations,
+                onClick = { operations = true },
+                modifier = Modifier.testTag("log-operations"),
+                label = { Text(stringResource(R.string.settings_operation_records)) },
+            )
+            TextButton({ browseSessions = true }, Modifier.testTag("log-browse-sessions")) {
+                Text(stringResource(R.string.session_log_browse))
+            }
+            androidx.compose.foundation.layout.Box {
+                TextButton({ more = true }, Modifier.testTag("log-more")) { Text(stringResource(R.string.log_more)) }
+                DropdownMenu(more, { more = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.app_log_search)) },
+                        onClick = {
+                            more = false
+                            live = true
+                        },
+                        modifier = Modifier.testTag("app-log-search"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.command_output_search)) },
+                        onClick = {
+                            more = false
+                            outputSearch = true
+                        },
+                        modifier = Modifier.testTag("command-output-search"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.diagnostic_storage_title)) },
+                        onClick = {
+                            more = false
+                            storage = true
+                        },
+                        modifier = Modifier.testTag("diagnostic-storage-open"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.settings_troubleshooting)) },
+                        onClick = {
+                            more = false
+                            maintenance = true
+                        },
+                        modifier = Modifier.testTag("log-maintenance"),
+                    )
+                }
+            }
+        }
+        if (operations) {
+            OperationRecords(
+                diagnostics,
+                sessions,
+                logRevision,
+            )
+        } else {
+            LogBrowserSection(diagnostics, refresh = logRevision)
+        }
+    }
     if (outputSearch) CommandOutputSearchDialog(service, onOpenCommand) { outputSearch = false }
+    if (live) AppLogSearchDialog(diagnostics) { live = false }
+    if (browseSessions) SessionLogBrowser(diagnostics, null) { browseSessions = false }
+    if (storage) {
+        DiagnosticStorageDialog(diagnostics) {
+            storage = false
+            logRevision++
+        }
+    }
+    if (maintenance) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { maintenance = false },
+            title = { Text(stringResource(R.string.settings_troubleshooting)) },
+            text = {
+                Column(Modifier.indicatedVerticalScroll(rememberScrollState())) {
+                    TroubleshootingSection(diagnostics, onReadiness, onCapabilities)
+                }
+            },
+            confirmButton = {
+                TextButton({ maintenance = false }) { Text(stringResource(ConversationR.string.files_close)) }
+            },
+        )
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod")
+private fun OperationRecords(
+    diagnostics: com.hilex.app.diagnostics.DiagnosticReportService,
+    sessions: List<SessionRowUi>,
+    refresh: Int,
+) {
     var sessionId by rememberSaveable { mutableStateOf<String?>(null) }
-    var toolName by rememberSaveable { mutableStateOf<String?>(null) }
-    var operationClass by rememberSaveable { mutableStateOf<ToolOperationClass?>(null) }
+    var tool by rememberSaveable { mutableStateOf("") }
+    var operation by rememberSaveable { mutableStateOf<ToolOperationClass?>(null) }
     var fromDay by rememberSaveable { mutableStateOf("") }
     var toDay by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var keyword by rememberSaveable { mutableStateOf("") }
-
     val filter =
-        remember(sessionId, toolName, operationClass, fromDay, toDay, keyword) {
-            AuditLogFilter.fromUi(sessionId, toolName, operationClass, fromDay, toDay, keyword)
-        }
-    // Pushes the filter to the service: it reloads the bounded page off the main thread
-    // and republishes the StateFlows below (Room reads in composition crash).
-    LaunchedEffect(filter) { service.setFilter(filter) }
-    val records by service.records.collectAsStateWithLifecycle()
-    val tools by service.toolNames.collectAsStateWithLifecycle()
-    val history by service.history.collectAsStateWithLifecycle()
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .indicatedVerticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .testTag("screen-audit"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        TroubleshootingSection(diagnostics, onReadiness, onCapabilities)
-        OutlinedButton({ outputSearch = true }, Modifier.testTag("command-output-search")) {
-            Text(stringResource(R.string.command_output_search))
-        }
-        AuditLogHeader()
+        AuditLogFilter.fromUi(
+            sessionId,
+            tool.trim().takeIf(String::isNotEmpty),
+            operation,
+            fromDay,
+            toDay,
+            keyword,
+        )
+    LogBrowserSection(diagnostics, operationFilter = filter, refresh = refresh) {
         OutlinedTextField(
             keyword,
             { keyword = it.take(256) },
-            label = { Text(stringResource(R.string.audit_search_label)) },
-            placeholder = { Text(stringResource(R.string.audit_search_hint)) },
             singleLine = true,
+            label = { Text(stringResource(R.string.log_browser_query)) },
             modifier = Modifier.fillMaxWidth().testTag("audit-history-keyword"),
         )
-        AuditSessionToolOperationFilters(
-            sessions,
-            tools,
-            sessionId,
-            onSession = { sessionId = it },
-            toolName,
-            onTool = { toolName = it },
-            operationClass,
-            onOperation = { operationClass = it },
-        )
-        AuditDateFilters(
-            fromDay = fromDay,
-            onFromDay = { fromDay = it },
-            toDay = toDay,
-            onToDay = { toDay = it },
-        )
-        AuditClearFiltersButton(
-            onClear = {
-                sessionId = null
-                toolName = null
-                operationClass = null
-                fromDay = ""
-                toDay = ""
-                keyword = ""
+        TextButton({ showFilters = true }, Modifier.testTag("log-operation-filters")) {
+            Text(stringResource(if (filter.isEmpty) R.string.log_filters else R.string.log_filters_active))
+        }
+    }
+    if (showFilters) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showFilters = false },
+            title = { Text(stringResource(R.string.log_filters)) },
+            text = {
+                Column(Modifier.indicatedVerticalScroll(rememberScrollState())) {
+                    FilterSelect(
+                        "audit-filter-session",
+                        stringResource(R.string.audit_filter_session),
+                        stringResource(R.string.audit_all_sessions),
+                        sessions.map { it.id to it.title },
+                        sessionId,
+                    ) { sessionId = it }
+                    OutlinedTextField(
+                        tool,
+                        { tool = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.audit_filter_tool)) },
+                        modifier = Modifier.fillMaxWidth().testTag("audit-filter-tool"),
+                    )
+                    FilterSelect(
+                        "audit-filter-operationClass",
+                        stringResource(ConversationR.string.approval_operation),
+                        stringResource(R.string.audit_all_operations),
+                        ToolOperationClass.entries.map {
+                            it.name to stringResource(ApprovalUiMapper.operationLabel(it))
+                        },
+                        operation?.name,
+                    ) { value -> operation = value?.let(ToolOperationClass::valueOf) }
+                    AuditDateFilters(fromDay, { fromDay = it }, toDay, { toDay = it })
+                }
             },
-        )
-
-        AuditHistoryControls(history, service)
-
-        AuditRecords(records)
-    }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun AuditRecords(records: List<com.hilex.app.approval.DispatchAuditRecord>) {
-    Column(modifier = Modifier.testTag("audit-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        records.forEach { record -> AuditRow(record) }
-    }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun AuditHistoryControls(
-    status: com.hilex.app.audit.AuditHistoryStatus,
-    service: AuditLogService,
-) {
-    when {
-        status.loading -> {
-            Text(stringResource(R.string.audit_search_loading))
-        }
-
-        status.failed -> {
-            Text(stringResource(R.string.audit_search_failed))
-        }
-
-        else -> {
-            Text(stringResource(R.string.audit_search_progress, status.page.records.size, status.page.scanned))
-            Text(
-                stringResource(
-                    if (status.page.exhausted) R.string.audit_search_end else R.string.audit_search_remaining,
-                ),
-            )
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(
-            service::nextPage,
-            enabled = !status.loading && !status.failed && status.page.next != null,
-            modifier = Modifier.testTag("audit-history-next"),
-        ) { Text(stringResource(R.string.audit_search_more)) }
-        TextButton(
-            service::retry,
-            enabled = !status.loading,
-            modifier = Modifier.testTag("audit-history-restart"),
-        ) { Text(stringResource(R.string.audit_search_restart)) }
-    }
-}
-
-/** The page title + the redaction note (what this page may and may not show). */
-@Composable
-@Suppress("FunctionName")
-private fun AuditLogHeader() {
-    Text(stringResource(R.string.settings_operation_records), style = MaterialTheme.typography.titleMedium)
-    Text(
-        stringResource(R.string.audit_redaction_note),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** Resets every filter at once. */
-@Composable
-@Suppress("FunctionName")
-private fun AuditClearFiltersButton(onClear: () -> Unit) {
-    OutlinedButton(onClick = onClear, modifier = Modifier.testTag("audit-clear-filters")) {
-        Text(stringResource(R.string.audit_clear_filters))
-    }
-}
-
-/** The 会话 / 工具 / 风险 pickers (roadmap HXA-036: the page filters by 会话、工具、风险、日期). */
-@Composable
-@Suppress("FunctionName", "LongParameterList") // one value+setter pair per pickable filter
-private fun AuditSessionToolOperationFilters(
-    sessions: List<SessionRowUi>,
-    tools: List<String>,
-    sessionId: String?,
-    onSession: (String?) -> Unit,
-    toolName: String?,
-    onTool: (String?) -> Unit,
-    operationClass: ToolOperationClass?,
-    onOperation: (ToolOperationClass?) -> Unit,
-) {
-    SettingsActions {
-        FilterSelect(
-            tag = "audit-filter-session",
-            label = stringResource(R.string.audit_filter_session),
-            placeholder = stringResource(R.string.audit_all_sessions),
-            options = sessions.map { it.id to it.title },
-            selected = sessionId,
-            onSelect = onSession,
-        )
-        FilterSelect(
-            tag = "audit-filter-tool",
-            label = stringResource(R.string.audit_filter_tool),
-            placeholder = stringResource(R.string.audit_all_tools),
-            options = tools.map { it to it },
-            selected = toolName,
-            onSelect = onTool,
-        )
-        FilterSelect(
-            tag = "audit-filter-operationClass",
-            label = stringResource(ConversationR.string.approval_operation),
-            placeholder = stringResource(R.string.audit_all_operations),
-            options =
-                ToolOperationClass.entries.map {
-                    it.name to stringResource(ApprovalUiMapper.operationLabel(it))
-                },
-            selected = operationClass?.name,
-            onSelect = { onOperation(it?.let { name -> ToolOperationClass.valueOf(name) }) },
+            dismissButton = {
+                TextButton({
+                    sessionId = null
+                    tool = ""
+                    keyword = ""
+                    operation = null
+                    fromDay = ""
+                    toDay = ""
+                }, Modifier.testTag("audit-clear-filters")) { Text(stringResource(R.string.audit_clear_filters)) }
+            },
+            confirmButton = {
+                TextButton({ showFilters = false }, Modifier.testTag("log-filter-done")) {
+                    Text(stringResource(ConversationR.string.files_close))
+                }
+            },
         )
     }
 }
@@ -309,85 +293,6 @@ private fun FilterSelect(
                     },
                 )
             }
-        }
-    }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun AuditRow(record: com.hilex.app.approval.DispatchAuditRecord) {
-    val lines = auditLines(record)
-    var details by remember(record.id) { mutableStateOf(false) }
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("audit-row-${record.id}"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(lines.first(), style = MaterialTheme.typography.titleSmall)
-            Text(
-                remember(record.startedAt) {
-                    java.text.DateFormat
-                        .getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM)
-                        .format(java.util.Date(record.startedAt))
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = { details = !details }, modifier = Modifier.testTag("audit-details-${record.id}")) {
-                Text(stringResource(if (details) R.string.audit_details_hide else R.string.audit_details_show))
-            }
-            if (details) {
-                lines.drop(1).forEach { line ->
-                    Text(line, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
-}
-
-/** The localized audit-detail lines (safe label mapping; never raw exception text). */
-@Composable
-private fun auditLines(record: com.hilex.app.approval.DispatchAuditRecord): List<String> {
-    val code =
-        record.code?.let { stringResource(ApprovalUiMapper.codeLabel(it)) }
-            ?: stringResource(R.string.audit_unknown_code)
-    val operationClass =
-        record.operationClass?.let { stringResource(ApprovalUiMapper.operationLabel(it)) }
-            ?: stringResource(R.string.audit_unknown)
-    val source =
-        record.decisionSource?.let { stringResource(ApprovalUiMapper.sourceLabel(it)) }
-            ?: stringResource(R.string.audit_unknown)
-    return buildList {
-        add(
-            stringResource(
-                R.string.audit_row_summary,
-                code,
-                record.toolName ?: "?",
-                record.toolVersion ?: "?",
-                operationClass,
-            ),
-        )
-        add(
-            stringResource(
-                R.string.audit_row_session_turn,
-                record.sessionId ?: "?",
-                record.turnId ?: "?",
-            ),
-        )
-        add(
-            stringResource(
-                R.string.audit_row_decision_times,
-                source,
-                record.startedAt,
-                record.finishedAt,
-            ),
-        )
-        if (record.correlationId.isNotBlank()) {
-            add(stringResource(R.string.audit_row_correlation, record.correlationId))
         }
     }
 }

@@ -3,7 +3,7 @@ package com.hilex.app.eval
 import android.os.Bundle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.approval.StorageAuditSink
+import com.hilex.app.audit.dispatchLog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -22,17 +22,16 @@ class MobileUseTimingDeviceTest {
         val calls = turns.flatMap { storage.toolCalls.listByTurn(it.id) }
         val timeline = JSONArray()
         for (call in calls) {
-            val audits = storage.auditEvents.listByCorrelation(call.callId).filter { it.type == StorageAuditSink.TYPE }
-            for (audit in audits) {
-                val payload = JSONObject(audit.redactedPayload)
+            val stages = dispatchLog(call.id, call.turnId)
+            for (finish in stages.filter { it.terminal }) {
                 timeline.put(
                     JSONObject().apply {
                         put("tool", call.name)
                         put("ordinal", call.ordinal)
-                        put("startedAt", payload.getLong("startedAt"))
-                        put("finishedAt", payload.getLong("finishedAt"))
-                        put("executionStartedAt", payload.opt("executionStartedAt"))
-                        put("code", payload.getString("code"))
+                        put("startedAt", stages.singleOrNull { it.event == "tool.dispatch_started" }?.time)
+                        put("finishedAt", finish.time)
+                        put("executionStartedAt", stages.singleOrNull { it.event == "tool.execution_started" }?.time)
+                        put("code", finish.code)
                     },
                 )
             }

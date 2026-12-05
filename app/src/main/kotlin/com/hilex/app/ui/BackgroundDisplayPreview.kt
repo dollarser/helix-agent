@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.hilex.app.R
 import com.hilex.app.automation.AutomationModule
+import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.feature.conversation.presentation.DisplayExecutionState
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +87,8 @@ internal fun BackgroundDisplayPreview(
     PreviewControlsAutoHide(controlsVisible, pointerDown, controlsFocused) { controlsVisible = false }
     val hide = {
         controlsVisible = false
+        BackgroundDisplayDiagnostics.record(display.generation, "preview.user_hidden")
+        android.util.Log.i("HelixDisplay", "generation=${display.generation} preview=user_hidden")
         hidden = true
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -153,7 +156,11 @@ internal fun BackgroundDisplayPreview(
         ) {
             if (hidden) {
                 TextButton(
-                    onClick = { hidden = false },
+                    onClick = {
+                        BackgroundDisplayDiagnostics.record(display.generation, "preview.user_reopened")
+                        android.util.Log.i("HelixDisplay", "generation=${display.generation} preview=user_reopened")
+                        hidden = false
+                    },
                     modifier = Modifier.testTag("background-preview-reopen"),
                 ) {
                     Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)

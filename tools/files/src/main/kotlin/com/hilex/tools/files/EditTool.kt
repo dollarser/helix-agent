@@ -235,7 +235,7 @@ object EditTool {
                     sink = artifactSink,
                     turnId = call.turnId,
                 )
-            ToolExecutorResult.Completed(output(parsed.path, count, outcome, current.sha256))
+            fileMutationResult(output(parsed.path, count, outcome, current.sha256))
         } catch (e: PreconditionHashMismatch) {
             ToolExecutorResult.Failed(
                 fileVersionConflict(ref, e),

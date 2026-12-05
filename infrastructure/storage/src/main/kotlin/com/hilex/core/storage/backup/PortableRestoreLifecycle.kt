@@ -57,6 +57,11 @@ internal object PortableRestoreLifecycle {
         reviews: Set<String>,
         now: Long,
     ) {
+        // A request to return control belongs to the original device, including for terminal Turns.
+        if (row["humanHandoffState"] == JsonPrimitive("REQUESTED")) {
+            row["humanHandoffState"] = JsonNull
+            row["humanHandoffAt"] = JsonNull
+        }
         if (row.text("state") !in setOf("COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED")) {
             if (row.text("id") in reviews || row.text("state") == "NEEDS_REVIEW") {
                 row.string("state", "NEEDS_REVIEW")

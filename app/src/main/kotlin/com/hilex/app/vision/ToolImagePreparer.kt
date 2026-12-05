@@ -39,13 +39,25 @@ class ToolImagePreparer(
         call: ExecutableToolCall,
         reference: String,
         expectedSha256: String?,
+    ): VisualArtifact = prepare(call, reference, expectedSha256, requireVision = true)
+
+    /** Capture a tool result independently of the next request's model and disclosure decision. */
+    fun prepareForResult(
+        call: ExecutableToolCall,
+        reference: String,
+        expectedSha256: String?,
+    ): VisualArtifact = prepare(call, reference, expectedSha256, requireVision = false)
+
+    private fun prepare(
+        call: ExecutableToolCall,
+        reference: String,
+        expectedSha256: String?,
+        requireVision: Boolean,
     ): VisualArtifact {
-        val session = call.sessionId ?: throw VisualPreparationException("SESSION_REQUIRED")
-        val turn = call.turnId ?: throw VisualPreparationException("TURN_REQUIRED")
-        if (storage.turns.resolve(turn).sessionId != session) throw VisualPreparationException("SESSION_MISMATCH")
-        if (!visionAvailable(session, turn)) {
-            throw VisualPreparationException("VISION_UNAVAILABLE")
-        }
+        val session = call.sessionId ?: failPreparation("SESSION_REQUIRED")
+        val turn = call.turnId ?: failPreparation("TURN_REQUIRED")
+        ensure(storage.turns.resolve(turn).sessionId == session, "SESSION_MISMATCH")
+        ensure(!requireVision || visionAvailable(session, turn), "VISION_UNAVAILABLE")
         val path = FileScopePath.fromModelReference(reference)
         var acquired = false
         var directory: File? = null
@@ -56,18 +68,16 @@ class ToolImagePreparer(
             }
             check(temporaryRoot.isDirectory || temporaryRoot.mkdirs()) { "Image staging unavailable" }
             directory = Files.createTempDirectory(temporaryRoot.toPath(), "image-").toFile()
-            return normalizeAndPublish(call, path, expectedSha256, directory)
-        } catch (e: VisualPreparationException) {
-            throw e
+            return normalizeAndPublish(call, path, expectedSha256, directory, stagedResult = !requireVision)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            throw VisualPreparationException("CANCELLED")
+            failPreparation("CANCELLED")
         } catch (_: IOException) {
-            throw VisualPreparationException("UNREADABLE_OR_STORAGE_UNAVAILABLE")
+            failPreparation("UNREADABLE_OR_STORAGE_UNAVAILABLE")
         } catch (_: SecurityException) {
-            throw VisualPreparationException("SCOPE_UNAVAILABLE")
+            failPreparation("SCOPE_UNAVAILABLE")
         } catch (_: IllegalStateException) {
-            throw VisualPreparationException("IMAGE_PUBLICATION_FAILED")
+            failPreparation("IMAGE_PUBLICATION_FAILED")
         } finally {
             try {
                 directory?.deleteRecursively()
@@ -82,6 +92,7 @@ class ToolImagePreparer(
         path: FileScopePath,
         expectedSha256: String?,
         directory: File,
+        stagedResult: Boolean,
     ): VisualArtifact {
         val raw = File(directory, "source")
         copyBounded(call, path, raw)
@@ -112,10 +123,12 @@ class ToolImagePreparer(
                 Files.readAllBytes(normalized.file),
                 WorkspaceLayout.OUTPUT,
                 sessionId = session,
-                sink = sink,
+                sink = if (stagedResult) null else sink,
+                createOnly = true,
                 turnId = call.turnId,
-                purpose = if (call.toolName == "documents_view") "INTERNAL_OBSERVATION" else "OUTPUT",
+                purpose = if (stagedResult || call.toolName == "documents_view") "INTERNAL_OBSERVATION" else "OUTPUT",
             )
+        if (stagedResult) registerDerivative(session, destination, written.record)
         val artifact = requireNotNull(storage.artifacts.findBySessionAndPath(session, destination.toModelReference()))
         check(written.record.sha256 == normalized.sha256 && artifact.sha256 == normalized.sha256)
         val image =
@@ -130,6 +143,25 @@ class ToolImagePreparer(
         checkActive(call)
         inheritScreenImage(call, hash, type, image)
         return image
+    }
+
+    private fun registerDerivative(
+        session: String,
+        destination: FileScopePath,
+        record: WorkspaceArtifactStore.ArtifactRecord,
+    ) {
+        var registered = false
+        try {
+            sink.register(session, record)
+            registered = true
+        } finally {
+            // This create-only, generated derivative is staging, not the user's original or their raw result.
+            if (!registered &&
+                storage.artifacts.findBySessionAndPath(session, destination.toModelReference()) == null
+            ) {
+                workspace.deletePermanentlyForPrivacy(destination)
+            }
+        }
     }
 
     private fun copyBounded(
@@ -161,11 +193,13 @@ class ToolImagePreparer(
         ensure(total > 0, "EMPTY_IMAGE")
     }
 
+    private fun failPreparation(code: String): Nothing = throw VisualPreparationException(code)
+
     private fun ensure(
         condition: Boolean,
         code: String,
     ) {
-        if (!condition) throw VisualPreparationException(code)
+        if (!condition) failPreparation(code)
     }
 
     private fun checkActive(call: ExecutableToolCall) {

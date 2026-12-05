@@ -2386,7 +2386,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             )
         val audit =
             com.hilex.app.approval
-                .StorageAuditSink(storage.auditEvents) { UUID.randomUUID().toString() }
+                .StorageAuditSink(storage)
         val workspace: (String) -> String? = { sessionId ->
             storage.sessions
                 .list()

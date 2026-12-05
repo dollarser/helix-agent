@@ -64,12 +64,7 @@ class SessionInputAdmissionFailureDeviceTest {
                 val parked = requireNotNull(storage.sessionInputs.get(rejectedStart.clientRequestId))
                 assertEquals(SessionInputState.FAILED, parked.state)
                 assertEquals("INPUT_RECOVERY_INTERRUPTED", parked.blockedReason)
-                assertEquals(
-                    1,
-                    storage.auditEvents.listByCorrelation(scenario.session).count {
-                        it.id == "input-recovery:${parked.inputId}"
-                    },
-                )
+                assertTrue(storage.sessionInputs.recoveryClaimRevision(parked.inputId) != null)
                 assertEquals(
                     1,
                     storage.messages.listBySession(scenario.session).count {

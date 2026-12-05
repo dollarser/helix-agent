@@ -224,6 +224,15 @@ class PortableStateRepository internal constructor(
             values.forEach { validateRow(table, it) }
         }
         val calls = rows(snapshot, "tool_calls").associateBy { it.getValue("id").jsonPrimitive.content }
+        rows(snapshot, "script_call_parents").forEach { edge ->
+            val parent = calls.getValue(edge.getValue("parentToolCallId").jsonPrimitive.content)
+            require(
+                parent.getValue("turnId") == edge.getValue("turnId") &&
+                    parent.getValue("callId") != edge.getValue("childCallId"),
+            ) {
+                "BACKUP_SCRIPT_OWNER_MISMATCH"
+            }
+        }
         rows(snapshot, "tool_call_reviews").forEach { review ->
             val call = calls.getValue(review.getValue("toolCallId").jsonPrimitive.content)
             require(call.getValue("state").jsonPrimitive.content in setOf("NEEDS_REVIEW", "INTERRUPTED"))
@@ -268,6 +277,7 @@ class PortableStateRepository internal constructor(
                 com.hilex.core.storage.repository.SessionInputState
                     .valueOf(requireNotNull(state))
                 require(value.getValue("schemaVersion").jsonPrimitive.long == 1L)
+                validatePortableInputOrigin(value)
             }
 
             "session_run_controls" -> {

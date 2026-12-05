@@ -7,7 +7,10 @@ import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.RunLogScope
 import com.hilex.core.model.SecretAlias
+import com.hilex.core.model.ToolCallId
+import com.hilex.core.model.ToolName
 import com.hilex.provider.api.wire.WireBody
 import com.hilex.provider.api.wire.WireClient
 import com.hilex.provider.api.wire.WireRequest
@@ -177,6 +180,65 @@ class WireModelProviderTest {
     }
 
     // --- stream ------------------------------------------------------------
+
+    @Test
+    fun sizeRetryLogsOnlyAuthorizedExchangesWithinOneAttempt() =
+        runBlocking {
+            val scope = RunLogScope("session", "turn", "call", attempt = 3)
+            val history =
+                ModelMessage(
+                    ModelRole.TOOL,
+                    "private".repeat(300),
+                    toolCallId = ToolCallId("tool"),
+                    toolName = ToolName("read"),
+                )
+            val request = request().copy(messages = listOf(history, userMsg()))
+            for (allow in listOf(true, false)) {
+                val events = mutableListOf<String>()
+                val statuses = mutableListOf<Int>()
+                val observer =
+                    WireExchangeObservation(scope) { actual, event, fields, _ ->
+                        assertEquals(scope, actual)
+                        assertFalse(fields.toString().contains("private"))
+                        events += "$event/${fields.getValue("exchange")}"
+                        fields["httpStatus"]?.let { statuses += it.toString().toInt() }
+                    }
+                val wire =
+                    FakeWire { submitted ->
+                        if (requireNotNull(submitted.body).size > 1000) {
+                            WireResponse(413, emptyMap(), FakeBody(ByteArray(0)))
+                        } else {
+                            okJson("ok")
+                        }
+                    }
+                val provider = TestProvider(config(), { "x" }, wire, RequestEncoder { it.messages.first().text })
+                val authorization =
+                    SizeRetryAuthorization { if (allow) null else ModelEvent.Error(ModelErrorCode.PROTOCOL, false) }
+                val terminal =
+                    kotlinx.coroutines.withContext(
+                        observer + authorization,
+                    ) { provider.stream(request).toList().last() }
+                val first = listOf("model.exchange_started/1", "model.exchange_finished/1")
+                if (allow) {
+                    assertTrue(terminal is ModelEvent.Completed)
+                    assertEquals(
+                        first +
+                            listOf(
+                                "model.exchange_retry_scheduled/1",
+                                "model.exchange_started/2",
+                                "model.exchange_finished/2",
+                            ),
+                        events,
+                    )
+                    assertEquals(listOf(413, 200), statuses)
+                } else {
+                    assertTrue(terminal is ModelEvent.Error)
+                    assertEquals(first, events)
+                    assertEquals(listOf(413), statuses)
+                }
+                assertEquals(statuses.size, wire.requests.size)
+            }
+        }
 
     @Test
     fun imageReselectionFailureDoesNotOpenWireOrLoseItsActionableCode() =

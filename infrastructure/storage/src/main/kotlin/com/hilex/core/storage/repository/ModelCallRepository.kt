@@ -3,6 +3,7 @@ package com.hilex.core.storage.repository
 import com.hilex.core.storage.dao.ModelCallDao
 import com.hilex.core.storage.entity.ModelCallEntity
 
+@Suppress("TooManyFunctions") // Model-call lifecycle and historical facts share one storage owner.
 class ModelCallRepository(
     private val dao: ModelCallDao,
     private val transaction: (() -> Unit) -> Unit,
@@ -36,6 +37,25 @@ class ModelCallRepository(
             dao.insert(entity)
         }
         return entity
+    }
+
+    fun recordFailure(
+        id: String,
+        turnId: String,
+        facts: String,
+    ) {
+        check(dao.recordFailure(id, turnId, facts) == 1)
+    }
+
+    fun recordBudgetRequest(
+        id: String,
+        payload: String,
+    ) {
+        check(dao.recordBudgetRequest(id, payload) == 1)
+    }
+
+    fun markSummary(id: String) {
+        check(dao.markSummary(id) == 1)
     }
 
     fun find(id: String): ModelCallEntity? = dao.byId(id)

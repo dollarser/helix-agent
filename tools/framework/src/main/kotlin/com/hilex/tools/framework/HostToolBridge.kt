@@ -14,6 +14,9 @@ interface HostToolBridge : AutoCloseable {
     val executionDeadline: java.time.Instant
     val retainingExecution: Boolean get() = false
     val reviewRequired: Boolean get() = false
+
+    /** Distinct child requests admitted by the host at observation time, excluding receipt frames. */
+    val admittedChildCount: Int? get() = null
     val unresolvedCallIds: Set<String> get() = emptySet()
 
     fun request(json: String): String

@@ -23,7 +23,17 @@ class PortableRestoreRecordsTest {
             mapOf(
                 "workspaces" to JsonArray(listOf(row("id" to "ws-source", "ownerSessionId" to "session"))),
                 "projects" to JsonArray(listOf(row("workspaceId" to "ws-source"))),
-                "session_workspaces" to JsonArray(listOf(row("workspaceId" to "ws-source"))),
+                "session_workspaces" to
+                    JsonArray(
+                        listOf(
+                            JsonObject(
+                                mapOf(
+                                    "workspaceId" to JsonPrimitive("ws-source"),
+                                    "recoveredAt" to JsonPrimitive(123L),
+                                ),
+                            ),
+                        ),
+                    ),
                 "model_call_workspaces" to JsonArray(listOf(row("workspaceId" to "ws-source"))),
                 "sessions" to JsonArray(listOf(row("directoryRef" to "/old/device/path"))),
                 "artifacts" to
@@ -65,6 +75,8 @@ class PortableRestoreRecordsTest {
         val current = AppBackupCapture.rows(plan.records, "session_workspaces").single()
         val historical = AppBackupCapture.rows(plan.records, "model_call_workspaces").single()
         assertEquals(id, AppBackupCapture.text(current, "workspaceId"))
+        assertEquals(JsonNull, current.getValue("recoveredAt"))
+        assertEquals("session", AppBackupCapture.text(clones.last(), "ownerSessionId"))
         assertEquals("ws-source", AppBackupCapture.text(historical, "workspaceId"))
         assertEquals(JsonNull, AppBackupCapture.rows(plan.records, "sessions").single()["directoryRef"])
         val attachment = AppBackupCapture.rows(plan.records, "artifacts").single()

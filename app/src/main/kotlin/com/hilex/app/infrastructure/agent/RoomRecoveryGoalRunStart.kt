@@ -44,14 +44,6 @@ internal class RoomRecoveryGoalRunStart(
         storage.goals.updateGoal(step.state.toStoredGoal())
         storage.goalRuns.open(runId, request.goalId, request.wakeReason.name, clock.now().toEpochMilli())
         val coordinator = RoomTurnRoundStore.start(storage, clock, ids, request.turn.copy(goalRunId = runId))
-        storage.auditEvents.append(
-            ids(),
-            request.turn.sessionId,
-            "goal.recovery_started",
-            "SYSTEM",
-            "{}",
-            clock.now().toEpochMilli(),
-        )
         return StartedGoalTurn(runId, coordinator, limits)
     }
 }

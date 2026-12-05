@@ -145,6 +145,11 @@ data class TurnEntity(
     val inputFingerprint: String? = null,
     /** Explicit predecessor for a successor Turn; null for ordinary Turns. */
     val recoveryFromTurnId: String? = null,
+    val loopResetOrdinal: Long? = null,
+    val recoveryClaimedAt: Long? = null,
+    val recoveryEndedReason: String? = null,
+    val humanHandoffState: String? = null,
+    val humanHandoffAt: Long? = null,
 )
 
 /** Model attempt identity, durable order, provider snapshot and accounting. */
@@ -189,6 +194,9 @@ data class ModelCallEntity(
     val createdAt: Long = 0,
     val settledAt: Long? = null,
     val toolMessageId: String? = null,
+    val summaryRequest: Boolean = false,
+    val budgetRequest: String? = null,
+    val failureFacts: String? = null,
 )
 
 /** architecture doc 9.1: `tool_calls` — canonical argsJson + immutable argsHash. */
@@ -229,6 +237,9 @@ data class ToolCallEntity(
     val callIndex: Int? = null,
     val ordinal: Long = 0,
     val createdAt: Long = 0,
+    val executionStarted: Boolean? = null,
+    val jobObservation: String? = null,
+    val correctableRejection: Boolean? = null,
 )
 
 /** architecture doc 9.1: `tool_results` — one result per tool call, verified flag. */

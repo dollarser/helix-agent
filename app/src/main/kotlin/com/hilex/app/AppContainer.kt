@@ -2,7 +2,7 @@ package com.hilex.app
 
 import com.hilex.app.a2a.A2aAppService
 import com.hilex.app.approval.SessionPermissionEditService
-import com.hilex.app.audit.AuditLogService
+import com.hilex.app.audit.CommandOutputSearch
 import com.hilex.app.files.FileManagerService
 import com.hilex.app.mcp.McpAppService
 import com.hilex.app.privacy.PrivacyDeletionService
@@ -150,7 +150,7 @@ interface AppContainer {
     val pluginRegistry: PluginRegistry
 
     /** The audit log page's service (bounded, redacted records only). */
-    val auditLogService: AuditLogService
+    val commandOutputSearch: CommandOutputSearch
 
     /** Explicit user-action privacy deletion; never exposed to the model Tool Registry. */
     val privacyDeletionService: PrivacyDeletionService

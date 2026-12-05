@@ -55,7 +55,7 @@ class TurnReviewResolutionDeviceTest {
                 val beforeModelCalls = storage.modelCalls.listByTurn(TURN).map { it.id }
                 val beforeToolMessages = toolResultMessageIds(storage)
 
-                val resolution = TurnReviewResolution(storage, fixture.clock, fixture.ids)
+                val resolution = TurnReviewResolution(storage, fixture.clock)
                 val command =
                     ReviewResolutionCommand(
                         turnId = TURN,
@@ -104,7 +104,7 @@ class TurnReviewResolutionDeviceTest {
                 val beforeToolMessages = toolResultMessageIds(storage)
 
                 val result =
-                    TurnReviewResolution(storage, fixture.clock, fixture.ids).resolve(
+                    TurnReviewResolution(storage, fixture.clock).resolve(
                         ReviewResolutionCommand(
                             turnId = TURN,
                             clientActionId = "review-unknown-1",

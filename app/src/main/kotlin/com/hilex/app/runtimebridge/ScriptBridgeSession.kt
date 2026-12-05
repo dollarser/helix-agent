@@ -43,6 +43,7 @@ internal class ScriptBridgeSession(
     private val unresolved = ConcurrentHashMap.newKeySet<String>()
     private val review = AtomicBoolean(false)
     override val reviewRequired: Boolean get() = review.get()
+    override val admittedChildCount: Int get() = seen.size
     override val unresolvedCallIds: Set<String> get() = unresolved.toSet()
     private val workers = Executors.newFixedThreadPool(4) { Thread(it, "helix-script-rpc").apply { isDaemon = true } }
     private var retirement: java.util.concurrent.ScheduledFuture<*>? = null

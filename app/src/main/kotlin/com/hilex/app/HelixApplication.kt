@@ -288,9 +288,17 @@ class HelixApplication : RuntimeStorageApplication() {
             com.hilex.core.policy.network.NativeNetwork
                 .initialize(filesDir)
         }
-        // Android also creates this Application in isolated QuickJS and private Runtime
-        // processes. Only the main process owns host diagnostics, Room and recovery.
-        if (Process.isIsolated() || getProcessName() != packageName) return
+        if (Process.isIsolated()) return
+        val processName = getProcessName()
+        if (processName != packageName) {
+            if (processName in
+                setOf("$packageName:model_runtime", "$packageName:proot", "$packageName:subscriptions")
+            ) {
+                com.hilex.app.diagnostics.DiagnosticArchives
+                    .install(this, writerOnly = true)
+            }
+            return
+        }
         com.hilex.app.diagnostics.ClientRequestDiagnostics
             .install(this)
         com.hilex.app.diagnostics.DiagnosticArchives
