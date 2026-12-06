@@ -23,11 +23,11 @@ fun ConversationHistoryScreen(
     focusSearch: Boolean,
     onOpenConversation: (String) -> Unit,
     onNewConversation: () -> Unit,
-    includesSession: (String) -> Boolean,
-    sections: LazyListScope.() -> Unit,
+    sessionProject: (String) -> String?,
+    sections: LazyListScope.(showSessions: (String) -> Unit) -> Unit,
     rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit,
     projectMatches: (String) -> Boolean,
-    searchProjects: LazyListScope.(String) -> Unit,
+    searchProjects: LazyListScope.(String, showSessions: (String) -> Unit) -> Unit,
     hitContext: @Composable (String) -> Unit,
     searchAction: @Composable () -> Unit = {},
 ) {
@@ -44,7 +44,8 @@ fun ConversationHistoryScreen(
 
     val focusManager = LocalFocusManager.current
     SessionListSection(
-        sessions = sessions.filter { includesSession(it.id) },
+        sessions = sessions,
+        sessionProject = sessionProject,
         sections = sections,
         rowActions = rowActions,
         searchAction = searchAction,

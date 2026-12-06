@@ -1,10 +1,11 @@
 package com.hilex.app.projects.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,9 +46,7 @@ private data class Groups(
 @Suppress("FunctionName", "LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 internal fun ProjectConversationList(
     container: AppContainer,
-    projectId: String?,
     focusSearch: Boolean,
-    onProject: (String) -> Unit,
     onDetails: (String) -> Unit,
     onManageProjects: () -> Unit,
     completion: () -> NavigationCompletion,
@@ -77,8 +76,9 @@ internal fun ProjectConversationList(
         }
         return
     }
-    val project = groups.byId[projectId]
+    var expanded by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var creationSource by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -110,16 +110,42 @@ internal fun ProjectConversationList(
 
     val access = rememberProjectAccess(parent, actions) { id -> openDraft(id, false, expectedSource) }
 
-    fun draft(global: Boolean) {
+    fun draft(
+        global: Boolean,
+        target: ProjectEntity? = null,
+    ) {
         val expected = chat.screen.value.openSessionId
         expectedSource = expected
         actions.run {
-            if (!global && project != null) {
-                val directory = FileScopePath(project.workspaceId, project.relativePath).toModelReference()
-                access(project.id, directory, false)
+            if (!global && target != null) {
+                val directory = FileScopePath(target.workspaceId, target.relativePath).toModelReference()
+                access(target.id, directory, false)
             } else {
-                openDraft(projectId, global, expected)
+                openDraft(null, global, expected)
             }
+        }
+    }
+
+    fun LazyListScope.projectRows(
+        projects: List<ProjectEntity>,
+        search: Boolean,
+        showSessions: (String) -> Unit,
+    ) {
+        projects.forEach { project ->
+            val id = project.id
+            val isExpanded = id in expanded
+            item("project:$id", contentType = "project") {
+                HistoryProjectRow(
+                    project,
+                    if (search) "history-project-hit-$id" else "history-project-$id",
+                    isExpanded,
+                    open = { expanded = if (id in expanded) expanded - id else expanded + id },
+                    settings = { editingId = id },
+                    create = { draft(false, project) }.takeIf { project.archivedAt == null },
+                    enabled = !actions.busy,
+                )
+            }
+            if (isExpanded) showSessions(id)
         }
     }
 
@@ -134,29 +160,25 @@ internal fun ProjectConversationList(
             }
         },
         onNewConversation = { draft(false) },
-        includesSession = { groups.owner[it] == projectId },
+        sessionProject = groups.owner::get,
         searchAction = {
-            if (projectId == null) {
-                HistoryCreateMenu(
-                    actions.busy,
-                    { draft(true) },
-                    { draft(false) },
-                    {
-                        creationSource = chat.screen.value.openSessionId
-                        creating = true
-                    }.takeIf { service != null },
-                )
-            } else if (project != null && project.archivedAt == null) {
-                HistoryCreateButton(
-                    R.string.project_new_session,
-                    "history-new-in-group",
-                    !actions.busy,
-                ) { draft(false) }
+            if (service != null) {
+                TextButton({
+                    creationSource = chat.screen.value.openSessionId
+                    creating = true
+                }, Modifier.testTag("history-create-project"), enabled = !actions.busy) {
+                    Text(stringResource(R.string.project_create))
+                }
             }
+            FilledTonalButton(
+                { draft(true) },
+                Modifier.testTag("history-new-chat"),
+                enabled = !actions.busy,
+            ) { Text(stringResource(ChatR.string.chat_new_session)) }
         },
-        sections = {
+        sections = { showSessions ->
             if (moving == null) actions.error?.let { error -> item("action-error") { Text(stringResource(error)) } }
-            if (projectId == null && service != null) {
+            if (service != null) {
                 item("project-heading") {
                     HistorySectionHeading(stringResource(R.string.nav_projects)) {
                         TextButton(onManageProjects, Modifier.testTag("history-manage-projects")) {
@@ -164,27 +186,12 @@ internal fun ProjectConversationList(
                         }
                     }
                 }
-                items(groups.active, key = { "project:${it.id}" }, contentType = { "project" }) { item ->
-                    HistoryProjectRow(item.name, "history-project-${item.id}") { onProject(item.id) }
-                }
+                projectRows(groups.active, false, showSessions)
             }
             item("session-group") {
-                HistorySectionHeading(
-                    project?.name
-                        ?: stringResource(
-                            if (projectId ==
-                                null
-                            ) {
-                                R.string.history_unassigned
-                            } else {
-                                R.string.project_missing
-                            },
-                        ),
-                ) {
-                    if (project != null) {
-                        TextButton({ onDetails(project.id) }, Modifier.testTag("history-project-details")) {
-                            Text(stringResource(R.string.project_open))
-                        }
+                HistorySectionHeading(stringResource(R.string.history_unassigned)) {
+                    TextButton({ draft(false) }, Modifier.testTag("history-new-in-group"), enabled = !actions.busy) {
+                        Text(stringResource(R.string.history_new_unassigned))
                     }
                 }
             }
@@ -200,22 +207,8 @@ internal fun ProjectConversationList(
         projectMatches = { query ->
             query.isNotBlank() && groups.projects.any { it.name.contains(query.trim(), true) }
         },
-        searchProjects = { query ->
-            items(
-                groups.projects.filter { it.name.contains(query.trim(), true) },
-                key = { "project:${it.id}" },
-                contentType = { "project" },
-            ) { item ->
-                val name =
-                    if (item.archivedAt ==
-                        null
-                    ) {
-                        item.name
-                    } else {
-                        item.name + stringResource(ChatR.string.chat_archived_suffix)
-                    }
-                HistoryProjectRow(name, "history-project-hit-${item.id}") { onProject(item.id) }
-            }
+        searchProjects = { query, showSessions ->
+            projectRows(groups.projects.filter { it.name.contains(query.trim(), true) }, true, showSessions)
         },
         hitContext = { id ->
             Text(
@@ -224,6 +217,11 @@ internal fun ProjectConversationList(
             )
         },
     )
+    groups.byId[editingId]?.let { project ->
+        if (service != null) {
+            ProjectEditor(service, container.fileManager, parent, project, { editingId = null }) { editingId = null }
+        }
+    }
     moving?.let { id ->
         if (service != null) {
             MembershipDialog(groups, id, actions, dismiss = { moving = null }) { target ->

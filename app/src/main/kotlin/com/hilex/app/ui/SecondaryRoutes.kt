@@ -8,7 +8,6 @@ internal const val SETUP_READINESS_ROUTE = "setup/readiness"
 internal const val SETUP_CAPABILITIES_ROUTE = "setup/capabilities"
 internal const val CONVERSATION_HISTORY_ROUTE = "conversation/history"
 internal const val PROJECT_MANAGEMENT_ROUTE = "conversation/projects"
-internal const val PROJECT_HISTORY_ROUTE = "conversation/history/{projectId}"
 internal const val CONVERSATION_SEARCH_ROUTE = "conversation/search"
 internal const val CONVERSATION_SETTINGS_ROUTE = "conversation/settings"
 internal const val EXPERTS_ROUTE = "extensions/experts"
@@ -19,7 +18,7 @@ internal const val SETTINGS_STORAGE_ROUTE = "settings/storage"
 internal const val SETTINGS_AUDIT_ROUTE = "settings/audit"
 
 internal val conversationListRoutes =
-    listOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE, PROJECT_HISTORY_ROUTE)
+    listOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE)
 
 internal fun isConversationHistoryRoute(route: String): Boolean =
     route in conversationListRoutes || route == PROJECT_MANAGEMENT_ROUTE || route.startsWith("project/")
@@ -30,7 +29,6 @@ private val secondaryTitles =
         "file-location" to R.string.nav_files,
         CONVERSATION_HISTORY_ROUTE to R.string.conversation_history_title,
         PROJECT_MANAGEMENT_ROUTE to R.string.history_manage_projects,
-        PROJECT_HISTORY_ROUTE to R.string.conversation_history_title,
         CONVERSATION_SEARCH_ROUTE to R.string.conversation_search_title,
         CONVERSATION_SETTINGS_ROUTE to ConversationR.string.session_settings_title,
         SETUP_READINESS_ROUTE to R.string.nav_readiness,

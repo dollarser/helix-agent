@@ -1,6 +1,7 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,7 +19,10 @@ import com.hilex.app.projects.createProjectSessionFixture
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.workspace.FileScopePath
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
@@ -46,7 +50,7 @@ class ProjectConversationListDeviceTest {
             verifyBusyMoveRejected(db, session, project)
             compose.onNodeWithTag("history-move-none").performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { db.projects.forSession(session) == null }
-            back()
+            clickItem("history-project-$project")
             clickItem("chat-session-menu-$session")
             compose.onNodeWithTag("history-move-$session").performClick()
             compose.onNodeWithTag("history-move-to-$project").performScrollTo().performClick()
@@ -61,9 +65,18 @@ class ProjectConversationListDeviceTest {
             clickItem("chat-session-$session")
             awaitTag("chat-header")
             back()
-            back()
-            clickItem("history-project-hit-$empty")
-            awaitTag("history-new-in-group")
+            showItem("chat-session-$session")
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                val search =
+                    compose
+                        .container()
+                        .chatService.sessionSearch.value
+                search.query == name && search.hits.any { it.sessionId == session }
+            }
+            showItem("chat-session-hit-$session")
+            clickItem("history-project-hit-$project")
+            assertItemAbsent("chat-session-$session")
+            showItem("history-project-hit-$empty")
         } finally {
             listOf(project, empty).forEach { db.projects.delete(it, requireNotNull(db.projects.find(it)).revision) }
             db.sessions.archive(session, System.currentTimeMillis())
@@ -79,16 +92,14 @@ class ProjectConversationListDeviceTest {
         val record = requireNotNull(db.projects.find(project))
         try {
             compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
-            clickItem("history-create")
-            compose.onNodeWithTag("history-create-project").performClick()
+            clickItem("history-create-project")
             awaitTag("project-name")
             val cancel = compose.activity.getString(com.hilex.ui.shared.R.string.common_cancel)
             compose.onNodeWithText(cancel).performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                 compose.onAllNodesWithTag("project-name").fetchSemanticsNodes().isEmpty()
             }
-            clickItem("history-project-$project")
-            clickItem("history-new-in-group")
+            clickItem("history-project-new-$project")
             awaitTag("chat-header")
             assertEquals(project, c.chatService.screen.value.projectId)
             assertEquals(
@@ -96,14 +107,112 @@ class ProjectConversationListDeviceTest {
                 c.chatService.screen.value.directoryRef,
             )
             back()
+            clickItem("history-new-chat")
+            awaitTag("chat-header")
             back()
-            clickItem("history-create")
-            compose.onNodeWithTag("history-new-in-group").performClick()
+            clickItem("history-new-in-group")
             awaitTag("chat-header")
             assertEquals(null, c.chatService.screen.value.projectId)
         } finally {
             db.projects.delete(project, record.revision)
         }
+    }
+
+    @Test
+    fun projectRowPlusCreatesASessionInThatProjectFromRootAndSearch() {
+        compose.resetDeterministicUiState()
+        val c = compose.container()
+        val name = "Row-${UUID.randomUUID()}"
+        val project = c.storage.createProjectFixture(name)
+        val record = requireNotNull(c.storage.projects.find(project))
+        val created = mutableListOf<String>()
+        try {
+            compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+            repeat(2) { index ->
+                if (index == 1) search(name)
+                clickItem("history-project-new-$project")
+                awaitTag("chat-header")
+                val id = requireNotNull(c.chatService.screen.value.openSessionId)
+                assertEquals(id, runBlocking { c.chatService.materializeDraftSession(id) })
+                created += id
+                assertEquals(
+                    project,
+                    c.storage.projects
+                        .forSession(id)
+                        ?.id,
+                )
+                assertEquals(
+                    FileScopePath(record.workspaceId, record.relativePath).toModelReference(),
+                    c.storage.sessions
+                        .resolve(id)
+                        .directoryRef,
+                )
+                compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                assertItemAbsent("chat-session-$id")
+                clickItem("history-project-$project")
+                showItem("chat-session-$id")
+                clickItem("history-project-$project")
+            }
+            assertEquals(2, created.distinct().size)
+        } finally {
+            created.forEach { c.storage.sessions.archive(it, System.currentTimeMillis()) }
+            c.storage.projects.delete(project, record.revision)
+        }
+    }
+
+    @Test
+    fun rootShowsUngroupedAndEachProjectExpandsIndependently() {
+        compose.resetDeterministicUiState()
+        val db = compose.container().storage
+        val first = db.createProjectFixture("First-${UUID.randomUUID()}")
+        val second = db.createProjectFixture("Second-${UUID.randomUUID()}")
+        val a = createProjectSessionFixture(db, first, null, null)
+        val b = createProjectSessionFixture(db, second, null, null)
+        val plain = UUID.randomUUID().toString()
+        db.sessions.create(plain, "Ungrouped", null, null, System.currentTimeMillis())
+        try {
+            compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+            showItem("chat-session-$plain")
+            assertItemAbsent("chat-session-$a")
+            assertItemAbsent("chat-session-$b")
+            clickItem("history-project-$first")
+            showItem("chat-session-$a")
+            assertItemAbsent("chat-session-$b")
+            clickItem("history-project-$second")
+            showItem("chat-session-$a")
+            showItem("chat-session-$b")
+            clickItem("history-project-settings-$second")
+            val name = requireNotNull(db.projects.find(second)).name
+            compose.onNodeWithTag("project-name").assertTextContains(name).performTextReplacement("Not saved")
+            val changeDirectory = compose.activity.getString(R.string.workspace_change_directory)
+            compose.onNodeWithText(changeDirectory).performScrollTo().assertIsDisplayed()
+            val cancel = compose.activity.getString(com.hilex.ui.shared.R.string.common_cancel)
+            compose.onNodeWithText(cancel).performClick()
+            assertEquals(name, requireNotNull(db.projects.find(second)).name)
+            showItem("chat-session-$a")
+            showItem("chat-session-$b")
+            clickItem("history-project-$first")
+            assertItemAbsent("chat-session-$a")
+            showItem("chat-session-$b")
+            showItem("chat-session-$plain")
+        } finally {
+            listOf(first, second).forEach { db.projects.delete(it, requireNotNull(db.projects.find(it)).revision) }
+            listOf(a, b, plain).forEach { db.sessions.archive(it, System.currentTimeMillis()) }
+        }
+    }
+
+    private fun showItem(tag: String) {
+        compose.onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+    }
+
+    private fun assertItemAbsent(tag: String) {
+        // An off-screen lazy item is also absent from the current semantics tree. Search the entire list.
+        val error =
+            assertThrows(AssertionError::class.java) {
+                compose.onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag(tag))
+            }
+        assertTrue(error.message, error.message.orEmpty().contains("No node found that matches"))
     }
 
     private fun verifyBusyMoveRejected(
@@ -131,12 +240,14 @@ class ProjectConversationListDeviceTest {
     }
 
     private fun search(text: String) {
-        compose.onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag("chat-session-search-field"))
+        clickItem("chat-session-search-open")
         compose.onNodeWithTag("chat-session-search-field").performTextReplacement(text)
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            !compose
-                .container()
-                .chatService.sessionSearch.value.loading
+            val search =
+                compose
+                    .container()
+                    .chatService.sessionSearch.value
+            search.query == text && !search.loading
         }
     }
 

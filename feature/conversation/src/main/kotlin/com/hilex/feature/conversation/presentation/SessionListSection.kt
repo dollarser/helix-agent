@@ -74,22 +74,61 @@ internal fun SessionListSection(
     focusSearch: Boolean = false,
     readFailed: Boolean = false,
     onRetryRead: () -> Unit = {},
-    sections: LazyListScope.() -> Unit = {},
+    sessionProject: (String) -> String? = { null },
+    sections: LazyListScope.(showSessions: (String) -> Unit) -> Unit = {},
     rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit = { _, _ -> },
     searchAction: @Composable () -> Unit = {},
     hitContext: @Composable (String) -> Unit = {},
-    searchProjects: LazyListScope.(String) -> Unit = {},
+    searchProjects: LazyListScope.(String, showSessions: (String) -> Unit) -> Unit = { _, _ -> },
     projectMatches: Boolean = false,
 ) {
     var archivedOnly by rememberSaveable { mutableStateOf(false) }
-    val visibleSessions = sessions.filter { it.isArchived == archivedOnly }
-    var focusRequested by rememberSaveable(focusSearch) { mutableStateOf(false) }
+    val grouped =
+        sessions.filter { search.isSearching || it.isArchived == archivedOnly }.groupBy {
+            sessionProject(
+                it.id,
+            )
+        }
+    val visibleSessions = grouped[null].orEmpty()
+    var searchExpanded by rememberSaveable(focusSearch) { mutableStateOf(focusSearch || showHeader) }
+    var requestSearchFocus by rememberSaveable(focusSearch) { mutableStateOf(focusSearch) }
     val focusManager = LocalFocusManager.current
     BackHandler(archivedOnly && !search.isSearching) { archivedOnly = false }
+
+    fun closeSearch() {
+        focusManager.clearFocus()
+        onSearch("")
+        searchExpanded = false
+    }
+    BackHandler(searchExpanded && !showHeader) { closeSearch() }
     IndicatedLazyColumn(
         modifier = Modifier.fillMaxSize().padding(8.dp).testTag("chat-session-list"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        fun sessionRows(projectId: String?) {
+            val rows = grouped[projectId].orEmpty()
+            if (projectId != null && rows.isEmpty() && !readFailed) {
+                item("project-empty:$projectId") {
+                    Text(
+                        stringResource(
+                            if (archivedOnly &&
+                                !search.isSearching
+                            ) {
+                                R.string.chat_empty_archive
+                            } else {
+                                R.string.chat_empty_sessions_hint
+                            },
+                        ),
+                        Modifier.padding(start = 40.dp),
+                    )
+                }
+            }
+            items(rows, key = { "directory-session:${it.id}" }) { session ->
+                DirectorySessionRow(session, projectId != null, onOpen) {
+                    SessionRowMenu(session, onRename, onArchive, onRestore, rowActions)
+                }
+            }
+        }
         if (showHeader) {
             item(key = "header") {
                 Row(
@@ -118,14 +157,27 @@ internal fun SessionListSection(
             }
         }
         item(key = "search") {
-            val searchFocusRequester = remember { FocusRequester() }
-            LaunchedEffect(focusSearch) {
-                if (focusSearch && !focusRequested) {
-                    searchFocusRequester.requestFocus()
-                    focusRequested = true
+            if (!searchExpanded) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) { searchAction() }
+                    IconButton({
+                        requestSearchFocus = true
+                        searchExpanded = true
+                    }, Modifier.testTag("chat-session-search-open")) {
+                        Icon(
+                            painterResource(SharedR.drawable.ic_files_search),
+                            stringResource(R.string.chat_session_search_hint),
+                        )
+                    }
                 }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            } else {
+                val searchFocusRequester = remember { FocusRequester() }
+                LaunchedEffect(requestSearchFocus) {
+                    if (requestSearchFocus) {
+                        searchFocusRequester.requestFocus()
+                        requestSearchFocus = false
+                    }
+                }
                 OutlinedTextField(
                     value = search.query,
                     onValueChange = onSearch,
@@ -138,18 +190,19 @@ internal fun SessionListSection(
                             ) {
                                 Text(stringResource(R.string.chat_session_search_clear))
                             }
+                        } else if (!showHeader) {
+                            TextButton(::closeSearch) { Text(stringResource(R.string.files_close)) }
                         }
                     },
                     modifier =
                         Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .focusRequester(searchFocusRequester)
                             .testTag("chat-session-search-field"),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 )
-                searchAction()
             }
         }
         if (readFailed && !search.isSearching) {
@@ -159,7 +212,7 @@ internal fun SessionListSection(
             }
         }
         if (search.isSearching) {
-            searchProjects(search.query)
+            searchProjects(search.query, ::sessionRows)
             if (search.loading) {
                 item(key = "search-loading") {
                     LinearProgressIndicator(Modifier.fillMaxWidth().testTag("chat-session-search-loading"))
@@ -218,7 +271,7 @@ internal fun SessionListSection(
                 }
             }
         } else {
-            sections()
+            sections(::sessionRows)
             if (needsProvider && !archivedOnly) {
                 item(key = "provider-setup") {
                     OutlinedButton(onModels, Modifier.testTag("chat-setup-provider")) {
@@ -242,53 +295,62 @@ internal fun SessionListSection(
                     )
                 }
             }
-            items(visibleSessions, key = { it.id }) { session ->
-                Surface(shape = MaterialTheme.shapes.medium) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .testTag("chat-session-${session.id}")
-                                .clickable { onOpen(session.id) }
-                                .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    session.title.ifBlank { stringResource(R.string.chat_new_session) },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    UiLabels.formatTime(session.createdAt),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                            val noProvider = stringResource(R.string.chat_no_provider)
-                            val archivedSuffix = stringResource(R.string.chat_archived_suffix)
-                            Text(
-                                buildString {
-                                    append(session.providerName ?: noProvider)
-                                    if (session.model != null) append(" · ${session.model}")
-                                    if (session.isArchived) append(archivedSuffix)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        SessionRowMenu(session, onRename, onArchive, onRestore, rowActions)
-                    }
+            sessionRows(null)
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun DirectorySessionRow(
+    session: SessionRowUi,
+    nested: Boolean,
+    onOpen: (String) -> Unit,
+    menu: @Composable () -> Unit,
+) {
+    Surface(modifier = Modifier.padding(start = if (nested) 28.dp else 0.dp), shape = MaterialTheme.shapes.medium) {
+        Row(
+            modifier =
+                Modifier
+                    .testTag("chat-session-${session.id}")
+                    .clickable { onOpen(session.id) }
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        session.title.ifBlank { stringResource(R.string.chat_new_session) },
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        UiLabels.formatTime(session.createdAt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
+                val noProvider = stringResource(R.string.chat_no_provider)
+                val archivedSuffix = stringResource(R.string.chat_archived_suffix)
+                Text(
+                    buildString {
+                        append(session.providerName ?: noProvider)
+                        if (session.model != null) append(" · ${session.model}")
+                        if (session.isArchived) append(archivedSuffix)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            menu()
         }
     }
 }

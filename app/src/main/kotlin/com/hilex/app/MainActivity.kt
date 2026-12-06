@@ -627,13 +627,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                 composable(route) { entry ->
                                     ProjectConversationList(
                                         container,
-                                        entry.arguments?.getString("projectId"),
                                         focusSearch = route == CONVERSATION_SEARCH_ROUTE,
-                                        onProject = { id ->
-                                            navController.navigateFrom(entry, "$CONVERSATION_HISTORY_ROUTE/$id") {
-                                                launchSingleTop = false
-                                            }
-                                        },
                                         onManageProjects = {
                                             navController.navigateFrom(entry, PROJECT_MANAGEMENT_ROUTE)
                                         },

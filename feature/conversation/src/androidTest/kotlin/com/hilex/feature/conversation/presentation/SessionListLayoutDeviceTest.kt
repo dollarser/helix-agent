@@ -86,6 +86,15 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     }
 
     @Test
+    fun openingCollapsedSearchDisplaysAndFocusesItsField() {
+        compose.setContent { searchList(SessionSearchUiState()) }
+        val field = compose.onNodeWithTag("chat-session-search-field")
+        field.assertDoesNotExist()
+        compose.onNodeWithTag("chat-session-search-open").assertIsDisplayed().performClick()
+        field.assertIsDisplayed().assertIsFocused()
+    }
+
+    @Test
     fun restoredSearchDoesNotRepeatInitialFocusRequest() {
         val restoration = StateRestorationTester(compose)
         restoration.setContent { searchList(SessionSearchUiState(query = "sunrise"), focusSearch = true) }

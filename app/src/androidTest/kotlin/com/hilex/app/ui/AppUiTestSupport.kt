@@ -127,7 +127,7 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
             onNodeWithTag("history-manage-projects").performClick()
             waitForIdle()
         } else if (route == CONVERSATION_SEARCH_ROUTE) {
-            onNodeWithTag("chat-session-search-field").performClick()
+            onNodeWithTag("chat-session-search-open").performClick()
         }
         return
     }
