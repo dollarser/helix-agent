@@ -79,6 +79,32 @@ class ComposerModelPlaceholderDeviceTest {
         assertEquals(0, sends)
     }
 
+    @Test fun submissionProgressAppearsOnlyForSlowReceiptsAndClearsOnCompletion() {
+        val pending = mutableStateOf(false)
+        compose.setContent {
+            ConversationComposer(
+                "draft",
+                {},
+                false,
+                false,
+                ComposerActions(onFile = {}, onVoice = {}, onSend = { pending.value = true }, onStop = {}),
+                availability = ComposerAvailability(submitting = pending.value),
+            )
+        }
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("chat-send").performClick()
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag("chat-send").assertIsNotEnabled()
+        compose.onNodeWithTag("chat-send-status").assertDoesNotExist()
+        compose.onNodeWithTag("chat-send-progress", useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithTag("chat-send-progress", useUnmergedTree = true).assertIsDisplayed()
+        compose.runOnIdle { pending.value = false }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("chat-send-progress", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("chat-send").assertIsEnabled()
+    }
+
     @Test fun concreteDeliveryFailureRemainsVisibleBesidePreservedInput() {
         compose.setContent {
             MaterialTheme {

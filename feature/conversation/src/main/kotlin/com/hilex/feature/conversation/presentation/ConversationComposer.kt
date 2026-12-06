@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -674,10 +677,7 @@ fun ConversationComposer(
                             !voiceActive,
                     modifier = Modifier.testTag("chat-send"),
                 ) {
-                    Icon(
-                        painterResource(R.drawable.ic_composer_send),
-                        stringResource(SharedR.string.common_send),
-                    )
+                    SendButtonIcon(availability.submitting, editorKey)
                 }
             }
             val hasUnsentContent =
@@ -734,5 +734,29 @@ fun ConversationComposer(
             expertName = expertName,
             pluginNames = pluginNames,
         )
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun SendButtonIcon(
+    submitting: Boolean,
+    editorKey: String?,
+) {
+    var showProgress by remember(editorKey, submitting) { mutableStateOf(false) }
+    LaunchedEffect(editorKey, submitting) {
+        if (submitting) {
+            kotlinx.coroutines.delay(500L)
+            showProgress = true
+        }
+    }
+    if (showProgress) {
+        val label = stringResource(R.string.composer_submitting)
+        CircularProgressIndicator(
+            Modifier.size(24.dp).testTag("chat-send-progress").semantics { contentDescription = label },
+            strokeWidth = 2.dp,
+        )
+    } else {
+        Icon(painterResource(R.drawable.ic_composer_send), stringResource(SharedR.string.common_send))
     }
 }
