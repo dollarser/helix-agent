@@ -25,7 +25,7 @@ fun ConversationHistoryScreen(
     onNewConversation: () -> Unit,
     groupsReady: Boolean,
     sessionProject: (String) -> String?,
-    sections: LazyListScope.(showSessions: (String) -> Unit) -> Unit,
+    sections: LazyListScope.(archivedOnly: Boolean, showSessions: (String) -> Unit) -> Unit,
     rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit,
     projectMatches: (String) -> Boolean,
     searchProjects: LazyListScope.(String, showSessions: (String) -> Unit) -> Unit,

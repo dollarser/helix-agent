@@ -56,43 +56,46 @@ internal class ManualTerminalViewModel(
     }
 
     /** Enter the user-operated page. Never repeat an ambiguous automatic start on resume. */
-    fun enter(directory: String) =
-        action(com.hilex.app.diagnostics.OperationFailureLog.Stage.TERMINAL_ENTER) {
-            if (mutable.value.connection != null) return@action
-            val mayStart = !initialEntryAttempted
-            initialEntryAttempted = true
-            val all = visibleSessions()
-            val active = all.find { it.sessionId == mutable.value.activeSessionId } ?: all.preferredTerminal()
-            mutable.value =
-                mutable.value.copy(
-                    hasSession = all.isNotEmpty(),
-                    sessions = all,
-                    activeSessionId = active?.sessionId,
-                    session = active,
-                )
-            if (active != null) {
-                if (active.canConnect) {
-                    connect(active.sessionId)
-                } else if (mayStart) {
-                    // Enter a fresh shell, never reinterpret or replay the unknown old execution.
-                    connect(startSession(terminal, mutable, directory))
-                }
-            } else if (mayStart) {
-                connect(startSession(terminal, mutable, directory))
-            }
+    fun enter(
+        directory: String? = null,
+        restored: Boolean = false,
+        restoredSessionId: String? = null,
+    ) = action(com.hilex.app.diagnostics.OperationFailureLog.Stage.TERMINAL_ENTER) {
+        if (mutable.value.connection != null) return@action
+        val mayStart = !initialEntryAttempted
+        initialEntryAttempted = true
+        if (directory != null && mayStart && !restored) {
+            mutable.value = mutable.value.copy(activeSessionId = null, session = null)
+            connect(startSession(terminal, mutable, directory))
+            return@action
+        }
+        val all = visibleSessions()
+        val selectedId = if (restored && mayStart) restoredSessionId else mutable.value.activeSessionId
+        val drawerEntry = directory == null && !restored
+        val active = all.find { it.sessionId == selectedId } ?: all.preferredTerminal().takeIf { drawerEntry }
+        mutable.value =
+            mutable.value.copy(
+                hasSession = all.isNotEmpty(),
+                sessions = all,
+                activeSessionId = active?.sessionId,
+                session = active,
+            )
+        if (active?.canConnect == true) {
+            connect(active.sessionId)
+        } else if (mayStart && drawerEntry) {
+            connect(startSession(terminal, mutable, directory))
+        }
+    }
+
+    fun start(directory: String? = null) =
+        action(com.hilex.app.diagnostics.OperationFailureLog.Stage.TERMINAL_OPEN) {
+            connect(startSession(terminal, mutable, directory))
         }
 
-    /** A null directory attaches the retained session; only an explicit directory starts one. */
-    fun open(directoryToStart: String?) =
+    fun reconnect() =
         action(com.hilex.app.diagnostics.OperationFailureLog.Stage.TERMINAL_OPEN) {
-            if (directoryToStart != null) {
-                connect(startSession(terminal, mutable, directoryToStart))
-            } else {
-                val activeId = mutable.value.activeSessionId ?: visibleSessions().preferredTerminal()?.sessionId
-                if (activeId != null) {
-                    connect(activeId)
-                }
-            }
+            val activeId = mutable.value.activeSessionId ?: visibleSessions().preferredTerminal()?.sessionId
+            if (activeId != null) connect(activeId)
         }
 
     fun switchSession(sessionId: String) =
@@ -317,7 +320,7 @@ private suspend fun detachConnection(mutable: MutableStateFlow<TerminalPageState
 private suspend fun startSession(
     terminal: ManualTerminal,
     mutable: MutableStateFlow<TerminalPageState>,
-    directory: String,
+    directory: String?,
 ): String {
     val newSession = terminal.start(directory)
     val oldConnection = mutable.value.connection

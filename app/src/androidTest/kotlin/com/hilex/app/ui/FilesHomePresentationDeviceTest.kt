@@ -2,6 +2,7 @@ package com.hilex.app.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,10 +32,11 @@ class FilesHomePresentationDeviceTest {
                     FileSource("fixture-doc", "Project", FileSourceKind.WORKSPACE, true, workspaceBackend = "SAF"),
                 ),
         )
-        state.workspaceQuery = "fixture-"
+        state.workspaceQuery = "Project"
         compose.setContent { MaterialTheme { FilesWorkspaces(state) } }
         compose.onNodeWithTag("files-workspace-fixture-path").assertIsDisplayed()
         compose.onNodeWithTag("files-workspace-fixture-doc").assertIsDisplayed()
+        compose.onNodeWithText("fixture-", substring = true).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.workspace_path_backend), substring = true).assertIsDisplayed()
         compose.onNodeWithText(app.getString(R.string.workspace_document_backend), substring = true).assertIsDisplayed()
     }
@@ -88,7 +90,10 @@ class FilesHomePresentationDeviceTest {
         compose.onNodeWithTag("files-workspace-search").performTextReplacement("Session 100")
         compose.onNodeWithTag("files-workspace-ws-100").assertIsDisplayed()
         compose.onNodeWithTag("files-workspace-ws-1").assertDoesNotExist()
-        compose.onNodeWithTag("files-home-open").performClick()
+        compose
+            .onNodeWithTag("files-home-open")
+            .assertContentDescriptionEquals(app.getString(R.string.files_home))
+            .performClick()
         compose.onNodeWithTag("files-workspaces-open").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { assertEquals(container.fileManager.defaultSource.scopeId, state.selectedScopeId) }
     }

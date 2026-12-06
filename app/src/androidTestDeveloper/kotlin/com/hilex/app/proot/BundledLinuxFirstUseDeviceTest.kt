@@ -81,7 +81,7 @@ class BundledLinuxFirstUseDeviceTest : com.hilex.app.test.ForegroundDeviceTestHo
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    terminal.start(relative, 120_000)
+                    terminal.start(directory.canonicalPath, 120_000)
                     val connection = terminal.attach()
                     try {
                         assertEquals(

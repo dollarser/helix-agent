@@ -83,7 +83,7 @@ internal fun CapabilitiesScreenDestination(
             onTestNotification = { postTestNotification(context) },
             onOpenSystemPermissions = onOpenSystemPermissions,
             onOpenSafety = onOpenSafety,
-            onOpenRuntime = { ManualTerminalModule.open(context, ".", openLinuxEnvironment = true) },
+            onOpenRuntime = { ManualTerminalModule.open(context, openLinuxEnvironment = true) },
             onOpenExtensions = onOpenExtensions,
         )
 

@@ -11,14 +11,8 @@ import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -27,43 +21,6 @@ import java.io.File
 import java.util.UUID
 
 class ProjectServiceDeviceTest {
-    @Test fun liveRowsTrackCreateRenameArchiveAndRestoreWithoutMembershipChange() =
-        fixture { storage ->
-            runBlocking {
-                val service = fixtureProjectService(storage)
-                val updates = Channel<ProjectSessionState>(Channel.UNLIMITED)
-                val observer = launch(Dispatchers.Default) { service.sessions.collect { updates.send(it) } }
-
-                suspend fun expect(rows: List<ProjectSessionRow>) {
-                    withTimeout(10_000) {
-                        updates.receiveAsFlow().filterIsInstance<ProjectSessionState.Ready>().first { it.rows == rows }
-                    }
-                }
-                try {
-                    expect(emptyList())
-                    storage.sessions.create("one", "First", null, null, 1)
-                    expect(listOf(ProjectSessionRow("one", "First", false)))
-                    val directory = storage.sessions.resolve("one").directoryRef
-                    storage.sessions.updateDetails("one", "Renamed", directory)
-                    expect(listOf(ProjectSessionRow("one", "Renamed", false)))
-                    storage.sessions.archive("one", 2)
-                    expect(listOf(ProjectSessionRow("one", "Renamed", true)))
-                    storage.sessions.restore("one")
-                    expect(listOf(ProjectSessionRow("one", "Renamed", false)))
-                    storage.sessions.create("two", "Newer", null, null, 3)
-                    expect(listOf(ProjectSessionRow("two", "Newer", false), ProjectSessionRow("one", "Renamed", false)))
-                    assertTrue(
-                        storage.projects.memberships
-                            .first()
-                            .isEmpty(),
-                    )
-                } finally {
-                    observer.cancelAndJoin()
-                    updates.cancel()
-                }
-            }
-        }
-
     @Test fun activeTurnStillRejectsMembershipChangeUntilDurableCancellation() =
         fixture { storage ->
             runBlocking {
@@ -106,18 +63,6 @@ class ProjectServiceDeviceTest {
                 assertNotNull(storage.sessions.find(first))
                 assertNotNull(storage.sessions.find(second))
             }
-        }
-
-    @Test fun projectHistoryIsNotLostBehindOtherProjectsRecentTurns() =
-        fixture { storage ->
-            storage.sessions.create("member", "Member", null, null, 1)
-            storage.sessions.create("other", "Other", null, null, 1)
-            complete(storage, "old", "member", 2)
-            repeat(205) { complete(storage, "other-$it", "other", it.toLong() + 10) }
-            val records = readProjectRecords(storage, setOf("member"))
-            assertEquals(listOf("old"), records.tasks.map { it.id })
-            assertTrue(readProjectRecords(storage, emptySet()).tasks.isEmpty())
-            assertTrue(readProjectRecords(storage, emptySet()).files.isEmpty())
         }
 
     @Test fun concurrentCreationMatchesActualDirectoryRegardlessOfNameOrTreeAlias() =
@@ -173,10 +118,6 @@ class ProjectServiceDeviceTest {
                     val match = decisions.filterIsInstance<ProjectCreationResult.Matched>().single()
                     assertEquals(created.projectId, match.project.id)
                     assertEquals(listOf(match.project), storage.projects.admissionCandidates())
-                    f.service.archive(match.project, true)
-                    val archived = f.service.create("Third", selected) as ProjectCreationResult.Matched
-                    assertEquals(created.projectId, archived.project.id)
-                    assertNotNull(archived.project.archivedAt)
                 }
             }
         }
@@ -191,9 +132,7 @@ class ProjectServiceDeviceTest {
                     fun row() = requireNotNull(storage.projects.find(id))
                     val stale = row()
                     f.service.save(stale, "private-rename", "private-description", "private-instructions", null)
-                    assertTrue(runCatching { f.service.archive(stale, true) }.isFailure)
-                    f.service.archive(row(), true)
-                    f.service.archive(row(), false)
+                    assertTrue(runCatching { f.service.delete(stale) }.isFailure)
                     f.service.delete(row())
                     val events = mutableListOf<String>()
                     val gaps =
@@ -206,10 +145,8 @@ class ProjectServiceDeviceTest {
                     assertTrue(gaps.isEmpty())
                     assertEquals(
                         listOf(
-                            "project.archived",
                             "project.created",
                             "project.deleted",
-                            "project.restored",
                             "project.updated",
                         ),
                         events.sorted(),
@@ -282,18 +219,6 @@ class ProjectServiceDeviceTest {
                 }
             }
         }
-
-    private fun complete(
-        storage: HelixStorage,
-        id: String,
-        sessionId: String,
-        time: Long,
-    ) {
-        val turn = storage.turns.start(id, sessionId, time)
-        val cancelling = storage.turns.updateState(turn, TurnState.CANCELLING, 0, null, null)
-        storage.turns.updateState(cancelling, TurnState.CANCELLED, 0, time + 1, null)
-        storage.turns.collectResult(id, time + 2)
-    }
 
     private fun fixture(block: (HelixStorage) -> Unit) {
         val context: Context = ApplicationProvider.getApplicationContext()

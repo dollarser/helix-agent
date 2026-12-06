@@ -81,7 +81,6 @@ internal class RoomSessionCatalog(
     ): DraftProject? =
         id?.let {
             val project = requireNotNull(storage.projects.find(it)) { "PROJECT_MISSING" }
-            check(project.archivedAt == null) { "PROJECT_ARCHIVED" }
             project.selection(validateDirectory)
         }
 
@@ -96,7 +95,6 @@ internal class RoomSessionCatalog(
     private fun validateProject(selection: DraftProject?) {
         if (selection == null) return
         val current = requireNotNull(storage.projects.find(selection.id)) { "PROJECT_MISSING" }
-        check(current.archivedAt == null) { "PROJECT_ARCHIVED" }
         check(current.revision == selection.revision) { "PROJECT_CHANGED" }
     }
 

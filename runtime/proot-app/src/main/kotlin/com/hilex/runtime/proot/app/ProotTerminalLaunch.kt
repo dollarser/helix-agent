@@ -1,6 +1,7 @@
 package com.hilex.runtime.proot.app
 
 import android.content.Context
+import com.hilex.runtime.proot.ipc.TerminalWorkspaceUnavailable
 import java.io.File
 import java.security.MessageDigest
 
@@ -15,10 +16,14 @@ internal class ProotTerminalLaunch(
     private val environment: Map<String, String>
 
     init {
-        workspace = File(workspacePath).canonicalFile
-        require(workspace.path == workspacePath && workspace.isDirectory)
-        ProotPathAccess.verify(context, workspace)
-        require(':' !in workspace.path && workspace.path.none(Char::isISOControl))
+        workspace =
+            TerminalWorkspaceUnavailable.resolve {
+                File(workspacePath).canonicalFile.also { directory ->
+                    require(directory.path == workspacePath)
+                    ProotPathAccess.verify(context, directory)
+                    require(':' !in directory.path && directory.path.none(Char::isISOControl))
+                }
+            }
         val root = ProotRuntimeInstaller.runtimeRoot(context)
         val install = File(root, ProotRuntimeInstaller.prepareForUse(context))
         val loader = File(context.applicationInfo.nativeLibraryDir, "libhelix_loader.so")

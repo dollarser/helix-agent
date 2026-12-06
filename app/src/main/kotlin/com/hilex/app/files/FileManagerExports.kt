@@ -38,7 +38,7 @@ internal class FileManagerExports(
         val access = verifiedWriteAccess(target.scopeId)
         val name = FileScopePath(workspaceScopeId, file).name
         val uri = transfers.treeDestination.existingFileUri(target.scopeId, target.parentPath, name) ?: return null
-        val source = access.service.source(target.scopeId)?.displayName ?: target.scopeId
+        val source = access.service.source(target.scopeId)?.displayName ?: loc(R.string.files_saf_directory_fallback)
         val label = listOf(source, target.parentPath, name).filter { it.isNotEmpty() }.joinToString(" / ")
         return ExportOverwrite(uri, label)
     }
@@ -122,12 +122,13 @@ internal class FileManagerExports(
                         verifiedWriteAccess(target.scopeId)
                     } catch (e: ScopeNotAvailable) {
                         return ExportDestinationFailed(
-                            loc(R.string.files_transfer_saf_source, target.scopeId),
+                            loc(R.string.files_saf_directory_fallback),
                             loc(R.string.files_export_detail_saf_not_writable),
                         )
                     }
                 val destDir = target.parentPath.ifEmpty { loc(R.string.files_transfer_root_dir) }
-                val scopeName = access.service.source(target.scopeId)?.displayName ?: target.scopeId
+                val scopeName =
+                    access.service.source(target.scopeId)?.displayName ?: loc(R.string.files_saf_directory_fallback)
                 val label = loc(R.string.files_transfer_saf_source, "$scopeName/$destDir")
                 val name = sourceRelativePath.substringAfterLast('/')
                 val mime =

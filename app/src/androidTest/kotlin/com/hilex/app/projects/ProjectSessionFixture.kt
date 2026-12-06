@@ -37,6 +37,6 @@ internal fun HelixStorage.createProjectFixture(
     val id = "project-${UUID.randomUUID()}"
     val now = System.currentTimeMillis()
     val path = FileScopePath.fromModelReference(directory ?: workspaces.defaultDirectory("fixture:$id", now))
-    projects.create(ProjectEntity(id, name, "", instructions, path.scopeId, path.relativePath, 1, now, now, null))
+    projects.create(ProjectEntity(id, name, "", instructions, path.scopeId, path.relativePath, 1, now, now))
     return id
 }

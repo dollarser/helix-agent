@@ -13,7 +13,7 @@
     <string name="proot_embedded_lock_valid">Embedded lock: baseline passed (%1$s, fingerprint %2$s…)</string>
     <string name="proot_embedded_lock_invalid">Embedded lock: baseline validation failed (%1$s)</string>
     <string name="proot_install_state_none">Not prepared</string>
-    <string name="proot_install_state_active">Install state: active version %1$s</string>
+    <string name="proot_install_state_active">Current environment installed on %1$s</string>
     <string name="proot_install_state_rollback">Rollback version: %1$s</string>
     <string name="proot_embedded_state_install">Embedded version: not installed (first install)</string>
     <string name="proot_embedded_state_update">Embedded version: update required (newer APK version)</string>
@@ -80,8 +80,8 @@
     <string name="proot_recover_action">Recover environment</string>
     <string name="proot_recover_progress">Recovering environment records…</string>
     <string name="proot_recover_success">Environment records recovered. Existing files were kept.</string>
-    <string name="proot_recover_single_candidate">Restore the activation record for %1$s. Software and files inside the environment are kept.</string>
-    <string name="proot_recover_rollback_candidate">Activate the recorded rollback copy %1$s and keep the other directories.</string>
+    <string name="proot_recover_single_candidate">Restore the activation record for the existing installation. Software and files inside the environment are kept.</string>
+    <string name="proot_recover_rollback_candidate">Activate the recorded rollback copy and keep the other directories.</string>
     <string name="proot_reset_confirm_body">Delete the extracted environment, software and files added inside it, and uncollected job results, then immediately prepare a fresh environment from bundled resources. Conversations and saved workspace files are kept.</string>
     <string name="proot_environment_changed">Environment state changed. Check the current state before retrying.</string>
 </resources>

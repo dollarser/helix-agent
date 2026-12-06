@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,34 +31,27 @@ class ProjectLifecycleUiDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun openingMemberChatReturnsThroughProjectDetailsManagementAndHistory() {
+    fun openingMemberChatReturnsDirectlyToItsExpandedFolder() {
         compose.resetDeterministicUiState()
         val container = compose.container()
         val db = container.storage
         val project = db.createProjectFixture("Navigation-${java.util.UUID.randomUUID()}")
         val member = createProjectSessionFixture(db, project, null, null)
         try {
-            compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                compose.onAllNodesWithTag("project-$project").fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithTag("project-$project").performClick()
-            val open = compose.activity.getString(com.hilex.app.R.string.project_open_session)
-            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                compose.onAllNodesWithText(open).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithText(open).performClick()
+            compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+            compose.clickHistoryItem("history-project-$project")
+            compose.clickHistoryItem("chat-session-$member")
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                 compose.onAllNodesWithTag("chat-input").fetchSemanticsNodes().isNotEmpty() &&
                     container.chatService.screen.value.openSessionId == member
             }
-            listOf("screen-project-detail", "screen-projects", "history-manage-projects").forEach { tag ->
-                Espresso.pressBack()
-                compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                    compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithTag(tag).assertIsDisplayed()
+            Espresso.pressBack()
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                compose.onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty()
             }
+            compose.clickHistoryItem("chat-session-menu-$member")
+            compose.onNodeWithTag("chat-archive").assertIsDisplayed()
+            Espresso.pressBack()
         } finally {
             db.projects.delete(project, requireNotNull(db.projects.find(project)).revision)
             db.sessions.archive(member, System.currentTimeMillis())
@@ -90,8 +82,8 @@ class ProjectLifecycleUiDeviceTest {
                 val registeredBefore = registry.list().toSet()
                 val picker = instrumentation.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT_TREE), null, true)
                 try {
-                    compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                    compose.onNodeWithTag("project-create").performClick()
+                    compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                    compose.clickHistoryItem("history-create-project")
                     compose.onNodeWithTag("project-name").performTextReplacement(name)
                     Espresso.closeSoftKeyboard()
                     compose.onNodeWithTag("project-save").assertIsEnabled().performClick()
@@ -119,7 +111,7 @@ class ProjectLifecycleUiDeviceTest {
                     assertEquals(permissionsBefore, permissions())
                     assertEquals(registeredBefore, registry.list().toSet())
                     Espresso.pressBack()
-                    compose.onNodeWithTag("screen-projects").assertIsDisplayed()
+                    compose.onNodeWithTag("chat-session-list").assertIsDisplayed()
                 } finally {
                     instrumentation.removeMonitor(picker)
                     container.storage.projects
@@ -144,8 +136,8 @@ class ProjectLifecycleUiDeviceTest {
                 check(parent.needsGrant())
                 val name = parent.freshName("TreeOnly")
                 try {
-                    compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                    compose.onNodeWithTag("project-create").performClick()
+                    compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                    compose.clickHistoryItem("history-create-project")
                     compose.onNodeWithTag("project-name").performTextReplacement(name)
                     Espresso.closeSoftKeyboard()
                     parent.submit(compose, cancelBeforeChoosing = false)
@@ -191,8 +183,8 @@ class ProjectLifecycleUiDeviceTest {
             ProjectParentFixture().use { parent ->
                 val name = parent.freshName("AllowReturn")
                 try {
-                    compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                    compose.onNodeWithTag("project-create").performClick()
+                    compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                    compose.clickHistoryItem("history-create-project")
                     compose.onNodeWithTag("project-name").performTextReplacement(name)
                     Espresso.closeSoftKeyboard()
                     parent.allowInSystemSettingsAndReturn(compose)
@@ -244,8 +236,8 @@ class ProjectLifecycleUiDeviceTest {
             var session: String? = null
             var project: String? = null
             try {
-                compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                compose.onNodeWithTag("project-create").assertIsDisplayed().performClick()
+                compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                compose.clickHistoryItem("history-create-project")
                 compose.onNodeWithTag("project-name").performTextReplacement(name)
                 Espresso.closeSoftKeyboard()
                 val missing = parent.needsGrant()
@@ -296,28 +288,18 @@ class ProjectLifecycleUiDeviceTest {
                 }
                 val createdDraft = assertProjectDraft(initialDraft)
                 parent.verifyNestedPreferenceOnReopen(name)
+                parent.seedMarker(name)
                 assertEquals(true, parent.exists(name))
 
-                fun openDetail() {
-                    compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                    compose.waitUntil(10_000) {
-                        compose.onAllNodesWithTag("project-$id").fetchSemanticsNodes().isNotEmpty()
-                    }
-                    compose.onNodeWithTag("project-$id").performClick()
-                    compose.onNodeWithTag("screen-project-detail").assertIsDisplayed()
-                }
+                compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
                 if (missing) {
-                    openDetail()
                     parent.releaseOwnedModes()
-                    parent.cancelSelection(compose, "screen-project-detail") {
-                        compose
-                            .onNodeWithText(compose.activity.getString(com.hilex.app.R.string.project_new_session))
-                            .performClick()
+                    parent.cancelSelection(compose, "chat-session-list") {
+                        compose.clickHistoryItem("history-project-new-$id")
                     }
                     assertEquals(createdDraft, chat.screen.value.openSessionId)
                 }
-                compose.navigateTo(PROJECT_MANAGEMENT_ROUTE)
-                compose.onNodeWithTag("project-create").performClick()
+                compose.clickHistoryItem("history-create-project")
                 compose.onNodeWithTag("project-name").performTextReplacement(name)
                 Espresso.closeSoftKeyboard()
                 if (missing) {
@@ -330,7 +312,7 @@ class ProjectLifecycleUiDeviceTest {
                     compose.onAllNodesWithTag("project-use-existing").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("project-use-existing").performClick()
-                compose.onNodeWithTag("screen-project-detail").assertIsDisplayed()
+                assertProjectDraft(createdDraft)
                 assertEquals(true, parent.exists(name))
                 assertEquals(
                     listOf(id),
@@ -339,15 +321,10 @@ class ProjectLifecycleUiDeviceTest {
                         .filter { it.name == name }
                         .map { it.id },
                 )
-                compose
-                    .onNodeWithText(compose.activity.getString(com.hilex.app.R.string.project_new_session))
-                    .performClick()
-                assertProjectDraft(createdDraft)
                 Espresso.pressBack()
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                    compose.onAllNodesWithTag("screen-project-detail").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithTag("screen-project-detail").assertIsDisplayed()
                 val member =
                     com.hilex.app.projects
                         .createProjectSessionFixture(c.storage, id, null, null)
@@ -356,34 +333,33 @@ class ProjectLifecycleUiDeviceTest {
                     c.storage.sessions
                         .resolve(member)
                         .directoryRef
-                listOf(1 to "screen-files", 2 to "screen-tasks", 3 to "screen-artifacts").forEach { (tab, tag) ->
-                    compose.onNodeWithTag("project-tab-$tab").performClick()
-                    compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
-                    compose.onNodeWithTag(tag).assertIsDisplayed()
-                }
-                compose.onNodeWithTag("project-tab-0").performClick()
-                compose.onNodeWithTag("project-archive").performClick()
-                compose.waitUntil(10_000) {
-                    c.storage.projects
-                        .find(id)
-                        ?.archivedAt != null
-                }
-                assertNotNull(c.storage.sessions.find(member))
+                compose.searchHistory(name)
+                compose.clickHistoryItem("history-project-settings-$id")
+                compose
+                    .onNodeWithText(compose.activity.getString(com.hilex.app.R.string.workspace_location_details))
+                    .performScrollTo()
+                    .performClick()
+                compose
+                    .onNodeWithText(
+                        "Documents/Helix/Projects/$name",
+                        substring = true,
+                    ).performScrollTo()
+                    .assertIsDisplayed()
+                compose.onNodeWithTag("project-memory").performScrollTo().performClick()
+                compose.onNodeWithTag("memory-query").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("memory-enabled").assertDoesNotExist()
                 Espresso.pressBack()
-                val archivedLabel = compose.activity.getString(com.hilex.app.R.string.project_archived)
-                compose.onNodeWithText(archivedLabel).performClick()
-                compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                    compose.onAllNodesWithTag("project-$id").fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithTag("project-$id").performClick()
-                compose.onNodeWithTag("project-archive").performClick()
-                compose.waitUntil(10_000) {
-                    c.storage.projects
-                        .find(id)
-                        ?.archivedAt == null
-                }
-                compose.onNodeWithTag("project-edit").performClick()
                 compose.onNodeWithTag("project-name").performScrollTo().performTextReplacement("$name-renamed")
+                compose
+                    .onNodeWithTag(
+                        "project-description",
+                    ).performScrollTo()
+                    .performTextReplacement("Description $name")
+                compose
+                    .onNodeWithTag(
+                        "project-instructions",
+                    ).performScrollTo()
+                    .performTextReplacement("Instructions $name")
                 Espresso.closeSoftKeyboard()
                 compose.onNodeWithTag("project-save").performClick()
                 compose.waitUntil(10_000) {
@@ -397,25 +373,26 @@ class ProjectLifecycleUiDeviceTest {
                         .resolve(member)
                         .directoryRef,
                 )
-                compose.onNodeWithTag("project-delete").performClick()
+                compose.clickHistoryItem("history-project-settings-$id")
+                compose.onNodeWithTag("project-name").assertTextContains("$name-renamed")
+                compose.onNodeWithTag("project-description").assertTextContains("Description $name")
+                compose.onNodeWithTag("project-instructions").assertTextContains("Instructions $name")
+                compose.onNodeWithTag("project-delete").performScrollTo().performClick()
                 compose.onNodeWithTag("project-delete-confirm").assertIsDisplayed().performClick()
                 compose.waitUntil(10_000) { c.storage.projects.find(id) == null }
                 assertNotNull(c.storage.sessions.find(member))
+                assertNull(c.storage.projects.forSession(member))
+                assertEquals(true, parent.hasMarker(name))
                 assertEquals(
                     directory,
                     c.storage.sessions
                         .resolve(member)
                         .directoryRef,
                 )
-                compose.waitUntil(10_000) {
-                    compose.onAllNodesWithTag("screen-projects").fetchSemanticsNodes().isNotEmpty()
-                }
-                compose.onNodeWithTag("screen-projects").assertIsDisplayed()
-                Espresso.pressBack()
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                    compose.onAllNodesWithTag("history-manage-projects").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithTag("history-manage-projects").assertIsDisplayed()
+                compose.onNodeWithTag("chat-session-list").assertIsDisplayed()
             } finally {
                 project?.let {
                     c.storage.projects

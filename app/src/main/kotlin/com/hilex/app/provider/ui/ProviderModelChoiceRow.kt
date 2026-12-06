@@ -153,7 +153,9 @@ internal fun ProviderModelChoiceRow(
                         if (!canChoose) {
                             Text(stringResource(purposeLabel(purposes)), style = MaterialTheme.typography.labelSmall)
                         }
-                        if (label != model) Text(model, style = MaterialTheme.typography.labelSmall)
+                        if (row?.usesServerModelIds != false && label != model) {
+                            Text(model, style = MaterialTheme.typography.labelSmall)
+                        }
                         if (row?.backendModels != null && model !in row.backendModels) {
                             Text(
                                 stringResource(R.string.provider_models_not_listed),

@@ -83,7 +83,7 @@ class ProotMediaWorkflowDeviceTest {
             runBlocking {
                 var session: String? = null
                 try {
-                    session = terminal.start(relative, 180_000).sessionId
+                    session = terminal.start(workspace.canonicalPath, 180_000).sessionId
                     val connection = terminal.attach(session)
                     try {
                         assertEquals(

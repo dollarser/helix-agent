@@ -95,6 +95,8 @@ data class ProviderRowUi(
                 listOfNotNull(model.takeUnless { managedExternally })
         ).distinct()
 
+    val usesServerModelIds: Boolean get() = provisioning != ProviderProvisioningKind.ON_DEVICE_ASSET
+
     fun modelLabel(modelId: String): String =
         modelSelection.displayNames[modelId]
             ?: if (provisioning == ProviderProvisioningKind.ON_DEVICE_ASSET &&

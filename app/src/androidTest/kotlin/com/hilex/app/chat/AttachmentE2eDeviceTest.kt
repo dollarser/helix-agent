@@ -1302,7 +1302,6 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     1,
                     1,
                     1,
-                    null,
                 ),
             )
             assertTrue(runBlocking { fixture.service.selectConversationProject(SESSION_ID, projectId) })
@@ -1397,7 +1396,6 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     1,
                     1,
                     1,
-                    null,
                 )
             fixture.storage.projects.create(project)
             assertTrue(runBlocking { fixture.service.selectConversationProject(SESSION_ID, project.id) })

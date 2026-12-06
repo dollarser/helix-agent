@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -25,6 +24,9 @@ import kotlinx.coroutines.launch
 /** User-operated terminal; neither exported nor registered as an Agent tool. */
 class ManualTerminalActivity : ComponentActivity() {
     private val environmentEntry get() = intent.getBooleanExtra(ManualTerminalModule.OPEN_LINUX_ENVIRONMENT, false)
+    private var restored = false
+    private var restoredSessionId: String? = null
+    private val directory get() = intent.getStringExtra(DIRECTORY)
     private lateinit var model: ManualTerminalViewModel
 
     override fun attachBaseContext(base: Context) {
@@ -34,6 +36,8 @@ class ManualTerminalActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restored = savedInstanceState != null
+        restoredSessionId = savedInstanceState?.getString(SELECTED_SESSION)
         lifecycleScope.launch { initialize() }
     }
 
@@ -60,14 +64,9 @@ class ManualTerminalActivity : ComponentActivity() {
     private fun showTerminal(container: AppContainer) {
         val terminal = checkNotNull(container.manualTerminal)
         model = ViewModelProvider(this, Factory(terminal))[ManualTerminalViewModel::class.java]
-        val directory = intent.getStringExtra(DIRECTORY).orEmpty().ifBlank { "." }
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) enterTerminal()
         setContent {
             HelixTheme {
-                LaunchedEffect(directory) {
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                        model.enter(directory)
-                    }
-                }
                 ManualTerminalScreen(
                     model,
                     directory,
@@ -87,8 +86,16 @@ class ManualTerminalActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (::model.isInitialized) {
-            model.enter(intent.getStringExtra(DIRECTORY).orEmpty().ifBlank { "." })
+            enterTerminal()
         }
+    }
+
+    private fun enterTerminal() = model.enter(directory, restored, restoredSessionId)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val selected = if (::model.isInitialized) model.state.value.activeSessionId else restoredSessionId
+        outState.putString(SELECTED_SESSION, selected)
     }
 
     override fun onStop() {
@@ -104,6 +111,7 @@ class ManualTerminalActivity : ComponentActivity() {
     }
 
     companion object {
-        const val DIRECTORY = "workspaceDirectory"
+        private const val SELECTED_SESSION = "selectedTerminal"
+        const val DIRECTORY = "directory"
     }
 }

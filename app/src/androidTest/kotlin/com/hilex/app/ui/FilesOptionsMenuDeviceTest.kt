@@ -16,13 +16,17 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
-import com.hilex.app.files.SharedStorageAccess
+import com.hilex.app.files.FileManagerService
 import com.hilex.app.files.SortKey
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.core.workspace.ScopeNotAvailable
+import com.hilex.core.workspace.ScopeRootResolver
+import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
+import java.nio.file.Files
 
 class FilesOptionsMenuDeviceTest {
     @get:Rule val compose = createComposeRule()
@@ -95,54 +99,68 @@ class FilesOptionsMenuDeviceTest {
 
     @Test fun terminalMenuOpensCurrentDirectoryOnlyForSupportedSources() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as HelixApplication
-        val manager = app.appContainer.fileManager
+        val base = Files.createTempDirectory(app.cacheDir.toPath(), "terminal-folders-").toFile()
+        val supported = listOf("app", "mounted-volume", "registered-folder")
+        val folders = supported.associateWith { base.resolve(it).apply { check(resolve("work/nested").mkdirs()) } }
+        val roots = ScopeRootResolver { folders[it]?.toPath() ?: throw ScopeNotAvailable(it) }
+        val manager =
+            FileManagerService(WorkspaceArtifactStore(roots), roots, "app", localPathAlternative = ::localPath)
         val state = FilesScreenState(manager)
-        val supported = listOf("app", "af-test", SharedStorageAccess.SCOPE_ID, "workspace-path")
-        state.sources =
-            (supported + "workspace-saf").map { id ->
-                manager.defaultSource.copy(
-                    scopeId = id,
-                    supportsMutation = id == "app",
-                    workspaceBackend =
-                        when (id) {
-                            "workspace-path" -> "PATH"
-                            "workspace-saf" -> "SAF"
-                            else -> null
-                        },
-                )
+        try {
+            state.sources =
+                (supported + listOf("saf-local", "workspace-saf")).map { id ->
+                    manager.defaultSource.copy(scopeId = id, supportsMutation = id == "app")
+                }
+            state.openLocation("app")
+            val opened = mutableListOf<String>()
+            showDirectory(app, state, manager) { opened.add(it) }
+            (supported + "saf-local").forEach { id ->
+                val path = if (id == "app") "" else "work/nested"
+                compose.runOnIdle { state.openLocation(id, path) }
+                compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+                compose.onNodeWithTag("files-controls-open").performClick()
+                compose.waitUntil(
+                    5_000,
+                ) { compose.onAllNodesWithTag("files-open-terminal").fetchSemanticsNodes().isNotEmpty() }
+                compose
+                    .onNodeWithTag("files-open-terminal")
+                    .performScrollTo()
+                    .assertTextContains(app.getString(R.string.files_open_terminal_here))
+                    .performClick()
+                compose.onNodeWithTag("files-options-dialog").assertDoesNotExist()
             }
-        state.openLocation("app")
-        val opened = mutableListOf<String>()
-        showDirectory(app, state) { opened.add(it) }
-        supported.forEach { id ->
-            val path = if (id == "app") "" else "work/nested"
-            compose.runOnIdle { state.openLocation(id, path) }
-            compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+            compose.runOnIdle {
+                val expected =
+                    supported.map { id ->
+                        val root = folders.getValue(id)
+                        (if (id == "app") root else root.resolve("work/nested")).canonicalPath
+                    }
+                assertEquals(expected + folders.getValue("mounted-volume").resolve("work/nested").canonicalPath, opened)
+                state.openLocation("workspace-saf")
+            }
             compose.onNodeWithTag("files-controls-open").performClick()
-            compose
-                .onNodeWithTag("files-open-terminal")
-                .performScrollTo()
-                .assertTextContains(app.getString(R.string.files_open_terminal_here))
-                .performClick()
-            compose.onNodeWithTag("files-options-dialog").assertDoesNotExist()
+            compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+            compose.onNodeWithTag("files-controls-close").performClick()
+            compose.runOnIdle { state.openLocation("app") }
+            compose.onNodeWithTag("files-controls-open").performClick()
+            compose.onNodeWithTag("files-trash-open").performScrollTo().performClick()
+            compose.onNodeWithTag("files-controls-open").performClick()
+            compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+        } finally {
+            base.deleteRecursively()
         }
-        compose.runOnIdle {
-            assertEquals(listOf("scope:app:.") + supported.drop(1).map { "scope:$it:work/nested" }, opened)
-            state.openLocation("workspace-saf")
-        }
-        compose.onNodeWithTag("files-controls-open").performClick()
-        compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
-        compose.onNodeWithTag("files-controls-close").performClick()
-        compose.runOnIdle { state.openLocation("app") }
-        compose.onNodeWithTag("files-controls-open").performClick()
-        compose.onNodeWithTag("files-trash-open").performScrollTo().performClick()
-        compose.onNodeWithTag("files-controls-open").performClick()
-        compose.onNodeWithTag("files-open-terminal").assertDoesNotExist()
+    }
+
+    private fun localPath(reference: String): String? {
+        val path = FileScopePath.fromModelReference(reference)
+        if (path.scopeId != "saf-local") return null
+        return FileScopePath("mounted-volume", path.relativePath).toModelReference()
     }
 
     private fun showDirectory(
         app: HelixApplication,
         state: FilesScreenState,
+        manager: FileManagerService = app.appContainer.fileManager,
         openTerminal: ((String) -> Unit)? = null,
     ) {
         val container = app.appContainer
@@ -151,7 +169,7 @@ class FilesOptionsMenuDeviceTest {
                 val actions =
                     FilesScreenActions(
                         state,
-                        container.fileManager,
+                        manager,
                         container.safTree,
                         container.featureFiles,
                         rememberCoroutineScope(),

@@ -76,7 +76,7 @@ internal fun SessionListSection(
     readFailed: Boolean = false,
     onRetryRead: () -> Unit = {},
     sessionProject: (String) -> String? = { null },
-    sections: LazyListScope.(showSessions: (String) -> Unit) -> Unit = {},
+    sections: LazyListScope.(archivedOnly: Boolean, showSessions: (String) -> Unit) -> Unit = { _, _ -> },
     rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit = { _, _ -> },
     searchAction: @Composable () -> Unit = {},
     hitContext: @Composable (String) -> Unit = {},
@@ -273,7 +273,7 @@ internal fun SessionListSection(
                 }
             }
         } else {
-            sections(::sessionRows)
+            sections(archivedOnly, ::sessionRows)
             if (needsProvider && !archivedOnly) {
                 item(key = "provider-setup") {
                     OutlinedButton(onModels, Modifier.testTag("chat-setup-provider")) {

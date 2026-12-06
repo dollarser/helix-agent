@@ -97,7 +97,6 @@ internal fun AppConversationRoute(
     onSessionSettings: () -> Unit = {},
     projects: com.hilex.app.projects.ProjectService? = null,
     projectParent: com.hilex.app.projects.ProjectParentDirectory? = null,
-    onOpenProject: (String) -> Unit = {},
     onOpenWorkingDirectory: ((com.hilex.core.workspace.FileScopePath) -> Unit)? = null,
     onGit: () -> Unit = {},
     onOpenCommandDetail: (String, String) -> Unit = { _, _ -> },
@@ -781,7 +780,6 @@ internal fun AppConversationRoute(
                                 chatService,
                                 screen,
                                 enabled = buffer.editable && !buffer.sending && screen.pendingDisclosure == null,
-                                onOpen = { id -> navigateAfterSave { onOpenProject(id) } },
                             )
                         }
                         sessionId?.let { id ->

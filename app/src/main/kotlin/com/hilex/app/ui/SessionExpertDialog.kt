@@ -153,8 +153,10 @@ private fun ExpertChoices(
         val names =
             (profile.recommendedConnectorIds + profile.recommendedSkillIds)
                 .take(4)
-                .map { dependencyNames[it]?.let { choice -> expertAbilityLabel(choice) } ?: it.take(48) }
-                .joinToString(" · ")
+                .map { ref ->
+                    dependencyNames[ref]?.let { expertAbilityLabel(it) }
+                        ?: stringResource(R.string.expert_missing_dependency_name)
+                }.joinToString(" · ")
         ConversationMenuRow(
             profile.displayName,
             { onChoose(profile.id) },

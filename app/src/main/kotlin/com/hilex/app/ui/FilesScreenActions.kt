@@ -515,8 +515,13 @@ internal class FilesScreenActions(
                 val name =
                     withContext(Dispatchers.IO) {
                         featureFiles.persistTreePermission(uri.toString(), flags)
+                        val document =
+                            android.provider.DocumentsContract.buildDocumentUriUsingTree(
+                                uri,
+                                android.provider.DocumentsContract.getTreeDocumentId(uri),
+                            )
                         val treeName =
-                            uri.lastPathSegment?.let { android.net.Uri.decode(it) }
+                            featureFiles.metadataReader.metadata(document.toString()).displayName
                                 ?: str(R.string.files_saf_directory_fallback)
                         safTree.grant(uri.toString(), treeName).displayName
                     }

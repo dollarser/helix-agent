@@ -24,29 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
 import com.hilex.core.storage.entity.ProjectEntity
-import com.hilex.feature.conversation.R as ChatR
 import com.hilex.ui.shared.R as SharedR
-
-@Composable
-@Suppress("FunctionName")
-internal fun HistorySectionHeading(
-    title: String,
-    action: @Composable () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        action()
-    }
-}
 
 @Composable
 @Suppress("FunctionName")
@@ -60,7 +38,7 @@ internal fun HistoryProjectRow(
     enabled: Boolean,
 ) {
     val id = project.id
-    val name = project.name + if (project.archivedAt != null) stringResource(ChatR.string.chat_archived_suffix) else ""
+    val name = project.name
     val state = stringResource(if (expanded) R.string.history_expanded else R.string.history_collapsed)
     Row(
         Modifier

@@ -1,6 +1,4 @@
 <resources>
-    <string name="history_manage_projects">Manage projects</string>
-    <string name="history_new_unassigned">New chat without a project</string>
     <string name="history_new_in_project">New chat in %1$s</string>
     <string name="history_expanded">Expanded</string>
     <string name="history_collapsed">Collapsed</string>

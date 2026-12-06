@@ -53,13 +53,13 @@ class ProjectRepositoryTest {
         }
         repository.create(b, repository.admissionCandidates())
         val seen = repository.named(a.name)
-        repository.archive(b.id, 1, true, 2)
+        repository.update(b.copy(description = "changed"))
         assertThrows(IllegalStateException::class.java) { repository.update(a.copy(description = "raced"), seen) }
         assertThrows(IllegalStateException::class.java) { repository.update(a.copy(workspaceId = b.workspaceId)) }
         assertEquals(a, repository.find(a.id))
     }
 
-    @Test fun defaultRemembersFirstSendNotCurrentMembershipAndDoesNotResurrectAfterArchive() {
+    @Test fun defaultRemembersFirstSendUntilItsProjectIsDeleted() {
         repository.create(a)
         repository.create(b)
         repository.assign("first", a.id)
@@ -71,8 +71,9 @@ class ProjectRepositoryTest {
         assertNull(repository.lastStartedProject())
         repository.rememberStartedProject("first")
         assertEquals(b, repository.lastStartedProject())
-        repository.archive(b.id, 1, true, 2)
-        repository.archive(b.id, 2, false, 3)
+        repository.delete(a.id, 1)
+        assertEquals(b, repository.lastStartedProject())
+        repository.delete(b.id, 1)
         assertNull(repository.lastStartedProject())
     }
 
@@ -106,17 +107,6 @@ class ProjectRepositoryTest {
         dao.active += "s"
         assertThrows(IllegalStateException::class.java) { repository.delete(a.id, 1) }
         assertNotNull(repository.find(a.id))
-    }
-
-    @Test fun archivePreservesMembershipButRefusesNewMembership() {
-        repository.create(a)
-        repository.assign("s", a.id)
-        repository.archive(a.id, 1, true, 3)
-        assertEquals(a.id, repository.forSession("s")?.id)
-        assertThrows(IllegalStateException::class.java) { repository.assign("other", a.id) }
-        repository.archive(a.id, 2, false, 4)
-        repository.assign("other", a.id)
-        assertEquals(2, repository.sessionIds(a.id).size)
     }
 
     @Test fun staleEditorCannotOverwriteNewInstructionsOrDeleteProject() {
@@ -175,7 +165,6 @@ class ProjectRepositoryTest {
             1,
             1,
             1,
-            null,
         )
 }
 
@@ -186,16 +175,12 @@ private class FakeProjects : ProjectDao {
 
     private var remembered: String? = null
 
-    override fun lastStartedProject() = remembered?.let(rows::get)?.takeIf { it.archivedAt == null }
+    override fun lastStartedProject() = remembered?.let(rows::get)
 
     override fun hasNoConversationHistory(sessionId: String) = sessionId !in active
 
     override fun rememberStartedProject(sessionId: String) {
-        remembered = forSession(sessionId)?.takeIf { it.archivedAt == null }?.id
-    }
-
-    override fun forgetStartedProject(projectId: String) {
-        if (remembered == projectId) remembered = null
+        remembered = forSession(sessionId)?.id
     }
 
     override fun observe() = flowOf(rows.values.toList())
@@ -250,22 +235,12 @@ private class FakeProjects : ProjectDao {
         return 1
     }
 
-    override fun archive(
-        id: String,
-        revision: Long,
-        archivedAt: Long?,
-        now: Long,
-    ): Int {
-        val row = rows[id]?.takeIf { it.revision == revision } ?: return 0
-        rows[id] = row.copy(archivedAt = archivedAt, updatedAt = now, revision = revision + 1)
-        return 1
-    }
-
     override fun delete(
         id: String,
         revision: Long,
     ): Int {
         if (rows[id]?.revision != revision) return 0
+        if (remembered == id) remembered = null
         rows.remove(id)
         members.entries.removeAll { it.value == id }
         return 1

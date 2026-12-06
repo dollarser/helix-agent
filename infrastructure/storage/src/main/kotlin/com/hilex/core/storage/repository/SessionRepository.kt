@@ -1,9 +1,7 @@
 package com.hilex.core.storage.repository
 
-import com.hilex.core.storage.SessionSummary
 import com.hilex.core.storage.dao.SessionDao
 import com.hilex.core.storage.entity.SessionEntity
-import kotlinx.coroutines.flow.Flow
 
 @Suppress("TooManyFunctions") // One session aggregate, including bounded privacy inventory; no second state owner.
 class SessionRepository(
@@ -51,8 +49,6 @@ class SessionRepository(
     fun list(): List<SessionEntity> = dao.list()
 
     fun referenceDirectory() = dao.referenceDirectory()
-
-    fun observeSummaries(): Flow<List<SessionSummary>> = dao.observeSummaries()
 
     fun find(id: String): SessionEntity? = dao.byId(id)
 

@@ -56,7 +56,9 @@ internal fun FilesSafDialog(
                                 )
                             }
                             safSources.forEach { source ->
-                                FilesSafSourceRow(source) { revokeScope(source) }
+                                FilesSafSourceRow(source, featureFiles.grantStore.find(source.scopeId)?.treeUri) {
+                                    revokeScope(source)
+                                }
                             }
                         }
                     },
@@ -88,6 +90,7 @@ internal fun FilesSafDialog(
 @Suppress("FunctionName")
 internal fun FilesSafSourceRow(
     source: com.hilex.feature.files.SafTreeSource,
+    treeUri: String?,
     onRemove: () -> Unit,
 ) {
     Row(
@@ -102,13 +105,15 @@ internal fun FilesSafSourceRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                source.scopeId,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (treeUri != null) {
+                Text(
+                    treeUri,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         TextButton(onClick = onRemove, modifier = Modifier.testTag("files-saf-remove-${source.scopeId}")) {
             Text(stringResource(R.string.files_remove))

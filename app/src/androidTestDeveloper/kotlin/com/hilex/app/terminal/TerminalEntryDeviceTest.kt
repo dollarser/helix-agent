@@ -15,16 +15,16 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal(maxSessions = 4)
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
-            repeat(3) { model.open(".") }
+            model.enter()
+            repeat(3) { model.start() }
             assertEquals(4, terminal.starts)
             assertEquals(4, model.state.value.maxSessions)
-            model.open(".")
+            model.start()
             assertEquals(4, terminal.starts)
             assertTrue(model.state.value.capacityRejected)
             model.closeSession()
             assertEquals(3, terminal.retained.count { !it.canSettle })
-            model.open(".")
+            model.start()
             assertEquals(5, terminal.starts)
             assertEquals(4, terminal.retained.count { !it.canSettle })
             assertEquals(4, model.state.value.sessions.size)
@@ -36,14 +36,14 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal(state("stopped", "STOPPED", true), maxSessions = 1)
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
-            model.open(".")
+            model.enter()
+            model.start()
             assertEquals(1, terminal.starts)
             model.disconnect()
             val unknown = FakeTerminal(state("unknown", "UNKNOWN"), maxSessions = 1)
             val other = ManualTerminalViewModel(unknown)
-            other.enter(".")
-            other.open(".")
+            other.enter()
+            other.start()
             assertEquals(1, unknown.starts)
             assertEquals("CAPACITY_FULL", other.state.value.errorMessage)
         }
@@ -52,12 +52,12 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal()
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
-            model.enter(".")
+            model.enter()
+            model.enter()
             assertEquals(1, terminal.starts)
             assertEquals(listOf("s1"), terminal.attached)
             model.disconnect()
-            model.enter(".")
+            model.enter()
             assertEquals(1, terminal.starts)
             assertEquals(listOf("s1", "s1"), terminal.attached)
             assertEquals(1, terminal.detaches)
@@ -68,7 +68,7 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal(state("existing"))
             val model = ManualTerminalViewModel(terminal)
-            model.enter("different-directory")
+            model.enter()
             assertEquals(0, terminal.starts)
             assertEquals(listOf("existing"), terminal.attached)
             model.disconnect()
@@ -79,7 +79,7 @@ class TerminalEntryDeviceTest {
             for (retained in listOf(state("old", "UNKNOWN"), state("old", "STOPPED", true))) {
                 val terminal = FakeTerminal(retained)
                 val model = ManualTerminalViewModel(terminal)
-                model.enter(".")
+                model.enter()
                 assertEquals(retained, terminal.retained.first { it.sessionId == "old" })
                 assertEquals(1, terminal.starts)
                 assertEquals("s1", model.state.value.activeSessionId)
@@ -92,13 +92,13 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal().apply { startFailure = IllegalStateException("transport lost") }
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
+            model.enter()
             assertTrue(model.state.value.failed)
-            model.enter(".")
+            model.enter()
             assertEquals(1, terminal.starts)
             assertNull(model.state.value.connection)
             terminal.startFailure = null
-            model.open(".")
+            model.start()
             assertEquals(2, terminal.starts)
             assertEquals("s2", model.state.value.activeSessionId)
             model.disconnect()
@@ -113,8 +113,8 @@ class TerminalEntryDeviceTest {
             )) {
                 val terminal = FakeTerminal(retained)
                 val model = ManualTerminalViewModel(terminal)
-                model.enter(".")
-                model.open(null)
+                model.enter()
+                model.reconnect()
                 model.switchSession("old")
                 assertTrue(terminal.attached.isNotEmpty())
                 assertTrue(terminal.attached.none { it == "old" })
@@ -130,7 +130,7 @@ class TerminalEntryDeviceTest {
             val terminal = FakeTerminal(state("old1", "UNKNOWN", true))
             terminal.retained.add(state("old2", "STOPPED", true))
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
+            model.enter()
             model.switchSession("old1")
             assertEquals("s1", model.state.value.activeSessionId)
             assertEquals(
@@ -138,7 +138,7 @@ class TerminalEntryDeviceTest {
                 model.state.value.sessions
                     .map { it.sessionId },
             )
-            model.open(".")
+            model.start()
             assertEquals(2, terminal.starts)
             assertEquals(listOf("s1", "s2"), terminal.attached)
             assertTrue(terminal.retained.any { it.sessionId == "old1" })
@@ -149,7 +149,7 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal(state("live"))
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
+            model.enter()
             model.closeSession()
             assertEquals(1, terminal.stops)
             assertTrue(terminal.retained.single().canSettle)
@@ -166,8 +166,8 @@ class TerminalEntryDeviceTest {
         onMain {
             val terminal = FakeTerminal().apply { startFailure = CancellationException("cancelled") }
             val model = ManualTerminalViewModel(terminal)
-            model.enter(".")
-            model.enter(".")
+            model.enter()
+            model.enter()
             assertEquals(1, terminal.starts)
             assertFalse(model.state.value.busy)
             assertFalse(model.state.value.hasSession)
@@ -195,7 +195,7 @@ class TerminalEntryDeviceTest {
             retained.first { sessionId == null || it.sessionId == sessionId }
 
         override suspend fun start(
-            relativeDirectory: String,
+            directory: String?,
             leaseMs: Long,
         ): ManualTerminal.State {
             if (retained.count { it.phase == "RUNNING" && !it.canSettle } >= maxSessions) error("CAPACITY_FULL")

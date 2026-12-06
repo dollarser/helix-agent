@@ -40,7 +40,7 @@ import com.hilex.ui.shared.R as SharedR
 @Suppress("FunctionName")
 internal fun ManualTerminalScreen(
     model: ManualTerminalViewModel,
-    directory: String,
+    directory: String?,
     onBack: () -> Unit,
     onRuntimeSettings: () -> Unit = {},
 ) {
@@ -101,7 +101,7 @@ internal fun ManualTerminalScreen(
 @Suppress("FunctionName")
 private fun ColumnScope.TerminalBody(
     state: TerminalPageState,
-    directory: String,
+    directory: String?,
     model: ManualTerminalViewModel,
     keyboard: Boolean,
     onTerminalTap: () -> Unit,
@@ -127,7 +127,7 @@ private fun ColumnScope.TerminalBody(
 @Suppress("FunctionName")
 private fun ColumnScope.TerminalEmptyState(
     state: TerminalPageState,
-    directory: String,
+    directory: String?,
     model: ManualTerminalViewModel,
 ) {
     Column(
@@ -139,15 +139,19 @@ private fun ColumnScope.TerminalEmptyState(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TerminalEmptyMessage(state)
+        if (state.busy) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.testTag("terminal-opening"))
+        } else if (!state.failed && state.errorMessage == null) {
+            TerminalEmptyMessage(state)
+        }
         if (state.hasSession) {
-            TextButton(onClick = { model.open(directory) }, enabled = !state.busy) {
+            TextButton(onClick = { model.start(directory) }, enabled = !state.busy) {
                 Text(
                     stringResource(
                         if (state.failed ||
                             state.errorMessage != null
                         ) {
-                            R.string.terminal_repair_open
+                            R.string.terminal_retry_open
                         } else {
                             R.string.terminal_new_tab
                         },
@@ -157,7 +161,7 @@ private fun ColumnScope.TerminalEmptyState(
         }
         if (!state.hasSession) {
             TextButton(
-                onClick = { model.open(directoryToStart = directory) },
+                onClick = { model.start(directory) },
                 enabled = !state.busy,
                 modifier = Modifier.testTag("terminal-start"),
             ) {
@@ -166,7 +170,7 @@ private fun ColumnScope.TerminalEmptyState(
                         if (state.failed ||
                             state.errorMessage != null
                         ) {
-                            R.string.terminal_repair_open
+                            R.string.terminal_retry_open
                         } else {
                             R.string.terminal_start
                         },
@@ -177,7 +181,7 @@ private fun ColumnScope.TerminalEmptyState(
             }
         } else if (state.session?.canConnect == true) {
             TextButton(
-                onClick = { model.open(directoryToStart = null) },
+                onClick = { model.reconnect() },
                 enabled = !state.busy,
                 modifier = Modifier.testTag("terminal-connect"),
             ) { Text(stringResource(R.string.terminal_connect)) }
@@ -213,6 +217,10 @@ private fun TerminalStatusBanners(
             when (errorMessage) {
                 "CAPACITY_FULL" -> {
                     stringResource(R.string.terminal_capacity_full)
+                }
+
+                com.hilex.runtime.proot.ipc.TerminalWorkspaceUnavailable.OUTCOME -> {
+                    stringResource(R.string.workspace_local_backend_unavailable)
                 }
 
                 "CLOSE_UNCONFIRMED" -> {

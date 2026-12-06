@@ -64,7 +64,7 @@ internal fun ProviderSelectedModelList(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(row.modelLabel(model), style = MaterialTheme.typography.titleSmall)
-                            if (row.modelLabel(model) != model) {
+                            if (row.usesServerModelIds && row.modelLabel(model) != model) {
                                 Text(
                                     model,
                                     style = MaterialTheme.typography.bodySmall,

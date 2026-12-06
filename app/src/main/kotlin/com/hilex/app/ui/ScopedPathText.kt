@@ -16,20 +16,23 @@ import com.hilex.app.R
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.feature.conversation.R as ConversationR
 
-/** A readable location plus an explicit, copyable identity; labels never become execution paths. */
+/** Display and clipboard text are independent of the identity used by file operations. */
 @Composable
 @Suppress("FunctionName")
 internal fun ScopedPathText(
     reference: String,
     displayName: String? = null,
     fullLabel: String? = null,
+    detailsText: String? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val path = runCatching { FileScopePath.fromModelReference(reference) }.getOrNull()
     val name = displayName?.takeIf { it.isNotBlank() && it != path?.scopeId } ?: stringResource(R.string.chat_directory)
     val relative = path?.relativePath.orEmpty()
     var details by rememberSaveable(reference) { mutableStateOf(false) }
-    Text(fullLabel ?: if (relative.isEmpty()) name else "$name / $relative")
+    val label = fullLabel ?: if (relative.isEmpty()) name else "$name / $relative"
+    Text(label)
+    val location = detailsText ?: return
     TextButton({ details = !details }) {
         Text(
             stringResource(
@@ -38,8 +41,8 @@ internal fun ScopedPathText(
         )
     }
     if (details) {
-        SelectionContainer { Text(reference, style = MaterialTheme.typography.bodySmall) }
-        TextButton({ clipboard.setText(AnnotatedString(reference)) }) {
+        SelectionContainer { Text(location, style = MaterialTheme.typography.bodySmall) }
+        TextButton({ clipboard.setText(AnnotatedString(location)) }) {
             Text(stringResource(R.string.workspace_copy_location))
         }
     }

@@ -26,4 +26,6 @@
     <string name="plugin_component_browser">浏览器</string>
     <string name="plugin_component_other">组件</string>
     <string name="plugin_component_ready">可用</string>
+    <string name="plugin_unavailable_name">不可用的插件</string>
+    <string name="expert_missing_dependency_name">缺失的依赖</string>
 </resources>

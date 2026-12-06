@@ -16,7 +16,7 @@ interface ProjectDao {
 
     @Query(
         "SELECT p.* FROM conversation_start_project d JOIN projects p ON p.id = d.projectId " +
-            "WHERE d.slot = 1 AND p.archivedAt IS NULL",
+            "WHERE d.slot = 1",
     )
     fun lastStartedProject(): ProjectEntity?
 
@@ -28,13 +28,9 @@ interface ProjectDao {
 
     @Query(
         "INSERT OR REPLACE INTO conversation_start_project(slot, projectId) VALUES (1, " +
-            "(SELECT p.id FROM project_sessions s JOIN projects p ON p.id = s.projectId " +
-            "WHERE s.sessionId = :sessionId AND p.archivedAt IS NULL))",
+            "(SELECT projectId FROM project_sessions WHERE sessionId = :sessionId))",
     )
     fun rememberStartedProject(sessionId: String)
-
-    @Query("DELETE FROM conversation_start_project WHERE projectId = :projectId")
-    fun forgetStartedProject(projectId: String)
 
     @Query("SELECT * FROM project_sessions")
     fun observeMemberships(): Flow<List<ProjectSessionEntity>>
@@ -86,17 +82,6 @@ interface ProjectDao {
         instructions: String,
         workspaceId: String,
         relativePath: String,
-        now: Long,
-    ): Int
-
-    @Query(
-        "UPDATE projects SET archivedAt = :archivedAt, updatedAt = :now, revision = revision + 1 " +
-            "WHERE id = :id AND revision = :revision",
-    )
-    fun archive(
-        id: String,
-        revision: Long,
-        archivedAt: Long?,
         now: Long,
     ): Int
 

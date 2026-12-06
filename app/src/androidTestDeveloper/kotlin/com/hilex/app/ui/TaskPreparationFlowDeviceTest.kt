@@ -88,12 +88,12 @@ class TaskPreparationFlowDeviceTest {
         repeat(2) { index ->
             compose.onNodeWithTag("mobile-use-dialog-confirm").performClick()
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithTag("screen-permissions").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("mobile-use-global-settings").fetchSemanticsNodes().isNotEmpty()
             }
             if (index == 1) {
                 compose.runOnUiThread { compose.activity.recreate() }
                 compose.waitUntil(10_000) {
-                    compose.onAllNodesWithTag("screen-permissions").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("mobile-use-global-settings").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("navigate-back").performClick()
             } else {

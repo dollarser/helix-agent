@@ -9,7 +9,7 @@ internal object ManualTerminalModule {
 
     fun open(
         context: Context,
-        directory: String,
+        directory: String? = null,
         openLinuxEnvironment: Boolean = false,
     ) {
         context.startActivity(
@@ -24,6 +24,6 @@ internal object ManualTerminalModule {
         context: Context,
         ownership: ExecutionOwnership,
         profile: SafetyProfileStore,
-        directoryResolver: (String) -> java.io.File,
-    ): ManualTerminal = DeveloperManualTerminal(context.applicationContext, ownership, profile, directoryResolver)
+        allowedRoots: () -> List<java.io.File>,
+    ): ManualTerminal = DeveloperManualTerminal(context.applicationContext, ownership, profile, allowedRoots)
 }

@@ -6,11 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsNavigationTest {
-    @Test fun projectManagementAndDetailsSelectAllConversations() {
-        (conversationListRoutes + listOf(PROJECT_MANAGEMENT_ROUTE, "project/project-123")).forEach {
+    @Test fun historyAndSearchSelectAllConversations() {
+        listOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE).forEach {
             assertTrue(isConversationHistoryRoute(it))
         }
-        assertFalse(isConversationHistoryRoute("project-other"))
         assertFalse(isConversationHistoryRoute("sessions"))
     }
 

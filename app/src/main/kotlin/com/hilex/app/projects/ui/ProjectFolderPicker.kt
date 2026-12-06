@@ -70,7 +70,8 @@ internal fun ProjectFolderPicker(
                     val location = withContext(Dispatchers.IO) { parent.choose(reference) }
                     onSelect(location.reference, location.displayName, location.label)
                 } else {
-                    onSelect(reference, source, null)
+                    val label = withContext(Dispatchers.IO) { parent.displayDirectory(reference)?.label }
+                    onSelect(reference, source, label)
                 }
             }
             reference != null

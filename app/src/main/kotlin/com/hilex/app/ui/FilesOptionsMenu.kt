@@ -22,7 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,10 +38,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.hilex.app.R
 import com.hilex.app.files.FileSourceKind
-import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.files.SortKey
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.ui.shared.indicatedVerticalScroll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.hilex.feature.conversation.R as ConversationR
 import com.hilex.ui.shared.R as SharedR
 
@@ -183,13 +186,17 @@ private fun FilesRootOptions(
         open(FilesOptionsPage.VIEW)
     }
     MenuDivider()
-    val scopeId = state.selectedScopeId
-    val terminalSource =
-        scopeId == "app" || scopeId.startsWith("af-") ||
-            SharedStorageAccess.isScope(scopeId) || state.currentSource.workspaceBackend == "PATH"
-    if (openTerminal != null && !state.trashOpen && terminalSource) {
-        FilesMenuRow(stringResource(R.string.files_open_terminal_here), "files-open-terminal") {
-            state.chooseFileOption { openTerminal("scope:$scopeId:${state.currentPath.ifBlank { "." }}") }
+    if (openTerminal != null && !state.trashOpen) {
+        val location = FileScopePath(state.selectedScopeId, state.currentPath)
+        key(actions.fileManager, location) {
+            val directory by produceState<String?>(null) {
+                value = withContext(Dispatchers.IO) { actions.fileManager.localDirectory(location)?.absolutePath }
+            }
+            directory?.let { path ->
+                FilesMenuRow(stringResource(R.string.files_open_terminal_here), "files-open-terminal") {
+                    state.chooseFileOption { openTerminal(path) }
+                }
+            }
         }
     }
     FileFavoriteAction(
@@ -300,6 +307,7 @@ internal fun FilesMenuRow(
     label: String,
     tag: String,
     value: String? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Row(
@@ -307,7 +315,7 @@ internal fun FilesMenuRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(tag)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -47,6 +47,41 @@ class ProotTerminalUiDeviceTest {
     private val container get() = (context.applicationContext as HelixApplication).appContainer
 
     @Test
+    fun directoryEntriesBindEachShellToItsSelectedDirectory() {
+        ensureInstalledRuntime(context)
+        val terminal = checkNotNull(container.manualTerminal)
+        check(runBlocking { !terminal.hasSession() })
+        val root = File(context.filesDir, "workspaces/app/selected-${UUID.randomUUID()}")
+        try {
+            for (name in listOf("first", "second")) {
+                val selected = File(root, name).apply { check(mkdirs()) }
+                val intent =
+                    Intent(context, ManualTerminalActivity::class.java)
+                        .putExtra(ManualTerminalActivity.DIRECTORY, selected.canonicalPath)
+                ActivityScenario.launch<ManualTerminalActivity>(intent).use { activity ->
+                    awaitNode("terminal-viewport")
+                    send(activity, "printf '$name' > opened.txt\n")
+                    awaitFile(selected, "opened.txt", name)
+                    activity.recreate()
+                    awaitNode("terminal-viewport")
+                    send(activity, "printf '$name' > restored.txt\n")
+                    awaitFile(selected, "restored.txt", name)
+                }
+            }
+            assertEquals(2, runBlocking { terminal.sessions().size })
+        } finally {
+            runBlocking {
+                for (session in terminal.sessions()) {
+                    terminal.stop(session.sessionId)
+                    withTimeout(15_000) { while (!terminal.query(session.sessionId).canSettle) delay(50) }
+                    terminal.settle(session.sessionId)
+                }
+            }
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     @Suppress("LongMethod")
     fun chineseInputReplAndRotationPreserveTheOriginalShell() {
         ensureInstalledRuntime(context)
@@ -65,7 +100,7 @@ class ProotTerminalUiDeviceTest {
             Intent(
                 context,
                 ManualTerminalActivity::class.java,
-            ).putExtra(ManualTerminalActivity.DIRECTORY, relative)
+            ).putExtra(ManualTerminalActivity.DIRECTORY, workspace.canonicalPath)
         try {
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { scenario ->
                 awaitNode("terminal-viewport")
@@ -158,7 +193,7 @@ class ProotTerminalUiDeviceTest {
         check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
         val intent =
             Intent(context, ManualTerminalActivity::class.java)
-                .putExtra(ManualTerminalActivity.DIRECTORY, relative)
+                .putExtra(ManualTerminalActivity.DIRECTORY, workspace.canonicalPath)
         try {
             var original = ""
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { first ->
@@ -178,7 +213,7 @@ class ProotTerminalUiDeviceTest {
             // No UI reader remains. A bounded ring must keep draining rather than block the child.
             awaitFile(workspace, "finished", "yes")
             assertEquals(original, runBlocking { terminal.query().sessionId })
-            ActivityScenario.launch<ManualTerminalActivity>(intent).use { second ->
+            ActivityScenario.launch(ManualTerminalActivity::class.java).use { second ->
                 awaitNode("terminal-viewport")
                 awaitNode("terminal-output-gap")
                 visibleGlyphs("terminal-overflow.png")
@@ -233,7 +268,7 @@ class ProotTerminalUiDeviceTest {
         val workspace = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
         val intent =
             Intent(context, ManualTerminalActivity::class.java)
-                .putExtra(ManualTerminalActivity.DIRECTORY, relative)
+                .putExtra(ManualTerminalActivity.DIRECTORY, workspace.canonicalPath)
         AutoCloseable {
             runBlocking {
                 if (terminal.hasSession()) {

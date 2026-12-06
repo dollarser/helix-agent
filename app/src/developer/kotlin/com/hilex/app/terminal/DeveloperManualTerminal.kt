@@ -10,6 +10,7 @@ import com.hilex.runtime.proot.client.PtySessionClient
 import com.hilex.runtime.proot.core.RuntimeExecutionCapacity
 import com.hilex.runtime.proot.ipc.PtySessionKey
 import com.hilex.runtime.proot.ipc.PtySessionReply
+import com.hilex.runtime.proot.ipc.TerminalWorkspaceUnavailable
 import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -25,11 +26,17 @@ internal class DeveloperManualTerminal(
     private val context: Context,
     private val ownership: ExecutionOwnership,
     private val profile: SafetyProfileStore,
-    private val directoryResolver: (String) -> File = { reference ->
-        val root = File(context.filesDir, "workspaces/app").canonicalFile
-        File(root, reference).canonicalFile.also { require(it.toPath().startsWith(root.toPath())) }
-    },
+    private val allowedRoots: () -> List<File>,
 ) : ManualTerminal {
+    private fun launchDirectory(directory: String?): File =
+        TerminalWorkspaceUnavailable.resolve {
+            val target = directory?.let(::File) ?: File(context.filesDir.canonicalFile, "workspaces/app/terminal")
+            require(target.isAbsolute && target.canonicalPath == (directory ?: target.path))
+            require(allowedRoots().any { target.toPath().startsWith(it.toPath()) })
+            if (directory == null && !target.isDirectory) check(target.mkdirs() || target.isDirectory)
+            target
+        }
+
     override val maxSessions: Int
         get() = Runtime.getRuntime().availableProcessors().coerceIn(1, RuntimeExecutionCapacity.MAX_TERMINALS)
 
@@ -79,7 +86,7 @@ internal class DeveloperManualTerminal(
 
     @Suppress("TooGenericExceptionCaught") // Only the optional window refresh is caught after verified START.
     override suspend fun start(
-        relativeDirectory: String,
+        directory: String?,
         leaseMs: Long,
     ): ManualTerminal.State =
         withContext(Dispatchers.IO) {
@@ -87,8 +94,7 @@ internal class DeveloperManualTerminal(
                 check(profile.profile == SafetyProfile.ADVANCED) { "Manual terminal requires Pro" }
                 require(leaseMs in 1000..Wire.MAX_LEASE_MS)
                 val targetBinding = bindings.fresh()
-                val workspace = directoryResolver(relativeDirectory)
-                require(workspace.isDirectory)
+                val workspace = launchDirectory(directory)
                 val owner = ExecutionOwnership.Owner(UUID.randomUUID().toString(), UUID.randomUUID().toString())
                 val key = ptyKey(owner)
                 val reply =

@@ -57,7 +57,6 @@ import androidx.navigation.navArgument
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.projects.ProjectParentDirectory
 import com.hilex.app.projects.ui.ProjectConversationList
-import com.hilex.app.projects.ui.projectRoute
 import com.hilex.app.root.RootModule
 import com.hilex.app.ui.AppAgentDefaultsScreen
 import com.hilex.app.ui.AppConversationRoute
@@ -79,7 +78,6 @@ import com.hilex.app.ui.FirstLaunchNoticeScreen
 import com.hilex.app.ui.GitStatusScreenDestination
 import com.hilex.app.ui.GroupedNavigation
 import com.hilex.app.ui.ModelsConnectionsScreen
-import com.hilex.app.ui.PROJECT_MANAGEMENT_ROUTE
 import com.hilex.app.ui.PermissionsSafetyScreen
 import com.hilex.app.ui.SETTINGS_AUDIT_ROUTE
 import com.hilex.app.ui.SETTINGS_DEFAULTS_ROUTE
@@ -477,7 +475,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                 ) { route ->
                     if (route == ShellDestination.Terminal.route) {
                         com.hilex.app.terminal.ManualTerminalModule
-                            .open(context, ".")
+                            .open(context)
                         scope.launch { drawerState.close() }
                     } else {
                         leavePage { navController.openSection(route) }
@@ -592,46 +590,12 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     },
                             )
                         }
-                        composable(PROJECT_MANAGEMENT_ROUTE) { entry ->
-                            ProjectManagementDestination(container, application, navController, entry)
-                        }
-                        composable(com.hilex.app.projects.ui.PROJECT_ROUTE) { entry ->
-                            com.hilex.app.projects.ui.ProjectDetailScreen(
-                                container,
-                                requireNotNull(entry.arguments?.getString("projectId")),
-                                onOpenSession = { id ->
-                                    navController.completionFor(entry).complete {
-                                        container.chatService.openSession(id)
-                                        navController.navigateFrom(entry, ShellDestination.Sessions.route)
-                                    }
-                                },
-                                onOpenDraft = { navController.navigateFrom(entry, ShellDestination.Sessions.route) },
-                                onDeleted = { navController.returnFrom(entry) },
-                                onOpenTask = {
-                                    navController.navigateFrom(
-                                        entry,
-                                        com.hilex.app.ui
-                                            .tasksTurnRoute(it),
-                                    )
-                                },
-                                onOpenCommand = {
-                                    turnId,
-                                    callId,
-                                    ->
-                                    navController.navigateFrom(entry, commandDetailRoute(turnId, callId))
-                                },
-                            )
-                        }
                         conversationListRoutes
                             .forEach { route ->
                                 composable(route) { entry ->
                                     ProjectConversationList(
                                         container,
                                         focusSearch = route == CONVERSATION_SEARCH_ROUTE,
-                                        onManageProjects = {
-                                            navController.navigateFrom(entry, PROJECT_MANAGEMENT_ROUTE)
-                                        },
-                                        onDetails = { navController.navigateFrom(entry, projectRoute(it)) },
                                         completion = { navController.completionFor(entry) },
                                         openChat = {
                                             navController.navigateFrom(entry, ShellDestination.Sessions.route)
@@ -671,13 +635,6 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     remember(container, application) {
                                         ProjectParentDirectory(application, container)
                                     },
-                                onProject = {
-                                    navController.navigateFrom(
-                                        entry,
-                                        com.hilex.app.projects.ui
-                                            .projectRoute(it),
-                                    )
-                                },
                                 onConfigureModelSource = { source ->
                                     navController.navigateFrom(
                                         entry,
@@ -816,38 +773,6 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
     // the shell. A permanently registered handler cannot claim priority just by enabling it.
     if (drawerState.currentValue != DrawerValue.Closed || drawerState.targetValue != DrawerValue.Closed) {
         BackHandler { scope.launch { drawerState.close() } }
-    }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun ProjectManagementDestination(
-    container: AppContainer,
-    application: HelixApplication,
-    navController: NavController,
-    entry: androidx.navigation.NavBackStackEntry,
-) {
-    container.projects?.let { service ->
-        com.hilex.app.projects.ui.ProjectsScreen(
-            service,
-            container.fileManager,
-            remember(container, application) { ProjectParentDirectory(application, container) },
-            onOpen = { id -> navController.navigateFrom(entry, projectRoute(id)) },
-            onCreated = { id ->
-                val chat = container.chatService
-                val completion = navController.completionFor(entry)
-                try {
-                    val expected = chat.screen.value.openSessionId
-                    val draft = chat.newProjectDraft(id, expected, completion::isActive)
-                    draft != null &&
-                        completion.complete {
-                            navController.navigateFrom(entry, ShellDestination.Sessions.route)
-                        }
-                } finally {
-                    completion.invalidate()
-                }
-            },
-        )
     }
 }
 
@@ -1055,7 +980,12 @@ private fun DestinationScreen(
                                 true
                         }
                     },
-                    onPermissions = { navController.navigateFrom(sourceEntry, SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
+                    onPermissions = {
+                        navController.navigateFrom(
+                            sourceEntry,
+                            com.hilex.app.ui.MOBILE_USE_SETTINGS_ROUTE,
+                        )
+                    },
                     importFiles = container.fileManager,
                     filePicker = { selected, cancel ->
                         com.hilex.app.ui.FileSelectionDialog(
@@ -1114,7 +1044,7 @@ private fun DestinationScreen(
             val context = androidx.compose.ui.platform.LocalContext.current
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 com.hilex.app.terminal.ManualTerminalModule
-                    .open(context, ".")
+                    .open(context)
                 if (navController.currentBackStackEntry === sourceEntry) navController.popBackStack()
             }
         }

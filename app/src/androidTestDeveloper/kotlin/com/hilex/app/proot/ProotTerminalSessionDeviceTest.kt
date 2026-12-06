@@ -54,11 +54,11 @@ class ProotTerminalSessionDeviceTest {
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    terminal.start(relative, 30_000)
+                    terminal.start(directory.canonicalPath, 30_000)
                     assertTrue(terminal.hasSession())
                     verifyRetainedAdmission()
-                    val extras = (1 until terminal.maxSessions).map { terminal.start(relative, 30_000) }
-                    assertTrue(runCatching { terminal.start(relative) }.isFailure)
+                    val extras = (1 until terminal.maxSessions).map { terminal.start(directory.canonicalPath, 30_000) }
+                    assertTrue(runCatching { terminal.start(directory.canonicalPath) }.isFailure)
                     extras.forEach { extra ->
                         terminal.stop(extra.sessionId)
                         withTimeout(10_000) {
@@ -126,7 +126,7 @@ class ProotTerminalSessionDeviceTest {
                 val directory = File(context.filesDir, "workspaces/app/terminal/$relative").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    terminal.start(relative, leaseMs = 7000)
+                    terminal.start(directory.canonicalPath, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
                         awaitText(connection, "/workspace $ ")

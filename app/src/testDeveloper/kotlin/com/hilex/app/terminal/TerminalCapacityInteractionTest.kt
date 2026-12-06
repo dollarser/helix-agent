@@ -24,10 +24,10 @@ class TerminalCapacityInteractionTest {
     @Test fun fullCapacityKeepsOriginalSelectionConnectionAndNumberingWithoutCreatingBlankPage() {
         val terminal = Terminal(4)
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
+        model.enter()
         val before = model.state.value
         val numbering = terminal.store.lines("windows")
-        model.open(".")
+        model.start()
         val after = model.state.value
         assertTrue(after.capacityRejected)
         assertFalse(after.failed)
@@ -46,10 +46,10 @@ class TerminalCapacityInteractionTest {
     @Test fun stoppedHistoryDoesNotOccupySlotsAndNewNumberContinuesAfterExit() {
         val terminal = Terminal(4)
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
+        model.enter()
         terminal.finish("running-1")
         model.refresh()
-        model.open(".")
+        model.start()
         assertFalse(model.state.value.capacityRejected)
         assertEquals(
             1L,
@@ -58,7 +58,7 @@ class TerminalCapacityInteractionTest {
         )
         assertEquals(5, terminal.records.size)
         assertEquals("STOPPED", terminal.records.getValue("running-1").phase)
-        model.open(".")
+        model.start()
         assertTrue(model.state.value.capacityRejected)
         assertEquals(
             1L,
@@ -73,14 +73,14 @@ class TerminalCapacityInteractionTest {
             val terminal = Terminal(3)
             val first = ManualTerminalViewModel(terminal, scope)
             val second = ManualTerminalViewModel(terminal, scope)
-            first.enter(".")
-            second.enter(".")
+            first.enter()
+            second.enter()
             val original = second.state.value
             val gate = CompletableDeferred<Unit>()
             terminal.acceptGate = gate
-            first.open(".")
+            first.start()
             assertTrue(first.state.value.busy)
-            second.open(".")
+            second.start()
             assertTrue(second.state.value.capacityRejected)
             assertSame(original.connection, second.state.value.connection)
             assertEquals(original.activeSessionId, second.state.value.activeSessionId)
@@ -97,19 +97,37 @@ class TerminalCapacityInteractionTest {
     @Test fun realStartupFailureIsNotMislabeledAsCapacityAndDoesNotReplaceOriginalViewport() {
         val terminal = Terminal(1)
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
+        model.enter()
         val original = model.state.value
         terminal.startFailure = "SHELL_START_FAILED"
-        model.open(".")
+        model.start()
         assertFalse(model.state.value.capacityRejected)
         assertEquals("SHELL_START_FAILED", model.state.value.errorMessage)
         assertSame(original.connection, model.state.value.connection)
         assertEquals(1, terminal.records.size)
         terminal.startFailure = "ENVIRONMENT_BUSY"
-        model.open(".")
+        model.start()
         assertFalse(model.state.value.capacityRejected)
         assertEquals("ENVIRONMENT_BUSY", model.state.value.errorMessage)
         assertSame(original.connection, model.state.value.connection)
+    }
+
+    @Test fun explicitRetryShowsCurrentRefusalThenClearsItWhenTheShellOpens() {
+        val terminal = Terminal(0)
+        val model = ManualTerminalViewModel(terminal, scope)
+        val directory = "/storage/emulated/0/child"
+        for (reason in listOf("WORKSPACE_UNAVAILABLE", "ENVIRONMENT_RECOVERY_AVAILABLE")) {
+            terminal.startFailure = reason
+            model.start(directory)
+            assertEquals(reason, model.state.value.errorMessage)
+            assertFalse(model.state.value.failed)
+            assertFalse(model.state.value.busy)
+            assertTrue(terminal.records.isEmpty())
+        }
+        terminal.startFailure = null
+        model.start(directory)
+        assertEquals(null, model.state.value.errorMessage)
+        assertEquals("running-1", model.state.value.activeSessionId)
     }
 
     @Test fun initialEntryPrefersLiveShellOverStoppedHistoryWithoutRequestingAnotherSlot() {
@@ -119,16 +137,16 @@ class TerminalCapacityInteractionTest {
         terminal.records["history"] = ManualTerminal.State("history", "STOPPED", ".", null, 0, true)
         terminal.records.putAll(live)
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
+        model.enter()
         assertEquals("running-1", model.state.value.activeSessionId)
         assertFalse(model.state.value.capacityRejected)
         assertEquals(5, terminal.records.size)
         model.switchSession("history")
-        model.enter(".")
+        model.enter()
         // A stale click cannot reopen a completed terminal or displace the live selection.
         assertEquals("running-1", model.state.value.activeSessionId)
         assertFalse(model.state.value.capacityRejected)
-        model.open(".")
+        model.start()
         assertTrue(model.state.value.capacityRejected)
         assertEquals("running-1", model.state.value.activeSessionId)
     }
@@ -182,7 +200,7 @@ class TerminalCapacityInteractionTest {
         override suspend fun query(sessionId: String?) = records.getValue(requireNotNull(sessionId))
 
         override suspend fun start(
-            relativeDirectory: String,
+            directory: String?,
             leaseMs: Long,
         ): ManualTerminal.State {
             startFailure?.let { error(it) }

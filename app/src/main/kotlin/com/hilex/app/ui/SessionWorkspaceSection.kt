@@ -36,16 +36,21 @@ private data class WorkspaceObservation(
     val source: FileSource? = null,
     val access: WorkspaceAccessReport? = null,
     val issue: Int? = null,
+    val location: String? = null,
 )
 
 @Suppress("TooGenericExceptionCaught") // Provider errors are not evidence of a missing source.
 private fun observeWorkspace(files: FileManagerService, reference: String): WorkspaceObservation {
     var source: FileSource? = null
     return try {
-        val scope = FileScopePath.fromModelReference(reference).scopeId
-        source = files.sources().firstOrNull { it.scopeId == scope }
+        val path = FileScopePath.fromModelReference(reference)
+        source = files.sources().firstOrNull { it.scopeId == path.scopeId }
         if (source?.available == true) {
-            WorkspaceObservation(source, files.inspectWorkspace(reference))
+            WorkspaceObservation(
+                source,
+                files.inspectWorkspace(reference),
+                location = files.directoryClipboardText(path),
+            )
         } else {
             WorkspaceObservation(source, issue = R.string.workspace_unavailable)
         }
@@ -86,8 +91,8 @@ internal fun SessionWorkspaceSection(
     val label = workingDirectoryLabel(reference, source, sessionId, projectDirectory, projectName)
     val location =
         path?.relativePath?.takeIf { it.isNotEmpty() }?.let {
-            if (label == null) it else "$label / $it"
-        } ?: label.orEmpty()
+            "$label / $it"
+        } ?: label
     Column {
         SettingsEntryRow(
             stringResource(R.string.chat_directory),
@@ -141,14 +146,14 @@ internal fun SessionWorkspaceSection(
         )
     }
     if (details) {
-        SessionLocationDetails(reference, observed) { details = false }
+        SessionLocationDetails(location, observed) { details = false }
     }
 }
 
 @Composable
 @Suppress("FunctionName")
 private fun SessionLocationDetails(
-    reference: String?,
+    label: String,
     observed: WorkspaceObservation,
     onDismiss: () -> Unit,
 ) {
@@ -158,8 +163,8 @@ private fun SessionLocationDetails(
         title = { Text(stringResource(R.string.workspace_location_details)) },
         text = {
             Column(Modifier.indicatedVerticalScroll(rememberScrollState())) {
-                reference?.let {
-                    SelectionContainer { Text(it) }
+                SelectionContainer { Text(observed.location ?: label) }
+                observed.location?.let {
                     TextButton({ clipboard.setText(AnnotatedString(it)) }) {
                         Text(stringResource(R.string.workspace_copy_location))
                     }
@@ -243,7 +248,7 @@ private fun workingDirectoryLabel(
     sessionId: String?,
     projectDirectory: String?,
     projectName: String?,
-): String? =
+): String =
     when {
         reference == projectDirectory && projectName != null -> {
             stringResource(R.string.workspace_project_directory_label, projectName)
@@ -254,6 +259,6 @@ private fun workingDirectoryLabel(
         }
 
         else -> {
-            source?.displayName?.takeIf { it.isNotBlank() && it != source.scopeId }
+            source?.displayName ?: stringResource(R.string.chat_directory)
         }
     }

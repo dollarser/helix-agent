@@ -53,6 +53,7 @@ class FileManagerService internal constructor(
     private val workspaceCleanup: ((String) -> Unit)? = null,
     val library: FileLibrary = FileLibrary(),
     shareCacheRoot: File? = null,
+    private val directoryDocumentUri: (FileScopePath) -> String? = { null },
 ) {
     internal var directorySync: Lazy<DirectorySyncService>? = null
 
@@ -111,7 +112,14 @@ class FileManagerService internal constructor(
         val listing = listing(path.scopeId, path.relativePath)
         val report = inspectWorkspace(path.toModelReference())
         val alternative = if (report.directPath) null else verifiedLocalAlternative(path.toModelReference())
-        return WorkspaceDirectoryChoices(sources, listing.entries, report, alternative, listing.truncated)
+        return WorkspaceDirectoryChoices(
+            sources,
+            listing.entries,
+            report,
+            alternative,
+            listing.truncated,
+            directoryClipboardText(path),
+        )
     }
 
     /** Explicit cleanup shares this monitor with every manual file operation, including transfers. */
@@ -707,15 +715,27 @@ class FileManagerService internal constructor(
         overwrite: Boolean,
     ): FileOpResult = moveOrCopy(scopeId, srcRel, dstRel, overwrite, move = false)
 
-    /** A provider-only location keeps its scoped reference instead of inventing a filesystem path. */
-    internal fun directoryClipboardText(path: FileScopePath): String {
+    /** Direct filesystem location of the browsed directory, within the file source's Android access. */
+    @Suppress("TooGenericExceptionCaught") // An unavailable source has no local terminal action.
+    internal fun localDirectory(path: FileScopePath): File? =
+        try {
+            verifiedLocalPath(path).toFile().takeIf { it.isDirectory && it.canExecute() }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+
+    /** The clipboard receives a filesystem path or the provider-verified directory URI. */
+    internal fun directoryClipboardText(path: FileScopePath): String? {
         if (isRoot(path.scopeId)) return "/${path.relativePath}"
-        val realPath =
-            runCatching {
-                val local = localPathAlternative(path.toModelReference())?.let(FileScopePath::fromModelReference)
-                resolveFileScopePath(local ?: path, roots).toAbsolutePath().toString()
-            }.getOrNull()
-        return realPath ?: path.toModelReference()
+        val realPath = runCatching { verifiedLocalPath(path).toAbsolutePath().toString() }.getOrNull()
+        return realPath ?: runCatching { directoryDocumentUri(path) }.getOrNull()
+    }
+
+    private fun verifiedLocalPath(path: FileScopePath): java.nio.file.Path {
+        val local = localPathAlternative(path.toModelReference())?.let(FileScopePath::fromModelReference)
+        return resolveFileScopePath(local ?: path, roots)
     }
 
     internal fun canCopyToHelix(path: FileScopePath): Boolean {
@@ -1165,6 +1185,7 @@ internal data class WorkspaceDirectoryChoices(
     val access: WorkspaceAccessReport?,
     val localAlternative: String?,
     val truncated: Boolean = false,
+    val location: String? = null,
 )
 
 internal data class FileViewerContent(

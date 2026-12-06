@@ -51,6 +51,22 @@ class FileManagerServiceTest {
     private fun sha256Hex(b: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    @Test fun directoryClipboardUsesTheResolvedPathOrExactProviderUri() {
+        val path = FileScopePath(scopeId, "work")
+        assertEquals(scopeRoot.resolve("work").toRealPath().toString(), service.directoryClipboardText(path))
+        val document = FileScopePath("saf-test", "reports")
+        val uri = "content://documents.example/tree/12/document/47"
+        val documents =
+            FileManagerService(
+                store,
+                ScopeRootResolver { error("No filesystem path") },
+                scopeId,
+                directoryDocumentUri = { requested -> uri.takeIf { requested == document } },
+            )
+        assertEquals(uri, documents.directoryClipboardText(document))
+        assertNull(documents.directoryClipboardText(FileScopePath("saf-test", "missing")))
+    }
+
     @Test fun directoryPickerExcludesInternalStorageAndSessionOwnedRootsWithoutHidingFiles() {
         val picker =
             FileManagerService(

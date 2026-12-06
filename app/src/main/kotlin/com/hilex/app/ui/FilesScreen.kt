@@ -79,12 +79,7 @@ fun FilesScreen(
             FilesPreviewEffects(state, actions)
             FilesScopeEffects(state, actions)
             if (filesSourcePending(state)) return
-            Column {
-                if (!state.homeOpen && !state.recentOpen && handoff != null) {
-                    FileDirectoryTask(state, handoff)
-                }
-                FilesRecoverableLayout(state, actions, openSharedStorage, terminalAvailable)
-            }
+            FilesRecoverableLayout(state, actions, openSharedStorage, terminalAvailable)
             state.FilesViewer(actions, handoff)
             FilesMutationDialogs(state, actions)
             WorkspaceCleanupDialog(state, actions)

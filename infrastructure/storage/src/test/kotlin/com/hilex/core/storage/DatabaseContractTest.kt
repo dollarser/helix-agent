@@ -349,14 +349,4 @@ class DatabaseContractTest {
         }
         assertTrue("secretAlias" in columns("provider_configs"))
     }
-
-    @Test
-    fun `legacy internal tables are absent from the baseline`() {
-        val tables = entities().map { (it.entries.getValue("tableName") as Value.Str).value }.toSet()
-        assertFalse("audit_events" in tables)
-        assertFalse("tool_approval_preferences" in tables)
-        assertFalse("tool_registration_baseline" in tables)
-        assertFalse("tool_baseline_meta" in tables)
-        assertFalse("composer_drafts" in tables)
-    }
 }

@@ -24,7 +24,7 @@ class TerminalClosedPresentationTest {
     @Test fun stoppingLastTerminalClosesViewportWithoutDeletingFactsOrStartingAnother() {
         val terminal = Terminal()
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
+        model.enter()
         model.stop()
         assertTrue(
             model.state.value.sessions
@@ -36,7 +36,7 @@ class TerminalClosedPresentationTest {
         assertEquals(1, terminal.starts)
         assertEquals(0, terminal.deletions)
         assertTrue(terminal.records.getValue("s1").canSettle)
-        model.open(".")
+        model.start()
         assertEquals("s2", model.state.value.activeSessionId)
         assertEquals(
             2L,
@@ -48,8 +48,8 @@ class TerminalClosedPresentationTest {
     @Test fun closedCurrentTerminalSwitchesToAnotherRunningOne() {
         val terminal = Terminal()
         val model = ManualTerminalViewModel(terminal, scope)
-        model.enter(".")
-        model.open(".")
+        model.enter()
+        model.start()
         model.closeSession()
         assertEquals("s1", model.state.value.activeSessionId)
         assertEquals(
@@ -91,7 +91,7 @@ class TerminalClosedPresentationTest {
         runBlocking {
             val terminal = Terminal()
             val model = ManualTerminalViewModel(terminal, scope)
-            model.enter(".")
+            model.enter()
             val connection = requireNotNull(model.state.value.connection)
             terminal.finish("s1")
             withTimeout(3000) {
@@ -122,7 +122,7 @@ class TerminalClosedPresentationTest {
         override suspend fun query(sessionId: String?) = records.getValue(requireNotNull(sessionId))
 
         override suspend fun start(
-            relativeDirectory: String,
+            directory: String?,
             leaseMs: Long,
         ): ManualTerminal.State {
             starts++

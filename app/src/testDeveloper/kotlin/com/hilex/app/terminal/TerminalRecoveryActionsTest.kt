@@ -15,19 +15,41 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@Suppress("TooManyFunctions") // Each test exercises a distinct recovery action against the shared fake.
 class TerminalRecoveryActionsTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined + Job())
 
     @After fun tearDown() = scope.cancel()
 
+    @Test fun restoredDirectoryEntryOnlyAttachesItsSavedIdentity() {
+        val terminal = FakeTerminal()
+        terminal.records[0] = terminal.records[0].copy(phase = "RUNNING")
+        val directory = "/storage/emulated/0/second"
+        val first = ManualTerminalViewModel(terminal, scope)
+        first.enter(directory)
+        assertEquals("new", first.state.value.activeSessionId)
+        first.disconnect()
+        for (entry in listOf(directory, null)) {
+            val restored = ManualTerminalViewModel(terminal, scope)
+            restored.enter(entry, restored = true, restoredSessionId = "new")
+            assertEquals("new", restored.state.value.activeSessionId)
+            assertTrue(restored.state.value.connection != null)
+            restored.disconnect()
+            val missing = ManualTerminalViewModel(terminal, scope)
+            missing.enter(entry, restored = true, restoredSessionId = "missing")
+            assertEquals(null, missing.state.value.connection)
+        }
+        assertEquals(1, terminal.starts)
+    }
+
     @Test fun unknownSessionCanStartIndependentSessionWithoutReplayingOrRetargeting() =
         runBlocking {
             val terminal = FakeTerminal()
             val model = ManualTerminalViewModel(terminal, scope)
-            model.enter(".")
+            model.enter()
             assertEquals(1, terminal.starts)
             model.disconnect()
-            model.enter(".")
+            model.enter()
             assertEquals(1, terminal.starts)
             assertEquals("new", model.state.value.activeSessionId)
             assertEquals("old", terminal.records.first().sessionId)
@@ -39,7 +61,7 @@ class TerminalRecoveryActionsTest {
         runBlocking {
             val terminal = FakeTerminal(limit = 1)
             val model = ManualTerminalViewModel(terminal, scope)
-            model.open(".")
+            model.start()
             assertEquals(null, model.state.value.errorMessage)
             assertEquals(1, terminal.starts)
             assertEquals(0, terminal.settlements)
@@ -50,7 +72,7 @@ class TerminalRecoveryActionsTest {
             val terminal = FakeTerminal().apply { historyFailure = true }
             val model = ManualTerminalViewModel(terminal, scope)
             assertTrue(model.state.value.failed)
-            model.open(".")
+            model.start()
             assertEquals("new", model.state.value.activeSessionId)
             assertFalse(model.state.value.failed)
             assertEquals(1, terminal.starts)
@@ -61,9 +83,9 @@ class TerminalRecoveryActionsTest {
         runBlocking {
             val terminal = FakeTerminal()
             val model = ManualTerminalViewModel(terminal, scope)
-            model.enter(".")
+            model.enter()
             terminal.detachFailure = true
-            model.open(".")
+            model.start()
             assertEquals(2, terminal.starts)
             assertEquals("new", model.state.value.activeSessionId)
             assertTrue(model.state.value.connection != null)
@@ -93,7 +115,7 @@ class TerminalRecoveryActionsTest {
             assertEquals(0, terminal.settlements)
             assertTrue(terminal.records.single().canSettle)
             assertFalse(model.state.value.hasSession)
-            model.open(".")
+            model.start()
             assertEquals(1, terminal.starts)
             assertEquals(0, terminal.writes)
         }
@@ -102,7 +124,7 @@ class TerminalRecoveryActionsTest {
         runBlocking {
             val terminal = FakeTerminal()
             val model = ManualTerminalViewModel(terminal, scope)
-            model.enter(".")
+            model.enter()
             model.clearDisplay()
             assertEquals(1, model.state.value.displayRevision)
             assertEquals("new", model.state.value.activeSessionId)
@@ -116,7 +138,7 @@ class TerminalRecoveryActionsTest {
             val terminal = FakeTerminal()
             terminal.records += ManualTerminal.State("exited", "STOPPED", ".", null, 0, true)
             val model = ManualTerminalViewModel(terminal, scope)
-            model.open(".")
+            model.start()
             assertEquals(1, terminal.starts)
             assertEquals(0, terminal.stops)
             assertEquals(0, terminal.settlements)
@@ -166,11 +188,19 @@ class TerminalRecoveryActionsTest {
         override suspend fun query(sessionId: String?) = records.first { it.sessionId == sessionId }
 
         override suspend fun start(
-            relativeDirectory: String,
+            directory: String?,
             leaseMs: Long,
         ): ManualTerminal.State {
             starts++
-            return ManualTerminal.State("new", "RUNNING", relativeDirectory, null, null, false).also(records::add)
+            return ManualTerminal
+                .State(
+                    "new",
+                    "RUNNING",
+                    directory ?: "/terminal",
+                    null,
+                    null,
+                    false,
+                ).also(records::add)
         }
 
         override suspend fun stop(sessionId: String?): ManualTerminal.State {

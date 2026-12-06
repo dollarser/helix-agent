@@ -347,7 +347,7 @@ private fun ProotDetachedJobService.notification(jobId: String): Notification {
         .Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_helix)
         .setContentTitle(getString(R.string.proot_job_running_title))
-        .setContentText(jobId)
+        .setShowWhen(true)
         .setOngoing(true)
         .addAction(Notification.Action.Builder(null, getString(R.string.proot_job_stop), action).build())
         .build()

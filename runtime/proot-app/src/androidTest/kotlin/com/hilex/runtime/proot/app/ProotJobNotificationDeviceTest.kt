@@ -168,6 +168,12 @@ class ProotJobNotificationDeviceTest {
         try {
             // 1) The notification appears once the job is RUNNING.
             waitForNotification(jobId, 20_000L, expectActive = true)
+            val notification =
+                notificationManager.activeNotifications
+                    .single { it.tag == "proot-job-$jobId" }
+                    .notification
+            val visibleFields = listOf(android.app.Notification.EXTRA_TEXT, android.app.Notification.EXTRA_BIG_TEXT)
+            assertTrue(visibleFields.none { notification.extras.getCharSequence(it)?.contains(jobId) == true })
             // 2) The stop action: the SAME broadcast intent the PendingIntent
             //    targets, delivered to the receiver IN-PROCESS. The runner and
             //    the receiver share the companion's process in production; the

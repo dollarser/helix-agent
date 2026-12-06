@@ -123,7 +123,6 @@ class ProjectPersistenceDeviceTest {
             1,
             1,
             1,
-            null,
         )
 
     private fun withDatabase(

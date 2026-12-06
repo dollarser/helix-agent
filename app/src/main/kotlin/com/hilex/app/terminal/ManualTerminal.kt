@@ -27,7 +27,7 @@ interface ManualTerminal {
     suspend fun sessions(): List<State> = if (hasSession()) listOf(query()) else emptyList()
 
     suspend fun start(
-        relativeDirectory: String = ".",
+        directory: String? = null,
         leaseMs: Long = 7_200_000,
     ): State
 

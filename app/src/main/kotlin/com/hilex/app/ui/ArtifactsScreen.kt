@@ -68,9 +68,6 @@ internal fun ArtifactsScreenDestination(
     container: AppContainer,
     onOpenSession: (String) -> Unit,
     onOpenTask: (String) -> Unit = {},
-    sessionFilter: Set<String>? = null,
-    projectRecords: com.hilex.app.projects.ProjectRecords? = null,
-    onRefresh: (() -> Unit)? = null,
 ) {
     val dashboard = container.taskDashboard
     var revision by remember { mutableStateOf(0) }
@@ -87,19 +84,11 @@ internal fun ArtifactsScreenDestination(
     }
 
     val allTasks by dashboard.tasks.collectAsStateWithLifecycle()
-    val taskRows: List<BackgroundTaskUi> =
-        (projectRecords?.tasks ?: allTasks).filter {
-            isDeliverableResult(it) &&
-                (sessionFilter == null || it.sessionId in sessionFilter)
-        }
-    val allFiles by dashboard.artifacts.collectAsStateWithLifecycle()
-    val fileRows = (projectRecords?.files ?: allFiles).filter { sessionFilter == null || it.sessionId in sessionFilter }
+    val taskRows = allTasks.filter(::isDeliverableResult)
+    val fileRows by dashboard.artifacts.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().testTag("screen-artifacts")) {
-        ArtifactsRefresh {
-            revision += 1
-            onRefresh?.invoke()
-        }
+        ArtifactsRefresh { revision += 1 }
         IndicatedLazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),

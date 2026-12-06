@@ -1,5 +1,6 @@
 package com.hilex.app.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -17,9 +18,11 @@ import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.TransferTestDocumentsProvider
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.workspace.FileScopePath
 import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,7 +87,8 @@ class DraftProjectShortcutDeviceTest {
         }
 
     @Test
-    fun firstAcceptedMessageHidesShortcut() =
+    @Suppress("LongMethod") // One accepted first send establishes the project for the subsequent drafts.
+    fun firstAcceptedMessageHidesShortcutAndNewDraftCanClearItsInheritedProject() =
         runBlocking<Unit> {
             compose.resetDeterministicUiState()
             val container = compose.container()
@@ -107,6 +111,7 @@ class DraftProjectShortcutDeviceTest {
                         ),
                         null,
                     )
+                val project = container.storage.createProjectFixture("Inherited-${UUID.randomUUID()}")
                 var ownedSession: String? = null
                 try {
                     assertTrue(providers.runConnectionTest(provider) is ProbeOutcome.Ok)
@@ -115,6 +120,9 @@ class DraftProjectShortcutDeviceTest {
                     chat.openSession(session)
                     compose.waitUntil(WAIT) { chat.screen.value.openSessionId == session }
                     awaitShortcut()
+                    compose.onNodeWithTag(SHORTCUT).performClick()
+                    compose.onNodeWithTag("conversation-project-$project").performScrollTo().performClick()
+                    compose.waitUntil(WAIT) { chat.screen.value.projectId == project }
                     compose.onNodeWithTag("chat-input").performTextReplacement("First message")
                     Espresso.closeSoftKeyboard()
                     compose.onNodeWithTag("chat-send").performClick()
@@ -136,15 +144,69 @@ class DraftProjectShortcutDeviceTest {
                     }
                     assertTrue(!chat.screen.value.isNewConversation)
                     compose.onNodeWithTag(SHORTCUT).assertDoesNotExist()
+                    assertInheritedDraftCanClearProject(project, session)
                 } finally {
                     ownedSession?.let { id ->
                         chat.closeSession()
                         container.storage.deleteSessionPermanently(id)
                     }
+                    container.storage.projects.find(project)?.let {
+                        container.storage.projects.delete(project, it.revision)
+                    }
                     providers.delete(provider)
                 }
             }
         }
+
+    private fun assertInheritedDraftCanClearProject(
+        project: String,
+        source: String,
+    ) {
+        val container = compose.container()
+        val record = requireNotNull(container.storage.projects.find(project))
+        val chat = container.chatService
+
+        fun openInheritedDraft(previous: String): String {
+            compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+            compose.clickHistoryItem("history-new-chat")
+            compose.waitUntil(WAIT) {
+                val screen = chat.screen.value
+                screen.isDraft && screen.openSessionId != previous && screen.projectId == project
+            }
+            compose.onNodeWithTag(SHORTCUT).assertTextContains(record.name)
+            assertEquals(
+                FileScopePath(record.workspaceId, record.relativePath).toModelReference(),
+                chat.screen.value.directoryRef,
+            )
+            return requireNotNull(chat.screen.value.openSessionId)
+        }
+        val draft = openInheritedDraft(source)
+        compose.onNodeWithTag("chat-input").performTextReplacement("Keep my question")
+        Espresso.closeSoftKeyboard()
+        val clear = compose.onNodeWithTag("chat-draft-project-clear").assertIsDisplayed()
+        val clearBounds = clear.fetchSemanticsNode().boundsInRoot
+        val nameBounds =
+            compose
+                .onNodeWithTag(SHORTCUT)
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertTrue("Clear must be to the left of the project name", clearBounds.right <= nameBounds.left)
+        clear.performClick()
+        compose.waitUntil(WAIT) { chat.screen.value.projectId == null && chat.screen.value.directoryRef == null }
+        assertEquals(draft, chat.screen.value.openSessionId)
+        assertTrue(chat.screen.value.isDraft)
+        assertNull(container.storage.sessions.find(draft))
+        compose.onNodeWithTag("chat-input").assertTextContains("Keep my question")
+        compose.onNodeWithTag("chat-draft-project-clear").assertDoesNotExist()
+        assertEquals(
+            project,
+            container.storage.projects
+                .forSession(source)
+                ?.id,
+        )
+        openInheritedDraft(draft)
+    }
 
     private fun assertComposerPreserved(
         session: String,

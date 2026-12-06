@@ -43,7 +43,7 @@ internal fun FilesLocationBar(
 ) {
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FileIconButton(R.drawable.ic_files_home, R.string.files_home, "files-home-open") { state.goHome() }
+            FilesHomeButton(state)
             Box(Modifier.weight(1f)) {
                 TextButton({ state.sourcesOpen = true }, modifier = Modifier.testTag("files-location-picker")) {
                     Text(state.currentSource.displayName + " ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -120,9 +120,10 @@ private fun FilesCurrentPath(
         FileIconButton(SharedR.drawable.ic_chat_copy, R.string.workspace_copy_location, "files-copy-path") {
             actions.scope.launch {
                 val text = withContext(Dispatchers.IO) { actions.fileManager.directoryClipboardText(path) }
-                clipboard.setText(AnnotatedString(text))
-                if (text == path.toModelReference()) {
-                    state.status = actions.str(R.string.files_path_reference_copied)
+                if (text != null) {
+                    clipboard.setText(AnnotatedString(text))
+                } else {
+                    state.status = actions.str(R.string.workspace_unavailable)
                 }
             }
         }
@@ -146,6 +147,12 @@ private fun FilesLocationMenu(state: FilesScreenState) {
             )
         }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+internal fun FilesHomeButton(state: FilesScreenState) {
+    FileIconButton(R.drawable.ic_files_home, R.string.files_home, "files-home-open") { state.goHome() }
 }
 
 @Composable

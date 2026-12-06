@@ -11,6 +11,7 @@ import com.hilex.runtime.proot.core.RuntimePreparationRequired
 import com.hilex.runtime.proot.ipc.PtySessionKey
 import com.hilex.runtime.proot.ipc.PtySessionProtocol
 import com.hilex.runtime.proot.ipc.PtySessionReply
+import com.hilex.runtime.proot.ipc.TerminalWorkspaceUnavailable
 import java.io.File
 import java.util.UUID
 
@@ -212,6 +213,9 @@ private fun prepareLaunch(
 ): TerminalPreparation =
     try {
         TerminalPreparation(ProotTerminalLaunch(context, workspace, sessionId))
+    } catch (failure: TerminalWorkspaceUnavailable) {
+        android.util.Log.w("ManualPty", "Terminal workspace unavailable", failure)
+        TerminalPreparation(refusal = TerminalWorkspaceUnavailable.OUTCOME)
     } catch (failure: RuntimePreparationRequired) {
         android.util.Log.w("ManualPty", "Manual terminal preparation failed", failure)
         TerminalPreparation(

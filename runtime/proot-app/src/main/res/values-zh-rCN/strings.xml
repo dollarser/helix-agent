@@ -13,7 +13,7 @@
     <string name="proot_embedded_lock_valid">内嵌 lock：基线通过（%1$s，指纹 %2$s…）</string>
     <string name="proot_embedded_lock_invalid">内嵌 lock：基线校验失败（%1$s）</string>
     <string name="proot_install_state_none">尚未准备</string>
-    <string name="proot_install_state_active">安装状态：活动版本 %1$s</string>
+    <string name="proot_install_state_active">当前环境安装于 %1$s</string>
     <string name="proot_install_state_rollback">回滚版本：%1$s</string>
     <string name="proot_embedded_state_install">与内嵌版本：未安装（首次安装）</string>
     <string name="proot_embedded_state_update">与内嵌版本：需更新（APK 内嵌版本较新）</string>
@@ -80,8 +80,8 @@
     <string name="proot_recover_action">恢复环境</string>
     <string name="proot_recover_progress">正在恢复环境记录…</string>
     <string name="proot_recover_success">已恢复环境记录，原有文件保留。</string>
-    <string name="proot_recover_single_candidate">恢复现有安装 %1$s 的记录，保留环境内的软件和文件。</string>
-    <string name="proot_recover_rollback_candidate">启用已记录的回滚副本 %1$s，保留其他目录。</string>
+    <string name="proot_recover_single_candidate">恢复现有安装的记录，保留环境内的软件和文件。</string>
+    <string name="proot_recover_rollback_candidate">启用已记录的回滚副本，保留其他目录。</string>
     <string name="proot_reset_confirm_body">删除已展开的环境、环境内添加的软件和文件，以及尚未收取的作业结果，然后立即从内置资源重新准备环境。会话和工作区中已保存的文件保留。</string>
     <string name="proot_environment_changed">环境状态已改变，请查看当前状态后重试。</string>
 </resources>

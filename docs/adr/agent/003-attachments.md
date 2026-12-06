@@ -65,6 +65,8 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Decision history
 
+- **2026-12-06**　文件管理器向当前或新会话交接选定文件时，只准备附件副本，待用户发送。浏览位置不参与聊天草稿的工作目录选择。[文件管理器契约](../workspace/002-manual-files-and-recovery.md)
+
 - **2026-11-27**　终端改为仅在已授权 POSIX 工作区原位执行，移除 `workspaceMode=snapshot` 的跨来源暂存。聊天附件仍在导入时形成不可变消息快照。跨目录处理复用已有 `files_copy`，由用户任务确定副本的持久目标，后续命令按工作区路径访问。这使文件工具、终端和后续会话能核对同一份项目文件。DSH 按执行文件系统映射只读附件，OpenAI Code Interpreter 则由服务把输入文件上传到指定容器；二者均有明确的环境传递步骤。[同层证据与验证边界](../../research/topics/builtin-host-model-boundaries-2026-11-26.md#附件从选择到模型读取2026-11-27)
 
 - **2026-11-23**　按请求选择用户图片。当前 Turn（包括重试所引用的原输入）优先占用现有图片预算。对仍在上下文中的历史消息，重验绑定与内容，按消息从新到旧、同一消息按附件顺序保留可容纳的前缀。视觉能力未确认或预算不足时，在本次请求中注明省略数量，保留原消息供重试和压缩。参考 Codex 按目标输入模态处理历史媒体的做法；预算优先级由 Helix 定义。[Codex 历史装配](https://github.com/openai/codex/blob/main/codex-rs/core/src/context_manager/history.rs)

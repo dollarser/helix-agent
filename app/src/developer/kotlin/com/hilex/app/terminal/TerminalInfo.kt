@@ -21,16 +21,10 @@ import com.hilex.ui.shared.R as SharedR
 @Suppress("FunctionName")
 internal fun TerminalInfo(
     session: ManualTerminal.State?,
-    directory: String,
+    directory: String?,
     onDismiss: () -> Unit,
 ) {
-    val initialDirectory =
-        session
-            ?.workspace
-            ?.substringAfter("/workspaces/app", directory)
-            ?.trimStart('/')
-            ?.ifBlank { "." }
-            ?: directory
+    val initialDirectory = session?.workspace ?: directory ?: "."
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.terminal_info)) },

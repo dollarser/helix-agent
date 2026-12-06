@@ -83,6 +83,7 @@ internal fun WorkspaceDirectoryDialog(
     val saving = submitting || pickerBusy
     var access by remember { mutableStateOf<com.hilex.app.files.WorkspaceAccessReport?>(null) }
     var alternative by remember { mutableStateOf<String?>(null) }
+    var directoryLocation by remember(path) { mutableStateOf<String?>(null) }
     var truncated by remember { mutableStateOf(false) }
     val requestStorage = rememberWorkspaceStoragePermission { retry++ }
     WorkspaceStorageResume { retry++ }
@@ -110,6 +111,7 @@ internal fun WorkspaceDirectoryDialog(
         failed = false
         access = null
         alternative = null
+        directoryLocation = null
         truncated = false
         try {
             val location = withContext(Dispatchers.IO) { files.directoryChoices(path) }
@@ -122,6 +124,7 @@ internal fun WorkspaceDirectoryDialog(
                             com.hilex.app.files.FileSourceKind.ROOT -> false
                         }
                 }
+            directoryLocation = location.location
             entries = location.entries
             access = location.access
             alternative = location.localAlternative.takeUnless { externalOnly }
@@ -171,6 +174,7 @@ internal fun WorkspaceDirectoryDialog(
                     ScopedPathText(
                         current.toModelReference(),
                         sources.firstOrNull { it.scopeId == current.scopeId }?.displayName,
+                        detailsText = directoryLocation,
                     )
                     TextButton({
                         selectedReference =
@@ -298,7 +302,7 @@ private fun WorkspaceSourceChoices(
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("session-directory-search"),
     )
-    val duplicateNames = remember(sources) { duplicateWorkspaceNames(sources) }
+    val ordinals = remember(sources) { workspaceOrdinals(sources) }
     val matches = sources.filter { it.matchesWorkspaceQuery(query) }
     if (query.isNotEmpty() && matches.isEmpty()) Text(stringResource(R.string.files_workspaces_empty))
     matches.forEach { source ->
@@ -309,7 +313,10 @@ private fun WorkspaceSourceChoices(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(source.displayName)
-                Text(workspaceSourceDetail(source, duplicateNames), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    workspaceSourceDetail(source, ordinals[source.scopeId]),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (!source.available) Text(stringResource(R.string.workspace_unavailable))
             }
         }

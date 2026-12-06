@@ -43,7 +43,7 @@ class TerminalReclamationDeviceTest {
             val created = mutableSetOf<String>()
             try {
                 assertEquals(4, terminal.maxSessions)
-                repeat(4) { created += terminal.start(relative, 120_000).sessionId }
+                repeat(4) { created += terminal.start(workspace.canonicalPath, 120_000).sessionId }
                 assertEquals(setOf(1L, 2L, 3L, 4L), terminal.sessions().map { it.displayNumber }.toSet())
                 val first = terminal.sessions().single { it.displayNumber == 1L }
                 val connection = terminal.attach(first.sessionId)
@@ -55,10 +55,10 @@ class TerminalReclamationDeviceTest {
                 }
                 awaitReclaimed(terminal, first.sessionId)
                 assertEquals("RECLAIM_OK", File(workspace, "keep.txt").readText())
-                val replacement = terminal.start(relative, 120_000).also { created += it.sessionId }
+                val replacement = terminal.start(workspace.canonicalPath, 120_000).also { created += it.sessionId }
                 assertTrue(first.sessionId != replacement.sessionId)
                 assertEquals(1L, terminal.sessions().single { it.sessionId == replacement.sessionId }.displayNumber)
-                verifyCapacityPage(terminal, relative, created)
+                verifyCapacityPage(terminal, created)
             } finally {
                 terminal.sessions().filter { it.sessionId in created }.forEach {
                     terminal.stop(it.sessionId)
@@ -92,7 +92,7 @@ class TerminalReclamationDeviceTest {
             when (InstrumentationRegistry.getArguments().getString("reclaim.phase")) {
                 "prepare" -> {
                     check(terminal.sessions().isEmpty())
-                    val ids = List(2) { terminal.start(".", 120_000).sessionId }
+                    val ids = List(2) { terminal.start(leaseMs = 120_000).sessionId }
                     ids.forEach { id ->
                         val connection = terminal.attach(id)
                         try {
@@ -122,7 +122,7 @@ class TerminalReclamationDeviceTest {
                     assertEquals(2, ids.size)
                     assertTrue(terminal.sessions().none { it.sessionId in ids })
                     ids.forEach { awaitReclaimed(terminal, it) }
-                    val fresh = terminal.start(".", 30_000)
+                    val fresh = terminal.start(leaseMs = 30_000)
                     assertTrue(fresh.sessionId !in ids)
                     assertEquals(1L, terminal.sessions().single().displayNumber)
                     terminal.stop(fresh.sessionId)
@@ -140,14 +140,13 @@ class TerminalReclamationDeviceTest {
 
     private suspend fun verifyCapacityPage(
         terminal: ManualTerminal,
-        relative: String,
         created: MutableSet<String>,
     ) {
         val intent =
             Intent(
                 context,
                 ManualTerminalActivity::class.java,
-            ).putExtra(ManualTerminalActivity.DIRECTORY, relative)
+            )
         ActivityScenario.launch<ManualTerminalActivity>(intent).use {
             awaitNode("terminal-selector")
             val before = terminal.sessions().map { it.sessionId }.toSet()

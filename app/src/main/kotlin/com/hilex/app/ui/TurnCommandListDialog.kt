@@ -2,7 +2,6 @@ package com.hilex.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -86,11 +85,6 @@ internal fun TurnCommandListDialog(
                                 { onOpenCommandDetail(turnId, entry.callId) },
                                 Modifier.testTag("turn-command-detail-${entry.callId}"),
                             ) { Text(stringResource(R.string.tasks_command_detail)) }
-                            Text(
-                                stringResource(R.string.tasks_command_call_id, entry.callId),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(bottom = 4.dp),
-                            )
                         }
                     }
                 }

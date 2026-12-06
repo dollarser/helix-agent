@@ -46,7 +46,10 @@ class LocalModelService(
     init {
         for (asset in store.list()) {
             if (storage.providerConfigs.find(asset.id) == null) {
-                register(asset, context.getString(com.hilex.app.R.string.local_model_recovered, asset.id.take(8)))
+                val name =
+                    LocalModelCatalog.entries.firstOrNull { it.sha256 == asset.sha256 }?.displayName
+                        ?: context.getString(com.hilex.app.R.string.local_model_recovered)
+                register(asset, name)
             }
         }
     }

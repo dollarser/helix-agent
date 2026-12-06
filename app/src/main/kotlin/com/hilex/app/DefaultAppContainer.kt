@@ -162,23 +162,7 @@ internal class DefaultAppContainer(
             appContext,
             executionOwnership,
             profileStore,
-            directoryResolver = { reference ->
-                val path =
-                    if (reference.startsWith("scope:")) {
-                        FileScopePath.fromModelReference(reference)
-                    } else {
-                        // Drawer terminals own a stable directory independent of chat selection.
-                        val relative = FileScopePath("app", reference).relativePath
-                        FileScopePath("app", listOf("terminal", relative).filter(String::isNotEmpty).joinToString("/"))
-                    }
-                resolveFileScopePath(path, directScopeRoots).toFile().also { target ->
-                    val supported = directWorkspaceRoots().map { it.toPath() }
-                    require(supported.any { target.canonicalFile.toPath().startsWith(it) }) {
-                        appContext.getString(com.hilex.app.R.string.workspace_local_backend_unavailable)
-                    }
-                    if (!reference.startsWith("scope:")) check(target.isDirectory || target.mkdirs())
-                }
-            },
+            allowedRoots = ::directWorkspaceRoots,
         )
 
     @Suppress("SENSELESS_COMPARISON")
@@ -561,7 +545,11 @@ internal class DefaultAppContainer(
             },
             workspaceSources = {
                 com.hilex.app.files
-                    .workspaceFileSources(storage, ::workspaceWritable)
+                    .workspaceFileSources(
+                        storage,
+                        appContext.resolveLocalized(R.string.chat_directory, emptyArray()),
+                        ::workspaceWritable,
+                    )
             },
         )
     override val safTree: SafTreeScopeService get() = fileServices.safTree

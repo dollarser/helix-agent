@@ -24,18 +24,16 @@ data class BackgroundTaskUi(
 internal class BackgroundTaskQuery(
     private val storage: HelixStorage,
 ) {
-    fun read(sessionIds: Set<String>? = null): List<BackgroundTaskUi> {
+    fun read(): List<BackgroundTaskUi> {
         var snapshot = emptyList<BackgroundTaskUi>()
-        storage.withTransaction { snapshot = readSnapshot(sessionIds) }
+        storage.withTransaction { snapshot = readSnapshot() }
         return snapshot
     }
 
-    private fun readSnapshot(sessionIds: Set<String>?): List<BackgroundTaskUi> {
+    private fun readSnapshot(): List<BackgroundTaskUi> {
         val turns =
-            (
-                sessionIds?.flatMap(storage.turns::listBySession)
-                    ?: (storage.turns.pendingTasks() + storage.turns.recent())
-            ).distinctBy { it.id }
+            (storage.turns.pendingTasks() + storage.turns.recent())
+                .distinctBy { it.id }
                 .sortedByDescending { it.startedAt }
         val metadata = storage.turns.backgroundMetadata(turns.map { it.id }).associateBy { it.turnId }
         return turns.map { turn ->

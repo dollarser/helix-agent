@@ -8,7 +8,7 @@ internal object ManualTerminalModule {
     @Suppress("UnusedParameter") // No terminal Activity or renderer is packaged in consumer.
     fun open(
         context: Context,
-        directory: String,
+        directory: String? = null,
         openLinuxEnvironment: Boolean = false,
     ) = Unit
 
@@ -17,6 +17,6 @@ internal object ManualTerminalModule {
         context: Context,
         ownership: ExecutionOwnership,
         profile: SafetyProfileStore,
-        directoryResolver: (String) -> java.io.File,
+        allowedRoots: () -> List<java.io.File>,
     ): ManualTerminal? = null
 }

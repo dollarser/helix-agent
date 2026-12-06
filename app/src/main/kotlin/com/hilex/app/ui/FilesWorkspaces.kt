@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,9 +27,7 @@ internal fun FilesWorkspaces(state: FilesScreenState) {
         Modifier.fillMaxSize().padding(16.dp).testTag("files-workspaces"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton({
-            state.goHome()
-        }, modifier = Modifier.testTag("files-home-open")) { Text(stringResource(R.string.files_home)) }
+        FilesHomeButton(state)
         Text(stringResource(R.string.files_session_workspaces), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             state.workspaceQuery,
@@ -40,13 +37,13 @@ internal fun FilesWorkspaces(state: FilesScreenState) {
             modifier = Modifier.fillMaxWidth().testTag("files-workspace-search"),
         )
         val matches = state.workspaces.filter { it.matchesWorkspaceQuery(state.workspaceQuery) }
-        val duplicateNames = duplicateWorkspaceNames(state.workspaces)
+        val ordinals = workspaceOrdinals(state.workspaces)
         if (matches.isEmpty()) Text(stringResource(R.string.files_workspaces_empty))
         IndicatedLazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(matches, key = { it.scopeId }) { source ->
                 FileLocationCard(
                     source.displayName,
-                    workspaceSourceDetail(source, duplicateNames) + " · " +
+                    workspaceSourceDetail(source, ordinals[source.scopeId]) + " · " +
                         stringResource(
                             if (source.available) R.string.files_workspace_files else R.string.workspace_unavailable,
                         ),
@@ -58,19 +55,20 @@ internal fun FilesWorkspaces(state: FilesScreenState) {
 }
 
 internal fun FileSource.matchesWorkspaceQuery(query: String): Boolean =
-    displayName.contains(query, ignoreCase = true) || scopeId.contains(query, ignoreCase = true)
+    displayName.contains(query, ignoreCase = true) ||
+        registeredRoot?.relativePath?.contains(query, ignoreCase = true) == true
 
-internal fun duplicateWorkspaceNames(sources: List<FileSource>): Set<String> =
-    sources
-        .groupingBy { it.displayName }
-        .eachCount()
-        .filterValues { it > 1 }
-        .keys
+internal fun workspaceOrdinals(sources: List<FileSource>): Map<String, Int> =
+    buildMap {
+        sources.groupBy { it.displayName }.values.filter { it.size > 1 }.forEach { matches ->
+            matches.forEachIndexed { index, source -> put(source.scopeId, index + 1) }
+        }
+    }
 
 @Composable
 internal fun workspaceSourceDetail(
     source: FileSource,
-    duplicateNames: Set<String>,
+    ordinal: Int?,
 ): String {
     val backend =
         when (source.kind) {
@@ -97,5 +95,7 @@ internal fun workspaceSourceDetail(
             }
         }
     val label = stringResource(backend)
-    return if (source.displayName in duplicateNames) "${source.scopeId} · $label" else label
+    if (ordinal == null) return label
+    return listOfNotNull("($ordinal)", source.registeredRoot?.relativePath?.takeIf(String::isNotEmpty), label)
+        .joinToString(" · ")
 }

@@ -296,8 +296,11 @@ class ProjectDraftDeviceTest {
                     val authority = "${compose.activity.packageName}.fileprovider"
                     val uri = FileProvider.getUriForFile(compose.activity, authority, file)
                     var opened: String? = null
-                    val handoff = FileConversationHandoff(chat, project, reference) { opened = it }
-                    assertTrue(handoff.attach(uri.toString(), chat.screen.value.openSessionId, true))
+                    val projectDraft = requireNotNull(chat.newProjectDraft(project, null))
+                    ids += projectDraft
+                    val handoff = FileConversationHandoff(chat) { opened = it }
+                    assertTrue(handoff.attach(uri.toString(), projectDraft, false))
+                    assertEquals(projectDraft, opened)
                     val second = requireNotNull(opened)
                     ids += second
                     compose.waitUntil(10_000) {

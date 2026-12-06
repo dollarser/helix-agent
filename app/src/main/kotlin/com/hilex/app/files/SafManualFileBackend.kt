@@ -111,6 +111,8 @@ internal class SafManualFileBackend(
         require(node.directory && (!write || node.flags and Document.FLAG_DIR_SUPPORTS_CREATE.toLong() != 0L))
     }
 
+    fun directoryUri(path: String): String? = lookup(path)?.takeIf { it.directory }?.uri?.toString()
+
     fun directoryIdentity(path: String): String {
         val node = requireNotNull(lookup(path)) { "Workspace document unavailable" }
         require(node.directory) { "Workspace must be a directory" }

@@ -188,7 +188,7 @@ internal fun CapabilityReadinessScreen(
                                     ReadinessActionKind.ADD_MODEL -> onOpenModels()
 
                                     ReadinessActionKind.MANAGE_RUNTIME,
-                                    -> ManualTerminalModule.open(context, ".", openLinuxEnvironment = true)
+                                    -> ManualTerminalModule.open(context, openLinuxEnvironment = true)
                                 }
                             },
                             modifier = Modifier.testTag("capability-readiness-action-${action.route()}"),

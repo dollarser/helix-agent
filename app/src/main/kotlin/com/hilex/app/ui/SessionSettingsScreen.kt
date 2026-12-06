@@ -45,7 +45,6 @@ internal fun SessionSettingsScreen(
     skills: com.hilex.extensions.skills.SkillRepository? = null,
     projects: com.hilex.app.projects.ProjectService? = null,
     projectParent: com.hilex.app.projects.ProjectParentDirectory,
-    onProject: (String) -> Unit = {},
     providerService: ProviderService,
     permissionEdit: SessionPermissionEditService,
     files: com.hilex.app.files.FileManagerService,
@@ -191,7 +190,6 @@ internal fun SessionSettingsScreen(
                     projectParent,
                     chatService,
                     screen,
-                    onProject,
                 )
             }
 

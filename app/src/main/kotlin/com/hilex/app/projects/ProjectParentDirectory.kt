@@ -14,6 +14,11 @@ import com.hilex.core.workspace.ScopeRootResolver
 import com.hilex.core.workspace.resolveFileScopePath
 import java.nio.file.Files
 
+internal data class ProjectDirectoryDisplay(
+    val label: String,
+    val location: String?,
+)
+
 /** A default location is a preference, not an authorization. All operations run on IO. */
 @Suppress("TooManyFunctions") // UI operations share one preference and authority boundary.
 internal class ProjectParentDirectory(
@@ -43,6 +48,14 @@ internal class ProjectParentDirectory(
             .toModelReference()
 
     fun defaultLabel(): String = prefs.getString("label", null) ?: "$ROOT_PATH/Projects"
+
+    fun displayDirectory(reference: String): ProjectDirectoryDisplay? =
+        available {
+            val path = FileScopePath.fromModelReference(reference)
+            val text = container.fileManager.directoryClipboardText(path)
+            val label = text?.takeIf { it.startsWith('/') } ?: location(source(path)).label
+            ProjectDirectoryDisplay(label, text)
+        }
 
     fun isInRoot(reference: String?): Boolean =
         relativeToRoot(source(FileScopePath.fromModelReference(reference ?: defaultReference()))) != null

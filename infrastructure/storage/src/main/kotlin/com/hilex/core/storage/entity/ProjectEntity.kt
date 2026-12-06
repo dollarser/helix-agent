@@ -27,7 +27,6 @@ data class ProjectEntity(
     val revision: Long,
     val createdAt: Long,
     val updatedAt: Long,
-    val archivedAt: Long?,
 )
 
 /** A local launch preference, not project membership or a workspace/permission snapshot. */

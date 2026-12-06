@@ -24,27 +24,33 @@ import org.junit.Test
 class ScopedPathPresentationDeviceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun fullReferenceCanBeCopiedAndChangingDirectoryClosesItsDetails() {
+    @Test fun documentUriCanBeCopiedAndChangingDirectoryClosesItsDetails() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val original = "scope:workspace-one:" + "directory/".repeat(12) + "报告.txt"
+        val uri = "content://documents.example/tree/root/document/47"
         val reference = mutableStateOf(original)
         val prior = clipboard.primaryClip
         try {
             compose.setContent {
                 MaterialTheme {
                     Column(Modifier.width(320.dp).verticalScroll(rememberScrollState())) {
-                        ScopedPathText(reference.value, "项目资料")
+                        ScopedPathText(
+                            reference.value,
+                            "项目资料",
+                            detailsText = uri.takeIf { reference.value == original },
+                        )
                     }
                 }
             }
             compose.onNodeWithText(original).assertDoesNotExist()
             compose.onNodeWithText(context.getString(R.string.workspace_location_details)).performClick()
-            compose.onNodeWithText(original).assertExists()
+            compose.onNodeWithText(original).assertDoesNotExist()
+            compose.onNodeWithText(uri).assertExists()
             compose.onNodeWithText(context.getString(R.string.workspace_copy_location)).performScrollTo().performClick()
             compose.runOnIdle {
                 assertEquals(
-                    original,
+                    uri,
                     clipboard.primaryClip
                         ?.getItemAt(0)
                         ?.text
@@ -53,6 +59,7 @@ class ScopedPathPresentationDeviceTest {
             }
             compose.runOnIdle { reference.value = "scope:workspace-two:other/报告.txt" }
             compose.onNodeWithText(context.getString(R.string.workspace_copy_location)).assertDoesNotExist()
+            compose.onNodeWithText(context.getString(R.string.workspace_location_details)).assertDoesNotExist()
             compose.onNodeWithText("项目资料 / other/报告.txt").performScrollTo().assertIsDisplayed()
         } finally {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {

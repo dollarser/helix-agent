@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -29,17 +30,20 @@ class FilesSafLayoutDeviceTest {
 
     private fun verify(fontScale: Float) {
         val source = SafTreeSource("saf-owned-layout", "primary_Documents_" + "Helix-reliability-目录-".repeat(15))
+        val uri = "content://documents.example/tree/47"
         var removed = 0
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 MaterialTheme {
                     Column(Modifier.width(240.dp)) {
-                        FilesSafSourceRow(source) { removed++ }
+                        FilesSafSourceRow(source, uri) { removed++ }
                     }
                 }
             }
         }
+        compose.onNodeWithText(source.scopeId, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(uri).assertIsDisplayed()
         val row = compose.onNodeWithTag("files-saf-source-${source.scopeId}").fetchSemanticsNode().boundsInRoot
         val action = compose.onNodeWithTag("files-saf-remove-${source.scopeId}")
         action.assertIsDisplayed().assertWidthIsAtLeast(48.dp)

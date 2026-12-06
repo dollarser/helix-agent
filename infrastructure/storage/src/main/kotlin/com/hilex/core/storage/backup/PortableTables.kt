@@ -24,7 +24,6 @@ internal object PortableTables {
                     "revision",
                     "createdAt",
                     "updatedAt",
-                    "archivedAt",
                 ),
             "workspaces" to
                 listOf(
@@ -409,7 +408,7 @@ internal object PortableTables {
         mapOf(
             "tool_call_reviews" to setOf("reviewedAt"),
             "turn_review_receipts" to emptySet(),
-            "projects" to setOf("revision", "createdAt", "updatedAt", "archivedAt"),
+            "projects" to setOf("revision", "createdAt", "updatedAt"),
             "workspaces" to setOf("createdAt"),
             "provider_configs" to setOf(),
             "sessions" to setOf("createdAt", "archivedAt", "lastActivityAt"),

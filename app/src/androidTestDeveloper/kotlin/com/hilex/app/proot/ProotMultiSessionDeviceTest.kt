@@ -45,16 +45,25 @@ class ProotMultiSessionDeviceTest {
                 val nextRoot = storage.workspaces.managedDirectory(nextId)
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val session = terminal.start("scope:$id:", 30_000)
+                    val directory = root.resolve("selected").toFile().canonicalPath
+                    for (unavailable in listOf(directory, context.filesDir.canonicalPath, "selected")) {
+                        val refusal = runCatching { terminal.start(unavailable, 30_000) }.exceptionOrNull()
+                        assertEquals("WORKSPACE_UNAVAILABLE", refusal?.message)
+                    }
+                    val selected =
+                        java.nio.file.Files
+                            .createDirectory(root.resolve("selected"))
+                    val session = terminal.start(directory, 30_000)
+                    assertEquals(selected.toFile().canonicalPath, session.workspace)
                     val connection = terminal.attach(session.sessionId)
                     try {
                         awaitText(connection, "/workspace $ ")
                         storage.sessions.updateDetails(owner.id, owner.title, next.directoryRef)
                         assertEquals("ACCEPTED", connection.write("printf original > retained.txt\n".toByteArray()))
-                        awaitFileContent(root.resolve("retained.txt").toFile(), "original")
+                        awaitFileContent(selected.resolve("retained.txt").toFile(), "original")
                         assertFalse(
                             java.nio.file.Files
-                                .exists(nextRoot.resolve("retained.txt")),
+                                .exists(nextRoot.resolve("selected/retained.txt")),
                         )
                         storage.deleteSessionPermanently(owner.id)
                         assertThrows(IllegalStateException::class.java) { container.fileManager.cleanupWorkspace(id) }
@@ -91,8 +100,8 @@ class ProotMultiSessionDeviceTest {
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val s1 = terminal.start(rel1, 30_000)
-                    val s2 = terminal.start(rel2, 30_000)
+                    val s1 = terminal.start(dir1.canonicalPath, 30_000)
+                    val s2 = terminal.start(dir2.canonicalPath, 30_000)
 
                     val activeSessions = terminal.sessions()
                     assertEquals(2, activeSessions.size)
@@ -138,27 +147,17 @@ class ProotMultiSessionDeviceTest {
     }
 
     @Test
-    fun sameDirectorySessionsAllowedButThirdSessionRejected() {
+    fun twoSessionsRunInTheSameDirectory() {
         ensureInstalledRuntime(context)
         ActivityScenario.launch(MainActivity::class.java).use {
             runBlocking {
                 val terminal = checkNotNull(container.manualTerminal)
-                val rel1 = "multi-cap-1-${UUID.randomUUID()}"
-                val rel2 = "multi-cap-2-${UUID.randomUUID()}"
-                val rel3 = "multi-cap-3-${UUID.randomUUID()}"
-                val dir1 = File(context.filesDir, "workspaces/app/terminal/$rel1").apply { check(mkdirs()) }
-                val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
-                val dir3 = File(context.filesDir, "workspaces/app/terminal/$rel3").apply { check(mkdirs()) }
+                val rel = "multi-shared-${UUID.randomUUID()}"
+                val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val s1 = terminal.start(rel1, 30_000)
-                    val s2 = terminal.start(rel1, 30_000)
-                    assertEquals(2, terminal.sessions().size)
-
-                    // 3rd session creation must fail
-                    assertTrue(runCatching { terminal.start(rel3, 30_000) }.isFailure)
-
-                    // Existing 2 sessions remain running and intact
+                    val s1 = terminal.start(dir.canonicalPath, 30_000)
+                    val s2 = terminal.start(dir.canonicalPath, 30_000)
                     assertEquals(2, terminal.sessions().size)
                     assertEquals("RUNNING", terminal.query(s1.sessionId).phase)
                     assertEquals("RUNNING", terminal.query(s2.sessionId).phase)
@@ -172,9 +171,7 @@ class ProotMultiSessionDeviceTest {
                     assertFalse(terminal.hasSession())
                 } finally {
                     cleanRemainingSessions(terminal)
-                    dir1.deleteRecursively()
-                    dir2.deleteRecursively()
-                    dir3.deleteRecursively()
+                    dir.deleteRecursively()
                 }
             }
         }
@@ -190,7 +187,7 @@ class ProotMultiSessionDeviceTest {
                 val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val session = terminal.start(rel, 30_000)
+                    val session = terminal.start(dir.canonicalPath, 30_000)
 
                     val writerConn = terminal.attach(session.sessionId)
                     assertTrue("First attach must be writer", writerConn.isWriter)
@@ -241,8 +238,8 @@ class ProotMultiSessionDeviceTest {
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val s1 = terminal.start(rel1, 30_000)
-                    val s2 = terminal.start(rel2, 30_000)
+                    val s1 = terminal.start(dir1.canonicalPath, 30_000)
+                    val s2 = terminal.start(dir2.canonicalPath, 30_000)
                     verifyRetainedAdmission(context)
 
                     // Stop and settle session 1
@@ -295,7 +292,7 @@ class ProotMultiSessionDeviceTest {
                 val ownership = checkNotNull(container.executionOwnership)
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val session = terminal.start(rel, 30_000)
+                    val session = terminal.start(dir.canonicalPath, 30_000)
 
                     // A live terminal retains its own identity without blocking independent work.
                     checkNotNull(ownership.acquire("agent-call")).close()
@@ -309,7 +306,7 @@ class ProotMultiSessionDeviceTest {
                     // An agent permit does not consume a terminal's physical slot.
                     val agentPermit = checkNotNull(ownership.acquire("agent-call"))
                     try {
-                        val concurrent = terminal.start(rel, 30_000)
+                        val concurrent = terminal.start(dir.canonicalPath, 30_000)
                         terminal.stop(concurrent.sessionId)
                         awaitStopped(terminal, concurrent.sessionId)
                         terminal.settle(concurrent.sessionId)
@@ -318,7 +315,7 @@ class ProotMultiSessionDeviceTest {
                         agentPermit.close()
                     }
 
-                    val nextSession = terminal.start(rel, 30_000)
+                    val nextSession = terminal.start(dir.canonicalPath, 30_000)
                     assertTrue(terminal.hasSession())
                     terminal.stop(nextSession.sessionId)
                     awaitStopped(terminal, nextSession.sessionId)
@@ -346,7 +343,7 @@ class ProotMultiSessionDeviceTest {
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                     repeat(20) { iteration ->
-                        MultiSessionTestSupport.runSoakCycle(terminal, rel, dir, iteration, observedPids)
+                        MultiSessionTestSupport.runSoakCycle(terminal, dir, iteration, observedPids)
                     }
                     MultiSessionTestSupport.assertSoakResources(observedPids, initialFds, initialThreads)
                 } finally {
@@ -369,8 +366,8 @@ class ProotMultiSessionDeviceTest {
                 val dir2 = File(context.filesDir, "workspaces/app/terminal/$rel2").apply { check(mkdirs()) }
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    val s1 = terminal.start(rel1, 30_000)
-                    val s2 = terminal.start(rel2, 30_000)
+                    val s1 = terminal.start(dir1.canonicalPath, 30_000)
+                    val s2 = terminal.start(dir2.canonicalPath, 30_000)
                     assertEquals(2, terminal.sessions().size)
 
                     // 1. Recreate MainActivity: verify surviving sessions and execution
@@ -401,12 +398,11 @@ class ProotMultiSessionDeviceTest {
 private object MultiSessionTestSupport {
     suspend fun runSoakCycle(
         terminal: ManualTerminal,
-        rel: String,
         dir: File,
         iteration: Int,
         observedPids: MutableList<Int>,
     ) {
-        val session = terminal.start(rel, 30_000)
+        val session = terminal.start(dir.canonicalPath, 30_000)
         assertTrue("Iteration $iteration must have session", terminal.hasSession())
         val conn = terminal.attach(session.sessionId)
         try {
@@ -546,7 +542,7 @@ private object MultiSessionTestSupport {
         val rel = "multi-fresh-${UUID.randomUUID()}"
         val dir = File(context.filesDir, "workspaces/app/terminal/$rel").apply { check(mkdirs()) }
         try {
-            val session = terminal.start(rel, 30_000)
+            val session = terminal.start(dir.canonicalPath, 30_000)
             assertTrue(terminal.hasSession())
             terminal.stop(session.sessionId)
             awaitStopped(terminal, session.sessionId)

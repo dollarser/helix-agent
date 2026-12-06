@@ -126,7 +126,7 @@ class TerminalHomeDeviceTest {
             Intent(
                 context,
                 ManualTerminalActivity::class.java,
-            ).putExtra(ManualTerminalActivity.DIRECTORY, directory)
+            ).putExtra(ManualTerminalActivity.DIRECTORY, workspace.canonicalPath)
         try {
             ActivityScenario.launch<ManualTerminalActivity>(intent).use { scenario ->
                 awaitNode("terminal-viewport")

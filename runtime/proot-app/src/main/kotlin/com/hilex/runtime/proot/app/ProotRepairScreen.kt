@@ -227,7 +227,7 @@ private fun RepairContent(
             } else {
                 R.string.proot_recover_single_candidate
             }
-        Text(stringResource(label, requireNotNull(page.installation.manifest).installId))
+        Text(stringResource(label))
     }
     if (page.receipt.busy || page.receipt.needsAttention) Text(page.receipt.message)
     if (primary != null) {
@@ -238,7 +238,13 @@ private fun RepairContent(
     if (details) {
         Text(stringResource(R.string.proot_environment_boundary))
         if (page.installation.state != RuntimeInstallationState.RECOVERY_AVAILABLE) {
-            page.installation.manifest?.let { Text(stringResource(R.string.proot_install_state_active, it.installId)) }
+            page.installation.manifest?.let { manifest ->
+                val installed =
+                    java.text.DateFormat.getDateTimeInstance().format(
+                        java.util.Date(manifest.installedAtEpochMs),
+                    )
+                Text(stringResource(R.string.proot_install_state_active, installed))
+            }
         }
         page.installation.diagnostic?.let { Text(it) }
         if (page.receipt.message.isNotBlank() && !page.receipt.busy) {

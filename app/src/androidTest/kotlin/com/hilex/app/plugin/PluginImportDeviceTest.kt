@@ -88,6 +88,7 @@ class PluginImportDeviceTest {
             compose.onNodeWithTag("plugin-import-separate").assertDoesNotExist()
             assertEquals(old.hash, service.list().single { it.id == old.id }.hash)
             assertNull(used)
+            compose.onNodeWithText(old.id, substring = true).assertDoesNotExist()
             click("plugin-import-target-${old.id}")
             click("connector-install")
             waitFor("plugin-import-done")

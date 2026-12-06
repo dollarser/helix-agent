@@ -85,6 +85,8 @@ private fun SessionPicker(
 ) {
     var search by rememberSaveable { mutableStateOf<String?>(null) }
     val query = search.orEmpty().trim()
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM, locale) }
     val sessionList = androidx.compose.runtime.key(query) { rememberLazyListState() }
     var limit by rememberSaveable(query) { mutableIntStateOf(SESSION_PAGE_SIZE) }
     var revision by remember { mutableIntStateOf(0) }
@@ -119,13 +121,9 @@ private fun SessionPicker(
             }
             items(sessions.take(limit), key = { it.id }) { session ->
                 LogPickerRow("session-log-pick-${session.id}", { select(session.id) }) {
-                    val title = session.title
-                    if (title == null) {
-                        Text(session.id)
-                    } else {
-                        Text(title.ifBlank { stringResource(R.string.reference_untitled) })
-                        Text(session.id, style = MaterialTheme.typography.bodySmall)
-                    }
+                    val title = session.title?.ifBlank { stringResource(R.string.reference_untitled) }
+                    Text(title ?: stringResource(R.string.session_log_missing))
+                    Text(date.format(Date(session.lastActivityAt)), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (sessions.size > limit) {

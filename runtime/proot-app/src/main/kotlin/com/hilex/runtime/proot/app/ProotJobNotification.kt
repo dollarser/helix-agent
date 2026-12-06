@@ -42,11 +42,7 @@ internal object ProotJobNotification {
         val appContext = context.applicationContext
         createChannel(appContext)
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val stopIntent =
-            Intent(STOP_ACTION).apply {
-                setPackage(appContext.packageName)
-                putExtra(EXTRA_JOB_ID, jobId)
-            }
+        val stopIntent = stopBroadcastIntent(appContext, jobId).setClass(appContext, ProotJobStopReceiver::class.java)
         // minSdk 29 >= M: FLAG_IMMUTABLE is always required (API 31+ enforcement).
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val stopAction =
@@ -61,10 +57,8 @@ internal object ProotJobNotification {
                 .Builder(appContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_helix)
                 .setContentTitle(appContext.getString(R.string.proot_job_running_title))
-                .setContentText(jobId)
-                .setStyle(
-                    Notification.BigTextStyle().bigText(jobId),
-                ).addAction(stopAction)
+                .setShowWhen(true)
+                .addAction(stopAction)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(false)
@@ -99,6 +93,7 @@ internal object ProotJobNotification {
         jobId: String,
     ): Intent =
         Intent(STOP_ACTION).apply {
+            identifier = jobId
             setPackage(context.packageName)
             putExtra(EXTRA_JOB_ID, jobId)
         }

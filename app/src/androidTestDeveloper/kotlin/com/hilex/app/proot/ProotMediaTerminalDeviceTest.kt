@@ -30,7 +30,7 @@ class ProotMediaTerminalDeviceTest {
                 var session: String? = null
                 try {
                     check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                    session = terminal.start(relative, 60_000).sessionId
+                    session = terminal.start(workspace.canonicalPath, 60_000).sessionId
                     val connection = terminal.attach(session)
                     try {
                         val command =

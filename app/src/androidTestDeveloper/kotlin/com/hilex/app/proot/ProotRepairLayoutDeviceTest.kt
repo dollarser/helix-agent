@@ -133,7 +133,7 @@ class ProotRepairLayoutDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost(
         context.startActivity(Intent(context, ProotRepairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForText(context.getString(RuntimeR.string.proot_environment_recovery_available))
-            waitForText(context.getString(description, id))
+            waitForText(context.getString(description))
             org.junit.Assert.assertNull(RootFsInstaller.currentActive(root))
             click(context.getString(RuntimeR.string.proot_recover_action))
             waitForText(context.getString(RuntimeR.string.proot_runtime_installed), 120_000)

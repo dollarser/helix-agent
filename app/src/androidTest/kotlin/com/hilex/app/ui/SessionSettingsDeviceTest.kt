@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,7 +58,18 @@ class SessionSettingsDeviceTest {
         compose.onNodeWithText(reference).assertDoesNotExist()
         compose.onNodeWithTag("session-settings-directory").performScrollTo().performClick()
         compose.onNodeWithTag("session-directory-details").performClick()
-        compose.onNodeWithText(reference).assertIsDisplayed()
+        val location =
+            requireNotNull(
+                container.fileManager.directoryClipboardText(
+                    com.hilex.core.workspace.FileScopePath
+                        .fromModelReference(reference),
+                ),
+            )
+        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+            compose.onAllNodesWithText(location).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(location).assertIsDisplayed()
+        compose.onNodeWithText(reference).assertDoesNotExist()
         compose
             .onNodeWithText(
                 compose.activity.getString(com.hilex.app.R.string.workspace_copy_location),

@@ -6,9 +6,11 @@ import com.hilex.core.workspace.FileScopePath
 /** IO-only projection. Eligibility is advisory; cleanup rechecks references under admission. */
 internal fun workspaceFileSources(
     storage: HelixStorage,
+    fallbackName: String,
     writable: (String) -> Boolean,
 ): List<FileSource> =
     storage.workspaces.list().filter { it.availability != "DELETED" }.map { resource ->
+        val root = resource.takeIf { it.ownership == "EXTERNAL" }?.let { FileScopePath.fromModelReference(it.locator) }
         FileSource(
             resource.id,
             storage.projects
@@ -21,18 +23,14 @@ internal fun workspaceFileSources(
                         ?.title
                         ?.takeIf(String::isNotBlank)
                 }
-                ?: resource.id,
+                ?: root?.relativePath?.takeIf(String::isNotBlank)
+                ?: fallbackName,
             FileSourceKind.WORKSPACE,
             supportsMutation = resource.availability == "READY" && writable(resource.id),
             workspaceBackend = resource.backend,
             available = resource.availability == "READY",
             ownerSessionId = resource.ownerSessionId.takeIf { resource.ownership == "MANAGED" },
-            registeredRoot =
-                resource.takeIf { it.ownership == "EXTERNAL" }?.let {
-                    FileScopePath.fromModelReference(
-                        it.locator,
-                    )
-                },
+            registeredRoot = root,
             cleanupEligible =
                 resource.ownership == "MANAGED" &&
                     resource.availability in

@@ -138,7 +138,7 @@ internal fun PluginImportTargetPicker(
 ) {
     if (review.needsChoice) {
         Text(stringResource(R.string.plugin_import_choose_target))
-        review.candidates.forEach { record ->
+        review.candidates.forEachIndexed { index, record ->
             OutlinedButton(
                 onClick = { onSelected(review.chooseTarget(record.id)) },
                 enabled = !busy,
@@ -146,7 +146,14 @@ internal fun PluginImportTargetPicker(
             ) {
                 Column {
                     Text(stringResource(R.string.connector_update_target, record.name))
-                    Text("${record.versionLabel.orEmpty()} · ${record.id}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(
+                            R.string.plugin_import_target_copy,
+                            index + 1,
+                            record.versionLabel ?: stringResource(R.string.plugin_import_version_unknown),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }

@@ -182,10 +182,11 @@ internal fun ExpertDependenciesEditor(
     onChange: (List<String>) -> Unit,
 ) {
     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    val missingName = stringResource(R.string.expert_missing_dependency_name)
     val missing =
         selected
             .filter { ref -> choices.none { it.reference == ref } }
-            .map { ExpertAbilityChoice(it, it.take(80), false) }
+            .map { ExpertAbilityChoice(it, missingName, false) }
     if (choices.isEmpty() && missing.isEmpty()) Text(stringResource(R.string.expert_no_dependencies))
     (choices + missing).forEach { choice ->
         Row(Modifier.fillMaxWidth()) {

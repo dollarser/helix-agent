@@ -35,7 +35,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 组件要求 compileSdk 37；本次明确升级 compileSdk 至 37、Compose BOM 至 2026.09.00，保持 targetSdk 36 和 minSdk 29。CI 同时保留用于既有兼容探针的 API36 SDK。原生 ABI 为 arm64-v8a/x86_64；16 KiB ELF/ZIP 静态检查和真实 16 KiB 设备运行分别记账。OSC 自动剪贴板、图片及链接自动打开不启用，模型不获得终端输入能力。生产页面验收以 197 任务和证据为准，构建接线不代表验收完成。
 
-当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器显式传入 scope 路径时仍使用该目录。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，Advanced、物理容量和运行环境维护约束仍适用，不再全局排斥 Agent 任务。
+当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器传入所选本地目录的规范绝对路径，终端在该目录原位启动。系统文档树经现有共享存储权限和目录描述符校验定位到同一本地目录时，提供相同入口；仅有文档 URI 时继续使用原生文档操作。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，Advanced、物理容量和运行环境维护约束仍适用，不再全局排斥 Agent 任务。
 
 人工“关闭终端”一次操作终止所选 PTY 及其进程树，内部等待退出证明后按原 identity/generation ACK 并释放名额；不要求用户先停止再结算，不影响其他终端/Job，不删除工作区或重发命令。租期、停止意图、缺失 PID、版本号或安装时间本身均不是退出证明。关闭未能确认进程结束时报告未完成，保留原身份以供重试。
 
@@ -106,6 +106,10 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 - [主题入口](README.md)
 
 ## Decision history
+
+- 2026-12-06：手动终端直接接收本地目录的规范绝对路径。宿主按当前 Android 权限和允许根检查目录，PRoot 进程启动前再次校验；显式目录缺失或不可用时返回 `WORKSPACE_UNAVAILABLE`。抽屉省略目录，首次需要启动时才创建默认目录。
+
+- 2026-12-06：文件管理器的“打开终端”在这次选中的目录新建 shell，保留其他窗口。页面重建或回到前台时按原窗口身份重连；普通抽屉入口仍可恢复已有终端。容量已满时沿用现有容量提示。VS Code 文件资源管理器也支持从选中文件夹打开集成终端。[VS Code Integrated Terminal](https://code.visualstudio.com/docs/terminal/basics#_terminal-basics)
 
 - 2026-12-05：手动 `su` 和 `rish` 的 Android 目录提示符统一加 `host:`，以便在同一 PTY 中辨认宿主环境；退出后恢复 Alpine 提示符。API 36 Pro Debug 实测 Shizuku UID 2000 下的 `host:/ $`、切换目录后的 `host:…/etc/security $` 和退出后的 `/workspace/nested $`；缺少可用 `su` 或 Shizuku 时也返回原终端。API 34 模拟器使用 MagiskSU 30.7 授权 Hilex Pro 后，同一往返测试实测 Android UID 0、真实 TTY 及上述三个提示符；`exit 0` 返回后原 Alpine 进程、目录和导出变量均保留。
 - 2026-12-04：人工终端提示符显示当前 shell 工作目录的最后两层，较深路径前加 `…/`，目录后显示 ` $ `。根目录优先于家目录 `~`。新 PTY 须观察到启动目录的实际提示符才就绪。`su` 使用原有前台授权路径；`rish` 使用远端系统环境，仅为交互 shell 指定提示符。依据见 [Bash PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)、[MagiskSU 的环境设置](https://github.com/topjohnwu/Magisk/blob/v30.7/native/src/core/su/su.cpp#L427-L444) 和 [rish 的参数与环境](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/README.md)。
@@ -318,3 +322,7 @@ Mika 的 [ProcRunner](https://github.com/wangzan101/Mika/blob/15f863d306d2f897bb
 Claude Code 的 `Bash` 和 Gemini CLI 的 `run_shell_command` 在同一工具上提供后台参数；Codex 的可续跑命令在有界等待后返回进程会话。Helix 保留显式后台授权，以适应 Android 进程死亡、执行 owner 和租期约束。[Claude Code](https://code.claude.com/docs/en/interactive-mode#background-bash-commands) · [Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/8ba1fdb293b6647f5f66a0a2fe91cb590d16b6/docs/tools/shell.md) · [Codex](https://github.com/openai/codex/blob/a4f5ee362b77f5d11d0ddd4a82d408f2d8fe08dc/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs#L363)
 
 OpenCode 的 `bash` 使用所选系统 shell，说明工具名本身不能证明解释器。在 Helix 的锁定 Alpine 镜像中 `/bin/sh` 指向 BusyBox，GNU Bash 已随包提供。聊天命令执行 `/bin/bash -c`，新建手动终端执行 `/bin/bash --norc -i`，让用户在终端复现聊天命令时获得相同的语法，并保留既有工作目录提示符。终端的交互环境和进程与聊天独立。脚本的显式解释器、原生 argv、Android 的 `su` 和 `rish` 仍由各自环境决定。[OpenCode v1.2.0](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts#L55) · [GNU Bash 启动参数](https://www.gnu.org/software/bash/manual/html_node/Invoking-Bash.html)
+
+## Decision history — 2026-12-06：同一本地目录共用终端入口
+
+从文件页打开终端时沿用既有目录描述符校验，将系统文档树中已证实可直接访问的目录交给同一个终端入口。切换浏览来源不会改变启动目录，终端在启动时仍独立复核访问范围。

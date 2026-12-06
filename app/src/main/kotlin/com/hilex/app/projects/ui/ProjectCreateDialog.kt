@@ -29,7 +29,6 @@ import com.hilex.app.projects.ProjectDirectoryTarget
 import com.hilex.app.projects.ProjectParentDirectory
 import com.hilex.app.projects.ProjectService
 import com.hilex.app.projects.projectFolderName
-import com.hilex.app.ui.ScopedPathText
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.ui.shared.indicatedVerticalScroll
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +42,9 @@ internal fun ProjectCreateDialog(
     files: FileManagerService,
     parentDirectory: ProjectParentDirectory,
     onDismiss: () -> Unit,
-    existingAction: Int,
+    existingAction: Int = R.string.project_use_existing,
     onExisting: (String) -> Unit,
     onCreated: (String) -> Unit,
-    onArchived: (String) -> Unit = onExisting,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var customName by rememberSaveable { mutableStateOf(false) }
@@ -122,7 +120,7 @@ internal fun ProjectCreateDialog(
                         resources.getString(
                             R.string.project_created_at,
                             location.ifEmpty {
-                                outcome.reference
+                                resources.getString(R.string.chat_directory)
                             },
                         ),
                         Toast.LENGTH_LONG,
@@ -166,9 +164,9 @@ internal fun ProjectCreateDialog(
     if (decision != null) {
         ProjectCreationDecision(
             decision,
-            listOfNotNull(parentLabel, folder).joinToString(" / "),
+            parentDirectory,
+            if (selected != null) selectedLabel else listOfNotNull(parentLabel, folder).joinToString(" / "),
             existingAction,
-            onArchived,
             onExisting,
             actions,
             back = {
@@ -207,7 +205,7 @@ internal fun ProjectCreateDialog(
                 )
                 when {
                     selected != null -> {
-                        ScopedPathText(selected, sourceName, selectedLabel)
+                        ProjectDirectoryLocation(parentDirectory, selected, selectedLabel)
                     }
 
                     parentLabel != null -> {
@@ -314,9 +312,9 @@ private fun ProjectDecisionDialog(
 @Suppress("FunctionName", "LongParameterList")
 private fun ProjectCreationDecision(
     decision: ProjectCreationResult,
+    parent: ProjectParentDirectory,
     label: String?,
     existingAction: Int,
-    onArchived: (String) -> Unit,
     onExisting: (String) -> Unit,
     actions: ProjectActions,
     back: () -> Unit,
@@ -332,28 +330,22 @@ private fun ProjectCreationDecision(
                 back = back,
                 proceed = { confirm(decision.confirmation) },
             ) {
-                ScopedPathText(decision.confirmation.reference, fullLabel = label)
+                ProjectDirectoryLocation(parent, decision.confirmation.reference, label)
                 Text(stringResource(R.string.project_use_contents))
             }
         }
 
         is ProjectCreationResult.Matched -> {
             val project = decision.project
-            val archived = project.archivedAt != null
             ProjectDecisionDialog(
                 R.string.project_already_exists,
-                if (archived) R.string.project_open else existingAction,
+                existingAction,
                 "project-use-existing",
                 actions = actions,
                 back = back,
-                proceed = { (if (archived) onArchived else onExisting)(project.id) },
+                proceed = { onExisting(project.id) },
             ) {
-                Text(
-                    stringResource(
-                        if (archived) R.string.project_archived_match else R.string.project_existing_match,
-                        project.name,
-                    ),
-                )
+                Text(stringResource(R.string.project_existing_match, project.name))
             }
         }
 

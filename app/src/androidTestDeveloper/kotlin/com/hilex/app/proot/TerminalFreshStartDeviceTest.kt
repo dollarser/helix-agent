@@ -79,7 +79,7 @@ class TerminalFreshStartDeviceTest {
         windows: PrefsLineStore,
     ) {
         val previousIds = store.records().map { it.origin.sessionId }.toSet()
-        val started = terminal.start(".", 30_000)
+        val started = terminal.start(leaseMs = 30_000)
         val id = started.sessionId
         try {
             assertEquals("RUNNING", started.phase)

@@ -193,6 +193,14 @@ internal class AppFileServices(
                         persistFileLibrary(context, value)
                     },
                 ),
+            directoryDocumentUri = { path ->
+                val source = documents.source(path)
+                if (source.scopeId.startsWith(SafGrantStore.SCOPE_ID_PREFIX)) {
+                    documents.raw(source.scopeId).directoryUri(source.relativePath)
+                } else {
+                    null
+                }
+            },
             localPathAlternative = { reference ->
                 val source = documents.source(FileScopePath.fromModelReference(reference))
                 verifiedLocalDirectory(source)

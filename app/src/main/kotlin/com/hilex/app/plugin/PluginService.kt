@@ -115,11 +115,13 @@ class PluginService(
 
     fun sessionTitle(sessionId: String): String = storage.sessions.resolve(sessionId).title
 
+    private fun unavailablePluginName() = PluginName(context.getString(com.hilex.app.R.string.plugin_unavailable_name))
+
     /** Composer summary reads committed selection metadata without probing every runtime. */
     fun selectedNames(sessionId: String): List<PluginName> =
         synchronized(catalog.mutationLock) {
             val names = list().associate { it.id to it.pluginName() }
-            catalog.effectiveSelected(sessionId).map { names[it] ?: PluginName(it) }
+            catalog.effectiveSelected(sessionId).map { names[it] ?: unavailablePluginName() }
         }
 
     /** Session selection is the user-facing enablement control; it never edits future defaults. */
@@ -201,7 +203,7 @@ class PluginService(
             val readiness = record?.let { readiness.snapshot(it, items, readable) }
             PluginSessionRow(
                 id,
-                record?.pluginName() ?: PluginName(id),
+                record?.pluginName() ?: unavailablePluginName(),
                 id in selected,
                 record != null && catalog.defaultSelected(id),
                 record != null,

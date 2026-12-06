@@ -168,7 +168,7 @@ private fun FileLibraryRow(
             modifier = Modifier.weight(1f).testTag("files-library-entry-${path.name}"),
         ) {
             Column {
-                Text(if (path.isRoot) source?.displayName ?: path.name else path.name)
+                Text(if (path.isRoot) source?.displayName ?: stringResource(R.string.chat_directory) else path.name)
                 Text(
                     (source?.displayName ?: stringResource(R.string.workspace_unavailable)) + " / " +
                         path.parent.relativePath,

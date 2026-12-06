@@ -30,6 +30,24 @@ data class PtySessionReply(
     val outcome: String = "OK",
 )
 
+class TerminalWorkspaceUnavailable private constructor(
+    cause: Exception,
+) : IllegalStateException(OUTCOME, cause) {
+    companion object {
+        const val OUTCOME = "WORKSPACE_UNAVAILABLE"
+
+        @Suppress("TooGenericExceptionCaught") // Only directory resolution and validation precede this refusal.
+        fun resolve(directory: () -> java.io.File): java.io.File =
+            try {
+                directory().also { require(it.isDirectory) }
+            } catch (cancel: java.util.concurrent.CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                throw TerminalWorkspaceUnavailable(failure)
+            }
+    }
+}
+
 /** Bounded, private same-APK IPC. Queries never replay a submission or acquire a foreground owner. */
 object PtySessionProtocol {
     val START_REFUSALS =
@@ -39,6 +57,8 @@ object PtySessionProtocol {
             "ENVIRONMENT_BUSY",
             "ENVIRONMENT_UPDATE_REQUIRED",
             "ENVIRONMENT_DAMAGED",
+            "ENVIRONMENT_RECOVERY_AVAILABLE",
+            TerminalWorkspaceUnavailable.OUTCOME,
             "ENVIRONMENT_RESET_REQUIRED",
             "ENVIRONMENT_PREPARATION_FAILED",
         )

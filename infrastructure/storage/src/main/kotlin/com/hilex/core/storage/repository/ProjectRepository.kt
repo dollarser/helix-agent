@@ -70,17 +70,6 @@ class ProjectRepository(
         ) { "PROJECT_CHANGED" }
     }
 
-    fun archive(
-        id: String,
-        revision: Long,
-        archived: Boolean,
-        now: Long,
-    ) = transaction {
-        require(now >= 0)
-        check(dao.archive(id, revision, now.takeIf { archived }, now) == 1) { "PROJECT_CHANGED" }
-        if (archived) dao.forgetStartedProject(id)
-    }
-
     fun assign(
         sessionId: String,
         projectId: String?,
@@ -89,8 +78,7 @@ class ProjectRepository(
         if (projectId == null) {
             dao.unbind(sessionId)
         } else {
-            val project = requireNotNull(dao.find(projectId)) { "PROJECT_MISSING" }
-            check(project.archivedAt == null) { "PROJECT_ARCHIVED" }
+            requireNotNull(dao.find(projectId)) { "PROJECT_MISSING" }
             dao.bind(ProjectSessionEntity(sessionId, projectId))
         }
     }

@@ -32,13 +32,13 @@ class ProotSharedStorageDeviceTest {
     @Test fun manualTerminalUsesBothNamesInPlaceAfterReattach() =
         withSharedFile { file ->
             ensureInstalledRuntime(app)
-            val relative = "shared-test-${UUID.randomUUID()}"
-            val workspace = File(app.filesDir, "workspaces/app/terminal/$relative")
+            val workspace = File(file.parentFile, "shared-test-${UUID.randomUUID()}").apply { check(mkdir()) }
             val terminal = requireNotNull(app.appContainer.manualTerminal)
             ActivityScenario.launch(ManualTerminalActivity::class.java).use { activity ->
                 runBlocking {
-                    val started = terminal.start(relative, 60_000)
+                    val started = terminal.start(workspace.canonicalPath, 60_000)
                     try {
+                        assertEquals(workspace.canonicalPath, started.workspace)
                         terminal.attach(started.sessionId).detach()
                         val connection = terminal.attach(started.sessionId)
                         try {

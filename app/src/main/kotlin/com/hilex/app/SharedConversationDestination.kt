@@ -6,7 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.hilex.app.projects.ProjectParentDirectory
-import com.hilex.app.projects.ui.projectRoute
 import com.hilex.app.ui.AppConversationRoute
 import com.hilex.app.ui.CONVERSATION_SETTINGS_ROUTE
 import com.hilex.app.ui.EXPERTS_ROUTE
@@ -104,9 +103,6 @@ internal fun SharedConversationDestination(
         onSessionSettings = { navController.navigateFrom(sourceEntry, CONVERSATION_SETTINGS_ROUTE) },
         projects = container.projects,
         projectParent = remember(container, application) { ProjectParentDirectory(application, container) },
-        onOpenProject = { id ->
-            navController.navigateFrom(sourceEntry, projectRoute(id))
-        },
         onOpenWorkingDirectory = { path ->
             navController.navigateFrom(
                 sourceEntry,

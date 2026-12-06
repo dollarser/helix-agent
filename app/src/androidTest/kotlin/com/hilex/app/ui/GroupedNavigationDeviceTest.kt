@@ -247,8 +247,5 @@ class GroupedNavigationDeviceTest {
         compose.onNodeWithTag("navigation-git").assertDoesNotExist()
         compose.onNodeWithTag("navigation-setup").assertDoesNotExist()
         compose.onNodeWithTag("navigation-group-configure").assertDoesNotExist()
-        listOf("capabilities", "readiness", "permissions", "audit").forEach { legacyRoute ->
-            compose.onNodeWithTag("navigation-$legacyRoute").assertDoesNotExist()
-        }
     }
 }

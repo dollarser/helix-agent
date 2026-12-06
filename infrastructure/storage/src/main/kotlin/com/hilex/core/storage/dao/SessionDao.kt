@@ -4,9 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import com.hilex.core.storage.SessionSummary
 import com.hilex.core.storage.entity.SessionEntity
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 @Suppress("TooManyFunctions") // Keep queries for the same Room table together; pagination must include archived rows.
@@ -34,9 +32,6 @@ interface SessionDao {
             "GROUP BY s.id ORDER BY s.lastActivityAt DESC, s.id ASC",
     )
     fun referenceDirectory(): List<com.hilex.core.storage.ReferenceSessionSummary>
-
-    @Query("SELECT id, title, archivedAt IS NOT NULL AS archived FROM sessions ORDER BY lastActivityAt DESC, id ASC")
-    fun observeSummaries(): Flow<List<SessionSummary>>
 
     /** Affected row count is 0 when the session is missing or already archived. */
     @Query("UPDATE sessions SET archivedAt = :archivedAt WHERE id = :id AND archivedAt IS NULL")

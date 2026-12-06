@@ -124,6 +124,7 @@ internal fun DirectorySyncDialog(
                 items(rules, key = { it.id }) { rule ->
                     SyncRuleRow(
                         rule,
+                        sources,
                         busy,
                         run = { run { requireNotNull(service).run(rule.id) } },
                         toggle = { enabled ->
@@ -229,6 +230,7 @@ private fun SyncRootEditor(
 @Suppress("FunctionName", "LongParameterList")
 private fun SyncRuleRow(
     rule: DirectorySyncRule,
+    sources: List<FileSource>,
     busy: Boolean,
     run: () -> Unit,
     toggle: (Boolean) -> Unit,
@@ -244,7 +246,13 @@ private fun SyncRuleRow(
             else -> R.string.sync_paused
         }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("${rule.left.scope}:${rule.left.path} ↔ ${rule.right.scope}:${rule.right.path}")
+        val unavailable = stringResource(R.string.workspace_unavailable)
+        Text(
+            listOf(rule.left, rule.right).joinToString(" ↔ ") { root ->
+                val name = sources.firstOrNull { it.scopeId == root.scope }?.displayName ?: unavailable
+                listOf(name, root.path).filter(String::isNotEmpty).joinToString(" / ")
+            },
+        )
         Text(stringResource(status), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (rule.conflicts.isNotEmpty()) {
             Text(rule.conflicts.take(5).joinToString("\n"), style = MaterialTheme.typography.bodySmall)

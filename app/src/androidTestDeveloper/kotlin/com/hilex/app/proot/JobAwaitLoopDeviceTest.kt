@@ -54,7 +54,7 @@ class JobAwaitLoopDeviceTest {
                 try {
                     fixture.prepare()
                     if (withTerminal) {
-                        terminalId = requireNotNull(fixture.container.manualTerminal).start(".", 60_000).sessionId
+                        terminalId = requireNotNull(fixture.container.manualTerminal).start(leaseMs = 60_000).sessionId
                     }
                     fixture.submitAwaitJourney(auto, fast, expireLease, releaseWait)
                     if (releaseWait) {

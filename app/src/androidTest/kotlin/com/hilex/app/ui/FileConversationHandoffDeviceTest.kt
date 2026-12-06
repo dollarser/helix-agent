@@ -71,17 +71,33 @@ class FileConversationHandoffDeviceTest {
             }
         }
 
-    @Test fun unavailableDirectoryKeepsTheOriginalConversation() =
+    @Test fun targetAuthorityAcceptsNewDraftWithoutWaitingForPresentationAndRejectsReplacement() =
         runBlocking<Unit> {
             compose.resetDeterministicUiState()
             val chat = compose.container().chatService
-            var original: String? = null
-            compose.runOnIdle { original = chat.newUnassignedDraft() }
-            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { chat.screen.value.openSessionId == original }
-            val failure = runCatching { chat.newDirectoryDraft("scope:ws-missing:work", original) }
-            assertTrue(failure.isFailure)
-            assertEquals(original, chat.screen.value.openSessionId)
-            assertNull(chat.screen.value.directoryRef)
+            compose.runOnIdle {
+                val oldProjection = chat.screen.value
+                val created = requireNotNull(chat.newUnassignedDraft())
+                // Keep the pre-creation projection deliberately stale. Navigation must not consult it.
+                assertNotEquals(created, oldProjection.openSessionId)
+                val staleProjectionGuard = NavigationCompletion({ oldProjection.openSessionId == created })
+                assertFalse(
+                    staleProjectionGuard.complete { error("The stale projection cannot authorize this target") },
+                )
+                assertTrue(chat.isCurrentConversation(created))
+                var opened = 0
+                val valid = NavigationCompletion({ chat.isCurrentConversation(created) })
+                assertTrue(valid.complete { opened++ })
+                assertFalse(valid.complete { opened++ })
+                val late = NavigationCompletion({ chat.isCurrentConversation(created) })
+                val replacement = requireNotNull(chat.newUnassignedDraft())
+                assertFalse(late.complete { opened++ })
+                assertTrue(chat.isCurrentConversation(replacement))
+                val departed = NavigationCompletion({ chat.isCurrentConversation(replacement) })
+                departed.invalidate()
+                assertFalse(departed.complete { opened++ })
+                assertEquals(1, opened)
+            }
         }
 
     @Test fun staleDestinationCannotAttachToAnotherConversation() =

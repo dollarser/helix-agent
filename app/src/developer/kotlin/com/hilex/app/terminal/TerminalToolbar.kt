@@ -34,7 +34,7 @@ import com.hilex.ui.shared.R as SharedR
 internal fun TerminalTopBar(
     state: TerminalPageState,
     model: ManualTerminalViewModel,
-    directory: String,
+    directory: String?,
     onBack: () -> Unit,
     onInfo: () -> Unit,
     onHelp: () -> Unit,
@@ -112,7 +112,7 @@ private fun TerminalOptions(
 private fun TerminalSelector(
     state: TerminalPageState,
     model: ManualTerminalViewModel,
-    directory: String,
+    directory: String?,
     modifier: Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -164,7 +164,7 @@ private fun TerminalSelector(
                     },
                     onClick = {
                         expanded = false
-                        model.open(directoryToStart = directory)
+                        model.start(directory)
                     },
                     enabled = !state.busy,
                     modifier = Modifier.testTag("terminal-new-session"),

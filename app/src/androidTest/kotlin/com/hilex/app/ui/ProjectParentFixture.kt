@@ -221,6 +221,11 @@ internal class ProjectParentFixture : AutoCloseable {
         require(name in owned)
         shell("mkdir -p $path")
         shell("mkdir $path/$name")
+        seedMarker(name)
+    }
+
+    fun seedMarker(name: String) {
+        require(name in owned && exists(name))
         shell("touch $path/$name/keep.txt")
         markers += name
     }

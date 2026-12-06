@@ -218,13 +218,11 @@ class SessionCatalogDeviceTest {
                     .directoryRef,
             )
             val record = requireNotNull(f.storage.projects.find(project))
-            f.storage.projects.archive(project, record.revision, true, 4000)
+            f.storage.projects.update(record.copy(description = "changed"))
             assertThrows(IllegalStateException::class.java) {
                 f.catalog.persistDraft(draft.copy(session = row.copy(id = "stale-project")))
             }
             assertNull(f.storage.sessions.find("stale-project"))
-            val archived = requireNotNull(f.storage.projects.find(project))
-            f.storage.projects.archive(project, archived.revision, false, 5000)
             val fresh = requireNotNull(f.catalog.projectSelection(project))
             f.storage.workspaces.markUnavailable(record.workspaceId)
             assertThrows(IllegalArgumentException::class.java) {

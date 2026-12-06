@@ -65,7 +65,6 @@ class ProjectService internal constructor(
                                 1,
                                 now,
                                 now,
-                                null,
                             )
                         storage.projects.create(record, observed)
                         recordProjectChange(record.id, "project.created")
@@ -172,14 +171,6 @@ class ProjectService internal constructor(
         require(listOf(name, description, instructions).none { '\u0000' in it })
     }
 
-    suspend fun archive(
-        project: ProjectEntity,
-        archived: Boolean,
-    ) = withContext(Dispatchers.IO) {
-        storage.projects.archive(project.id, project.revision, archived, System.currentTimeMillis())
-        recordProjectChange(project.id, if (archived) "project.archived" else "project.restored")
-    }
-
     suspend fun delete(project: ProjectEntity) =
         withContext(Dispatchers.IO) {
             storage.projects.delete(project.id, project.revision)
@@ -193,13 +184,6 @@ class ProjectService internal constructor(
         storage.projects.assign(sessionId, projectId)
         recordProjectMembership(sessionId)
     }
-
-    internal val sessions get() = projectSessionRows(storage.sessions.observeSummaries())
-
-    internal suspend fun records(members: Set<String>) =
-        withContext(Dispatchers.IO) {
-            readProjectRecords(storage, members)
-        }
 }
 
 // Project text and workspace paths never enter diagnostics. Call only after the owning Room transaction returns.

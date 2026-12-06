@@ -220,7 +220,8 @@ class HistoricalTurnLogDeviceTest {
         val row = hasTestTag("session-log-pick-$session")
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("session-log-query").assertDoesNotExist()
-        compose.onNode(row and hasText(session)).assertIsDisplayed()
+        compose.onNode(row and hasText(compose.activity.getString(R.string.session_log_missing))).assertIsDisplayed()
+        compose.onNode(row and hasText(session)).assertDoesNotExist()
         compose.onNode(hasText(title, substring = true), useUnmergedTree = true).assertDoesNotExist()
         compose.onNode(row).performClick()
         val missing = hasText(compose.activity.getString(R.string.session_log_missing)) and hasAnyAncestor(isDialog())

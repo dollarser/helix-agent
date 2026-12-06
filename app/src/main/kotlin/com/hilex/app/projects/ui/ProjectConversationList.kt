@@ -39,7 +39,9 @@ private data class Groups(
     val owner: Map<String, String>,
 ) {
     val byId = projects.associateBy { it.id }
-    val active = projects.filter { it.archivedAt == null }
+
+    fun matching(query: String): List<ProjectEntity> =
+        projects.filter { it.name.contains(query.trim(), true) || it.description.contains(query.trim(), true) }
 }
 
 @Composable
@@ -47,8 +49,6 @@ private data class Groups(
 internal fun ProjectConversationList(
     container: AppContainer,
     focusSearch: Boolean,
-    onDetails: (String) -> Unit,
-    onManageProjects: () -> Unit,
     completion: () -> NavigationCompletion,
     openChat: () -> Unit,
 ) {
@@ -73,8 +73,8 @@ internal fun ProjectConversationList(
     }
     val groups = snapshot?.getOrNull() ?: remember { Groups(emptyList(), emptyMap()) }
     var expanded by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var settingsId by rememberSaveable { mutableStateOf<String?>(null) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var creationSource by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -84,13 +84,12 @@ internal fun ProjectConversationList(
 
     suspend fun openDraft(
         id: String?,
-        global: Boolean,
         expected: String?,
     ) {
         val admission = completion()
         try {
             val opened =
-                if (global) {
+                if (id == null) {
                     chat.newGlobalDraft(expected, admission::isActive)
                 } else {
                     chat.newProjectDraft(id, expected, admission::isActive)
@@ -104,20 +103,17 @@ internal fun ProjectConversationList(
         }
     }
 
-    val access = rememberProjectAccess(parent, actions) { id -> openDraft(id, false, expectedSource) }
+    val access = rememberProjectAccess(parent, actions) { id -> openDraft(id, expectedSource) }
 
-    fun draft(
-        global: Boolean,
-        target: ProjectEntity? = null,
-    ) {
+    fun draft(target: ProjectEntity? = null) {
         val expected = chat.screen.value.openSessionId
         expectedSource = expected
         actions.run {
-            if (!global && target != null) {
+            if (target != null) {
                 val directory = FileScopePath(target.workspaceId, target.relativePath).toModelReference()
                 access(target.id, directory, false)
             } else {
-                openDraft(null, global, expected)
+                openDraft(null, expected)
             }
         }
     }
@@ -136,8 +132,8 @@ internal fun ProjectConversationList(
                     if (search) "history-project-hit-$id" else "history-project-$id",
                     isExpanded,
                     open = { expanded = if (id in expanded) expanded - id else expanded + id },
-                    settings = { editingId = id },
-                    create = { draft(false, project) }.takeIf { project.archivedAt == null },
+                    settings = { settingsId = id },
+                    create = { draft(project) },
                     enabled = !actions.busy,
                 )
             }
@@ -155,7 +151,7 @@ internal fun ProjectConversationList(
                 openChat()
             }
         },
-        onNewConversation = { draft(false) },
+        onNewConversation = { draft() },
         groupsReady = snapshot != null,
         sessionProject = groups.owner::get,
         searchAction = {
@@ -168,30 +164,14 @@ internal fun ProjectConversationList(
                 }
             }
             FilledTonalButton(
-                { draft(true) },
+                { draft() },
                 Modifier.testTag("history-new-chat"),
                 enabled = !actions.busy,
             ) { Text(stringResource(ChatR.string.chat_new_session)) }
         },
-        sections = { showSessions ->
+        sections = { _, showSessions ->
             if (moving == null) actions.error?.let { error -> item("action-error") { Text(stringResource(error)) } }
-            if (service != null) {
-                item("project-heading") {
-                    HistorySectionHeading(stringResource(R.string.nav_projects)) {
-                        TextButton(onManageProjects, Modifier.testTag("history-manage-projects")) {
-                            Text(stringResource(R.string.history_manage_projects))
-                        }
-                    }
-                }
-                projectRows(groups.active, false, showSessions)
-            }
-            item("session-group") {
-                HistorySectionHeading(stringResource(R.string.history_unassigned)) {
-                    TextButton({ draft(false) }, Modifier.testTag("history-new-in-group"), enabled = !actions.busy) {
-                        Text(stringResource(R.string.history_new_unassigned))
-                    }
-                }
-            }
+            projectRows(groups.projects, false, showSessions)
         },
         rowActions = { id, dismiss ->
             if (service != null) {
@@ -202,10 +182,10 @@ internal fun ProjectConversationList(
             }
         },
         projectMatches = { query ->
-            query.isNotBlank() && groups.projects.any { it.name.contains(query.trim(), true) }
+            query.isNotBlank() && groups.matching(query).isNotEmpty()
         },
         searchProjects = { query, showSessions ->
-            projectRows(groups.projects.filter { it.name.contains(query.trim(), true) }, true, showSessions)
+            projectRows(groups.matching(query), true, showSessions)
         },
         hitContext = { id ->
             Text(
@@ -214,9 +194,9 @@ internal fun ProjectConversationList(
             )
         },
     )
-    groups.byId[editingId]?.let { project ->
+    settingsId?.let(groups.byId::get)?.let { project ->
         if (service != null) {
-            ProjectEditor(service, container.fileManager, parent, project, { editingId = null }) { editingId = null }
+            ProjectEditor(service, container.fileManager, parent, project, container.memory) { settingsId = null }
         }
     }
     moving?.let { id ->
@@ -235,14 +215,14 @@ internal fun ProjectConversationList(
             container.fileManager,
             parent,
             onDismiss = { creating = false },
-            existingAction = R.string.project_open,
             onExisting = {
                 creating = false
-                onDetails(it)
+                val existing = groups.byId[it]
+                if (existing != null) draft(existing) else actions.run { openDraft(it, creationSource) }
             },
             onCreated = {
                 creating = false
-                actions.run { openDraft(it, false, creationSource) }
+                actions.run { openDraft(it, creationSource) }
             },
         )
     }
@@ -271,7 +251,7 @@ private fun MembershipDialog(
                         Text(stringResource(R.string.project_remove_session))
                     }
                 }
-                groups.active.filter { it.id != current }.forEach { item ->
+                groups.projects.filter { it.id != current }.forEach { item ->
                     TextButton(
                         { move(item.id) },
                         Modifier.testTag("history-move-to-${item.id}"),

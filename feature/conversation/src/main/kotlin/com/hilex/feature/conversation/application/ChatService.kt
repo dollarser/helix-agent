@@ -731,7 +731,7 @@ class ChatService(
     suspend fun newGlobalDraft(
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
-    ): String? = resolveContextDraft(null, expectedSessionId, admit) { catalog.lastStartedProject(true) }
+    ): String? = resolveContextDraft(expectedSessionId, admit) { catalog.lastStartedProject(true) }
 
     /** Current selection authority; screen projections may still describe the previous conversation. */
     fun isCurrentConversation(sessionId: String): Boolean = openSessionId == sessionId
@@ -741,14 +741,12 @@ class ChatService(
         uri: String,
         expectedSessionId: String?,
         newConversation: Boolean,
-        projectId: String? = null,
-        directory: String? = null,
         admit: () -> Boolean = { true },
     ): String? {
         if (openSessionId != expectedSessionId) return null
         val target =
             if (newConversation) {
-                newContextDraft(projectId, directory, expectedSessionId, admit)
+                newProjectDraft(null, expectedSessionId, admit)
             } else {
                 withContext(Dispatchers.Main.immediate) {
                     expectedSessionId.takeIf { admit() && openSessionId == it }
@@ -758,29 +756,13 @@ class ChatService(
         return target
     }
 
-    /** Validate the location before replacing a draft. A changed destination never retargets the action. */
-    suspend fun newDirectoryDraft(
-        reference: String,
-        expectedSessionId: String?,
-        projectId: String? = null,
-        admit: () -> Boolean = { true },
-    ): String? = newContextDraft(projectId, reference, expectedSessionId, admit)
-
     suspend fun newProjectDraft(
         projectId: String?,
         expectedSessionId: String?,
         admit: () -> Boolean = { true },
-    ): String? = newContextDraft(projectId, null, expectedSessionId, admit)
-
-    private suspend fun newContextDraft(
-        projectId: String?,
-        reference: String?,
-        expectedSessionId: String?,
-        admit: () -> Boolean = { true },
-    ): String? = resolveContextDraft(reference, expectedSessionId, admit) { catalog.projectSelection(projectId) }
+    ): String? = resolveContextDraft(expectedSessionId, admit) { catalog.projectSelection(projectId) }
 
     private suspend fun resolveContextDraft(
-        reference: String?,
         expectedSessionId: String?,
         admit: () -> Boolean,
         project: () -> DraftProject?,
@@ -790,7 +772,6 @@ class ChatService(
                 navigationRevision.value.takeIf { openSessionId == expectedSessionId && admit() }
             } ?: return null
         val selection = withContext(Dispatchers.IO) { project() }
-        val bound = withContext(Dispatchers.IO) { reference?.let(bindSessionDirectory) ?: selection?.directory }
         return withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
             val stillCurrent = { navigationRevision.value == revision && openSessionId == expectedSessionId && admit() }
             drafts.openWhenReady(stillCurrent) {
@@ -798,7 +779,7 @@ class ChatService(
                     sessionDraft?.session?.let { it.providerId to it.modelId } ?: withContext(Dispatchers.IO) {
                         expectedSessionId?.let(catalog::selection)?.let { it.providerId to it.modelId }
                     }
-                if (stillCurrent()) openSessionDraft(bound, selection, model) else null
+                if (stillCurrent()) openSessionDraft(selection?.directory, selection, model) else null
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.hilex.app.ui
 
-import android.content.Context
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -12,11 +11,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
-import com.hilex.app.language.AppLanguage
-import com.hilex.app.language.AppLanguageStore
 import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.runBlocking
@@ -104,6 +102,22 @@ private fun editableProviderRow(): androidx.compose.ui.test.SemanticsMatcher {
     )
 }
 
+internal fun AndroidComposeTestRule<*, *>.clickHistoryItem(tag: String) {
+    waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty() }
+    onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag(tag))
+    onNodeWithTag(tag).performClick()
+    waitForIdle()
+}
+
+internal fun AndroidComposeTestRule<*, *>.searchHistory(text: String) {
+    clickHistoryItem("chat-session-search-open")
+    onNodeWithTag("chat-session-search-field").performTextReplacement(text)
+    waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+        val search = container().chatService.sessionSearch.value
+        search.query == text && !search.loading
+    }
+}
+
 /** Navigates through the production IA. Secondary routes must be reached through their landing. */
 fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
     if (route == "git") {
@@ -113,21 +127,14 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
         waitForIdle()
         return
     }
-    if (route in setOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE, PROJECT_MANAGEMENT_ROUTE)) {
+    if (route in setOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE)) {
         navigatePrimary("sessions")
         openTestNavigation()
         waitForIdle()
         onNodeWithTag("drawer-all-conversations").performScrollTo().performClick()
         waitForIdle()
-        if (route == PROJECT_MANAGEMENT_ROUTE) {
-            waitUntil(
-                ASYNC_UI_TIMEOUT_MILLIS,
-            ) { onAllNodesWithTag("chat-session-list").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("chat-session-list").performScrollToNode(hasTestTag("history-manage-projects"))
-            onNodeWithTag("history-manage-projects").performClick()
-            waitForIdle()
-        } else if (route == CONVERSATION_SEARCH_ROUTE) {
-            onNodeWithTag("chat-session-search-open").performClick()
+        if (route == CONVERSATION_SEARCH_ROUTE) {
+            clickHistoryItem("chat-session-search-open")
         }
         return
     }
@@ -214,17 +221,3 @@ private fun drawerGroupForRoute(route: String): String? =
         "files", "browser", "terminal" -> "navigation-group-tools"
         else -> if (route == "settings" || route.startsWith("settings/")) "navigation-group-settings" else null
     }
-
-/**
- * HXA-069: a zh-CN [Context] for the locale-deterministic UI fixtures. The headless
- * `createComposeRule()` composes in the app context's locale — en-US on an English-locale
- * emulator, because [HelixApplication] is instantiated before the runner's ZH_CN pin takes
- * effect. These fixtures assert the app's canonical Chinese-first copy, so they compose inside
- * a zh-CN `LocalContext` (the same createConfigurationContext primitive the app applies via
- * AppLanguageStore.wrapForLocale) to stay independent of the device locale.
- */
-fun canonicalZhContext(): Context =
-    AppLanguageStore.wrapForLocale(
-        InstrumentationRegistry.getInstrumentation().targetContext.applicationContext,
-        AppLanguageStore.localeListFor(AppLanguage.ZH_CN),
-    )
