@@ -724,6 +724,7 @@ internal fun AppConversationRoute(
                     composerAvailability =
                         ComposerAvailability(
                             input = buffer.editable && editMessageId == null,
+                            submitting = buffer.sending,
                             attachments = !buffer.sending && screen.pendingDisclosure == null,
                             delivery =
                                 buffer.editable && buffer.canSubmit && editMessageId == null &&
@@ -744,10 +745,6 @@ internal fun AppConversationRoute(
 
                                     editMessageId != null -> {
                                         R.string.composer_editing_message
-                                    }
-
-                                    buffer.sending -> {
-                                        R.string.composer_submitting
                                     }
 
                                     screen.pendingDisclosure != null -> {
