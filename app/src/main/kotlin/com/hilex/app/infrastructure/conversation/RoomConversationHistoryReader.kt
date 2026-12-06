@@ -13,6 +13,7 @@ import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
 import com.hilex.app.infrastructure.agent.recoveryInspectionPromptIds
 import com.hilex.app.infrastructure.chat.messageImages
 import com.hilex.app.proot.ProotToolModule
+import com.hilex.app.proot.isForegroundProotCall
 import com.hilex.app.proot.prootRecoveryEligible
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.ProviderService
@@ -260,7 +261,7 @@ internal class RoomConversationHistoryReader(
             val call = row.call
             val interruptedProot =
                 prootRecoveryEligible(row.turnState, call.state) &&
-                    call.name in setOf("bash", "skills_run")
+                    storage.isForegroundProotCall(call)
             ConversationToolSnapshot(
                 turnId = call.turnId,
                 callId = call.callId,

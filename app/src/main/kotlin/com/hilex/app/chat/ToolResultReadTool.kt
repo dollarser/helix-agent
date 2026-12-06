@@ -227,7 +227,7 @@ internal object ToolResultReadTool {
             put("contentKind", "tool_result")
             put("paginationScope", "result_body")
             put("resultRef", reference)
-            if (toolName in ToolResultContract.capturedLogTools) {
+            if (toolName in ToolResultContract.executionTools) {
                 if (logAvailable) {
                     put("logRef", reference)
                     put("logReadTool", ToolResultContract.LOG_READ_TOOL)

@@ -11,6 +11,7 @@ import com.hilex.core.policy.SessionPermissionSource
 import com.hilex.core.policy.ToolAvailabilitySource
 import com.hilex.runtime.proot.ipc.ProotJobCommand
 import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -68,11 +69,35 @@ class LinuxSessionPermissionRecheckTest {
         assertEquals("SESSION_OPERATION_DENIED", codeOf(failed))
     }
 
+    @Test fun backgroundDisableIsIndependentOfForegroundAndAppliesInFullAccess() {
+        val gate =
+            recheck(
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                disabledKey = BashBackgroundPermission.AVAILABILITY_KEY,
+            )
+        assertNull(gate.check(linuxCall()))
+        val refused = gate.check(linuxCall().copy(runInBackground = true)) as ToolExecutorResult.Failed
+        assertEquals("SESSION_TOOL_DISABLED", codeOf(refused))
+        assertTrue(refused.sideEffectFree)
+    }
+
+    @Test fun backgroundDenyAtSubmitDoesNotDenySynchronousCommands() {
+        val rule =
+            SessionPermissionConfig.custom(
+                mapOf(OperationEffect.BACKGROUND_COMMAND_EXECUTION to OperationRule.DENY),
+            )
+        val gate = recheck(rule)
+        assertNull(gate.check(linuxCall()))
+        val refused = gate.check(linuxCall().copy(runInBackground = true)) as ToolExecutorResult.Failed
+        assertEquals("SESSION_OPERATION_DENIED", codeOf(refused))
+        assertTrue(refused.sideEffectFree)
+    }
+
     @Test fun shellCannotPromiseExternalReadOrWriteContainmentAtSubmit() {
-        for (name in listOf(LinuxRunTool.NAME, DetachedJobTools.START)) {
+        for (background in listOf(false, true)) {
             for (effect in listOf(OperationEffect.FILE_READ_EXTERNAL, OperationEffect.FILE_MUTATION_EXTERNAL)) {
                 val gate = recheck(SessionPermissionConfig.custom(mapOf(effect to OperationRule.DENY)))
-                val refused = gate.check(linuxCall().copy(originalToolName = name)) as ToolExecutorResult.Failed
+                val refused = gate.check(linuxCall().copy(runInBackground = background)) as ToolExecutorResult.Failed
                 assertEquals("SESSION_OPERATION_DENIED", codeOf(refused))
                 assertTrue(refused.sideEffectFree)
             }
@@ -177,8 +202,8 @@ class LinuxSessionPermissionRecheckTest {
         val denied =
             recheck(
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
-                ToolAvailabilityState.DISABLED,
-                {
+                global = ToolAvailabilityState.DISABLED,
+                workspaceValid = {
                     probes++
                     true
                 },
@@ -202,11 +227,15 @@ class LinuxSessionPermissionRecheckTest {
     private fun recheck(
         config: SessionPermissionConfig,
         global: ToolAvailabilityState? = null,
+        disabledKey: String? = null,
         workspaceValid: (LinuxRunTool.ParsedLinuxCall) -> Boolean = { true },
     ): LinuxSessionPermissionRecheck =
         LinuxSessionPermissionRecheck(
             permissions = SessionPermissionSource { config },
-            availability = ToolAvailabilitySource { _, _, _, _ -> ToolAvailabilityStates(global = global) },
+            availability =
+                ToolAvailabilitySource { _, key, _, _ ->
+                    ToolAvailabilityStates(global = if (key == disabledKey) ToolAvailabilityState.DISABLED else global)
+                },
             classifier = SessionToolEffectClassifier { "ws-1" },
             descriptor = LinuxRunTool.descriptor(),
             workspaceValid = workspaceValid,

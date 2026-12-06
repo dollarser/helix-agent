@@ -80,6 +80,8 @@ class ProotTerminalUiDeviceTest {
                 compose.onNodeWithTag("terminal-help-content").assertExists()
                 compose.onNodeWithTag("terminal-help-close").performClick()
                 compose.onNodeWithTag("terminal-help-content").assertDoesNotExist()
+                send(scenario, "parts=(Bash ready); printf '%s %s' \"\${parts[@]}\" > shell.txt\n")
+                awaitFile(workspace, "shell.txt", "Bash ready")
                 send(
                     scenario,
                     "export KEEP=preserved; printf '中文' > chinese.txt; printf '\\033[32mHELIX_中文_READY\\033[0m\\n'\n",
@@ -303,7 +305,7 @@ class ProotTerminalUiDeviceTest {
             assertEquals("ACCEPTED", connection.write("cd /system/etc/security\n".toByteArray()))
             awaitOutput(prompt("host:…/etc/security $ "))
             assertEquals("ACCEPTED", connection.write("exit 0\n".toByteArray()))
-            // Alpine ash queries the cursor position immediately after writing PS1.
+            // Terminal control sequences may follow the guest prompt.
             awaitOutput(Regex("(?:^|[\\r\\n])" + Regex.escape("/workspace/nested $ ") + "(?=\\x1b|$)"))
         } else {
             val error =

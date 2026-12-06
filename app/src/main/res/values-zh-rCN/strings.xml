@@ -139,6 +139,7 @@
     <string name="approval_input_inline_json">内联 JSON 值（%1$s 字节）</string>
     <string name="approval_limits_value">超时 %1$s s · JS 堆 %2$s MiB · 输出上限 %3$s KiB</string>
     <string name="approval_limits_proot">超时 %1$s s（停止进程组）· 输出上限 8 MiB · 可访问网络和 Hilex 私有数据；请只批准信任的命令</string>
+    <string name="approval_limits_proot_background">调用返回后可继续在后台运行 · 租期 %1$s s（停止进程组）· 输出上限 8 MiB · 可访问网络和 Hilex 私有数据；请只批准信任的命令</string>
     <string name="approval_source_builtin">内置工具</string>
     <string name="approval_source_plugin">插件：%1$s</string>
     <string name="approval_source_mcp">MCP 服务器：%1$s</string>
@@ -839,6 +840,7 @@
     <string name="settings_perm_effect_remote_business_mutation">远端业务变更</string>
     <string name="settings_perm_effect_device_system_mutation">设备与系统变更</string>
     <string name="settings_perm_effect_command_execution">命令执行</string>
+    <string name="settings_perm_background_command">后台运行命令</string>
     <string name="settings_perm_tightened_effective">后续操作已生效</string>
     <string name="settings_perm_tightened_still_running">仍有 %1$d 个此前启动任务</string>
     <string name="settings_perm_tightened_stop">停止</string>

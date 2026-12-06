@@ -35,11 +35,11 @@ internal object DetachedCommandProjection {
         }
 
     fun pending(
-        toolName: String,
+        background: Boolean,
         callState: String,
         accepted: Boolean,
         terminal: DetachedCommandFacts?,
     ): Boolean =
-        toolName == "code_linux_job_start" && terminal?.settled != true &&
+        background && terminal?.settled != true &&
             (terminal != null || accepted || callState in setOf("NEEDS_REVIEW", "INTERRUPTED"))
 }

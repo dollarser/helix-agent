@@ -34,7 +34,7 @@ object ToolPurpose {
     ): Int =
         CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: when {
             name == "documents_edit" -> officeEditActionRes(arguments)
-            name == "code_linux_job_start" -> R.string.tool_job_start
+            isBackgroundBash(name, arguments) -> R.string.tool_job_start
             name in CommandTitle.launchers -> R.string.tool_run_command
             isRead(name) -> R.string.tool_purpose_read
             isInspect(name) -> R.string.tool_purpose_inspect

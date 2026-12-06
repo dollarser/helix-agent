@@ -55,7 +55,7 @@ class DetachedJobRegistrationDeviceTest {
                 context.appContainer.chatService
             }, { LinuxRuntimeGate.READY }, { emptySet() }, {
                 workspace.prepareResult(it)
-            })
+            }, LinuxRunTool.executor { _, _ -> error("Background call reached foreground executor") })
         assertEquals(0, budgetAccesses)
         storage.sessions.create(id, "Registered detached job", null, null, 1)
         storage.sessionPermissionConfigs.setForSession(
@@ -65,11 +65,11 @@ class DetachedJobRegistrationDeviceTest {
         )
         storage.turns.start(id, id, 2)
         val args = originalArguments(root.name)
-        storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", args.toString(), "RUNNING")
+        storage.toolCalls.append(id, id, id, LinuxRunTool.NAME, "1", args.toString(), "RUNNING")
         val start =
             ExecutableToolCall(
                 id,
-                DetachedJobTools.START,
+                LinuxRunTool.NAME,
                 "1",
                 args,
                 ExecutionTargetType.LOCAL_PROOT,
@@ -104,6 +104,7 @@ class DetachedJobRegistrationDeviceTest {
                 "artifacts",
                 kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("result.txt"))),
             )
+            put("run_in_background", true)
             put("leaseSeconds", 10)
         }
 

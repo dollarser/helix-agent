@@ -51,7 +51,7 @@ class TurnRecoveryActions(
         execute(turnId, RecoveryOperation.QUERY_RESULT) { summary, source ->
             if (prootAvailable) {
                 summary.pendingReview
-                    .filter { it.toolName in PROOT_TOOL_NAMES }
+                    .filter { it.foregroundProot }
                     .forEach { call -> onInspectProot(source.turnId, call.callId, false) }
             }
             onReconciled()
@@ -141,10 +141,6 @@ class TurnRecoveryActions(
                     },
             )
         }
-    }
-
-    private companion object {
-        val PROOT_TOOL_NAMES: Set<String> = setOf("bash", "skills_run")
     }
 }
 

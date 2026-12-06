@@ -32,7 +32,7 @@ internal class DetachedJobUserActions(
     fun isLaunchWaiting(job: BackgroundJobUi): Boolean {
         val call = storage.toolCalls.byTurnAndCallId(job.turnId, job.callId) ?: return false
         val mode = (Json.parseToJsonElement(call.argsJson) as? JsonObject)?.get("waitMode") as? JsonPrimitive
-        return call.name == DetachedJobTools.START && call.state == "RUNNING" && mode?.content == "AUTO" &&
+        return call.isDetachedBash() && call.state == "RUNNING" && mode?.content == "AUTO" &&
             observations.isOriginalLaunchWaiting(job.sessionId, job.callId)
     }
 
@@ -43,7 +43,6 @@ internal class DetachedJobUserActions(
     ): BackgroundJobActionOutcome {
         val binding = ProotJobBindingStore(storage).resolveDetached(job.sessionId, job.callId)
         check(binding.turnId == job.turnId) { "Original Job turn changed" }
-        check(storage.toolCalls.byTurnAndCallId(job.turnId, job.callId)?.name == DetachedJobTools.START)
         val id = UUID.randomUUID().toString()
         observeAction(id, job, action, "REQUESTED")
         val result =

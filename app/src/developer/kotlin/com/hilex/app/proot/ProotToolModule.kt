@@ -155,7 +155,8 @@ internal object ProotToolModule {
                     persistForegroundResult(storage, call, record, archive)
                 },
             )
-        registerForeground(registry, executor, liveWorkspace, storage, bridgeDecorator, skills)
+        val runner = foregroundRunner(executor, liveWorkspace, storage)
+        skills?.let { SkillScriptRunTool.register(registry, it, runner, bridgeDecorator) }
         ProotLogTool.register(context, storage, registry, secretValues)
         userJobActions =
             DetachedJobRegistration.register(
@@ -167,6 +168,7 @@ internal object ProotToolModule {
                 { availabilityGate() },
                 secretValues,
                 liveWorkspace::prepareResult,
+                LinuxRunTool.executor(runner),
                 bridgeDecorator,
             )
     }
@@ -191,32 +193,24 @@ internal object ProotToolModule {
         File(appContext.cacheDir, "proot-results"),
     ).produced(requireNotNull(call.turnId), call.toolCallId)
 
-    private fun registerForeground(
-        registry: ToolRegistry,
+    private fun foregroundRunner(
         executor: LinuxRunTool.LinuxExecutor,
         workspace: LinuxLiveWorkspace,
         storage: HelixStorage,
-        bridgeDecorator: (com.hilex.tools.framework.ToolExecutor) -> com.hilex.tools.framework.ToolExecutor,
-        skills: com.hilex.extensions.skills.SkillRepository?,
-    ) {
-        val runner =
-            LinuxRunTool.LinuxExecutor { call, cancel ->
-                when (val prepared = workspace.prepareResult(call)) {
-                    is LinuxRunTool.ParsedResult.ParseFailure -> {
-                        LinuxRunTool.failed(prepared.detail, "WORKSPACE_UNAVAILABLE")
-                    }
+    ) = LinuxRunTool.LinuxExecutor { call, cancel ->
+        when (val prepared = workspace.prepareResult(call)) {
+            is LinuxRunTool.ParsedResult.ParseFailure -> {
+                LinuxRunTool.failed(prepared.detail, "WORKSPACE_UNAVAILABLE")
+            }
 
-                    is LinuxRunTool.ParsedResult.Ok -> {
-                        try {
-                            executor.execute(prepared.call, cancel)
-                        } finally {
-                            observeForegroundExecution(storage)
-                        }
-                    }
+            is LinuxRunTool.ParsedResult.Ok -> {
+                try {
+                    executor.execute(prepared.call, cancel)
+                } finally {
+                    observeForegroundExecution(storage)
                 }
             }
-        registry.register(LinuxRunTool.descriptor(), bridgeDecorator(LinuxRunTool.executor(runner)))
-        skills?.let { SkillScriptRunTool.register(registry, it, runner, bridgeDecorator) }
+        }
     }
 
     private fun prepareForegroundRecovery(
@@ -394,7 +388,7 @@ internal object ProotToolModule {
         turnId: String,
         callId: String,
     ): DetachedCommandFacts? {
-        if (storage.toolCalls.byTurnAndCallId(turnId, callId)?.name != "code_linux_job_start") return null
+        if (storage.toolCalls.byTurnAndCallId(turnId, callId)?.isDetachedBash() != true) return null
         val sessionId = storage.turns.resolve(turnId).sessionId
         val original = ProotJobBindingStore(storage).resolveDetached(sessionId, callId)
         return DetachedJobObservationStore(storage).read(original)

@@ -47,6 +47,9 @@ class DetachedJobDashboardDeviceTest {
             val old = seed(storage)
             assertTrue(storage.turns.collectResult(old, System.currentTimeMillis()))
             val latest = seed(storage)
+            val foreground = seed(storage, detached = false)
+            assertFalse(storage.isForegroundProotCall(storage.toolCalls.resolve(old)))
+            assertTrue(storage.isForegroundProotCall(storage.toolCalls.resolve(foreground)))
             storage.withTransaction {
                 repeat(201) { storage.turns.start("later-$it", latest, Long.MAX_VALUE - 300 + it) }
             }
@@ -59,7 +62,9 @@ class DetachedJobDashboardDeviceTest {
             terminal(storage, old, settled = false)
             assertTrue(DetachedJobDashboard.read(storage).single { it.callId == old }.settlementPending)
             settle(storage, old)
-            assertFalse(storage.toolCalls.detachedJobCandidates(1).any { it.callId == old })
+            terminal(storage, latest, settled = true)
+            assertEquals(listOf(latest), storage.toolCalls.detachedJobCandidates(1).map { it.callId })
+            assertFalse(storage.toolCalls.detachedJobCandidates().any { it.callId == foreground })
         } finally {
             storage.close()
             context.deleteDatabase(name)
@@ -139,14 +144,18 @@ class DetachedJobDashboardDeviceTest {
                 com.hilex.core.storage.content.ContentRef.parse(
                     requireNotNull(storage.toolResults.byToolCall(id)?.contentRef),
                 )
+            val other = seed(storage, accepted = false)
+            terminal(storage, other, settled = true)
             assertTrue(File(File(root, "content"), ref.relativePath).delete())
-            assertEquals(CommandDetailState.UNKNOWN, DetachedJobDashboard.read(storage).single().state)
+            val jobs = DetachedJobDashboard.read(storage)
+            assertEquals(CommandDetailState.SUCCEEDED, jobs.single { it.callId == other }.state)
+            assertEquals(CommandDetailState.UNKNOWN, jobs.single { it.callId == id }.state)
             assertEquals(
                 CommandDetailState.UNKNOWN,
                 requireNotNull(CommandResultBrowser.browseSync(storage, id, id)).state,
             )
             terminal(storage, id, settled = false)
-            val job = DetachedJobDashboard.read(storage).single()
+            val job = DetachedJobDashboard.read(storage).single { it.callId == id }
             assertEquals(CommandDetailState.SUCCEEDED, job.state)
             assertTrue(job.settlementPending)
             val detail = requireNotNull(CommandResultBrowser.browseSync(storage, id, id))
@@ -163,6 +172,7 @@ class DetachedJobDashboardDeviceTest {
         storage: HelixStorage,
         accepted: Boolean = true,
         malformed: Boolean = false,
+        detached: Boolean = true,
     ): String {
         val id = UUID.randomUUID().toString()
         storage.sessions.create(id, "Background fixture", null, null, 1)
@@ -177,14 +187,19 @@ class DetachedJobDashboardDeviceTest {
             }
             settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
         }
-        storage.toolCalls.append(id, id, id, DetachedJobTools.START, "1", """{"script":"sleep 30"}""", "COMPLETED")
+        val args =
+            buildJsonObject {
+                put("script", "sleep 30")
+                put("run_in_background", detached)
+            }
+        storage.toolCalls.append(id, id, id, LinuxRunTool.NAME, "1", args.toString(), "COMPLETED")
         storage.runtimeJobs.prepare(
             ProotJobEntity(
                 id,
                 id,
                 buildJsonObject {
                     put("version", ProotJobBindingStore.PAYLOAD_VERSION)
-                    put("executionMode", "DETACHED")
+                    if (detached) put("executionMode", "DETACHED")
                     put("sessionId", id)
                     put("turnId", id)
                     put("toolCallId", id)

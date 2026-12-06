@@ -81,6 +81,7 @@ data class SessionPermissionConfig(
                         OperationEffect.REMOTE_BUSINESS_MUTATION to OperationRule.ASK,
                         OperationEffect.DEVICE_SYSTEM_MUTATION to OperationRule.ASK,
                         OperationEffect.COMMAND_EXECUTION to OperationRule.ASK,
+                        OperationEffect.BACKGROUND_COMMAND_EXECUTION to OperationRule.ASK,
                     )
                 }
 
@@ -93,6 +94,7 @@ data class SessionPermissionConfig(
                         OperationEffect.REMOTE_BUSINESS_MUTATION to OperationRule.ASK,
                         OperationEffect.DEVICE_SYSTEM_MUTATION to OperationRule.ASK,
                         OperationEffect.COMMAND_EXECUTION to OperationRule.ASK,
+                        OperationEffect.BACKGROUND_COMMAND_EXECUTION to OperationRule.ASK,
                     )
                 }
 
@@ -109,6 +111,7 @@ data class SessionPermissionConfig(
                         OperationEffect.REMOTE_BUSINESS_MUTATION to OperationRule.DENY,
                         OperationEffect.DEVICE_SYSTEM_MUTATION to OperationRule.DENY,
                         OperationEffect.COMMAND_EXECUTION to OperationRule.DENY,
+                        OperationEffect.BACKGROUND_COMMAND_EXECUTION to OperationRule.DENY,
                     )
                 }
 

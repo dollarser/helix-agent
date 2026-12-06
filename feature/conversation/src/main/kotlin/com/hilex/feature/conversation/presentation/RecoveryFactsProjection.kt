@@ -60,6 +60,7 @@ data class ToolCallFact(
     val state: String,
     /** Immutable effect-review decision; executor state is intentionally never rewritten. */
     val reviewDecision: String? = null,
+    val foregroundProot: Boolean = false,
 )
 
 /**

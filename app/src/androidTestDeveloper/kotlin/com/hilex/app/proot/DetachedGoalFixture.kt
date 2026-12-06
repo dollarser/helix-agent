@@ -82,7 +82,7 @@ internal class DetachedGoalFixture(
             )
         server.arm(
             listOf(
-                ScriptedTaskModelServer.Step(DetachedJobTools.START) {
+                ScriptedTaskModelServer.Step(LinuxRunTool.NAME) {
                     buildJsonObject {
                         put("script", script)
                         put(
@@ -91,6 +91,7 @@ internal class DetachedGoalFixture(
                                 listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
                             ),
                         )
+                        put("run_in_background", true)
                         put("leaseSeconds", 20)
                     }.toString()
                 },
@@ -130,12 +131,12 @@ internal class DetachedGoalFixture(
                     .id
             return storage.toolCalls
                 .listByTurn(admittedTurn)
-                .single { it.name == DetachedJobTools.START }
+                .single { it.name == LinuxRunTool.NAME }
                 .callId
         }
         server.arm(
             listOf(
-                ScriptedTaskModelServer.Step(DetachedJobTools.START) {
+                ScriptedTaskModelServer.Step(LinuxRunTool.NAME) {
                     buildJsonObject {
                         val delay =
                             if (expireLease) {
@@ -152,6 +153,7 @@ internal class DetachedGoalFixture(
                                 listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
                             ),
                         )
+                        put("run_in_background", true)
                         put("leaseSeconds", if (expireLease) 2 else 20)
                         if (auto) {
                             put("waitMode", "AUTO")
@@ -211,7 +213,7 @@ internal class DetachedGoalFixture(
 
     fun originalResult(): String {
         val currentTurn = storage.turns.listBySession(session).single()
-        val call = storage.toolCalls.listByTurn(currentTurn.id).single { it.name == DetachedJobTools.START }
+        val call = storage.toolCalls.listByTurn(currentTurn.id).single { it.name == LinuxRunTool.NAME }
         val binding = ProotJobBindingStore(storage).resolveDetached(session, call.callId)
         val run = storage.goalRuns.listByGoal(goal).single()
         leaseId =

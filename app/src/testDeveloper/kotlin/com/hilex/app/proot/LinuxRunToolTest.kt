@@ -43,10 +43,11 @@ class LinuxRunToolTest {
             }
         val expected = mapOf("LANG" to "C.UTF-8", "TERM" to "2", "USER" to "true")
         val invalidValues = listOf(emptyArgs(), jsonArrayOf("C"), JsonNull)
-        for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
+        val descriptor = LinuxRunTool.descriptor()
+        for (background in listOf(false, true)) {
             fun parse(arguments: JsonObject): LinuxRunTool.ParsedResult {
                 val input = call(arguments).copy(toolName = descriptor.name.value)
-                return if (input.toolName == DetachedJobTools.START) {
+                return if (background) {
                     DetachedJobTools.parsed(input)
                 } else {
                     LinuxRunTool.parsed(input)
@@ -57,6 +58,7 @@ class LinuxRunToolTest {
                 args {
                     put("script", "pwd")
                     put("environment", environment)
+                    put("run_in_background", background)
                 }
 
             val arguments = command(valid)
@@ -121,22 +123,13 @@ class LinuxRunToolTest {
         val pathHelp = (schema.getValue("description") as JsonPrimitive).content
         assertTrue(pathHelp.contains("current session working directory"))
         assertEquals(original["files"], properties["files"])
-        val job = DetachedJobTools.start()
-        for (tool in listOf(descriptor, job)) {
-            val projected = ToolModelSchemaProjection.project(tool)
-            val model =
-                kotlinx.serialization.json.Json
-                    .parseToJsonElement(projected.inputSchemaJson) as JsonObject
-            assertEquals(tool.description, projected.description)
-            assertTrue(projected.description.contains("/workspace"))
-            assertTrue(projected.description.contains("/sdcard"))
-            assertEquals(tool.inputSchema["required"], model["required"])
-            val business = tool.inputSchema["properties"] as JsonObject
-            assertEquals(jsonArrayOf("script"), model["required"])
-            assertFalse("argv" in business)
-            assertFalse("description" in business)
-            assertEquals(business.keys + "description", (model["properties"] as JsonObject).keys)
-        }
+        assertTrue(exposed.description.contains("/workspace"))
+        assertTrue(exposed.description.contains("/sdcard"))
+        assertEquals(jsonArrayOf("script"), schema["required"])
+        assertFalse("argv" in original)
+        assertFalse("description" in original)
+        assertTrue("run_in_background" in original)
+        assertEquals(original.keys + "description", properties.keys)
     }
 
     // ------------------------------------------------------------------ descriptor
@@ -171,12 +164,13 @@ class LinuxRunToolTest {
                     put("script", "true")
                     put(name, value)
                 }
-            for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
-                assertTrue(
-                    ToolSchemaValidator.validate(descriptor.inputSchema, arguments) is ToolSchemaValidation.Invalid,
-                )
-            }
-            assertTrue(DetachedJobTools.parsed(call(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
+            assertTrue(
+                ToolSchemaValidator.validate(
+                    LinuxRunTool.descriptor().inputSchema,
+                    arguments,
+                ) is ToolSchemaValidation.Invalid,
+            )
+            assertTrue(DetachedJobTools.parsed(backgroundCall(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
             val result =
                 LinuxRunTool
                     .executor {
@@ -223,15 +217,13 @@ class LinuxRunToolTest {
                 args { put("script", "") },
                 args { put("script", "x".repeat(8193)) },
             )
-        for (descriptor in listOf(LinuxRunTool.descriptor(), DetachedJobTools.start())) {
-            for (arguments in malformed) {
-                val validation = ToolSchemaValidator.validate(descriptor.inputSchema, arguments)
-                assertTrue(validation is ToolSchemaValidation.Invalid)
-            }
+        for (arguments in malformed) {
+            val validation = ToolSchemaValidator.validate(LinuxRunTool.descriptor().inputSchema, arguments)
+            assertTrue(validation is ToolSchemaValidation.Invalid)
         }
         val runner = LinuxRunTool.executor { _, _ -> error("Invalid command was executed") }
         for (arguments in malformed + listOf(args { put("script", " \t") }, args { put("script", "a\u0000b") })) {
-            assertTrue(DetachedJobTools.parsed(call(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
+            assertTrue(DetachedJobTools.parsed(backgroundCall(arguments)) is LinuxRunTool.ParsedResult.ParseFailure)
             val result = runner.execute(call(arguments))
             assertTrue(result is ToolExecutorResult.Failed && result.sideEffectFree)
         }
@@ -239,7 +231,7 @@ class LinuxRunToolTest {
             val arguments = args { put("script", text) }
             val expected = ProotJobCommand.Script(text)
             assertEquals(expected, parsedOk(arguments).command)
-            val detached = DetachedJobTools.parsed(call(arguments)) as LinuxRunTool.ParsedResult.Ok
+            val detached = DetachedJobTools.parsed(backgroundCall(arguments)) as LinuxRunTool.ParsedResult.Ok
             assertEquals(expected, detached.call.command)
         }
     }
@@ -444,6 +436,8 @@ class LinuxRunToolTest {
                 (result as LinuxRunTool.ParsedResult.ParseFailure).detail.contains(messagePart),
         )
     }
+
+    private fun backgroundCall(args: JsonObject) = call(JsonObject(args + ("run_in_background" to JsonPrimitive(true))))
 
     private fun call(args: JsonObject): ExecutableToolCall =
         ExecutableToolCall(

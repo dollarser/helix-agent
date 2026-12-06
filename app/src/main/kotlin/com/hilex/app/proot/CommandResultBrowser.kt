@@ -3,6 +3,7 @@ package com.hilex.app.proot
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.presentation.COMMAND_TOOL_NAMES
+import com.hilex.feature.conversation.presentation.isBackgroundBash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,6 +46,8 @@ internal object CommandResultBrowser {
             } else {
                 CommandBrowseFacts(null, null, false)
             }
+        // A detached job's terminal receipt establishes its outcome independently of its launch body.
+        val missingResult = content.isFailure && browse.archive == null && !isBackgroundBash(call.name, call.argsJson)
         return CommandResultProjection.project(
             callId = call.callId,
             toolName = call.name,
@@ -56,16 +59,9 @@ internal object CommandResultBrowser {
                     sessionId = turn.sessionId,
                     resultStatus = result?.status,
                     resultSummary = result?.summary,
-                    // A missing body is not a new execution or a UI crash. Independent terminal
-                    // receipts/archives remain readable; otherwise the projection says unknown.
                     resultContent = content.getOrNull(),
                 ),
-            browse =
-                browse.copy(
-                    archiveReadFailed =
-                        browse.archiveReadFailed ||
-                            (content.isFailure && browse.archive == null),
-                ),
+            browse = browse.copy(archiveReadFailed = browse.archiveReadFailed || missingResult),
             scopeLabel = scopeLabel,
         )
     }

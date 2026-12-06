@@ -78,6 +78,35 @@ class SessionPermissionStageTest {
 
     // ------------------------------------------------------------------ availability
 
+    @Test fun detachedDisableStopsOnlyBackgroundBeforeApproval() {
+        val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
+        val availability =
+            ToolAvailabilitySource { _, key, _, workspace ->
+                val disabled = key == BashBackgroundPermission.AVAILABILITY_KEY && workspace == "ws-1"
+                ToolAvailabilityStates(workspace = if (disabled) ToolAvailabilityState.DISABLED else null)
+            }
+        val dispatcher =
+            dispatcherWith(source, availability, ScriptedClassifier(CallEffectClassification(OperationFootprint())))
+        val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        val input =
+            Json
+                .parseToJsonElement(
+                    """{"type":"object","properties":{"run_in_background":{"type":"boolean"}}}""",
+                ).jsonObject
+        registerTool(TestFixtures.builtIn(name = "bash").copy(inputSchema = input), executor)
+        val foreground = request(WorkspaceScope("ws-1")).copy(toolName = ToolName("bash"))
+        assertTrue(dispatcher.dispatch(foreground) is ToolDispatchOutcome.Succeeded)
+        val background =
+            foreground.copy(
+                toolCallId = "call-2",
+                args = Json.parseToJsonElement("""{"run_in_background":true}""").jsonObject,
+            )
+        val denied = dispatcher.dispatch(background) as ToolDispatchOutcome.Denied
+        assertEquals(DispatchOutcomeCode.TOOL_DISABLED, denied.code)
+        assertEquals(1, executor.invocations)
+        assertEquals(0, broker.acquireCalls.size)
+    }
+
     @Test fun packageAndImplementationUpdatesDoNotReaskUnchangedSessionPermission() {
         val source = ScriptedSessionPermission(SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS))
         val classification =

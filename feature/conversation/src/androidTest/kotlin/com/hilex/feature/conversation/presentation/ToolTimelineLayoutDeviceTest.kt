@@ -67,7 +67,8 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
     }
 
     @Test fun backgroundControlDisplaysItsActionAndOriginalTitle() {
-        val start = ToolTimelineRow("old", "start", "code_linux_job_start", "{}", "", null, null, "Run checks")
+        val start =
+            ToolTimelineRow("old", "start", "bash", """{"run_in_background":true}""", "", null, null, "Run checks")
         val control =
             ToolTimelineRow("turn", "call", "code_linux_job_collect", """{"originalCallId":"start"}""", "", null, null)
         render(CommandTitle.attachOriginalTitles(listOf(start, control)).last())

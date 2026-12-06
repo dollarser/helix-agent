@@ -126,8 +126,9 @@ class ScriptLinuxBridgeDeviceTest {
             val started =
                 succeeded(
                     dispatch(
-                        "code_linux_job_start",
+                        "bash",
                         buildJsonObject {
+                            put("run_in_background", true)
                             put("script", "python3 - <<'PY'\n$pythonSource\nPY")
                             put("workspace", "scope:app:")
                             put("cwd", cwd)

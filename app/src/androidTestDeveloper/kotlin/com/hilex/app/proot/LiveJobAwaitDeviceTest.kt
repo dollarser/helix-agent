@@ -121,16 +121,17 @@ class LiveJobAwaitDeviceTest {
                         ""
                     }
                 val manualInstruction =
-                    "Only use tools_search, code_linux_job_start, time_now, jobs_await " +
+                    "Only use tools_search, bash, time_now, jobs_await " +
                         "and code_linux_job_collect. Start exactly ONE Linux Job with script " +
-                        "`sleep 2; printf $marker > result.txt`, leaseSeconds=20 and artifacts=[\"result.txt\"]." +
+                        "`sleep 2; printf $marker > result.txt`, run_in_background=true, " +
+                        "leaseSeconds=20 and artifacts=[\"result.txt\"]." +
                         "  Read the time, await the ORIGINAL handle, " +
                         "collect the original result, then reply DONE. Never repeat the script. " +
                         "A start acceptance is not completion. Do not use other tools."
                 val autoInstruction =
-                    "Only use tools_search and code_linux_job_start. Start exactly ONE Linux Job " +
-                        "with script `sleep 2; printf $marker > result.txt`, leaseSeconds=20, " +
-                        "waitMode=AUTO, waitMillis=15000 and artifacts=[\"result.txt\"]. " +
+                    "Only use tools_search and bash. Start exactly ONE Linux Job " +
+                        "with script `sleep 2; printf $marker > result.txt`, run_in_background=true, " +
+                        "leaseSeconds=20, waitMode=AUTO, waitMillis=15000 and artifacts=[\"result.txt\"]. " +
                         "When executionComplete is true, use that original completed result and reply DONE. " +
                         "Never repeat the script or collect an already settled result."
                 val instruction = discovery + if (auto) autoInstruction else manualInstruction
@@ -158,9 +159,9 @@ class LiveJobAwaitDeviceTest {
                 val record = c.storage.turns.resolve(requireNotNull(turn))
                 assertEquals(record.errorCode, "COMPLETED", record.state)
                 val calls = c.storage.toolCalls.listByTurn(requireNotNull(turn))
-                assertEquals(1, calls.count { it.name == DetachedJobTools.START })
+                assertTrue(calls.single { it.name == LinuxRunTool.NAME }.isDetachedBash())
                 if (auto) {
-                    val start = calls.single { it.name == DetachedJobTools.START }
+                    val start = calls.single { it.name == LinuxRunTool.NAME }
                     val startArgs =
                         kotlinx.serialization.json.Json
                             .parseToJsonElement(start.argsJson)

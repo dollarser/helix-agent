@@ -22,8 +22,9 @@ internal class ProotJobRecovery(
         val turn = storage.turns.resolve(turnId)
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
         check(prootRecoveryEligible(turn.state, call.state))
-        check(call.name in setOf("bash", "skills_run"))
+        check(call.name in setOf(LinuxRunTool.NAME, SkillScriptRunTool.NAME) && !call.isDetachedBash())
         val binding = ProotJobBindingStore(storage).resolve(callId)
+        check("executionMode" !in binding) { "Not a foreground Job" }
         check(binding.getValue("turnId").jsonPrimitive.content == turnId)
         val jobId = binding.getValue("jobId").jsonPrimitive.content
         val execution = binding.getValue("executionId").jsonPrimitive.content

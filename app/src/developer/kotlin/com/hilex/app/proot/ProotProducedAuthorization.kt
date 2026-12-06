@@ -11,6 +11,7 @@ import com.hilex.core.policy.SessionPermissionResolver
 import com.hilex.core.policy.effectiveAvailability
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ToolOrigin
 
 /** Rechecks an original authorized Job's deferred files. Does not grant permission or execute code. */
@@ -29,11 +30,16 @@ internal class ProotProducedAuthorization(
     ) {
         val session = storage.turns.resolve(turnId).sessionId
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
-        check(call.name in setOf("bash", LinuxRunTool.NAME, SkillScriptRunTool.NAME, DetachedJobTools.START)) {
+        check(call.name in setOf(LinuxRunTool.NAME, SkillScriptRunTool.NAME)) {
             "Not an original Linux Job"
         }
-        val canonical = if (call.name == "bash") LinuxRunTool.NAME else call.name
-        for (name in setOf(call.name, canonical)) {
+        val keys =
+            if (call.isDetachedBash()) {
+                BashBackgroundPermission.keys(LinuxRunTool.descriptor(), background = true)
+            } else {
+                listOf(call.name)
+            }
+        for (name in keys) {
             val states = permissions.statesFor(ToolOrigin.BuiltInOrigin.canonicalOf(), name, session, path.scopeId)
             val available = effectiveAvailability(states.global, states.workspace, states.session)
             check(available != ToolAvailabilityState.DISABLED) {

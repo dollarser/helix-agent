@@ -692,7 +692,9 @@ class ProotJobRunnerDeviceTest {
             specFor(
                 jobId,
                 "exec-script-$jobId",
-                ProotJobCommand.Script("mkdir -p output; echo scripted > output/out.txt; echo SCRIPT_STDOUT"),
+                ProotJobCommand.Script(
+                    "parts=(script ed); mkdir -p output; printf '%s%s\\n' \"\${parts[@]}\" > output/out.txt",
+                ),
                 inputSha,
             )
         submit(spec, archive)

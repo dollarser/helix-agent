@@ -145,10 +145,10 @@ class DetachedGoalRecoveryDeviceTest {
         assertEquals(run.id, requireNotNull(storage.goalTurnBindings.byTurn(turn.id)).runId)
         val calls = storage.toolCalls.listByTurn(turn.id)
         assertEquals(
-            listOf("tools_search", DetachedJobTools.START, "goal_report").sorted(),
+            listOf("tools_search", LinuxRunTool.NAME, "goal_report").sorted(),
             calls.map { it.name }.sorted(),
         )
-        val call = calls.single { it.name == DetachedJobTools.START }
+        val call = calls.single { it.name == LinuxRunTool.NAME }
         val binding = ProotJobBindingStore(storage).resolveDetached(session, call.callId)
         assertEquals(turn.id, binding.turnId)
         assertEquals(requireNotNull(args.getString("originalJobId")), binding.jobId)

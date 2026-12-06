@@ -35,7 +35,7 @@ internal object DetachedJobDeletion {
             val payload = bindings.resolve(callId)
             val turnId = payload.getValue("turnId").jsonPrimitive.content
             val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
-            if (call.name != DetachedJobTools.START) {
+            if (!call.isDetachedBash()) {
                 check(payload["executionMode"]?.jsonPrimitive?.content != "DETACHED")
                 return@stopEach
             }

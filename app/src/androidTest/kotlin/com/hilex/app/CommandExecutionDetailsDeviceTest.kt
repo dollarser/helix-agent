@@ -232,9 +232,9 @@ class CommandExecutionDetailsDeviceTest {
                 callId,
                 TURN,
                 callId,
-                "code_linux_job_start",
+                "bash",
                 "1",
-                """{"script":"sleep 30"}""",
+                """{"script":"sleep 30","run_in_background":true}""",
                 "COMPLETED",
             )
             storage.toolResults.append(

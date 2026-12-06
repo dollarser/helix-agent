@@ -26,11 +26,13 @@ internal class ProotResultRecovery(
     ): ProotRecoveredArchive? {
         val call = requireNotNull(storage.toolCalls.byTurnAndCallId(turnId, callId))
         check(prootRecoveryEligible(storage.turns.resolve(turnId).state, call.state))
+        check(call.name in setOf(LinuxRunTool.NAME, SkillScriptRunTool.NAME) && !call.isDetachedBash())
         val local = store.readLocal(turnId, callId)
         if (localOnly) return local?.let { ProotRecoveredArchive(it, acknowledged = false) }
         val job =
             ProotJobBindingStore(storage)
                 .resolve(callId)
+                .also { check("executionMode" !in it) { "Not a foreground Job" } }
                 .getValue("jobId")
                 .jsonPrimitive.content
         val record = requireNotNull(query(job)) { "Runtime unavailable" }

@@ -4,8 +4,8 @@ import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallPresentation
 import com.hilex.core.policy.ForbiddenContentGuard
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ToolDescriptor
-import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolSchemaCanonicalizer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -19,10 +19,9 @@ import kotlinx.serialization.json.put
 /** Command-only presentation. Business schema fields always retain their original meaning. */
 internal object ToolPresentationMetadata {
     private const val DESCRIPTION = "description"
-    private val commands = setOf("bash", "code_linux_job_start")
 
     fun isShellLauncher(descriptor: ToolDescriptor): Boolean =
-        descriptor.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value in commands &&
+        BashBackgroundPermission.isBash(descriptor) &&
             descriptor.executionTarget == ExecutionTargetType.LOCAL_PROOT
 
     private fun offersDescription(descriptor: ToolDescriptor?): Boolean =

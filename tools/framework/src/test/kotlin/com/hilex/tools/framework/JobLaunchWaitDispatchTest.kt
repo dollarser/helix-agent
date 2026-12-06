@@ -1,6 +1,7 @@
 package com.hilex.tools.framework
 
 import com.hilex.core.model.ToolDispatchOutcome
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -24,6 +25,18 @@ class JobLaunchWaitDispatchTest {
             assertEquals(1, fixture.events.size)
             assertFalse(fixture.events.single().jobObservation)
             assertEquals(0, fixture.service.activeCount())
+        }
+    }
+
+    @Test fun foregroundInvocationOfMixedExecutorNeverEntersObservation() {
+        JobObservationDispatchFixture().use { fixture ->
+            val launches = AtomicInteger()
+            fixture.register(executor(fixture, launches, usesCompletion = { false }))
+            val outcome = fixture.dispatcher.dispatchCompletion(fixture.call("a")).get(5, TimeUnit.SECONDS)
+            assertTrue(outcome is ToolDispatchOutcome.Succeeded)
+            assertEquals(1, launches.get())
+            assertEquals(0, fixture.observations.calls.get())
+            assertFalse(fixture.events.single().jobObservation)
         }
     }
 
@@ -133,6 +146,7 @@ class JobLaunchWaitDispatchTest {
     private fun executor(
         fixture: JobObservationDispatchFixture,
         launches: AtomicInteger,
+        usesCompletion: (JsonObject) -> Boolean = { true },
     ): ToolExecutor =
         fixture.service.launchWaitExecutor(
             object : ToolExecutor {
@@ -143,5 +157,6 @@ class JobLaunchWaitDispatchTest {
             },
             { _, _ -> 500 },
             { _, _, observed -> observed },
+            usesCompletion,
         )
 }

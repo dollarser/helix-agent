@@ -154,7 +154,7 @@ internal class DetachedJobLaunch(
         maxOutputBytes = 8L * 1024 * 1024,
         inputManifestSha256 = hash,
         workspacePath = call.resolvedWorkspacePath,
-        bindSharedVolumes = call.originalToolName == DetachedJobTools.START,
+        bindSharedVolumes = call.originalToolName == LinuxRunTool.NAME,
         workspaceWitness = call.workspaceWitness,
         artifactPaths = call.artifactPaths,
         toolBridge =

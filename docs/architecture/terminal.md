@@ -22,7 +22,7 @@ developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会
 
 | 工具 | 参数与行为 |
 | --- | --- |
-| `code_linux_job_start` | 复用 Linux 命令、输入及原 output；`leaseSeconds` 默认 300、最大 1800。返回 accepted 和 originalCallId，不代表执行成功。 |
+| `bash`（`run_in_background: true`） | 与前台共用 `script` 和产物参数。`leaseSeconds` 默认 300、最大 1800。默认返回 accepted 和 originalCallId；`waitMode: AUTO` 在有界等待内完成时直接返回原结果，否则返回同一句柄。 |
 | `code_linux_job_status` | 仅 originalCallId；只查询可信当前会话的原 Job，不续租、不导入。 |
 | `jobs_await` | 同会话原调用 handles，ANY/ALL，有界等待；返回等待原因与原状态/待结算事实，不取消原任务、不续租、不导入。 |
 | `code_linux_job_cancel` | 仅 originalCallId；幂等取消原 Job，终态仍需收取结算。 |

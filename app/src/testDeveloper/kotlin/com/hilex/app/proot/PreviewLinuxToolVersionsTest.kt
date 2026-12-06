@@ -8,7 +8,6 @@ class PreviewLinuxToolVersionsTest {
         val versions =
             listOf(
                 LinuxRunTool.descriptor(),
-                DetachedJobTools.start(),
                 DetachedJobTools.control(false),
                 DetachedJobTools.control(true),
                 DetachedJobTools.collect(),

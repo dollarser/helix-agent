@@ -57,7 +57,8 @@ class Model(http.server.BaseHTTPRequestHandler):
         complete = any(message.get("tool_call_id") == "host-job-call" for message in results)
         delta = {"content": "Background command accepted."} if complete else {"tool_calls": [{
             "index": 0, "id": "host-job-call", "type": "function", "function": {
-                "name": "code_linux_job_start", "arguments": json.dumps({
+                "name": "bash", "arguments": json.dumps({
+                    "run_in_background": True,
                     "script": ("printf STARTED > started.txt; sleep 20; printf goal-result >> result.txt" if goal else
                                "sleep 12; printf host-job-result >> result.txt"),
                     "artifacts": ["result.txt"], "leaseSeconds": 40 if goal else 20,
@@ -67,7 +68,7 @@ class Model(http.server.BaseHTTPRequestHandler):
                 "name": "goal_report", "arguments": json.dumps({"status": "complete", "summary": "Original result verified"})}}]}
         if not results:
             delta = {"tool_calls": [{"index": 0, "id": "host-job-discovery", "type": "function", "function": {
-                "name": "tools_search", "arguments": json.dumps({"query": "code_linux_job_start", "limit": 1})}}]}
+                "name": "tools_search", "arguments": json.dumps({"query": "bash", "limit": 1})}}]}
         chunks = [{"choices": [{"index": 0, "delta": delta, "finish_reason": None}]},
                   {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if "tool_calls" in delta else "stop"}],
                    "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}]

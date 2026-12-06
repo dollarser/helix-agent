@@ -2,6 +2,7 @@ package com.hilex.tools.framework
 
 import com.hilex.core.model.Clock
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
@@ -46,7 +47,8 @@ class JobObservationService(
         launch: ToolExecutor,
         waitMillis: (ExecutableToolCall, ToolExecutorResult.Completed) -> Long?,
         finish: (ExecutableToolCall, ToolExecutorResult.Completed, ToolExecutorResult) -> ToolExecutorResult,
-    ): ToolExecutor = JobLaunchWaitExecutor(this, launch, waitMillis, finish)
+        usesCompletion: (JsonObject) -> Boolean = { true },
+    ): ToolExecutor = JobLaunchWaitExecutor(this, launch, waitMillis, finish, usesCompletion)
 
     internal fun now(): java.time.Instant = clock.now()
 

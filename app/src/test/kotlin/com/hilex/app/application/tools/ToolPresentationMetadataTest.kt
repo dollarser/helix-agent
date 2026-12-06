@@ -54,23 +54,21 @@ class ToolPresentationMetadataTest {
 
     @Test
     fun onlyBuiltInLinuxCommandsOfferOptionalDescriptionAndKeepUnknownKeysForValidation() {
-        for (name in listOf("bash", "code_linux_job_start")) {
-            val descriptor = command.copy(name = ToolName(name))
-            val projected = ToolModelSchemaProjection.project(descriptor)
-            assertEquals(name, projected.name.value)
-            val root = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
-            assertEquals(descriptor.inputSchema["required"], root["required"])
-            assertTrue("description" in root.getValue("properties").jsonObject)
-            val extracted =
-                ToolPresentationMetadata.extract(
-                    descriptor,
-                    """{"path":"README.md","description":"Check file","unknown":1}""",
-                )
-            assertEquals("Check file", extracted.presentation.modelIntent)
-            val business = Json.parseToJsonElement(extracted.businessArgumentsJson).jsonObject
-            assertEquals(setOf("path", "unknown"), business.keys)
-            assertTrue(ToolSchemaValidator.validate(descriptor.inputSchema, business) is ToolSchemaValidation.Invalid)
-        }
+        val descriptor = command
+        val projected = ToolModelSchemaProjection.project(descriptor)
+        assertEquals("bash", projected.name.value)
+        val root = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
+        assertEquals(descriptor.inputSchema["required"], root["required"])
+        assertTrue("description" in root.getValue("properties").jsonObject)
+        val extracted =
+            ToolPresentationMetadata.extract(
+                descriptor,
+                """{"path":"README.md","description":"Check file","unknown":1}""",
+            )
+        assertEquals("Check file", extracted.presentation.modelIntent)
+        val business = Json.parseToJsonElement(extracted.businessArgumentsJson).jsonObject
+        assertEquals(setOf("path", "unknown"), business.keys)
+        assertTrue(ToolSchemaValidator.validate(descriptor.inputSchema, business) is ToolSchemaValidation.Invalid)
     }
 
     @Test

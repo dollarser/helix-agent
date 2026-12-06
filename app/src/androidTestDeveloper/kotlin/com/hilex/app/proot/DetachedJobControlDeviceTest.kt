@@ -143,7 +143,7 @@ class DetachedJobControlDeviceTest {
                 binding.toolCallId,
                 "bash",
                 "1",
-                "{}",
+                """{"run_in_background":true}""",
                 "RUNNING",
             )
             ProotJobBindingStore(storage).recordDetached(
@@ -156,6 +156,7 @@ class DetachedJobControlDeviceTest {
                     emptyMap(),
                     emptyList(),
                     System.currentTimeMillis() + 60_000,
+                    runInBackground = true,
                 ),
                 job.spec,
             )

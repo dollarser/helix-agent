@@ -141,6 +141,7 @@
     <string name="approval_input_inline_json">Inline JSON value (%1$s bytes)</string>
     <string name="approval_limits_value">Timeout %1$s s · JS heap %2$s MiB · output limit %3$s KiB</string>
     <string name="approval_limits_proot">Timeout %1$s s (stop process group) · Output limit 8 MiB · Can access network and Hilex private data; approve only trusted commands</string>
+    <string name="approval_limits_proot_background">May keep running after this call returns · Lease %1$s s (stop process group) · Output limit 8 MiB · Can access network and Hilex private data; approve only trusted commands</string>
     <string name="approval_source_builtin">Built-in tool</string>
     <string name="approval_source_plugin">Plugin: %1$s</string>
     <string name="approval_source_mcp">MCP server: %1$s</string>
@@ -842,6 +843,7 @@
     <string name="settings_perm_effect_remote_business_mutation">Remote business changes</string>
     <string name="settings_perm_effect_device_system_mutation">Device and system changes</string>
     <string name="settings_perm_effect_command_execution">Command execution</string>
+    <string name="settings_perm_background_command">Run commands in background</string>
     <string name="settings_perm_tightened_effective">Subsequent operations now take effect</string>
     <string name="settings_perm_tightened_still_running">Previously started tasks still running: %1$d</string>
     <string name="settings_perm_tightened_stop">Stop</string>

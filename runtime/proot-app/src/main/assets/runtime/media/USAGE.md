@@ -1,6 +1,6 @@
 # FFmpeg through the existing Helix Linux Job
 
-Advanced only. Run `ffmpeg` and `ffprobe` with `bash` for synchronous commands or `code_linux_job_start` for background jobs. This is the packaged Ready-AV1 Android/Bionic binary exposed inside PRoot through an explicit system-linker bridge, not a musl package, new Service, or separate execution engine. No new permission is granted. PRoot shares Helix UID and permissions and is not a security sandbox.
+Advanced only. Run `ffmpeg` and `ffprobe` with `bash` for synchronous commands or set `run_in_background: true` on the same tool for background jobs. This is the packaged Ready-AV1 Android/Bionic binary exposed inside PRoot through an explicit system-linker bridge, not a musl package, new Service, or separate execution engine. No new permission is granted. PRoot shares Helix UID and permissions and is not a security sandbox.
 
 ## Discover before processing
 
@@ -18,7 +18,7 @@ The short tool defaults to 60 seconds. For longer work use the existing backgrou
 
 ## Native CLI, not five presets
 
-All argument combinations supported by this build may be used: multiple inputs, stream mapping, filter_complex, concat, segment, subtitles, drawtext, loudnorm, masks, GIF/WebP, audio conversion and stream copy. Pass the entire invocation in `script`. The job runs it with `/bin/sh -c`, so use shell quoting for filenames and filter expressions. The FFmpeg bridge forwards the resulting arguments unchanged.
+All argument combinations supported by this build may be used: multiple inputs, stream mapping, filter_complex, concat, segment, subtitles, drawtext, loudnorm, masks, GIF/WebP, audio conversion and stream copy. Pass the entire invocation in `script`. The job runs it with `/bin/bash -c`, so use shell quoting for filenames and filter expressions. The FFmpeg bridge forwards the resulting arguments unchanged.
 
 H.264/HEVC software decoders and dav1d AV1 decoding are packaged. AV1, x264 and x265 software encoders are NOT packaged. H.264/HEVC MediaCodec encoding is a device-dependent path; the prior candidate used `-ndk_codec 1 -ndk_async 1 -flags -global_header -bsf:v extract_extradata`. Verify the exact device's output; never declare success from exit code zero or silently change codecs. Network protocols and capture devices are not compiled in. Use authorized download tools separately.
 

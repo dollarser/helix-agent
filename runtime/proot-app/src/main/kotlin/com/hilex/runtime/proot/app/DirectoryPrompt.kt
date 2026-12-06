@@ -1,6 +1,6 @@
 package com.hilex.runtime.proot.app
 
-// ash and Android mksh expand PS1 after each command. Only shell builtins inspect the logical PWD.
+// Bash and Android mksh expand PS1 after each command. Only shell builtins inspect the logical PWD.
 internal const val DIRECTORY_PROMPT =
     "\$(p=\$PWD; parent=\${p%/*}; if [ \"\$p\" = / ]; then :; elif [ \"\$p\" = \"\$HOME\" ]; then p='~'; " +
         "elif [ \"\${parent#/*/}\" = \"\$parent\" ]; then :; else p=…/\${parent##*/}/\${p##*/}; fi; " +

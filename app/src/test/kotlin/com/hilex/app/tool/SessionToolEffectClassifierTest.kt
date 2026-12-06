@@ -5,6 +5,7 @@ import com.hilex.app.files.SharedStorageAccess
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.OperationRule
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolName
@@ -423,12 +424,46 @@ class SessionToolEffectClassifierTest {
         assertEquals(linuxUndetermined, plain.footprint.undeterminedEffects)
     }
 
+    @Test fun foregroundPermissionDoesNotGrantDetachedLaunch() {
+        val descriptor = descriptor("bash", ToolOperationClass.CODE_EXECUTION)
+        val otherEffects = OperationEffect.entries.filterNot { it == OperationEffect.BACKGROUND_COMMAND_EXECUTION }
+        val config = SessionPermissionConfig.custom(otherEffects.associateWith { OperationRule.ALLOW })
+
+        fun resolve(
+            args: String,
+            rules: SessionPermissionConfig = config,
+        ): SessionPermissionResolution {
+            val classified = bound.classify(request(args), descriptor)
+            return SessionPermissionResolver.resolve(rules, classified.footprint, classified.rmCommandHit)
+        }
+        assertTrue(resolve("""{"script":"pwd"}""") is SessionPermissionResolution.AutoProceed)
+        assertTrue(resolve("""{"script":"pwd","run_in_background":false}""") is SessionPermissionResolution.AutoProceed)
+        val background = """{"script":"pwd","run_in_background":true}"""
+        assertTrue(resolve(background) is SessionPermissionResolution.RequiresApproval)
+        val deny =
+            config.copy(
+                rules =
+                    config.rules + (OperationEffect.BACKGROUND_COMMAND_EXECUTION to OperationRule.DENY),
+            )
+        assertTrue(resolve(background, deny) is SessionPermissionResolution.Denied)
+        assertTrue(
+            resolve(
+                background,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+            ) is SessionPermissionResolution.AutoProceed,
+        )
+    }
+
     @Test fun detachedStartUsesShellEffectsWhileBoundCancelAddsNoNewArbitraryCommand() {
         val start =
             bound.classify(
-                request("""{"script":"rm -rf /tmp/x","leaseSeconds":300}"""),
-                descriptor("code_linux_job_start", ToolOperationClass.CODE_EXECUTION),
+                request("""{"script":"rm -rf /tmp/x","run_in_background":true,"leaseSeconds":300}"""),
+                descriptor("bash", ToolOperationClass.CODE_EXECUTION),
             )
+        assertEquals(
+            setOf(OperationEffect.COMMAND_EXECUTION, OperationEffect.BACKGROUND_COMMAND_EXECUTION),
+            start.footprint.effects,
+        )
         assertTrue(start.rmCommandHit)
         assertEquals(linuxUndetermined, start.footprint.undeterminedEffects)
         val cancel = bound.classify(request(), descriptor("code_linux_job_cancel", ToolOperationClass.LOCAL_MUTATION))

@@ -142,7 +142,6 @@ class ToolModelResultTest {
             "ui_snapshot",
             "bash",
             "skills_run",
-            "code_linux_job_start",
             "mcp_server_write_fixture",
         )) {
             assertEquals(payload, ToolModelResult.project(name, payload, "t/c"))
@@ -199,7 +198,7 @@ class ToolModelResultTest {
     }
 
     @Test fun savedExecutionPagesKeepOriginalLogHandleWithoutRepeatingTheAction() {
-        for (name in listOf("bash", "skills_run", "code_linux_job_start")) {
+        for (name in listOf("bash", "skills_run")) {
             val content = "{\"error\":\"${"x".repeat(3000)}\",\"exitCode\":7,\"logTruncated\":true}"
             val page = ToolResultReadTool.page("original/call", content, 0, name, logAvailable = true)
             assertEquals("original/call", page.getValue("logRef").jsonPrimitive.content)

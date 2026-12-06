@@ -69,7 +69,7 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 
 ### 工作目录、输入与产物（2026-10-17 目标契约）
 
-同步 `bash` 和后台 `code_linux_job_start` 在已授权、支持直接挂载的真实工作区执行。调用前冻结工作区引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。手动 PTY 的目录独立于聊天。进程死亡后的原 Job 恢复继续按持久事实处理。
+`bash` 的前台和后台执行均在已授权、支持直接挂载的真实工作区执行。调用前冻结工作区引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。手动 PTY 的目录独立于聊天。进程死亡后的原 Job 恢复继续按持久事实处理。
 
 文件、命令和终端在支持的工作区共享真实目录。URI-native 消费者直接使用 Provider。PRoot 传输有界日志与显式 `artifacts` 的登记信息，核验后登记原路径。进程取消时已经发生的文件修改保留。
 
@@ -310,3 +310,11 @@ Mika 的 [ProcRunner](https://github.com/wangzan101/Mika/blob/15f863d306d2f897bb
 接入 `-0` 时，原手动桥使用 `getuid()` 构造套接字名，导致 guest 与宿主算出不同的地址。改为用同一终端的会话 ID 和命令名定位；宿主仍用内核提供的对端 UID、会话 ID 和前台进程组确认请求来自当前人工终端。
 
 最终 Pro Debug 在 API 29 和 36 各通过手动终端、`bash` 和后台 Job 的 guest UID 0、内核应用 UID 及独立 Android 进程身份检查；共享存储授权、撤权、API 29 只读、Agent 拒绝策略以及缺少 `su` / Shizuku 后返回原 shell 均通过。API 36 另通过真实 Shizuku 拒绝与授权测试，进入 Android UID 2000 的终端后能返回原 guest。此次没有已授权的 Android root 设备，未复测成功取得真实 UID 0。API 36 真实 Agent 经独立对话轮次确认 `figlet` 缺失，校验并离线安装 Alpine 签名包（退出 0、stderr 为空），后续核对包归属并成功渲染字体。完整 Debug 门禁通过，日用 API 36 已覆盖安装同一生产候选。
+
+## Decision history — 2026-12-06：统一命令启动入口与默认 guest shell
+
+模型用 `bash` 提交一条 `script`。省略 `run_in_background` 或传 `false` 时在原调用内等待；显式传 `true` 才请求可独立存续的后台 Job。前台 `timeoutSeconds` 与后台 `leaseSeconds` 分别约束执行。后台 `waitMode: AUTO` 的 `waitMillis` 只限制本次观察时长。返回原句柄后，查询、等待、取消和收取仍绑定原调用。同步执行授权不能隐式批准后台存续，超时或进程恢复均不自动改为后台或重放。
+
+Claude Code 的 `Bash` 和 Gemini CLI 的 `run_shell_command` 在同一工具上提供后台参数；Codex 的可续跑命令在有界等待后返回进程会话。Helix 保留显式后台授权，以适应 Android 进程死亡、执行 owner 和租期约束。[Claude Code](https://code.claude.com/docs/en/interactive-mode#background-bash-commands) · [Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/8ba1fdb293b6647f5f66a0a2fe91cb590d16b6/docs/tools/shell.md) · [Codex](https://github.com/openai/codex/blob/a4f5ee362b77f5d11d0ddd4a82d408f2d8fe08dc/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs#L363)
+
+OpenCode 的 `bash` 使用所选系统 shell，说明工具名本身不能证明解释器。在 Helix 的锁定 Alpine 镜像中 `/bin/sh` 指向 BusyBox，GNU Bash 已随包提供。聊天命令执行 `/bin/bash -c`，新建手动终端执行 `/bin/bash --norc -i`，让用户在终端复现聊天命令时获得相同的语法，并保留既有工作目录提示符。终端的交互环境和进程与聊天独立。脚本的显式解释器、原生 argv、Android 的 `su` 和 `rish` 仍由各自环境决定。[OpenCode v1.2.0](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts#L55) · [GNU Bash 启动参数](https://www.gnu.org/software/bash/manual/html_node/Invoking-Bash.html)

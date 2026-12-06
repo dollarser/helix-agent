@@ -54,9 +54,9 @@ class DetachedJobCollectionDeviceTest {
                 UUID.randomUUID().toString(),
                 f.job.binding.turnId,
                 failedStart,
-                DetachedJobTools.START,
+                LinuxRunTool.NAME,
                 "1",
-                "{}",
+                """{"run_in_background":true}""",
                 "FAILED",
             )
             assertNull(f.storage.runtimeJobs.proot(failedStart))
@@ -226,8 +226,8 @@ class DetachedJobCollectionDeviceTest {
         Fixture(context, declareArtifact = true).use { f ->
             finish(f)
             f.storage.toolAvailability.set(
-                DetachedJobTools.start().origin.canonicalOf(),
-                DetachedJobTools.START,
+                LinuxRunTool.descriptor().origin.canonicalOf(),
+                LinuxRunTool.NAME,
                 ToolAvailabilityScope.SESSION,
                 f.job.binding.sessionId,
                 ToolAvailabilityState.DISABLED,
@@ -389,9 +389,12 @@ class DetachedJobCollectionDeviceTest {
                 "stored-call",
                 binding.turnId,
                 binding.toolCallId,
-                DetachedJobTools.START,
+                LinuxRunTool.NAME,
                 "1",
-                buildJsonObject { put("workspace", "scope:app:$name") }.toString(),
+                buildJsonObject {
+                    put("workspace", "scope:app:$name")
+                    put("run_in_background", true)
+                }.toString(),
                 "RUNNING",
             )
             ProotJobBindingStore(storage).recordDetached(
@@ -404,6 +407,7 @@ class DetachedJobCollectionDeviceTest {
                     emptyMap(),
                     emptyList(),
                     System.currentTimeMillis() + 60_000,
+                    runInBackground = true,
                     workspaceReference = "scope:app:$name",
                     artifactPaths = paths,
                 ),

@@ -41,6 +41,7 @@ import com.hilex.core.storage.repository.SessionPermissionDraft
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.presentation.SESSION_PERMISSION_PRESETS
 import com.hilex.feature.conversation.presentation.labelRes
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ToolDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -227,13 +228,22 @@ private fun PermissionSessionPicker(controller: SessionPermissionController) {
 @Suppress("FunctionName")
 private fun PermissionToolList(controller: SessionPermissionController) {
     ToolAvailabilityGroups(controller.tools, { it.name.value }, { it.discovery.category ?: "other" }) { descriptor ->
-        val name = descriptor.name.value
-        ToolRow(
-            toolName = name,
-            disabled = controller.toolsDisabled.value[toolKey(descriptor)] == true,
-            testTag = "settings-perm-tool-$name",
-            onToggle = { controller.toggleTool(descriptor) },
-        )
+        BashBackgroundPermission.keys(descriptor, background = true).forEach { key ->
+            val label =
+                if (key ==
+                    descriptor.name.value
+                ) {
+                    key
+                } else {
+                    stringResource(R.string.settings_perm_background_command)
+                }
+            ToolRow(
+                toolName = label,
+                disabled = controller.toolsDisabled.value[toolKey(descriptor, key)] == true,
+                testTag = "settings-perm-tool-$key",
+                onToggle = { controller.toggleTool(descriptor, key) },
+            )
+        }
     }
 }
 
@@ -322,7 +332,16 @@ private class SessionPermissionController(
             withContext(Dispatchers.IO) {
                 defaultMode.value = edit.appDefault().mode
                 toolsDisabled.value =
-                    tools.associate { toolKey(it) to edit.globalToolDisabled(it.origin.canonicalOf(), it.name.value) }
+                    buildMap {
+                        for (descriptor in tools) {
+                            for (key in BashBackgroundPermission.keys(descriptor, background = true)) {
+                                put(
+                                    toolKey(descriptor, key),
+                                    edit.globalToolDisabled(descriptor.origin.canonicalOf(), key),
+                                )
+                            }
+                        }
+                    }
                 val id = sessionId
                 val stored = id?.let { edit.activeConfigFor(it) }
                 sessionMode.value = (stored ?: edit.appDefault()).mode
@@ -364,9 +383,11 @@ private class SessionPermissionController(
         }
     }
 
-    fun toggleTool(descriptor: ToolDescriptor) {
+    fun toggleTool(
+        descriptor: ToolDescriptor,
+        toolName: String,
+    ) {
         val sourceRef = descriptor.origin.canonicalOf()
-        val toolName = descriptor.name.value
         perform {
             withContext(Dispatchers.IO) {
                 val disableNext = !edit.globalToolDisabled(sourceRef, toolName)
@@ -509,7 +530,10 @@ private fun PermissionTighteningNotice(
 }
 
 /** A stable, collision-free key for a tool identity (source ref + name). */
-private fun toolKey(descriptor: ToolDescriptor): String = descriptor.origin.canonicalOf() + " " + descriptor.name.value
+private fun toolKey(
+    descriptor: ToolDescriptor,
+    key: String,
+): String = descriptor.origin.canonicalOf() + " " + key
 
 /** All four selectable modes for a session. */
 private val ALL_MODES =

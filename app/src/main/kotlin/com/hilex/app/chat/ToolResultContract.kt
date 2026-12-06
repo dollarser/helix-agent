@@ -7,7 +7,6 @@ import com.hilex.core.storage.HelixStorage
 /** Exact built-in execution contracts; external names and content never select a projection policy. */
 internal object ToolResultContract {
     val executionTools = setOf("bash", "skills_run")
-    val capturedLogTools = executionTools + "code_linux_job_start"
     const val LOG_READ_TOOL = "code_linux_job_read_log"
 
     fun visible(
@@ -23,6 +22,6 @@ internal object ToolResultContract {
         toolName: String,
         readerVisible: () -> Boolean,
     ): Boolean =
-        toolName in capturedLogTools && readerVisible() &&
+        toolName in executionTools && readerVisible() &&
             ProotToolModule.hasSavedLogs(storage, turnId, callId)
 }

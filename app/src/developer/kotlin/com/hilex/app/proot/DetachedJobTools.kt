@@ -7,6 +7,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -17,79 +18,66 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Contracts are defined here; register only with the complete launch/accounting/collection host. */
 internal object DetachedJobTools {
-    const val START = "code_linux_job_start"
     const val STATUS = "code_linux_job_status"
     const val CANCEL = "code_linux_job_cancel"
     const val COLLECT = "code_linux_job_collect"
     const val AWAIT = "jobs_await"
     const val MAX_STREAM_CHARACTERS = 4096
-    private const val COLLECTION_OUTPUT_BYTES = 512L * 1024L
+    const val COLLECTION_OUTPUT_BYTES = 512L * 1024L
     private val resultSchema = buildJsonObject { put("type", "object") }
 
-    private const val START_HELP =
-        "Start a trusted Linux Job in the developer runtime, sharing Helix UID and network access. " +
-            "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
-            "BACKGROUND returns acceptance; AUTO returns the original result when completed during waiting, " +
-            "otherwise its same handle. Query/cancel by originalCallId or use jobs_await; " +
-            "never replay an uncertain submission. " + LinuxRunTool.LINUX_PATH_HELP + LinuxRunTool.SCRIPT_TOOL_HELP
+    const val BACKGROUND = "run_in_background"
+    val companions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet()
 
-    fun start(): ToolDescriptor {
-        val base = LinuxRunTool.descriptor()
-        val properties =
-            base.inputSchema
-                .getValue("properties")
-                .jsonObject
-                .toMutableMap()
-        properties.remove("timeoutSeconds")
-        properties["waitMode"] =
-            buildJsonObject {
-                put("type", "string")
-                put(
-                    "enum",
-                    buildJsonArray {
-                        add(JsonPrimitive("BACKGROUND"))
-                        add(JsonPrimitive("AUTO"))
-                    },
-                )
-                put(
-                    "description",
-                    "BACKGROUND returns acceptance (default). AUTO waits briefly for this same approved Job, " +
-                        "then returns its result or original handle; never extends its lease.",
-                )
-            }
-        properties["waitMillis"] =
-            buildJsonObject {
-                put("type", "integer")
-                put("minimum", 250)
-                put("maximum", 15_000)
-                put(
-                    "description",
-                    "AUTO wait window only, default 10000ms; independent of the original execution lease.",
-                )
-            }
-        properties["leaseSeconds"] =
-            buildJsonObject {
-                put("type", "integer")
-                put("minimum", 1)
-                put("maximum", 1_800)
-                put(
-                    "description",
-                    "Non-renewable lease: default 300s, maximum 1800s; other budgets may shorten it.",
-                )
-            }
-        return base.copy(
-            name = ToolName(START),
-            version = ToolVersion(1),
-            description = START_HELP,
-            inputSchema = JsonObject(base.inputSchema + ("properties" to JsonObject(properties))),
-            outputSchema = resultSchema,
-            maxOutputBytes = COLLECTION_OUTPUT_BYTES + 256L,
-            discoveryCompanions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet(),
-        )
-    }
+    val launchProperties =
+        buildMap {
+            put(
+                BACKGROUND,
+                buildJsonObject {
+                    put("type", "boolean")
+                    put("description", "True launches a detached Job; omitted or false runs synchronously.")
+                },
+            )
+            this["waitMode"] =
+                buildJsonObject {
+                    put("type", "string")
+                    put(
+                        "enum",
+                        buildJsonArray {
+                            add(JsonPrimitive("BACKGROUND"))
+                            add(JsonPrimitive("AUTO"))
+                        },
+                    )
+                    put(
+                        "description",
+                        "Background only. BACKGROUND returns acceptance. AUTO waits briefly for the same Job, " +
+                            "then returns its result or original handle; never extends its lease.",
+                    )
+                }
+            this["waitMillis"] =
+                buildJsonObject {
+                    put("type", "integer")
+                    put("minimum", 250)
+                    put("maximum", 15_000)
+                    put(
+                        "description",
+                        "AUTO wait window only, default 10000ms; independent of the original execution lease.",
+                    )
+                }
+            this["leaseSeconds"] =
+                buildJsonObject {
+                    put("type", "integer")
+                    put("minimum", 1)
+                    put("maximum", 1_800)
+                    put(
+                        "description",
+                        "Background only. Non-renewable lease: default 300s, max 1800s; other budgets may shorten it.",
+                    )
+                }
+        }
 
     fun control(stop: Boolean): ToolDescriptor =
-        LinuxRunTool.descriptor().copy(
+        LinuxRunTool.foregroundDescriptor().copy(
             name = ToolName(if (stop) CANCEL else STATUS),
             version = ToolVersion(1),
             description =
@@ -122,7 +110,7 @@ internal object DetachedJobTools {
             timeout = 30.seconds,
             maxOutputBytes = 4_096,
             idempotency = Idempotency.IDEMPOTENT,
-            discoveryCompanions = setOf(STATUS, CANCEL, COLLECT, AWAIT).map(::ToolName).toSet(),
+            discoveryCompanions = companions,
         )
 
     fun await(): ToolDescriptor =
@@ -161,9 +149,9 @@ internal object DetachedJobTools {
         )
 
     fun parsed(call: ExecutableToolCall): LinuxRunTool.ParsedResult {
+        optionError(call.args)?.let { return LinuxRunTool.ParsedResult.ParseFailure(it) }
         val args = call.args.toMutableMap()
-        // Schema validation rejects timeoutSeconds; it cannot override the approved lease.
-        args.remove("timeoutSeconds")
+        args.remove(BACKGROUND)
         args.remove("waitMode")
         args.remove("waitMillis")
         args.remove("leaseSeconds")?.let { args["timeoutSeconds"] = it }
@@ -177,13 +165,39 @@ internal object DetachedJobTools {
                 )
         ) {
             is LinuxRunTool.ParsedResult.Ok -> {
-                parsed
+                parsed.copy(call = parsed.call.copy(runInBackground = true))
             }
 
             is LinuxRunTool.ParsedResult.ParseFailure -> {
                 parsed.copy(
                     detail = parsed.detail.replace("timeoutSeconds", "leaseSeconds"),
                 )
+            }
+        }
+    }
+
+    private fun optionError(args: JsonObject): String? {
+        val mode = args["waitMode"]
+        val waitMillis = ToolJsonNumbers.longOrNull(args["waitMillis"]) ?: 0L
+        return when {
+            args[BACKGROUND] != JsonPrimitive(true) -> {
+                "Background bash requires run_in_background=true"
+            }
+
+            "timeoutSeconds" in args -> {
+                "Background bash uses leaseSeconds, not timeoutSeconds"
+            }
+
+            mode != null && mode !in listOf(JsonPrimitive("AUTO"), JsonPrimitive("BACKGROUND")) -> {
+                "invalid `waitMode`: expected BACKGROUND or AUTO"
+            }
+
+            "waitMillis" in args && (mode != JsonPrimitive("AUTO") || waitMillis !in 250L..15_000L) -> {
+                "invalid `waitMillis`: only for AUTO, must be 250..15000ms"
+            }
+
+            else -> {
+                null
             }
         }
     }

@@ -12,6 +12,7 @@ internal class JobLaunchWaitExecutor(
     private val launch: ToolExecutor,
     private val waitMillis: (ExecutableToolCall, ToolExecutorResult.Completed) -> Long?,
     private val finish: (ExecutableToolCall, ToolExecutorResult.Completed, ToolExecutorResult) -> ToolExecutorResult,
+    val usesCompletion: (JsonObject) -> Boolean,
 ) : ToolExecutor {
     override fun execute(call: ExecutableToolCall): ToolExecutorResult = launch.execute(call)
 

@@ -26,7 +26,6 @@ class TerminalToolDiscoveryTest {
     private val catalog =
         listOf(
             run,
-            DetachedJobTools.start(),
             DetachedJobTools.control(false),
             DetachedJobTools.control(true),
             DetachedJobTools.collect(),
@@ -56,7 +55,7 @@ class TerminalToolDiscoveryTest {
         assertEquals(listOf(run), discovery.search("exact", run.name.value, 8))
         val visible = discovery.visible("s", registry.all())
         assertTrue(visible.containsAll(ToolDiscoveryWorkset.complete(selected, catalog)))
-        assertTrue(visible.any { it.name.value == DetachedJobTools.START })
+        assertTrue(visible.any { it.name.value == LinuxRunTool.NAME })
         assertTrue(visible.any { it.name.value == DetachedJobTools.COLLECT })
         // Historical substring selection, only for this frozen production-descriptor comparison.
         val oldMatches =
@@ -84,8 +83,7 @@ class TerminalToolDiscoveryTest {
     }
 
     @Test fun explicitBackgroundDiscoveryPreservesTheCompleteLifecycleAndRecentExecutionTool() {
-        discovery.search("s", run.name.value, 1)
-        val start = discovery.search("s", DetachedJobTools.START, 1).single()
+        val start = discovery.search("s", run.name.value, 1).single()
         val visible = discovery.visible("s", registry.all())
         assertTrue(visible.containsAll(ToolDiscoveryWorkset.complete(listOf(start), catalog)))
         assertTrue(run in visible)

@@ -29,7 +29,7 @@ internal object SkillScriptRunTool {
         runner: LinuxRunTool.LinuxExecutor,
         decorate: (ToolExecutor) -> ToolExecutor,
     ) {
-        val base = LinuxRunTool.descriptor()
+        val base = LinuxRunTool.foregroundDescriptor()
         val properties =
             base.inputSchema.getValue("properties").jsonObject.filterKeys {
                 it in setOf("workspace", "cwd", "artifacts", "timeoutSeconds")

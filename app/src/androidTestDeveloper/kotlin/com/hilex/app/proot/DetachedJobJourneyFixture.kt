@@ -61,10 +61,11 @@ internal class DetachedJobJourneyFixture(
                             listOf(kotlinx.serialization.json.JsonPrimitive("result.txt")),
                         ),
                     )
+                    put("run_in_background", true)
                     put("leaseSeconds", 60)
                 },
             )
-        val outcome = dispatch(id, id, id, DetachedJobTools.START, args)
+        val outcome = dispatch(id, id, id, LinuxRunTool.NAME, args)
         check(outcome is ToolDispatchOutcome.Succeeded) { "START failed: $outcome" }
     }
 

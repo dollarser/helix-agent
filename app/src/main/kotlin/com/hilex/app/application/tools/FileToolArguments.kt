@@ -30,7 +30,6 @@ internal object FileToolArguments {
         fileTools +
             setOf(
                 "bash",
-                "code_linux_job_start",
                 "skills_run",
                 "skills_preview",
                 "skills_install",
@@ -96,7 +95,7 @@ internal object FileToolArguments {
     ): JsonObject {
         val keys = if (toolName == "skills_run") setOf("workspace") else pathKeys
         val bound =
-            if (toolName in setOf("bash", "code_linux_job_start", "skills_run")) {
+            if (toolName in setOf("bash", "skills_run")) {
                 JsonObject(mapOf("workspace" to JsonPrimitive(directory.toModelReference())) + args)
             } else {
                 args

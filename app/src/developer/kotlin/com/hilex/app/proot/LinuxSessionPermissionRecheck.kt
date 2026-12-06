@@ -11,6 +11,7 @@ import com.hilex.core.policy.SessionPermissionSource
 import com.hilex.core.policy.ToolAvailabilitySource
 import com.hilex.core.policy.effectiveAvailability
 import com.hilex.runtime.proot.ipc.ProotJobCommand
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
 import com.hilex.tools.framework.ToolEffectClassifier
@@ -74,10 +75,11 @@ internal class LinuxSessionPermissionRecheck(
                 )
         // 1) The two-state availability, live: a disable after the approval is a new
         //    prohibition, in ANY scope (the service anchors the session's own workspace).
-        val states =
-            availability.statesFor(descriptor.origin.canonicalOf(), descriptor.name.value, sessionId, null)
         val disabled =
-            effectiveAvailability(states.global, states.workspace, states.session) == ToolAvailabilityState.DISABLED
+            BashBackgroundPermission.keys(descriptor, call.runInBackground).any { key ->
+                val states = availability.statesFor(descriptor.origin.canonicalOf(), key, sessionId, null)
+                effectiveAvailability(states.global, states.workspace, states.session) == ToolAvailabilityState.DISABLED
+            }
         // 2) The single resolver with the app's classifier — same config, same footprint,
         //    same rm floor as the start gate. Only DENY is a new prohibition. The resolver
         //    is skipped when the tool is disabled (that prohibition wins outright).
@@ -129,6 +131,7 @@ internal class LinuxSessionPermissionRecheck(
     ): ToolDispatchRequest {
         val args =
             buildJsonObject {
+                if (call.runInBackground) put(DetachedJobTools.BACKGROUND, true)
                 when (val command = call.command) {
                     is ProotJobCommand.Argv -> put("argv", JsonArray(command.arguments.map { JsonPrimitive(it) }))
                     is ProotJobCommand.Script -> put("script", JsonPrimitive(command.script))

@@ -1,5 +1,6 @@
 package com.hilex.app.chat
 
+import com.hilex.app.proot.isForegroundProotCall
 import com.hilex.core.agent.BudgetStopReasons
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
@@ -99,6 +100,7 @@ private fun recoverySourceFor(
                                 callId = call.callId,
                                 toolName = call.name,
                                 state = call.state,
+                                foregroundProot = storage.isForegroundProotCall(call),
                                 reviewDecision = storage.toolCallReviews.findByToolCallId(call.id)?.decision,
                             )
                         },

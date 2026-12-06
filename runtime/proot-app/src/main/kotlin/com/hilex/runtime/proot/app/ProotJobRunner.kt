@@ -439,7 +439,7 @@ class ProotJobRunner private constructor(
                     // The script is ONE argv element — shell syntax was explicitly
                     // requested by the caller; nothing is assembled into an
                     // unescaped command string.
-                    is ProotJobCommand.Script -> listOf("/bin/sh", "-c", command.script)
+                    is ProotJobCommand.Script -> listOf("/bin/bash", "-c", command.script)
                 }
             val volumes = if (spec.bindSharedVolumes) ProotPathAccess.shellBindings(context) else emptyList()
             val rootfs = File(installDir, "rootfs")

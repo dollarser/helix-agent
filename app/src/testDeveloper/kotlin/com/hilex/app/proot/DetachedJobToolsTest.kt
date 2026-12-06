@@ -30,12 +30,19 @@ class DetachedJobToolsTest {
             }
         val size = output.toString().toByteArray(Charsets.UTF_8).size
         assertTrue(size < DetachedJobTools.collect().maxOutputBytes)
-        assertTrue(size + 256 < DetachedJobTools.start().maxOutputBytes)
+        assertTrue(size + 256 < LinuxRunTool.descriptor().maxOutputBytes)
     }
 
     @Test fun autoWaitDefaultsDoNotApplyToUnacceptedOrBackgroundLaunches() {
         val accepted = ToolExecutorResult.Completed(buildJsonObject { put("accepted", true) })
-        val auto = call().copy(args = buildJsonObject { put("waitMode", "AUTO") })
+        val auto =
+            call().copy(
+                args =
+                    buildJsonObject {
+                        put("run_in_background", true)
+                        put("waitMode", "AUTO")
+                    },
+            )
         assertEquals(10_000L, DetachedJobWait.millis(auto, accepted))
         assertEquals(null, DetachedJobWait.millis(call(), accepted))
         assertEquals(null, DetachedJobWait.millis(auto, ToolExecutorResult.Completed(buildJsonObject {})))
@@ -81,7 +88,7 @@ class DetachedJobToolsTest {
     }
 
     @Test fun backgroundJobApprovalShowsSharedNetworkAndExplicitOrDefaultLease() {
-        val descriptor = DetachedJobTools.start()
+        val descriptor = LinuxRunTool.descriptor()
         assertEquals(1, descriptor.version.value)
         val script =
             requireNotNull(
@@ -89,6 +96,7 @@ class DetachedJobToolsTest {
                     descriptor,
                     buildJsonObject {
                         put("script", "printf hello")
+                        put("run_in_background", true)
                         put("leaseSeconds", 1800)
                     },
                 ),
@@ -97,11 +105,16 @@ class DetachedJobToolsTest {
             requireNotNull(
                 ApprovalUiMapper.codeExecutionUi(
                     descriptor,
-                    buildJsonObject { put("script", "pwd") },
+                    buildJsonObject {
+                        put("script", "pwd")
+                        put("run_in_background", true)
+                    },
                 ),
             )
         assertEquals(com.hilex.feature.conversation.R.string.approval_yes, script.networkRes)
         assertEquals(com.hilex.feature.conversation.R.string.approval_yes, defaultLease.networkRes)
+        assertEquals(com.hilex.app.R.string.approval_limits_proot_background, script.limitsRes)
+        assertEquals(com.hilex.app.R.string.approval_limits_proot_background, defaultLease.limitsRes)
         assertEquals(listOf("1800"), script.limitsArgs)
         assertEquals(listOf("300"), defaultLease.limitsArgs)
         assertEquals("printf hello", script.code)
@@ -109,11 +122,12 @@ class DetachedJobToolsTest {
     }
 
     @Test fun leaseSchemaIsSeparateFromTheSubmitDeadlineAndControlOnlyAcceptsOriginalCallId() {
-        val start = DetachedJobTools.start()
-        assertEquals("code_linux_job_start", start.name.value)
+        val start = LinuxRunTool.descriptor()
+        assertEquals("bash", start.name.value)
         assertEquals(ToolOperationClass.CODE_EXECUTION, start.operationClass)
         val properties = start.inputSchema.getValue("properties").jsonObject
-        assertFalse(properties.containsKey("timeoutSeconds"))
+        assertTrue(properties.containsKey("timeoutSeconds"))
+        assertTrue(properties.containsKey("run_in_background"))
         assertEquals(
             "1800",
             properties
@@ -149,7 +163,8 @@ class DetachedJobToolsTest {
         val detached = DetachedJobTools.parsed(call) as LinuxRunTool.ParsedResult.Ok
         assertTrue(detached.call.deadlineEpochMs >= before + 300_000)
         assertTrue(detached.call.deadlineEpochMs > call.deadline.toEpochMilli())
-        val synchronous = LinuxRunTool.parsed(call) as LinuxRunTool.ParsedResult.Ok
+        val foreground = call.copy(args = buildJsonObject { put("script", "printf hello") })
+        val synchronous = LinuxRunTool.parsed(foreground) as LinuxRunTool.ParsedResult.Ok
         assertTrue(synchronous.call.deadlineEpochMs <= call.deadline.toEpochMilli())
     }
 
@@ -159,6 +174,7 @@ class DetachedJobToolsTest {
                 args =
                     buildJsonObject {
                         put("script", "pwd")
+                        put("run_in_background", true)
                         put("leaseSeconds", 2.0)
                         put("waitMode", "AUTO")
                         put("waitMillis", 250.0)
@@ -188,10 +204,11 @@ class DetachedJobToolsTest {
     private fun call(lease: Int? = null) =
         ExecutableToolCall(
             "call",
-            DetachedJobTools.START,
+            LinuxRunTool.NAME,
             "1",
             buildJsonObject {
                 put("script", "printf hello")
+                put("run_in_background", true)
                 if (lease != null) put("leaseSeconds", lease)
             },
             ExecutionTargetType.LOCAL_PROOT,

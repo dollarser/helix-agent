@@ -10,6 +10,7 @@ import com.hilex.core.policy.RmCommandRule
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.extensions.documents.HtmlPdfTool
 import com.hilex.extensions.documents.OfficeTextTool
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.CallEffectClassification
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
@@ -73,8 +74,8 @@ class SessionToolEffectClassifier(
                 CallEffectClassification(reads.copy(undeterminedEffects = reads.undeterminedEffects + installation))
             }
 
-            LINUX_RUN, LINUX_JOB_START, "skills_run" -> {
-                linuxClassification(request.args)
+            LINUX_RUN, "skills_run" -> {
+                linuxClassification(request.args, name == LINUX_RUN && BashBackgroundPermission.requested(request.args))
             }
 
             LINUX_JOB_COLLECT -> {
@@ -263,7 +264,10 @@ class SessionToolEffectClassifier(
         CallEffectClassification(OperationFootprint(undeterminedEffects = setOf(effect)))
 
     /** The Shell lane: a command runs with the app's full reach; only the rm floor is determined. */
-    private fun linuxClassification(args: JsonObject): CallEffectClassification {
+    private fun linuxClassification(
+        args: JsonObject,
+        background: Boolean = false,
+    ): CallEffectClassification {
         val argv =
             (args["argv"] as? JsonArray)?.mapNotNull { element ->
                 (element as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -277,7 +281,12 @@ class SessionToolEffectClassifier(
             }
         return CallEffectClassification(
             OperationFootprint(
-                effects = setOf(OperationEffect.COMMAND_EXECUTION),
+                effects =
+                    if (background) {
+                        setOf(OperationEffect.COMMAND_EXECUTION, OperationEffect.BACKGROUND_COMMAND_EXECUTION)
+                    } else {
+                        setOf(OperationEffect.COMMAND_EXECUTION)
+                    },
                 undeterminedEffects =
                     setOf(
                         OperationEffect.FILE_READ_WORKSPACE,
@@ -371,7 +380,6 @@ class SessionToolEffectClassifier(
                 )
 
         const val LINUX_RUN: String = "bash"
-        const val LINUX_JOB_START: String = "code_linux_job_start"
         const val LINUX_JOB_CANCEL: String = "code_linux_job_cancel"
         const val LINUX_JOB_COLLECT: String = "code_linux_job_collect"
 

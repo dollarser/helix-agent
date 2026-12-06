@@ -60,7 +60,7 @@ internal class ProotTerminalLaunch(
         val guest =
             listOf("/system/bin/linker64", File(install, "bin/proot").path, "--kill-on-exit", "-0", "-r", rootfs.path) +
                 bindings + TerminalMountTable.binding(rootfs, bindings, temporary) +
-                listOf("-w", "/workspace", "/bin/sh", "-i")
+                listOf("-w", "/workspace", "/bin/bash", "--norc", "-i")
         argv =
             listOf(bridge.path, "--manual-pty") +
             listOf(hostEnvironment, commands.getValue("su"), commands.getValue("rish")).flatMap {
@@ -75,6 +75,7 @@ internal class ProotTerminalLaunch(
                 "HELIX_FFMPEG_BRIDGE" to if (media.available) "ready-av1-bionic" else "unavailable",
                 "TERM" to "xterm-256color",
                 "HOME" to "/root",
+                "SHELL" to "/bin/bash",
                 "PS1" to DIRECTORY_PROMPT,
                 "LD_LIBRARY_PATH" to File(install, "bin/lib").path,
                 "PROOT_LOADER" to loader.path,

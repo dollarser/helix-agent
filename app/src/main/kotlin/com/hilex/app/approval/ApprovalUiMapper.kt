@@ -2,7 +2,6 @@ package com.hilex.app.approval
 
 import com.hilex.app.R
 import com.hilex.app.application.tools.ToolPresentationMetadata
-import com.hilex.app.tool.SessionToolEffectClassifier
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
@@ -19,6 +18,7 @@ import com.hilex.feature.conversation.presentation.BoundedRuleUi
 import com.hilex.feature.conversation.presentation.CodeExecutionUi
 import com.hilex.runtime.quickjs.JsExecutionLimits
 import com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.CanonicalArgs
 import com.hilex.tools.framework.DecisionSource
 import com.hilex.tools.framework.ToolDescriptor
@@ -259,7 +259,7 @@ object ApprovalUiMapper {
         if (!ToolPresentationMetadata.isShellLauncher(descriptor) || "argv" in arguments) return null
         val script = stringArg(arguments, "script")?.takeIf { it.isNotBlank() } ?: return null
         val inputs = prootInputs(descriptor, arguments)
-        val limits = prootLimitsLabel(descriptor, arguments)
+        val limits = prootLimitsLabel(arguments)
         return CodeExecutionUi(
             code = script,
             codeSha256Short = sha256Short(script),
@@ -309,16 +309,14 @@ object ApprovalUiMapper {
     /** The fixed PRoot limits line: the per-call deadline (default 60 s) + the output cap +
      * the structural offline boundary — a string-resource ID + arg.
      */
-    private fun prootLimitsLabel(
-        descriptor: ToolDescriptor,
-        arguments: JsonObject,
-    ): ApprovalLabel {
-        val detached = descriptor.name.value == SessionToolEffectClassifier.LINUX_JOB_START
+    private fun prootLimitsLabel(arguments: JsonObject): ApprovalLabel {
+        val detached = BashBackgroundPermission.requested(arguments)
         val field = if (detached) "leaseSeconds" else "timeoutSeconds"
         val deadline =
             arguments[field]?.let { requireNotNull(ToolJsonNumbers.longOrNull(it)) }
                 ?: if (detached) 300L else 60L
-        return ApprovalLabel(R.string.approval_limits_proot, listOf(deadline.toString()))
+        val label = if (detached) R.string.approval_limits_proot_background else R.string.approval_limits_proot
+        return ApprovalLabel(label, listOf(deadline.toString()))
     }
 
     /** The input-source line: an explicit "无输入" when absent, else the inline JSON size (not

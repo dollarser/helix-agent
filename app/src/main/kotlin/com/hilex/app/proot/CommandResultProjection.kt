@@ -2,6 +2,7 @@ package com.hilex.app.proot
 
 import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.presentation.ProotRecoveredFile
+import com.hilex.feature.conversation.presentation.isBackgroundBash
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +26,8 @@ object CommandResultProjection {
         scopeLabel: String,
     ): CommandResultView {
         val content = facts.resultContent?.let(::parseContent)
-        val state = displayState(toolName, facts, browse, content)
+        val background = browse.detached != null || isBackgroundBash(toolName, argsJson)
+        val state = displayState(background, facts, browse, content)
         val streams =
             if (browse.archiveReadFailed) {
                 OutputStreams("", "", false, emptyList(), null)
@@ -64,17 +66,17 @@ object CommandResultProjection {
             streams.acknowledged,
             hasNoVisibleOutput(state, streams) &&
                 !DetachedCommandProjection.pending(
-                    toolName,
+                    background,
                     facts.callState,
                     content?.accepted == true,
                     browse.detached,
                 ),
-            DetachedCommandProjection.pending(toolName, facts.callState, content?.accepted == true, browse.detached),
+            DetachedCommandProjection.pending(background, facts.callState, content?.accepted == true, browse.detached),
         )
     }
 
     private fun displayState(
-        toolName: String,
+        background: Boolean,
         facts: CommandResultFacts,
         browse: CommandBrowseFacts,
         content: ContentStreams?,
@@ -84,7 +86,7 @@ object CommandResultProjection {
                 CommandDetailState.READ_FAILED
             }
 
-            toolName == "code_linux_job_start" -> {
+            background -> {
                 DetachedCommandProjection.state(facts, content?.accepted == true, browse.detached) {
                     resolveState(facts, content)
                 }

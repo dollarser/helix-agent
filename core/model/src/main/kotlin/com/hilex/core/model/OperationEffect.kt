@@ -54,4 +54,7 @@ enum class OperationEffect {
      * determined carries the affected keys as undetermined effects.
      */
     COMMAND_EXECUTION,
+
+    /** Starting a command that can keep running after the tool returns. */
+    BACKGROUND_COMMAND_EXECUTION,
 }

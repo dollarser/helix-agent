@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 
 /** Display only: neither a shell parser nor a source of execution/approval arguments. */
 internal object CommandTitle {
-    val launchers = setOf("bash", "code_linux_job_start")
+    val launchers = setOf("bash")
     private const val LOG_READ = "code_linux_job_read_log"
     val controls =
         mapOf(
@@ -64,7 +64,7 @@ internal object CommandTitle {
     fun attachOriginalTitles(rows: List<ToolTimelineRow>): List<ToolTimelineRow> {
         val sources = rows.filter { it.toolName in COMMAND_TOOL_NAMES }
         if (sources.isEmpty()) return rows
-        val calls = sources.filter { it.toolName == "code_linux_job_start" }.groupBy { it.callId }
+        val calls = sources.filter { isBackgroundBash(it.toolName, it.requestSummary) }.groupBy { it.callId }
         val logRefs = sources.groupBy { it.turnId to it.callId }
         return rows.map { row ->
             if (row.toolName !in controls) return@map row

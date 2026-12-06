@@ -37,7 +37,7 @@ class CommandTitleTest {
     }
 
     @Test fun controlUsesOnlyAnUnambiguousOriginalTaskInTheCurrentRows() {
-        val start = row("code_linux_job_start", "start", """{"script":"pwd"}""")
+        val start = row("bash", "start", """{"script":"pwd","run_in_background":true}""")
         for (name in CommandTitle.controls.keys - "code_linux_job_read_log") {
             val args = if (name == "jobs_await") """{"handles":["start"]}""" else """{"originalCallId":"start"}"""
             val control = row(name, "control", args)
@@ -49,6 +49,8 @@ class CommandTitleTest {
                     .originalJob
                     ?.arguments,
             )
+            val foreground = start.copy(requestSummary = """{"script":"pwd"}""")
+            assertNull(CommandTitle.attachOriginalTitles(listOf(foreground, control)).last().originalJob)
             assertNull(CommandTitle.attachOriginalTitles(listOf(control)).last().originalJob)
             assertNull(
                 CommandTitle

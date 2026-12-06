@@ -17,6 +17,7 @@ import com.hilex.runtime.proot.ipc.DetachedJobBinding
 import com.hilex.runtime.proot.ipc.ProotJobState
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -154,19 +155,33 @@ class DetachedJobLaunchDeviceTest {
                 { _, _ -> rejected++ },
             )
 
+        private val arguments =
+            buildJsonObject {
+                put("script", "sleep 2; printf LAUNCH_OK")
+                put("run_in_background", true)
+            }
+
         init {
             storage.sessions.create("session", "Launch test", null, null, 1)
             storage.turns.start("turn", "session", 2)
-            storage.toolCalls.append("stored", "turn", "call", "bash", "1", "{}", "RUNNING")
+            storage.toolCalls.append("stored", "turn", "call", "bash", "1", arguments.toString(), "RUNNING")
         }
 
-        fun run(): ToolExecutorResult =
-            ownership.guard(LinuxRunTool.executor(boundTestExecutor(live, launcher))).execute(
+        fun run(): ToolExecutorResult {
+            val runner = boundTestExecutor(live, launcher)
+            val executor =
+                object : ToolExecutor {
+                    override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                        val parsed = DetachedJobTools.parsed(call) as LinuxRunTool.ParsedResult.Ok
+                        return runner.execute(parsed.call) { call.cancel.isCancelled() }
+                    }
+                }
+            return ownership.guard(executor).execute(
                 ExecutableToolCall(
                     "call",
                     "bash",
                     "1",
-                    buildJsonObject { put("script", "sleep 2; printf LAUNCH_OK") },
+                    arguments,
                     ExecutionTargetType.LOCAL_PROOT,
                     Instant.now().plusSeconds(60),
                     NoCancellation,
@@ -174,6 +189,7 @@ class DetachedJobLaunchDeviceTest {
                     "turn",
                 ),
             )
+        }
 
         fun verifyOutput(record: com.hilex.runtime.proot.ipc.ProotJobRecord) {
             val results = ProotResultClient(ProotRuntimeSupervisor(context))

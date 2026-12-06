@@ -110,9 +110,9 @@ class JobAwaitLoopDeviceTest {
                     val calls = allCalls.filter { it.name != "tools_search" }
                     assertEquals(
                         if (fast) {
-                            listOf(DetachedJobTools.START)
+                            listOf(LinuxRunTool.NAME)
                         } else {
-                            listOf(DetachedJobTools.START, "time_now", DetachedJobTools.AWAIT, DetachedJobTools.COLLECT)
+                            listOf(LinuxRunTool.NAME, "time_now", DetachedJobTools.AWAIT, DetachedJobTools.COLLECT)
                         },
                         calls.map { it.name },
                     )

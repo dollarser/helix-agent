@@ -238,7 +238,7 @@ class ToolDispatcher(
 
     internal fun isCompletion(request: ToolDispatchRequest): Boolean =
         request.bindingRef?.let(registry::resolveBinding)?.executor.let {
-            it is JobObservationExecutor || it is JobLaunchWaitExecutor
+            it is JobObservationExecutor || (it is JobLaunchWaitExecutor && it.usesCompletion(request.args))
         }
 
     @Suppress("TooGenericExceptionCaught") // Preparation faults and final audit failures stay visible.
@@ -499,12 +499,13 @@ class ToolDispatcher(
         ctx: DispatchContext,
     ): SessionPermissionResolution? {
         val source = sessionPermissions ?: return null
-        if (effectiveToolAvailability(request, descriptor) == ToolAvailabilityState.DISABLED) {
+        val disabled = disabledToolAvailability(request, descriptor)
+        if (disabled != null) {
             stopped<Unit>(
                 ctx,
                 ToolDispatchOutcome.Denied(
                     DispatchOutcomeCode.TOOL_DISABLED,
-                    "tool ${descriptor.name.value} is disabled for this session and its scope",
+                    "$disabled is disabled for this session and its scope",
                 ),
                 DecisionSource.USER,
             )
@@ -536,19 +537,28 @@ class ToolDispatcher(
      * The live two-state availability of one tool identity (ADR section 1.1): outer disable
      * always wins, else the narrowest explicit state, default ENABLED.
      */
-    private fun effectiveToolAvailability(
+    private fun disabledToolAvailability(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
-    ): ToolAvailabilityState {
-        val source = toolAvailability ?: return ToolAvailabilityState.ENABLED
-        val states =
-            source.statesFor(
-                sourceRef = descriptor.origin.canonicalOf(),
-                toolName = descriptor.name.value,
-                sessionId = request.sessionId,
-                workspaceRef = (request.scope as? WorkspaceScope)?.workspaceId,
-            )
-        return effectiveAvailability(states.global, states.workspace, states.session)
+    ): String? {
+        val source = toolAvailability ?: return null
+        val keys = BashBackgroundPermission.keys(descriptor, BashBackgroundPermission.requested(request.args))
+        val disabled =
+            keys.firstOrNull { key ->
+                val states =
+                    source.statesFor(
+                        sourceRef = descriptor.origin.canonicalOf(),
+                        toolName = key,
+                        sessionId = request.sessionId,
+                        workspaceRef = (request.scope as? WorkspaceScope)?.workspaceId,
+                    )
+                effectiveAvailability(states.global, states.workspace, states.session) == ToolAvailabilityState.DISABLED
+            }
+        return when (disabled) {
+            null -> null
+            BashBackgroundPermission.AVAILABILITY_KEY -> "background bash execution"
+            else -> "tool $disabled"
+        }
     }
 
     /** The stable audit codes for a session-permission denial (HXA-209 B3). */

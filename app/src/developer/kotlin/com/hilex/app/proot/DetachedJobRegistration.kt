@@ -4,11 +4,14 @@ import android.content.Context
 import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.tool.SessionToolEffectClassifier
+import com.hilex.core.model.SystemClock
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.runtime.proot.client.DetachedJobClient
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ExecutionOwnership
+import com.hilex.tools.framework.JobObservationService
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
@@ -26,6 +29,7 @@ internal object DetachedJobRegistration {
         gate: () -> LinuxRuntimeGate,
         secrets: () -> Set<String>,
         prepareWorkspace: (LinuxRunTool.ParsedLinuxCall) -> LinuxRunTool.ParsedResult,
+        foreground: ToolExecutor,
         bridgeDecorator: (ToolExecutor) -> ToolExecutor = { it },
     ): DetachedJobUserActions {
         val workspaceFor: (String) -> String? = { session ->
@@ -42,7 +46,7 @@ internal object DetachedJobRegistration {
                 permissions,
                 permissions,
                 SessionToolEffectClassifier(workspaceFor),
-                DetachedJobTools.start(),
+                LinuxRunTool.descriptor(),
                 { call -> samePreparedWorkspace(call, prepareWorkspace) },
             )
         val launcher = launcher(context, ownership, chat, gate, secrets, bindings, recheck)
@@ -56,17 +60,16 @@ internal object DetachedJobRegistration {
                 )
             }
         val control = DetachedJobControl.create(context, storage, ownership)
-        val observations =
-            com.hilex.tools.framework.JobObservationService(
-                LinuxJobObservationPort.create(context, storage),
-                object : com.hilex.core.model.Clock {
-                    override fun now(): java.time.Instant = java.time.Instant.now()
-                },
-            )
+        val observations = JobObservationService(LinuxJobObservationPort.create(context, storage), SystemClock())
         val executors =
             listOf(
-                DetachedJobTools.start() to
-                    startWithWait(observations, launcher, collection, ownership, prepareWorkspace, bridgeDecorator),
+                LinuxRunTool.descriptor() to
+                    startWithWait(
+                        observations,
+                        collection,
+                        ownership,
+                        bridgeDecorator(bashExecutor(foreground, start(launcher, prepareWorkspace))),
+                    ),
                 DetachedJobTools.control(false) to observations.statusExecutor(),
                 DetachedJobTools.await() to observations.awaitExecutor(),
                 DetachedJobTools.control(true) to control.executor(),
@@ -86,27 +89,38 @@ internal object DetachedJobRegistration {
         )
     }
 
+    internal fun bashExecutor(
+        foreground: ToolExecutor,
+        detached: ToolExecutor,
+    ): ToolExecutor =
+        object : ToolExecutor {
+            override fun execute(call: ExecutableToolCall): ToolExecutorResult =
+                if (call.cancel.isCancelled()) {
+                    ToolExecutorResult.Cancelled
+                } else if (BashBackgroundPermission.requested(call.args)) {
+                    detached.execute(call)
+                } else {
+                    foreground.execute(call)
+                }
+        }
+
     private fun startWithWait(
-        observations: com.hilex.tools.framework.JobObservationService,
-        launcher: DetachedJobLaunch,
+        observations: JobObservationService,
         collection: DetachedJobCollection,
         ownership: ExecutionOwnership,
-        prepareWorkspace: (LinuxRunTool.ParsedLinuxCall) -> LinuxRunTool.ParsedResult,
-        bridgeDecorator: (ToolExecutor) -> ToolExecutor,
+        launch: ToolExecutor,
     ): ToolExecutor {
-        val clock =
-            object : com.hilex.core.model.Clock {
-                override fun now(): java.time.Instant = java.time.Instant.now()
-            }
+        val clock = SystemClock()
         val controlled =
             object : ToolExecutor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult =
                     ownership.executeControlWithinDeadline(collection.executor(), call, clock)
             }
         return observations.launchWaitExecutor(
-            bridgeDecorator(start(launcher, prepareWorkspace)),
+            launch,
             DetachedJobWait::millis,
             { call, launched, observed -> DetachedJobWait.finish(controlled, call, launched, observed) },
+            usesCompletion = BashBackgroundPermission::requested,
         )
     }
 

@@ -178,7 +178,7 @@ internal class ChatToolMessageEncoder(
             val executed =
                 settled.outcome is ToolDispatchOutcome.Succeeded ||
                     settled.outcome is ToolDispatchOutcome.ExecutionFailed
-            if (executed && logAvailable && settled.toolName in ToolResultContract.capturedLogTools) {
+            if (executed && logAvailable && settled.toolName in ToolResultContract.executionTools) {
                 put("logRef", it)
                 put("logReadTool", ToolResultContract.LOG_READ_TOOL)
             }

@@ -1,5 +1,6 @@
 package com.hilex.app.infrastructure.chat
 
+import com.hilex.app.proot.isForegroundProotCall
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.recovery.OriginalRecoveryTargets
 import com.hilex.feature.conversation.application.recovery.RecoveryObservationStore
@@ -28,8 +29,7 @@ internal class RoomRecoveryObservationStore(
                         storage.toolCalls
                             .listByTurn(turn.id)
                             .filter {
-                                it.name in setOf("bash", "skills_run") &&
-                                    it.state in setOf("INTERRUPTED", "NEEDS_REVIEW")
+                                it.state in setOf("INTERRUPTED", "NEEDS_REVIEW") && storage.isForegroundProotCall(it)
                             }.map { it.callId },
                 )
         }

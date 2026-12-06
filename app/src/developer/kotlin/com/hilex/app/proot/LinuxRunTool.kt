@@ -14,7 +14,6 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -83,11 +82,57 @@ object LinuxRunTool {
     internal const val MAX_CAPTURE_BYTES: Long = 1L * 1024L * 1024L
 
     /**
-     * The registered contract. Input: a required `/bin/sh` script, optional
+     * The registered contract. Input: a required `/bin/bash` script, optional
      * `workspace` (frozen resource reference), nested `cwd`, optional screened environment,
      * `files` (references within the workspace), `artifacts` (deliverables), and optional `timeoutSeconds`.
      */
-    fun descriptor(): ToolDescriptor =
+    fun descriptor(): ToolDescriptor {
+        val base = foregroundDescriptor()
+        val fields = commandSchema.getValue("properties") as JsonObject
+        val outputFields = base.outputSchema.getValue("properties") as JsonObject
+        val jobFields =
+            buildJsonObject {
+                for (field in listOf(
+                    "accepted",
+                    "executionComplete",
+                    "settlementPending",
+                    "acknowledged",
+                    "resultAvailable",
+                    "streamsAvailable",
+                    "streamsTruncated",
+                )) {
+                    put(field, buildJsonObject { put("type", "boolean") })
+                }
+                for (field in listOf("originalCallId", "jobId", "waitReason", "failureReason")) {
+                    put(field, buildJsonObject { put("type", "string") })
+                }
+                // The schema subset has no null type; a terminal Job may have no process exit code or receipt.
+                put(
+                    "exitCode",
+                    buildJsonObject { put("description", "Integer process exit code, or null if unknown.") },
+                )
+                put(
+                    "terminalCommit",
+                    buildJsonObject { put("description", "Original terminal receipt hash, or null.") },
+                )
+            }
+        return base.copy(
+            inputSchema =
+                JsonObject(commandSchema + ("properties" to JsonObject(fields + DetachedJobTools.launchProperties))),
+            outputSchema =
+                JsonObject(
+                    base.outputSchema +
+                        mapOf(
+                            "properties" to JsonObject(outputFields + jobFields),
+                            "required" to JsonArray(listOf(JsonPrimitive("state"))),
+                        ),
+                ),
+            maxOutputBytes = DetachedJobTools.COLLECTION_OUTPUT_BYTES + 256L,
+            discoveryCompanions = DetachedJobTools.companions,
+        )
+    }
+
+    internal fun foregroundDescriptor(): ToolDescriptor =
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
@@ -96,12 +141,13 @@ object LinuxRunTool {
                     "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
                     LINUX_PATH_HELP + "Cancellation does not undo writes. " +
                     "Listing files does not limit OS access. " +
-                    "Supply every command, including a plain program invocation, as one string passed to /bin/sh -c. " +
+                    "Supply every command as one script string passed to /bin/bash -c. " +
                     "Android shell (app UID): PATH=/system/bin /system/bin/sh -c 'getprop ro.product.model'. " +
                     "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
                     "Requires ADVANCED and current session authorization. " +
-                    "For FFmpeg read /data/helix-media/bin/README.md. Longer tasks use code_linux_job_start. " +
+                    "For FFmpeg read /data/helix-media/bin/README.md. " +
+                    "For longer tasks set run_in_background=true; use the original handle, never replay. " +
                     SCRIPT_TOOL_HELP,
             inputSchema = commandSchema,
             outputSchema = outputSchema(),
@@ -151,7 +197,7 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "The entire command as one string passed to /bin/sh -c, including plain " +
+                                    "The entire command as one string passed to /bin/bash -c, including plain " +
                                         "program invocations. The FULL script is shown on the approval card.",
                                 ),
                             )
@@ -219,7 +265,7 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional per-call deadline in seconds (≤ " +
+                                    "Foreground only. Optional per-call deadline in seconds (≤ " +
                                         DEFAULT_DEADLINE_SECONDS.toString() + "); the job's process " +
                                         "group is killed when it passes.",
                                 ),
@@ -326,6 +372,7 @@ object LinuxRunTool {
         val scriptDirectory: String? = null,
         val scriptSnapshotHash: String? = null,
         val originalToolName: String = NAME,
+        val runInBackground: Boolean = false,
     )
 
     /**
@@ -378,8 +425,12 @@ object LinuxRunTool {
         clampToCallDeadline: Boolean = true,
     ): ParsedResult {
         val args = call.args
-        if (!commandFields.containsAll(args.keys)) {
-            return ParsedResult.ParseFailure("Unknown Linux command argument")
+        if (args[DetachedJobTools.BACKGROUND]?.let { it != JsonPrimitive(false) } == true ||
+            !commandFields.containsAll(args.keys - DetachedJobTools.BACKGROUND)
+        ) {
+            return ParsedResult.ParseFailure(
+                "Invalid foreground bash argument; background options require run_in_background=true",
+            )
         }
         val script = (args["script"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         return if (script.isNullOrBlank() || '\u0000' in script ||
@@ -499,16 +550,6 @@ object LinuxRunTool {
                     put("code", JsonPrimitive(code))
                 },
         )
-
-    /** Registers both the contract and the implementation (developer flavor only). */
-    fun register(
-        registry: ToolRegistry,
-        runner: LinuxExecutor,
-    ) {
-        val d = descriptor()
-
-        registry.register(d, executor(runner))
-    }
 
     @Suppress("SwallowedException", "TooGenericExceptionCaught")
     internal fun sha256Hex(bytes: ByteArray): String {

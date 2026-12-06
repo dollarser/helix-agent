@@ -31,7 +31,7 @@ import com.hilex.feature.conversation.presentation.labelRes
  * [SessionPermissionEditService]) live in the section's controller, so the UI never touches a DAO.
  *
  * It deliberately shows NO per-tool ASK or risk-level toggle (the two-state tool model has no ASK
- * to restore) and NO uniform network-egress DENY (out of scope by owner decision). Only the seven
+ * to restore) and NO uniform network-egress DENY (out of scope by owner decision). Only the
  * CLOSED operation-effect keys exist; an effect absent from a draft resolves to ASK, never ALLOW.
  */
 @Composable
@@ -123,6 +123,7 @@ internal fun OperationEffect.labelRes(): Int =
         OperationEffect.FILE_MUTATION_EXTERNAL -> R.string.settings_perm_effect_file_mutation_external
         OperationEffect.REMOTE_BUSINESS_MUTATION -> R.string.settings_perm_effect_remote_business_mutation
         OperationEffect.DEVICE_SYSTEM_MUTATION -> R.string.settings_perm_effect_device_system_mutation
+        OperationEffect.BACKGROUND_COMMAND_EXECUTION -> R.string.settings_perm_background_command
         OperationEffect.COMMAND_EXECUTION -> R.string.settings_perm_effect_command_execution
     }
 

@@ -3,12 +3,15 @@ package com.hilex.app.proot
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.ProotJobEntity
+import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.runtime.proot.ipc.DetachedJobBinding
 import com.hilex.runtime.proot.ipc.ProotJobSpec
+import com.hilex.tools.framework.BashBackgroundPermission
 import com.hilex.tools.framework.ExecutionOwnership
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
@@ -51,6 +54,7 @@ internal class ProotJobBindingStore(
         check(call.sessionId == turn.sessionId) { "job session does not match its turn" }
         val stored = requireNotNull(storage.toolCalls.byTurnAndCallId(turn.id, call.toolCallId))
         check(stored.state == "RUNNING")
+        check(stored.name == call.originalToolName && stored.isDetachedBash() == detached) { "Job launch mode changed" }
         val payload =
             jobPreparedPayload(stored.callId, turn.id, turn.sessionId, spec, configFor(turn.sessionId), detached)
                 .let { prepared ->
@@ -90,7 +94,9 @@ internal class ProotJobBindingStore(
         val binding = detachedBinding(resolve(toolCallId), sessionId, toolCallId)
         val turn = storage.turns.resolve(binding.turnId)
         check(turn.sessionId == sessionId) { "job turn belongs to another session" }
-        check(storage.toolCalls.byTurnAndCallId(turn.id, toolCallId) != null) { "original job call missing" }
+        check(
+            storage.toolCalls.byTurnAndCallId(turn.id, toolCallId)?.isDetachedBash() == true,
+        ) { "original job call missing" }
         return binding
     }
 
@@ -106,7 +112,9 @@ internal class ProotJobBindingStore(
         val binding = controlBinding(event.binding, sessionId, toolCallId)
         if (event.turnId != binding.turnId) throw ExecutionOwnership.ControlBindingRejected()
         val turn = storage.turns.find(binding.turnId) ?: throw ExecutionOwnership.ControlBindingRejected()
-        if (turn.sessionId != sessionId || storage.toolCalls.byTurnAndCallId(turn.id, toolCallId) == null) {
+        if (turn.sessionId != sessionId ||
+            storage.toolCalls.byTurnAndCallId(turn.id, toolCallId)?.isDetachedBash() != true
+        ) {
             throw ExecutionOwnership.ControlBindingRejected()
         }
         return binding
@@ -191,3 +199,6 @@ internal class ProotJobBindingStore(
             }
     }
 }
+
+internal fun ToolCallEntity.isDetachedBash(): Boolean =
+    name == LinuxRunTool.NAME && BashBackgroundPermission.requested(Json.parseToJsonElement(argsJson).jsonObject)

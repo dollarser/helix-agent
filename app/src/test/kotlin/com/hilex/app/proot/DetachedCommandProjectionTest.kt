@@ -12,10 +12,11 @@ class DetachedCommandProjectionTest {
         terminal: DetachedCommandFacts? = null,
         content: String = """{"accepted":true,"state":"SUCCEEDED","executionComplete":false}""",
         callState: String = "COMPLETED",
+        arguments: String = """{"run_in_background":true}""",
     ) = CommandResultProjection.project(
         "original",
-        "code_linux_job_start",
-        "{}",
+        "bash",
+        arguments,
         CommandResultFacts(callState, "COMPLETED", "session", "SUCCEEDED", "Submission accepted", content),
         CommandBrowseFacts(null, null, false, terminal),
         "app",
@@ -26,7 +27,16 @@ class DetachedCommandProjectionTest {
         assertEquals(CommandDetailState.SUBMITTED, view.state)
         assertTrue(view.settlementPending)
         assertFalse(view.noOutput)
-        assertTrue("code_linux_job_start" in COMMAND_TOOL_NAMES)
+        assertTrue("bash" in COMMAND_TOOL_NAMES)
+    }
+
+    @Test fun foregroundAndStringFlagsDoNotCreateDetachedState() {
+        for (args in listOf("{}", """{"run_in_background":false}""", """{"run_in_background":"true"}""")) {
+            val view = project(arguments = args)
+            assertEquals(CommandDetailState.SUCCEEDED, view.state)
+            assertFalse(view.settlementPending)
+            assertTrue(project(DetachedCommandFacts("SUCCEEDED", 0, false), arguments = args).settlementPending)
+        }
     }
 
     @Test fun verifiedSuccessStillNeedsHostSettlement() {

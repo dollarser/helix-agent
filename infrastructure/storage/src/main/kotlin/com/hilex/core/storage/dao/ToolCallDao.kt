@@ -62,7 +62,7 @@ interface ToolCallDao {
     fun listByTurn(turnId: String): List<ToolCallEntity>
 
     @Query(
-        "SELECT * FROM tool_calls WHERE name IN ('bash','code_linux_job_start') " +
+        "SELECT * FROM tool_calls WHERE name = 'bash' " +
             "AND (createdAt < :beforeTime OR (createdAt = :beforeTime AND id < :beforeId)) " +
             "ORDER BY createdAt DESC, id DESC LIMIT :limit",
     )
@@ -127,12 +127,13 @@ interface ToolCallDao {
 
     /** Pending background work survives the recent-Turn window; settled history stays bounded. */
     @Query(
-        "SELECT c.* FROM tool_calls c JOIN proot_jobs j ON j.toolCallId = c.callId AND j.turnId = c.turnId " +
-            "WHERE c.name = 'code_linux_job_start' " +
-            "AND (((c.state NOT IN ('FAILED', 'DENIED') OR j.terminal IS NOT NULL) " +
-            "AND j.settledCommit IS NULL AND j.disposed IS NULL) " +
-            "OR c.id IN (SELECT id FROM tool_calls WHERE name = 'code_linux_job_start' " +
-            "ORDER BY rowid DESC LIMIT :recentLimit)) ORDER BY c.rowid DESC",
+        "WITH detached AS (SELECT c.id, c.rowid AS ord, c.state, j.terminal, j.settledCommit, j.disposed " +
+            "FROM tool_calls c JOIN proot_jobs j ON j.toolCallId = c.callId AND j.turnId = c.turnId " +
+            "WHERE c.name = 'bash' AND instr(j.binding, '\"executionMode\":\"DETACHED\"') > 0) " +
+            "SELECT c.* FROM tool_calls c JOIN detached d ON d.id = c.id " +
+            "WHERE ((d.state NOT IN ('FAILED', 'DENIED') OR d.terminal IS NOT NULL) " +
+            "AND d.settledCommit IS NULL AND d.disposed IS NULL) " +
+            "OR d.id IN (SELECT id FROM detached ORDER BY ord DESC LIMIT :recentLimit) ORDER BY d.ord DESC",
     )
     fun detachedJobCandidates(recentLimit: Int): List<ToolCallEntity>
 
