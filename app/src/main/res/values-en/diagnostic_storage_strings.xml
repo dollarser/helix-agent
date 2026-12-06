@@ -29,6 +29,9 @@
     <string name="log_filters">Filters</string>
     <string name="log_filters_active">Filters (active)</string>
     <string name="log_event_gap">Some events could not be read</string>
+    <string name="log_gap_unrecognized_file">The archive contains an unrecognized file name.</string>
+    <string name="log_gap_unreadable_segment">A log segment could not be read.</string>
+    <string name="log_gap_invalid_record">Some records failed format or integrity checks.</string>
     <string name="log_history_evidence">Session history</string>
     <string name="log_producer_events">Runtime events</string>
     <string name="log_invalid_date_range">Invalid date range. Use YYYY-MM-DD.</string>

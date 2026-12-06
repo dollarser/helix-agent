@@ -136,10 +136,13 @@ internal data class DiagnosticCursor(
     val sequence: Long? = null,
 )
 
+internal enum class DiagnosticGapReason { UNRECOGNIZED_FILE, UNREADABLE_SEGMENT, INVALID_RECORD }
+
 internal data class DiagnosticGap(
     val segment: String,
     val start: Long,
     val endExclusive: Long,
+    val reason: DiagnosticGapReason,
 )
 
 internal data class DiagnosticPage(

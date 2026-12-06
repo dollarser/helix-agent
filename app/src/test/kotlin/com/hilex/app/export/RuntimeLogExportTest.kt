@@ -4,6 +4,7 @@ import com.hilex.app.diagnostics.DiagnosticArchive
 import com.hilex.app.diagnostics.DiagnosticContext
 import com.hilex.app.diagnostics.DiagnosticFilter
 import com.hilex.app.diagnostics.DiagnosticGap
+import com.hilex.app.diagnostics.DiagnosticGapReason
 import com.hilex.app.diagnostics.DiagnosticKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -80,7 +81,9 @@ class RuntimeLogExportTest {
     @Test fun emptyScopeAndDamageDoNotClaimHistoricalCompleteness() {
         val bytes = ByteArrayOutputStream()
         val result =
-            writeRuntimeLogExport(DiagnosticFilter(), bytes, {}, { _, _, _ -> listOf(DiagnosticGap("seg", 8, 24)) })
+            writeRuntimeLogExport(DiagnosticFilter(), bytes, {}, { _, _, _ ->
+                listOf(DiagnosticGap("seg", 8, 24, DiagnosticGapReason.INVALID_RECORD))
+            })
         assertEquals(RuntimeLogCoverage(0, 1), result)
         val rows =
             bytes

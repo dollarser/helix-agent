@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
 import com.hilex.app.diagnostics.DiagnosticCursor
 import com.hilex.app.diagnostics.DiagnosticFilter
+import com.hilex.app.diagnostics.DiagnosticGapReason
 import com.hilex.app.diagnostics.DiagnosticLogEntry
 import com.hilex.app.diagnostics.DiagnosticPage
 import com.hilex.app.diagnostics.DiagnosticReportService
@@ -110,7 +111,22 @@ private fun LazyListScope.eventPage(
     advance: (DiagnosticCursor) -> Unit,
     restart: () -> Unit,
 ) {
-    if (page.gaps.isNotEmpty()) item { Text(stringResource(R.string.log_event_gap)) }
+    if (page.gaps.isNotEmpty()) {
+        item {
+            Column {
+                Text(stringResource(R.string.log_event_gap))
+                for (reason in page.gaps.map { it.reason }.distinct()) {
+                    val label =
+                        when (reason) {
+                            DiagnosticGapReason.UNRECOGNIZED_FILE -> R.string.log_gap_unrecognized_file
+                            DiagnosticGapReason.UNREADABLE_SEGMENT -> R.string.log_gap_unreadable_segment
+                            DiagnosticGapReason.INVALID_RECORD -> R.string.log_gap_invalid_record
+                        }
+                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
     if (page.entries.isEmpty()) item { Text(stringResource(R.string.log_browser_empty)) }
     itemsIndexed(page.entries, key = { _, event -> "event-${event.id}" }) { index, event ->
         EventRow(index, event, { detail(event.id) }, links)

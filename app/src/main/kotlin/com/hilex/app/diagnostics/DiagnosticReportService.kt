@@ -19,20 +19,43 @@ class DiagnosticReportService(
     private val storage: com.hilex.core.storage.HelixStorage,
     private val pluginPerformance: () -> kotlinx.serialization.json.JsonObject = { buildJsonObject {} },
 ) {
-    suspend fun logSessions(
+    internal suspend fun retainedSessionActivity(): RetainedSessionActivity =
+        withContext(Dispatchers.IO) { DiagnosticArchives.sessionActivity { ensureActive() } }
+
+    internal suspend fun logSessions(
         query: String,
-        limit: Int = 100,
-    ): List<LogSession> =
+        limit: Int,
+        retained: RetainedSessionActivity?,
+    ): List<SessionPickerRow> =
         withContext(Dispatchers.IO) {
-            require(limit >= 0)
-            val text = query.trim()
-            val rows =
-                if (text.isEmpty()) {
-                    storage.turnTraces.recentLogSessions(limit)
-                } else {
-                    storage.turnTraces.findLogSessions(text, SearchText.fold(text), limit)
+            val traces = storage.turnTraces
+            val folded = SearchText.fold(query)
+            val recent =
+                if (query.isEmpty()) traces.recentLogSessions(limit) else traces.findLogSessions(query, folded, limit)
+            if (retained == null) {
+                return@withContext recent.map { SessionPickerRow(it.id, it.title, it.lastActivityAt) }
+            }
+            // An old Room session can rank near the top because of a recent runtime event.
+            val known = recent.associateByTo(mutableMapOf()) { it.id }
+            for (ids in (retained.latest.keys - known.keys).chunked(500)) {
+                ensureActive()
+                traces.logSessionsById(ids).associateByTo(known) { it.id }
+            }
+            val candidates =
+                (known.keys + retained.latest.keys).asSequence().map { id ->
+                    val row = known[id]
+                    SessionPickerRow(id, row?.title, maxOf(row?.lastActivityAt ?: 0L, retained.latest[id] ?: 0L))
                 }
-            rows.map(LogSessionRow::toLogSession)
+            candidates
+                .filter {
+                    query.isEmpty() || it.id.contains(query, ignoreCase = true) ||
+                        it.title?.let { title -> folded in SearchText.fold(title) } == true
+                }.sortedWith(
+                    compareByDescending<SessionPickerRow> { it.id == query }
+                        .thenByDescending { it.lastActivityAt }
+                        .thenByDescending { it.id },
+                ).take(limit)
+                .toList()
         }
 
     suspend fun sessionLog(sessionId: String): SessionLog? =
@@ -114,6 +137,12 @@ class DiagnosticReportService(
             }
         }
 }
+
+internal data class SessionPickerRow(
+    val id: String,
+    val title: String?,
+    val lastActivityAt: Long,
+)
 
 data class LogSession(
     val id: String,

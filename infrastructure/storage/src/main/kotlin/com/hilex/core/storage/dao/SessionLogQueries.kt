@@ -12,11 +12,11 @@ private const val LOG_SUMMARY =
         "AND m.supersededBy IS NULL AND NOT " + INITIAL_INSPECTION_INPUT + " ORDER BY m.sequence LIMIT 1) AS summary "
 
 interface SessionLogQueries {
-    @Query("SELECT id, title FROM sessions ORDER BY lastActivityAt DESC, id DESC LIMIT :limit")
+    @Query("SELECT id, title, lastActivityAt FROM sessions ORDER BY lastActivityAt DESC, id DESC LIMIT :limit")
     fun recentLogSessions(limit: Int): List<LogSessionRow>
 
     @Query(
-        "SELECT id, title FROM (SELECT id, title, lastActivityAt FROM sessions " +
+        "SELECT id, title, lastActivityAt FROM (SELECT id, title, lastActivityAt FROM sessions " +
             "WHERE instr(searchTitle, :folded) > 0 OR instr(lower(id), lower(:query)) > 0 " +
             "ORDER BY (id = :query) DESC, lastActivityAt DESC, id DESC LIMIT :limit) " +
             "ORDER BY lastActivityAt DESC, id DESC",
@@ -27,7 +27,10 @@ interface SessionLogQueries {
         limit: Int,
     ): List<LogSessionRow>
 
-    @Query("SELECT id, title FROM sessions WHERE id = :sessionId")
+    @Query("SELECT id, title, lastActivityAt FROM sessions WHERE id IN (:ids)")
+    fun logSessionsById(ids: List<String>): List<LogSessionRow>
+
+    @Query("SELECT id, title, lastActivityAt FROM sessions WHERE id = :sessionId")
     fun logSession(sessionId: String): LogSessionRow?
 
     @Query(
@@ -52,6 +55,7 @@ interface SessionLogQueries {
 data class LogSessionRow(
     val id: String,
     val title: String,
+    val lastActivityAt: Long,
 )
 
 data class LogTurnRow(

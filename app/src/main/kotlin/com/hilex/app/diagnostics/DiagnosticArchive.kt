@@ -130,6 +130,20 @@ internal class DiagnosticArchive(
         return written
     }
 
+    fun sessionActivity(checkpoint: () -> Unit): RetainedSessionActivity =
+        locked(policyRequired = false) {
+            val latest = mutableMapOf<String, Long>()
+            var incomplete = false
+            checkpoint()
+            scan(DiagnosticFilter(), { incomplete = true }) { record, _ ->
+                checkpoint()
+                record.context.sessionId?.let { id ->
+                    latest[id] = maxOf(latest[id] ?: record.createdAt, record.createdAt)
+                }
+            }
+            RetainedSessionActivity(latest, incomplete)
+        }
+
     fun query(
         filter: DiagnosticFilter = DiagnosticFilter(),
         cursor: DiagnosticCursor? = null,
@@ -456,14 +470,13 @@ internal class DiagnosticArchive(
     ): List<Path> =
         segments.files().filter { path ->
             val day = segments.day(path)
-            if (day ==
-                null
-            ) {
+            if (day == null && !DiagnosticSegments.isPerRecordFile(path)) {
                 gap(
                     DiagnosticGap(
                         path.fileName.toString(),
                         0,
                         if (Files.isRegularFile(path, NOFOLLOW_LINKS)) Files.size(path) else 0,
+                        DiagnosticGapReason.UNRECOGNIZED_FILE,
                     ),
                 )
             }
@@ -538,3 +551,8 @@ internal class DiagnosticArchive(
         private val ORDER = compareByDescending<DiagnosticLogEntry> { it.observedAt }.thenByDescending { it.id }
     }
 }
+
+internal data class RetainedSessionActivity(
+    val latest: Map<String, Long>,
+    val incomplete: Boolean,
+)

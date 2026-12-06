@@ -29,6 +29,9 @@
     <string name="log_filters">筛选</string>
     <string name="log_filters_active">筛选（已启用）</string>
     <string name="log_event_gap">部分日志无法读取</string>
+    <string name="log_gap_unrecognized_file">归档中有无法识别的文件名。</string>
+    <string name="log_gap_unreadable_segment">无法读取整个日志分段。</string>
+    <string name="log_gap_invalid_record">分段中的部分记录未通过格式或完整性检查。</string>
     <string name="log_history_evidence">会话记录</string>
     <string name="log_producer_events">运行事件</string>
     <string name="log_invalid_date_range">日期范围无效，请使用 YYYY-MM-DD</string>

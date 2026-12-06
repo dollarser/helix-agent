@@ -25,11 +25,18 @@ import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.repository.ToolCallOrigin
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Rule
 import org.junit.Test
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Production conversation, Room and log dialog; all persisted calls are synthetic, never executed. */
 class HistoricalTurnLogDeviceTest {
@@ -103,7 +110,7 @@ class HistoricalTurnLogDeviceTest {
         val separate = Sample("$second-1", "fixture/separate", "write")
         storage.withTransaction {
             for ((id, title) in listOf(first to firstTitle, second to secondTitle)) {
-                storage.sessions.create(id, title, null, null, 1)
+                storage.sessions.create(id, title, null, null, System.currentTimeMillis())
                 storage.sessionPermissionConfigs.setForSession(
                     id,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -113,11 +120,18 @@ class HistoricalTurnLogDeviceTest {
             seed(storage, first, older)
             seed(storage, first, newer)
             seed(storage, second, separate)
+            storage.sessions.archive(first, System.currentTimeMillis())
         }
         try {
             compose.navigateTo(SETTINGS_AUDIT_ROUTE)
-            compose.onNodeWithTag("log-browse-sessions").assertIsDisplayed().performClick()
-            pickSession(firstTitle, first, second)
+            whileArchiveReadIsBlocked {
+                compose.onNodeWithTag("log-browse-sessions").assertIsDisplayed().performClick()
+                compose.onNodeWithTag("session-log-query").assertDoesNotExist()
+                compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                    compose.onAllNodesWithTag("session-log-pick-$first").fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithTag("session-log-pick-$first").assertIsDisplayed().performClick()
+            }
             openSummarizedTurn(first, older)
             openSummarizedTurn(first, newer)
             assertDialogListOmits(separate.sessionTurnTag)
@@ -133,7 +147,25 @@ class HistoricalTurnLogDeviceTest {
         }
     }
 
-    @Test fun deletedSessionReopensArchivedEventsByIdWithoutTitleOrMessageExcerpt() {
+    private fun whileArchiveReadIsBlocked(action: () -> Unit) =
+        runBlocking {
+            val locked = CompletableDeferred<Unit>()
+            val release = CountDownLatch(1)
+            launch(Dispatchers.IO) {
+                DiagnosticArchives.export(DiagnosticFilter(through = 0), checkpoint = {
+                    locked.complete(Unit)
+                    check(release.await(2 * ASYNC_UI_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS))
+                }) {}
+            }
+            try {
+                withTimeout(ASYNC_UI_TIMEOUT_MILLIS) { locked.await() }
+                action()
+            } finally {
+                release.countDown()
+            }
+        }
+
+    @Test fun deletedSessionIsSelectableByItsRetainedIdWithoutTitleOrMessageExcerpt() {
         compose.resetDeterministicUiState()
         val container = compose.container()
         val storage = container.storage
@@ -154,6 +186,7 @@ class HistoricalTurnLogDeviceTest {
             seedToolEvents(session, sample)
             compose.navigateTo(SETTINGS_AUDIT_ROUTE)
             compose.onNodeWithTag("log-browse-sessions").performClick()
+            compose.onNodeWithTag("session-log-search").performClick()
             compose.onNodeWithTag("session-log-query").performTextReplacement(title)
             Espresso.closeSoftKeyboard()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
@@ -163,8 +196,10 @@ class HistoricalTurnLogDeviceTest {
             awaitSessionDetail(session)
             compose.onNode(hasText(title) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             dialogList.performScrollToNode(hasText(sample.question, substring = true))
-            Espresso.pressBack()
-            Espresso.pressBack()
+            val close = hasText(compose.activity.getString(com.hilex.feature.conversation.R.string.files_close))
+            compose.onNode(close and hasAnyAncestor(isDialog())).performClick()
+            compose.onNodeWithTag("session-log-query").assertIsDisplayed()
+            compose.onNode(close and hasAnyAncestor(isDialog())).performClick()
 
             container.privacyDeletionService.deleteSession(session)
             org.junit.Assert.assertNull(storage.sessions.find(session))
@@ -182,12 +217,12 @@ class HistoricalTurnLogDeviceTest {
         sample: Sample,
     ) {
         compose.onNodeWithTag("log-browse-sessions").performClick()
-        compose.onNodeWithTag("session-log-query").performTextReplacement(session)
-        Espresso.closeSoftKeyboard()
-        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-            compose.onAllNodesWithTag("session-log-open-id").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("session-log-open-id").performClick()
+        val row = hasTestTag("session-log-pick-$session")
+        compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("session-log-query").assertDoesNotExist()
+        compose.onNode(row and hasText(session)).assertIsDisplayed()
+        compose.onNode(hasText(title, substring = true), useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(row).performClick()
         val missing = hasText(compose.activity.getString(R.string.session_log_missing)) and hasAnyAncestor(isDialog())
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { compose.onAllNodes(missing).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText(title, substring = true), useUnmergedTree = true).assertDoesNotExist()
@@ -243,6 +278,7 @@ class HistoricalTurnLogDeviceTest {
         id: String,
         excluded: String,
     ) {
+        compose.onNodeWithTag("session-log-search").performClick()
         compose.onNodeWithTag("session-log-query").assertIsDisplayed().performTextReplacement(title)
         Espresso.closeSoftKeyboard()
         val tag = "session-log-pick-$id"

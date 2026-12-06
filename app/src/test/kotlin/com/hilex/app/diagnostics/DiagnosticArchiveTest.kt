@@ -57,6 +57,17 @@ class DiagnosticArchiveTest {
         assertTrue(files.all { it.fileName.toString().endsWith(".jsonl") })
     }
 
+    @Test fun sessionActivityUsesLatestRetainedObservationAndIgnoresUnscopedEvents() {
+        val store = open(root())
+        val session = DiagnosticContext(sessionId = "deleted")
+        store.append(DiagnosticKind.NORMAL, "tool.finished", "{}", observedAt = time, context = session)
+        store.append(DiagnosticKind.NORMAL, "tool.started", "{}", observedAt = time - 3, context = session)
+        store.append(DiagnosticKind.LOG, "process.start", "{}", owner = "global", observedAt = time + 1)
+        assertEquals(RetainedSessionActivity(mapOf("deleted" to time), false), store.sessionActivity {})
+        store.clear(DiagnosticFilter(sessionId = "deleted"))
+        assertTrue(store.sessionActivity {}.latest.isEmpty())
+    }
+
     @Test fun filtersApplyBeforePagingAndEqualTimestampsHaveDeterministicTies() {
         val store = open(root())
         val context = DiagnosticContext("session", "turn", "model", "tool", 1, "read", "read_only")
@@ -308,11 +319,34 @@ class DiagnosticArchiveTest {
         assertEquals(setOf("event0", "event2", "later"), page.entries.map { it.event }.toSet())
         assertEquals(good.toByteArray().size.toLong(), page.gaps.first().start)
         assertTrue(page.gaps.last().endExclusive == Files.size(segment))
+        assertEquals(setOf(DiagnosticGapReason.INVALID_RECORD), page.gaps.map { it.reason }.toSet())
         assertTrue(runCatching { reopened.detail("missing") }.isFailure)
         time += 20 * DIAGNOSTIC_DAY
         reopened.clean()
         assertTrue(reopened.query().entries.isEmpty())
         assertTrue(reopened.query().gaps.isNotEmpty())
+    }
+
+    @Test fun perRecordFilesCountTowardBudgetWithoutCreatingSegmentGaps() {
+        val root = root()
+        val store = open(root)
+        store.append(DiagnosticKind.NORMAL, "current", "payload")
+        val before = store.status().bytes
+        val records = root.resolve("records")
+        val id = java.util.UUID.randomUUID()
+        Files.write(records.resolve("$id.json"), "{}".toByteArray())
+        Files.write(records.resolve("$id.body"), "saved".toByteArray())
+
+        val page = store.query()
+        assertEquals("current", page.entries.single().event)
+        assertTrue(page.gaps.isEmpty())
+        assertTrue(store.export(DiagnosticFilter()) {}.isEmpty())
+        assertEquals(before + 7, store.status().bytes)
+
+        Files.write(records.resolve("invalid.jsonl"), byteArrayOf(1))
+        val gap = DiagnosticGap("invalid.jsonl", 0, 1, DiagnosticGapReason.UNRECOGNIZED_FILE)
+        assertEquals(listOf(gap), store.query().gaps)
+        assertEquals(listOf(gap), store.export(DiagnosticFilter()) {})
     }
 
     @Test fun symlinkAndUnknownFilesNeverRedirectCleanupOrInspection() {
@@ -330,6 +364,14 @@ class DiagnosticArchiveTest {
         Files.write(external, "outside".toByteArray())
         Files.delete(segment)
         Files.createSymbolicLink(segment, external)
+        assertEquals(
+            DiagnosticGapReason.UNREADABLE_SEGMENT,
+            store
+                .query()
+                .gaps
+                .single()
+                .reason,
+        )
         assertTrue(runCatching { store.detail(id) }.isFailure)
         time += 100 * DIAGNOSTIC_DAY
         store.clean()

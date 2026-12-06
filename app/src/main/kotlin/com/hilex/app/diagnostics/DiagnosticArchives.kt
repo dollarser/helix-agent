@@ -157,6 +157,8 @@ internal object DiagnosticArchives {
 
     fun detail(id: String): String? = requireArchive().inspect(id)
 
+    fun sessionActivity(checkpoint: () -> Unit) = requireArchive().sessionActivity(checkpoint)
+
     fun query(
         filter: DiagnosticFilter = DiagnosticFilter(),
         cursor: DiagnosticCursor? = null,

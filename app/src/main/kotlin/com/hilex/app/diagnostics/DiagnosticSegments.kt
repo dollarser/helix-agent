@@ -85,7 +85,7 @@ internal class DiagnosticSegments(
         val size = segmentSize(path)
         val bytes = readSegment(path, size)
         if (bytes == null) {
-            gap(DiagnosticGap(path.fileName.toString(), 0, size))
+            gap(DiagnosticGap(path.fileName.toString(), 0, size, DiagnosticGapReason.UNREADABLE_SEGMENT))
             return 0
         }
         return scanLines(path, bytes, gap, remove)
@@ -142,6 +142,17 @@ internal class DiagnosticSegments(
         var gapStart = -1
         var count = 0
         var kept = 0
+
+        fun reportInvalidRange(end: Int) =
+            gap(
+                DiagnosticGap(
+                    path.fileName.toString(),
+                    gapStart.toLong(),
+                    end.toLong(),
+                    DiagnosticGapReason.INVALID_RECORD,
+                ),
+            )
+
         // Move retained bytes down only after the first deletion; publication happens once after the scan.
         while (start < bytes.size) {
             checkInterrupted()
@@ -151,7 +162,7 @@ internal class DiagnosticSegments(
             val valid = record != null
             if (!valid && gapStart < 0) gapStart = start
             if (valid && gapStart >= 0) {
-                gap(DiagnosticGap(path.fileName.toString(), gapStart.toLong(), start.toLong()))
+                reportInvalidRange(start)
                 gapStart = -1
             }
             if (valid && remove(requireNotNull(record), end - start)) {
@@ -162,7 +173,7 @@ internal class DiagnosticSegments(
             }
             start = end
         }
-        if (gapStart >= 0) gap(DiagnosticGap(path.fileName.toString(), gapStart.toLong(), bytes.size.toLong()))
+        if (gapStart >= 0) reportInvalidRange(bytes.size)
         if (count > 0) replace(path, bytes, kept)
         return count
     }
@@ -202,7 +213,12 @@ internal class DiagnosticSegments(
         const val MAX_BYTES = 2 * 1024 * 1024
         const val MAX_LINE_BYTES = 128 * 1024
         private const val UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        private val PER_RECORD_NAME = Regex("$UUID_PATTERN\\.(?:json|body)")
         private val NAME = Regex("([0-9]{1,15})\\.$UUID_PATTERN\\.$UUID_PATTERN\\.jsonl")
+
+        // Previous per-record headers and bodies share this directory and still count toward disk usage.
+        fun isPerRecordFile(path: Path): Boolean =
+            PER_RECORD_NAME.matches(path.fileName.toString()) && Files.isRegularFile(path, NOFOLLOW_LINKS)
 
         fun checkInterrupted() {
             if (Thread.currentThread().isInterrupted) throw InterruptedException("Diagnostic scan interrupted")
