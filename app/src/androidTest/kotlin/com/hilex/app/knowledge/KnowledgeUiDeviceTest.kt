@@ -324,12 +324,48 @@ class KnowledgeUiDeviceTest {
 
     @Test fun sourceReaderShowsBodyAndReferencesWithoutManagementForms() =
         fixture { service, store, draft ->
-            val source = runBlocking { service.items.first().single() }
+            val link = "https://x.com/synthetic/status/123456?s=20"
+            val raw = "Original caption\n\n$link"
+            val source =
+                runBlocking {
+                    val current = service.items.first().single()
+                    val body = "Verified synthetic post body"
+                    val verified = current.copy(rawText = raw, sourceUrl = link, extracted = body)
+                    store.save(verified)
+                }
             compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            scroll("knowledge-source-body")
             compose.onNodeWithTag("knowledge-source-body").assertIsDisplayed()
+            compose.onNodeWithText(source.extracted).assertIsDisplayed()
             compose.onNodeWithTag("knowledge-summary").assertDoesNotExist()
             compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
+            val actions =
+                listOf(
+                    "knowledge-reference",
+                    "knowledge-distill",
+                    "knowledge-retry",
+                    "knowledge-source-info-action",
+                )
+            actions.forEach {
+                compose.onNodeWithTag(it).assertDoesNotExist()
+            }
             capture("source-reading")
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            scroll("knowledge-view-original")
+            compose.onNodeWithTag("knowledge-view-original").performClick()
+            compose.onNodeWithTag("knowledge-raw").assertIsDisplayed().assertTextEquals(raw)
+            androidx.test.espresso.Espresso
+                .pressBack()
+            compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
+            openSourceMenu()
+            listOf(
+                "knowledge-reference" to R.string.knowledge_ask_content,
+                "knowledge-distill" to R.string.knowledge_make_knowledge,
+                "knowledge-retry" to R.string.knowledge_retry,
+                "knowledge-source-info-action" to R.string.knowledge_source_info,
+            ).forEach { (tag, label) ->
+                compose.onNodeWithTag(tag).assertIsDisplayed().assertTextContains(context.getString(label))
+            }
             compose.onNodeWithTag("knowledge-reference").performClick()
             compose.waitUntil(5000) { draft.get() != null }
             val selected =
@@ -342,13 +378,47 @@ class KnowledgeUiDeviceTest {
             assertTrue(runBlocking { store.notes.first().isEmpty() })
         }
 
+    @Test fun unavailablePostShowsOriginalShareOnlyAfterExplicitAction() =
+        fixture { service, store, _ ->
+            val link = "https://x.com/synthetic/status/123456"
+            val raw = "A shared link\n$link"
+            val source =
+                runBlocking {
+                    val current = service.items.first().single()
+                    store.save(
+                        current.copy(
+                            rawText = raw,
+                            sourceUrl = link,
+                            extracted = "",
+                            state = "INCOMPLETE",
+                            detail = "x-post-unavailable",
+                        ),
+                    )
+                }
+            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            compose.onNodeWithText(context.getString(R.string.knowledge_post_unavailable)).assertIsDisplayed()
+            compose.onNodeWithTag("knowledge-source-body").assertDoesNotExist()
+            compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
+            compose.onNodeWithTag("knowledge-retry").assertDoesNotExist()
+            scroll("knowledge-view-original")
+            compose
+                .onNodeWithTag("knowledge-view-original")
+                .assertTextContains(context.getString(R.string.knowledge_view_original))
+                .performClick()
+            compose.onNodeWithTag("knowledge-raw").assertIsDisplayed().assertTextEquals(raw)
+            assertEquals(source, runBlocking { store.get(source.id) })
+        }
+
     @Test fun sourceCandidateCancelHasNoSideEffectAndSavePreservesOriginal() =
         fixture { service, store, _ ->
             val source = runBlocking { service.items.first().single() }
             compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSourceMenu()
             compose.onNodeWithTag("knowledge-distill").performClick()
             compose.onNodeWithTag("knowledge-candidate-close").performClick()
             assertTrue(runBlocking { store.notes.first().isEmpty() })
+            openSourceMenu()
             compose.onNodeWithTag("knowledge-distill").performClick()
             compose.onNodeWithTag("knowledge-candidate-title").performTextReplacement("Explicit conclusion")
             compose.onNodeWithTag("knowledge-candidate-body").performTextReplacement("Edited synthetic conclusion")
@@ -418,7 +488,8 @@ class KnowledgeUiDeviceTest {
         fixture { service, store, _ ->
             val source = runBlocking { service.items.first().single() }
             compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
-            compose.onNodeWithTag("knowledge-note-management").performClick()
+            openSourceMenu()
+            compose.onNodeWithTag("knowledge-source-info-action").performClick()
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             compose
                 .onNodeWithTag(
@@ -455,6 +526,10 @@ class KnowledgeUiDeviceTest {
                 },
             )
         }
+
+    private fun openSourceMenu() {
+        compose.onNodeWithTag("knowledge-note-management").performClick()
+    }
 
     private fun capture(name: String) {
         val profile = InstrumentationRegistry.getArguments().getString("knowledgeUiCapture") ?: return
@@ -506,7 +581,7 @@ class KnowledgeUiDeviceTest {
         block: (KnowledgeService, KnowledgeStore, AtomicReference<String?>) -> Unit,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "knowledge-ui-${UUID.randomUUID()}.db"
+        val name = "knowledge-test-${UUID.randomUUID()}.db"
         val store = KnowledgeStore(context, name)
         val service = KnowledgeService(context, store = store)
         val draft = AtomicReference<String?>(null)

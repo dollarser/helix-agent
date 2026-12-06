@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
 import com.hilex.app.HelixApplication
+import com.hilex.app.R
 import com.hilex.app.documents.DocumentParseWork
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.citation.Citation
@@ -49,6 +50,7 @@ class KnowledgeService(
             },
         ),
     private val store: KnowledgeStore = KnowledgeStore(context),
+    private val onSourceSaved: (Int) -> Unit = {},
 ) {
     val storageError = MutableStateFlow(false)
     private val scope =
@@ -243,18 +245,35 @@ class KnowledgeService(
         openRequests.value = null
         return scope.launch {
             recovery.join()
+            var saved = false
             try {
                 mutation.withLock {
                     val imported = importer.import(intent, source)
                     openRequests.value = imported.item.id
-                    if (imported.newlyCaptured) extractor.extract(imported.item)
+                    saved = imported.outcome != KnowledgeImporter.Outcome.INTERRUPTED
+                    if (saved) {
+                        val message =
+                            if (imported.outcome == KnowledgeImporter.Outcome.DUPLICATE) {
+                                R.string.knowledge_capture_duplicate
+                            } else {
+                                R.string.knowledge_capture_saved
+                            }
+                        withContext(Dispatchers.Main.immediate) { onSourceSaved(message) }
+                    } else {
+                        captureError.value = true
+                    }
+                    if (imported.outcome == KnowledgeImporter.Outcome.SAVED) extractor.extract(imported.item)
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
                 android.util.Log.e("HelixKnowledge", "Collection failed", failure)
-                captureError.value = true
-                openRequests.value = "error"
+                if (saved) {
+                    storageError.value = true
+                } else {
+                    captureError.value = true
+                    openRequests.value = "error"
+                }
             }
         }
     }

@@ -11,7 +11,8 @@ import kotlinx.serialization.json.put
 /** Bind derived text and original identities together; a path or unchanged preview is not a revision. */
 internal fun knowledgeSourceRevision(source: CollectedSource): String {
     val text = source.extracted.ifBlank { source.rawText }
-    return if (source.filesJson == "[]" && source.extraction.isBlank()) {
+    val hasReport = source.extraction.isNotBlank() && source.extraction != "[]"
+    return if (source.filesJson == "[]" && !hasReport) {
         knowledgeHash(text)
     } else {
         val files =

@@ -132,6 +132,7 @@ internal fun checkWebFetchActive(
 internal class PinnedWebFetchTransport(
     private val policyProvider: EgressPolicyProvider,
     private val resolver: AddressResolver = RealAddressResolver(),
+    private val jsonEndpoint: String? = null,
 ) : WebFetchTransport {
     override fun fetch(
         url: String,
@@ -297,6 +298,14 @@ internal class PinnedWebFetchTransport(
 
     private fun isReadable(response: Response): Boolean {
         val media = response.body.contentType()
+        if (jsonEndpoint != null) {
+            return response.request.url
+                .newBuilder()
+                .query(null)
+                .build()
+                .toString() == jsonEndpoint &&
+                media?.type == "application" && media.subtype == "json"
+        }
         return media?.type == "text" || (media?.type == "application" && media.subtype == "xhtml+xml")
     }
 

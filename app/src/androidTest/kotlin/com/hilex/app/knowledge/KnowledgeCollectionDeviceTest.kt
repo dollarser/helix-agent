@@ -4,13 +4,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.R
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
 import com.hilex.tools.android.HttpFetchBridge
@@ -18,6 +25,7 @@ import com.hilex.tools.android.HttpFetchOutcome
 import com.hilex.tools.android.HttpFetchRequest
 import com.hilex.tools.android.HttpFetchStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -166,8 +174,9 @@ class KnowledgeCollectionDeviceTest {
         }
 
     @Test
-    fun preservePartialOversizeImport() =
-        fixture { service, _, _ ->
+    fun preservePartialOversizeImport() {
+        val receipts = mutableListOf<Int>()
+        fixture(onSourceSaved = { receipts.add(it) }) { service, _, _ ->
             val intent =
                 Intent(Intent.ACTION_SEND_MULTIPLE)
                     .setType("text/plain")
@@ -179,12 +188,18 @@ class KnowledgeCollectionDeviceTest {
             service.capture(intent, "fixture").join()
             val item = service.items.first().single()
             assertEquals("INCOMPLETE", item.state)
+            assertTrue(service.captureError.value)
             assertEquals(1, org.json.JSONArray(item.filesJson).length())
             assertTrue(service.originalBytes(item, 0).toString(Charsets.UTF_8).contains("Synthetic"))
             service.capture(text("x".repeat(200_001)), "fixture").join()
             assertTrue(service.captureError.value)
             assertEquals(1, service.items.first().size)
+            assertTrue("Neither interrupted nor rejected imports should report success", receipts.isEmpty())
+            val valid = text("valid after partial and rejected shares")
+            repeat(2) { service.capture(valid, "fixture").join() }
+            assertEquals(listOf(R.string.knowledge_capture_saved, R.string.knowledge_capture_duplicate), receipts)
         }
+    }
 
     @Test
     fun retryFailedExtraction() =
@@ -319,12 +334,7 @@ class KnowledgeCollectionDeviceTest {
         val app = context.applicationContext as HelixApplication
         val service = app.knowledge
         val token = "external-${UUID.randomUUID()}"
-        val component =
-            Intent(Intent.ACTION_SEND)
-                .setType("application/octet-stream")
-                .setPackage(context.packageName)
-                .resolveActivity(context.packageManager)
-        assertEquals(KnowledgeCaptureActivity::class.java.name, component?.className)
+        assertCaptureReceiver()
         val outgoing = sender(token).putExtra("text", token).putExtra("chooser", chooser)
         val uri = requireNotNull(outgoing.data)
         assertEquals(
@@ -336,17 +346,24 @@ class KnowledgeCollectionDeviceTest {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             ),
         )
-        context.startActivity(outgoing)
-        if (chooser) selectHelixFromSharesheet()
-        val row =
-            withTimeout(30_000) {
-                service.items.first { rows -> rows.any { it.rawText == token && it.state == "READY" } }
-            }.first { it.rawText == token }
+        val firstLaunch = app.awaitAppContainer().firstLaunch
+        val prepareReturningUser = chooser && !firstLaunch.noticeSeen
+        if (prepareReturningUser) firstLaunch.markSeen()
         try {
+            expectToast(R.string.knowledge_capture_saved) {
+                context.startActivity(outgoing)
+                if (chooser) runBlocking { selectHelixFromSharesheet() }
+            }
+            val row =
+                withTimeout(30_000) {
+                    service.items.first { rows -> rows.any { it.rawText == token && it.state == "READY" } }
+                }.single { it.rawText == token }
             assertTrue(service.originalBytes(row, 0).toString(Charsets.UTF_8).contains("知识引用"))
             assertEquals("READY", row.state)
-            val seen = app.awaitAppContainer().firstLaunch.noticeSeen
-            assertReceivedEntry(seen, token)
+            assertReceivedEntry(firstLaunch.noticeSeen, token)
+            if (chooser) {
+                assertOriginalAfterDuplicate(service, row, token)
+            }
             // Android may retain an Activity-stack grant until the task finishes. Revoke from the owner UID.
             context.startActivity(sender(token).putExtra("revokeOnly", true))
             withTimeout(5000) {
@@ -363,8 +380,63 @@ class KnowledgeCollectionDeviceTest {
             }
             assertTrue(service.originalBytes(row, 0).toString(Charsets.UTF_8).contains("知识引用"))
         } finally {
-            service.remove(row.id)
+            if (prepareReturningUser) firstLaunch.reset()
+            service.items
+                .first()
+                .filter { it.rawText == token }
+                .forEach { service.remove(it.id) }
         }
+    }
+
+    private fun assertCaptureReceiver() {
+        val component =
+            Intent(Intent.ACTION_SEND)
+                .setType("application/octet-stream")
+                .setPackage(context.packageName)
+                .resolveActivity(context.packageManager)
+        assertEquals(KnowledgeCaptureActivity::class.java.name, component?.className)
+    }
+
+    private suspend fun assertOriginalAfterDuplicate(
+        service: KnowledgeService,
+        row: CollectedSource,
+        token: String,
+    ) {
+        compose.onNodeWithTag("knowledge-detail").assertIsDisplayed()
+        compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
+        compose.onNodeWithTag("knowledge-detail").performScrollToNode(hasTestTag("knowledge-view-original"))
+        compose.onNodeWithTag("knowledge-view-original").performClick()
+        compose.onNodeWithTag("knowledge-raw").assertTextEquals(token)
+        compose.onNodeWithText("Synthetic $token").assertIsDisplayed()
+        androidx.test.espresso.Espresso
+            .pressBack()
+        expectToast(R.string.knowledge_capture_duplicate) {
+            context.startActivity(sender(token).putExtra("text", token))
+        }
+        assertEquals(
+            row.id,
+            service.items
+                .first()
+                .single { it.rawText == token }
+                .id,
+        )
+    }
+
+    private fun expectToast(
+        message: Int,
+        share: () -> Unit,
+    ) {
+        val expected = context.getString(message)
+        instrumentation.uiAutomation.executeAndWaitForEvent(
+            { share() },
+            { event ->
+                event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED &&
+                    event.className.toString() in setOf("android.widget.Toast", "android.widget.Toast\$TN") &&
+                    event.packageName == context.packageName &&
+                    event.text.any { it.toString() == expected }
+            },
+            30_000,
+        )
     }
 
     private fun assertReceivedEntry(
@@ -396,14 +468,19 @@ class KnowledgeCollectionDeviceTest {
                     0,
                 ).loadLabel(context.packageManager)
                 .toString()
+        val chooser = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain"), null)
+        val resolver = requireNotNull(chooser.resolveActivity(context.packageManager)).packageName
         withTimeout(15_000) {
-            while (!selectShareTarget(label)) kotlinx.coroutines.delay(50)
+            while (!selectShareTarget(label, resolver)) kotlinx.coroutines.delay(50)
         }
     }
 
-    private fun selectShareTarget(label: String): Boolean {
+    private fun selectShareTarget(
+        label: String,
+        resolver: String,
+    ): Boolean {
         val root = instrumentation.uiAutomation.rootInActiveWindow
-        if (root == null || !root.packageName.toString().contains("intentresolver")) return false
+        if (root == null || root.packageName.toString() != resolver) return false
         val pending = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
         pending.add(root)
         var visited = 0
@@ -419,6 +496,37 @@ class KnowledgeCollectionDeviceTest {
         }
         return clicked
     }
+
+    @Test
+    fun anonymousPublicXSharePreservesCaptionAndExtractsMultilinePost(): Unit =
+        runBlocking {
+            val flag = InstrumentationRegistry.getArguments().getString("verifyPublicX")
+            org.junit.Assume.assumeTrue("Anonymous public X probe not requested", flag != null)
+            require(flag == "true") { "verifyPublicX must be true when supplied" }
+            val service = (context.applicationContext as HelixApplication).knowledge
+            val caption = "Shared from a synthetic sender ${UUID.randomUUID()}"
+            val canonical = "https://x.com/XDevelopers/status/1228393702244134912"
+            val link = "$canonical?s=20"
+            val raw = "$caption\n\n$link"
+            val capture = service.capture(text(raw), "synthetic sender")
+            try {
+                withTimeout(60_000) { capture.join() }
+                val source = service.items.first().single { it.rawText == raw }
+                assertEquals(link, source.sourceUrl)
+                assertEquals(caption, source.title)
+                assertEquals("Anonymous post retrieval: ${source.detail}", "READY", source.state)
+                assertTrue(source.extracted.contains("What did the developer write in their Valentine’s card?"))
+                assertTrue(source.extracted.contains("I = Love(You);") && source.extracted.contains("\n}"))
+                assertTrue(source.extracted.endsWith("[X]($canonical)"))
+                assertFalse(source.extracted.contains(caption))
+            } finally {
+                capture.cancelAndJoin()
+                service.items
+                    .first()
+                    .filter { it.rawText == raw }
+                    .forEach { service.remove(it.id) }
+            }
+        }
 
     @Test
     fun publicExamplePageUsesRealTransport() =
@@ -484,15 +592,16 @@ class KnowledgeCollectionDeviceTest {
 
     private fun fixture(
         realFetch: Boolean = false,
+        onSourceSaved: (Int) -> Unit = {},
         block: suspend (KnowledgeService, KnowledgeStore, com.hilex.core.storage.content.DocumentStorage) -> Unit,
     ) = runBlocking {
         val name = "knowledge-test-${UUID.randomUUID()}.db"
         val store = KnowledgeStore(context, name)
         val service =
             if (realFetch) {
-                KnowledgeService(context, store = store)
+                KnowledgeService(context, store = store, onSourceSaved = onSourceSaved)
             } else {
-                KnowledgeService(context, fakeFetch(), store)
+                KnowledgeService(context, fakeFetch(), store, onSourceSaved = onSourceSaved)
             }
         service.recovery.join()
         try {

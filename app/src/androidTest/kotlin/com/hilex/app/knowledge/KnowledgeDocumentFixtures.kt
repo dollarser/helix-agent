@@ -16,6 +16,7 @@ internal fun requireKnowledgeFixture(
 ) {
     check(
         context.packageName.endsWith(".asrvalidation") ||
+            (context.packageName == "com.hilex.agent" && Regex("knowledge-test-$fixtureUuid\\.db").matches(name)) ||
             (
                 context.packageName == "com.hilex.agent.pro" &&
                     (

@@ -160,7 +160,11 @@ class HelixApplication : RuntimeStorageApplication() {
     val knowledge by lazy {
         awaitPortableProfile()
         com.hilex.app.knowledge
-            .KnowledgeService(this)
+            .KnowledgeService(this) { message ->
+                android.widget.Toast
+                    .makeText(this, message, android.widget.Toast.LENGTH_SHORT)
+                    .show()
+            }
     }
     private val containerInitialization by lazy {
         check(!Process.isIsolated() && getProcessName() == packageName) {

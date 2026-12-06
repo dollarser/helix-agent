@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -383,13 +384,10 @@ private fun KnowledgeDetail(
         return
     }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var openFailed by remember { mutableStateOf(false) }
-    var noViewer by remember { mutableStateOf(false) }
     var summary by rememberSaveable(item.id) { mutableStateOf(item.summary) }
     var summaryHash by rememberSaveable(item.id) { mutableStateOf(item.documentHash) }
     var summaryFailed by remember { mutableStateOf(false) }
-    val files = remember(item.filesJson) { JSONArray(item.filesJson) }
 
     suspend fun referenceSource() {
         try {
@@ -408,13 +406,39 @@ private fun KnowledgeDetail(
         }
     }
     var details by rememberSaveable(item.id) { mutableStateOf(false) }
-    val readable = item.extracted.ifBlank { item.rawText }
+    var original by rememberSaveable(item.id) { mutableStateOf(false) }
+    var menu by remember(item.id) { mutableStateOf(false) }
+    val readable = item.extracted
+    val canReference = readable.isNotBlank() || item.rawText.isNotBlank()
+    val incomplete = item.state == "INCOMPLETE" || item.state == "FAILED"
     Column(Modifier.fillMaxSize()) {
         KnowledgeHeader(
             stringResource(R.string.knowledge_sources_tab),
             "knowledge-back",
             onBack,
-            onMore = { details = true },
+            onMore = { menu = true },
+            moreMenu = {
+                DropdownMenu(menu, { menu = false }) {
+                    if (item.state in setOf("READY", "INCOMPLETE", "FAILED") && item.detail != "import-interrupted") {
+                        KnowledgeDetailAction(R.string.knowledge_retry, "knowledge-retry") {
+                            menu = false
+                            service.retry(item)
+                        }
+                    }
+                    KnowledgeDetailAction(R.string.knowledge_ask_content, "knowledge-reference", canReference) {
+                        menu = false
+                        scope.launch { referenceSource() }
+                    }
+                    KnowledgeDetailAction(R.string.knowledge_make_knowledge, "knowledge-distill", canReference) {
+                        menu = false
+                        onDistill()
+                    }
+                    KnowledgeDetailAction(R.string.knowledge_source_info, "knowledge-source-info-action") {
+                        menu = false
+                        details = true
+                    }
+                }
+            },
         )
         LazyColumn(
             Modifier.weight(1f).padding(horizontal = 8.dp).testTag("knowledge-detail"),
@@ -427,14 +451,24 @@ private fun KnowledgeDetail(
             item { Text(knowledgeDate(item.receivedAt), style = MaterialTheme.typography.labelMedium) }
             if (item.state != "READY") item { Text(knowledgeStatus(item)) }
             item { KnowledgeExtractionSummary(item) }
-            if (readable.isBlank()) {
-                item { Text(stringResource(R.string.knowledge_visual_reading_hint)) }
+            if (incomplete) {
                 item {
-                    TextButton(onClick = { details = true }) {
-                        Text(stringResource(R.string.knowledge_source_info))
-                    }
+                    val reasons = item.detail.split(',')
+                    val reason =
+                        when {
+                            "x-post-unavailable" in reasons -> R.string.knowledge_post_unavailable
+                            "x-post-unverified" in reasons -> R.string.knowledge_post_unverified
+                            else -> R.string.knowledge_limits
+                        }
+                    Text(stringResource(reason))
                 }
-            } else {
+            }
+            item {
+                TextButton({ original = true }, Modifier.testTag("knowledge-view-original")) {
+                    Text(stringResource(R.string.knowledge_view_original))
+                }
+            }
+            if (readable.isNotBlank()) {
                 item {
                     SelectionContainer {
                         com.hilex.ui.shared
@@ -443,30 +477,8 @@ private fun KnowledgeDetail(
                 }
             }
             if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
-            if (item.detail != "import-interrupted" && item.state in setOf("FAILED", "INCOMPLETE")) {
-                item {
-                    TextButton(onClick = { service.retry(item) }, modifier = Modifier.testTag("knowledge-retry")) {
-                        Text(stringResource(R.string.knowledge_retry))
-                    }
-                }
-            }
         }
         if (openFailed) Text(stringResource(R.string.knowledge_reference_failed))
-        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(
-                onClick = { scope.launch { referenceSource() } },
-                enabled = readable.isNotBlank(),
-                modifier = Modifier.testTag("knowledge-reference"),
-                shape = KnowledgeActionShape,
-            ) { Text(stringResource(R.string.knowledge_ask_content)) }
-            TextButton(onDistill, enabled = readable.isNotBlank(), modifier = Modifier.testTag("knowledge-distill")) {
-                Text(stringResource(R.string.knowledge_make_knowledge))
-            }
-        }
     }
     if (details) {
         com.hilex.ui.shared.SharedSheet(
@@ -502,35 +514,6 @@ private fun KnowledgeDetail(
                     item { Text(stringResource(R.string.knowledge_visual_reading_hint)) }
                 }
                 if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
-                item { Text(stringResource(R.string.knowledge_original)) }
-                item { SelectionContainer { Text(item.rawText, Modifier.testTag("knowledge-raw")) } }
-                items(files.length()) { index ->
-                    val metadata = files.getJSONObject(index)
-                    TextButton(onClick = {
-                        openFailed = false
-                        noViewer = false
-                        try {
-                            context.startActivity(service.openOriginalIntent(item, index))
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            noViewer = true
-                        } catch (_: Exception) {
-                            openFailed = true
-                        }
-                    }) { Text(metadata.getString("name")) }
-                }
-                if (noViewer) item { Text(stringResource(R.string.knowledge_no_viewer)) }
-                if (openFailed) item { Text(stringResource(R.string.knowledge_original_unavailable)) }
-                item { Text(stringResource(R.string.knowledge_extracted)) }
-                item { SelectionContainer { Text(item.extracted, Modifier.testTag("knowledge-extracted")) } }
-                if (item.state !in setOf("DELETING", "IMPORTING", "QUEUED", "EXTRACTING") &&
-                    item.detail != "import-interrupted"
-                ) {
-                    item {
-                        TextButton(onClick = { service.retry(item) }, modifier = Modifier.testTag("knowledge-retry")) {
-                            Text(stringResource(R.string.knowledge_retry))
-                        }
-                    }
-                }
                 item {
                     OutlinedTextField(
                         summary,
@@ -561,4 +544,71 @@ private fun KnowledgeDetail(
             }
         }
     }
+    if (original) {
+        KnowledgeOriginalSheet(item, service) { original = false }
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "TooGenericExceptionCaught")
+private fun KnowledgeOriginalSheet(
+    item: CollectedSource,
+    service: KnowledgeService,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val files = remember(item.filesJson) { JSONArray(item.filesJson) }
+    var openFailed by remember { mutableStateOf(false) }
+    var noViewer by remember { mutableStateOf(false) }
+    com.hilex.ui.shared.SharedSheet(
+        stringResource(R.string.knowledge_original),
+        "knowledge-original-sheet",
+        onDismiss,
+        scrollContent = false,
+    ) {
+        LazyColumn(Modifier.heightIn(max = 440.dp)) {
+            if (item.rawText.isNotBlank()) {
+                item {
+                    SelectionContainer {
+                        Text(
+                            item.rawText,
+                            Modifier.testTag("knowledge-raw"),
+                        )
+                    }
+                }
+            }
+            if (files.length() == 0 && item.rawText.isBlank()) {
+                item { Text(stringResource(R.string.knowledge_original_unavailable)) }
+            }
+            items(files.length()) { index ->
+                val metadata = files.getJSONObject(index)
+                TextButton(onClick = {
+                    openFailed = false
+                    noViewer = false
+                    try {
+                        context.startActivity(service.openOriginalIntent(item, index))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        noViewer = true
+                    } catch (_: Exception) {
+                        openFailed = true
+                    }
+                }) { Text(metadata.getString("name")) }
+            }
+            if (noViewer) item { Text(stringResource(R.string.knowledge_no_viewer)) }
+            if (openFailed) item { Text(stringResource(R.string.knowledge_original_unavailable)) }
+        }
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun KnowledgeDetailAction(
+    label: Int,
+    tag: String,
+    enabled: Boolean = true,
+    action: () -> Unit,
+) {
+    DropdownMenuItem(text = {
+        Text(stringResource(label))
+    }, onClick = action, enabled = enabled, modifier = Modifier.testTag(tag))
 }

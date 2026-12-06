@@ -1,5 +1,6 @@
 package com.hilex.app.knowledge
 
+import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.TextAttachmentKind
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
@@ -8,8 +9,10 @@ import com.hilex.feature.files.ExtractedText
 import com.hilex.tools.android.HttpFetchBridge
 import com.hilex.tools.android.HttpFetchRequest
 import com.hilex.tools.android.HttpFetchStatus
+import com.hilex.tools.android.PublicXPost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import org.json.JSONArray
 
 internal class KnowledgeExtractor(
@@ -23,10 +26,15 @@ internal class KnowledgeExtractor(
         val sections = mutableListOf<String>()
         val notes = mutableListOf<String>()
         val reports = mutableListOf<kotlinx.serialization.json.JsonObject>()
-        if (original.rawText.isNotBlank()) sections += original.rawText
+        val post = PublicXPost.parse(original.sourceUrl)
+        if (post == null && original.rawText.isNotBlank()) sections += original.rawText
         try {
             val files = extractFiles(original, sections, notes, reports)
-            if (original.sourceUrl.isNotBlank()) extractLink(original, sections, notes)
+            if (post != null) {
+                extractPost(post, sections, notes)
+            } else if (original.sourceUrl.isNotBlank()) {
+                extractLink(original, sections, notes)
+            }
             val combined = sections.joinToString("\n\n")
             if (combined.length > MAX_KNOWLEDGE_TEXT) notes += "truncated"
             store.save(
@@ -48,6 +56,27 @@ internal class KnowledgeExtractor(
             store.save(working.copy(state = "FAILED", detail = "pdf-${failure.code}"))
         } catch (_: Exception) {
             store.save(working.copy(state = "FAILED", detail = "extraction-failed"))
+        }
+    }
+
+    private suspend fun extractPost(
+        post: PublicXPost,
+        sections: MutableList<String>,
+        notes: MutableList<String>,
+    ) {
+        val context = kotlinx.coroutines.currentCoroutineContext()
+        val markdown =
+            post.markdown(
+                object : CancelSignal {
+                    override fun isCancelled() = !context.isActive
+                },
+            )
+        context.ensureActive()
+        if (markdown == null) {
+            notes += "x-post-unavailable"
+        } else {
+            sections += markdown
+            if (post.embedMayBePartial) notes += "x-post-unverified"
         }
     }
 

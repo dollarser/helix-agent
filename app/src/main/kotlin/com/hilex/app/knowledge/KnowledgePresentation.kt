@@ -32,6 +32,7 @@ internal fun KnowledgeHeader(
     onMore: (() -> Unit)? = null,
     onSave: (() -> Unit)? = null,
     saveEnabled: Boolean = true,
+    moreMenu: @Composable () -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onBack, Modifier.testTag(backTag)) {
@@ -47,8 +48,11 @@ internal fun KnowledgeHeader(
                 Text(stringResource(SharedR.string.common_save))
             }
         } else if (onMore != null) {
-            IconButton(onMore, Modifier.testTag("knowledge-note-management")) {
-                Icon(painterResource(SharedR.drawable.ic_more_vertical), stringResource(R.string.knowledge_more))
+            androidx.compose.foundation.layout.Box {
+                IconButton(onMore, Modifier.testTag("knowledge-note-management")) {
+                    Icon(painterResource(SharedR.drawable.ic_more_vertical), stringResource(R.string.knowledge_more))
+                }
+                moreMenu()
             }
         }
     }

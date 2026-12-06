@@ -32,4 +32,9 @@
     <string name="knowledge_pending_close">暂不处理</string>
     <string name="knowledge_note_save_failed">暂时无法确认保存结果，或文件已发生变化。编辑内容仍在，请重新打开资料核对后再操作。</string>
     <string name="knowledge_original_unavailable">资料无法打开，请重新打开或导入文件。</string>
+    <string name="knowledge_capture_saved">资料已保存</string>
+    <string name="knowledge_capture_duplicate">资料已保存过</string>
+    <string name="knowledge_view_original">查看原件</string>
+    <string name="knowledge_post_unavailable">未能核实这条公开帖子的完整正文。原始分享仍可查看。</string>
+    <string name="knowledge_post_unverified">X 公开显示了下方文字，但未确认它是完整正文。</string>
 </resources>

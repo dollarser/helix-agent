@@ -54,8 +54,10 @@ internal class KnowledgeImporter(
 ) {
     data class Result(
         val item: CollectedSource,
-        val newlyCaptured: Boolean,
+        val outcome: Outcome,
     )
+
+    enum class Outcome { SAVED, DUPLICATE, INTERRUPTED }
 
     @Suppress("TooGenericExceptionCaught") // Persist an explicit incomplete result for failed materialization.
     suspend fun import(intent: Intent, source: String): Result {
@@ -66,31 +68,34 @@ internal class KnowledgeImporter(
         require(uris.size <= MAX_FILES && (text.isNotBlank() || uris.isNotEmpty()))
         val item = newItem(intent, text, source)
         var current = store.insert(item)
-        var newlyCaptured = false
-        try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            digest.update(text.toByteArray())
-            val files = JSONArray()
-            val useFileTitle = text.isBlank() && intent.getStringExtra(Intent.EXTRA_SUBJECT).isNullOrBlank()
-            uris.forEachIndexed { index, uri ->
-                files.put(copyFile(intent, uri, item.id, index, digest))
-                val title = if (useFileTitle) files.getJSONObject(0).getString("name").take(100) else current.title
-                current = current.copy(filesJson = files.toString(), title = title)
+        val outcome =
+            try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update(text.toByteArray())
+                val files = JSONArray()
+                val useFileTitle = text.isBlank() && intent.getStringExtra(Intent.EXTRA_SUBJECT).isNullOrBlank()
+                uris.forEachIndexed { index, uri ->
+                    files.put(copyFile(intent, uri, item.id, index, digest))
+                    val title = if (useFileTitle) files.getJSONObject(0).getString("name").take(100) else current.title
+                    current = current.copy(filesJson = files.toString(), title = title)
+                    current = store.save(current)
+                }
+                val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
+                current = finalizeImport(current, fingerprint)
+                if (current.id == item.id) {
+                    check(current.rawText == item.rawText && current.sourceUrl == item.sourceUrl)
+                    Outcome.SAVED
+                } else {
+                    Outcome.DUPLICATE
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                current = current.copy(state = "INCOMPLETE", detail = "import-interrupted")
                 current = store.save(current)
+                Outcome.INTERRUPTED
             }
-            val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
-            current = finalizeImport(current, fingerprint)
-            if (current.id == item.id) {
-                check(current.rawText == item.rawText && current.sourceUrl == item.sourceUrl)
-                newlyCaptured = true
-            }
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            current = current.copy(state = "INCOMPLETE", detail = "import-interrupted")
-            current = store.save(current)
-        }
-        return Result(current, newlyCaptured)
+        return Result(current, outcome)
     }
 
     private fun newItem(
@@ -106,7 +111,9 @@ internal class KnowledgeImporter(
             title = title,
             receivedAt = System.currentTimeMillis(),
             source = source.take(200),
-            sourceUrl = Regex("https?://[^\\s<>]+").find(text)?.value.orEmpty(),
+            sourceUrl =
+                com.hilex.tools.android.PublicXPost
+                    .sharedUrl(text),
             rawText = text,
         )
     }
