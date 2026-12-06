@@ -46,7 +46,7 @@
 
 ## 导航与响应式
 
-默认会话，宽屏固定轻侧栏，手机抽屉覆盖聊天并提供遮罩关闭。取消底部全局 tab 栏，避免挤占输入与消息。顶栏仅保留标题、搜索/更多；账号在抽屉顶部，设置在底部。项目/模型/插件直接到列表，工作/工具使用可展开分组。Git 属于当前会话，不提升为全局主入口。
+默认会话，宽屏固定轻侧栏，手机抽屉覆盖聊天并提供遮罩关闭。取消底部全局 tab 栏，避免挤占输入与消息。顶栏仅保留标题、搜索/更多；账号在抽屉顶部，设置在底部。「全部会话」内展开项目成员，齿轮打开项目设置，加号创建项目会话。模型/插件直接到列表，工作/工具使用可展开分组。Git 属于当前会话，不提升为全局主入口。
 
 二级页面有显式返回和“返回会话”。返回用访问栈，模型搜索与会话草稿不因登录、取消或弹窗关闭丢失。宽屏 Sheet 居中、手机贴底，最大高度 92%，内容可滚动。表格式详情使用单列卡片降低手机横向溢出。390 px 画布和 760 px CSS 断点已编写；实际 320/390/768/1280 和放大字体仍需人工浏览器验证。
 
@@ -83,7 +83,7 @@
 | 3 | models / account | ComposerModelMenu、ModelPickerEdit、AccountLoginForm、AccountSettings、ProviderFormDialog | 模型选择保存回执、忙碌拒绝、登录回跳与搜索；不改变认证域 |
 | 4 | voice / speech | OfflineVoiceDialog、LiveReplyReadAloud、CloudSpeechSettings、SystemVoiceSettings | 输入框内流式识别、取消恢复原稿、资源就绪不自动播、停止与生命周期 |
 | 5 | tool / goal / plan | ApprovalCardScreen、TasksScreen、TurnProgressLabel | 四个完成事实、UNKNOWN 核对、Goal 状态与原身份；不可用假回执 |
-| 6 | history / project / artifact | ConversationHistoryScreen、ProjectsScreen、ProjectDetailScreen、ArtifactsScreen | 列表、搜索、筛选、详情、返回与空态 |
+| 6 | history / artifact | ConversationHistoryScreen、ProjectConversationList、ProjectEditor、ArtifactsScreen | 列表、搜索、筛选、详情、返回与空态 |
 | 7 | knowledge / reminder / scheduled | KnowledgeScreen/QuestionScreen、ReminderScreen/InterpretScreen、ScheduledAgentScreen | 来源选择、冻结引用、时间预览、只读规则与明确范围 |
 | 8 | files / browser / terminal / git | FilesScreen、WorkspaceTreePicker、BrowserScreen、ManualTerminalScreen、GitStatusScreen | 路径映射、冲突、选择与恢复、网页边界、渠道可用性 |
 | 9 | plugin / connector / skill | ExtensionsScreen、StandaloneSkillsSection、SkillSessionPanel | 安装来源/前置、连接、内容查看与会话使用 |

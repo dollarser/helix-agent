@@ -2,9 +2,15 @@
 
 日期：2026-10-21。范围只包含 `docs/design/helix-ui-prototype/` 的本地原型。不编译 Android、不使用模拟器/真机、不访问账号或真实后端、不提交/推送。
 
-## 实际完成（第三轮复审）
+## 项目入口修订（2026-12-06）
 
-- 当前为 **55 个设计视图 / 21 个专项场景**。相较第一版增加 7 场景；55 项源码映射存在，全部当前原型路由可渲染。
+清单现有 53 个设计视图、21 个专项场景。`shell.html`、`index.html`、`standalone.html` 各通过 82 项离线 DOM 检查，两个生成入口逐字节一致。`verify-conversation-entries.cjs` 的 32 项专项检查通过，原型 JavaScript 与构建脚本均通过 `node --check`。
+
+项目交互断言覆盖两个项目分别展开/收起、按说明搜索后打开成员、齿轮设置保存和取消、项目内新建草稿、成员迁移、删除项目后保留成员，以及归档并恢复指定成员。验证范围为本地 DOM；设备验证状态为 `not requested`。
+
+## 历史验收（第三轮复审）
+
+- 该轮为 **55 个设计视图 / 21 个专项场景**。相较第一版增加 7 场景；55 项源码映射存在，全部当前原型路由可渲染。
 - `node --check` 检查 `app.js`、`catalog.js`、`details.js`、`assemble.cjs`、`verify.cjs`：通过。
 - `node assemble.cjs` 重新生成单文件副本和覆盖矩阵：通过。
 - 使用本机已有 linkedom，经 `DOM_MODULE` 运行 `node verify.cjs`：**80 项通过**。同一组测试对 `PROTOTYPE_BUNDLE=standalone` 再运行，**80 项通过**。
@@ -14,7 +20,7 @@
 
 第一版的 27 项检查是历史基线；本次是字段补齐及产品意图/竞品/手机差异复审后的新结果，不把第一版结果冒充当前验证。测试名字与断言保存在 `verify.cjs`；系统选择器、音频/时间/网络均模拟，不宣称真实效果。
 
-## 80 项 DOM 检查清单
+## 历史 80 项 DOM 检查清单
 
 1. 55 registered routes render with valid local targets
 2. all source mappings exist

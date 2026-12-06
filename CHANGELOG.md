@@ -8,6 +8,8 @@ Notable changes for users, newest first. Entries are curated rather than copied 
 
 [Candidate release notes](docs/product/releases/v0.1.0.en.md)
 
+- Expand projects in All conversations and use the gear to edit or delete a project. Its conversations are preserved. You can clear the default project on a new draft.
+- In Pro, open a new terminal in the selected directory from Files and manage the required system permissions directly in Mobile Use settings.
 - Standard and Hilex Pro have new Android package names. Each can coexist with its 0.0.15 preview and starts with separate private app data.
 - In Hilex Pro, use `su` or `rish` from the Linux terminal to open an Android shell with device authorization. The regular terminal prompt now shows the current directory.
 - Exporting a backup creates a new ZIP even when the name already exists. Browse the trash by page, confirm which entries to empty and retry just the failed entries.

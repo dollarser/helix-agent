@@ -1,8 +1,8 @@
 # 页面、状态和交互覆盖
 
-清单为 **55 个设计视图 + 21 个专项场景**。每项链接均在离线 DOM 中渲染并检查目标路由；source 文件均检查存在。页面覆盖是原型信息架构覆盖，不等于逐项真实功能已实施，也不等于每个底层 Compose 控件都被一对一复制。
+清单为 **53 个设计视图 + 21 个专项场景**。每项链接均在离线 DOM 中渲染并检查目标路由；source 文件均检查存在。页面覆盖是原型信息架构覆盖，不等于逐项真实功能已实施，也不等于每个底层 Compose 控件都被一对一复制。
 
-14 个 ShellDestination 均有映射；会话历史/搜索/设置、项目详情、位置、就绪/能力/运行时、默认值/权限/系统权限/存储/审计等二级路由均纳入。独立 Activity 与 tab/对话框按用户任务组织成视图或面板。默认聊天，不以目录作为产品主页。
+会话历史/搜索/设置、位置、就绪/能力/运行时、默认值/权限/系统权限/存储/审计等二级路由均纳入。项目设置由全部会话的齿轮打开。独立 Activity 与 tab/对话框按用户任务组织成视图或面板。默认聊天，不以目录作为产品主页。
 
 ## 逐页矩阵
 
@@ -12,11 +12,9 @@
 | [请求用户输入](index.html#question-input) | `question-input` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/UserQuestionDialog.kt) | 单选、多选、自填、取消 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [后台工作与调用结果](index.html#background) | `background` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/BackgroundTaskDialog.kt) | 状态、停止、结果、调用清单 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [当前会话](index.html#chat) | `chat` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatScreen.kt) | 发送、停止、消息操作、草稿 | 专项场景；见下表 |
-| [全部会话](index.html#history) | `history` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationHistoryScreen.kt) | 搜索、筛选、打开、重命名、删除 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [全部会话](index.html#history) | `history` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationHistoryScreen.kt) | 项目行展开成员、齿轮设置、搜索、会话归档与恢复 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [会话内搜索](index.html#search) | `search` | [源码](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationSearch.kt) | 搜索、定位消息 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [会话设置](index.html#session) | `session` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SessionSettingsScreen.kt) | 工作区、专家、连接器、导出、归档 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [项目](index.html#projects) | `projects` | [源码](../../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectsScreen.kt) | 新建、检索、打开项目 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [项目详情](index.html#project) | `project` | [源码](../../../app/src/main/kotlin/com/hilex/app/projects/ui/ProjectDetailScreen.kt) | 说明、项目会话、工作目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [模型与连接](index.html#models) | `models` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/SettingsScreen.kt) | 来源分组、连接、配置、选择 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [自配 API](index.html#provider) | `provider` | [源码](../../../app/src/main/kotlin/com/hilex/app/provider/ui/ProviderFormDialog.kt) | 模板、校验、保存、连接检测 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [订阅服务](index.html#subscription) | `subscription` | [源码](../../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/SubscriptionScreen.kt) | 登录、版本、认证目录 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
@@ -129,7 +127,7 @@
 | 模型与上下文 | 发现运行/取消/失败/选择；可见性、明确空选择、顺序、显示名；精确模型独立窗口、自动/手动、压缩开关、10–95 阈值、发现失败与保存重试；本机窗口单独约束 |
 | 主要设置 | hosts 全文、行号错误、IPv4/IPv6/别名/IDN/大小与地址上限；默认输出和轮数边界；七类 CUSTOM 快照；全局工具开关；精确 LAN origin；Advanced 出站 TTL/撤销/过期/损坏 |
 | Runtime / 语音 | QuickJS 原生访问确认；环境变量允许列表与凭据结构拒绝；本地模型高级字段、推荐来源、下载/校验/取消/失败；云端 HTTP/WS/账号固定目标/取消；系统设置成功/缺 Activity 模拟 |
-| 项目/历史/分支 | 多项目独立说明/目录；9 会话分页/检索/筛选；原分支保留、切换、逐消息选择与冻结引用 |
+| 项目/历史/分支 | 项目行内联展开，齿轮设置，加号新建会话；项目名称/说明与会话检索，成员归档/恢复；原分支保留、切换、逐消息选择与冻结引用 |
 | 文件与系统选择器 | 嵌套目录、文本编辑/版本冲突、图片与两页 PDF 示意、页引用、新建/改名、多选移动/冲突、恢复副本、导入/导出范围；content URI/私有 FileProvider/大小与重复校验 |
 | 知识库 | 原件、提取失败/不支持/缺原件/处理中状态；附注、人工核对、来源版本变更与冻结引用不变；选定范围才问答；收集重复与边界拒绝 |
 | 提醒/定时 | 正文、启用、精确通知请求、当地日期/时区/四种重复、月末/DST 多次预览；规则首日/目标会话/模型/目录/工具/启用/时长；编辑范围撤销确认；发生项中断/UNKNOWN/显式新 attempt |
@@ -154,4 +152,4 @@
 
 ## 第三轮意图复审与差异化布局
 
-见 [REVIEW.md](REVIEW.md)：补上项目共享指令/记忆/归档/成员保护，拆分构建渠道和 profile，统一插件已添加/发现及添加流程，修正新会话权限继承，增加精确知识范围和聊天成果侧览。手机侧览为有遮罩和返回的模态阅读区；宽屏为可并排操作的非模态侧栏。当前 76 项 DOM 检查；布局与字体的真实视觉效果仍未验收。
+见 [REVIEW.md](REVIEW.md)：补上项目共享指令/记忆/成员保护，拆分构建渠道和 profile，统一插件已添加/发现及添加流程，修正新会话权限继承，增加精确知识范围和聊天成果侧览。手机侧览为有遮罩和返回的模态阅读区；宽屏为可并排操作的非模态侧栏。该阶段 76 项 DOM 检查；布局与字体的真实视觉效果仍未验收。
