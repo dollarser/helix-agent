@@ -51,7 +51,6 @@ import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.feature.conversation.presentation.DisplayExecutionState
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -98,10 +97,12 @@ internal fun BackgroundDisplayPreview(
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 try {
                     while (true) {
-                        val next = readFrame(display, targetWidth)
-                        if (next != null) frameRatio = next.width.toFloat() / next.height
-                        frame = next
-                        delay(250)
+                        paceBackgroundPreviewFrame {
+                            val next = readFrame(display, targetWidth)
+                            if (next != null) frameRatio = next.width.toFloat() / next.height
+                            frame = next
+                            next != null
+                        }
                     }
                 } finally {
                     frame = null

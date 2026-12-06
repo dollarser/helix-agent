@@ -343,7 +343,7 @@ P2 高权限：ui.*, root.*
 
 Mobile Use 的显示设置允许选择主屏或后台屏，及是否允许迁移主屏正在使用的同一 App；保存设置不授予 Root、Shizuku 或 Android 权限。后台模式复用已连接 Root 服务（UID0）或已授权 Shizuku UserService（UID2000），并固定原显示后端。配对与连接由 Shizuku 管理，Helix 不自行开启无线调试或创建信任，不新增第二套工具/Agent 循环。选中后台模式而连接不可用时明确失败，主屏能力保持原实现。
 
-`ShellBackgroundDisplay` 创建 own-content VirtualDisplay，输出到 ImageReader，最多约10fps消费最新帧；`ShizukuHierarchy` 按 windowsOnAllDisplays 精确取对应显示的 root，节点动作仍走现有 PrivilegedSemanticEngine。应用启动固定 `am start --display`，触摸/返回事件明确设置 displayId；不向后台屏派发无法绑定显示的系统动作。Home 的系统策略会关闭全局系统窗口，因此后台模式不发布 Home 能力，主屏仍支持。ui_device 反馈 displayId、executionDisplay、独立焦点事实；帧内部绑定随机 displaySession，防止 displayId 回收误用。截图仍经过原分享授权、大小预算及视觉产物发布，指定 App 范围不允许无条件曝光其他覆盖窗口。
+`ShellBackgroundDisplay` 创建 own-content VirtualDisplay，输出到 ImageReader，最多约 10 fps 消费最新帧。应用内和悬浮窗预览读取成功后按 100 ms 周期取下一帧，计入本次读取耗时；没有画面时按 250 ms 退避。`ShizukuHierarchy` 按 windowsOnAllDisplays 精确取对应显示的 root，节点动作仍走现有 PrivilegedSemanticEngine。应用启动固定 `am start --display`，触摸/返回事件明确设置 displayId；不向后台屏派发无法绑定显示的系统动作。Home 的系统策略会关闭全局系统窗口，因此后台模式不发布 Home 能力，主屏仍支持。ui_device 反馈 displayId、executionDisplay、独立焦点事实；帧内部绑定随机 displaySession，防止 displayId 回收误用。截图仍经过原分享授权、大小预算及视觉产物发布，指定 App 范围不允许无条件曝光其他覆盖窗口。
 
 API31 起提供本后端；API34+ 请求独立焦点及禁止抢主焦点，以实际 Display flags 核验，非 trusted/OEM/旧系统可能共享焦点。无 ALWAYS_UNLOCKED 标志，锁屏时不继续 GUI。后台屏是原 App 的显示位置，不是账号/数据隔离；移入主屏正在使用的 App 需用户选项，正常释放显示按 Android 任务迁移行为保留 task，并有界恢复原主屏焦点；异常 helper 死亡与宿主死亡的资源恢复不同，具体见权限 ADR，不保证所有 OEM 或 Activity 内存状态保留。应用若自行跳主屏，后台观察不追随，用户可选择主屏继续。
 

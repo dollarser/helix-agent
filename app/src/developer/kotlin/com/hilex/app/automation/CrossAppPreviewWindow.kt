@@ -17,6 +17,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.hilex.app.R
 import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
+import com.hilex.app.ui.paceBackgroundPreviewFrame
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,11 +133,14 @@ internal class CrossAppPreviewWindow(
                 }.collectLatest { active ->
                     if (active != null) {
                         while (permitted()) {
-                            val width = panel.captureWidth
-                            val frame = if (panel.isShown) withContext(Dispatchers.IO) { read(active, width) } else null
-                            val valid = original.activePreviewIn(displays.value) == active && permitted()
-                            panel.render(frame.takeIf { valid })
-                            delay(250)
+                            paceBackgroundPreviewFrame {
+                                val width = panel.captureWidth
+                                val frame =
+                                    if (panel.isShown) withContext(Dispatchers.IO) { read(active, width) } else null
+                                val valid = original.activePreviewIn(displays.value) == active && permitted()
+                                panel.render(frame.takeIf { valid })
+                                valid && frame != null
+                            }
                         }
                         finish(remove = true, reason = "eligibility_lost")
                     }
