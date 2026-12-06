@@ -1,9 +1,8 @@
 <resources>
     <string name="session_access_title">Session access</string>
-    <string name="session_access_source">Source: %1$s
-%2$s</string>
-    <string name="session_access_target">Target: %1$s
-%2$s</string>
+    <string name="session_access_source">Source: %1$s</string>
+    <string name="session_access_target">Target: %1$s</string>
+    <string name="session_access_unavailable_target">Conversation not in list</string>
     <string name="session_access_read">Read history</string>
     <string name="session_access_manage">Rename, archive and restore</string>
     <string name="session_access_revoke">Revoke all access</string>

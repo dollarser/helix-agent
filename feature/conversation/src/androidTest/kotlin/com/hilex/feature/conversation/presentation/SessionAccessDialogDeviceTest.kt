@@ -2,6 +2,7 @@ package com.hilex.feature.conversation.presentation
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -20,10 +21,13 @@ class SessionAccessDialogDeviceTest : ConversationDeviceTestFixture() {
         var saved: SessionAccessSelection? = null
         compose.setContent {
             MaterialTheme {
-                SessionAccessDialog(source, listOf(source, target), { emptyList() }, { saved = it }, {})
+                val other = target.copy(id = "other", title = "Travel notes")
+                SessionAccessDialog(source, listOf(source, target, other), { emptyList() }, { saved = it }, {})
             }
         }
         compose.onNodeWithTag("session-access-target-source").assertDoesNotExist()
+        compose.onNodeWithTag("session-access-target-other").assertTextEquals("Travel notes")
+        compose.onNodeWithTag("session-access-target-target").assertTextEquals("Same title")
         compose.onNodeWithTag("session-access-save").assertIsNotEnabled()
         compose.onNodeWithTag("session-access-target-target").performClick()
         compose.onNodeWithTag("session-access-read").performClick()

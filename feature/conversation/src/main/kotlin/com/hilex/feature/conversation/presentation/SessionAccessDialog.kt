@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.hilex.feature.conversation.R
+import com.hilex.ui.shared.UiLabels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -50,8 +51,9 @@ fun SessionAccessDialog(
     var failed by remember(source.id) { mutableStateOf(false) }
     var busy by remember(source.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val grantTargets = grants.orEmpty().map { it.targetSessionId }.toSet() - targets.map { it.id }.toSet()
-    val selectableTargets = targets + grantTargets.map { SessionRowUi(it, it, 0, false, null, null) }
+    val untitled = stringResource(R.string.chat_new_session)
+    val unavailable = stringResource(R.string.session_access_unavailable_target)
+    val targetLabels = sessionAccessLabels(source.id, targets, grants.orEmpty(), untitled, unavailable)
     LaunchedEffect(source.id) {
         try {
             grants = load()
@@ -68,7 +70,7 @@ fun SessionAccessDialog(
         title = { Text(stringResource(R.string.session_access_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.session_access_source, source.title, source.id))
+                Text(stringResource(R.string.session_access_source, source.title.ifBlank { untitled }))
                 if (loadCreation != null) {
                     Row {
                         Checkbox(
@@ -82,22 +84,22 @@ fun SessionAccessDialog(
                 }
                 if (failed) Text(stringResource(R.string.session_access_failed))
                 if (selected == null) {
-                    selectableTargets.filter { it.id != source.id }.forEach { target ->
+                    targetLabels.forEach { (targetId, label) ->
                         TextButton(
                             enabled = grants != null && !busy,
                             onClick = {
-                                selected = grants?.firstOrNull { it.targetSessionId == target.id }
-                                    ?: SessionAccessSelection(target.id, false, false)
+                                selected = grants?.firstOrNull { it.targetSessionId == targetId }
+                                    ?: SessionAccessSelection(targetId, false, false)
                             },
-                            modifier = Modifier.testTag("session-access-target-${target.id}"),
+                            modifier = Modifier.testTag("session-access-target-$targetId"),
                         ) {
-                            Text("${target.title}\n${target.id}")
+                            Text(label)
                         }
                     }
                 } else {
                     val current = requireNotNull(selected)
-                    val title = selectableTargets.firstOrNull { it.id == current.targetSessionId }?.title.orEmpty()
-                    Text(stringResource(R.string.session_access_target, title, current.targetSessionId))
+                    val targetLabel = targetLabels[current.targetSessionId] ?: unavailable
+                    Text(stringResource(R.string.session_access_target, targetLabel))
                     Row {
                         Checkbox(current.readHistory, {
                             selected = current.copy(readHistory = it)
@@ -160,4 +162,35 @@ fun SessionAccessDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.session_access_cancel)) }
         },
     )
+}
+
+/** A grant may outlive its catalog entry. Never manufacture a timestamp or title from its ID. */
+internal fun sessionAccessLabels(
+    sourceId: String,
+    targets: List<SessionRowUi>,
+    grants: List<SessionAccessSelection>,
+    untitled: String,
+    unavailable: String,
+): Map<String, String> {
+    val rows = targets.associateBy { it.id }
+    val ids = (rows.keys + grants.map { it.targetSessionId }) - sourceId
+    val titles = ids.associateWith { rows[it]?.title?.ifBlank { untitled } ?: unavailable }
+    val titleCounts = titles.values.groupingBy { it }.eachCount()
+    val captions =
+        titles.mapValues { (id, title) ->
+            val createdAt = rows[id]?.createdAt
+            if (titleCounts.getValue(title) > 1 && createdAt != null && createdAt > 0) {
+                "$title\n${UiLabels.formatTime(createdAt)}"
+            } else {
+                title
+            }
+        }
+    val captionCounts = captions.values.groupingBy { it }.eachCount()
+    val detailed =
+        captions.mapValues { (id, caption) ->
+            val provider = rows[id]?.providerName
+            if (captionCounts.getValue(caption) > 1 && !provider.isNullOrBlank()) "$caption · $provider" else caption
+        }
+    val counts = detailed.values.groupingBy { it }.eachCount()
+    return detailed.mapValues { (id, label) -> if (counts.getValue(label) > 1) "$label\n$id" else label }
 }
