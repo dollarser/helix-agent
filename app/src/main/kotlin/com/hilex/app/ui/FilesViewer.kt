@@ -201,6 +201,7 @@ private fun ViewerMessage(
     val (message, tag) =
         when (preview) {
             FilePreviewState.Loading -> {
+                if (!showLocalLoading(true, actions.state.openFile, actions.state.viewerPage)) return
                 actions.str(R.string.egress_loading) to "files-preview-loading"
             }
 

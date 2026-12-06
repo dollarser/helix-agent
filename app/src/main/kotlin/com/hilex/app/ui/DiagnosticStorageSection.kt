@@ -261,7 +261,7 @@ internal fun DiagnosticDetailDialog(
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 val formatted = body
                 if (formatted == null) {
-                    Text(stringResource(status))
+                    LogReadStatus(status, service, id)
                 } else {
                     if (formatted.length > 65_536) Text(stringResource(R.string.diagnostic_storage_preview_limit))
                     Text(formatted.take(65_536))

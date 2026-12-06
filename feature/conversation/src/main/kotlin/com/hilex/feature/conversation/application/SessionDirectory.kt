@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 interface SessionDirectory {
     val sessions: StateFlow<List<SessionRowUi>>
     val search: StateFlow<SessionSearchUiState>
+    val hasLoadedRows: StateFlow<Boolean>
     val readFailed: StateFlow<Boolean>
 
     fun refresh()
@@ -39,6 +40,8 @@ class SessionDirectoryService(
     override val search = searchState.asStateFlow()
     private var searchJob: Job? = null
     private val refreshLock = Any()
+    private val loaded = MutableStateFlow(false)
+    override val hasLoadedRows = loaded.asStateFlow()
     private val failed = MutableStateFlow(false)
     override val readFailed = failed.asStateFlow()
 
@@ -52,6 +55,7 @@ class SessionDirectoryService(
         synchronized(refreshLock) {
             try {
                 rows.value = readRows()
+                loaded.value = true
                 failed.value = false
             } catch (cancelled: CancellationException) {
                 throw cancelled

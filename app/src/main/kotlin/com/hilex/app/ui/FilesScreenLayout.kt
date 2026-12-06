@@ -130,7 +130,17 @@ private fun FilesDirectoryLayout(
                     if (trashOpen) {
                         FilesTrashPanel(state, actions)
                     } else if (listingLoading) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag("files-directory-loading"))
+                        if (showLocalLoading(
+                                true,
+                                selectedScopeId,
+                                currentPath,
+                                sortKey,
+                                reloadTick,
+                                searchQuery.trim(),
+                            )
+                        ) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().testTag("files-directory-loading"))
+                        }
                     } else if (loadError != null) {
                         Column {
                             Text(

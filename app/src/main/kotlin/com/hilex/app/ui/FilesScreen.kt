@@ -99,9 +99,12 @@ fun FilesScreen(
 private fun filesSourcePending(state: FilesScreenState): Boolean {
     if (state.hasSelectedSource) return false
     Column {
-        Text(state.status ?: stringResource(R.string.files_sources_loading))
-        if (state.status != null) {
+        val status = state.status
+        if (status != null) {
+            Text(status)
             TextButton({ state.reloadTick++ }) { Text(stringResource(SharedR.string.chat_retry)) }
+        } else if (showLocalLoading(true, state, state.reloadTick)) {
+            Text(stringResource(R.string.files_sources_loading))
         }
     }
     return true

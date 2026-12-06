@@ -67,15 +67,11 @@ internal fun ProjectConversationList(
             }
         }
     val snapshot by source.collectAsStateWithLifecycle(null)
-    val groups = snapshot?.getOrNull()
-    if (groups == null) {
-        if (snapshot?.isFailure == true) {
-            TextButton({ retry = !retry }) { Text(stringResource(R.string.project_sessions_retry)) }
-        } else {
-            Text(stringResource(R.string.project_sessions_loading))
-        }
+    if (snapshot?.isFailure == true) {
+        TextButton({ retry = !retry }) { Text(stringResource(R.string.project_sessions_retry)) }
         return
     }
+    val groups = snapshot?.getOrNull() ?: remember { Groups(emptyList(), emptyMap()) }
     var expanded by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -160,6 +156,7 @@ internal fun ProjectConversationList(
             }
         },
         onNewConversation = { draft(false) },
+        groupsReady = snapshot != null,
         sessionProject = groups.owner::get,
         searchAction = {
             if (service != null) {

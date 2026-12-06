@@ -68,7 +68,7 @@ internal fun StorageUsageScreen(
             )
         }
         if (failed) Text(stringResource(R.string.storage_usage_failed), Modifier.testTag("storage-usage-error"))
-        if (!failed && entries == null) Text(stringResource(R.string.storage_usage_loading))
+        if (showLocalLoading(!failed && entries == null, attempt)) Text(stringResource(R.string.storage_usage_loading))
         TextButton(onClick = { attempt++ }, modifier = Modifier.testTag("storage-usage-refresh")) {
             Text(stringResource(R.string.storage_usage_refresh))
         }

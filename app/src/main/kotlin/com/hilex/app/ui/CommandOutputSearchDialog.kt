@@ -83,7 +83,7 @@ internal fun CommandOutputSearchDialog(
                     { request = OutputRequest(query.trim(), null) },
                     enabled = query.isNotBlank() && !loading,
                 ) { Text(stringResource(R.string.command_output_search)) }
-                if (loading) Text(stringResource(R.string.command_output_loading))
+                if (showLocalLoading(loading, request)) Text(stringResource(R.string.command_output_loading))
                 if (failed) Text(stringResource(R.string.command_output_failed))
                 result?.let { page ->
                     Text(stringResource(R.string.command_output_scanned, page.scanned, page.matches.size))

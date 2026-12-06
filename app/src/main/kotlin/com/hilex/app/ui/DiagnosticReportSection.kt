@@ -65,7 +65,7 @@ private fun DiagnosticReportDialog(
                 when {
                     failed -> Text(stringResource(R.string.diagnostics_preview_failed))
                     preview != null -> Text(preview!!, Modifier.testTag("diagnostics-preview"))
-                    else -> Text(stringResource(R.string.diagnostics_preview_loading))
+                    showLocalLoading(true, attempt) -> Text(stringResource(R.string.diagnostics_preview_loading))
                 }
                 if (copied) Text(stringResource(SharedR.string.code_copied), Modifier.testTag("diagnostics-copied"))
             }

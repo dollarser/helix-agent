@@ -80,7 +80,8 @@ internal fun FilesDestinationDialog(
                     DestinationParentButton(actions, directory) { parent ->
                         if (parent == null) selectedScope = null else directory = parent
                     }
-                    DestinationFolders(folders, actions) { directory = it }
+                    val showLoading = showLocalLoading(folders == null, location, directory, excluded)
+                    DestinationFolders(folders, showLoading, actions) { directory = it }
                     TextButton(
                         { creatingFolder = true },
                         enabled = canConfirm,
@@ -236,13 +237,14 @@ private fun DestinationNewFolder(
 @Suppress("FunctionName")
 private fun DestinationFolders(
     folders: Result<List<FileEntry>>?,
+    showLoading: Boolean,
     actions: FilesScreenActions,
     open: (String) -> Unit,
 ) {
     Column(Modifier.heightIn(max = 240.dp).indicatedVerticalScroll(rememberScrollState())) {
         when {
             folders == null -> {
-                Text(actions.str(R.string.files_sources_loading))
+                if (showLoading) Text(actions.str(R.string.files_sources_loading))
             }
 
             folders.isFailure -> {

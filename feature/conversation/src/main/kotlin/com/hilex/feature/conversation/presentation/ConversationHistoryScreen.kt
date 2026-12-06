@@ -23,6 +23,7 @@ fun ConversationHistoryScreen(
     focusSearch: Boolean,
     onOpenConversation: (String) -> Unit,
     onNewConversation: () -> Unit,
+    groupsReady: Boolean,
     sessionProject: (String) -> String?,
     sections: LazyListScope.(showSessions: (String) -> Unit) -> Unit,
     rowActions: @Composable (id: String, dismiss: () -> Unit) -> Unit,
@@ -33,6 +34,7 @@ fun ConversationHistoryScreen(
 ) {
     val sessions by directory.sessions.collectAsStateWithLifecycle()
     val search by directory.search.collectAsStateWithLifecycle()
+    val rowsReady by directory.hasLoadedRows.collectAsStateWithLifecycle()
     val readFailed by directory.readFailed.collectAsStateWithLifecycle()
     var renameId by remember { mutableStateOf<String?>(null) }
 
@@ -45,6 +47,7 @@ fun ConversationHistoryScreen(
     val focusManager = LocalFocusManager.current
     SessionListSection(
         sessions = sessions,
+        rowsReady = groupsReady && (rowsReady || query.isNotBlank()),
         sessionProject = sessionProject,
         sections = sections,
         rowActions = rowActions,

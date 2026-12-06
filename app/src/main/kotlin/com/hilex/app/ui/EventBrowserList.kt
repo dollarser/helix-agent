@@ -85,7 +85,7 @@ internal fun EventBrowserList(
                 }
 
                 current == null -> {
-                    item { Text(stringResource(R.string.command_output_loading)) }
+                    item { LogReadStatus(R.string.command_output_loading, service, filter, cursor, refresh, retry) }
                 }
 
                 else -> {

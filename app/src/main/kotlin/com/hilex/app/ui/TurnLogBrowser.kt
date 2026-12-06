@@ -92,7 +92,7 @@ internal fun TurnLogBrowser(
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
-                if (current == null) item { Text(stringResource(status)) } else turnCalls(current)
+                if (current == null) item { LogReadStatus(status, turnId, revision) } else turnCalls(current)
             }
         }
     }

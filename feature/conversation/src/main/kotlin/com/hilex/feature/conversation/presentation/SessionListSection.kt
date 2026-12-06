@@ -72,6 +72,7 @@ internal fun SessionListSection(
     needsProvider: Boolean = false,
     showHeader: Boolean = true,
     focusSearch: Boolean = false,
+    rowsReady: Boolean = true,
     readFailed: Boolean = false,
     onRetryRead: () -> Unit = {},
     sessionProject: (String) -> String? = { null },
@@ -211,6 +212,7 @@ internal fun SessionListSection(
                 TextButton(onRetryRead) { Text(stringResource(com.hilex.ui.shared.R.string.chat_retry)) }
             }
         }
+        if (!rowsReady) return@IndicatedLazyColumn
         if (search.isSearching) {
             searchProjects(search.query, ::sessionRows)
             if (search.loading) {

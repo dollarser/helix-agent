@@ -45,7 +45,9 @@ class SessionDirectoryServiceTest {
                     expected
                 }, { _, _ -> SessionSearchUiState() })
             try {
+                assertEquals(false, directory.hasLoadedRows.value)
                 directory.refreshNow()
+                assertTrue(directory.hasLoadedRows.value)
                 fail = true
                 directory.refreshNow()
                 assertEquals(expected, directory.sessions.value)

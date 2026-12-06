@@ -86,7 +86,9 @@ internal fun AppLogSearchDialog(
                     label = { Text(stringResource(R.string.audit_search_label)) },
                 )
                 if (failed) Text(stringResource(R.string.app_log_failed))
-                if (lines == null && !failed) Text(stringResource(R.string.command_output_loading))
+                if (showLocalLoading(lines == null && !failed, logs, lifecycle, attempt)) {
+                    Text(stringResource(R.string.command_output_loading))
+                }
                 if (lines != null) {
                     Text(stringResource(R.string.app_log_limit))
                     SelectionContainer { Text(matches.ifEmpty { "—" }) }

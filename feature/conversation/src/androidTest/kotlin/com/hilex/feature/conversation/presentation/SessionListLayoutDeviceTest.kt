@@ -86,6 +86,18 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     }
 
     @Test
+    fun historyActionsAreAvailableBeforeRowsArrive() {
+        val ready = mutableStateOf(false)
+        compose.setContent { searchList(SessionSearchUiState(), rowsReady = ready.value) }
+        compose.onNodeWithTag("chat-session-search-open").assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val emptyLabel = context.getString(R.string.chat_empty_sessions_hint)
+        compose.onNodeWithText(emptyLabel).assertDoesNotExist()
+        compose.runOnIdle { ready.value = true }
+        compose.onNodeWithText(emptyLabel).assertIsDisplayed()
+    }
+
+    @Test
     fun openingCollapsedSearchDisplaysAndFocusesItsField() {
         compose.setContent { searchList(SessionSearchUiState()) }
         val field = compose.onNodeWithTag("chat-session-search-field")
@@ -110,11 +122,13 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     private fun searchList(
         search: SessionSearchUiState,
         focusSearch: Boolean = false,
+        rowsReady: Boolean = true,
         onSearch: (String) -> Unit = {},
     ) {
         SessionListSection(
             sessions = emptyList(),
             search = search,
+            rowsReady = rowsReady,
             onNew = {},
             onOpen = {},
             onArchive = {},

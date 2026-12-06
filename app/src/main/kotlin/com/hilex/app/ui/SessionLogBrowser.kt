@@ -100,8 +100,9 @@ private fun SessionPicker(
             retained to service.logSessions(query, limit + 1, retained)
         },
     ) { (loadedArchive, sessions) ->
+        val showLoading = showLocalLoading(loadedArchive == null, service, revision)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp), state = sessionList) {
-            if (loadedArchive == null) item { Text(stringResource(R.string.command_output_loading)) }
+            if (showLoading) item { Text(stringResource(R.string.command_output_loading)) }
             if (loadedArchive?.incomplete == true) item { Text(stringResource(R.string.log_event_gap)) }
             if (loadedArchive != null && DiagnosticContext.ID.matches(query) && sessions.none { it.id == query }) {
                 item {
@@ -217,7 +218,7 @@ private fun SessionEvents(
                 refresh = revision,
                 links = EventLinks(openTurn = openTurn),
             ) {
-                sessionHistory(log, status, date, openTurn)
+                sessionHistory(log, status, date, openTurn, sessionId, revision)
             }
         }
     }
@@ -228,12 +229,14 @@ private fun LazyListScope.sessionHistory(
     status: Int,
     date: DateFormat,
     openTurn: (String) -> Unit,
+    sessionId: String,
+    revision: Int,
 ) {
     item { Text(stringResource(R.string.log_history_evidence), style = MaterialTheme.typography.titleMedium) }
     val turns = log?.turns
     if (turns.isNullOrEmpty()) {
         val label = if (turns == null) status else R.string.session_log_no_turns
-        item { Text(stringResource(label)) }
+        item { LogReadStatus(label, sessionId, revision) }
     }
     itemsIndexed(turns.orEmpty(), key = { _, row -> "turn-${row.id}" }) { index, row ->
         LogPickerRow("session-log-turn-${row.id}", { openTurn(row.id) }) {
@@ -289,7 +292,7 @@ private fun <T : Any> SessionLogFrame(
     }) {
         Column {
             header()
-            value?.let { content(it) } ?: Text(stringResource(status))
+            value?.let { content(it) } ?: LogReadStatus(status, identity)
         }
     }
 }
