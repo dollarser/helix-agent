@@ -183,12 +183,11 @@ internal object AutomationModule {
     @Composable
     @Suppress("FunctionName")
     fun Settings(
-        onPermissions: () -> Unit,
         onBack: () -> Unit = {},
         onSaved: () -> Unit = {},
     ) {
         val context = appContext ?: return
         val store = settingsStore ?: return
-        MobileUseSettings(context, store, onBack = onBack, onSaved = onSaved, onPermissions = onPermissions)
+        MobileUseSettings(context, store, onBack = onBack, onSaved = onSaved)
     }
 }

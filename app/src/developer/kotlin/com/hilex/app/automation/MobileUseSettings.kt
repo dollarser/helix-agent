@@ -42,14 +42,13 @@ internal fun MobileUseSettings(
     store: MobileUseGrantStore,
     onBack: () -> Unit = {},
     onSaved: () -> Unit = {},
-    onPermissions: () -> Unit,
 ) {
     val state = rememberSaveable(saver = MobileUseSettingsState.saver(store)) { MobileUseSettingsState(store) }
     var picker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val applications = remember(context) { AutomationApplicationCatalog(context) }
     LaunchedEffect(store) { state.load() }
-    val exit = rememberMobileUseSettingsLeaving(state, onBack, onPermissions)
+    MobileUseSettingsLeaveGuard(state, onBack)
     if (picker) {
         AutomationApplicationPicker(
             initialSelection = state.packages.toSet(),
@@ -75,13 +74,8 @@ internal fun MobileUseSettings(
                         stringResource(R.string.mobile_use_permissions_heading),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    OutlinedButton(
-                        { exit("permissions") },
-                        enabled = !state.busy,
-                        modifier = Modifier.fillMaxWidth().testTag("mobile-use-open-permissions"),
-                    ) {
-                        Text(stringResource(R.string.settings_system_permissions_title))
-                    }
+                    com.hilex.app.deviceaccess.DeviceAccessModule
+                        .Permissions()
                 }
             }
             MobileUseWorkflowSettings(context)
@@ -215,29 +209,16 @@ private fun MobileUseLoadStatus(
 
 @Composable
 @Suppress("FunctionName")
-private fun rememberMobileUseSettingsLeaving(
+private fun MobileUseSettingsLeaveGuard(
     state: MobileUseSettingsState,
     onBack: () -> Unit,
-    onPermissions: () -> Unit,
-): (String) -> Unit {
+) {
     var pendingExit by rememberSaveable { mutableStateOf<String?>(null) }
     var departure by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     val scope = rememberCoroutineScope()
-    val exit: (String) -> Unit = { destination ->
-        if (!state.busy) {
-            if (state.dirty) {
-                pendingExit = destination
-            } else if (destination == "back") {
-                onBack()
-            } else {
-                onPermissions()
-            }
-        }
-    }
     val finishExit: () -> Unit = {
-        val destination = pendingExit
+        if (pendingExit == "back") onBack() else departure?.invoke(true)
         pendingExit = null
-        finishMobileUseExit(destination, onBack, onPermissions, departure)
         departure = null
     }
     com.hilex.app.ui.NavigationLeaveGuard { complete ->
@@ -256,7 +237,11 @@ private fun rememberMobileUseSettingsLeaving(
             }
         }
     }
-    androidx.activity.compose.BackHandler { exit("back") }
+    androidx.activity.compose.BackHandler {
+        if (!state.busy) {
+            if (state.dirty) pendingExit = "back" else onBack()
+        }
+    }
     if (pendingExit != null) {
         MobileUseLeaveDialog(state, {
             pendingExit = null
@@ -268,20 +253,6 @@ private fun rememberMobileUseSettingsLeaving(
         }) {
             scope.launch { if (state.save()) finishExit() }
         }
-    }
-    return exit
-}
-
-private fun finishMobileUseExit(
-    destination: String?,
-    onBack: () -> Unit,
-    onPermissions: () -> Unit,
-    departure: ((Boolean) -> Unit)?,
-) {
-    when (destination) {
-        "back" -> onBack()
-        "permissions" -> onPermissions()
-        "departure" -> departure?.invoke(true)
     }
 }
 

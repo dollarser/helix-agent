@@ -40,12 +40,11 @@ import kotlinx.coroutines.launch
 @Composable
 @Suppress("FunctionName")
 internal fun MobileUseSettingsScreen(
-    onPermissions: () -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
     com.hilex.app.automation.AutomationModule
-        .Settings(onPermissions, onBack, onSaved)
+        .Settings(onBack, onSaved)
 }
 
 /** Navigation to managed extensions and marketplace catalog. */

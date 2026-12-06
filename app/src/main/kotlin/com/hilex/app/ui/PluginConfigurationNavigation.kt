@@ -35,8 +35,7 @@ internal fun NavController.configurePluginFrom(
     val route =
         if (pluginId == MOBILE_USE_PLUGIN_ID) {
             when (reason) {
-                PluginSetupReason.MOBILE_BACKEND -> SETTINGS_SYSTEM_PERMISSIONS_ROUTE
-                PluginSetupReason.MOBILE_CONFIGURATION -> MOBILE_USE_SETTINGS_ROUTE
+                PluginSetupReason.MOBILE_BACKEND, PluginSetupReason.MOBILE_CONFIGURATION -> MOBILE_USE_SETTINGS_ROUTE
                 else -> generic
             }
         } else {
@@ -64,7 +63,7 @@ internal fun NavGraphBuilder.pluginConfigurationDestination(
                 configurePluginId = id.takeIf { requested },
                 onConfigurationShown = { requested = false },
                 onPluginSettings = { nav.navigateFrom(source, MOBILE_USE_SETTINGS_ROUTE) },
-                onSystemPermissions = { nav.navigateFrom(source, SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
+                onSystemPermissions = { nav.navigateFrom(source, MOBILE_USE_SETTINGS_ROUTE) },
             )
         }
     }

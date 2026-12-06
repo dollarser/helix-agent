@@ -56,7 +56,7 @@ internal fun MobileUseDialogHost(
             request.sessionId,
             request.id,
             current,
-            onPermissions = { repair(SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
+            onPermissions = { repair(MOBILE_USE_SETTINGS_ROUTE) },
             onConfigure = { repair(MOBILE_USE_SETTINGS_ROUTE) },
             onDismiss = state::dismiss,
             selectOnReturn = request.selectOnReturn,

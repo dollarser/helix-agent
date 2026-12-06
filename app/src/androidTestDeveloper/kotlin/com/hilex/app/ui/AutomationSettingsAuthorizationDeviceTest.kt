@@ -49,16 +49,15 @@ class AutomationSettingsAuthorizationDeviceTest {
         val selections = mutableMapOf<String, String>()
         val store =
             MobileUseGrantStore({ records[it].orEmpty() }, { key, value -> records[key] = value }, selections::get)
-        var permissionsOpened = false
         compose.setContent {
             MaterialTheme {
-                MobileUseSettings(ApplicationProvider.getApplicationContext(), store) { permissionsOpened = true }
+                MobileUseSettings(ApplicationProvider.getApplicationContext(), store)
             }
         }
         waitForScope()
-        compose.onNodeWithTag("permission-root-authorize").assertDoesNotExist()
-        compose.onNodeWithTag("permission-shizuku-manage").assertDoesNotExist()
-        compose.onNodeWithTag("permission-accessibility").assertDoesNotExist()
+        compose.onNodeWithTag("permission-root-authorize").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("permission-shizuku-manage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("permission-accessibility").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().assertIsSelected()
         assertTrue(store.globalConfiguration()!!.scope.allApplications)
         assertTrue(records.isEmpty())
@@ -78,9 +77,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         compose.waitUntil(5_000) { records.containsKey(MobileUseGrantStore.CONFIG_KEY) }
         assertTrue(store.globalConfiguration()!!.scope.allApplications)
         assertNull(store.find("session"))
-        assertFalse(permissionsOpened)
-        compose.onNodeWithTag("mobile-use-open-permissions").performScrollTo().performClick()
-        assertTrue(permissionsOpened)
+        compose.onNodeWithTag("mobile-use-open-permissions").assertDoesNotExist()
         selections["session"] = "selected-1"
         assertTrue(store.find("session")!!.scope.allApplications)
         store.configureGlobal(setOf("com.example.allowed"), false)
@@ -115,7 +112,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         val store = MobileUseGrantStore({ emptyList() }, { _, _ -> error("write failed") }, { null })
         compose.setContent {
             MaterialTheme {
-                MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {}
+                MobileUseSettings(ApplicationProvider.getApplicationContext(), store)
             }
         }
         waitForScope()
@@ -137,7 +134,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         val store = MobileUseGrantStore({ records[it].orEmpty() }, { key, value -> records[key] = value }, { null })
         store.configureGlobal(setOf("com.example.allowed"), false)
         compose.setContent {
-            MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {} }
+            MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) }
         }
         waitForScope()
         compose.onNodeWithTag("automation-all-applications").performScrollTo().assertIsNotSelected()
@@ -152,7 +149,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         var left = false
         compose.setContent {
             MaterialTheme {
-                MobileUseSettings(ApplicationProvider.getApplicationContext(), store, onBack = { left = true }) {}
+                MobileUseSettings(ApplicationProvider.getApplicationContext(), store, onBack = { left = true })
             }
         }
         waitForScope()
@@ -174,7 +171,7 @@ class AutomationSettingsAuthorizationDeviceTest {
         val store =
             MobileUseGrantStore({ if (fail.get()) error("read failure") else emptyList() }, { _, _ -> }, { null })
         compose.setContent {
-            MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) {} }
+            MaterialTheme { MobileUseSettings(ApplicationProvider.getApplicationContext(), store) }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("mobile-use-reload").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("mobile-use-save-settings").assertIsNotEnabled()

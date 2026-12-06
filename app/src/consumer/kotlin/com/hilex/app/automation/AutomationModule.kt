@@ -46,7 +46,6 @@ internal object AutomationModule {
 
     @Composable
     fun Settings(
-        onPermissions: () -> Unit,
         onBack: () -> Unit = {},
         onSaved: () -> Unit = {},
     ) = Unit

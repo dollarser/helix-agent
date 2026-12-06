@@ -149,7 +149,7 @@ private fun PluginReadinessSummary(
 ) {
     readiness?.let { state ->
         if (record.enabled && !state.fullyReady) {
-            state.components.firstOrNull { !it.ready }?.let {
+            state.components.firstOrNull { !it.ready && it.setup != PluginSetupReason.MOBILE_BACKEND }?.let {
                 Text(stringResource(componentStateLabel(it.state)), color = MaterialTheme.colorScheme.error)
             }
             if (record.native == null && state.components.isNotEmpty()) {

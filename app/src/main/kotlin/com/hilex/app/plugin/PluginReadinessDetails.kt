@@ -66,7 +66,13 @@ private fun PluginComponentStatus(
         component.displayName?.takeIf(String::isNotBlank)
             ?: stringResource(componentKindLabel(component.kind))
     val status = if (state.enabled) component.state else PluginComponentState.DISABLED
-    Text("$name · ${stringResource(componentStateLabel(status))}")
+    val label =
+        if (state.enabled && component.setup == PluginSetupReason.MOBILE_BACKEND) {
+            R.string.mobile_use_needs_access
+        } else {
+            componentStateLabel(status)
+        }
+    Text("$name · ${stringResource(label)}")
     if (component.requestState(state.selected, state.enabled) == PluginComponentState.REQUEST_UNAVAILABLE) {
         Text(stringResource(R.string.plugin_state_request_unavailable))
     }
