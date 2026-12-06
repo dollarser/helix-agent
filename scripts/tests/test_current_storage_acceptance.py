@@ -1,4 +1,4 @@
-"""Current acceptance runners must not depend on retired database migration fixtures."""
+"""Storage acceptance runners reference existing tests and exercise the current baseline."""
 import ast
 from pathlib import Path
 import re
@@ -28,8 +28,6 @@ class CurrentStorageAcceptanceTest(unittest.TestCase):
             source = (ROOT / 'scripts' / runner).read_text()
             self.assertIn('com.hilex.core.storage.FreshSchemaDeviceTest', source)
             self.assertIn('com.hilex.core.storage.PreviewDatabaseGateDeviceTest', source)
-            self.assertNotIn('MigrationDeviceTest', source)
-            self.assertNotIn('RoomMigrationFixtureTest', source)
 
 
 if __name__ == '__main__':

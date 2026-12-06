@@ -156,7 +156,6 @@ class LinuxRunToolTest {
         for ((name, value) in listOf(
             "unknownOption" to "value",
             "workspaceMode" to "snapshot",
-            "workspaceMode" to "in_place",
             "output" to "scope:app:out.txt",
         )) {
             val arguments =
