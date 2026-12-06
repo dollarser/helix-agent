@@ -365,6 +365,7 @@ class MediaStoreDocuments(
         token: String,
         record: Properties,
     ): DocumentDraftRecovery.Draft {
+        val recordedAt = Files.getLastModifiedTime(conflicts.resolve("$token.properties")).toMillis()
         val original = record.getProperty("new")
         val archive = record.getProperty("archive")
         val file: DocumentStorage.File?
@@ -373,13 +374,18 @@ class MediaStoreDocuments(
             file = readIfPresent(original)
             copy = archive?.let { readIfPresent(it, expectedDirectory = directory("recovered")) }
         } catch (conflict: RowConflict) {
-            return DocumentDraftRecovery.Draft.Conflict(token, conflict.reference, missing = false)
+            return DocumentDraftRecovery.Draft.Conflict(
+                token,
+                conflict.reference,
+                missing = false,
+                recordedAt = recordedAt,
+            )
         }
         val candidate = file ?: copy
         val hash = record.getProperty("hash")
         return when {
             candidate == null -> {
-                DocumentDraftRecovery.Draft.Conflict(token, original, missing = true)
+                DocumentDraftRecovery.Draft.Conflict(token, original, missing = true, recordedAt = recordedAt)
             }
 
             archive != null && copy?.hash != hash -> {
@@ -387,11 +393,17 @@ class MediaStoreDocuments(
                     token,
                     archive,
                     missing = false,
+                    recordedAt = recordedAt,
                 )
             }
 
             candidate.hash != hash -> {
-                DocumentDraftRecovery.Draft.Conflict(token, candidate.reference, missing = false)
+                DocumentDraftRecovery.Draft.Conflict(
+                    token,
+                    candidate.reference,
+                    missing = false,
+                    recordedAt = recordedAt,
+                )
             }
 
             else -> {

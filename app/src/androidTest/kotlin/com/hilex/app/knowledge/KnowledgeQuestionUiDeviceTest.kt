@@ -8,8 +8,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.core.storage.knowledge.CollectedSource
-import com.hilex.core.storage.knowledge.KnowledgeAnswer
-import com.hilex.core.storage.knowledge.KnowledgeNoteSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -24,7 +22,7 @@ class KnowledgeQuestionUiDeviceTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun historyHasNoNewQuestionOrModelGenerationEntry() =
-        fixture { _, store, _ ->
+        fixture { store, _ ->
             compose.onNodeWithTag("knowledge-qa-question").assertDoesNotExist()
             compose.onNodeWithTag("knowledge-qa-search").assertDoesNotExist()
             compose.onNodeWithTag("knowledge-qa-preview").assertDoesNotExist()
@@ -33,21 +31,7 @@ class KnowledgeQuestionUiDeviceTest {
         }
 
     @Test fun generatedAnswerIsSeparateAndSaveOpensOnlyAnUnreviewedDraft() =
-        fixture { _, store, opened ->
-            val source = KnowledgeNoteSource("", "source", "Synthetic", "", 1, "Harbor budget 137", "hash", "READY")
-            runBlocking {
-                store.saveAnswer(
-                    KnowledgeAnswer(
-                        "answer",
-                        "Harbor budget?",
-                        2,
-                        "READY",
-                        encodeAnswerFixtureSources(listOf(source)),
-                        "{}",
-                        "137 [source:source]",
-                    ),
-                )
-            }
+        fixture(HistoricalAnswerFixture.READY) { store, opened ->
             compose.waitUntil(5000) {
                 compose
                     .onAllNodes(
@@ -66,9 +50,13 @@ class KnowledgeQuestionUiDeviceTest {
             assertEquals(1, runBlocking { store.noteSources(note.id).size })
         }
 
-    private fun fixture(block: (KnowledgeAnswerHistory, KnowledgeStore, AtomicReference<String?>) -> Unit) {
+    private fun fixture(
+        answer: HistoricalAnswerFixture? = null,
+        block: (KnowledgeStore, AtomicReference<String?>) -> Unit,
+    ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val name = "knowledge-question-ui-${UUID.randomUUID()}.db"
+        val name = "knowledge-test-${UUID.randomUUID()}.db"
+        answer?.seed(context, name)
         val store = KnowledgeStore(context, name)
         val service = KnowledgeAnswerHistory(store)
         val opened = AtomicReference<String?>()
@@ -82,7 +70,7 @@ class KnowledgeQuestionUiDeviceTest {
             if (visible.value) MaterialTheme { KnowledgeQuestionHistory(service, {}, { opened.set(it) }) }
         }
         try {
-            block(service, store, opened)
+            block(store, opened)
         } finally {
             compose.runOnIdle { visible.value = false }
             compose.waitForIdle()

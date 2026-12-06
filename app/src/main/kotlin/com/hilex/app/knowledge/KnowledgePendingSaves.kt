@@ -39,11 +39,15 @@ internal fun KnowledgePendingSaves(
                             }
 
                             is KnowledgeStore.PendingSave.Conflict -> {
+                                val date =
+                                    java.text.DateFormat.getDateTimeInstance().format(
+                                        java.util.Date(entry.recordedAt),
+                                    )
                                 if (entry.missing) {
-                                    Text(stringResource(R.string.knowledge_pending_missing, entry.reference))
+                                    Text(stringResource(R.string.knowledge_pending_missing, date))
                                     R.string.knowledge_pending_acknowledge
                                 } else {
-                                    Text(stringResource(R.string.knowledge_pending_changed, entry.reference))
+                                    Text(stringResource(R.string.knowledge_pending_changed, date))
                                     R.string.knowledge_pending_recheck
                                 }
                             }

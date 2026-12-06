@@ -128,6 +128,7 @@ class KnowledgeStore(
             override val token: String,
             val reference: String,
             val missing: Boolean,
+            val recordedAt: Long,
         ) : PendingSave
     }
 
@@ -224,7 +225,12 @@ class KnowledgeStore(
             .drafts()
             .mapNotNull { draft ->
                 if (draft is DocumentDraftRecovery.Draft.Conflict) {
-                    return@mapNotNull PendingSave.Conflict(draft.token, draft.reference, draft.missing)
+                    return@mapNotNull PendingSave.Conflict(
+                        draft.token,
+                        draft.reference,
+                        draft.missing,
+                        draft.recordedAt,
+                    )
                 }
                 check(draft is DocumentDraftRecovery.Draft.Available)
                 parseDocument {
@@ -412,13 +418,6 @@ class KnowledgeStore(
         }
 
     suspend fun answer(id: String) = mutation.withLock { answerRecords(id).singleOrNull { it.second.id == id }?.second }
-
-    suspend fun saveAnswer(answer: KnowledgeAnswer) =
-        mutation.withLock {
-            put("answers", answer.id, KnowledgeDocumentCodec.answer(answer), answer.documentHash)
-            answerRecords()
-            Unit
-        }
 
     suspend fun recoverAnswers() =
         mutation.withLock {

@@ -187,9 +187,18 @@ class KnowledgeDocumentsTest {
                     generationState = "RUNNING",
                 ),
             )
-            store.saveAnswer(
-                KnowledgeAnswer("answer", "private question", 1, "READY", "private snapshots", "{}", "private answer"),
+            seedAnswer(
+                KnowledgeAnswer(
+                    "answer",
+                    "private question",
+                    1,
+                    "RUNNING",
+                    "private snapshots",
+                    "{}",
+                    "private answer",
+                ),
             )
+            store.recoverAnswers()
             val publicText =
                 shared
                     .list("notes")
@@ -213,7 +222,7 @@ class KnowledgeDocumentsTest {
 
     @Test fun repeatedAnswerSaveAndRestartUseOneRecordedNoteIdentity() =
         runBlocking {
-            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
+            seedAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
             val id = store.saveAnswerAsNote("answer", emptyList())
             assertEquals(id, KnowledgeStore(shared, history).saveAnswerAsNote("answer", emptyList()))
             assertEquals(1, shared.list("notes").size)
@@ -221,7 +230,7 @@ class KnowledgeDocumentsTest {
 
     @Test fun answerSaveRecoversAfterNotePublicationBeforePrivateMarker() =
         runBlocking {
-            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
+            seedAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
             history.failAt = 3
             expectFailure { store.saveAnswerAsNote("answer", emptyList()) }
             val published = shared.list("notes").single()
@@ -235,7 +244,7 @@ class KnowledgeDocumentsTest {
 
     @Test fun explicitSaveAfterDeletionGetsNewIdentity() =
         runBlocking {
-            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
+            seedAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Answer"))
             val first = store.saveAnswerAsNote("answer", emptyList())
             store.removeNote(store.note(first)!!)
             val second = store.saveAnswerAsNote("answer", emptyList())
@@ -245,7 +254,7 @@ class KnowledgeDocumentsTest {
 
     @Test fun interruptedAnswerIsRecoveredPrivatelyAndNotReportedReady() =
         runBlocking {
-            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "RUNNING", "[]", "{}", "partial"))
+            seedAnswer(KnowledgeAnswer("answer", "Question", 1, "RUNNING", "[]", "{}", "partial"))
             store.recoverAnswers()
             assertEquals("INTERRUPTED", store.answer("answer")!!.state)
             expectFailure { store.saveAnswerAsNote("answer", emptyList()) }
@@ -358,9 +367,9 @@ class KnowledgeDocumentsTest {
             val bad = encoded.replace("\"receivedAt\":1", "\"receivedAt\":[]")
             shared.save("sources", "renamed.md", bad.toByteArray())
             val answer = KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Body")
-            store.saveAnswer(answer)
+            seedAnswer(answer)
             history.save("answers", "copy.md", history.list("answers").single().bytes)
-            store.saveAnswer(answer.copy(id = "other"))
+            seedAnswer(answer.copy(id = "other"))
             store.refresh()
             assertEquals(source, store.get("good"))
             expectFailure { store.remove(source.copy(id = "bad")) }
@@ -396,8 +405,8 @@ class KnowledgeDocumentsTest {
             val bad = shared.save("drafts", "bad", "broken".toByteArray())
             val recovery =
                 object : DocumentStorage by shared, DocumentDraftRecovery {
-                    val missing = DocumentDraftRecovery.Draft.Conflict("missing", "17", true)
-                    val changed = DocumentDraftRecovery.Draft.Conflict("changed", "18", false)
+                    val missing = DocumentDraftRecovery.Draft.Conflict("missing", "17", true, 123L)
+                    val changed = DocumentDraftRecovery.Draft.Conflict("changed", "18", false, 124L)
                     var acknowledged = false
 
                     override fun drafts() =
@@ -430,14 +439,14 @@ class KnowledgeDocumentsTest {
             assertEquals("draft body", reopened.note(id)!!.body)
             assertEquals(bad.hash, shared.list("drafts").single().hash)
             assertEquals(
-                listOf(KnowledgeStore.PendingSave.Conflict("changed", "18", false)),
+                listOf(KnowledgeStore.PendingSave.Conflict("changed", "18", false, 124L)),
                 reopened.pendingSaves.value,
             )
         }
 
     @Test fun ambiguousSavedNoteNeverCreatesAnotherNoteOnRetry() =
         runBlocking {
-            store.saveAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Body"))
+            seedAnswer(KnowledgeAnswer("answer", "Question", 1, "READY", "[]", "{}", "Body"))
             val id = store.saveAnswerAsNote("answer", emptyList())
             val original = shared.list("notes").single()
             shared.save("notes", "copy.md", original.bytes)
@@ -450,6 +459,10 @@ class KnowledgeDocumentsTest {
         val encoded = KnowledgeDocumentCodec.note(note("# Body").copy(title = "--> <script>"), emptyList())
         assertEquals(1, encoded.substringBefore('\n').split("-->").size - 1)
         assertEquals("--> <script>", KnowledgeDocumentCodec.note(KnowledgeDocumentCodec.decode(encoded)).title)
+    }
+
+    private fun seedAnswer(answer: KnowledgeAnswer) {
+        history.save("answers", "${answer.id}.md", KnowledgeDocumentCodec.answer(answer).toByteArray())
     }
 
     private fun note(body: String) = KnowledgeNote("note", "Title", body, 1, 2)

@@ -72,6 +72,7 @@ interface DocumentDraftRecovery {
             override val token: String,
             val reference: String,
             val missing: Boolean,
+            val recordedAt: Long,
         ) : Draft
     }
 

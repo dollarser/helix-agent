@@ -167,25 +167,14 @@ class KnowledgeNotesDeviceTest {
 
     @Test
     fun deletingSavedAnswerNoteDetachesMarkerAndAllowsExplicitSaveAgain() =
-        fixture { library, store ->
-            val answer =
-                com.hilex.core.storage.knowledge.KnowledgeAnswer(
-                    "deletion-answer",
-                    "Question",
-                    0,
-                    "READY",
-                    "[]",
-                    "{}",
-                    "Answer body",
-                )
-            store.saveAnswer(answer)
-            val first = store.saveAnswerAsNote(answer.id, emptyList())
-            assertEquals(first, store.saveAnswerAsNote(answer.id, emptyList()))
+        fixture(HistoricalAnswerFixture.READY) { library, store ->
+            val first = store.saveAnswerAsNote("answer", emptyList())
+            assertEquals(first, store.saveAnswerAsNote("answer", emptyList()))
             library.noteService.management.remove(requireNotNull(store.note(first)))
-            assertEquals("", store.answer(answer.id)?.savedNoteId)
-            val second = store.saveAnswerAsNote(answer.id, emptyList())
+            assertEquals("", store.answer("answer")?.savedNoteId)
+            val second = store.saveAnswerAsNote("answer", emptyList())
             assertTrue(first != second)
-            assertEquals("Answer body", store.note(second)?.body)
+            assertEquals("137 [source:source]", store.note(second)?.body)
         }
 
     @Test
@@ -337,18 +326,21 @@ class KnowledgeNotesDeviceTest {
         return service.items.first().map { it.id }
     }
 
-    private fun fixture(block: suspend (KnowledgeService, KnowledgeStore) -> Unit) =
-        runBlocking {
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            val name = "knowledge-notes-${UUID.randomUUID()}.db"
-            val store = KnowledgeStore(context, name)
-            val service = KnowledgeService(context, store = store)
-            service.recovery.join()
-            try {
-                block(service, store)
-            } finally {
-                service.close()
-                clearKnowledgeDocuments(context, name)
-            }
+    private fun fixture(
+        answer: HistoricalAnswerFixture? = null,
+        block: suspend (KnowledgeService, KnowledgeStore) -> Unit,
+    ) = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "knowledge-test-${UUID.randomUUID()}.db"
+        answer?.seed(context, name)
+        val store = KnowledgeStore(context, name)
+        val service = KnowledgeService(context, store = store)
+        service.recovery.join()
+        try {
+            block(service, store)
+        } finally {
+            service.close()
+            clearKnowledgeDocuments(context, name)
         }
+    }
 }
