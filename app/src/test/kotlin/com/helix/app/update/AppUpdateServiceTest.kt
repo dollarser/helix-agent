@@ -48,6 +48,7 @@ class AppUpdateServiceTest {
                     calls += it
                     response
                 }.check() as UpdateCheck.Available
+            assertEquals("com.hilex.agent.pro", result.release.packageName)
             assertEquals("0.0.13", result.release.versionName)
             assertEquals(1, calls.size)
             assertEquals("$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json", calls.single().toString())
@@ -313,7 +314,7 @@ class AppUpdateServiceTest {
 
     private fun row(
         version: String = "0.0.11",
-        pkg: String = "com.hilex.agent.advanced",
+        pkg: String = "com.hilex.agent.pro",
         abi: String = "arm64-v8a",
     ) = """
         {"versionName":"$version","versionCode":1,"packageName":"$pkg","abis":["$abi"],

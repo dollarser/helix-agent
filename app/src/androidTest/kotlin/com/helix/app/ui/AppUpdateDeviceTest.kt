@@ -162,7 +162,7 @@ class AppUpdateDeviceTest {
         AppRelease(
             "0.0.12",
             1,
-            "com.hilex.agent.advanced",
+            "com.hilex.agent.pro",
             listOf("arm64-v8a"),
             "$MODELSCOPE_PROJECT/resolve/master/releases/v0.0.12/helix.apk",
             "a".repeat(64),

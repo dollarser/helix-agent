@@ -26,7 +26,7 @@ internal object UpdateManifest {
     private val officialPackages =
         mapOf(
             "com.helix.agent" to "com.hilex.agent",
-            "com.helix.agent.developer" to "com.hilex.agent.advanced",
+            "com.helix.agent.developer" to "com.hilex.agent.pro",
         )
 
     fun parse(text: String): List<AppRelease> {
