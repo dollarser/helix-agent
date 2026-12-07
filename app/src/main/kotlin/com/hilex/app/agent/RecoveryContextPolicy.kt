@@ -1,25 +1,45 @@
 package com.hilex.app.agent
 
+import com.hilex.core.agent.RecoveryContextFilter
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.entity.TurnEntity
 
 /** Project durable execution history for the request without changing stored messages. */
 internal object RecoveryContextPolicy {
+    /** Only a direct, still applicable predecessor can supply historical facts for a retried successor. */
+    fun historyPredecessorId(
+        predecessorId: String?,
+        retrySource: TurnEntity?,
+        findTurn: (String) -> TurnEntity?,
+    ): String? {
+        if (predecessorId != null || retrySource?.state != TurnState.FAILED.name) return predecessorId
+        return retrySource.recoveryFromTurnId
+            ?.let(findTurn)
+            ?.takeIf { parent ->
+                parent.sessionId == retrySource.sessionId &&
+                    (parent.state == TurnState.INTERRUPTED.name || parent.state == TurnState.NEEDS_REVIEW.name)
+            }?.id
+    }
+
     fun projectHistory(
         snapshot: ContextHistory.Snapshot,
         currentTurnId: String?,
-        excludedProtocol: Set<String>,
+        predecessorId: String?,
+        retryTurnId: String?,
         inspectionPromptIds: Set<String>,
         turnState: (String) -> String,
     ): ContextHistory.Snapshot {
         val rows =
-            snapshot.rows.filterNot { row ->
-                row.id in inspectionPromptIds && (currentTurnId == null || row.turnId != currentTurnId)
+            snapshot.rows.filter { row ->
+                RecoveryContextFilter.keep(row.turnId, row.role, predecessorId) &&
+                    (row.id !in inspectionPromptIds || (currentTurnId != null && row.turnId == currentTurnId))
             }
         val contents = snapshot.contents.toMutableMap()
         val changes = mutableMapOf<String, MessageEntity?>()
         rows.groupBy { it.turnId }.forEach { (id, group) ->
-            if (id == null || id == currentTurnId || id in excludedProtocol) return@forEach
+            if (id == null || id == currentTurnId || id == retryTurnId) return@forEach
             if (group.any { it.kind == ChatHistoryBuilder.KIND_TOOL_CALLS } && turnState(id) in stoppedStates) {
                 projectStoppedBatches(group, contents, changes)
             }
@@ -74,17 +94,4 @@ internal object RecoveryContextPolicy {
 
     private fun MessageEntity.persisted(content: String?) =
         ChatHistoryBuilder.PersistedRow(turnId, role, kind, content, id)
-
-    fun modelHistoryRows(
-        rows: List<ChatHistoryBuilder.PersistedRow>,
-        predecessorTurnId: String?,
-    ): List<ChatHistoryBuilder.PersistedRow> = rows.filter { row -> keep(row.turnId, row.role, predecessorTurnId) }
-
-    fun keep(
-        turnId: String?,
-        role: String,
-        predecessorTurnId: String?,
-    ): Boolean =
-        com.hilex.core.agent.RecoveryContextFilter
-            .keep(turnId, role, predecessorTurnId)
 }

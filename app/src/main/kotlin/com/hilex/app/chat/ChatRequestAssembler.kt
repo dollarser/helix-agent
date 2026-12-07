@@ -410,16 +410,20 @@ internal class ChatRequestAssembler(
                 .load(storage, sessionId)
         val checkpoint = snapshot.checkpoint
         val predecessorId = currentTurnId?.let { storage.turns.resolve(it).recoveryFromTurnId }
+        val retrySource = retryTurnId?.let(storage.turns::resolve)?.also { require(it.sessionId == sessionId) }
+        val historyPredecessorId =
+            RecoveryContextPolicy.historyPredecessorId(predecessorId, retrySource, storage.turns::find)
         val turnRows = currentTurnId?.takeIf { continuation }?.let(storage.messages::byTurn).orEmpty()
         val review = activeResponseReview(turnRows)
         val filtered =
             RecoveryContextPolicy.projectHistory(
                 snapshot.copy(rows = reviewHistoryRows(snapshot.rows, review?.id)),
                 currentTurnId,
-                setOfNotNull(predecessorId, retryTurnId),
+                historyPredecessorId,
+                retryTurnId,
                 storage.recoveryInspectionPromptIds(snapshot.rows),
             ) { id -> storage.turns.resolve(id).state }
-        val historyRows = historyRows(filtered, retryTurnId, currentTurnId.takeIf { continuation }, predecessorId)
+        val historyRows = historyRows(filtered, retryTurnId, currentTurnId.takeIf { continuation })
         val messages = ChatHistoryBuilder.toModelMessagesStrict(historyRows)
         // USER rows that produce a message: non-blank content (the builder's own rule) — the
         // count must match the history's USER messages exactly, or the pairing would attach an
@@ -444,16 +448,12 @@ internal class ChatRequestAssembler(
                 responseReview = review != null,
                 imageFor = { imageVerifier.verifiedImageBinding(it)?.reference },
             )
-        val selected = selectHistoryMessages(system, sessionId, predecessorId, checkpoint, restored)
+        val selected = selectHistoryMessages(system, sessionId, historyPredecessorId, checkpoint, restored)
+        val reviews = review?.let { toolPipeline.plugins?.responseReviews(sessionId) }.orEmpty()
         val reviewTarget =
-            review?.let { marker ->
-                val reviews = toolPipeline.plugins?.responseReviews(sessionId).orEmpty()
-                if (reviews.any { it.first == WorkflowReviewTarget.owner }) {
-                    availableReviewTarget(storage, marker, turnRows)
-                } else {
-                    null
-                }
-            }
+            review
+                ?.takeIf { reviews.any { it.first == WorkflowReviewTarget.owner } }
+                ?.let { availableReviewTarget(storage, it, turnRows) }
         return History(
             messages = selected,
             reviewKind = review?.kind,
@@ -469,7 +469,6 @@ internal class ChatRequestAssembler(
         snapshot: com.hilex.app.agent.ContextHistory.Snapshot,
         retryTurnId: String?,
         continuationTurnId: String?,
-        predecessorId: String?,
     ): List<ChatHistoryBuilder.PersistedRow> {
         val rows =
             snapshot.rows.map { row ->
@@ -481,10 +480,7 @@ internal class ChatRequestAssembler(
                     row.id,
                 )
             }
-        return RecoveryContextPolicy.modelHistoryRows(
-            ChatHistoryBuilder.rowsForTurn(rows, retryTurnId, continuationTurnId),
-            predecessorId,
-        )
+        return ChatHistoryBuilder.rowsForTurn(rows, retryTurnId, continuationTurnId)
     }
 
     private fun canonicalSnapshot(

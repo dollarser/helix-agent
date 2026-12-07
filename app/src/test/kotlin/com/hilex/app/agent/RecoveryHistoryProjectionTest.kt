@@ -60,13 +60,92 @@ class RecoveryHistoryProjectionTest {
         }
     }
 
+    private val successor = old.copy(id = "successor", state = "FAILED", recoveryFromTurnId = old.id)
+    private val retry = old.copy(id = "retry", state = "RUNNING")
+
+    private fun successorHistory() =
+        fixture(
+            row("1", old, "USER", "TEXT") to "original intent",
+            row("2", old, "ASSISTANT", "TEXT") to "working",
+            row("3", old, "ASSISTANT", "TOOL_CALLS") to
+                """[{"id":"click","name":"click","arguments":"{\"x\":17,\"y\":31}"}]""",
+            row("4", old, "TOOL", "TOOL_RESULT") to
+                """{"id":"click","tool":"click","status":"SUCCEEDED","summary":"clicked"}""",
+            row("5", successor, "USER", "TEXT") to "use the latest screen",
+        )
+
+    @Test
+    fun successorHistoryDropsPredecessorExecutionProtocolButKeepsUserIntent() {
+        val projected = project(successorHistory(), successor.id, predecessorId = old.id)
+        assertEquals(listOf("1", "5"), projected.rows.map { it.id })
+    }
+
+    @Test
+    fun retryOfFailedSuccessorKeepsLatestUserAndSuppressesPredecessorThroughBackfill() {
+        val history = successorHistory()
+        val currentCall = row("6", retry, "ASSISTANT", "TOOL_CALLS")
+        val currentResult = row("7", retry, "TOOL", "TOOL_RESULT")
+        val backfill =
+            history.copy(
+                rows = history.rows + listOf(currentCall, currentResult),
+                contents =
+                    history.contents +
+                        mapOf(
+                            "6" to """[{"id":"observe","name":"observe","arguments":"{}"}]""",
+                            "7" to """{"id":"observe","tool":"observe","status":"SUCCEEDED","summary":"fresh"}""",
+                        ),
+            )
+        for ((snapshot, continuation) in listOf(history to null, backfill to retry.id)) {
+            val projected = project(snapshot, retry.id, retrySource = successor)
+            val expected = if (continuation == null) listOf("1", "5") else listOf("1", "5", "6", "7")
+            assertEquals(expected, projected.rows.map { it.id })
+            val rows = ChatHistoryBuilder.rowsForTurn(projected.persistedRows(), successor.id, continuation)
+            assertEquals(expected, rows.map { it.messageId })
+            val messages = ChatHistoryBuilder.toModelMessagesStrict(rows)
+            assertEquals("use the latest screen", messages[1].text)
+        }
+    }
+
+    @Test
+    fun ordinaryContinuationAndRetryPreserveSettledCallsAndArguments() {
+        val history = successorHistory()
+        val inputs = listOf(null, successor.copy(recoveryFromTurnId = null), successor.copy(state = "COMPLETED"))
+        for (source in inputs) {
+            val rows = project(history, retry.id, retrySource = source).persistedRows()
+            assertEquals(history.persistedRows(), ChatHistoryBuilder.rowsForTurn(rows, source?.id, retry.id))
+        }
+    }
+
+    @Test
+    fun retryUsesOnlyDirectSameSessionRecoveryFactsWhileParentIsApplicable() {
+        for (state in listOf("INTERRUPTED", "NEEDS_REVIEW")) {
+            val id =
+                RecoveryContextPolicy.historyPredecessorId(null, successor) {
+                    assertEquals(old.id, it)
+                    old.copy(state = state, recoveryFromTurnId = "earlier")
+                }
+            assertEquals(old.id, id)
+        }
+        for (parent in listOf(null, old.copy(state = "COMPLETED"), old.copy(sessionId = "other"))) {
+            assertEquals(null, RecoveryContextPolicy.historyPredecessorId(null, successor) { parent })
+        }
+    }
+
+    private fun ContextHistory.Snapshot.persistedRows() =
+        rows.map {
+            ChatHistoryBuilder.PersistedRow(it.turnId, it.role, it.kind, contents.getValue(it.id), it.id)
+        }
+
     private fun project(
         history: ContextHistory.Snapshot,
         current: String?,
+        predecessorId: String? = old.id.takeIf { current == inspection.id },
+        retrySource: TurnEntity? = null,
     ) = RecoveryContextPolicy.projectHistory(
         history,
         current,
-        setOfNotNull(old.id.takeIf { current == inspection.id }),
+        RecoveryContextPolicy.historyPredecessorId(predecessorId, retrySource) { old.takeIf { turn -> turn.id == it } },
+        retrySource?.id,
         history.rows
             .filter { it.turnId == inspection.id && it.id == "2" }
             .map { it.id }

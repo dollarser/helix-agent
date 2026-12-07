@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.chat.textAnswerStream
+import com.hilex.app.chat.toolCallStream
 import com.hilex.app.infrastructure.agent.RoomTurnRoundStore
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
@@ -23,12 +25,15 @@ import com.hilex.core.agent.turn.TurnRoundCoordinator
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
 import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * HXA-204 slice 4 — the cross-execution-domain recovery journey on a real device.
@@ -204,6 +210,7 @@ class RecoveryJourneyDeviceTest {
     fun retryAfterNetworkFailureIsExactlyOneNewCallNotAReplay() {
         assumeTrue(recoveryPhase() != "setup")
         runBlocking {
+            compose.resetDeterministicUiState()
             val container = compose.container()
             val chat = container.chatService
             val storage = container.storage
@@ -213,9 +220,7 @@ class RecoveryJourneyDeviceTest {
                 val provider = createProvider(container, server.port)
                 val session = chat.createSession("HXA204 recovery retry fixture", provider, MODEL)
                 try {
-                    chat.openSession(session)
-                    chat.setMode(AgentMode.CHAT)
-                    chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 128))
+                    chat.openTestSessionControl(session, AgentMode.CHAT, TurnBudgets(maxOutputTokens = 128))
                     settle {
                         container.storage.sessionRunControls.forSession(session)?.let {
                             it.mode == AgentMode.CHAT && it.budgets == TurnBudgets(maxOutputTokens = 128)
@@ -302,6 +307,141 @@ class RecoveryJourneyDeviceTest {
                 }
             }
         }
+
+    @Test fun retryOfFailedSuccessorKeepsChangedObjectiveThroughToolBackfill() =
+        runBlocking {
+            val container = compose.container()
+            val chat = container.chatService
+            val storage = container.storage
+            val objective = "Find a tool for telling the time."
+            LoopbackModelServer(LoopbackModelServer.Mode.OPENAI_LISTED).use { server ->
+                server.start()
+                val provider = createProvider(container, server.port)
+                val session = chat.createSession("Changed objective after interruption", provider, MODEL)
+                try {
+                    val original = seedInterruptedClick(storage, session)
+                    container.sessionPermissionEdit.saveSessionConfig(
+                        session,
+                        SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                        System.currentTimeMillis(),
+                    )
+                    chat.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 512))
+                    server.holdChatStreams.set(true)
+                    chat.sendTestMessage(session, objective)
+                    settle { server.heldStreams.get() == 1 }
+                    val fresh = requireNotNull(server.lastChatRequest.get())
+                    server.holdChatStreams.set(false)
+                    requireNotNull(server.heldSocket.get()).close()
+                    val successor = storage.turns.listBySession(session).single { it.id != original }
+                    settle { chat.screen.value.retryTargetTurnId == successor.id && !chat.screen.value.isSending }
+                    assertEquals("FAILED", storage.turns.resolve(successor.id).state)
+                    assertEquals(original, successor.recoveryFromTurnId)
+
+                    val retryRequests = CopyOnWriteArrayList<String>()
+                    server.scriptedChat = { body ->
+                        retryRequests.add(body)
+                        if (retryRequests.size == 1) {
+                            toolCallStream("new-search", JSONObject.quote("tools_search"), """{"query":"time_now"}""")
+                        } else {
+                            textAnswerStream("Fixture stream ended.")
+                        }
+                    }
+                    chat.retry()
+                    settle {
+                        storage.turns
+                            .listBySession(session)
+                            .last()
+                            .state == "COMPLETED"
+                    }
+                    assertEquals(2, retryRequests.size)
+                    assertChangedObjective(fresh, objective)
+                    assertChangedObjective(retryRequests.first(), objective)
+                    assertChangedObjective(retryRequests.last(), objective, backfill = true)
+                    assertEquals(
+                        listOf("INTERRUPTED", "FAILED", "COMPLETED"),
+                        storage.turns.listBySession(session).map { it.state },
+                    )
+                    assertClickStillInterrupted(storage, original)
+                } finally {
+                    chat.closeSession()
+                    storage.sessions.archive(session, System.currentTimeMillis())
+                    container.providerService.delete(provider)
+                }
+            }
+        }
+
+    private fun assertClickStillInterrupted(
+        storage: HelixStorage,
+        original: String,
+    ) {
+        val click = storage.toolCalls.listByTurn(original).single { it.callId == "old-click" }
+        assertEquals("INTERRUPTED", click.state)
+        org.junit.Assert.assertNull(storage.toolResults.byToolCall(click.id))
+    }
+
+    private fun seedInterruptedClick(
+        storage: HelixStorage,
+        session: String,
+    ): String {
+        val turn = UUID.randomUUID().toString()
+        seedTerminalTurn(storage, SystemClock(), session, turn, null, TurnState.INTERRUPTED, 0L)
+
+        fun message(
+            role: String,
+            kind: String,
+            text: String,
+        ) = storage.messages.append(UUID.randomUUID().toString(), session, turn, role, kind, text)
+        message("USER", "TEXT", "Click the button on the old screen.")
+        message("ASSISTANT", "TEXT", "I will click the stale button.")
+        val progress = "Old task pending: press the confirmation button."
+        message("ASSISTANT", "TOOL_CALLS", """[{"id":"old-wait","name":"ui_wait","arguments":"{}"}]""")
+        message(
+            "TOOL",
+            "TOOL_RESULT",
+            """{"id":"old-wait","tool":"ui_wait","status":"FAILED","summary":"Timed out. $progress"}""",
+        )
+        storage.toolCalls.append("$turn-wait", turn, "old-wait", "ui_wait", "1", "{}", "FAILED")
+        storage.toolResults.append("$turn-timeout", "$turn-wait", "FAILED", "Timed out. $progress", null)
+        message(
+            "ASSISTANT",
+            "TOOL_CALLS",
+            """[{"id":"old-click","name":"ui_click","arguments":"{\"token\":\"old-button\"}"}]""",
+        )
+        storage.toolCalls.append(
+            "$turn-click",
+            turn,
+            "old-click",
+            "ui_click",
+            "1",
+            """{"token":"old-button"}""",
+            "INTERRUPTED",
+        )
+        return turn
+    }
+
+    private fun assertChangedObjective(
+        body: String,
+        objective: String,
+        backfill: Boolean = false,
+    ) {
+        val array = JSONObject(body).getJSONArray("messages")
+        val messages = (0 until array.length()).map(array::getJSONObject)
+        val users = messages.filter { it.getString("role") == "user" }
+        assertTrue(users.first().getString("content").contains("Click the button on the old screen."))
+        assertTrue(users.last().getString("content").contains(objective))
+        val calls =
+            messages.mapNotNull { it.optJSONArray("tool_calls") }.flatMap { batch ->
+                (0 until batch.length()).map { batch.getJSONObject(it).getString("id") }
+            }
+        val expected = if (backfill) listOf("new-search") else emptyList()
+        assertEquals(expected, calls)
+        val results = messages.filter { it.getString("role") == "tool" }
+        assertEquals(expected, results.map { it.getString("tool_call_id") })
+        assertTrue(results.none { "Old task pending" in it.getString("content") })
+        if (backfill) assertTrue(results.single().getString("content").contains("[SUCCEEDED]"))
+        assertEquals(if (backfill) "tool" else "user", messages.last().getString("role"))
+        assertTrue(messages.none { it.optString("content").contains("I will click the stale button.") })
+    }
 
     // ---- helpers ----
 

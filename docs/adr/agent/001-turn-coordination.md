@@ -683,3 +683,9 @@ Helix 沿用 HXA-232 已接受的定向只读核查，不将它当作每次中�
 日常 API 36 实例的 `ui_snapshot` 和 `ui_click` 分别在 15.820 秒和 15.079 秒记录 `WATCHDOG_DEADLINE`，两份原始结果都要求复核。语义快照只读取当前界面，后续引用须使用新观察返回的节点；点击可能已经改变目标应用。新调用按本机执行器能证明的事实向模型和会话卡片报告结果。纯观察超时可以重新观察；动作派发或截图产物发布前能保证停止时，报告本次未发出；已经进入可能产生效果的步骤时，保留未知，先检查目标应用中的具体结果或已发布产物。普通等待条件未满足仍由 `ui_wait` 返回自己的观察结果。执行线程、原授权、历史记录及后继核查遵循上文既有规则。
 
 OpenAI 与 Anthropic 的 computer-use 示例在输入动作之后把新的屏幕观察交给模型；Playwright 的动作可执行性检查可能在点击前超时。Helix 仅在能阻止迟到执行越过派发边界时承诺未发出。Android 界面动作回执无法证明消息已发送或记录已保存；已有授权和可识别目标允许时先读取业务事实，仅在后续动作依赖无法观察的结果时请用户核对。[OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) · [Anthropic Computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool) · [Playwright actionability](https://playwright.dev/docs/actionability)
+
+## Decision history — 2026-12-07：切换目标后重试后继请求
+
+日常实例中，用户在点击结果未知后改为关闭应用。新请求因模型服务鉴权失败，显式重试仍以这条新指令为最后一条用户消息，却重新带入了先前中断任务的工具协议。模型随即复用了旧点击参数，宿主以 `STALE_TOKEN` 拒绝派发。重试应保留被重试请求对中断历史的可见范围，沿用其用户消息、按本次请求授权；对未知效果仍保留持久事实。模型按最新要求取舍未完成的操作及待办，用户仅要求继续时保留相容步骤，任务改向后需要操作应用时先观察当前界面。
+
+OpenAI Model Spec 规定后来的同级指令在冲突处取代先前指令；含义相容的追问可沿用前文。Computer Use 指南要求根据当前屏幕选择下一步。Helix 用已记录的轮次关系复原历史范围，将自然语言的目标判断交给模型。[OpenAI Model Spec](https://model-spec.openai.com/2025-12-18.html#follow-all-applicable-instructions) · [OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use/)

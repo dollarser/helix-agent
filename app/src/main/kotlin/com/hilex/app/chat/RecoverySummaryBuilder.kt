@@ -2,7 +2,6 @@ package com.hilex.app.chat
 
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.UnresolvedEffectPolicy
-import com.hilex.app.agent.WorkflowReviewTarget
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.ToolCallEntity
@@ -95,6 +94,7 @@ internal object RecoverySummaryBuilder {
         val text =
             buildString {
                 appendLine("[RecoverySummary]")
+                appendLine("These are historical facts. Use them only where the latest user request depends on them.")
                 appendLine("Previous Turn: $predecessorTurnId")
                 appendLine("Previous state: ${state.name}")
                 errorCode?.takeIf { it.isNotBlank() }?.let { appendLine("Previous error: ${bounded(it)}") }
@@ -124,9 +124,6 @@ internal object RecoverySummaryBuilder {
                         appendLine()
                     }
                 }
-                appendLine(
-                    "Continue from the current durable world state. Inspect files/tests/external state as needed.",
-                )
                 append(
                     "Do not blindly replay unresolved or acknowledged-unknown external effects; " +
                         "any new effect must be a new ToolCall through normal policy/approval.",
@@ -139,19 +136,17 @@ internal object RecoverySummaryBuilder {
         storage: HelixStorage,
         call: ToolCallEntity,
     ): JsonObject? {
-        if (call.state !in setOf("NEEDS_REVIEW", "INTERRUPTED")) return null
         val rows = storage.messages.byTurn(call.turnId)
         val model = storage.modelCalls.listByTurn(call.turnId).find { it.id == call.modelCallId }
         val step = rows.singleOrNull { it.id == model?.toolMessageId }
+        if (call.state !in setOf("NEEDS_REVIEW", "INTERRUPTED") || step == null) return null
         val marker =
-            step?.let { original ->
-                rows.singleOrNull {
-                    it.sequence < original.sequence && it.role == "SYSTEM" &&
-                        it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX)
-                }
+            rows.singleOrNull {
+                it.sequence < step.sequence && it.role == "SYSTEM" &&
+                    it.kind.startsWith(ChatHistoryBuilder.REVIEW_PREFIX)
             }
         return marker
-            ?.let { WorkflowReviewTarget.parse(it.kind) }
+            ?.let { reviewTargetBeforeStep(storage, it, rows.filter { row -> row.sequence < step.sequence }) }
             ?.let { it.concretePath(call.name, call.argsJson) }
             ?.let { JsonObject(mapOf("path" to JsonPrimitive(it))) }
     }
