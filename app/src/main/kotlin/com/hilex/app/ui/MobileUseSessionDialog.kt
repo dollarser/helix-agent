@@ -49,14 +49,16 @@ internal fun MobileUseSessionDialog(
         }
     var revision by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
-    LaunchedEffect(state, revision) {
-        if (selectOnReturn) {
-            onReturnConsumed()
+    if (selectOnReturn) {
+        LaunchedEffect(state) {
             state.returnedFromConfiguration()
-            if (state.active && isCurrent()) onDismiss()
-        } else {
-            state.refresh()
+            if (isCurrent()) {
+                onReturnConsumed()
+                if (state.active) onDismiss()
+            }
         }
+    } else {
+        LaunchedEffect(state, revision) { state.refresh() }
     }
     val reason = state.setupReason ?: state.row?.setupReason
     val unavailable = !state.loading && !state.failed && state.row?.available != true
