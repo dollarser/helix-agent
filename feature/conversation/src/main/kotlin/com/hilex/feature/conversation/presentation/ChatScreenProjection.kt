@@ -41,7 +41,13 @@ class ChatScreenProjection(
                     } ?: SubscriptionRecoveryUi(fact.turnId, fact.modelCallId)
                 ).copy(localResultAvailable = fact.localResultAvailable)
             }
-        val visibleTurns = history.messages.mapNotNull { it.turnId }.toSet() + listOfNotNull(snapshot.activeTurn?.id)
+        val visibleTurns =
+            buildSet {
+                history.messages.mapNotNullTo(this) { it.turnId }
+                history.toolTimeline.mapTo(this) { it.turnId }
+                subscriptions.mapTo(this) { it.turnId }
+                snapshot.activeTurn?.let { add(it.id) }
+            }
         return history.copy(
             sessionTitle = session?.title.orEmpty(),
             directoryRef = session?.directoryRef,

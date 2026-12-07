@@ -87,6 +87,30 @@ class ChatScreenProjectionTest {
         assertEquals(true, projected.subscriptionRecoveries.single().localResultAvailable)
     }
 
+    @Test fun olderToolOnlyTurnPrecedesNewerChatWhenItsTextIsOutsideThePage() {
+        val before = screen()
+        val latest = ConversationTurnSnapshot("turn", "COMPLETED")
+        val old = ConversationTurnSnapshot("older", "INTERRUPTED")
+        val read = screenSnapshot(before, latest)
+        val timeout =
+            ConversationToolSnapshot(
+                "older",
+                "timeout",
+                "ui_snapshot",
+                null,
+                "{}",
+                "NEEDS_REVIEW",
+                "INTERRUPTED",
+                "timeout",
+                null,
+                false,
+            )
+        val page = read.copy(history = read.history.copy(tools = listOf(timeout)), turns = listOf(old, latest))
+        val projected = projection.applyScreen(page, before, 1)
+        assertEquals(listOf("older", "turn"), conversationEntries(projected).map { it.key })
+        assertEquals(listOf("timeout"), conversationEntries(projected).first().tools.map { it.callId })
+    }
+
     @Test fun lateHistoryReadCannotReplaceANewerPage() {
         val before = screen()
         val read = snapshot(before)
