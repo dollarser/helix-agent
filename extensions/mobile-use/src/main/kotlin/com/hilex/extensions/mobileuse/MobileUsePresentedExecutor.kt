@@ -18,6 +18,8 @@ internal class MobileUsePresentedExecutor(
     private val backgroundDisplay: () -> Boolean = { false },
     private val admissionError: (ExecutableToolCall) -> String?,
 ) : ToolExecutor {
+    override val deadlineEffects get() = delegate.deadlineEffects
+
     override fun execute(call: ExecutableToolCall): ToolExecutorResult =
         AutomationServiceController.withPhysicalOperation {
             preExecutionOutcome(call)?.let { return@withPhysicalOperation it }
@@ -70,7 +72,7 @@ internal class MobileUsePresentedExecutor(
             ?: AutomationRuntimePresentationFactory.withUsage(reference) { delegate.execute(call) }
 
     private fun preExecutionOutcome(call: ExecutableToolCall): ToolExecutorResult? =
-        AutomationTermination.beforeDispatch(call) ?: admissionError(call)?.let(::refused)
+        AutomationTermination.beforeDispatch(call, deadlineEffects) ?: admissionError(call)?.let(::refused)
 
     private fun refused(detail: String) = ToolExecutorResult.Failed(detail, sideEffectFree = true)
 }

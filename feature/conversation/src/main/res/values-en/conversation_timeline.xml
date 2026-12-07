@@ -193,6 +193,9 @@
     <string name="tool_field_instructions">Instructions</string>
     <string name="tool_field_description">Description</string>
     <string name="tool_field_status">Status</string>
+    <string name="tool_field_failure_code">Failure code</string>
+    <string name="tool_field_side_effect_free">No side effects confirmed</string>
+    <string name="tool_field_requires_review">Review required</string>
     <string name="tool_field_error">Error</string>
     <string name="tool_field_message">Message</string>
     <string name="tool_field_text">Text</string>
@@ -205,6 +208,11 @@
     <string name="tool_field_empty">No items</string>
     <string name="tool_field_none">None</string>
     <string name="tool_reason_target_changed">The target changed before the tap. No tap was sent.</string>
+    <string name="tool_timeout_read_only">The read-only check timed out. You can check the screen again without repeating the action.</string>
+    <string name="tool_timeout_before_dispatch">The time limit expired before the action was sent. Check the current screen before deciding whether to act.</string>
+    <string name="tool_timeout_uncertain">The action timed out and may have taken effect. Check the expected value on the page or the app’s record, such as a sent message. Repeat the action only if you confirm it is still needed.</string>
+    <string name="tool_timeout_image_unpublished">The screenshot timed out. No image was published. Check that the screen still shows what you need before taking a new screenshot.</string>
+    <string name="tool_timeout_image_uncertain">The screenshot timed out, but the image may already have been published. Check the task’s existing images before taking another screenshot.</string>
     <string name="tool_reason_wait_cancelled">Waiting was cancelled.</string>
     <string name="tool_reason_wait_field">The wait request was rejected. Check the %1$s field.</string>
     <string name="tool_reason_wait_schema">The wait request contains an unsupported or invalid field.</string>

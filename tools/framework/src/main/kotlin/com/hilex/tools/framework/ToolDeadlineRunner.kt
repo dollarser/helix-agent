@@ -37,12 +37,16 @@ internal class ToolDeadlineRunner(
         onWorkerStart: () -> Unit = {},
         observedStop: (String) -> Unit = {},
     ): ToolExecutorResult? {
+        val startedNanos = System.nanoTime()
         val remaining = call.deadline.toEpochMilli() - clock.now().toEpochMilli()
-        // null proves the executor was never submitted; submitted timeouts remain uncertain.
+        val effects = executor.deadlineEffects
+        // A pre-submission stop never requires review, even for an uninstrumented binding.
         if (remaining <= 0) {
             observedStop("DEADLINE_BEFORE_SUBMISSION")
-            return null
+            return effects?.noEffectTimeout()
         }
+        val fence = effects?.let { ToolDeadlineFence(it) }
+        val boundCall = if (fence == null) call else call.copy(beginDeadlineEffect = fence::enterEffect)
         val attempt = activity.attempt()
         val future: Future<ToolExecutorResult> =
             try {
@@ -51,7 +55,7 @@ internal class ToolDeadlineRunner(
                         attempt.start()
                         try {
                             onWorkerStart()
-                            executor.execute(call)
+                            executor.execute(boundCall)
                         } finally {
                             // A timeout's cancel(true) may have flagged this pooled thread; clear the
                             // sticky interrupt so the NEXT dispatch reusing it doesn't fail spuriously.
@@ -61,22 +65,14 @@ internal class ToolDeadlineRunner(
                     },
                 )
             } catch (_: java.util.concurrent.RejectedExecutionException) {
-                return ToolExecutorResult.Failed(
-                    "EXECUTOR_SATURATED: execution capacity is occupied; this call was not submitted.",
-                    sideEffectFree = true,
-                    auditDetail =
-                        buildJsonObject {
-                            val snapshot = activity.snapshot()
-                            put("executorRunning", snapshot.running)
-                            put("executorAbandonedRunning", snapshot.abandonedRunning)
-                        },
-                )
+                return saturated()
             }
         return try {
             awaitExecution(
                 future,
                 call.cancel,
                 remaining,
+                startedNanos,
                 executor.supportsCooperativeCancellation,
                 observedStop,
             ).also {
@@ -84,10 +80,15 @@ internal class ToolDeadlineRunner(
             }
         } catch (e: TimeoutException) {
             // The deadline passed: interrupt is best-effort, the outcome is settled as TIMEOUT.
+            val timeout =
+                fence?.settle()?.let { result ->
+                    val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos)
+                    result.copy(detail = "${result.detail} elapsedMs=$elapsed budgetMs=$remaining")
+                } ?: ToolExecutorResult.TimedOut
             attempt.abandon()
             future.cancel(true)
             observedStop("WATCHDOG_DEADLINE")
-            ToolExecutorResult.TimedOut
+            timeout
         } catch (e: ExecutionException) {
             rethrowExecutorFailure(e.cause ?: e)
         } catch (e: InterruptedException) {
@@ -100,15 +101,27 @@ internal class ToolDeadlineRunner(
         }
     }
 
+    private fun saturated() =
+        ToolExecutorResult.Failed(
+            "EXECUTOR_SATURATED: execution capacity is occupied; this call was not submitted.",
+            sideEffectFree = true,
+            auditDetail =
+                buildJsonObject {
+                    val snapshot = activity.snapshot()
+                    put("executorRunning", snapshot.running)
+                    put("executorAbandonedRunning", snapshot.abandonedRunning)
+                },
+        )
+
     @Suppress("SwallowedException") // polling timeout continues only while the monotonic deadline remains live
     private fun awaitExecution(
         future: Future<ToolExecutorResult>,
         cancel: CancelSignal,
         remainingMillis: Long,
+        started: Long,
         cooperative: Boolean,
         observedStop: (String) -> Unit,
     ): ToolExecutorResult {
-        val started = System.nanoTime()
         val budget = TimeUnit.MILLISECONDS.toNanos(remainingMillis)
         while (true) {
             if (future.isDone) return future.get()

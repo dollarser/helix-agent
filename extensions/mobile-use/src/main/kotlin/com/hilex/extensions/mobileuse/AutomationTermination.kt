@@ -3,6 +3,7 @@ package com.hilex.extensions.mobileuse
 import com.hilex.extensions.mobileuse.automation.AutomationWaitResult
 import com.hilex.extensions.mobileuse.tools.AutomationTools
 import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolDeadlineEffects
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -10,15 +11,28 @@ import java.time.Instant
 
 /** Confirmed facts only: never apply these results after dispatching an action or publishing an image. */
 internal object AutomationTermination {
+    private const val READ_ONLY =
+        "MOBILE_USE_TIMEOUT_READ_ONLY: No device action or artifact publication was requested. " +
+            "Check the selected backend and target, then obtain a fresh observation and tokens."
+    private const val BEFORE =
+        "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH: No action or image publication was dispatched. " +
+            "Check readiness and observe the current target before choosing a new call."
+    private const val UNCERTAIN =
+        "MOBILE_USE_TIMEOUT_UNCERTAIN: The action or publication may have occurred. " +
+            "Do not replay it. Check current state with ui_device or ui_snapshot, or inspect existing artifacts first."
+
+    val readOnly = ToolDeadlineEffects(READ_ONLY)
+    val mutation = ToolDeadlineEffects(BEFORE, UNCERTAIN)
+
     private val cancelledBeforeDispatch =
         ToolExecutorResult.CancelledWithEffectTruth(
             "AUTOMATION_CANCELLED_BEFORE_DISPATCH",
             sideEffectFree = true,
             requiresReview = false,
         )
-    private val deadlineBeforeDispatch =
+    val deadlineBeforeDispatch =
         ToolExecutorResult.TimedOutWithEffectTruth(
-            "AUTOMATION_DEADLINE_BEFORE_DISPATCH",
+            BEFORE,
             sideEffectFree = true,
             requiresReview = false,
         )
@@ -30,7 +44,7 @@ internal object AutomationTermination {
         )
     val observationTimedOut =
         ToolExecutorResult.TimedOutWithEffectTruth(
-            "AUTOMATION_DEADLINE_BEFORE_OBSERVATION",
+            READ_ONLY,
             sideEffectFree = true,
             requiresReview = false,
         )
@@ -52,7 +66,11 @@ internal object AutomationTermination {
         put("pollCount", polls)
     }
 
-    fun beforeDispatch(call: ExecutableToolCall): ToolExecutorResult? {
+    fun beforeDispatch(
+        call: ExecutableToolCall,
+        effects: ToolDeadlineEffects? = null,
+        admitMutation: Boolean = false,
+    ): ToolExecutorResult? {
         val signal = call.cancel.observedWaitSource()
         return when {
             signal != null -> {
@@ -64,15 +82,16 @@ internal object AutomationTermination {
             }
 
             !Instant.now().isBefore(call.deadline) -> {
+                val timeout = if (effects === readOnly) observationTimedOut else deadlineBeforeDispatch
                 if (call.toolName == AutomationTools.WAIT) {
-                    deadlineBeforeDispatch.copy(auditDetail = waitAudit("DEADLINE_BEFORE_DISPATCH", 0))
+                    timeout.copy(auditDetail = waitAudit("DEADLINE_BEFORE_DISPATCH", 0))
                 } else {
-                    deadlineBeforeDispatch
+                    timeout
                 }
             }
 
             else -> {
-                null
+                if (admitMutation && effects === mutation) call.beginDeadlineEffect?.invoke() else null
             }
         }
     }

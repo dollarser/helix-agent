@@ -16,7 +16,6 @@ import com.hilex.extensions.mobileuse.automation.AutomationFinder
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
-import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedSelector
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotNode
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotStatus
@@ -98,8 +97,22 @@ class AutomationTools(
 
     fun executor(name: String): ToolExecutor =
         object : ToolExecutor {
+            override val deadlineEffects =
+                if (name in
+                    setOf(SNAPSHOT, FIND, WAIT)
+                ) {
+                    AutomationTermination.readOnly
+                } else {
+                    AutomationTermination.mutation
+                }
+
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                AutomationTermination.beforeDispatch(call)?.let { return it }
+                AutomationTermination
+                    .beforeDispatch(
+                        call,
+                        deadlineEffects,
+                        admitMutation = name != CLICK_MATCH,
+                    )?.let { return it }
                 val boundPort = port.forCall(call)
                 return try {
                     val result =
@@ -158,17 +171,26 @@ class AutomationTools(
                                 ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
                             }
                         }
-                    val uncertain = result is ToolExecutorResult.Failed && result.requiresReview
-                    if (uncertain || shouldObserveAfter(name, call.args)) {
-                        AutomationPostActionObservation(boundPort::snapshot, ::snapshotJson).attach(result, call)
-                    } else {
-                        result
-                    }
+                    observeResult(name, call, boundPort, result)
                 } catch (error: IllegalArgumentException) {
                     ToolExecutorResult.Failed(error.message ?: "AUTOMATION_ARGUMENT_INVALID", sideEffectFree = true)
                 }
             }
         }
+
+    private fun observeResult(
+        name: String,
+        call: ExecutableToolCall,
+        boundPort: AutomationToolPort,
+        result: ToolExecutorResult,
+    ): ToolExecutorResult {
+        val uncertain = result is ToolExecutorResult.Failed && result.requiresReview
+        return if (uncertain || shouldObserveAfter(name, call.args)) {
+            AutomationPostActionObservation(boundPort::snapshot, ::snapshotJson).attach(result, call)
+        } else {
+            result
+        }
+    }
 
     private fun clickMatch(
         boundPort: AutomationToolPort,
@@ -180,28 +202,7 @@ class AutomationTools(
                 listOf("packageName", "viewId", "text").all { it in call.args }
         val backend = boundPort.preferredClickBackend().name.lowercase()
         if (backend in setOf("root", "adb", "shizuku") && exact && !boundPort.usesBackgroundDisplay()) {
-            require(exact) {
-                "PRIVILEGED_REQUIRES_EXACT_PACKAGE_VIEW_ID_TEXT"
-            }
-            val selector =
-                AutomationPrivilegedSelector(
-                    requireNotNull(call.args["packageName"]?.jsonPrimitive?.contentOrNull),
-                    requireNotNull(call.args["viewId"]?.jsonPrimitive?.contentOrNull),
-                    requireNotNull(call.args["text"]?.jsonPrimitive?.contentOrNull),
-                )
-            val result =
-                when (backend) {
-                    "root" -> boundPort.rootClick(selector)
-                    "adb" -> boundPort.adbClick(selector)
-                    else -> boundPort.shizukuClick(selector)
-                }
-            val outcome =
-                when (result.status) {
-                    AutomationActionStatus.TARGET_NOT_FOUND -> clickMatchMiss()
-                    AutomationActionStatus.TARGET_AMBIGUOUS -> clickMatchRefusal(result.status.name)
-                    else -> action(result)
-                }
-            return withClickBackend(outcome, backend)
+            return withClickBackend(privilegedClickMatch(boundPort, call, backend), backend)
         }
         return withClickBackend(
             AutomationClickMatchExecutor(boundPort).execute(

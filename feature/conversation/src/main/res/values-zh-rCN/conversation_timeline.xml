@@ -193,6 +193,9 @@
     <string name="tool_field_instructions">说明</string>
     <string name="tool_field_description">描述</string>
     <string name="tool_field_status">状态</string>
+    <string name="tool_field_failure_code">错误代码</string>
+    <string name="tool_field_side_effect_free">已确认无副作用</string>
+    <string name="tool_field_requires_review">需要核实结果</string>
     <string name="tool_field_error">错误</string>
     <string name="tool_field_message">信息</string>
     <string name="tool_field_text">文字</string>
@@ -205,6 +208,11 @@
     <string name="tool_field_empty">无条目</string>
     <string name="tool_field_none">无</string>
     <string name="tool_reason_target_changed">点击前目标已变化，未发送点击。</string>
+    <string name="tool_timeout_read_only">只读检查超时。可以重新查看屏幕，无需重复之前的操作。</string>
+    <string name="tool_timeout_before_dispatch">操作尚未发出就已超时。请先查看当前屏幕，再决定是否执行。</string>
+    <string name="tool_timeout_uncertain">操作超时，可能已经生效。请核对页面上的值或目标应用中的记录，例如消息是否已发出。只有确认仍有必要时，才重复操作。</string>
+    <string name="tool_timeout_image_unpublished">截图超时，没有图片发布。请确认屏幕仍显示所需内容，再决定是否重新截图。</string>
+    <string name="tool_timeout_image_uncertain">截图超时，但图片可能已经发布。请先检查此任务中已有的图片，再决定是否重新截图。</string>
     <string name="tool_reason_wait_cancelled">等待已取消。</string>
     <string name="tool_reason_wait_field">等待请求被拒绝，请检查 %1$s 字段。</string>
     <string name="tool_reason_wait_schema">等待请求含有不支持或无效的字段。</string>

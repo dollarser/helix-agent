@@ -677,3 +677,9 @@ Helix 沿用 HXA-232 已接受的定向只读核查，不将它当作每次中�
 人工接管的最近一次明确用户决策与记录时间保存在原 Turn（`humanHandoffState`、`humanHandoffAt`），不再从审计事件或可清理的诊断日志推断。`REQUESTED` 本身不授予执行：交回仍须属于当前会话的最新可见 Turn，且原 Turn 已终止或待复核；后续提交沿原有准入创建新 Turn。已提交、已完成、已取消、缺失或未知的决策不能交回。
 
 删除会话时接管状态随原 Turn 删除；清理诊断日志不改变是否可以交回，删除会话也不隐式清理日志。可移植恢复不转移来源设备上尚待交回的 `REQUESTED` 决策。
+
+## Decision history — 2026-12-07：Mobile Use 超时后的效果与核查
+
+日常 API 36 实例的 `ui_snapshot` 和 `ui_click` 分别在 15.820 秒和 15.079 秒记录 `WATCHDOG_DEADLINE`，两份原始结果都要求复核。语义快照只读取当前界面，后续引用须使用新观察返回的节点；点击可能已经改变目标应用。新调用按本机执行器能证明的事实向模型和会话卡片报告结果。纯观察超时可以重新观察；动作派发或截图产物发布前能保证停止时，报告本次未发出；已经进入可能产生效果的步骤时，保留未知，先检查目标应用中的具体结果或已发布产物。普通等待条件未满足仍由 `ui_wait` 返回自己的观察结果。执行线程、原授权、历史记录及后继核查遵循上文既有规则。
+
+OpenAI 与 Anthropic 的 computer-use 示例在输入动作之后把新的屏幕观察交给模型；Playwright 的动作可执行性检查可能在点击前超时。Helix 仅在能阻止迟到执行越过派发边界时承诺未发出。Android 界面动作回执无法证明消息已发送或记录已保存；已有授权和可识别目标允许时先读取业务事实，仅在后续动作依赖无法观察的结果时请用户核对。[OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) · [Anthropic Computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool) · [Playwright actionability](https://playwright.dev/docs/actionability)

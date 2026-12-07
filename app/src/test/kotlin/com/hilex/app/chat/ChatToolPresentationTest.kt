@@ -148,6 +148,22 @@ class ChatToolPresentationTest {
             MobileToolFailureReason(ConversationR.string.tool_reason_wait_cancelled),
             reason("ui_wait", ToolCallState.FAILED, "AUTOMATION_WAIT_CANCELLED"),
         )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_timeout_read_only),
+            reason("ui_wait", ToolCallState.FAILED, "MOBILE_USE_TIMEOUT_READ_ONLY"),
+        )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_timeout_before_dispatch),
+            reason("ui_home", ToolCallState.FAILED, "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH: interrupted before input"),
+        )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_timeout_uncertain),
+            reason("ui_gesture", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: lost reply"),
+        )
+        assertEquals(
+            MobileToolFailureReason(ConversationR.string.tool_timeout_image_uncertain),
+            reason("ui_screenshot", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: publication attempted"),
+        )
         assertEquals(null, reason("bash", ToolCallState.FAILED, target))
         assertEquals(null, reason("ui_click_match", ToolCallState.NEEDS_REVIEW, target))
         assertEquals(null, reason("ui_wait", ToolCallState.CANCELLED, "AUTOMATION_WAIT_CANCELLED"))

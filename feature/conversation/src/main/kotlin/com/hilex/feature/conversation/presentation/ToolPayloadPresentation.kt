@@ -153,7 +153,7 @@ private val SKILL_TOOLS =
         "skills_remove",
         "skills_run",
     )
-private val UI_TOOLS =
+internal val UI_TOOLS =
     setOf(
         "ui_apps",
         "ui_launch",
@@ -171,6 +171,8 @@ private val UI_TOOLS =
         "ui_gesture",
         "ui_system",
         "ui_set_progress",
+        "ui_ime_enter",
+        "ui_home",
     )
 private val UI_IDENTITY =
     setOf(

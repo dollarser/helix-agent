@@ -6,6 +6,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationFindQuery
 import com.hilex.extensions.mobileuse.automation.AutomationFinder
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
+import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedSelector
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshot
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
 import com.hilex.extensions.mobileuse.automation.AutomationToolPort
@@ -16,6 +17,8 @@ import com.hilex.extensions.mobileuse.automation.AutomationWaiter
 import com.hilex.extensions.mobileuse.observedWaitSource
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.Duration
 import java.time.Instant
 
@@ -56,7 +59,7 @@ internal class AutomationClickMatchExecutor(
             }
 
             else -> {
-                val result = clickUnique(snapshot, query, preparation.pollCount)
+                val result = clickUnique(call, snapshot, query, preparation.pollCount)
                 if (result is ToolExecutorResult.Completed) {
                     val output = result.output as kotlinx.serialization.json.JsonObject
                     val pkg = kotlinx.serialization.json.JsonPrimitive(snapshot.packageName)
@@ -71,7 +74,7 @@ internal class AutomationClickMatchExecutor(
     private fun interruption(call: ExecutableToolCall): ToolExecutorResult? =
         when {
             call.cancel.isCancelled() -> AutomationTermination.observationCancelled
-            !Instant.now().isBefore(call.deadline) -> AutomationTermination.observationTimedOut
+            !Instant.now().isBefore(call.deadline) -> AutomationTermination.deadlineBeforeDispatch
             else -> null
         }
 
@@ -95,7 +98,7 @@ internal class AutomationClickMatchExecutor(
     ): Preparation {
         val available = Duration.between(Instant.now(), call.deadline)
         if (available.isNegative || available.isZero) {
-            return Preparation(terminal = AutomationTermination.observationTimedOut)
+            return Preparation(terminal = AutomationTermination.deadlineBeforeDispatch)
         }
         val waited =
             AutomationWaiter().waitFor(
@@ -141,6 +144,7 @@ internal class AutomationClickMatchExecutor(
         }
 
     private fun clickUnique(
+        call: ExecutableToolCall,
         snapshot: AutomationSnapshot,
         query: AutomationFindQuery,
         pollCount: Int,
@@ -177,7 +181,7 @@ internal class AutomationClickMatchExecutor(
                 .distinct()
         val background = port.usesBackgroundDisplay()
         return when {
-            targets.size == 1 -> clickResolvedTarget(targets.single(), background)
+            targets.size == 1 -> clickResolvedTarget(call, targets.single(), background)
             background -> observedClickRefusal(matches, targets.map(nodeIndex::getValue))
             targets.isEmpty() -> clickMatchRefusal("TARGET_NOT_CLICKABLE")
             else -> clickMatchRefusal("TARGET_AMBIGUOUS")
@@ -185,9 +189,11 @@ internal class AutomationClickMatchExecutor(
     }
 
     private fun clickResolvedTarget(
+        call: ExecutableToolCall,
         token: String,
         background: Boolean,
     ): ToolExecutorResult {
+        call.beginDeadlineEffect?.invoke()?.let { return it }
         val result = port.nodeAction(AutomationNodeActionRequest(AutomationNodeAction.CLICK, token))
         val tokenRefused =
             result.status == AutomationActionStatus.STALE_TOKEN || result.status == AutomationActionStatus.TOKEN_UNKNOWN
@@ -203,4 +209,29 @@ internal class AutomationClickMatchExecutor(
         val terminal: ToolExecutorResult? = null,
         val pollCount: Int = 0,
     )
+}
+
+internal fun privilegedClickMatch(
+    boundPort: AutomationToolPort,
+    call: ExecutableToolCall,
+    backend: String,
+): ToolExecutorResult {
+    val selector =
+        AutomationPrivilegedSelector(
+            requireNotNull(call.args["packageName"]?.jsonPrimitive?.contentOrNull),
+            requireNotNull(call.args["viewId"]?.jsonPrimitive?.contentOrNull),
+            requireNotNull(call.args["text"]?.jsonPrimitive?.contentOrNull),
+        )
+    call.beginDeadlineEffect?.invoke()?.let { return it }
+    val result =
+        when (backend) {
+            "root" -> boundPort.rootClick(selector)
+            "adb" -> boundPort.adbClick(selector)
+            else -> boundPort.shizukuClick(selector)
+        }
+    return when (result.status) {
+        AutomationActionStatus.TARGET_NOT_FOUND -> clickMatchMiss()
+        AutomationActionStatus.TARGET_AMBIGUOUS -> clickMatchRefusal(result.status.name)
+        else -> result.toToolOutcome()
+    }
 }

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,6 +40,8 @@ class MobileUsePresentedExecutorTest {
     private var authorized = true
     private val delegate =
         object : ToolExecutor {
+            override val deadlineEffects = AutomationTermination.mutation
+
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 assertTrue(surface.hidden)
                 calls++
@@ -54,6 +57,7 @@ class MobileUsePresentedExecutorTest {
         ) { if (authorized) null else "MOBILE_USE_AUTHORIZATION_UNAVAILABLE" }
 
     @Test fun everyBackendHidesBeforeExecutionAndForwardsTakeoverWithoutChangingIdentity() {
+        assertSame(delegate.deadlineEffects, executor.deadlineEffects)
         assertEquals(completed, executor.execute(call))
         assertEquals(call, surface.bound)
         assertFalse(surface.hidden)
@@ -187,6 +191,17 @@ class MobileUsePresentedExecutorTest {
                 ToolExecutorResult.TimedOutWithEffectTruth
         assertTrue(timeout.sideEffectFree)
         assertFalse(timeout.requiresReview)
+        assertTrue(timeout.detail.startsWith("MOBILE_USE_TIMEOUT_BEFORE_DISPATCH:"))
+        val pure =
+            object : ToolExecutor by delegate {
+                override val deadlineEffects = AutomationTermination.readOnly
+            }
+        val presented = MobileUsePresentedExecutor(pure, { resource.borrow() }) { null }
+        val expired =
+            presented.execute(
+                call.copy(deadline = Instant.EPOCH),
+            ) as ToolExecutorResult.TimedOutWithEffectTruth
+        assertTrue(expired.detail.startsWith("MOBILE_USE_TIMEOUT_READ_ONLY:"))
         assertFalse(surface.hidden)
         assertEquals(0, calls)
     }

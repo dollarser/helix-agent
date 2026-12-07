@@ -423,6 +423,16 @@ class AutomationDeviceToolsTest {
         }
     }
 
+    @Test fun screenshotCannotPublishAfterDeadlineEffectFenceCloses() {
+        val executor = tools.executor("ui_screenshot")
+        val policy = requireNotNull(executor.deadlineEffects)
+        assertTrue(requireNotNull(policy.uncertainDetail).startsWith("MOBILE_USE_TIMEOUT_UNCERTAIN:"))
+        val stop = ToolExecutorResult.TimedOutWithEffectTruth(policy.noEffectDetail, true, false)
+        val original = call("ui_screenshot", json("""{"frame":"frame"}"""))
+        assertEquals(stop, executor.execute(original.copy(beginDeadlineEffect = { stop })))
+        assertTrue(publishedCall == null)
+    }
+
     @Test fun screenshotPublishesThroughOriginalCallAndVisionSidecar() {
         port.capture = port.capture.copy(frame = "capture-bound-frame")
         val call = call("ui_screenshot", json("""{"frame":"frame"}"""))
@@ -580,9 +590,16 @@ class AutomationDeviceToolsTest {
 
     @Test fun expiredCallNeverReachesTheDevicePort() {
         val expired = call("ui_device", json("{}")).copy(deadline = Instant.EPOCH)
-        val result = tools.executor("ui_device").execute(expired) as ToolExecutorResult.TimedOutWithEffectTruth
-        assertTrue(result.sideEffectFree)
-        assertFalse(result.requiresReview)
+        for (name in listOf("ui_device", "ui_apps")) {
+            val result =
+                tools
+                    .executor(
+                        name,
+                    ).execute(expired.copy(toolName = name)) as ToolExecutorResult.TimedOutWithEffectTruth
+            assertTrue(result.sideEffectFree)
+            assertFalse(result.requiresReview)
+            assertTrue(result.detail.startsWith("MOBILE_USE_TIMEOUT_READ_ONLY:"))
+        }
         assertEquals(0, port.observations)
     }
 

@@ -146,8 +146,16 @@ class AutomationDeviceTools(
 
     fun executor(name: String): ToolExecutor =
         object : ToolExecutor {
+            override val deadlineEffects =
+                if (name in setOf(DEVICE, APPS)) AutomationTermination.readOnly else AutomationTermination.mutation
+
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
-                AutomationTermination.beforeDispatch(call)?.let { return it }
+                AutomationTermination
+                    .beforeDispatch(
+                        call,
+                        deadlineEffects,
+                        admitMutation = name != SCREENSHOT,
+                    )?.let { return it }
                 return try {
                     val result =
                         when (name) {
@@ -266,6 +274,7 @@ class AutomationDeviceTools(
         val capture = sequence.capture
         val bytes = capture.png ?: return refusedCapture(capture.status)
         AutomationTermination.beforeDispatch(call)?.let { return it }
+        call.beginDeadlineEffect?.invoke()?.let { return it }
         val published = images.publish(call, bytes, capture.acquisitionScopeRef)
         val mapping = ScreenshotGestureMapping.from(call, capture, published.visual, count)
         if (mapping != null) rememberIfCurrent(call, requireNotNull(capture.frame), mapping)

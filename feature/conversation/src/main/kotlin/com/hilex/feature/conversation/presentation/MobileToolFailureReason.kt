@@ -18,7 +18,12 @@ internal fun mobileToolFailureReason(
     summary: String?,
 ): MobileToolFailureReason? {
     if (summary == null) return null
+    val timeout = if (tool in UI_TOOLS) timeoutReason(tool, state, summary) else null
     return when {
+        timeout != null -> {
+            MobileToolFailureReason(timeout)
+        }
+
         state == ToolCallState.FAILED && tool == "ui_click_match" &&
             (summary == "TARGET_CHANGED" || summary.startsWith("TARGET_CHANGED:")) -> {
             MobileToolFailureReason(R.string.tool_reason_target_changed)
@@ -36,6 +41,35 @@ internal fun mobileToolFailureReason(
         else -> {
             null
         }
+    }
+}
+
+/** Only a producer-confirmed timeout phase can justify saying that no action occurred. */
+private fun timeoutReason(
+    tool: String,
+    state: ToolCallState?,
+    summary: String,
+): Int? {
+    val screenshot = tool == "ui_screenshot"
+    val uncertain = if (screenshot) R.string.tool_timeout_image_uncertain else R.string.tool_timeout_uncertain
+    val label =
+        when (summary.substringBefore(':')) {
+            "MOBILE_USE_TIMEOUT_READ_ONLY" -> R.string.tool_timeout_read_only
+
+            "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH",
+            "tool deadline expired before executor submission; no effects were produced",
+            -> if (screenshot) R.string.tool_timeout_image_unpublished else R.string.tool_timeout_before_dispatch
+
+            "MOBILE_USE_TIMEOUT_UNCERTAIN",
+            "tool exceeded its deadline; verify possible effects before retrying",
+            -> uncertain
+
+            else -> return null
+        }
+    return when (state) {
+        ToolCallState.FAILED -> label
+        ToolCallState.NEEDS_REVIEW -> uncertain
+        else -> null
     }
 }
 

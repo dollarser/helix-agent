@@ -1,6 +1,7 @@
 package com.hilex.feature.conversation.presentation
 
 import com.hilex.core.model.TurnState
+import com.hilex.feature.conversation.R
 import com.hilex.feature.conversation.application.ConversationHistoryRequest
 import com.hilex.feature.conversation.application.ConversationHistorySnapshot
 import com.hilex.feature.conversation.application.ConversationMessageSnapshot
@@ -160,6 +161,35 @@ class ChatScreenProjectionTest {
         val read = snapshot(screen()).copy(tools = listOf(tool))
         val row = projection.toolTimelineFor(read, emptyList()).single()
         assertEquals(com.hilex.feature.conversation.R.string.tool_reason_wait_cancelled, row.failureReason?.label)
+    }
+
+    @Test fun reopenedMobileTimeoutCardsUseConfirmedPhasesAndKeepReviewConservative() {
+        fun reason(
+            tool: String,
+            state: String,
+            summary: String,
+        ): Int? {
+            val call = ConversationToolSnapshot("turn", "call", tool, null, "{}", state, "FAILED", summary, null, false)
+            val read = snapshot(screen()).copy(tools = listOf(call))
+            return projection
+                .toolTimelineFor(read, emptyList())
+                .single()
+                .failureReason
+                ?.label
+        }
+        val readOnly = "MOBILE_USE_TIMEOUT_READ_ONLY: backend diagnostics"
+        val beforeDispatch = "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH"
+        val uncertain = "MOBILE_USE_TIMEOUT_UNCERTAIN"
+        assertEquals(R.string.tool_timeout_read_only, reason("ui_find", "FAILED", readOnly))
+        assertEquals(R.string.tool_timeout_before_dispatch, reason("ui_ime_enter", "FAILED", beforeDispatch))
+        assertEquals(R.string.tool_timeout_uncertain, reason("ui_click", "NEEDS_REVIEW", uncertain))
+        assertEquals(R.string.tool_timeout_uncertain, reason("ui_find", "NEEDS_REVIEW", readOnly))
+        assertEquals(R.string.tool_timeout_image_unpublished, reason("ui_screenshot", "FAILED", beforeDispatch))
+        assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", uncertain))
+        assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", beforeDispatch))
+        assertEquals(null, reason("bash", "FAILED", beforeDispatch))
+        assertEquals(null, reason("ui_wait", "COMPLETED", readOnly))
+        assertEquals(null, reason("ui_wait", "FAILED", "MOBILE_USE_TIMEOUT_READ_ONLY_OTHER"))
     }
 
     @Test fun expandedWindowMerges201CallsWithRepeatedWireIdsByTurn() {

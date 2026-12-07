@@ -25,6 +25,54 @@ class AutomationTerminationTest {
     private val port = ObservationPort()
     private val tools = AutomationTools(port)
 
+    @Test fun boundSnapshotOnlyRefreshesObservationAndClickRequiresEffectAdmission() {
+        val snapshot = tools.executor(AutomationTools.SNAPSHOT)
+        val click = tools.executor(AutomationTools.CLICK)
+        val snapshotCall = call(AutomationTools.SNAPSHOT, Instant.now().plusSeconds(5))
+        assertTrue(requireNotNull(snapshot.deadlineEffects).noEffectDetail.startsWith("MOBILE_USE_TIMEOUT_READ_ONLY:"))
+        assertTrue(
+            snapshot.execute(snapshotCall.copy(beginDeadlineEffect = { error("read crossed effect fence") }))
+                is ToolExecutorResult.Completed,
+        )
+        val policy = requireNotNull(click.deadlineEffects)
+        assertTrue(requireNotNull(policy.uncertainDetail).startsWith("MOBILE_USE_TIMEOUT_UNCERTAIN:"))
+        val stop = ToolExecutorResult.TimedOutWithEffectTruth(policy.noEffectDetail, true, false)
+        // Classification is bound to the executor, never to call.toolName or its arguments.
+        assertEquals(stop, click.execute(snapshotCall.copy(beginDeadlineEffect = { stop })))
+        assertEquals(1, port.snapshots)
+    }
+
+    @Test fun clickEntersUncertainStageBeforeCallingNodeAction() {
+        var admitted = false
+        var dispatched = false
+        val binding =
+            object : AutomationToolPort by port {
+                override fun forCall(call: ExecutableToolCall) = this
+
+                override fun nodeAction(request: AutomationNodeActionRequest): AutomationActionResult {
+                    assertTrue(admitted)
+                    dispatched = true
+                    return AutomationActionResult(
+                        com.hilex.extensions.mobileuse.automation.AutomationActionStatus.SUCCEEDED,
+                    )
+                }
+            }
+        val executor = AutomationTools(binding).executor(AutomationTools.CLICK)
+        val click =
+            call(AutomationTools.CLICK, Instant.now().plusSeconds(5)).copy(
+                args = buildJsonObject { put("token", "original-node") },
+                beginDeadlineEffect = {
+                    admitted = true
+                    null
+                },
+            )
+        assertTrue(executor.execute(click) is ToolExecutorResult.Completed)
+        assertTrue(dispatched)
+        assertTrue(
+            requireNotNull(executor.deadlineEffects?.uncertainDetail).startsWith("MOBILE_USE_TIMEOUT_UNCERTAIN:"),
+        )
+    }
+
     @Test fun cancellationBeforeEntryDoesNotBindOrOperateAnySemanticTool() {
         for (descriptor in tools.descriptors()) {
             val result =
@@ -42,7 +90,15 @@ class AutomationTerminationTest {
             val result = execute(descriptor.name.value, Instant.EPOCH) as ToolExecutorResult.TimedOutWithEffectTruth
             assertTrue(result.sideEffectFree)
             assertFalse(result.requiresReview)
-            assertEquals("AUTOMATION_DEADLINE_BEFORE_DISPATCH", result.detail)
+            val pure =
+                descriptor.name.value in setOf(AutomationTools.SNAPSHOT, AutomationTools.FIND, AutomationTools.WAIT)
+            val prefix = if (pure) "MOBILE_USE_TIMEOUT_READ_ONLY:" else "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH:"
+            assertTrue(result.detail.startsWith(prefix))
+            if (descriptor.name.value == AutomationTools.WAIT) {
+                val audit = requireNotNull(result.auditDetail)
+                assertEquals("DEADLINE_BEFORE_DISPATCH", audit.getValue("cancelSource").jsonPrimitive.content)
+                assertEquals(0L, audit.getValue("pollCount").jsonPrimitive.long)
+            }
         }
         assertEquals(0, port.bindings)
         assertEquals(0, port.snapshots)

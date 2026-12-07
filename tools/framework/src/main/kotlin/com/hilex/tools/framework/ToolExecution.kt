@@ -15,6 +15,9 @@ import java.time.Instant
  * Trusted Job observers enter through dispatchCompletion; this synchronous method never waits for them.
  */
 interface ToolExecutor {
+    /** Optional trusted binding contract, never derived from a descriptor or tool arguments. */
+    val deadlineEffects: ToolDeadlineEffects? get() = null
+
     /** Opt in only when execute observes call.cancel and can return its own terminal effect facts. */
     val supportsCooperativeCancellation: Boolean get() = false
 
@@ -25,6 +28,41 @@ interface ToolExecutor {
      * error, security doc section 7.3).
      */
     fun execute(call: ExecutableToolCall): ToolExecutorResult
+}
+
+/** A binding either only observes, or must cross the supplied fence before its first possible effect. */
+class ToolDeadlineEffects(
+    val noEffectDetail: String,
+    val uncertainDetail: String? = null,
+) {
+    internal fun noEffectTimeout() =
+        ToolExecutorResult.TimedOutWithEffectTruth(noEffectDetail, sideEffectFree = true, requiresReview = false)
+}
+
+internal class ToolDeadlineFence(
+    private val effects: ToolDeadlineEffects,
+) {
+    private var entered = false
+    private var closed = false
+
+    /** Null admits dispatch. Once the watchdog proves no dispatch, even a late worker cannot enter. */
+    @Synchronized
+    fun enterEffect(): ToolExecutorResult.TimedOutWithEffectTruth? {
+        check(effects.uncertainDetail != null) { "An observation cannot dispatch an effect" }
+        if (closed) return settle()
+        entered = true
+        return null
+    }
+
+    @Synchronized
+    internal fun settle(): ToolExecutorResult.TimedOutWithEffectTruth {
+        closed = true
+        return if (entered) {
+            ToolExecutorResult.TimedOutWithEffectTruth(requireNotNull(effects.uncertainDetail), false, true)
+        } else {
+            effects.noEffectTimeout()
+        }
+    }
 }
 
 /** Admission was cancelled before invoking the bound executor; no effect could have started. */
@@ -64,6 +102,8 @@ data class ExecutableToolCall(
     /** Ephemeral per-execution callback; never part of model arguments, canonical hashes or durable records. */
     val hostToolBridge: HostToolBridge? = null,
     val observedFileVersion: Sha256? = null,
+    /** Per-attempt fence shared only by the watchdog and this bound executor. */
+    val beginDeadlineEffect: (() -> ToolExecutorResult.TimedOutWithEffectTruth?)? = null,
 )
 
 /**

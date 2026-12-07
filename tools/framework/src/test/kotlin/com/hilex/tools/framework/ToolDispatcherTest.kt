@@ -1009,6 +1009,48 @@ class ToolDispatcherTest {
         assertEquals(DispatchOutcomeCode.TIMEOUT, sink.events.single().code)
     }
 
+    @Test fun watchdogClosesEffectAdmissionBeforeInterruptingALateWorker() = checkFencedWatchdog(false)
+
+    @Test fun watchdogPreservesUncertaintyAfterEffectAdmission() = checkFencedWatchdog(true)
+
+    private fun checkFencedWatchdog(dispatchFirst: Boolean) {
+        broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
+        val late = java.util.concurrent.CompletableFuture<ToolExecutorResult.TimedOutWithEffectTruth?>()
+        val executor =
+            object : ToolExecutor {
+                override val deadlineEffects = ToolDeadlineEffects("no dispatch", "unknown; inspect first")
+
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    val enter = requireNotNull(call.beginDeadlineEffect)
+                    if (dispatchFirst) check(enter() == null)
+                    try {
+                        Thread.sleep(30_000)
+                    } catch (_: InterruptedException) {
+                        late.complete(enter())
+                    }
+                    return ToolExecutorResult.Completed(emptyObject())
+                }
+            }
+        registerTool(descriptor(timeout = 400.milliseconds), executor)
+        val result =
+            dispatcher.dispatch(request(tool("fake"), version(1), emptyArgs())) as
+                ToolDispatchOutcome.ExecutionFailed
+        assertEquals(DispatchOutcomeCode.TIMEOUT, result.code)
+        assertEquals(!dispatchFirst, result.sideEffectFree)
+        assertEquals(dispatchFirst, result.requiresReview)
+        val lateResult = requireNotNull(late.get(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(result.requiresReview, lateResult.requiresReview)
+        assertTrue(result.detail.startsWith(lateResult.detail))
+        assertTrue(result.detail.contains("budgetMs=400"))
+        assertTrue(
+            result.detail
+                .substringAfter("elapsedMs=")
+                .substringBefore(' ')
+                .toLong() >= 400,
+        )
+        assertWatchdogAudit("WATCHDOG_DEADLINE")
+    }
+
     private fun assertWatchdogAudit(source: String) {
         val expected =
             buildJsonObject {
