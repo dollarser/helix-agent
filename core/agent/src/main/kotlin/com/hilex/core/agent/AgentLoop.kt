@@ -320,7 +320,7 @@ class AgentLoop(
                 context = contextAssembler.rebuild(sessionId, turnId, retryTurnId, control, context)
             } else {
                 if (decision.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(decision.forReview(context))
-                if (context.responseReview && invalidReviewCalls(acc, request.tools, context.reviewDocumentPath)) {
+                if (context.responseReview && invalidReviewCalls(acc, request.tools, context)) {
                     return TurnLoopResult.Terminal(
                         ModelStreamTerminal(TurnState.COMPLETED, null, "RESPONSE_REVIEW_TOOL_INVALID"),
                     )
@@ -370,12 +370,17 @@ class AgentLoop(
     private fun invalidReviewCalls(
         acc: ModelStreamState,
         tools: List<com.hilex.core.model.ModelToolSchema>,
-        required: String?,
+        context: TurnContextRequest,
     ): Boolean {
         if (acc.finishedToolCalls.isEmpty()) return false
         val call = acc.finishedToolCalls.singleOrNull()
         return call == null || tools.none { it.name.value == call.name } ||
-            !matchesReviewArguments(call.name, call.arguments, required)
+            !matchesReviewArguments(
+                call.name,
+                call.arguments,
+                context.reviewDocumentPath,
+                context.reviewListedDocuments,
+            )
     }
 
     private suspend fun finishResponseOrReturn(

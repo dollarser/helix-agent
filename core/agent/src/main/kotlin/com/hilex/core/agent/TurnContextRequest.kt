@@ -38,6 +38,7 @@ data class TurnContextRequest(
     val nativeWebSearch: Boolean = false,
     val responseReview: Boolean = false,
     val reviewDocumentPath: String? = null,
+    val reviewListedDocuments: Set<String> = emptySet(),
     /** Saved result references verified for the current session during request assembly. */
     val readableResultRefs: Set<String> = emptySet(),
 ) {

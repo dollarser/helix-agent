@@ -115,7 +115,15 @@ class PluginPromptWireTest {
         system: String,
         names: Set<String>,
     ) {
-        for (cue in listOf("Before the first app action", "scope:mobile-use:", "After verifying the task")) {
+        val cues =
+            listOf(
+                "reuse a relevant note already in context",
+                "scope:mobile-use:",
+                "Once verified, edit a related note you read",
+                "correct changed steps",
+                "Write distinct routes separately",
+            )
+        for (cue in cues) {
             assertEquals("$state: $cue", enabled, cue in system)
         }
         assertFalse(names.any { it.startsWith("ui_workflow_") })

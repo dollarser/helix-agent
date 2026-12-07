@@ -2,28 +2,37 @@ package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.core.policy.AutomationSessionScope
 import com.hilex.extensions.mobileuse.MobileWorkflowPaths
+import com.hilex.extensions.mobileuse.automation.AndroidPackageName
 import com.hilex.extensions.plugin.PluginReviewCall
 import com.hilex.extensions.plugin.PluginReviewOffer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 
 internal fun workflowReviewInstructions(
     scope: AutomationSessionScope?,
     calls: List<PluginReviewCall>,
 ): PluginReviewOffer? {
+    if (scope == null || !Instant.now().isBefore(scope.expiresAt)) return null
     val reads = calls.mapNotNull(::observedDocument)
+    return if (reads.isEmpty()) discoveryOffer(scope, calls) else observedOffer(scope, calls, reads)
+}
+
+private fun observedOffer(
+    scope: AutomationSessionScope,
+    calls: List<PluginReviewCall>,
+    reads: List<Pair<String, Boolean>>,
+): PluginReviewOffer? {
     val path = reviewPath(reads) ?: return null
     val pkg = path.removePrefix(MobileWorkflowPaths.PREFIX).substringBefore('/')
-    val authorized = scope != null && Instant.now().isBefore(scope.expiresAt) && scope.permitsPackage(pkg)
+    val authorized = scope.permitsPackage(pkg)
     val attempted =
         calls.filter { it.name in mutations }.mapNotNull { it.argsString("path") }.any {
             it == path || it.substringBeforeLast('/') == path
         }
-    val eligible = authorized && !attempted && hasPackageAction(calls, pkg)
+    val eligible =
+        authorized && !attempted && pkg in actionPackages(calls.filter { it.name in DOCUMENT_EVIDENCE_TOOLS })
     return if (eligible) documentOffer(path, reads.last { it.first == path }.second) else null
 }
 
@@ -40,7 +49,9 @@ private fun documentOffer(
 ): PluginReviewOffer {
     val tools = if (existing) setOf("edit", "files_delete") else setOf("write")
     val target =
-        if ('/' in path) {
+        if (existing) {
+            "Only maintain the document $path. $EDIT_GUIDANCE Delete it only if the whole route is verified obsolete"
+        } else if ('/' in path) {
             "Only maintain the Markdown document $path"
         } else {
             "Choose a title and create one file at $path/<title>.md with write (no overwrite or append)"
@@ -55,42 +66,39 @@ private fun documentOffer(
     )
 }
 
+private const val EDIT_GUIDANCE =
+    "Use edit to add verified steps or success checks, or correct changed steps. Preserve the rest."
+
 private val mutations = setOf("write", "edit", "files_delete")
 
-private fun hasPackageAction(
+private fun discoveryOffer(
+    scope: AutomationSessionScope,
     calls: List<PluginReviewCall>,
-    pkg: String,
-): Boolean {
-    val tokens = mutableSetOf<String>()
-    return calls.any { call ->
-        if (call.succeeded && call.name == AutomationTools.SNAPSHOT) {
-            val result = call.result()?.let(::parseReviewObject)
-            if (result?.get("packageName") == JsonPrimitive(pkg)) {
-                (result["nodes"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().forEach { node ->
-                    (node["token"] as? JsonPrimitive)?.contentOrNull?.let(tokens::add)
-                }
-            }
+): PluginReviewOffer? {
+    val pkg =
+        actionPackages(calls).distinct().singleOrNull()?.takeIf {
+            AndroidPackageName.isValid(it) && scope.permitsPackage(it)
+        } ?: return null
+    val path = MobileWorkflowPaths.PREFIX + pkg
+    val conflicting =
+        calls.any { call ->
+            val ref = call.argsString("path").orEmpty()
+            ref.startsWith(MobileWorkflowPaths.PREFIX) &&
+                (call.name in mutations || (call.name in setOf("read", "glob") && ref.substringBefore('/') != path))
         }
-        call.succeeded &&
-            when (call.name) {
-                AutomationTools.CLICK_MATCH -> {
-                    val bound =
-                        call.argsString("packageName") ?: call.result()?.let {
-                            parseReviewObject(it)?.get("actionPackage")?.let { value ->
-                                (value as? JsonPrimitive)?.contentOrNull
-                            }
-                        }
-                    bound == pkg
-                }
-
-                in TOKEN_ACTIONS -> {
-                    call.argsString("token") in tokens
-                }
-
-                else -> {
-                    false
-                }
-            }
+    return if (conflicting) {
+        null
+    } else {
+        PluginReviewOffer(
+            "The answer was already delivered. Skip if there is no reusable, verified route, or read $path. " +
+                "If the listing is complete and empty, write one new .md file directly. " +
+                "Otherwise read a matching listed file. $EDIT_GUIDANCE " +
+                "For a distinct route, glob the exact new " +
+                "Markdown filename and write only after a complete miss. " +
+                "Skip equivalent, private or uncertain routes. Do not repeat the task.",
+            path,
+            setOf("read"),
+        )
     }
 }
 
@@ -105,13 +113,3 @@ internal fun parseReviewObject(text: String): JsonObject? =
     } catch (_: IllegalArgumentException) {
         null
     }
-
-private val TOKEN_ACTIONS =
-    setOf(
-        AutomationTools.CLICK,
-        AutomationTools.LONG_CLICK,
-        AutomationTools.SET_TEXT,
-        AutomationTools.SCROLL,
-        AutomationTools.SET_PROGRESS,
-        AutomationTools.IME_ENTER,
-    )

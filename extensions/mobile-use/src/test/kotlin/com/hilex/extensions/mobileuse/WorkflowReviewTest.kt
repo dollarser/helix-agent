@@ -5,6 +5,7 @@ import com.hilex.extensions.mobileuse.tools.workflowReviewInstructions
 import com.hilex.extensions.plugin.PluginReviewCall
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
@@ -45,7 +46,7 @@ class WorkflowReviewTest {
             read.copy(result = { read.result()!!.replace("Open list.md", "Other.md") }),
             read.copy(succeeded = false),
         )) {
-            assertNull(workflowReviewInstructions(grant, listOf(invalid, action)))
+            assertDirectoryOffer(listOf(invalid, action))
         }
         val other =
             read.copy(arguments = read.arguments.replace("Open list", "Other"), result = {
@@ -77,8 +78,85 @@ class WorkflowReviewTest {
             glob.copy(arguments = glob.arguments.dropLast(1) + ",\"exclude\":[\"*.md\"]}"),
             glob.copy(result = { glob.result()!!.replace("[]", "[{}]") }),
         )) {
-            assertNull(workflowReviewInstructions(grant, listOf(invalid, action)))
+            assertDirectoryOffer(listOf(invalid, action))
         }
+    }
+
+    private fun assertDirectoryOffer(calls: List<PluginReviewCall>) {
+        val offer = requireNotNull(workflowReviewInstructions(grant, calls))
+        assertEquals(dir, offer.documentPath)
+        assertEquals(setOf("read"), offer.tools)
+    }
+
+    @Test fun offersExplainHowToExtendAnExistingNoteOrCreateADistinctRoute() {
+        val existing = requireNotNull(workflowReviewInstructions(grant, listOf(read, action)))
+        val discovery = requireNotNull(workflowReviewInstructions(grant, listOf(action)))
+        for (offer in listOf(existing, discovery)) {
+            assertTrue(offer.instructions.contains("edit to add verified steps or success checks"))
+            assertTrue(offer.instructions.contains("correct changed steps. Preserve the rest"))
+        }
+        assertTrue(discovery.instructions.contains("complete and empty, write one new .md file directly"))
+        assertTrue(discovery.instructions.contains("distinct route, glob the exact new"))
+    }
+
+    @Test fun discoveryRequiresOneCurrentlyAuthorizedProvenPackage() {
+        val receipt = action.copy(arguments = "{}", result = { """{"actionPackage":"$pkg"}""" })
+        assertDirectoryOffer(listOf(action, receipt))
+        val other = "org.example.other"
+        for (unbound in listOf(
+            action.copy(arguments = "{}"),
+            action.copy(arguments = """{"packageName":"$other"}"""),
+            action.copy(result = { """{"actionPackage":"$other"}""" }),
+            action.copy(arguments = "{}", result = { """{"observation":{"packageName":"$pkg"}}""" }),
+        )) {
+            assertNull(workflowReviewInstructions(grant, listOf(receipt, unbound)))
+        }
+        assertNull(workflowReviewInstructions(grant, listOf(action.copy(succeeded = false))))
+        assertNull(workflowReviewInstructions(null, listOf(action)))
+        assertNull(workflowReviewInstructions(grant.copy(expiresAt = Instant.EPOCH), listOf(action)))
+        val phone = grant.copy(allowedPackages = emptySet(), allApplications = true, deniedPackages = setOf(pkg))
+        assertNull(workflowReviewInstructions(phone, listOf(receipt)))
+        assertNull(workflowReviewInstructions(phone, listOf(action.copy(arguments = """{"packageName":"../bad"}"""))))
+    }
+
+    @Test fun discoveryNeverReopensAfterAttemptedNoteMaintenance() {
+        for (tool in listOf("write", "edit", "files_delete")) {
+            for (success in listOf(true, false)) {
+                val attempt =
+                    read.copy(
+                        name = tool,
+                        succeeded = success,
+                        arguments = read.arguments.replace(pkg, "org.other"),
+                    )
+                assertNull(workflowReviewInstructions(grant, listOf(attempt, action)))
+            }
+        }
+        assertDirectoryOffer(listOf(read.copy(name = "write", arguments = """{"path":"task.md"}"""), action))
+    }
+
+    @Test fun discoveryBindsActionsToObservedTokensAndFrames() {
+        val click = action.copy(name = "ui_click", arguments = """{"token":"node"}""")
+        val snapshot =
+            action.copy(
+                name = "ui_snapshot",
+                result = { """{"packageName":"$pkg","nodes":[{"token":"node"}]}""" },
+            )
+        assertDirectoryOffer(listOf(snapshot, click))
+        assertNull(workflowReviewInstructions(grant, listOf(click, snapshot)))
+        assertNull(workflowReviewInstructions(grant, listOf(snapshot)))
+        val find = snapshot.copy(name = "ui_find", arguments = "{}", result = { """{"nodes":[{"token":"node"}]}""" })
+        assertNull(workflowReviewInstructions(grant, listOf(snapshot, find, click)))
+        assertDirectoryOffer(listOf(find.copy(arguments = action.arguments), click))
+        val device = action.copy(name = "ui_device", result = { """{"packageName":"$pkg","frame":"f"}""" })
+        val capture =
+            action.copy(
+                name = "ui_screenshot",
+                arguments = """{"frame":"f"}""",
+                result = { """{"frame":"g"}""" },
+            )
+        val gesture = action.copy(name = "ui_gesture", arguments = """{"frame":"g"}""")
+        assertDirectoryOffer(listOf(device, capture, gesture))
+        assertNull(workflowReviewInstructions(grant, listOf(device, gesture)))
     }
 
     @Test fun tokenActionRequiresPriorSnapshotFromSamePackage() {

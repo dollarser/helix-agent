@@ -137,6 +137,88 @@ class MobileUseLearningRecoveryDeviceTest {
             }
         }
 
+    @Test fun postAnswerCompleteEmptyDirectoryEnablesWriteImmediately() =
+        runBlocking {
+            Fixture().use { f ->
+                val directory = PATH.substringBeforeLast('/')
+                val initial = requireNotNull(WorkflowReviewTarget.create(directory, setOf("read")))
+                val round = f.openLearning(initial.kind(setOf("read", "glob", "write", "edit")))
+                f.completeReviewTool(
+                    round,
+                    "read",
+                    """{"path":"$directory"}""",
+                    """{"path":"$directory","type":"directory","entries":[],"offset":0,"nextOffset":0,"eof":true}""",
+                )
+                assertEquals(setOf(SAVE), f.target().tools)
+                assertTrue(f.target().matches(SAVE, """{"path":"$PATH","content":"Learned steps"}"""))
+            }
+        }
+
+    @Test fun postAnswerDirectoryReadAndExactMissEnableOnlyTheNamedWrite() =
+        runBlocking {
+            Fixture().use { f ->
+                val directory = PATH.substringBeforeLast('/')
+                val filename = PATH.substringAfterLast('/')
+                val initial = requireNotNull(WorkflowReviewTarget.create(directory, setOf("read")))
+                val round = f.openLearning(initial.kind(setOf("read", "glob", "write", "edit")))
+                val readArgs = """{"path":"$directory"}"""
+                val globArgs = """{"path":"$directory","pattern":"$filename"}"""
+                val saveArgs = """{"path":"$PATH","content":"Learned steps"}"""
+                assertTrue(f.target().matches("read", readArgs))
+                assertFalse(f.target().matches("read", """{"path":"scope:mobile-use:com.example.other"}"""))
+                assertFalse(f.target().matches(SAVE, saveArgs))
+                f.completeReviewTool(
+                    round,
+                    "read",
+                    readArgs,
+                    """{"path":"$directory","type":"directory","entries":["Existing.md"],""" +
+                        """"offset":0,"nextOffset":1,"eof":true}""",
+                )
+                assertTrue(f.target().matches("glob", globArgs))
+                assertFalse(f.target().matches("glob", """{"path":"$directory","pattern":"*.md"}"""))
+                assertFalse(f.target().matches(SAVE, saveArgs))
+                f.completeReviewTool(
+                    round,
+                    "glob",
+                    globArgs,
+                    """{"path":"$directory","matches":[],"offset":0,"complete":true,"truncated":false}""",
+                )
+                f.reopen()
+                assertTrue(f.target().matches(SAVE, saveArgs))
+                assertFalse(f.target().matches(SAVE, """{"path":"$directory/Other.md","content":"x"}"""))
+            }
+        }
+
+    @Test fun postAnswerReadOfListedDocumentEnablesEditOfThatDocument() =
+        runBlocking {
+            Fixture().use { f ->
+                val directory = PATH.substringBeforeLast('/')
+                val filename = PATH.substringAfterLast('/')
+                val initial = requireNotNull(WorkflowReviewTarget.create(directory, setOf("read")))
+                val round = f.openLearning(initial.kind(setOf("read", "glob", "write", "edit")))
+                val directoryArgs = """{"path":"$directory"}"""
+                val documentArgs = """{"path":"$PATH"}"""
+                val editArgs = """{"path":"$PATH","oldText":"Original","newText":"Updated"}"""
+                f.completeReviewTool(
+                    round,
+                    "read",
+                    directoryArgs,
+                    """{"path":"$directory","type":"directory","entries":["$filename"],""" +
+                        """"offset":0,"nextOffset":1,"eof":true}""",
+                )
+                assertTrue(f.target().matches("read", documentArgs))
+                assertFalse(f.target().matches("edit", editArgs))
+                f.completeReviewTool(
+                    round,
+                    "read",
+                    documentArgs,
+                    """{"path":"$PATH","type":"file","text":"Original","offset":0,"eof":true}""",
+                )
+                assertTrue(f.target().matches("edit", editArgs))
+                assertFalse(f.target().matches("edit", editArgs.replace(filename, "Other.md")))
+            }
+        }
+
     @Test fun dispatchedSaveWithoutReceiptIsParkedForReviewWithoutReplay() =
         runBlocking {
             Fixture().use { f ->
@@ -217,7 +299,10 @@ class MobileUseLearningRecoveryDeviceTest {
 
         fun lifecycle() = RoomTurnLifecycleStore(storage, clock, ::id)
 
-        suspend fun openLearning(): TurnRoundCoordinator {
+        private var markerKind = reviewKind
+
+        suspend fun openLearning(kind: String = reviewKind): TurnRoundCoordinator {
+            markerKind = kind
             storage.sessions.create(SESSION, "Learning recovery", null, null, clock.now().toEpochMilli())
             val round =
                 RoomTurnRoundStore.start(
@@ -229,7 +314,7 @@ class MobileUseLearningRecoveryDeviceTest {
             round.beginModelStream().apply(ModelEvent.TextDelta(ANSWER))
             // Start at the journal boundary: the eligible plugin notice and model output are fixture inputs.
             // No global plugin settings, provider, Android automation or workflow file are touched.
-            val notice = TurnMessageDraft(ModelRole.SYSTEM, reviewKind, "Consider saving the verified route.")
+            val notice = TurnMessageDraft(ModelRole.SYSTEM, markerKind, "Consider saving the verified route.")
             assertTrue(round.openResponseReview(notice, REVIEW))
             assertEquals("WAITING_MODEL", storage.turns.resolve(TURN).state)
             assertEquals("RUNNING", storage.modelCalls.resolve(REVIEW).state)
@@ -239,12 +324,12 @@ class MobileUseLearningRecoveryDeviceTest {
 
         fun saveAvailable(): Boolean {
             val rows = storage.messages.byTurn(TURN)
-            return availableReviewTarget(storage, rows.single { it.kind == reviewKind }, rows) != null
+            return availableReviewTarget(storage, rows.single { it.kind == markerKind }, rows) != null
         }
 
         fun assertCorrectionBoundToOriginalDocument() {
             val rows = storage.messages.byTurn(TURN)
-            val target = requireNotNull(availableReviewTarget(storage, rows.single { it.kind == reviewKind }, rows))
+            val target = requireNotNull(availableReviewTarget(storage, rows.single { it.kind == markerKind }, rows))
             assertEquals(PATH, target.path)
             assertFalse(target.matches(SAVE, """{"path":"${PATH.substringBeforeLast('/')}/Other.md"}"""))
         }
@@ -256,7 +341,7 @@ class MobileUseLearningRecoveryDeviceTest {
             val call = "rejected-$index"
             val model = round.snapshot().modelCallId
             val args = """{"path":"$PATH","content":false}"""
-            beginSave(round, call, args)
+            beginTool(round, call, args)
             RoomToolSettlementStore(storage, StorageAuditSink(storage), clock, ::id).persistDenied(
                 PreDispatchDenialCommand(
                     TURN,
@@ -285,12 +370,47 @@ class MobileUseLearningRecoveryDeviceTest {
             )
         }
 
-        private suspend fun beginSave(
+        fun target(): WorkflowReviewTarget {
+            val rows = storage.messages.byTurn(TURN)
+            return requireNotNull(availableReviewTarget(storage, rows.single { it.kind == markerKind }, rows))
+        }
+
+        suspend fun completeReviewTool(
+            round: TurnRoundCoordinator,
+            name: String,
+            args: String,
+            body: String,
+        ) {
+            val model = round.snapshot().modelCallId
+            val call = "$model-$name"
+            beginTool(round, call, args, name)
+            val gateway = RoomToolGatewayStore(storage, clock)
+            val origin = ToolSettlementOrigin(model, 0)
+            val row = gateway.prepare(PrepareToolCall(TURN, call, name, "1", args, null, origin))
+            gateway.running(row.id)
+            RoomToolSettlementStore(storage, StorageAuditSink(storage), clock, ::id).persist(
+                ToolSettlementCommand(row.id, ToolCallState.COMPLETED, "SUCCEEDED", name, body, true),
+            )
+            round.settleBatchCall(call, sideEffectUnknown = false)
+            round.openNextModelCall(
+                listOf(
+                    TurnMessageDraft(
+                        ModelRole.TOOL,
+                        ChatHistoryBuilder.KIND_TOOL_RESULT,
+                        """{"id":"provider-$call","tool":"$name","status":"SUCCEEDED","result":$body}""",
+                    ),
+                ),
+                "after-$call",
+            )
+        }
+
+        private suspend fun beginTool(
             round: TurnRoundCoordinator,
             call: String,
             args: String,
+            name: String = SAVE,
         ) {
-            val batch = LocalToolCallBatch(listOf(BufferedModelToolCall("provider-$call", SAVE, args))) { call }
+            val batch = LocalToolCallBatch(listOf(BufferedModelToolCall("provider-$call", name, args))) { call }
             round.beginModelStream()
             round.beginToolBatch(listOf(call))
             val encoder = ChatToolMessageEncoder { res, values -> context.getString(res, *values) }
@@ -300,7 +420,7 @@ class MobileUseLearningRecoveryDeviceTest {
         suspend fun dispatchSave(round: TurnRoundCoordinator) {
             val args = """{"path":"$PATH",
                 "content":"# 步骤\n\n打开目标列表并确认标题。"}"""
-            beginSave(round, CALL, args)
+            beginTool(round, CALL, args)
             val gateway = RoomToolGatewayStore(storage, clock)
             val row =
                 gateway.prepare(
@@ -341,7 +461,7 @@ class MobileUseLearningRecoveryDeviceTest {
                 }
             assertEquals(listOf(ANSWER), answers.map(storage.messages::readContent))
             assertEquals(1, messages.count { storage.messages.readContent(it) == ANSWER })
-            assertEquals(1, messages.count { it.role == ModelRole.SYSTEM.name && it.kind == reviewKind })
+            assertEquals(1, messages.count { it.role == ModelRole.SYSTEM.name && it.kind == markerKind })
             assertEquals(listOf(TURN), storage.turns.listBySession(SESSION).map { it.id })
             assertEquals(listOf(FIRST, REVIEW), storage.modelCalls.listByTurn(TURN).map { it.id })
             assertEquals("COMPLETED", storage.modelCalls.resolve(FIRST).state)

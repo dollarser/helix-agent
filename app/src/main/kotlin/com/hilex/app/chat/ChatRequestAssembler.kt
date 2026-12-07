@@ -384,6 +384,7 @@ internal class ChatRequestAssembler(
             historySnapshot = history.snapshot,
             responseReview = history.reviewKind != null,
             reviewDocumentPath = target?.path,
+            reviewListedDocuments = target?.listedDocuments.orEmpty(),
             nativeWebSearch = request.nativeWebSearch && history.reviewKind == null,
             tools =
                 if (history.reviewKind == null) {

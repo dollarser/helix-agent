@@ -2,6 +2,7 @@ package com.hilex.app.agent
 
 import com.hilex.core.agent.isReviewDocument
 import com.hilex.core.agent.isReviewPackageDirectory
+import com.hilex.core.agent.matchesReviewArguments
 import com.hilex.core.agent.reviewMutationPath
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.bindingOwner
@@ -16,22 +17,29 @@ import kotlinx.serialization.json.put
 internal class WorkflowReviewTarget private constructor(
     val path: String,
     val tools: Set<String>,
+    val listedDocuments: Set<String>,
 ) {
     fun matches(
         name: String,
         arguments: String,
-    ): Boolean = concretePath(name, arguments) != null
+    ): Boolean = name in tools && matchesReviewArguments(name, arguments, path, listedDocuments)
 
     fun concretePath(
         name: String,
         arguments: String,
     ): String? = if (name in tools) reviewMutationPath(name, arguments, path) else null
 
-    fun kind(): String =
+    fun kind(exposedBuiltIns: Set<String> = tools): String =
         prefix +
             buildJsonObject {
                 put("path", path)
                 put("tools", JsonArray(tools.sorted().map(::JsonPrimitive)))
+                if (tools == setOf("read")) {
+                    put(
+                        "discoveryTools",
+                        JsonArray(exposedBuiltIns.intersect(evidenceTools).sorted().map(::JsonPrimitive)),
+                    )
+                }
             }
 
     companion object {
@@ -44,11 +52,19 @@ internal class WorkflowReviewTarget private constructor(
         fun create(
             path: String,
             tools: Set<String>,
+            listedDocuments: Set<String> = emptySet(),
         ): WorkflowReviewTarget? {
-            val validTools = tools.isNotEmpty() && mutations.containsAll(tools)
-            val validPath = isReviewDocument(path) || (tools == setOf("write") && isReviewPackageDirectory(path))
-            return if (validTools && validPath) {
-                WorkflowReviewTarget(path, tools)
+            val valid =
+                if (listedDocuments.isNotEmpty()) {
+                    tools.isNotEmpty() && setOf("read", "glob").containsAll(tools) && isReviewPackageDirectory(path) &&
+                        listedDocuments.all { isReviewDocument(it) && it.substringBeforeLast('/') == path }
+                } else if (isReviewPackageDirectory(path)) {
+                    tools in setOf(setOf("read"), setOf("glob"), setOf("write"))
+                } else {
+                    isReviewDocument(path) && tools.isNotEmpty() && mutations.containsAll(tools)
+                }
+            return if (valid) {
+                WorkflowReviewTarget(path, tools, listedDocuments)
             } else {
                 null
             }
@@ -60,6 +76,14 @@ internal class WorkflowReviewTarget private constructor(
             } catch (_: IllegalArgumentException) {
                 null
             }
+
+        fun discoveryTools(kind: String): Set<String>? {
+            val obj = parseObject(kind.removePrefix(prefix))
+            if (obj?.get("tools") != JsonArray(listOf(JsonPrimitive("read")))) return null
+            return (obj["discoveryTools"] as? JsonArray).orEmpty().mapNotNullTo(mutableSetOf()) {
+                (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content
+            }
+        }
 
         fun parse(kind: String): WorkflowReviewTarget? {
             if (!kind.startsWith(prefix)) return null

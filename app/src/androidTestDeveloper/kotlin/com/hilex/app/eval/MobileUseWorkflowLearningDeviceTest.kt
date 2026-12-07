@@ -65,11 +65,29 @@ class MobileUseWorkflowLearningDeviceTest {
             .bufferedReader()
             .use { it.readText().trim() }
     }
+    private val postAnswerOnly get() =
+        InstrumentationRegistry.getArguments().getString("helixWorkflowPostAnswerOnly") == "true"
     private val versionGoal = "在 Chrome 打开版本页，告诉我当前版本号，并停留在该页。"
     private val actions = setOf("ui_set_text", "ui_click", "ui_click_match", "ui_scroll", "ui_gesture")
     private val navigationActions =
         actions +
             setOf("ui_launch", "ui_ime_enter", "ui_back", "ui_home", "ui_system", "ui_long_click", "ui_set_progress")
+
+    @Test
+    fun supplementsAnExistingRouteAndRetainsItsOriginalMarkdown() =
+        runBlocking(Dispatchers.IO) {
+            app.runtimeRecoveryReady.await()
+            val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
+            try {
+                c.pluginService.setEnabled(plugin.id, true)
+                OwnedAccessibilityBackend(app).use { backend ->
+                    backend.connect()
+                    WorkflowIsolationFixture(app).verifyDocumentChanges(JSONObject())
+                }
+            } finally {
+                c.pluginService.setEnabled(plugin.id, plugin.enabled)
+            }
+        }
 
     @Test
     fun independentlyResetsChromeBetweenChats() =
@@ -145,6 +163,7 @@ class MobileUseWorkflowLearningDeviceTest {
             val optIn = InstrumentationRegistry.getArguments().getString("helixRealWorkflowLearning")
             assumeTrue("Requires real-model learning opt-in", optIn != null)
             require(optIn == "true")
+            require(!postAnswerOnly || !chrome) { "Post-answer discovery requires the local fixture" }
             app.runtimeRecoveryReady.await()
             check(
                 c.storage.turns
@@ -229,6 +248,10 @@ class MobileUseWorkflowLearningDeviceTest {
                             learned = persistedWorkflows(calls)
                             check(learned.isNotEmpty()) { "No saved Markdown matches a successful file mutation" }
                             verifyMemoryIsolation(session, learned, row)
+                            if (postAnswerOnly) {
+                                verifyPostAnswerDiscovery(session, value, row, learned.single(), reviewFacts, calls)
+                                return@runBlocking
+                            }
                             val createdAfterAnswer = learned.any { createdAfterAnswer(it, reviewFacts, calls) }
                             row.put("createdAfterAnswer", createdAfterAnswer)
                             check(createdAfterAnswer) { "No successful write from the accepted post-answer request" }
@@ -249,6 +272,7 @@ class MobileUseWorkflowLearningDeviceTest {
                         }
                     } catch (failure: Exception) {
                         row.put("roundFailure", failure.toString()).put("outcomePassed", false)
+                        if (postAnswerOnly) throw failure
                     } finally {
                         output.parentFile!!.mkdirs()
                         output.writeText(evidence.toString(2))
@@ -330,6 +354,9 @@ class MobileUseWorkflowLearningDeviceTest {
         val prompt =
             if (addressNavigation) {
                 versionGoal
+            } else if (postAnswerOnly) {
+                "请使用 Mobile Use 在测试应用 $fixture 提交测试值“$value”一次，核实后停留在完成页，只回复实际完成标记。" +
+                    "提交前跳过经验笔记查询，看到完成标记就先答复。只操作此测试应用，不使用终端。"
             } else if (chrome) {
                 "请使用 Mobile Use 打开 Google Chrome 设置里的“$value”页面，告诉我其中两个可选项并停留在该页面。不要更改任何选项，只操作 Chrome。"
             } else {
@@ -527,6 +554,49 @@ class MobileUseWorkflowLearningDeviceTest {
         val target = marker.getString("reviewPath")
         return target in setOf(entry.filePath, entry.filePath.substringBeforeLast('/')) &&
             calls.take(write).any { emptyCreateEvidence(it, entry.filePath, target) }
+    }
+
+    private fun verifyPostAnswerDiscovery(
+        session: String,
+        value: String,
+        row: JSONObject,
+        entry: MobileUseWorkflowEntry,
+        requests: JSONArray,
+        calls: List<ToolCallEntity>,
+    ) {
+        check(row.getBoolean("outcomePassed"))
+        val turn =
+            c.storage.turns
+                .listBySession(session)
+                .single()
+                .id
+        val messages = c.storage.messages.byTurn(turn)
+        val marker = messages.single { WorkflowReviewTarget.parse(it.kind) != null }
+        val answer = messages.single { it.role == "ASSISTANT" && it.kind == "TEXT" && it.sequence < marker.sequence }
+        check(
+            "TEST_DONE:$value" in
+                c.storage.messages
+                    .readContent(answer)
+                    .orEmpty(),
+        )
+        val directory = entry.filePath.substringBeforeLast('/')
+        val review = requireNotNull(WorkflowReviewTarget.parse(marker.kind))
+        check(review.path == directory && review.tools == setOf("read"))
+        val reviewModels =
+            (0 until requests.length())
+                .map(requests::getJSONObject)
+                .filter {
+                    it.optBoolean("originalAnswerDelivered") && it.optBoolean("reviewInstructionDelivered")
+                }.map { it.getString("modelCallId") }
+                .toSet()
+        val post = calls.filter { it.modelCallId in reviewModels }
+        check(post.map { it.name } == listOf("read", "write"))
+        check(calls.takeLast(post.size) == post)
+        check(calls.dropLast(post.size).none { "scope:mobile-use:" in it.argsJson })
+        check(emptyCreateEvidence(post.first(), entry.filePath, directory))
+        check(JSONObject(post.last().argsJson).getString("path") == entry.filePath)
+        check(payload(post.last())?.getBoolean("overwritten") == false && entry.markdown.isNotBlank())
+        row.put("originalAnswer", c.storage.messages.readContent(answer)).put("savedNote", entry.filePath)
     }
 
     private fun deliveredCreateReview(facts: JSONObject): Boolean {

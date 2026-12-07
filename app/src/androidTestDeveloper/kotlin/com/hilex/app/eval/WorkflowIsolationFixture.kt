@@ -41,7 +41,7 @@ internal class WorkflowIsolationFixture(
         return entry
     }
 
-    private fun verifyDocumentChanges(row: JSONObject) {
+    fun verifyDocumentChanges(row: JSONObject) {
         val title = "Fixture ${UUID.randomUUID()}"
         val path = "scope:mobile-use:$pkg/$title.md"
         val target = JSONObject().put("path", path)
@@ -54,7 +54,16 @@ internal class WorkflowIsolationFixture(
         }
         inAuthorizedSession { _, turn ->
             val result = dispatch(turn, "read", target) as ToolDispatchOutcome.Succeeded
-            check(JSONObject(result.result.payload).getString("text") == "Open Settings.")
+            val original = JSONObject(result.result.payload).getString("text")
+            check(original == "Open Settings.")
+            val expanded = "$original\n\nConfirm the Settings title."
+            val append = JSONObject().put("path", path).put("oldText", original).put("newText", expanded)
+            check(dispatch(turn, "edit", append) is ToolDispatchOutcome.Succeeded)
+        }
+        inAuthorizedSession { _, turn ->
+            val result = dispatch(turn, "read", target) as ToolDispatchOutcome.Succeeded
+            val persisted = JSONObject(result.result.payload).getString("text")
+            check(persisted == "Open Settings.\n\nConfirm the Settings title.")
             check(dispatch(turn, "files_delete", target) is ToolDispatchOutcome.Succeeded)
         }
         inAuthorizedSession { _, turn ->

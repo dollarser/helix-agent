@@ -109,6 +109,23 @@ class AgentLoopHeadlessTest {
         }
     }
 
+    @Test fun discoveryReadsOnlyThePackageThenOneListedDocumentOrAnExactNewTitle() {
+        val dir = "scope:mobile-use:org.example.app"
+        val listed = setOf("$dir/已有.md")
+
+        fun read(path: String) = """{"path":"$path"}"""
+
+        fun glob(pattern: String) = """{"path":"$dir","pattern":"$pattern"}"""
+        assertTrue(matchesReviewArguments("read", read(dir), dir))
+        assertFalse(matchesReviewArguments("read", read(listed.single()), dir))
+        assertTrue(matchesReviewArguments("read", read(listed.single()), dir, listed))
+        assertTrue(matchesReviewArguments("glob", glob("新建.md"), dir, listed))
+        assertFalse(matchesReviewArguments("read", read("$dir/其他.md"), dir, listed))
+        for (pattern in listOf("*.md", "../新建.md", "已有.md", "a?.md", "**/新建.md")) {
+            assertFalse(matchesReviewArguments("glob", glob(pattern), dir, listed))
+        }
+    }
+
     @Test fun finalReviewOpensOnlyOnceAndRejectsExtraCallsBeforeDispatch() =
         runBlocking {
             val path = "scope:mobile-use:com.example/open.md"

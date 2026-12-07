@@ -429,3 +429,21 @@ API 36 Developer Debug 诊断候选的内置模型实测通过：首轮操作后
 ## Decision history — 2026-12-04：插件私有命名空间更名
 
 随内置插件及其消费者统一使用 `com.hilex.agent`。旧键 `com.helix.agent` 按未知扩展处理；仅声明旧键的清单无法注册原生 runtime。
+
+## Decision history — 2026-12-07：续跑时复用当前上下文中的应用经验
+
+同一授权包和操作路线在续跑或重试时可以复用当前上下文中可见的笔记正文。只有标题、所需步骤已被压缩掉、目标包或当前路线改变时，重新判断需要什么内容，按相关标题读取，并在当前界面核对。此项调整只影响模型查阅指引，经验维护仍要求当前轮次的文件工具证据和授权。Claude Code 的自动记忆也将详细主题留在文件中，由模型在需要相关内容时读取。[Claude Code memory](https://code.claude.com/docs/en/memory.md)
+
+## Decision history — 2026-12-07：成功任务收尾时可选补查应用经验
+
+复核既有研究：11 月的 Mobile Use 审查记录描述了当时的专用保存工具，12 月 4 日本 ADR 已将其替换为普通文件工具。Claude Code 官方文档确认模型按未来会话是否用得到来决定是否保存，并按需读取主题文件。本地开源参考表区分了 Hermes 的 memory 和 skills；其中与操作路线直接对应的是 skills。[既有审查](../../research/topics/builtin-host-model-boundaries-2026-11-26.md) · [开源参考表](../../references/open-source-projects.md) · [Claude Code 自动记忆](https://code.claude.com/docs/en/memory.md#auto-memory)
+
+Hermes 在已有最终答复、未中断且达到复盘触发条件时，可以从会话快照启动复盘。技能复盘提示优先修订本次用过的相关技能，其次列出并查看已有技能，均不适用才考虑新建。顺利完成而没有新经验时可直接结束；未验证的失败步骤不能写成可行路线。启动复盘抛错时仍返回原轮结果，后台复盘异常单独记录。Helix 采用这种可跳过的复盘和先查重再维护的做法；以下按 Android 包收窄范围的规则由宿主根据本机可验证的回执执行。[Hermes 轮次收尾](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/turn_finalizer.py#L731-L768) · [技能复盘提示](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/background_review.py#L182-L305) · [后台异常处理](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/background_review.py#L1023-L1062)
+
+本轮已交付答复且缺少可用笔记证据时，如果成功动作的回执能唯一确定同一个包，且当前授权仍允许访问该包，宿主可提供一次补查。模型结合实际观察判断业务结果和路线价值，可直接结束，也可用本轮已暴露的 `read` 读取该包的 `scope:mobile-use:<packageName>` 目录。只有观察、没有成功动作，或无法唯一确定包时，跳过补查。已有本轮目录、精确查找或文件正文回执时，沿用前述证据路径。
+
+- 完整空目录沿用首份笔记的新建规则，只允许 `write` 一个直接 `.md` 子文档。
+- 非空目录先按标题查重。有关联标题时，只可 `read` 目录回执中精确列出的对应笔记；完整读回正文后，可用 `edit` 补充本次验证的新步骤、适用条件或成功判据，也可修正原有步骤，保留仍然有效的内容。只有整条路线已证实失效时才可 `files_delete`。已有内容足以复用时即可结束。
+- 已列标题均不适用且有值得保存的新路线时，可在同一包目录用 `glob` 查拟用的精确文件名。完整未命中才允许 `write` 新建该路径；命中不能覆盖。不完整、失败或路径不符的回执不能证明目标不存在。
+
+每一步仍校验原会话、包授权和具体工具范围。补查被跳过、拒绝、取消或失败时，保留原任务结果；维护效果未知时沿原调用身份只读复核。复盘只处理笔记，不重做应用任务。

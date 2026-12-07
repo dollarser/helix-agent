@@ -214,7 +214,7 @@ private fun pluginReviewNotice(
                 ) ?: return@let null
             com.hilex.core.agent.TurnMessageDraft(
                 com.hilex.core.model.ModelRole.SYSTEM,
-                target.kind(),
+                target.kind(names.filterValues { it == WorkflowReviewTarget.builtIn }.keys),
                 offer.instructions,
             )
         }
