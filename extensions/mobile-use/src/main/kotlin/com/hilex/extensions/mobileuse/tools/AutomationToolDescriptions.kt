@@ -109,9 +109,9 @@ private const val SCROLL_DESCRIPTION =
         "For coordinate/canvas gestures use ui_device, ui_screenshot and ui_gesture instead."
 
 private const val WAIT_DESCRIPTION =
-    "Read-only wait. Optional packageName must exactly match every successful observation or stop immediately: " +
+    "Read-only wait. With packageName alone, present waits for its window. Reuse tokens from observation. " +
+        "FOUND does not prove task success. With a selector or other condition, a different package stops the wait: " +
         "status and waitStatus are PACKAGE_MISMATCH; no screen content or actions. " +
-        "Backend and configuration stay unchanged. " +
         "Use present/absent with an expected selector. changed/stable may use the whole screen; on dynamic pages " +
         "scope stable to a selector. changed compares to this wait's first read, not the pre-action screen. " +
         "Set timeoutMillis (max 60000); normally omit pollMillis (default 100, range 50..1000). " +

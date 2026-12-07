@@ -57,6 +57,24 @@ class AutomationPrivilegedSemanticHostTest {
         assertEquals(0, backend.actions)
     }
 
+    @Test fun displayPreflightAndScopedMissingTargetRetainTheirEvidence() {
+        for (status in listOf(
+            "BACKGROUND_DISPLAY_UNAVAILABLE",
+            "BACKGROUND_DISPLAY_STALE",
+            "BACKGROUND_BACKEND_UNAVAILABLE",
+            "BACKGROUND_ANDROID_UNSUPPORTED",
+        )) {
+            backend.observedFailure = status
+            assertEquals(status, host.snapshot(call, backend).status.name)
+        }
+        backend.observedFailure = "SCOPED_WINDOW_UNCONFIRMED"
+        val missing = host.snapshot(call, backend)
+        assertEquals(AutomationSnapshotStatus.TARGET_UNAVAILABLE, missing.status)
+        assertEquals(AutomationDisplayIssue.SCOPED_WINDOW_UNCONFIRMED, missing.targetEvidence)
+        assertNull(missing.snapshot)
+        assertEquals(0, backend.actions)
+    }
+
     @Test fun absentApplicationIsAMissingTargetAndCannotReusePreviousNodeTokens() {
         val token = requireNotNull(host.snapshot(call, backend).snapshot).nodes.single().token
         backend.observed = null

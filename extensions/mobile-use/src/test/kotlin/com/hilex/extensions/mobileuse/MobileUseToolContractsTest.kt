@@ -40,7 +40,7 @@ class MobileUseToolContractsTest {
         assertTrue(entry.toByteArray().size < 4096)
         assertTrue(entry.contains("do not read every reference before starting"))
         assertTrue(entry.contains("Observe the authorized target"))
-        assertTrue(entry.contains("Launch only if it is not already open"))
+        assertTrue(entry.contains("launch once unless already dispatched"))
         assertTrue(entry.contains("references/android-ui-reference.md"))
         assertTrue(entry.contains("by text without clickable=true"))
         assertTrue(entry.contains("nonempty clickTargetToken as ui_click's token"))

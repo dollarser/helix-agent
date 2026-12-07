@@ -1,6 +1,7 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
 import android.content.ComponentName
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 
@@ -51,6 +52,19 @@ internal fun visualTarget(
         semanticAvailable = false,
         taskId = task.id,
     )
+}
+
+internal fun missingVisualTargetEvidence(
+    windows: List<VisualWindow>,
+    tasks: List<VisualTask>,
+    displayId: Int,
+): AutomationDisplayIssue? {
+    val count = tasks.count { it.displayId == displayId }
+    return when {
+        count == 0 && windows.isEmpty() -> AutomationDisplayIssue.NO_VISIBLE_APP_WINDOW_OR_TASK
+        count > 1 -> AutomationDisplayIssue.MULTIPLE_VISIBLE_TASKS
+        else -> null
+    }
 }
 
 /** Same privileged ActivityTaskManager facts already used for task retention; no guessed package. */

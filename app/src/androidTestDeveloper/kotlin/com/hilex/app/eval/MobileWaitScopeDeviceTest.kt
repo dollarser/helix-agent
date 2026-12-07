@@ -32,6 +32,37 @@ class MobileWaitScopeDeviceTest {
     private val fixture = MobileInteractionFixture()
     private val target = InstrumentationRegistry.getInstrumentation().context.packageName
 
+    @Test fun launchedFixtureWindowAndRequestedControlAreVerifiedSeparately() =
+        kotlinx.coroutines.runBlocking {
+            app.runtimeRecoveryReady.await()
+            OwnedAccessibilityBackend(app).use { backend ->
+                backend.connect()
+                androidx.test.core.app.ActivityScenario.launch(com.hilex.app.MainActivity::class.java).use {
+                    MobileInteractionSession(app, setOf(app.packageName, target)).use { session ->
+                        val scope = buildJsonObject { put("packageName", target) }
+                        val launch = session.output("ui_launch", scope)
+                        assertEquals("DISPATCHED", launch.getValue("status").jsonPrimitive.content)
+                        val visible = session.output("ui_wait", scope)
+                        assertWaitSchema(visible)
+                        assertEquals(
+                            visible["status"].toString(),
+                            "FOUND",
+                            visible.getValue("waitStatus").jsonPrimitive.content,
+                        )
+                        assertEquals(target, visible.getValue("targetPackage").jsonPrimitive.content)
+                        val selector =
+                            buildJsonObject {
+                                put("packageName", target)
+                                put("text", "missing fixture button")
+                                put("timeoutMillis", 700)
+                            }
+                        val missing = session.output("ui_wait", selector)
+                        assertEquals("TIMED_OUT", missing.getValue("waitStatus").jsonPrimitive.content)
+                    }
+                }
+            }
+        }
+
     @Test fun limitedDuplicateTargetsDoNotSuggestUniqueClick() =
         exercise("duplicate-targets") { session, evidence ->
             val selector = fixture.json("""{"text":"Wait duplicate target"}""")

@@ -1,5 +1,6 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayLifecycle
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayPresentation
 import org.junit.Assert.assertEquals
@@ -86,6 +87,22 @@ class ShizukuDisplayLifecycleTest {
         permitted = false
         owner.report(AutomationDisplayLifecycle.RELEASED)
         assertEquals(null, events.last().lastObservedPackage)
+    }
+
+    @Test fun activeDisplayReportsMissingTargetWithoutClaimingTheAppIsClosed() {
+        val events = mutableListOf<AutomationDisplayPresentation>()
+        val owner = ShizukuDisplayLifecycle("s", "t", 1, events::add, { true }) {}
+        owner.report(AutomationDisplayLifecycle.ACTIVE)
+        owner.refused("SCOPED_WINDOW_UNCONFIRMED")
+        assertEquals(AutomationDisplayLifecycle.ACTIVE, events.last().lifecycle)
+        assertEquals(AutomationDisplayIssue.SCOPED_WINDOW_UNCONFIRMED, events.last().issue)
+        owner.refused("MAIN_DISPLAY_IN_USE")
+        assertEquals(AutomationDisplayIssue.MAIN_DISPLAY_IN_USE, events.last().issue)
+        owner.observedPackage("example.authorized")
+        assertEquals(null, events.last().issue)
+        owner.report(AutomationDisplayLifecycle.RELEASED)
+        owner.refused("TARGET_UNAVAILABLE")
+        assertEquals(null, events.last().issue)
     }
 
     @Test fun lostConnectionOrUnconfirmedReplyNeverClaimsRelease() {

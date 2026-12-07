@@ -1,5 +1,6 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.sameWindow
 import org.junit.Assert.assertEquals
@@ -32,6 +33,19 @@ class BackgroundVisualTargetTest {
             -1,
             requireNotNull(visualTarget(display, true, listOf(window, window.copy(id = 11)), listOf(task))).windowId,
         )
+    }
+
+    @Test fun evidenceUsesOnlyWindowsAndVisibleTasksOnTheOwnedDisplay() {
+        assertEquals(
+            AutomationDisplayIssue.NO_VISIBLE_APP_WINDOW_OR_TASK,
+            missingVisualTargetEvidence(emptyList(), listOf(task.copy(displayId = 0)), display.id),
+        )
+        assertEquals(
+            AutomationDisplayIssue.MULTIPLE_VISIBLE_TASKS,
+            missingVisualTargetEvidence(emptyList(), listOf(task, task.copy(id = 43)), display.id),
+        )
+        assertNull(missingVisualTargetEvidence(listOf(window), emptyList(), display.id))
+        assertNull(missingVisualTargetEvidence(emptyList(), listOf(task), display.id))
     }
 
     @Test fun invalidWindowOrUnownedDisplayCannotMintAFrameTarget() {

@@ -8,6 +8,7 @@ import com.hilex.core.model.VisionLimits
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
@@ -32,7 +33,11 @@ internal class PrivilegedDeviceService(
         reply: Parcel,
     ) {
         check(allowed())
-        val target = mobileUseStageTiming("target_${request.operation.name.lowercase()}") { targetFor(request) }
+        var missingTarget: AutomationDisplayIssue? = null
+        val target =
+            mobileUseStageTiming("target_${request.operation.name.lowercase()}") {
+                targetFor(request) { missingTarget = it }
+            }
         var responseTarget = target
         var image: SharedMemory? = null
         var gestureReply: PrivilegedGestureReply? = null
@@ -48,7 +53,7 @@ internal class PrivilegedDeviceService(
                 }
 
                 AutomationDeviceOperation.OBSERVE -> {
-                    if (target == null) "TARGET_UNAVAILABLE" else "READY"
+                    if (target == null) missingTarget?.name ?: "TARGET_UNAVAILABLE" else "READY"
                 }
 
                 AutomationDeviceOperation.SCREENSHOT -> {
@@ -208,7 +213,10 @@ internal class PrivilegedDeviceService(
 
     private fun allowed(): Boolean = ShizukuExecutionGuard.check(guard)
 
-    private fun targetFor(request: AutomationDeviceRequest): AutomationDisplayTarget? {
+    private fun targetFor(
+        request: AutomationDeviceRequest,
+        evidence: (AutomationDisplayIssue?) -> Unit,
+    ): AutomationDisplayTarget? {
         val operation = request.operation
         if (operation == AutomationDeviceOperation.OBSERVE || operation == AutomationDeviceOperation.SCREENSHOT) {
             // Observe and capture must use the same settled window mapping, not opposite sides of a transition.
@@ -220,7 +228,10 @@ internal class PrivilegedDeviceService(
         } else if (operation == AutomationDeviceOperation.OBSERVE) {
             // WindowManager synchronization may finish before Accessibility's final bounds update arrives.
             stableCoordinateTarget(
-                read = { screen.deviceTarget(allowVisualFallback = request.wholeDisplay) },
+                read = {
+                    evidence(null)
+                    screen.deviceTarget(allowVisualFallback = request.wholeDisplay, evidence = evidence)
+                },
                 allowed = ::allowed,
                 now = android.os.SystemClock::uptimeMillis,
                 sleep = android.os.SystemClock::sleep,

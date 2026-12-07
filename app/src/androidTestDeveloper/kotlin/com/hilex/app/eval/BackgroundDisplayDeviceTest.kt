@@ -292,6 +292,7 @@ class BackgroundDisplayDeviceTest {
                 com.hilex.feature.conversation.presentation.DisplayExecutionState.ACTIVE,
                 activePresentation.state,
             )
+            assertEquals(null, activePresentation.issue)
             val diagnosticOwner =
                 com.hilex.app.diagnostics.BackgroundDisplayDiagnostics.owner(
                     activePresentation.generation,
@@ -500,6 +501,16 @@ class BackgroundDisplayDeviceTest {
             assertEquals(capability, "true", emptyTarget.getValue(capability).jsonPrimitive.content)
         }
         assertFalse(emptyTarget.containsKey("frame"))
+        val hint = emptyTarget.getValue("recoveryHint").jsonPrimitive.content
+        assertTrue(hint, hint.contains("this scoped read did not use whole-display task lookup"))
+        assertTrue(hint, hint.contains("ui_launch once"))
+        val host =
+            container.chatService.displayExecutions.value
+                .single { it.sessionId == session && it.turnId == turn }
+        assertEquals(
+            com.hilex.feature.conversation.presentation.DisplayExecutionIssue.SCOPED_WINDOW_UNCONFIRMED,
+            host.issue,
+        )
     }
 
     private fun verifyCrossTurnRetention(

@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hilex.app.R
+import com.hilex.feature.conversation.presentation.DisplayExecutionIssue
 import com.hilex.feature.conversation.presentation.DisplayExecutionState
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 
@@ -26,6 +27,20 @@ internal fun displayExecutionLabel(state: DisplayExecutionState): Int =
         DisplayExecutionState.RELEASE_UNKNOWN -> R.string.display_live_release_unknown
         DisplayExecutionState.UNAVAILABLE -> R.string.display_live_unavailable
         DisplayExecutionState.UNKNOWN -> R.string.display_live_unknown
+    }
+
+internal fun displayIssueLabel(issue: DisplayExecutionIssue): Int =
+    when (issue) {
+        DisplayExecutionIssue.NO_VISIBLE_APP_WINDOW_OR_TASK -> R.string.display_reason_no_visible_app_window_or_task
+        DisplayExecutionIssue.MULTIPLE_VISIBLE_TASKS -> R.string.display_reason_multiple_visible_tasks
+        DisplayExecutionIssue.TASK_METADATA_UNAVAILABLE -> R.string.display_reason_task_metadata_unavailable
+        DisplayExecutionIssue.SCOPED_WINDOW_UNCONFIRMED -> R.string.display_reason_scoped_window_unconfirmed
+        DisplayExecutionIssue.TARGET_UNAVAILABLE -> R.string.display_reason_target_unavailable
+        DisplayExecutionIssue.MAIN_DISPLAY_IN_USE -> R.string.display_reason_main_display_in_use
+        DisplayExecutionIssue.BACKGROUND_ANDROID_UNSUPPORTED -> R.string.display_reason_background_android_unsupported
+        DisplayExecutionIssue.BACKGROUND_BACKEND_UNAVAILABLE -> R.string.display_reason_background_backend_unavailable
+        DisplayExecutionIssue.BACKGROUND_DISPLAY_STALE -> R.string.display_reason_background_display_stale
+        DisplayExecutionIssue.BACKGROUND_DISPLAY_UNAVAILABLE -> R.string.display_reason_background_display_unavailable
     }
 
 @Composable
@@ -44,6 +59,9 @@ internal fun DisplayExecutionStatus(value: DisplayExecutionUi?) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            value.issue?.let { issue ->
+                Text(stringResource(displayIssueLabel(issue)), style = MaterialTheme.typography.bodySmall)
+            }
             value.lastObservedPackage?.let { target ->
                 Text(
                     stringResource(R.string.display_live_target, target),

@@ -85,7 +85,7 @@ class AutomationTools(
             descriptor(SCROLL, ToolOperationClass.EXTERNAL_ACTION, scrollInput(), actionOutput(observeAfter = true)),
             descriptor(BACK, ToolOperationClass.EXTERNAL_ACTION, emptyObject(), actionOutput()),
             descriptor(HOME, ToolOperationClass.EXTERNAL_ACTION, emptyObject(), actionOutput()),
-            descriptor(WAIT, ToolOperationClass.READ_ONLY, waitInput(), findOutput()),
+            descriptor(WAIT, ToolOperationClass.READ_ONLY, waitInput(), findOutput(includeObservation = true)),
         )
 
     fun register(registry: ToolRegistry) {
@@ -308,8 +308,13 @@ class AutomationTools(
             put("returnedNodeCount", JsonPrimitive(result.matches.size))
             put("maxResults", JsonPrimitive(query.maxResults))
             observation?.snapshot?.let {
+                if (query.packageName == it.packageName) put("targetPackage", JsonPrimitive(it.packageName))
                 put("captureTruncated", JsonPrimitive(it.truncated))
                 put("observedAtMillis", JsonPrimitive(it.createdAt.toEpochMilli()))
+            }
+            if (result.status == AutomationWaitStatus.FOUND && result.matchCount == null && observation != null) {
+                // Package visibility is not a node match. Return usable state without taking a second snapshot.
+                put("observation", snapshotJson(observation, query.maxResults, 12 * 1024))
             }
             result.matchCount?.let { count ->
                 val queryTruncated = count > query.maxResults
@@ -368,7 +373,11 @@ class AutomationTools(
         }
     }
 
-    private fun snapshotJson(result: AutomationSnapshotResult): JsonObject =
+    private fun snapshotJson(
+        result: AutomationSnapshotResult,
+        maxNodes: Int = AutomationSnapshotProjection.MAX_NODES,
+        maxBytes: Int = AutomationSnapshotProjection.MAX_BYTES,
+    ): JsonObject =
         buildJsonObject {
             put("status", JsonPrimitive(result.status.name))
             recoveryJson(result).forEach { (key, value) -> put(key, value) }
@@ -377,7 +386,7 @@ class AutomationTools(
                 put("windowId", JsonPrimitive(snapshot.windowId))
                 put("generation", JsonPrimitive(snapshot.generation))
                 put("observedAtMillis", JsonPrimitive(snapshot.createdAt.toEpochMilli()))
-                val projection = AutomationSnapshotProjection(snapshot)
+                val projection = AutomationSnapshotProjection(snapshot, maxNodes, maxBytes)
                 put("nodes", JsonArray(projection.nodes))
                 put("returnedNodeCount", JsonPrimitive(projection.nodes.size))
                 if (projection.limited) {
@@ -390,7 +399,7 @@ class AutomationTools(
                         put(
                             "recoveryHint",
                             JsonPrimitive(
-                                "Model output is limited to 200 nodes and 128 KiB. " +
+                                "Model output is limited to $maxNodes nodes and ${maxBytes / 1024} KiB. " +
                                     "Use ui_find for a specific observed label/attribute in the captured tree. " +
                                     "OUTPUT_LIMIT is separate from collection limits; " +
                                     "do not assume omitted controls are absent.",
@@ -434,7 +443,9 @@ class AutomationTools(
         packageName: String? = null,
     ): JsonObject =
         buildJsonObject {
-            missingTargetHint(result.status.name)?.let { put("recoveryHint", JsonPrimitive(it)) }
+            missingTargetHint(result.status.name, result.backend == "task_display", result.targetEvidence)?.let {
+                put("recoveryHint", JsonPrimitive(it))
+            }
             result.snapshot?.let { snapshot ->
                 put("truncated", JsonPrimitive(snapshot.truncated))
                 put("capturedNodeCount", JsonPrimitive(snapshot.nodes.size))
@@ -685,6 +696,16 @@ class AutomationTools(
         fields["packageName"] = str(255)
         if (includeWait) {
             fields["timeoutMillis"] = integer(1, 60_000)
+            fields["packageName"] =
+                JsonObject(
+                    str(255) + (
+                        "description" to
+                            JsonPrimitive(
+                                "Alone with present: wait for this package window. " +
+                                    "With node selectors or other conditions: require this package on each read.",
+                            )
+                    ),
+                )
             fields["stableMillis"] = integer(50, 60_000)
             fields["condition"] =
                 buildJsonObject {
@@ -701,7 +722,7 @@ class AutomationTools(
         optionalObservation: Boolean = false,
     ): JsonObject = AutomationToolSchemas.actionOutput(observeAfter, optionalObservation, snapshotOutput())
 
-    private fun findOutput() =
+    private fun findOutput(includeObservation: Boolean = false) =
         obj(
             mapOf(
                 "status" to str(64),
@@ -725,7 +746,7 @@ class AutomationTools(
                 "suggestedAction" to str(32),
                 "suggestedClickToken" to str(32),
                 "actionHint" to str(256),
-            ),
+            ) + if (includeObservation) mapOf("observation" to snapshotOutput()) else emptyMap(),
             listOf("status", "nodes"),
         )
 

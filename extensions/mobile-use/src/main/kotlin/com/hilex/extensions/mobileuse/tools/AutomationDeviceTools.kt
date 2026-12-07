@@ -84,8 +84,8 @@ class AutomationDeviceTools(
                 obj(mapOf("packageName" to str(255)), "packageName"),
                 actionOutput(),
                 "Open an authorized app by its known package name. After dispatch the first read may still " +
-                    "show the previous screen. Observe the target package or use a bounded ui_wait for an expected " +
-                    "control before reporting the result. Do not repeat a dispatched launch to wait for it. " +
+                    "show the previous screen. Use bounded ui_wait(packageName=target) for visibility, then verify " +
+                    "the expected control. Do not repeat a dispatched launch to wait for it. " +
                     "Leave the current screen in place on completion in both display modes.",
             ),
             descriptor(
@@ -399,7 +399,13 @@ class AutomationDeviceTools(
             put("backendReady", JsonPrimitive(observation.backendReady))
             put("targetAvailable", JsonPrimitive(observation.targetAvailable))
             put("semanticAvailable", JsonPrimitive(observation.semanticAvailable))
-            missingTargetHint(observation.status)?.let { put("recoveryHint", JsonPrimitive(it)) }
+            missingTargetHint(
+                observation.status,
+                observation.backgroundDisplay == true,
+                observation.targetEvidence,
+            )?.let {
+                put("recoveryHint", JsonPrimitive(it))
+            }
             put("systemActions", JsonArray(observation.systemActions.map { JsonPrimitive(actionName(it)) }))
             observation.backgroundDisplay?.let { background ->
                 put("executionDisplay", JsonPrimitive(if (background) "background" else "main"))

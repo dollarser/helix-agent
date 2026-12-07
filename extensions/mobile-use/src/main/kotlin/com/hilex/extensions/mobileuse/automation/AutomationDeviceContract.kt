@@ -67,6 +67,7 @@ data class AutomationDeviceObservation(
     val semanticSupported: Boolean = false,
     val backendReady: Boolean = false,
     val backgroundDisplay: Boolean? = null,
+    val targetEvidence: AutomationDisplayIssue? = null,
 ) {
     val targetAvailable: Boolean get() = frame != null
     val semanticAvailable: Boolean get() = frame?.target?.semanticAvailable == true

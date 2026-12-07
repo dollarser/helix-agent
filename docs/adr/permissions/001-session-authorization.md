@@ -922,3 +922,11 @@ API 36 日常模拟器 Advanced Debug 本轮 25 项预览设备检查通过。�
 ## Decision history — 2026-12-06 Mobile Use 就地授权
 
 Mobile Use 设置直接展示宿主的无障碍、Shizuku 和 Root 授权控件。会话选择遇到不可用的执行引擎时，用户从原授权提示进入此页，返回后重新检查就绪状态。插件管理列表省略笼统的“未连接”，详细权限状态由宿主控件显示。打开设置、返回或保存操作范围均不授予系统权限。
+
+## Decision history — 2026-12-07 Mobile Use 目标窗口与启动等待
+
+窗口观察只能证明所选显示屏当前有哪些可访问的目标界面。用户任务需要进入已授权应用、当前可以操作而且尚未发出启动请求时，模型可以调用一次 `ui_launch`。单纯查询状态或要求关闭应用时不会因此获得打开应用的指令。启动派发后，模型可用已有 `packageName` 单独调用 `ui_wait` 等待目标包窗口；读到目标包的弹窗也满足该条件。等待特定文字或控件时仍须满足原条件。显示、包授权、暂停和原工具错误边界继续生效。
+
+2026-12-07 验收：`scripts/check-all.sh --debug` 通过。独立 API 36 模拟器的 Developer Debug 七项设备回归通过，覆盖真实启动后的包窗口与指定控件等待、窗口结果契约、限定范围的后台提示、后台显示复用与撤权释放，以及换目标重试、网络失败重试和旧效果未知时的新请求。重试用例使用回环模型核对请求与回填。日常 `Helix_API_36` 已覆盖安装同一 APK，安装摘要一致，首次安装时间保留。
+
+Callstack agent-device 的有界选择器等待支持按应用限定匹配；Android UI Automator 也区分等待应用可见和等待具体元素。Helix 根据当前显示上可读取的包信息判断窗口是否出现，缺少窗口时不推断进程状态。[agent-device 选择器](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md) · [Android UI Automator](https://developer.android.com/training/testing/other-components/ui-automator)

@@ -15,6 +15,8 @@ import com.hilex.extensions.mobileuse.automation.AutomationToolPort
 import com.hilex.extensions.mobileuse.tools.AutomationTools
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -57,13 +59,40 @@ class MobileUseObservationDeviceTest {
         assertEquals(0, port.reads)
     }
 
-    private fun execute(port: SyntheticObservationPort): ToolExecutorResult.Completed {
+    @Test fun packageWaitReportsVisibleWindowWithoutClaimingControlReadiness() {
+        val port = SyntheticObservationPort(false, transition = true)
+        val output = execute(port, AutomationTools.WAIT, """{"packageName":"synthetic.fixture"}""").output.jsonObject
+        val schema = AutomationTools(port).descriptors().single { it.name.value == AutomationTools.WAIT }.outputSchema
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, output))
+        assertEquals("FOUND", output.getValue("waitStatus").jsonPrimitive.content)
+        assertEquals("synthetic.fixture", output.getValue("targetPackage").jsonPrimitive.content)
+        assertEquals(0, output.getValue("nodes").jsonArray.size)
+        assertFalse(output.containsKey("matchCount"))
+        val observed = output.getValue("observation").jsonObject
+        assertEquals("synthetic.fixture", observed.getValue("packageName").jsonPrimitive.content)
+        val control =
+            observed
+                .getValue("nodes")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("fresh-2", control.getValue("token").jsonPrimitive.content)
+        assertFalse(output.containsKey("suggestedClickToken"))
+        assertEquals(2, port.reads)
+        assertEquals(0, port.actions)
+    }
+
+    private fun execute(
+        port: SyntheticObservationPort,
+        tool: String = AutomationTools.SCROLL,
+        args: String = """{"token":"original","direction":"forward"}""",
+    ): ToolExecutorResult.Completed {
         val call =
             ExecutableToolCall(
                 "synthetic-observation",
-                AutomationTools.SCROLL,
+                tool,
                 "1",
-                Json.parseToJsonElement("""{"token":"original","direction":"forward"}""").jsonObject,
+                Json.parseToJsonElement(args).jsonObject,
                 ExecutionTargetType.LOCAL_ANDROID,
                 Instant.now().plusSeconds(30),
                 object : CancelSignal {
@@ -76,6 +105,7 @@ class MobileUseObservationDeviceTest {
 
 private class SyntheticObservationPort(
     private val partial: Boolean,
+    private val transition: Boolean = false,
 ) : AutomationToolPort {
     var reads = 0
     var actions = 0
@@ -84,6 +114,7 @@ private class SyntheticObservationPort(
 
     override fun snapshot(): AutomationSnapshotResult {
         reads++
+        if (transition && reads == 1) return AutomationSnapshotResult(AutomationSnapshotStatus.TARGET_UNAVAILABLE)
         return AutomationSnapshotResult(
             AutomationSnapshotStatus.SUCCESS,
             AutomationSnapshot(

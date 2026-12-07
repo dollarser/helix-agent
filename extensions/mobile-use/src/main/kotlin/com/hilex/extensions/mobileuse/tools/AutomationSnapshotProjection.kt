@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 /** Collection and model output have independent budgets; the full tree remains available for targeting. */
 internal class AutomationSnapshotProjection(
     snapshot: AutomationSnapshot,
+    maxNodes: Int = MAX_NODES,
+    maxBytes: Int = MAX_BYTES,
 ) {
     val nodes: List<JsonObject>
     val limited: Boolean
@@ -25,7 +27,7 @@ internal class AutomationSnapshotProjection(
         for (node in relevant) {
             val value = AutomationNodeJson.compact(node, index)
             val size = value.toString().toByteArray(Charsets.UTF_8).size + 1
-            if (output.size >= MAX_NODES || bytes + size > MAX_BYTES) break
+            if (output.size >= maxNodes || bytes + size > maxBytes) break
             output += value
             bytes += size
         }

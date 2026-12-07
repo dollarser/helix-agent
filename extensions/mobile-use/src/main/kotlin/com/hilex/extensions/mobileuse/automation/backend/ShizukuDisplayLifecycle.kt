@@ -1,6 +1,7 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
 import android.os.IBinder
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayLifecycle
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayPresentation
 
@@ -16,6 +17,7 @@ internal class ShizukuDisplayLifecycle(
     private var state = AutomationDisplayLifecycle.CREATING
     private var terminal = false
     private var observed: String? = null
+    private var issue: AutomationDisplayIssue? = null
     private var service: IBinder? = null
     private val death = IBinder.DeathRecipient { report(AutomationDisplayLifecycle.CONNECTION_LOST) }
 
@@ -112,15 +114,22 @@ internal class ShizukuDisplayLifecycle(
         ) {
             return
         }
+        issue = null
         observed = value
         publish(snapshot())
     }
 
     @Synchronized
     fun refused(status: String) {
-        if (!terminal && state == AutomationDisplayLifecycle.CREATING) {
+        if (terminal) return
+        val next = AutomationDisplayIssue.entries.firstOrNull { it.name == status }
+        if (state == AutomationDisplayLifecycle.ACTIVE && (next != null || status == "SUCCEEDED")) {
+            issue = next
+            publish(snapshot())
+        } else if (state == AutomationDisplayLifecycle.CREATING) {
+            issue = next
             report(
-                if (status in setOf("BACKGROUND_DISPLAY_UNAVAILABLE", "BACKGROUND_DISPLAY_STALE")) {
+                if (next?.name?.startsWith("BACKGROUND_") == true) {
                     AutomationDisplayLifecycle.UNAVAILABLE
                 } else {
                     AutomationDisplayLifecycle.UNKNOWN
@@ -148,5 +157,8 @@ internal class ShizukuDisplayLifecycle(
             state,
             generation,
             observed?.takeIf(permittedPackage),
+            issue.takeIf {
+                state == AutomationDisplayLifecycle.ACTIVE || state == AutomationDisplayLifecycle.UNAVAILABLE
+            },
         )
 }

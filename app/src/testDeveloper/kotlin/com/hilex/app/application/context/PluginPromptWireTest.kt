@@ -189,7 +189,7 @@ class PluginPromptWireTest {
         assertTrue(description("ui_click").contains("verify the effect"))
         assertTrue(description("ui_find").contains("omit clickable=true"))
         assertTrue(description("ui_find").contains("clickTargetToken"))
-        assertTrue(description("ui_wait").contains("Optional packageName"))
+        assertTrue(description("ui_wait").contains("With packageName alone, present waits for its window"))
         assertTrue(description("ui_wait").contains("status and waitStatus are PACKAGE_MISMATCH"))
         assertTrue(system.contains("that screenshot's returned frame"))
         assertTrue(system.contains("never automatic replay"))

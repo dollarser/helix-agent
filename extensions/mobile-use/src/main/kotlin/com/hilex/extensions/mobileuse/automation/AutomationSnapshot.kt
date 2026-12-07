@@ -11,6 +11,10 @@ enum class AutomationSnapshotStatus {
     NO_ACTIVE_SESSION,
     TARGET_NOT_ALLOWLISTED,
     TARGET_UNAVAILABLE,
+    BACKGROUND_DISPLAY_UNAVAILABLE,
+    BACKGROUND_DISPLAY_STALE,
+    BACKGROUND_ANDROID_UNSUPPORTED,
+    BACKGROUND_BACKEND_UNAVAILABLE,
     TARGET_CHANGED,
     SENSITIVE_UI,
     UNSUPPORTED_UI,
@@ -75,6 +79,7 @@ data class AutomationSnapshotResult(
     val pauseReason: AutomationPauseReason? = null,
     val targetPackage: String? = null,
     val backend: String? = null,
+    val targetEvidence: AutomationDisplayIssue? = null,
 )
 
 internal data class NodeTokenBinding(

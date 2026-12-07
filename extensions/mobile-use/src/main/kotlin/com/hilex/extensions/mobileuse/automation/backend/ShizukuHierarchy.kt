@@ -7,6 +7,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.util.Xml
 import android.view.accessibility.AccessibilityNodeInfo
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
@@ -226,10 +227,13 @@ internal class ShizukuHierarchy : AutoCloseable {
     }
 
     /** Window/display metadata only: coordinate admission never traverses the content tree. */
-    fun deviceTarget(allowVisualFallback: Boolean = false): AutomationDisplayTarget? {
+    fun deviceTarget(
+        allowVisualFallback: Boolean = false,
+        evidence: (AutomationDisplayIssue) -> Unit = {},
+    ): AutomationDisplayTarget? {
         val instance = checkNotNull(automation)
         instance.serviceInfo = checkNotNull(instance.serviceInfo)
-        val root = root() ?: return visualDeviceTarget(allowVisualFallback)
+        val root = root() ?: return visualDeviceTarget(allowVisualFallback, evidence)
         return try {
             val size = android.graphics.Point().also { display().getRealSize(it) }
             val window = displayWindows()
@@ -264,8 +268,21 @@ internal class ShizukuHierarchy : AutoCloseable {
         }
     }
 
-    private fun visualDeviceTarget(wholeDisplay: Boolean): AutomationDisplayTarget? {
-        if (android.os.Build.VERSION.SDK_INT < 31 || !wholeDisplay || displayId == 0) return null
+    private fun visualDeviceTarget(
+        wholeDisplay: Boolean,
+        evidence: (AutomationDisplayIssue) -> Unit,
+    ): AutomationDisplayTarget? {
+        if (android.os.Build.VERSION.SDK_INT < 31 || displayId == 0) return null
+        return if (wholeDisplay) {
+            wholeDisplayVisualTarget(evidence)
+        } else {
+            evidence(AutomationDisplayIssue.SCOPED_WINDOW_UNCONFIRMED)
+            null
+        }
+    }
+
+    @androidx.annotation.RequiresApi(31)
+    private fun wholeDisplayVisualTarget(evidence: (AutomationDisplayIssue) -> Unit): AutomationDisplayTarget? {
         val windows = displayWindows()
         return try {
             val applicationWindows =
@@ -282,11 +299,13 @@ internal class ShizukuHierarchy : AutoCloseable {
                         )
                     }
             val size = android.graphics.Point().also { display().getRealSize(it) }
+            val tasks = readVisualTasks(evidence) ?: return null
+            missingVisualTargetEvidence(applicationWindows, tasks, displayId)?.let(evidence)
             visualTarget(
                 VisualDisplay(displayId, displaySession, size.x, size.y, rotation(), independentFocus),
-                wholeDisplay,
+                true,
                 applicationWindows,
-                visibleDisplayTasks(displayId),
+                tasks,
             )
         } catch (failure: ReflectiveOperationException) {
             android.util.Log.w("HelixDisplay", "Visual task identity unavailable", failure)
@@ -298,6 +317,19 @@ internal class ShizukuHierarchy : AutoCloseable {
             windows.forEach { it.recycle() }
         }
     }
+
+    private fun readVisualTasks(evidence: (AutomationDisplayIssue) -> Unit): List<VisualTask>? =
+        try {
+            visibleDisplayTasks(displayId)
+        } catch (failure: ReflectiveOperationException) {
+            evidence(AutomationDisplayIssue.TASK_METADATA_UNAVAILABLE)
+            android.util.Log.w("HelixDisplay", "Visual task identity unavailable", failure)
+            null
+        } catch (failure: SecurityException) {
+            evidence(AutomationDisplayIssue.TASK_METADATA_UNAVAILABLE)
+            android.util.Log.w("HelixDisplay", "Visual task identity denied", failure)
+            null
+        }
 
     fun windows(): List<AutomationWindowRegion> {
         val windows = displayWindows()

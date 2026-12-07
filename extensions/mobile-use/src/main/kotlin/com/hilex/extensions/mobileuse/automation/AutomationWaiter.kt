@@ -27,6 +27,12 @@ class AutomationWaiter(
         }
         val deadline = clock.now().plus(timeout)
         if (query.maxResults !in 1..50) return AutomationWaitResult(AutomationWaitStatus.INVALID_ARGUMENT)
+        val emptyQuery =
+            listOf(query.text, query.contentDescription, query.viewId, query.className).all { it == null } &&
+                query.clickable == null &&
+                query.checkable == null &&
+                query.checked == null && query.scrollable == null && query.editable == null
+        val packagePresence = emptyQuery && query.packageName != null && condition == AutomationWaitCondition.PRESENT
         var baseline: String? = null
         var previous: String? = null
         var stableSince = clock.now()
@@ -42,17 +48,19 @@ class AutomationWaiter(
             )
         while (clock.now().isBefore(deadline)) {
             cancellationSource()?.let { return cancelledResult(it) }
-            latest = snapshotProvider()
+            latest = snapshotProvider().takeUnless { packagePresence && it.isPendingPackage(query.packageName) }
             polls++
             cancellationSource()?.let { return cancelledResult(it) }
-            val snapshot = latest.snapshot
+            val snapshot = latest?.snapshot
             if (query.packageName != null && snapshot != null && snapshot.packageName != query.packageName) {
                 return AutomationWaitResult(AutomationWaitStatus.PACKAGE_MISMATCH, pollCount = polls)
             }
             if (!clock.now().isBefore(deadline)) {
                 return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest, pollCount = polls)
             }
-            if (latest.status == AutomationSnapshotStatus.UNSUPPORTED_UI) {
+            if (latest == null ||
+                (latest.status == AutomationSnapshotStatus.UNSUPPORTED_UI && latest.pauseReason == null)
+            ) {
                 previous = null
                 stableSince = clock.now()
             } else if (latest.status != AutomationSnapshotStatus.SUCCESS || snapshot == null ||
@@ -64,13 +72,11 @@ class AutomationWaiter(
                     pollCount = polls,
                 )
             } else {
+                if (packagePresence) {
+                    return AutomationWaitResult(AutomationWaitStatus.FOUND, observation = latest, pollCount = polls)
+                }
                 val found = AutomationFinder.findAll(snapshot, query)
                 val needsQuery = condition in setOf(AutomationWaitCondition.PRESENT, AutomationWaitCondition.ABSENT)
-                val emptyQuery =
-                    listOf(query.text, query.contentDescription, query.viewId, query.className).all { it == null } &&
-                        query.clickable == null &&
-                        query.checkable == null &&
-                        query.checked == null && query.scrollable == null && query.editable == null
                 if (found == null && (needsQuery || !emptyQuery)) {
                     return AutomationWaitResult(
                         AutomationWaitStatus.INVALID_ARGUMENT,
@@ -112,6 +118,20 @@ class AutomationWaiter(
         }
         return AutomationWaitResult(AutomationWaitStatus.TIMED_OUT, observation = latest, pollCount = polls)
     }
+
+    // Discard transitional reads entirely: timeout and cancellation must not publish another app's content.
+    private fun AutomationSnapshotResult.isPendingPackage(expected: String?): Boolean =
+        pauseReason == null &&
+            when (status) {
+                AutomationSnapshotStatus.TARGET_CHANGED,
+                AutomationSnapshotStatus.TARGET_UNAVAILABLE,
+                AutomationSnapshotStatus.UNSUPPORTED_UI,
+                -> true
+
+                AutomationSnapshotStatus.SUCCESS -> snapshot != null && snapshot.packageName != expected
+
+                else -> false
+            }
 
     private fun conditionResult(
         condition: AutomationWaitCondition,

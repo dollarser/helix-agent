@@ -12,6 +12,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedBackend
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.extensions.plugin.PluginRegistry
+import com.hilex.feature.conversation.presentation.DisplayExecutionIssue
 import com.hilex.tools.framework.ToolExecutorResult
 
 /** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
@@ -144,6 +145,7 @@ internal object AutomationModule {
                         .valueOf(event.lifecycle.name),
                     event.lastObservedPackage,
                     event.generation,
+                    event.issue?.let { DisplayExecutionIssue.valueOf(it.name) },
                 ),
             )
         }

@@ -71,6 +71,50 @@ class AutomationWaitConditionsTest {
         }
     }
 
+    @Test fun packagePresenceWaitsThroughMissingWindowAndAuthorizedPreviousApp() {
+        val reads =
+            listOf(
+                AutomationSnapshotResult(AutomationSnapshotStatus.TARGET_UNAVAILABLE),
+                AutomationSnapshotResult(AutomationSnapshotStatus.TARGET_CHANGED),
+                snapshot("Previous", packageName = "com.other.app"),
+                snapshot("Ready"),
+            ).iterator()
+        val result =
+            waiter.waitFor(AutomationFindQuery(packageName = "com.example.app"), Duration.ofSeconds(1)) {
+                reads.next()
+            }
+        assertEquals(AutomationWaitStatus.FOUND, result.status)
+        assertEquals(4, result.pollCount)
+        assertEquals("com.example.app", result.observation?.snapshot?.packageName)
+        assertTrue(result.matches.isEmpty())
+        assertEquals(null, result.matchCount)
+    }
+
+    @Test fun packagePresenceDoesNotExposeOtherAppsOrPollAfterRefusal() {
+        val query = AutomationFindQuery(packageName = "com.example.app")
+        val expired = waiter.waitFor(query, Duration.ofSeconds(1)) { snapshot("Other", packageName = "other.app") }
+        assertEquals(AutomationWaitStatus.TIMED_OUT, expired.status)
+        assertEquals(null, expired.observation)
+        val cancelled =
+            waiter.waitFor(query, Duration.ofSeconds(1), cancellationSource = {
+                WaitCancelSource.CANCEL_SIGNAL.takeIf { now.isAfter(Instant.EPOCH.plusSeconds(1)) }
+            }) { snapshot("Other", packageName = "other.app") }
+        assertEquals(AutomationWaitStatus.CANCELLED, cancelled.status)
+        assertEquals(null, cancelled.observation)
+        for (refusal in listOf(
+            AutomationSnapshotResult(AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED),
+            AutomationSnapshotResult(AutomationSnapshotStatus.SENSITIVE_UI),
+            AutomationSnapshotResult(
+                AutomationSnapshotStatus.TARGET_UNAVAILABLE,
+                pauseReason = AutomationPauseReason.TARGET_CHANGED,
+            ),
+        )) {
+            val refused = waiter.waitFor(query, Duration.ofSeconds(1)) { refusal }
+            assertEquals(AutomationWaitStatus.SNAPSHOT_REFUSED, refused.status)
+            assertEquals(1, refused.pollCount)
+        }
+    }
+
     @Test fun changingContentDoesNotDependOnRegeneratedNodeTokens() {
         var count = 0
         val result =

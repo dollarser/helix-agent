@@ -42,7 +42,7 @@ internal class AutomationPrivilegedSemanticHost(
                 allowed,
             )
         if (!allowed()) return refused(AutomationSnapshotStatus.NO_ACTIVE_SESSION)
-        val target = observed.target ?: return refused(missingSemanticTargetStatus(observed.status))
+        val target = observed.target ?: return missingTarget(observed.status)
         if (!allowed() || !grant.scope.permitsPackage(target.packageName)) {
             return refused(AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED)
         }
@@ -156,6 +156,11 @@ internal class AutomationPrivilegedSemanticHost(
         return reply.action ?: actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
     }
 
+    private fun missingTarget(status: String): AutomationSnapshotResult {
+        val evidence = backgroundTargetEvidence(status) ?: return refused(missingSemanticTargetStatus(status))
+        return refused(AutomationSnapshotStatus.TARGET_UNAVAILABLE).copy(targetEvidence = evidence)
+    }
+
     private fun refused(status: AutomationSnapshotStatus) = AutomationSnapshotResult(status, backend = backendName())
 
     private fun actionResult(status: AutomationActionStatus) = AutomationActionResult(status)
@@ -166,7 +171,13 @@ private fun fullDisplayScope(grant: MobileUseGrant) =
 
 private fun missingSemanticTargetStatus(status: String) =
     when (status) {
+        "BACKGROUND_DISPLAY_UNAVAILABLE", "BACKGROUND_DISPLAY_STALE",
+        "BACKGROUND_ANDROID_UNSUPPORTED", "BACKGROUND_BACKEND_UNAVAILABLE",
+        -> AutomationSnapshotStatus.valueOf(status)
+
         "TARGET_UNAVAILABLE" -> AutomationSnapshotStatus.TARGET_UNAVAILABLE
+
         "PRIVILEGED_SERVICE_UNAVAILABLE" -> AutomationSnapshotStatus.PRIVILEGED_SERVICE_UNAVAILABLE
+
         else -> AutomationSnapshotStatus.UNSUPPORTED_UI
     }

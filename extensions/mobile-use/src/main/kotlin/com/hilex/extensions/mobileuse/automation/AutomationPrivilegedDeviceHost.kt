@@ -113,8 +113,9 @@ internal class AutomationPrivilegedDeviceHost(
         backend: AutomationPrivilegedBackend,
         frame: AutomationFrame? = null,
     ) = AutomationDeviceObservation(
-        status,
+        if (backgroundTargetEvidence(status) != null) "TARGET_UNAVAILABLE" else status,
         frame,
+        targetEvidence = backgroundTargetEvidence(status),
         systemActions =
             if (AutomationDeviceOperation.GLOBAL_ACTION in backend.deviceOperations) {
                 AutomationGlobalAction.entries

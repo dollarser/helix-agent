@@ -17,11 +17,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.hilex.core.model.ToolCallState
 import com.hilex.feature.conversation.presentation.ConversationIntents
+import com.hilex.feature.conversation.presentation.DisplayExecutionIssue
 import com.hilex.feature.conversation.presentation.DisplayExecutionState
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import com.hilex.feature.conversation.presentation.ToolTimelineGroup
@@ -77,6 +79,15 @@ class ConversationDisplayRotationDeviceTest {
 
     @After fun clearFixture() {
         LocalizedComposeActivity.content = {}
+    }
+
+    @Test fun activeDisplayExplainsScopedObservationWithoutClaimingTheAppIsClosed() {
+        val reason = DisplayExecutionIssue.SCOPED_WINDOW_UNCONFIRMED
+        val message = compose.activity.getString(displayIssueLabel(reason))
+        compose.runOnIdle { status.value = status.value.copy(issue = reason) }
+        compose.onNodeWithTag("display-live-rotation").assertTextContains(message)
+        compose.runOnIdle { status.value = status.value.copy(issue = null) }
+        compose.onNodeWithText(message).assertDoesNotExist()
     }
 
     @Test fun actualLandscapeRecreationRestoresDraftExpandedToolsAndLiveReleaseUpdates() {

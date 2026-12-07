@@ -87,6 +87,7 @@ internal class AutomationPrivilegedNavigation(
         if (globalAction != null && !backend.supportsGlobalAction(globalAction)) {
             return AutomationActionStatus.ACTION_NOT_SUPPORTED
         }
+        if (backend is AutomationBackgroundBackend) return backend.preflightRefusal()
         if (operation !in backend.deviceOperations || backend.state() != AutomationBackendState.READY) {
             return AutomationActionStatus.ACTION_NOT_SUPPORTED
         }

@@ -24,13 +24,22 @@ internal class AutomationBackgroundBackend(
         request: AutomationDeviceRequest,
         allowed: () -> Boolean,
     ): AutomationDeviceReply {
-        if (state() != AutomationBackendState.READY) {
-            return AutomationDeviceReply(
-                "BACKGROUND_DISPLAY_UNAVAILABLE",
-                action = AutomationActionResult(AutomationActionStatus.BACKGROUND_DISPLAY_UNAVAILABLE),
-            )
-        }
+        preflightRefusal()?.let { return AutomationDeviceReply(it.name, action = AutomationActionResult(it)) }
         return requireNotNull(shell).device(request.copy(background = route), allowed)
+    }
+
+    fun preflightRefusal(): AutomationActionStatus? {
+        val refusal =
+            when {
+                android.os.Build.VERSION.SDK_INT < 31 -> AutomationActionStatus.BACKGROUND_ANDROID_UNSUPPORTED
+                shell?.state() != AutomationBackendState.READY -> AutomationActionStatus.BACKGROUND_BACKEND_UNAVAILABLE
+                else -> null
+            }
+        if (refusal != null) {
+            (route.owner as? com.hilex.extensions.mobileuse.automation.backend.ShizukuExecutionGuard)
+                ?.displayRefused(refusal.name)
+        }
+        return refusal
     }
 
     override fun click(

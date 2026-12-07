@@ -7,4 +7,14 @@
     <string name="display_live_unavailable">宿主：后台屏不可用，未获得创建确认</string>
     <string name="display_live_unknown">宿主：连接或显示状态未确认</string>
     <string name="display_live_target">最近目标：%1$s</string>
+    <string name="display_reason_target_unavailable">最近一次检查未能在后台屏确认可操作的应用窗口或任务；应用可能仍在运行。</string>
+    <string name="display_reason_main_display_in_use">未发起启动：Android 在主屏报告了该应用的窗口或任务，当前不允许将它移到后台屏。</string>
+    <string name="display_reason_background_android_unsupported">后台屏需要 Android 12 或更高版本。</string>
+    <string name="display_reason_background_backend_unavailable">所选后台屏执行服务未就绪。请检查连接和授权。</string>
+    <string name="display_reason_background_display_stale">原后台屏绑定已失效，请重新检查所选屏幕。</string>
+    <string name="display_reason_background_display_unavailable">未能取得原任务的后台屏。</string>
+    <string name="display_reason_no_visible_app_window_or_task">最近一次检查时，Android 未在后台屏报告应用窗口或可见任务。</string>
+    <string name="display_reason_multiple_visible_tasks">Android 在后台屏报告了多个可见任务，未能确定唯一的操作目标。</string>
+    <string name="display_reason_task_metadata_unavailable">后台屏未提供可读取的应用窗口，且无法读取可见任务信息。</string>
+    <string name="display_reason_scoped_window_unconfirmed">最近一次检查未读到后台屏的应用窗口；本次限定范围的检查未读取整屏任务信息。</string>
 </resources>
