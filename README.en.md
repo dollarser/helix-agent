@@ -6,6 +6,8 @@
 
 Hilex brings mobile interaction, a browser, files and tools into one conversation. Choose a model, project and access scope; inspect execution and continue working with the resulting files. Hilex is an independent Apache-2.0 project and does not require OEM integration.
 
+**New to Hilex?** Install [Standard](#download-and-choose-a-channel), choose a model, then [create and check tomorrow’s to-do list](#first-task-save-and-check-a-to-do-list) with one message.
+
 [Latest downloads: GitHub Releases](https://github.com/dollarser/helix-agent/releases) · [ModelScope](https://modelscope.cn/datasets/dollars/Helix) · [Changelog](CHANGELOG.md) · [Documentation](docs/README.md) · [Issues](https://github.com/dollarser/helix-agent/issues) · [Contributing](CONTRIBUTING.md)
 
 ## Download and choose a channel
@@ -14,11 +16,11 @@ Hilex brings mobile interaction, a browser, files and tools into one conversatio
 
 Choose **Standard** for chat, browsing, documents and your local library. Choose **Hilex Pro** if you also want Hilex to operate other apps or use a Linux terminal. Both support custom APIs and on-device models. Model and offline speech downloads are separate from the APK.
 
-**v0.0.15 Development preview · 2026-12-02 UTC**
+**v0.0.16 Development preview · 2026-12-03 UTC**
 
-In Advanced, refresh the models available to a subscription account and use Mobile Use to find controls in a specific app. [Release notes](docs/product/releases/v0.0.15.en.md)
+Install this preview over 0.0.15 in the same channel. It detects future compatible stable releases, which install as separate apps. [Release notes](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16)
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
 
 [0.1.0 candidate notes (unreleased)](docs/product/releases/v0.1.0.en.md)
 

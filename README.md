@@ -6,6 +6,8 @@
 
 Hilex 将手机操作、浏览器、文件和工具放进同一会话。你选择模型、项目与访问范围，查看执行过程，继续处理生成的文件与结果。项目独立开发，自有源码采用 Apache-2.0，不依赖 OEM 预装集成。
 
+**第一次使用？** 安装 [Standard](#下载与选择渠道)，选好模型，然后用一条消息[生成并核对明日待办清单](#第一个任务保存并核对一份待办清单)。
+
 [最新下载：GitHub Releases](https://github.com/dollarser/helix-agent/releases) · [ModelScope](https://modelscope.cn/datasets/dollars/Helix) · [更新日志](CHANGELOG.zh-CN.md) · [文档](docs/README.md) · [反馈](https://github.com/dollarser/helix-agent/issues) · [贡献](CONTRIBUTING.md)
 
 ## 下载与选择渠道
@@ -14,11 +16,11 @@ Hilex 将手机操作、浏览器、文件和工具放进同一会话。你选�
 
 对话、查网页、处理文档或管理本机知识库，选 **Standard**。还需要操作其他应用或使用 Linux 终端，选 **Hilex Pro**。两个渠道都能使用自配 API 和设备内模型。设备内模型和离线语音权重按需另行下载。
 
-**v0.0.15 开发预览 · 2026-12-02 UTC**
+**v0.0.16 开发预览 · 2026-12-03 UTC**
 
-Advanced 支持刷新订阅账号的模型目录，手机操作可在指定应用内查找控件。 [版本说明](docs/product/releases/v0.0.15.md)
+此过渡版支持从同渠道 0.0.15 覆盖安装，并可发现后续同渠道的正式版。正式版独立安装。 [版本说明](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16)
 
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.15/helix-v0.0.15-developer-arm64-v8a.apk)
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
 
 [0.1.0 候选说明（未发布）](docs/product/releases/v0.1.0.md)
 
