@@ -1,7 +1,7 @@
 # BioHelix 移动端生命科学 AI 执行工作台 —— 商业计划书（大赛路演版）
 
 > 💡 **演示文稿文件 (PPTX)** 已自动更新并保存至当前 worktree 项目文档中：  
-> 🔗 **PPT 文件路径**：[`docs/product/BioHelix_商业计划书_路演版.pptx`](file:///Users/dollars/Helix-biohelix/docs/product/BioHelix_商业计划书_路演版.pptx)  
+> 🔗 **PPT 文件路径**：[`docs/product/BioHelix_商业计划书_路演版.pptx`](BioHelix_商业计划书_路演版.pptx)
 > （针对**端-边-超协同开放算力架构**与**孝感生物制造/医药产业落地**深度定制，16:9 高清宽屏，包含 11 页全景路演幻灯片）
 
 ---
