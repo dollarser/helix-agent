@@ -69,6 +69,9 @@ build_checks() {
 }
 
 artifact_checks() {
+    python3 scripts/verify-preview-assets.py \
+        --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk \
+        --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk
     python3 scripts/prepare-vad-assets.py --apk app/build/outputs/apk/consumer/debug/app-consumer-debug.apk
     python3 scripts/prepare-vad-assets.py --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk
     ./scripts/verify-variant-boundaries.sh
@@ -76,6 +79,9 @@ artifact_checks() {
 }
 
 release_artifact_checks() {
+    python3 scripts/verify-preview-assets.py \
+        --apk app/build/outputs/apk/consumer/release/app-consumer-release-unsigned.apk \
+        --apk app/build/outputs/apk/developer/release/app-developer-release-unsigned.apk
     ./scripts/verify-variant-boundaries.sh --helper-release-boundary
     python3 scripts/prepare-vad-assets.py --apk app/build/outputs/apk/consumer/release/app-consumer-release-unsigned.apk
     python3 scripts/prepare-vad-assets.py --apk app/build/outputs/apk/developer/release/app-developer-release-unsigned.apk

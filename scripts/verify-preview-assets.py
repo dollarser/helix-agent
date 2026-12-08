@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Verify reviewed, offline preview distribution inputs. Never download or execute package code."""
+import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
+from zipfile import ZipFile
 
 
 def verify_math(root: Path) -> None:
@@ -30,6 +33,12 @@ def verify_mermaid(root: Path) -> None:
     for name, digest in lock["files"].items():
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
             raise ValueError("Diagram asset/license hash mismatch: " + name)
+    svg_lock = json.loads((root / "config/svg/dompurify.lock.json").read_text())
+    bundle = (assets / "mermaid.tiny.js").read_bytes()
+    version = svg_lock["version"].encode("ascii")
+    banners = set(re.findall(rb"@license DOMPurify ([\d.]+) \|", bundle))
+    if banners != {version} or b'.version="' + version + b'"' not in bundle:
+        raise ValueError("Embedded DOMPurify version differs from the SVG sanitizer lock")
 
 
 def verify_svg(root: Path) -> None:
@@ -55,6 +64,24 @@ def verify(root: Path) -> None:
     verify_svg(root)
 
 
+def verify_apk(root: Path, apk: Path) -> None:
+    with ZipFile(apk) as archive:
+        names = archive.namelist()
+        for lockfile in ("config/mermaid/mermaid.lock.json", "config/svg/dompurify.lock.json"):
+            lock = json.loads((root / lockfile).read_text())
+            for source, digest in lock["files"].items():
+                member = Path(source).relative_to("ui/shared/src/main").as_posix()
+                if names.count(member) != 1 or hashlib.sha256(archive.read(member)).hexdigest() != digest:
+                    raise ValueError(f"{apk.name}: missing, duplicate or changed {member}")
+
+
 if __name__ == "__main__":
-    verify(Path(__file__).resolve().parents[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apk", type=Path, action="append", default=[], help="Check packaged Tiny, DOMPurify and their licenses")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    verify(root)
+    for apk in args.apk:
+        verify_apk(root, apk)
+        print(f"Verified packaged diagram assets and licenses in {apk}")
     print("Pinned offline formula/diagram assets and licenses verified.")

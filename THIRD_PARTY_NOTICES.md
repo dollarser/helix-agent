@@ -120,9 +120,9 @@ release and validation boundary.
 
 ## Mermaid Tiny 12.2.0
 
-- Official fixed `@mermaid-js/tiny` browser distribution, MIT; unmodified script.
-- [Source/release](https://github.com/mermaid-js/mermaid/tree/mermaid%4012.2.0/packages/tiny).
-- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; conservative runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. Tiny embeds DOMPurify 3.4.12 under its Apache-2.0 alternative.
+- Built from the MIT-licensed `@mermaid-js/tiny` 12.2.0 source with DOMPurify pinned to 3.5.1 for Mermaid’s internal rendering.
+- [Pinned upstream source](https://github.com/mermaid-js/mermaid/tree/1fb7869866dd619168d840291c9c54b4f129758b/packages/tiny).
+- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. The embedded DOMPurify uses its Apache-2.0 alternative.
 - Tiny excludes ELK and KaTeX rendering; no diagram-triggered downloads, callbacks or external navigation.
 - Reviewed archive integrity, asset/notice hashes and dependency provenance: `config/mermaid/mermaid.lock.json`.
 

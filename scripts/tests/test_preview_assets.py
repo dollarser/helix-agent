@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 spec = importlib.util.spec_from_file_location("preview_assets", Path(__file__).parents[1] / "verify-preview-assets.py")
 module = importlib.util.module_from_spec(spec)
@@ -42,7 +43,7 @@ class PreviewAssetsTest(unittest.TestCase):
 
         diagram = self.root / "ui/shared/src/main/assets/mermaid/mermaid.tiny.js"
         diagram.parent.mkdir(parents=True)
-        diagram.write_bytes(b"synthetic diagram")
+        diagram.write_bytes(b'/*! @license DOMPurify 1.2.3 | synthetic */ p.version="1.2.3"')
         notice = self.root / "ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt"
         notice.write_bytes(b"synthetic notices")
         diagram_lock = self.root / "config/mermaid/mermaid.lock.json"
@@ -99,6 +100,32 @@ class PreviewAssetsTest(unittest.TestCase):
         notice.write_bytes(b"missing notice")
         with self.assertRaisesRegex(ValueError, "license hash mismatch"):
             module.verify(self.root)
+
+    def test_packaged_tiny_must_match_reviewed_bytes(self):
+        apk = self.root / "test.apk"
+        assets = self.root / "ui/shared/src/main/assets"
+        for stale in (False, True):
+            with ZipFile(apk, "w") as archive:
+                for path in assets.rglob("*"):
+                    if path.is_file():
+                        data = b"stale" if stale and path.name == "mermaid.tiny.js" else path.read_bytes()
+                        archive.writestr(path.relative_to(assets.parent).as_posix(), data)
+            if stale:
+                with self.assertRaisesRegex(ValueError, "mermaid.tiny.js"):
+                    module.verify_apk(self.root, apk)
+            else:
+                module.verify_apk(self.root, apk)
+
+    def test_relocking_old_embedded_purifier_still_fails(self):
+        relative = "ui/shared/src/main/assets/mermaid/mermaid.tiny.js"
+        bundle = (self.root / relative).read_bytes().replace(b"1.2.3", b"1.2.2")
+        (self.root / relative).write_bytes(bundle)
+        path = self.root / "config/mermaid/mermaid.lock.json"
+        lock = json.loads(path.read_text())
+        lock["files"][relative] = hashlib.sha256(bundle).hexdigest()
+        path.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(ValueError, "Embedded DOMPurify version"):
+            module.verify_mermaid(self.root)
 
     def test_svg_third_party_sanitizer_and_owned_inventory_are_checked(self):
         module.verify(self.root)

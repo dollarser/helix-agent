@@ -31,7 +31,7 @@ JLaTeXMath Android 的官方仓库已归档且标注 GPL-2.0；不在本任务�
 
 内嵌只在可见且 RESUMED 时渲染，单个临时引擎占用物理容量直到 View 真正销毁；显式放大对话框独立且至多一个。位图最多 200 万像素/2048 宽，进程内 LRU 最多 16 MiB，键包括完整源码 hash、种类、主题、字号、显示密度和宽度。离屏释放局部位图引用与渲染任务，但保留测得占位高度以避免列表抖动；重新进入可复用有界缓存。取消、重组、换来源和旧回调不更新另一代状态。缓存不是正文存储，不写磁盘；任何失败都不覆盖原始源码。
 
-Mermaid 官方 Tiny 分发先经固定 esbuild 转换到 Chrome 91，显式降级 class static blocks；离线 core-js 标准运行库补齐 Object.hasOwn、Array.at 等运行时 API。转换不改变图表权限策略，不回退 Mermaid 版本，也不升级设备 WebView。来源归档、构建工具、参数、运行库和生成资产均固定完整性；维护脚本只接收显式离线归档，校验后构建，不运行 npm 安装脚本。仅对实际测试的图种和引擎给出验收，不承诺全部历史 WebView 或全部标准 API 可模拟。
+Mermaid Tiny 从锁定的上游源码构建，内嵌 DOMPurify 与最终 SVG 净化器均使用 3.5.1。Tiny 脚本经固定 esbuild 转换到 Chrome 91，显式降级 class static blocks；离线 core-js 标准运行库补齐 Object.hasOwn、Array.at 等运行时 API。转换不改变图表权限策略，不回退 Mermaid 版本，也不升级设备 WebView。来源归档、构建工具、参数、运行库和生成资产均固定完整性；维护脚本校验显式提供的归档，从锁定的依赖构建，默认离线使用 pnpm store，禁用依赖安装钩子。仅对实际测试的图种和引擎给出验收，不承诺全部历史 WebView 或全部标准 API 可模拟。
 
 ## Consequences
 
@@ -83,3 +83,5 @@ RikkaHub 的官方实现展示内嵌图与放大入口；Open WebUI 的 CodeBloc
 - 2026-10-31：Android 10 默认 WebView 91 实测揭示官方分发的静态块语法与标准 API 缺失；采用固定 esbuild 加 core-js 离线构建，保留库版本与隔离边界，分别复验 API29 与 API36。
 
 - 2026-10-31：Owner 授权行内公式；复用 KaTeX 和同一有界临时引擎，关闭 trust、宏共享和网络，以透明位图嵌入原生文本，保留链接、原始替代文字与放大。每段最多 8 项、每式 1024 字符、段落 64 KiB，超限原文保留；离屏释放像素但保留占位尺寸，不增加常驻 WebView。
+
+- 2026-12-08：0.1.0 直接分发后，两个渠道改用从上游源码重编译的 Tiny，使 Mermaid 处理图定义时也使用 DOMPurify 3.5.1。生产资源继续适配 WebView 91，打包后按资源锁核对 Tiny、独立净化器及许可。已发布 APK 的依赖版本见[0.1.0 发行说明](../../product/releases/v0.1.0.md#mermaid-预览的残余风险)。

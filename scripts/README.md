@@ -96,9 +96,9 @@ files are not erased. This is an external development maintenance operation, not
 an App compatibility reader; device backup/restore and data handling follow the applicable
 [AGENTS authorization and safeguards](../AGENTS.md#verification-and-device-authorization). Never restore a partial output from a failed run.
 
-`verify-preview-assets.py` 离线核对公式/图表预览的 KaTeX、Mermaid Tiny、独立 DOMPurify 固定资源与许可清单，以及 SVG 资源目录，不下载或执行包脚本；由 `check-all.sh` 的源码检查调用。
+`verify-preview-assets.py` 离线核对 KaTeX、Mermaid Tiny、独立 DOMPurify、许可文件和资源清单，并检查 Tiny 内嵌的 DOMPurify 版本。`check-all.sh` 在源码检查阶段调用它。构建后可为每个渠道各传一次 `--apk <路径>`，直接核对 APK 中的 Tiny、独立净化器和许可文件与资源锁是否逐字节一致。
 
-`build-mermaid-preview.py` 从 `config/mermaid/mermaid.lock.json` 固定的官方 Tiny、core-js 与对应主机 esbuild 归档重现图表资产：显式提供 `--source-archive`、`--tool-archive`、`--runtime-archive`、`--output`。脚本不下载、不运行安装钩子，校验归档、工具和最终字节；日常检查只验证已审阅资产，无需重新生成。
+`build-mermaid-preview.py` 从锁定的 Mermaid 源码构建 Tiny，并使用锁定的 esbuild 和 core-js 生成 Android WebView 资源。构建环境使用 Python 3.12 以上、PyYAML 及 `config/mermaid/mermaid.lock.json` 指定的 Node 版本，显式提供 `--source-archive`、`--pnpm-archive`、`--tool-archive`、`--runtime-archive`、`--store-dir` 和 `--output`。默认从已有 pnpm store 离线安装锁定依赖，首次填充可指定 `--fetch-dependencies`。脚本禁用依赖安装钩子，核对源码构建产物和最终资产摘要。常规 APK 构建直接使用已核验的生产资源。
 
 `python3 scripts/prepare-vad-assets.py` prepares the fixed MIT Silero VAD endpoint
 model for continuous dictation using the existing speech runtime. `--verify-lock`
