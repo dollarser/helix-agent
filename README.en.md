@@ -2,31 +2,26 @@
 
 [简体中文](README.md) | **English**
 
-**An open-source Android AI agent that turns model responses into actions on your phone.**
+Hilex is an open-source Android AI assistant. Ask it to compare web pages, edit documents, or turn a conversation into a file on your phone. You choose the model, working directory and permissions.
 
-Hilex brings mobile interaction, a browser, files and tools into one conversation. Choose a model, project and access scope; inspect execution and continue working with the resulting files. Hilex is an independent Apache-2.0 project and does not require OEM integration.
-
-**New to Hilex?** Install [Standard](#download-and-choose-a-channel), choose a model, then [create and check tomorrow’s to-do list](#first-task-save-and-check-a-to-do-list) with one message.
-
-[Latest downloads: GitHub Releases](https://github.com/dollarser/helix-agent/releases) · [ModelScope](https://modelscope.cn/datasets/dollars/Helix) · [Changelog](CHANGELOG.md) · [Documentation](docs/README.md) · [Issues](https://github.com/dollarser/helix-agent/issues) · [Contributing](CONTRIBUTING.md)
+[Try your first task](#first-task-save-and-check-a-to-do-list) · [Changelog](CHANGELOG.md) · [Documentation (Chinese)](docs/README.md)
 
 ## Download and choose a channel
 
-> **Development preview: Android 10+, ARM64 APKs.** These are not stable releases and use a development certificate. In-place updates and historical data retention are not guaranteed. Save important material first; uninstalling removes private application data. Check the downloaded version's notes for features, signing and upgrade conditions, and the [changelog](CHANGELOG.md) for version changes.
+**Stable release 0.1.0 · Android 10 or later · ARM64**
 
-Choose **Standard** for chat, browsing, documents and your local library. Choose **Hilex Pro** if you also want Hilex to operate other apps or use a Linux terminal. Both support custom APIs and on-device models. Model and offline speech downloads are separate from the APK.
+| Download | What you can do |
+| --- | --- |
+| [Standard APK](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/helix-v0.1.0-consumer-arm64-v8a.apk) | Chat, browse the web, work with documents and manage a local library |
+| [Pro APK](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/helix-v0.1.0-developer-arm64-v8a.apk) | Use the Standard features, operate other apps and work in a Linux terminal |
 
-**v0.0.16 Development preview · 2026-12-03 UTC**
+Both editions support custom APIs and on-device models. On-device models and offline speech weights download separately. [Release notes](https://github.com/dollarser/helix-agent/releases/tag/v0.1.0) · [SHA-256 checksums](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/SHA256SUMS) · [ModelScope mirror](https://modelscope.cn/datasets/dollars/Helix)
 
-Install this preview over 0.0.15 in the same channel. It detects future compatible stable releases, which install as separate apps. [Release notes](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16)
-
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
-
-[0.1.0 candidate notes (unreleased)](docs/product/releases/v0.1.0.en.md)
+**Coming from a preview?** You can install the 0.1.0 APK directly from the table above. The stable app installs alongside the preview. Your existing conversations and settings stay in the preview, so keep it installed to access them. The revised 0.0.16 preview can also find the matching stable edition in the app.
 
 ## First task: save and check a to-do list
 
-1. Install the APK after checking its SHA-256 against the release notes. You can skip the optional notification, battery and overlay prompts on first launch.
+1. Verify the APK against the checksums above, then open it and confirm installation in Android’s package installer. You can skip the optional notification, battery and overlay prompts on first launch.
 2. Sign in to use a built-in model, configure your own API, or download an on-device model. Remote services may charge for usage.
 3. Start a conversation, choose a writable working directory, and send this request.
 
@@ -56,8 +51,8 @@ Root, Shizuku and accessibility provide different capabilities and cannot operat
 ## Permissions and data
 
 - Remote model and voice services receive the messages, excerpts, images or tool results needed for the task. Tools with network access can also go online when you use an on-device model.
-- Notes and sources are stored in shared `Documents/Helix/library/`. Conversations and account credentials are private. Choose which directories to grant access to.
-- Native JavaScript access is enabled by default in v0.0.13 unless you previously disabled it. A native script can use the app’s file and network permissions. Turn it off in **Settings → Permissions & safety** to isolate new scripts by default. Tool calls from scripts have a separate switch and use the conversation’s permissions.
+- Notes and sources are stored in shared `Documents/Helix/library/`. Conversations and account credentials are private. Follow Android’s storage permission prompt when working with shared files.
+- Native JavaScript access is on by default. Native scripts can use the app’s file and network permissions. Turn off native access in **Settings → Permissions & safety** to run new scripts in an isolated process. Tool calls from scripts have a separate switch and use the conversation’s permissions.
 - Stopping a task leaves any changes already made in place. Check the file or target app before retrying an uncertain action. Before upgrading, save important material and check [what a local backup covers (Chinese)](docs/adr/workspace/008-content-backup.md).
 
 ## Drafting a Douyin reply from Hilex chat

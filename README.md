@@ -2,31 +2,26 @@
 
 **简体中文** | [English](README.en.md)
 
-**开源 Android AI Agent，让模型在你的手机上完成实际任务。**
+Hilex 是开源的 Android AI 助手。你可以让它对照网页、修改文档，或把一段对话整理成手机上的文件。模型、工作目录和授权范围由你选择。
 
-Hilex 将手机操作、浏览器、文件和工具放进同一会话。你选择模型、项目与访问范围，查看执行过程，继续处理生成的文件与结果。项目独立开发，自有源码采用 Apache-2.0，不依赖 OEM 预装集成。
-
-**第一次使用？** 安装 [Standard](#下载与选择渠道)，选好模型，然后用一条消息[生成并核对明日待办清单](#第一个任务保存并核对一份待办清单)。
-
-[最新下载：GitHub Releases](https://github.com/dollarser/helix-agent/releases) · [ModelScope](https://modelscope.cn/datasets/dollars/Helix) · [更新日志](CHANGELOG.zh-CN.md) · [文档](docs/README.md) · [反馈](https://github.com/dollarser/helix-agent/issues) · [贡献](CONTRIBUTING.md)
+[第一个任务](#第一个任务保存并核对一份待办清单) · [更新日志](CHANGELOG.zh-CN.md) · [使用与开发文档](docs/README.md)
 
 ## 下载与选择渠道
 
-> **开发预览，Android 10+，ARM64 APK。** 尚非稳定发行，使用开发签名。升级不保证可以覆盖安装或保留历史数据，请先另存重要内容；卸载会删除应用私有数据。功能、签名及升级条件以下载版本的说明为准，版本变化见[更新日志](CHANGELOG.zh-CN.md)。
+**0.1.0 正式版 · Android 10 及以上 · ARM64**
 
-对话、查网页、处理文档或管理本机知识库，选 **Standard**。还需要操作其他应用或使用 Linux 终端，选 **Hilex Pro**。两个渠道都能使用自配 API 和设备内模型。设备内模型和离线语音权重按需另行下载。
+| 下载 | 适合的任务 |
+| --- | --- |
+| [Standard APK](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/helix-v0.1.0-consumer-arm64-v8a.apk) | 对话、浏览网页、处理文档、管理本机知识库 |
+| [Pro APK](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/helix-v0.1.0-developer-arm64-v8a.apk) | 包含 Standard 的功能，还可操作其他应用或使用 Linux 终端 |
 
-**v0.0.16 开发预览 · 2026-12-03 UTC**
+两个版本都支持自配 API 和设备内模型。设备内模型和离线语音权重按需下载。[发行说明](https://github.com/dollarser/helix-agent/releases/tag/v0.1.0) · [SHA-256 校验清单](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/SHA256SUMS) · [ModelScope 镜像](https://modelscope.cn/datasets/dollars/Helix)
 
-此过渡版支持从同渠道 0.0.15 覆盖安装，并可发现后续同渠道的正式版。正式版独立安装。 [版本说明](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16)
-
-[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-consumer-arm64-v8a.apk) · [Advanced ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.0.16/helix-v0.0.16-developer-arm64-v8a.apk)
-
-[0.1.0 候选说明（未发布）](docs/product/releases/v0.1.0.md)
+**从预览版过渡。** 可直接安装上表中的 0.1.0 APK。正式版与预览版可以共存，旧会话和设置仍留在预览版中。要继续访问这些数据，请保留预览版。修订版 0.0.16 也可从应用内找到同渠道正式版。
 
 ## 第一个任务：保存并核对一份待办清单
 
-1. 对照版本说明里的 SHA-256 核对安装包并安装。首次启动时，可跳过暂时用不到的通知、省电和悬浮窗权限。
+1. 对照上方校验清单核对 APK，然后打开文件，在 Android 安装器中确认安装。首次启动时，可跳过暂时用不到的通知、省电和悬浮窗权限。
 2. 登录内置模型服务，或配置自己的 API，也可以下载设备内模型。远程服务可能按用量收费。
 3. 新建会话，选择可写的工作目录，发送下面这段话。
 
@@ -56,8 +51,8 @@ Root、Shizuku 和无障碍能力不同，不能保证操作所有应用。Hilex
 ## 权限与数据
 
 - 使用远程模型或语音时，任务所需的消息、文件片段、图像或工具结果会发送给所选服务。使用设备内模型时，联网工具仍可访问网络。
-- 笔记和资料保存在共享的 `Documents/Helix/library/`，会话及账号凭据保存在应用私有空间。请按任务需要授权目录。
-- v0.0.13 默认开启 JavaScript 原生访问，保留此前关闭的选择。原生脚本能使用应用的文件和网络权限；要让新脚本默认隔离运行，可在「设置 → 权限与安全」关闭原生访问。脚本调用工具有独立开关，每次调用都遵循会话权限。
+- 笔记和资料保存在共享的 `Documents/Helix/library/`，会话及账号凭据保存在应用私有空间。读写共享文件时，请按 Android 的提示授予存储访问权限。
+- JavaScript 原生访问默认开启，原生脚本可以使用应用的文件和网络权限。在「设置 → 权限与安全」关闭原生访问后，新脚本在隔离进程中运行。脚本调用工具有独立开关，每次调用都遵循会话权限。
 - 停止任务会保留已经发生的改动。结果未知时，先检查文件或目标应用，再决定是否重试。升级前请另存重要内容，并核对[本地备份能恢复哪些数据](docs/adr/workspace/008-content-backup.md)。
 
 ## 在 Hilex 对话里看抖音回复草稿
