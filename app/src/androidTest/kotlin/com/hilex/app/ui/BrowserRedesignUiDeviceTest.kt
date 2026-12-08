@@ -2,8 +2,12 @@ package com.hilex.app.ui
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +21,7 @@ import com.hilex.feature.browser.BrowserTabController
 import com.hilex.feature.browser.BrowserViewOwner
 import com.hilex.feature.browser.ui.BrowserScreen
 import com.hilex.feature.browser.ui.BrowserTabSwitcher
+import com.hilex.feature.browser.ui.BrowserTopBar
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -27,6 +32,22 @@ import org.junit.Test
 
 class BrowserRedesignUiDeviceTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun loadingProgressKeepsViewportAtTheSamePosition() {
+        val tab = mutableStateOf(BrowserTab("page", url = "https://example.test/"))
+        compose.setContent {
+            MaterialTheme {
+                BrowserTopBar(tab.value, tab.value.url, {}, {}, {}, {}, {}, Modifier.testTag("bar"))
+            }
+        }
+        val bar = compose.onNodeWithTag("bar")
+        val bottom = bar.getUnclippedBoundsInRoot().bottom
+        for (loading in listOf(true, false)) {
+            compose.runOnIdle { tab.value = tab.value.copy(isLoading = loading, progress = 50) }
+            compose.waitForIdle()
+            assertEquals(bottom, bar.getUnclippedBoundsInRoot().bottom)
+        }
+    }
 
     @Test
     fun tabSearchMatchesTitleOrUrlAndBulkCloseRequiresConfirmation() {

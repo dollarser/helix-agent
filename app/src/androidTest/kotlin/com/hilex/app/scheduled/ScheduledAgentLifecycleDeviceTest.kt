@@ -7,9 +7,11 @@ import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -18,6 +20,123 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduledAgentLifecycleDeviceTest {
+    @Test fun manualRunsAtTheCalendarInstantLeaveTheWakeAndClockIdentityIntact() =
+        runBlocking {
+            ScheduledFixture().use { f ->
+                val rule = f.save(f.draft(repeat = "DAILY"))
+                f.now.set(requireNotNull(rule.nextAt))
+                repeat(2) { f.service.runNow(rule.id, rule.revision).join() }
+                assertFalse(f.service.failure.value)
+                assertEquals(rule, f.store.dao.rule(rule.id))
+                assertEquals(1, f.wake.scheduled.size)
+                f.fire(rule)
+                f.fire(rule)
+                val attempts = f.execution.submitted.map { it.second }
+                assertEquals(3, attempts.map { it.dueAt }.distinct().size)
+                assertEquals(3, attempts.map { it.id }.distinct().size)
+                assertEquals(rule.nextAt, attempts.last().dueAt)
+            }
+        }
+
+    @Test fun clockDuringManualRunRecordsOnlyItsOwnBusySlotWithoutReplayingEither(): Unit =
+        runBlocking {
+            ScheduledFixture().use { f ->
+                val rule = f.save(f.draft(repeat = "DAILY"))
+                val due = requireNotNull(rule.nextAt)
+                f.now.set(due)
+                val release = CompletableDeferred<Unit>()
+                f.execution.hold = release
+                val manual = f.service.runNow(rule.id, rule.revision)
+                try {
+                    withTimeout(5_000) { f.execution.started.await() }
+                    val attempt =
+                        f.execution.submitted
+                            .single()
+                            .second
+                    assertTrue(attempt.dueAt != due)
+                    f.fire(rule)
+                    f.fire(rule)
+                    val rows =
+                        f.service
+                            .occurrencesForRule(rule.id)
+                            .first()
+                            .map { it.occurrence }
+                    assertEquals(2, rows.size)
+                    assertEquals("BUSY", rows.single { it.dueAt == due }.outcome)
+                    assertEquals(attempt.id, rows.single { it.dueAt != due }.lastAttemptId)
+                } finally {
+                    release.complete(Unit)
+                    manual.join()
+                }
+                assertEquals(1, f.execution.submitted.size)
+                assertEquals(
+                    "COMPLETED",
+                    f.store.dao
+                        .observeAttempts()
+                        .first()
+                        .single()
+                        .state,
+                )
+            }
+        }
+
+    @Test fun manualRunOfPausedRuleRejectsStaleRevisionDriftAndBusyWithoutRescheduling() =
+        runBlocking {
+            ScheduledFixture().use { f ->
+                val enabled = f.save()
+                f.service.pause(enabled.id, enabled.revision)
+                val paused = requireNotNull(f.store.dao.rule(enabled.id))
+                f.service.runNow(enabled.id, enabled.revision).join()
+                assertTrue(f.service.failure.value)
+                f.execution.hash = "changed"
+                f.service.runNow(paused.id, paused.revision).join()
+                assertTrue(f.service.failure.value)
+                f.execution.hash = "scope-a"
+                f.execution.externalBusy = true
+                f.service.runNow(paused.id, paused.revision).join()
+                assertTrue(f.service.failure.value)
+                assertTrue(f.execution.submitted.isEmpty())
+                f.execution.externalBusy = false
+                f.service.runNow(paused.id, paused.revision).join()
+                assertFalse(f.service.failure.value)
+                assertEquals(
+                    paused,
+                    f.execution.submitted
+                        .single()
+                        .first,
+                )
+                assertEquals(paused, f.store.dao.rule(paused.id))
+                assertEquals(1, f.wake.scheduled.size)
+            }
+        }
+
+    @Test fun recoveryObservesApprovalAndReleaseWithoutNewSubmissionOrIdleRuntimeSubscription(): Unit =
+        runBlocking {
+            ScheduledFixture().use { f ->
+                val rule = f.save()
+                f.execution.facts["parked"] = ScheduledTurnFact("old-turn", "WAITING_TOOL", waitingApproval = true)
+                val attempt = seed(f, rule, "parked")
+                val observer = launch { f.service.observeRecovery() }
+                try {
+                    withTimeout(5_000) {
+                        f.service.occurrencesForRule(rule.id).first { it.single().lastAttemptState == "WAITING" }
+                        val record = requireNotNull(f.service.resultRecord(rule.id, attempt.id))
+                        assertEquals("old-turn", record.location?.turnId)
+                        assertEquals("WAITING", record.state)
+                        assertTrue(f.execution.submitted.isEmpty())
+                        f.execution.facts[attempt.id] = ScheduledTurnFact("old-turn", "COMPLETED")
+                        f.execution.changes.value++
+                        f.service.occurrencesForRule(rule.id).first { it.single().lastAttemptState == "COMPLETED" }
+                        f.execution.changes.subscriptionCount
+                            .first { it == 0 }
+                    }
+                    assertTrue(f.execution.submitted.isEmpty())
+                } finally {
+                    observer.cancelAndJoin()
+                }
+            }
+        }
+
     @Test fun tiedHistoryWindowsPreserveOwnedAttemptOutsideRecentAttempts() =
         runBlocking {
             ScheduledFixture().use { f ->
@@ -37,6 +156,17 @@ class ScheduledAgentLifecycleDeviceTest {
                         )
                     }
                 }
+                val other = f.save()
+                val old =
+                    ScheduledOccurrence(other.id, other.revision, 0, ScheduledRuleSnapshot.encode(other), "BUSY", 0)
+                dao.save(old)
+                assertEquals(
+                    listOf(old),
+                    f.service
+                        .occurrencesForRule(other.id)
+                        .first()
+                        .map { it.occurrence },
+                )
                 val rows = f.service.occurrences.first()
                 assertEquals((101L downTo 2L).toList(), rows.map { it.occurrence.dueAt })
                 assertEquals("UNKNOWN", rows.first().lastAttemptState)
@@ -512,6 +642,20 @@ class ScheduledAgentLifecycleDeviceTest {
                 )
                 val invalid = org.json.JSONObject(prepared.scope.encode()).put("maxRuntimeMillis", "300000")
                 rejects<IllegalArgumentException> { ScheduledAgentScope.decode(invalid.toString()) }
+            }
+        }
+
+    @Test fun advancingOccurrenceRequiresFreshScheduleReview(): Unit =
+        runBlocking {
+            ScheduledFixture().use { fixture ->
+                val rule = fixture.save(fixture.draft(repeat = "DAILY"))
+                val reviewed = fixture.service.prepare(rule.copy(title = "Edited title"))
+                fixture.fire(rule)
+                val advanced = requireNotNull(fixture.store.dao.rule(rule.id))
+                assertTrue(requireNotNull(advanced.nextAt) > requireNotNull(reviewed.rule.nextAt))
+                rejects<IllegalStateException> { fixture.service.save(reviewed) }
+                assertEquals(advanced, fixture.store.dao.rule(rule.id))
+                assertEquals(1, fixture.execution.submitted.size)
             }
         }
 

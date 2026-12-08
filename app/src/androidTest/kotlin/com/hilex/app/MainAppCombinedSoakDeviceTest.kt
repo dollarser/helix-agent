@@ -69,7 +69,7 @@ class MainAppCombinedSoakDeviceTest {
      * `ActivityScenarioRule(MainActivity)` keeps the real entry activity alive for the whole soak,
      * which is what binds the browser WebView host (see FixedBrowserEvaluationDeviceTest). It is
      * required for the `browser` class (navigate/snapshot need a live host); the programmatic drive
-     * does not click the UI, so the first-launch notice is irrelevant.
+     * does not click the UI, so the first-launch permission review is irrelevant.
      */
     @get:Rule
     val activity = ActivityScenarioRule(MainActivity::class.java)

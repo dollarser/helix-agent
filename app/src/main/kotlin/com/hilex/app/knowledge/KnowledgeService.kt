@@ -236,32 +236,39 @@ class KnowledgeService(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught") // Report failed collection, including database/storage failure.
     fun capture(
         intent: Intent,
         source: String,
     ): kotlinx.coroutines.Job {
         captureError.value = false
         openRequests.value = null
-        return scope.launch {
+        return capture(intent, source) { id, message ->
+            captureError.value = message == R.string.knowledge_capture_failed
+            openRequests.value = id
+            if (!captureError.value) onSourceSaved(message)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Report failed collection, including database/storage failure.
+    internal fun capture(
+        intent: Intent,
+        source: String,
+        onResult: (String, Int) -> Unit,
+    ): kotlinx.coroutines.Job =
+        scope.launch {
             recovery.join()
             var saved = false
             try {
                 mutation.withLock {
                     val imported = importer.import(intent, source)
-                    openRequests.value = imported.item.id
+                    val message =
+                        when (imported.outcome) {
+                            KnowledgeImporter.Outcome.SAVED -> R.string.knowledge_capture_saved
+                            KnowledgeImporter.Outcome.DUPLICATE -> R.string.knowledge_capture_duplicate
+                            KnowledgeImporter.Outcome.INTERRUPTED -> R.string.knowledge_capture_failed
+                        }
                     saved = imported.outcome != KnowledgeImporter.Outcome.INTERRUPTED
-                    if (saved) {
-                        val message =
-                            if (imported.outcome == KnowledgeImporter.Outcome.DUPLICATE) {
-                                R.string.knowledge_capture_duplicate
-                            } else {
-                                R.string.knowledge_capture_saved
-                            }
-                        withContext(Dispatchers.Main.immediate) { onSourceSaved(message) }
-                    } else {
-                        captureError.value = true
-                    }
+                    withContext(Dispatchers.Main.immediate) { onResult(imported.item.id, message) }
                     if (imported.outcome == KnowledgeImporter.Outcome.SAVED) extractor.extract(imported.item)
                 }
             } catch (cancel: CancellationException) {
@@ -271,12 +278,10 @@ class KnowledgeService(
                 if (saved) {
                     storageError.value = true
                 } else {
-                    captureError.value = true
-                    openRequests.value = "error"
+                    withContext(Dispatchers.Main.immediate) { onResult("error", R.string.knowledge_capture_failed) }
                 }
             }
         }
-    }
 
     suspend fun search(query: String) = semantic.librarySearch(query, includeNotes = false).first
 

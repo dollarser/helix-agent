@@ -32,6 +32,8 @@
     <string name="knowledge_pending_close">Later</string>
     <string name="knowledge_note_save_failed">Could not confirm the save, or the file changed. Your edits are still here. Reopen the document to check before trying again.</string>
     <string name="knowledge_original_unavailable">Could not open this document. Try reopening or importing the file.</string>
+    <string name="knowledge_share_stay">Stay in Helix</string>
+    <string name="knowledge_share_return">Return to previous app</string>
     <string name="knowledge_capture_saved">Source saved</string>
     <string name="knowledge_capture_duplicate">Source already saved</string>
     <string name="knowledge_view_original">View original</string>

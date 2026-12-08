@@ -1,8 +1,12 @@
 package com.hilex.feature.conversation.presentation
 
 import android.content.Context
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -10,13 +14,17 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.core.agent.RunControlConfig
 import com.hilex.core.agent.TurnBudgetBounds
 import com.hilex.core.model.AgentMode
+import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -114,11 +122,47 @@ class ChatScreenDeviceTest : ConversationDeviceTestFixture() {
         compose.runOnIdle { assertEquals(0, sends) }
     }
 
-    private fun render() {
+    @Test fun streamingUpdatesTheVisibleReplyAndKeepsActionsWithTheirModelStep() {
+        val turn = TurnUi("active", TurnState.RECEIVING_MODEL, "first chunk", null, false)
+        screen.value = conversationScreenFixture().copy(activeTurn = turn)
+        render()
+        compose.onNodeWithTag("chat-message-toggle-streaming").performClick()
+        compose.onNodeWithTag("chat-copy-streaming").assertIsDisplayed()
+        compose.runOnIdle { screen.value = screen.value.copy(activeTurn = turn.copy(streamingText = "second chunk")) }
+        compose.onNodeWithText("second chunk").assertIsDisplayed()
+        compose.onNodeWithTag("chat-copy-streaming").assertIsDisplayed()
+        compose.runOnIdle {
+            screen.value = screen.value.copy(activeTurn = turn.copy(modelStep = 1, streamingText = "next reply"))
+        }
+        compose.onNodeWithText("next reply").assertIsDisplayed()
+        compose.onNodeWithTag("chat-copy-streaming").assertDoesNotExist()
+    }
+
+    @Test fun switchingFromDraftToLongHistoryMeasuresTheLatestMessagesFirst() {
+        val placed = mutableSetOf<String>()
+        render { message ->
+            Spacer(Modifier.onPlaced { placed.add(message.id) })
+        }
+        compose.onNodeWithTag("chat-empty-hint").assertIsDisplayed()
+        compose.runOnIdle {
+            screen.value =
+                conversationScreenFixture("history").copy(
+                    messages = (1..100).map { MessageUi("m-$it", "user", "Message $it", sequence = it.toLong()) },
+                )
+        }
+        compose.onNodeWithTag("chat-timeline-end").assertIsDisplayed()
+        compose.runOnIdle {
+            assertTrue("Latest message was never placed", "m-100" in placed)
+            assertFalse("The first history row was placed before the jump to latest", "m-1" in placed)
+        }
+    }
+
+    private fun render(reference: @Composable (MessageUi) -> Unit = {}) {
         compose.setContent {
             MaterialTheme {
                 ChatScreen(
                     screen = screen.value,
+                    messageReferenceContent = reference,
                     runControl = RunControlConfig(AgentMode.CHAT, false, TurnBudgetBounds.DEFAULT),
                     input = input.value,
                     onInput = { input.value = it },

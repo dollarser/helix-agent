@@ -94,6 +94,7 @@ internal fun AppConversationRoute(
     onModels: () -> Unit = {},
     onAgentDefaults: () -> Unit = {},
     onPermissions: () -> Unit = {},
+    onCreateScheduledTask: ((String) -> Unit)? = null,
     onSessionSettings: () -> Unit = {},
     projects: com.hilex.app.projects.ProjectService? = null,
     projectParent: com.hilex.app.projects.ProjectParentDirectory? = null,
@@ -596,19 +597,24 @@ internal fun AppConversationRoute(
                 ?: referenceUntitled
         }
     val navigationLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val navigateAfterSave: (() -> Unit) -> Unit = { navigate ->
+
+    fun navigateAfterPreparation(
+        prepare: suspend () -> Boolean,
+        navigate: () -> Unit,
+    ) {
         val completion =
             navigationLifecycle.navigationCompletion {
                 chatService.screen.value.openSessionId == sessionId
             }
         scope.launch {
             try {
-                if (saveBuffer()) completion.complete(navigate)
+                if (prepare()) completion.complete(navigate)
             } finally {
                 completion.invalidate()
             }
         }
     }
+    val navigateAfterSave: (() -> Unit) -> Unit = { navigate -> navigateAfterPreparation(saveBuffer, navigate) }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -868,6 +874,18 @@ internal fun AppConversationRoute(
                         ),
                     modelSourceGroups = providerService.sourceGroups,
                     artifacts = { closeDetails ->
+                        if (onCreateScheduledTask != null && sessionId != null) {
+                            ConversationMenuRow(
+                                stringResource(R.string.scheduled_new),
+                                {
+                                    closeDetails()
+                                    navigateAfterPreparation({
+                                        saveBuffer() && chatService.materializeDraftSession(sessionId) == sessionId
+                                    }) { onCreateScheduledTask(sessionId) }
+                                },
+                                Modifier.testTag("chat-create-scheduled-task"),
+                            )
+                        }
                         if (diagnostics != null && sessionId != null && !screen.isDraft) {
                             ConversationMenuRow(
                                 stringResource(R.string.session_log_current),

@@ -1,11 +1,12 @@
 package com.hilex.app.agent
 
-import com.hilex.app.agent.ContextCompaction
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.feature.conversation.presentation.ChatContextBreakdown
 import com.hilex.feature.conversation.presentation.ChatContextUsage
-import com.hilex.provider.api.ProviderCapabilities
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -50,16 +51,14 @@ internal object ChatContextProjection {
                         call.state == "COMPLETED",
                         call.summaryRequest,
                         checkpoint?.takeIf { it.sourceCallId == call.id }?.estimatedInputTokens,
-                        if (call.state == "COMPLETED" && !call.summaryRequest) {
-                            retainedGrowth(storage, session.id, call.requestManifest)
-                        } else {
-                            null
-                        },
+                        budgetRequest = call.budgetRequest,
+                        retainedGrowth = { retainedGrowth(storage, session.id, call.requestManifest) },
                     )
                 }
         return (if (empty) initial else select(samples, config.transportIdentity, model)).copy(
             windowTokens = settings.window,
             estimatedWindow = settings.windowSource == "fallback",
+            windowSource = settings.windowSource,
         )
     }
 
@@ -69,7 +68,8 @@ internal object ChatContextProjection {
         val completed: Boolean,
         val summary: Boolean,
         val committedEstimate: Long? = null,
-        val retainedGrowth: Long? = null,
+        val budgetRequest: String? = null,
+        val retainedGrowth: () -> Long? = { null },
     )
 
     internal fun select(
@@ -80,7 +80,7 @@ internal object ChatContextProjection {
         samples.filter { it.completed }.firstNotNullOfOrNull { sample ->
             when {
                 // Stop at another target rather than reuse its measurement.
-                inputFor(sample.snapshot, """{"inputTokens":0}""", endpoint, model) == null -> {
+                !matchesTarget(sample.snapshot, endpoint, model) -> {
                     ChatContextUsage()
                 }
 
@@ -96,13 +96,17 @@ internal object ChatContextProjection {
                 }
 
                 else -> {
-                    inputFor(sample.snapshot, sample.usage, endpoint, model)?.let { input ->
+                    val usage = parseObject(sample.usage) ?: return@firstNotNullOfOrNull null
+                    usage.count("inputTokens")?.let { input ->
+                        val budget = parseObject(sample.budgetRequest)
                         ChatContextUsage(
                             input,
                             projectedTokens =
-                                sample.retainedGrowth?.takeIf { it >= 0 }?.let { delta ->
+                                sample.retainedGrowth()?.takeIf { it >= 0 }?.let { delta ->
                                     if (delta > Long.MAX_VALUE - input) Long.MAX_VALUE else input + delta
                                 },
+                            breakdown = budget?.breakdown(),
+                            cachedInputTokens = usage.count("cachedInputTokens")?.takeIf { it <= input },
                         )
                     }
                 }
@@ -124,13 +128,10 @@ internal object ChatContextProjection {
                     ?.firstOrNull()
                     ?.jsonPrimitive
                     ?.content ?: return@runCatching null
-            val snapshot = ContextHistory.load(storage, sessionId)
-            val retained = snapshot.rows
-            val boundary = retained.indexOfFirst { it.id == lastId }
-            if (boundary < 0) return@runCatching null
-            val appended = retained.drop(boundary + 1).filter { it.kind != ContextCompaction.KIND }
+            val snapshot = ContextHistory.loadAfter(storage, sessionId, lastId) ?: return@runCatching null
+            val rows = ContextHistoryMapping.rows(storage, snapshot.rows) { snapshot.contents.getValue(it.id) }
             val messages =
-                ContextHistoryMapping.rows(storage, appended) { snapshot.contents.getValue(it.id) }.flatMap { row ->
+                rows.flatMap { row ->
                     require(row.mappingFailure == null)
                     row.messages
                 }
@@ -144,22 +145,34 @@ internal object ChatContextProjection {
         usageJson: String?,
         endpoint: String,
         model: String,
-    ): Long? =
-        runCatching {
-            val snapshot = Json.parseToJsonElement(snapshotJson).jsonObject
-            if (snapshot["transportIdentity"]?.jsonPrimitive?.content != endpoint ||
-                snapshot["model"]?.jsonPrimitive?.content != model
-            ) {
-                null
-            } else {
-                usageJson?.let {
-                    Json
-                        .parseToJsonElement(it)
-                        .jsonObject["inputTokens"]
-                        ?.jsonPrimitive
-                        ?.longOrNull
-                        ?.takeIf { n -> n >= 0 }
-                }
-            }
-        }.getOrNull()
+    ): Long? = if (matchesTarget(snapshotJson, endpoint, model)) parseObject(usageJson)?.count("inputTokens") else null
+
+    private fun matchesTarget(
+        snapshotJson: String,
+        endpoint: String,
+        model: String,
+    ): Boolean {
+        val snapshot = parseObject(snapshotJson) ?: return false
+        return snapshot.text("transportIdentity") == endpoint && snapshot.text("model") == model
+    }
+
+    private fun parseObject(raw: String?): JsonObject? =
+        raw?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+
+    private fun JsonObject.count(key: String): Long? =
+        (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull?.takeIf { it >= 0 }
+
+    private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.breakdown(): ChatContextBreakdown? {
+        val instructions = count("instructions")
+        val history = count("history")
+        val tools = count("tools")
+        val images = count("images")
+        return when {
+            instructions == null || history == null -> null
+            tools == null || images == null -> null
+            else -> ChatContextBreakdown(instructions, history, tools, images)
+        }
+    }
 }

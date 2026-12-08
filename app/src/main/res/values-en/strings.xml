@@ -41,12 +41,6 @@
     <string name="language_system">Follow system</string>
     <string name="language_zh_cn">简体中文</string>
     <string name="language_en">English</string>
-    <string name="notice_title">First-launch notice</string>
-    <string name="notice_continue">I understand, continue</string>
-    <string name="notice_section_1">Hilex runs tasks on this device and stores sessions and settings locally, without cloud sync. Models may process requests through services you configure.</string>
-    <string name="notice_section_2">The conversation shows the selected model service, destination and data residence. Tools may also contact external services you enable.</string>
-    <string name="notice_section_3">Configure credentials in dedicated settings or Runtime sign-in screens. Avoid putting keys, passwords or tokens in conversations. Recognizable credential content is checked before sending.</string>
-    <string name="notice_section_4">Capabilities depend on the installed build. You choose file scopes and grant access; actions requiring approval show their details for your review. Reading this notice grants no access.</string>
     <string name="nav_sessions">Sessions</string>
     <string name="nav_tasks">All tasks</string>
     <string name="nav_files">File manager</string>
@@ -589,7 +583,7 @@
     <string name="context_auto_window">Use server window when available</string>
     <string name="context_window_tokens">Manual window (tokens)</string>
     <string name="context_auto_compact">Automatically compact context</string>
-    <string name="context_trigger_percent">Trigger percentage (10–95)</string>
+    <string name="context_trigger_percent">Input usage threshold (10–95%)</string>
     <string name="context_settings_help">Defaults to 200,000 tokens and 80%. A manual limit cannot exceed a known server limit. Compaction preserves original history and consumes model-call/token budgets.</string>
     <string name="context_save">Save</string>
     <string name="context_compact_now">Compact now</string>

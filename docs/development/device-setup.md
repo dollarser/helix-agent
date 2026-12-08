@@ -112,7 +112,7 @@ adb logcat -d -v threadtime | rg -i \
   'FATAL EXCEPTION|ANR in com\.hilex\.agent\.pro'
 ```
 
-首次启动告知、通知权限、Accessibility、All files access 和 Root 等都必须由测试人员在 App/系统 UI 中做真实选择。只读查验通知状态的示例：
+首次启动可在系统权限页直接点「继续」进入主界面。验证通知权限、Accessibility、All files access 或 Root 授权时，由测试人员在对应的 App 或系统界面操作。只读查验通知状态的示例：
 
 ```bash
 adb shell dumpsys package com.hilex.agent.pro | \

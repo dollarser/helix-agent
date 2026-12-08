@@ -2,12 +2,10 @@ package com.hilex.feature.conversation.presentation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +23,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hilex.feature.conversation.R
-import com.hilex.feature.conversation.presentation.ChatContextUsage
 
 @Composable
 @Suppress("FunctionName", "LongMethod")
@@ -71,42 +68,6 @@ fun ContextWindowIndicator(usage: ChatContextUsage) {
     if (detailsOpen) {
         ContextWindowDetails(usage) { detailsOpen = false }
     }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun ContextWindowDetails(
-    usage: ChatContextUsage,
-    onDismiss: () -> Unit,
-) {
-    val unknown = stringResource(R.string.chat_context_unknown)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.chat_context_title)) },
-        text = {
-            val used = usage.usedTokens?.toString() ?: unknown
-            val usedLabel =
-                when {
-                    usage.usedTokens == null -> unknown
-                    usage.estimatedAfterCompaction || usage.projectedTokens != null -> "≈$used"
-                    else -> "≥$used"
-                }
-            val limit = usage.windowTokens?.toString() ?: unknown
-            Text(
-                stringResource(
-                    R.string.chat_context_usage,
-                    usedLabel,
-                    if (usage.estimatedWindow && usage.windowTokens != null) "≈$limit" else limit,
-                ),
-                modifier = Modifier.testTag("chat-context-usage-details"),
-            )
-        },
-        confirmButton = {
-            TextButton(onDismiss, modifier = Modifier.testTag("chat-context-details-close")) {
-                Text(stringResource(R.string.chat_context_close))
-            }
-        },
-    )
 }
 
 private const val NEAR_FULL = 0.85f

@@ -26,13 +26,28 @@ internal object ToolTextBudget {
                 }.toMutableList()
         val base = request.copy(messages = messages)
         val available = minOf(settings.window - request.maxOutputTokens, ProviderCapabilities.MAX_CONTEXT_BOUND)
-        var spare = (available / inputScale).toLong() - base.inputTokens()
+        val inputBudget = (available / inputScale).toLong()
         // Keep diagnostics before ordinary output, then favor the most recent observations.
         val candidates = messages.indices.reversed().sortedByDescending { messages[it].isToolError }
+        do {
+            admitBodies(messages, candidates, inputBudget - base.inputTokens())
+        } while (RepeatedSnapshots.project(messages))
+        return base
+    }
+
+    private fun admitBodies(
+        messages: MutableList<ModelMessage>,
+        candidates: List<Int>,
+        remaining: Long,
+    ) {
+        var spare = remaining
         for (index in candidates) {
             val message = messages[index]
+            val preview = message.toolTextPreview
             val delivery =
-                message.toolTextDelivery?.takeIf { !it.inlineLimited && message.toolTextPreview != null } ?: continue
+                message.toolTextDelivery?.takeIf {
+                    !it.inlineLimited && preview != null && preview != ToolTextPreview.REPEATED_SNAPSHOT
+                } ?: continue
             val extra = TokenEstimator.utf8Bytes(delivery.canonicalText) - TokenEstimator.utf8Bytes(message.text)
             val tokens = TokenEstimator.estimateTokens(extra.coerceAtLeast(0))
             if (tokens <= spare) {
@@ -40,15 +55,20 @@ internal object ToolTextBudget {
                 spare -= tokens
             }
         }
-        return base
     }
 
     /** Do not mask arbitrary mutations of request history while removing a compiler-derived preview. */
     fun canonicalForComparison(message: ModelMessage): ModelMessage {
         val delivery = message.toolTextDelivery?.takeIf { message.toolTextPreview != null } ?: return message
         val readable = message.toolTextPreview != ToolTextPreview.READER_UNAVAILABLE
-        val expected = minimum(message, readable)
-        return if (message.text == expected.text && message.toolTextPreview == expected.toolTextPreview) {
+        val matches =
+            if (message.toolTextPreview == ToolTextPreview.REPEATED_SNAPSHOT) {
+                message.text == delivery.observation?.repeatedText
+            } else {
+                val expected = minimum(message, readable)
+                message.text == expected.text && message.toolTextPreview == expected.toolTextPreview
+            }
+        return if (matches) {
             message.copy(text = delivery.canonicalText, toolTextPreview = null)
         } else {
             message

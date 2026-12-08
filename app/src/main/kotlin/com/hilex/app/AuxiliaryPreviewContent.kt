@@ -54,7 +54,7 @@ internal fun AuxiliaryPreviewContent(
 
 @Composable
 @Suppress("FunctionName")
-private fun AuxiliaryRepairAction(
+internal fun AuxiliaryRepairAction(
     maintenance: AuxiliaryPreviewMaintenance,
     database: AuxiliaryPreviewDatabase,
     issue: AuxiliaryPreviewMaintenance.Issue,

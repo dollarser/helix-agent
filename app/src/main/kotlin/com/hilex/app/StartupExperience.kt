@@ -1,19 +1,17 @@
 package com.hilex.app
 
 import androidx.compose.runtime.Composable
-import com.hilex.app.ui.FirstLaunchNoticeScreen
 import com.hilex.app.ui.StartupPermissionsScreen
 import com.hilex.core.storage.PreviewDatabaseResetRequired
 import com.hilex.ui.shared.HelixTheme
 
-/** Error/reset review always wins; readiness never interrupts notice or permission review. */
+/** Error/reset review always wins; readiness never interrupts permission review. */
 @Composable
 @Suppress("FunctionName", "LongParameterList")
 internal fun StartupExperience(
     state: AppStartupState,
     onboarding: StartupOnboarding?,
     contentReady: Boolean,
-    onNotice: () -> Unit,
     onPermissionsDone: () -> Unit,
     content: @Composable () -> Unit,
     onConfirmReset: (PreviewDatabaseResetRequired) -> Unit,
@@ -27,10 +25,6 @@ internal fun StartupExperience(
         when {
             blocked -> {
                 AppStartupScreen(state, onConfirmReset, onExit, onRecheck)
-            }
-
-            onboarding == StartupOnboarding.NOTICE -> {
-                FirstLaunchNoticeScreen(onNotice)
             }
 
             state == AppStartupState.Loading || onboarding == null -> {

@@ -86,7 +86,6 @@ class ToolVisionFlowDeviceTest {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
             // A clean test install must finish onboarding before MainActivity resumes its browser owner.
-            app.acceptStartupNotice()
             app.finishStartupPermissions()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 lateinit var tab: String

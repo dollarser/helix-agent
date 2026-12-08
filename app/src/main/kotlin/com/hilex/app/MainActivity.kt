@@ -8,11 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +69,6 @@ import com.hilex.app.ui.ConversationDrawerState
 import com.hilex.app.ui.EXPERTS_ROUTE
 import com.hilex.app.ui.ExtensionsScreen
 import com.hilex.app.ui.FilesScreen
-import com.hilex.app.ui.FirstLaunchNoticeScreen
 import com.hilex.app.ui.GitStatusScreenDestination
 import com.hilex.app.ui.GroupedNavigation
 import com.hilex.app.ui.ModelsConnectionsScreen
@@ -96,10 +90,13 @@ import com.hilex.app.ui.completionFor
 import com.hilex.app.ui.configurePluginFrom
 import com.hilex.app.ui.conversationListRoutes
 import com.hilex.app.ui.drawerDraftAction
+import com.hilex.app.ui.isNestedPage
 import com.hilex.app.ui.mobileUseSettingsDestination
 import com.hilex.app.ui.navigateFrom
 import com.hilex.app.ui.openSection
 import com.hilex.app.ui.openSectionFrom
+import com.hilex.app.ui.pageEnter
+import com.hilex.app.ui.pageExit
 import com.hilex.app.ui.pluginConfigurationDestination
 import com.hilex.app.ui.returnFrom
 import com.hilex.app.ui.secondaryRouteTitle
@@ -107,6 +104,7 @@ import com.hilex.app.ui.tasksTurnRoute
 import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.feature.browser.BrowserViewOwner
 import com.hilex.feature.browser.ui.BrowserScreen
+import com.hilex.feature.conversation.application.ConversationTurnLocation
 import com.hilex.ui.shared.HelixUiDesign
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -117,7 +115,6 @@ import kotlinx.coroutines.launch
 @Suppress("TooManyFunctions") // Android lifecycle callbacks plus this Activity's startup/intent handling.
 class MainActivity : ComponentActivity() {
     private var consumedReminderId: String? = null
-    private var shareIntentConsumed = false
 
     /**
      * HXA-069: apply the app UI language to this activity's context (and every Composable
@@ -141,15 +138,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        consumedReminderId = savedInstanceState?.getString("consumed_goal_reminder")
-        shareIntentConsumed = savedInstanceState?.getBoolean("share_intent_consumed") ?: false
-        @Suppress("DEPRECATION")
-        val initialIntent = savedInstanceState?.getParcelable<Intent>("startup_initial_intent") ?: intent
-
-        @Suppress("DEPRECATION")
-        val restoredIntents = savedInstanceState?.getParcelableArrayList<Intent>("startup_pending_intents")
-        pendingIntents.addAll(restoredIntents.orEmpty())
-        startupIntent = initialIntent
+        if (forwardShare(intent)) {
+            finish()
+            return
+        }
+        val initialIntent = restoreStartupIntents(savedInstanceState)
         val app = application as HelixApplication
         val queuedRestore =
             synchronized(com.hilex.app.backup.ProfileReplacement.lock) {
@@ -172,7 +165,6 @@ class MainActivity : ComponentActivity() {
                 visible,
                 onboarding,
                 contentReady,
-                onNotice = app::acceptStartupNotice,
                 onPermissionsDone = app::finishStartupPermissions,
                 content = { readyContainer?.let { HelixApp(it) } },
                 onConfirmReset = app::confirmPreviewReset,
@@ -196,6 +188,15 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (!queuedRestore) contentInitialization = lifecycleScope.launch { initializeContent(initialIntent) }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restoreStartupIntents(state: Bundle?): Intent {
+        consumedReminderId = state?.getString("consumed_goal_reminder")
+        pendingIntents.addAll(state?.getParcelableArrayList<Intent>("startup_pending_intents").orEmpty())
+        val initial = state?.getParcelable<Intent>("startup_initial_intent") ?: intent
+        startupIntent = initial
+        return initial
     }
 
     @Suppress("TooGenericExceptionCaught") // Show startup failure; cancellation must not attach a destroyed Activity.
@@ -245,13 +246,8 @@ class MainActivity : ComponentActivity() {
                 null
             }
         automation?.let { container.scheduledAgents?.openRequest?.value = it }
-        val isShare = request.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
         com.hilex.app.reminder.localReminderId(request)?.let {
             (application as HelixApplication).reminders.openRequest.value = it
-        }
-        if (isShare && !(restore && shareIntentConsumed)) {
-            (application as HelixApplication).knowledge.capture(request, callingPackage ?: "Android share")
-            shareIntentConsumed = true
         }
         val goalId =
             com.hilex.app.goal
@@ -260,7 +256,7 @@ class MainActivity : ComponentActivity() {
             consumedReminderId = goalId
             container.chatService.openGoalReminder(goalId)
         }
-        val ordinaryLaunch = !isShare && goalId == null && automation == null
+        val ordinaryLaunch = goalId == null && automation == null
         if (restore && ordinaryLaunch) {
             container.chatService.restoreConversationLaunchTarget()
         }
@@ -305,6 +301,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (forwardShare(intent)) return
         setIntent(intent)
         val container = readyContainer
         if (container == null || !contentReady) {
@@ -315,9 +312,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Explicit callers can still address MainActivity. Give the share its own back-stack entry.
+    private fun forwardShare(request: Intent): Boolean {
+        if (request.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return false
+        val capture = Intent(this, com.hilex.app.knowledge.KnowledgeCaptureActivity::class.java)
+        capture.action = request.action
+        capture.type = request.type
+        capture.clipData = request.clipData
+        request.extras?.let { capture.putExtras(it) }
+        capture.flags = request.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        startActivity(capture)
+        return true
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("consumed_goal_reminder", consumedReminderId)
-        outState.putBoolean("share_intent_consumed", shareIntentConsumed)
         startupIntent?.let { outState.putParcelable("startup_initial_intent", it) }
         outState.putParcelableArrayList("startup_pending_intents", ArrayList(pendingIntents))
         super.onSaveInstanceState(outState)
@@ -337,8 +346,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * The app shell (HXA-028): the first-launch privacy notice gates the whole UI
- * (ADR-0006: fresh install / reset → the notice + STANDARD), then the standard
+ * The app shell (HXA-028): after optional first-launch permission review, the standard
  * drawer + NavHost shell. The routes that exist in M2 get real screens
  * (sessions = chat, settings = profile + providers); the not-yet-milestoned
  * destinations keep their honest empty states. ADR-0006: the UI shows only the
@@ -397,7 +405,16 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val newFromDrawer = drawerDraftAction(container.chatService, navController, departure)
+
+    fun openDrawerSection(route: String) {
+        navController.openSection(route)
+        scope.launch { drawerState.close() }
+    }
+
+    val newFromDrawer =
+        drawerDraftAction(container.chatService, navController, departure) {
+            openDrawerSection(ShellDestination.Sessions.route)
+        }
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry.routeWithoutQuery(repository.initialDestination.route)
     val currentDestination = repository.destinations.firstOrNull { it.route == currentRoute }
@@ -460,17 +477,12 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                     currentRoute = currentRoute,
                     conversation = conversationDrawerState,
                     onCurrentConversation = {
-                        navigateToConversationRoot()
-                        scope.launch { drawerState.close() }
+                        leavePage { openDrawerSection(ShellDestination.Sessions.route) }
                     },
-                    onNewConversation = {
-                        newFromDrawer()
-                        scope.launch { drawerState.close() }
-                    },
+                    onNewConversation = newFromDrawer,
                     onAllConversations = {
                         container.chatService.clearSessionSearch()
-                        leavePage { navController.openSection(CONVERSATION_HISTORY_ROUTE) }
-                        scope.launch { drawerState.close() }
+                        leavePage { openDrawerSection(CONVERSATION_HISTORY_ROUTE) }
                     },
                 ) { route ->
                     if (route == ShellDestination.Terminal.route) {
@@ -478,8 +490,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                             .open(context)
                         scope.launch { drawerState.close() }
                     } else {
-                        leavePage { navController.openSection(route) }
-                        scope.launch { drawerState.close() }
+                        leavePage { openDrawerSection(route) }
                     }
                 }
             },
@@ -489,9 +500,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                     ShellTopBar(
                         currentDestination = currentDestination,
                         secondaryTitleRes = currentSecondaryTitle,
-                        nested =
-                            currentEntry?.savedStateHandle?.get<Boolean>(com.hilex.app.ui.SECTION_ROOT_KEY) != true &&
-                                navController.previousBackStackEntry != null,
+                        nested = navController.isNestedPage(currentEntry),
                         onNavigation = { scope.launch { drawerState.open() } },
                         onBack = { backDispatcher?.onBackPressed() },
                     )
@@ -517,24 +526,10 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                 .fillMaxSize()
                                 .wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally)
                                 .widthIn(max = HelixUiDesign.contentWidth),
-                        enterTransition = {
-                            fadeIn(tween(180)) + slideInHorizontally(tween(180)) { direction * it / 12 }
-                        },
-                        exitTransition = {
-                            fadeOut(
-                                tween(140),
-                            ) + slideOutHorizontally(tween(180)) { -direction * it / 12 }
-                        },
-                        popEnterTransition = {
-                            fadeIn(
-                                tween(180),
-                            ) + slideInHorizontally(tween(180)) { -direction * it / 12 }
-                        },
-                        popExitTransition = {
-                            fadeOut(
-                                tween(140),
-                            ) + slideOutHorizontally(tween(180)) { direction * it / 12 }
-                        },
+                        enterTransition = { pageEnter(direction, drawerState.isOpen) },
+                        exitTransition = { pageExit(-direction, drawerState.isOpen) },
+                        popEnterTransition = { pageEnter(-direction) },
+                        popExitTransition = { pageExit(direction) },
                     ) {
                         repository.destinations.forEach { destination ->
                             composable(
@@ -603,6 +598,17 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     )
                                 }
                             }
+                        composable(
+                            com.hilex.app.ui.CONVERSATION_SCHEDULE_ROUTE,
+                            arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),
+                        ) { entry ->
+                            ReminderDestination(
+                                container,
+                                navController,
+                                entry,
+                                initialSessionId = requireNotNull(entry.arguments?.getString("sessionId")),
+                            )
+                        }
                         composable(EXPERTS_ROUTE) { entry ->
                             DestinationScreen(
                                 ShellDestination.Extensions,
@@ -777,6 +783,62 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
 }
 
 @Composable
+@Suppress("FunctionName")
+private fun ReminderDestination(
+    container: AppContainer,
+    navController: NavController,
+    sourceEntry: androidx.navigation.NavBackStackEntry,
+    initialSessionId: String? = null,
+) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication
+    val openResult: (ConversationTurnLocation) -> Unit = { location ->
+        navController.completionFor(sourceEntry).complete {
+            if (container.chatService.openTurnLocation(location)) {
+                navController.openSection(ShellDestination.Sessions.route)
+            }
+        }
+    }
+    if (initialSessionId != null) {
+        val issues by app.auxiliaryPreview.issues.collectAsStateWithLifecycle()
+        val database = com.hilex.core.storage.AuxiliaryPreviewDatabase.SCHEDULES
+        val issue = issues[database]
+        if (issue != null) {
+            AuxiliaryRepairAction(app.auxiliaryPreview, database, issue)
+        } else {
+            val service = container.scheduledAgents
+            if (service == null) {
+                Text(stringResource(R.string.scheduled_error))
+            } else {
+                com.hilex.app.scheduled.ScheduledAgentScreen(
+                    service,
+                    onBack = { navController.returnFrom(sourceEntry) },
+                    onOpenResult = openResult,
+                    initialSessionId = initialSessionId,
+                )
+            }
+        }
+        return
+    }
+    AuxiliaryPreviewContent(
+        maintenance = app.auxiliaryPreview,
+        reminders = { schedulesAvailable ->
+            com.hilex.app.reminder.ReminderScreen(
+                app.reminders,
+                providers = container.providerService,
+                scheduled = if (schedulesAvailable) container.scheduledAgents else null,
+                onOpenResult = openResult,
+            )
+        },
+        schedules = { back ->
+            container.scheduledAgents?.let {
+                com.hilex.app.scheduled
+                    .ScheduledAgentScreen(it, back, openResult)
+            }
+        },
+    )
+}
+
+@Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "LongParameterList")
 // Exhaustive shell destination dispatch.
 private fun DestinationScreen(
@@ -791,28 +853,7 @@ private fun DestinationScreen(
 ) {
     when (destination) {
         ShellDestination.Reminders -> {
-            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as HelixApplication
-            val openSession: (String) -> Unit = { sessionId ->
-                container.chatService.openSession(sessionId)
-                navController.openSectionFrom(sourceEntry, ShellDestination.Sessions.route)
-            }
-            AuxiliaryPreviewContent(
-                maintenance = app.auxiliaryPreview,
-                reminders = { schedulesAvailable ->
-                    com.hilex.app.reminder.ReminderScreen(
-                        app.reminders,
-                        providers = container.providerService,
-                        scheduled = if (schedulesAvailable) container.scheduledAgents else null,
-                        onOpenSession = openSession,
-                    )
-                },
-                schedules = { back ->
-                    container.scheduledAgents?.let {
-                        com.hilex.app.scheduled
-                            .ScheduledAgentScreen(it, back, openSession)
-                    }
-                },
-            )
+            ReminderDestination(container, navController, sourceEntry)
         }
 
         ShellDestination.Knowledge -> {

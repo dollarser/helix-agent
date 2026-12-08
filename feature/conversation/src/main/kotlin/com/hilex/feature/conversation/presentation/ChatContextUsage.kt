@@ -1,6 +1,11 @@
 package com.hilex.feature.conversation.presentation
 
-import com.hilex.provider.api.ProviderContextSettings
+data class ChatContextBreakdown(
+    val instructions: Long,
+    val history: Long,
+    val tools: Long,
+    val images: Long,
+)
 
 /** A single request snapshot, never cumulative turn billing or an inferred model limit. */
 data class ChatContextUsage(
@@ -9,6 +14,9 @@ data class ChatContextUsage(
     val estimatedAfterCompaction: Boolean = false,
     val estimatedWindow: Boolean = false,
     val projectedTokens: Long? = null,
+    val breakdown: ChatContextBreakdown? = null,
+    val cachedInputTokens: Long? = null,
+    val windowSource: String? = null,
 ) {
     /** Last measured prompt plus retained surface growth; never cumulative billing. */
     val usedTokens: Long? get() = projectedTokens ?: inputTokens

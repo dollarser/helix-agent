@@ -246,12 +246,7 @@ private fun MessageActionRow(
             }
         }
         if (!isUser && onSaveReply != null) {
-            IconButton(
-                onClick = { onSaveReply(message.id) },
-                modifier = Modifier.size(48.dp).testTag("chat-save-note-${message.id}"),
-            ) {
-                Icon(painterResource(SharedR.drawable.ic_files_document), stringResource(R.string.knowledge_save_reply))
-            }
+            SaveReplyAction(message.id, onSaveReply)
         }
         if (readAloud && message.role == "assistant" && message.presentation == MessagePresentation.NORMAL) {
             readAloudAction()

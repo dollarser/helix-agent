@@ -125,7 +125,8 @@ class ContextCompiler(
 
     companion object {
         /**
-         * One optional-content budget over the actual request, including history, schemas, images and output reserve.
+         * With auto-compaction enabled, an optional prompt section must keep calibrated input below the trigger.
+         * Each candidate must also fit the full window with the request's reserved output.
          * A protected base may still need the existing history compactor; it is never rejected here merely because
          * old history fills the window. Omitted whole bodies remain in the same snapshot, so a shorter history can
          * readmit them without rereading sources or retaining a parallel prompt payload.
@@ -160,8 +161,8 @@ class ContextCompiler(
                 optional
                     .map { it.copy(omissionReason = PromptOmissionReason.CONTENT_BUDGET) }
                     .toMutableList()
-            val targetWindow =
-                if (settings.autoCompact) settings.window * settings.triggerPercent / 100 - 1 else settings.window
+            val inputLimit =
+                if (settings.autoCompact) ContextCapacity.inputTrigger(settings) - 1 else settings.window
             val base =
                 ToolTextBudget.project(
                     replacePrompt(request, assemblePromptSnapshot(selected, otherOmissions + omitted)),
@@ -180,8 +181,8 @@ class ContextCompiler(
                         trial.messages.size,
                         calibrated,
                         trial.maxOutputTokens,
-                        com.hilex.provider.api.ProviderCapabilities.MAX_CONTEXT_BOUND,
-                        targetWindow,
+                        inputLimit,
+                        settings.window,
                     ) == null
                 ) {
                     selected += candidate

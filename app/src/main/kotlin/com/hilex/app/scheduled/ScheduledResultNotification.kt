@@ -41,7 +41,7 @@ internal class ScheduledResultNotification(
                 .scheme("helix")
                 .authority("automation")
                 .appendPath(fact.ruleId)
-                .appendQueryParameter("requestId", fact.attemptId)
+                .appendQueryParameter("attemptId", fact.attemptId)
                 .build()
         if (ScheduledOpenRequest.parse(uri.toString()) == null) return false
         manager.createNotificationChannel(

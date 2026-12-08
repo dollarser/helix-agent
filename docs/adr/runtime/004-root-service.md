@@ -15,7 +15,7 @@ Root 是实际系统能力，受控服务和依赖来源需要明确；取得 Ro
 
 JitPack 使用 exclusiveContent，仅允许 com.github.topjohnwu.libsu；不开放任意 group、HTTP Maven 或 flatDir。确切版本、锁文件和验证 metadata 同步维护，升级或 checksum 变化必须核对来源与许可，不能自动接受变化。
 
-Root shell 仅由用户明确请求创建；查询状态、构造 adapter、切换 Profile、启动 App 和刷新 Registry 不调用 Shell.getShell 或冷绑定服务。使用非 daemon RootService，Binder 丢失、服务 crash、授权撤销或用户断开后不自动重绑和重放。
+Root shell 仅由用户明确请求创建；查询状态、构造 adapter、启动 App 和刷新 Registry 不调用 Shell.getShell 或冷绑定服务。使用非 daemon RootService，Binder 丢失、服务 crash、授权撤销或用户断开后不自动重绑和重放。
 
 Root grant 只满足系统能力。业务工具仍经当前会话授权、执行限制、取消与审计；底座可运行不等于任意 Root 操作获准。实际 rooted 设备验证 grant/deny/revoke/crash 和进程清理，模拟接口不能替代设备证据。
 

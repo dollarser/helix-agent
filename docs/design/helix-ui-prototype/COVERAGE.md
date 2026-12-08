@@ -56,7 +56,7 @@
 | [诊断与审计](index.html#audit) | `audit` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/AuditScreen.kt) | 记录、筛选、报告、能力链接 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [就绪检查](index.html#readiness) | `readiness` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/CapabilityReadinessScreen.kt) | 检查、缺失条件、对应设置 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [能力目录](index.html#capabilities) | `capabilities` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/CapabilitiesScreen.kt) | 渠道、条件、实际可用性 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
-| [首次配置](index.html#setup) | `setup` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/FirstLaunchNoticeScreen.kt) | 告知、选择模型、就绪 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
+| [首次配置](index.html#setup) | `setup` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/StartupPermissionsScreen.kt) | 可选权限、选择模型、就绪 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [语音设置](index.html#speech) | `speech` | [源码](../../../app/src/main/kotlin/com/hilex/app/ui/CloudSpeechSettings.kt) | 本地/云端、资源、上传说明 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [网络设置](index.html#network) | `network` | [源码](../../../app/src/main/kotlin/com/hilex/app/network/NetworkSettingsActivity.kt) | 代理、DNS、保存、校验 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |
 | [设备自动化](index.html#mobile) | `mobile` | [源码](../../../app/src/developer/kotlin/com/hilex/app/automation/MobileUseSettings.kt) | Advanced、授权、可用性 | 正常 / 加载 / 空 / 错误 / 取消（评审控制） |

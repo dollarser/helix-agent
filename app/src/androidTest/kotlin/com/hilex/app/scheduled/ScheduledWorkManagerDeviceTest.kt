@@ -1,5 +1,7 @@
 package com.hilex.app.scheduled
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -41,8 +43,7 @@ class ScheduledWorkManagerDeviceTest {
             val review = InstrumentationRegistry.getArguments().getString("helix.notificationReview")
             require(review == null || review == "true")
             if (review != null) {
-                java.io.File(app.cacheDir, "notification-review-ready.json").delete()
-                java.io.File(app.cacheDir, "notification-review-observed").delete()
+                app.finishStartupPermissions()
                 val notifications = app.getSystemService(android.app.NotificationManager::class.java)
                 notifications.activeNotifications
                     .filter { it.tag?.startsWith("scheduled-result:") == true }
@@ -136,7 +137,7 @@ class ScheduledWorkManagerDeviceTest {
                 assertNotNull(attempt.completedAt)
                 assertEquals(session, attempt.sessionId)
                 assertEquals(1, wire.callCount)
-                val fact = requireNotNull(service.notificationFact(id, rule.revision, due))
+                val fact = requireNotNull(service.notificationFact(id, rule.revision, due, attempt.id))
                 val permission = app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 if (permission != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     assertFalse(ScheduledResultNotification(app).post(fact))
@@ -152,7 +153,15 @@ class ScheduledWorkManagerDeviceTest {
                             .joinToString()
                     }
                 org.junit.Assert.assertTrue(body.contains("SYNTHETIC_CLOCK_RESULT"))
-                if (review != null) verifyNotificationReview(app, service, fact)
+                if (review != null) {
+                    withContext(Dispatchers.IO) {
+                        repeat(110) { n ->
+                            val messages = container.storage.messages
+                            messages.append("$id-later-$n", session, null, "USER", "TEXT", "Later chat $n")
+                        }
+                    }
+                    verifyNotificationResult(app, fact)
+                }
                 assertEquals(1, wire.callCount)
                 println("REAL_WORKMANAGER_WAKE_VERIFIED offlineProvider=true completed=true duplicateNoReplay=true")
             } finally {
@@ -160,9 +169,8 @@ class ScheduledWorkManagerDeviceTest {
             }
         }
 
-    private suspend fun verifyNotificationReview(
+    private suspend fun verifyNotificationResult(
         app: HelixApplication,
-        service: ScheduledAgentService,
         fact: ScheduledResultFact,
     ) {
         val manager = app.getSystemService(android.app.NotificationManager::class.java)
@@ -177,22 +185,57 @@ class ScheduledWorkManagerDeviceTest {
                 .toString(),
         )
         org.junit.Assert.assertTrue(posted.notification.contentIntent.isImmutable)
-        java.io.File(app.cacheDir, "notification-review-ready.json").writeText(
-            org.json
-                .JSONObject()
-                .put("ruleId", fact.ruleId)
-                .put("attemptId", fact.attemptId)
-                .toString(),
-        )
-        withTimeout(60_000) {
-            while (service.openRequest.value?.requestId != fact.attemptId) delay(25)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val info = automation.serviceInfo
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = info
+        val openShade = android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
+        check(automation.performGlobalAction(openShade))
+        val message = app.getString(com.hilex.app.R.string.scheduled_result_done)
+        awaitUi("System UI scheduled notification click") {
+            val label =
+                automation.windows.firstNotNullOfOrNull { window ->
+                    visibleText(window.root, "com.android.systemui", message)
+                } ?: return@awaitUi false
+            val bounds = android.graphics.Rect().also(label::getBoundsInScreen)
+            val input = automation.executeShellCommand("input tap ${bounds.centerX()} ${bounds.centerY()}")
+            android.os.ParcelFileDescriptor
+                .AutoCloseInputStream(input)
+                .use { it.readBytes() }
+            true
         }
-        assertEquals(fact.ruleId, requireNotNull(service.openRequest.value).ruleId)
+        awaitUi("Scheduled reply visible after notification click") {
+            val expected = "SYNTHETIC_CLOCK_RESULT"
+            visibleText(automation.rootInActiveWindow, app.packageName, expected) != null
+        }
         assertFalse(manager.activeNotifications.any { it.tag == tag })
-        withTimeout(30_000) {
-            while (!java.io.File(app.cacheDir, "notification-review-observed").isFile) delay(25)
+    }
+
+    private fun visibleText(
+        root: AccessibilityNodeInfo?,
+        owner: String,
+        text: String,
+    ): AccessibilityNodeInfo? {
+        val nodes = ArrayDeque<AccessibilityNodeInfo>()
+        root?.let(nodes::addLast)
+        while (nodes.isNotEmpty()) {
+            val node = nodes.removeFirst()
+            val owned = node.isVisibleToUser && node.packageName?.toString() == owner
+            if (owned && node.text?.toString() == text) return node
+            repeat(node.childCount) { node.getChild(it)?.let(nodes::addLast) }
         }
-        assertEquals(null, service.openRequest.value)
-        println("SYSTEM_NOTIFICATION_TAP_REVIEW_VERIFIED immutable=true matchingRule=true noReplay=true")
+        return null
+    }
+
+    private suspend fun awaitUi(
+        stage: String,
+        condition: () -> Boolean,
+    ) {
+        val reached =
+            kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                while (!condition()) delay(100)
+                true
+            }
+        check(reached == true) { "Timed out waiting for $stage" }
     }
 }

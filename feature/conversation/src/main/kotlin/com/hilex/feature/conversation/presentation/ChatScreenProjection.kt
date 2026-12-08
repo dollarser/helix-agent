@@ -116,6 +116,7 @@ class ChatScreenProjection(
             historyThrough = snapshot.request.through,
             hasNewerMessages = snapshot.request.through != Long.MAX_VALUE,
             focusedHistoryMessage = current.focusedHistoryMessage.takeIf { sameSession },
+            focusedHistoryTurn = current.focusedHistoryTurn.takeIf { sameSession },
             toolTimeline = toolTimelineFor(snapshot, current.toolTimeline),
         )
     }

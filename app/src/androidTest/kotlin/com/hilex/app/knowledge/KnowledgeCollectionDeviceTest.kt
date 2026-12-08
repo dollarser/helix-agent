@@ -1,10 +1,10 @@
 package com.hilex.app.knowledge
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -16,7 +16,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.hilex.app.HelixApplication
+import com.hilex.app.MainActivity
 import com.hilex.app.R
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
@@ -347,20 +350,19 @@ class KnowledgeCollectionDeviceTest {
             ),
         )
         val firstLaunch = app.awaitAppContainer().firstLaunch
-        val prepareReturningUser = chooser && !firstLaunch.noticeSeen
+        val prepareReturningUser = chooser && !firstLaunch.completed
         if (prepareReturningUser) firstLaunch.markSeen()
         try {
-            expectToast(R.string.knowledge_capture_saved) {
-                context.startActivity(outgoing)
-                if (chooser) runBlocking { selectHelixFromSharesheet() }
-            }
+            context.startActivity(outgoing)
+            if (chooser) selectHelixFromSharesheet()
+            chooseAfterShare(R.string.knowledge_capture_saved, "share-stay")
             val row =
                 withTimeout(30_000) {
                     service.items.first { rows -> rows.any { it.rawText == token && it.state == "READY" } }
                 }.single { it.rawText == token }
             assertTrue(service.originalBytes(row, 0).toString(Charsets.UTF_8).contains("知识引用"))
             assertEquals("READY", row.state)
-            assertReceivedEntry(firstLaunch.noticeSeen, token)
+            assertReceivedEntry(firstLaunch.completed, token)
             if (chooser) {
                 assertOriginalAfterDuplicate(service, row, token)
             }
@@ -410,9 +412,7 @@ class KnowledgeCollectionDeviceTest {
         compose.onNodeWithText("Synthetic $token").assertIsDisplayed()
         androidx.test.espresso.Espresso
             .pressBack()
-        expectToast(R.string.knowledge_capture_duplicate) {
-            context.startActivity(sender(token).putExtra("text", token))
-        }
+        shareAndReturn(token, R.string.knowledge_capture_duplicate)
         assertEquals(
             row.id,
             service.items
@@ -422,21 +422,108 @@ class KnowledgeCollectionDeviceTest {
         )
     }
 
-    private fun expectToast(
-        message: Int,
-        share: () -> Unit,
-    ) {
-        val expected = context.getString(message)
-        instrumentation.uiAutomation.executeAndWaitForEvent(
-            { share() },
-            { event ->
-                event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED &&
-                    event.className.toString() in setOf("android.widget.Toast", "android.widget.Toast\$TN") &&
-                    event.packageName == context.packageName &&
-                    event.text.any { it.toString() == expected }
-            },
-            30_000,
+    @Test
+    fun returnAfterFreshShareResumesOriginalSenderPage(): Unit =
+        runBlocking {
+            val service = (context.applicationContext as HelixApplication).knowledge
+            val token = "return-${UUID.randomUUID()}"
+            try {
+                shareAndReturn(token, R.string.knowledge_capture_saved)
+                assertEquals(1, service.items.first().count { it.rawText == token })
+            } finally {
+                service.items
+                    .first()
+                    .filter { it.rawText == token }
+                    .forEach { service.remove(it.id) }
+            }
+        }
+
+    @Test
+    fun stayAfterWarmShareResumesExistingMainActivity(): Unit =
+        runBlocking {
+            val service = (context.applicationContext as HelixApplication).knowledge
+            val token = "warm-${UUID.randomUUID()}"
+            val launcher = Intent.makeMainActivity(ComponentName(context, MainActivity::class.java))
+            context.startActivity(launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val original = awaitFocusedMainActivity()
+            try {
+                context.startActivity(sender(token).putExtra("text", token))
+                chooseAfterShare(R.string.knowledge_capture_saved, "share-stay")
+                org.junit.Assert.assertSame(original, awaitFocusedMainActivity())
+                assertEquals(1, service.items.first().count { it.rawText == token })
+            } finally {
+                instrumentation.runOnMainSync { original.finish() }
+                service.items
+                    .first()
+                    .filter { it.rawText == token }
+                    .forEach { service.remove(it.id) }
+            }
+        }
+
+    private fun awaitFocusedMainActivity(): MainActivity {
+        var focused: MainActivity? = null
+        compose.waitUntil(15_000) {
+            instrumentation.runOnMainSync {
+                focused =
+                    ActivityLifecycleMonitorRegistry
+                        .getInstance()
+                        .getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>()
+                        .singleOrNull { it.hasWindowFocus() }
+            }
+            focused != null
+        }
+        return requireNotNull(focused)
+    }
+
+    @Test
+    fun rejectedExternalShareOpensFailureWithoutSuccessChoice() {
+        val service = (context.applicationContext as HelixApplication).knowledge
+        service.captureError.value = false
+        context.startActivity(
+            Intent(context, KnowledgeCaptureActivity::class.java)
+                .setAction(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+        compose.waitUntil(30_000) { service.captureError.value }
+        compose.onNodeWithTag("share-return").assertDoesNotExist()
+        compose.onNodeWithTag("share-stay").assertDoesNotExist()
+    }
+
+    private suspend fun shareAndReturn(
+        token: String,
+        message: Int,
+    ) {
+        context.startActivity(sender(token).putExtra("text", token).putExtra("awaitReturn", true))
+        chooseAfterShare(message, "share-return")
+        withTimeout(15_000) {
+            while (true) {
+                val page = instrumentation.uiAutomation.rootInActiveWindow
+                if (page?.packageName == testPackage && page.findAccessibilityNodeInfosByText(token).isNotEmpty()) break
+                kotlinx.coroutines.delay(50)
+            }
+        }
+        assertTrue(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+    }
+
+    private fun chooseAfterShare(
+        message: Int,
+        action: String,
+    ) {
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag(action).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        val localized =
+            com.hilex.app.language.AppLanguageStore.wrapForLocale(
+                context,
+                com.hilex.app.language.AppLanguageStore
+                    .effectiveLocaleList(context),
+            )
+        compose.onNodeWithText(localized.getString(message)).assertIsDisplayed()
+        compose.onNodeWithTag("share-stay").assertIsDisplayed()
+        compose.onNodeWithTag("share-return").assertIsDisplayed()
+        compose.onNodeWithTag(action).performClick()
     }
 
     private fun assertReceivedEntry(
@@ -444,19 +531,28 @@ class KnowledgeCollectionDeviceTest {
         token: String,
     ) {
         // Assert the actual Compose surface, not application-context locale text in a
-        // possibly different accessibility window. Do not accept/dismiss the notice.
+        // possibly different accessibility window. Do not dismiss the permission review.
         compose.waitUntil(15_000) {
             if (seen) {
-                compose.onAllNodesWithText(token, substring = true).fetchSemanticsNodes().isNotEmpty()
+                compose
+                    .onAllNodesWithText(
+                        token,
+                        substring = true,
+                    ).fetchSemanticsNodes(atLeastOneRootRequired = false)
+                    .isNotEmpty()
             } else {
-                compose.onAllNodesWithTag("first-launch-notice").fetchSemanticsNodes().isNotEmpty()
+                compose
+                    .onAllNodesWithTag(
+                        "startup-permissions",
+                    ).fetchSemanticsNodes(atLeastOneRootRequired = false)
+                    .isNotEmpty()
             }
         }
         if (seen) {
             compose.onAllNodesWithText(token, substring = true)[0].assertIsDisplayed()
         } else {
-            compose.onNodeWithTag("first-launch-notice").assertIsDisplayed()
-            compose.onNodeWithTag("first-launch-continue").assertIsDisplayed()
+            compose.onNodeWithTag("startup-permissions").assertIsDisplayed()
+            compose.onNodeWithTag("startup-permissions-continue").assertIsDisplayed()
         }
     }
 

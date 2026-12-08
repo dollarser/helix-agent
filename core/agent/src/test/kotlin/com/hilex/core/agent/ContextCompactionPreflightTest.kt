@@ -33,6 +33,7 @@ class ContextCompactionPreflightTest {
     @Test fun impossibleGainIncludesTheFullReplayWrapperAndDoesNotConsumeAttempts() =
         runBlocking {
             val fixture = PreflightFixture(sourceRows(), 8276)
+            fixture.inputFloor = 13_108
             val original = fixture.request()
             assertEquals(ModelInputEstimate(2789, 1041, 8276, 0), ModelInputEstimate.of(original.modelRequest()))
             val plan = requireNotNull(fixture.plan(original))
@@ -107,6 +108,7 @@ class ContextCompactionPreflightTest {
     @Test fun reorderedHistoryRemainsAFailureRatherThanBeingTreatedAsNoCandidate() =
         runBlocking {
             val fixture = PreflightFixture(sourceRows(), 8276)
+            fixture.inputFloor = 13_108
             val original = fixture.request()
             val messages = original.messages.toMutableList()
             val first = messages[1]

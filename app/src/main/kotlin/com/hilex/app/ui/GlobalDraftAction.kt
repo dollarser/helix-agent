@@ -15,6 +15,7 @@ internal fun drawerDraftAction(
     chat: ChatService,
     navigation: NavController,
     departure: NavigationDeparture,
+    opened: () -> Unit,
 ): () -> Unit {
     val scope = rememberCoroutineScope()
     val start = globalDraftAction(chat)
@@ -24,7 +25,7 @@ internal fun drawerDraftAction(
         departure.request({ navigation.currentBackStackEntry === source }) {
             val completion = navigation.completionFor(source)
             scope.launch {
-                start(expected, completion) { navigation.openSection(com.hilex.app.ShellDestination.Sessions.route) }
+                start(expected, completion, opened)
             }
         }
     }

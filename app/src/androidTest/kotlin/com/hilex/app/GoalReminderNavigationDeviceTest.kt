@@ -50,8 +50,7 @@ class GoalReminderNavigationDeviceTest {
     @Test
     fun activityReminderOpensBoundSessionWithoutContinuingGoal() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-        // This exercises an existing user's reminder; first-launch acknowledgement
-        // is covered separately by FirstLaunchNoticeTest.
+        // Exercise an existing user's reminder after first-launch permission review.
         app.appContainer.firstLaunch.markSeen()
         val storage = app.appContainer.storage
         val service = app.appContainer.chatService

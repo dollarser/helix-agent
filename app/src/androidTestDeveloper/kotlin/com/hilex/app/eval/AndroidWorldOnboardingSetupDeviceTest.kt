@@ -124,10 +124,10 @@ class AndroidWorldOnboardingSetupDeviceTest {
         capture(ui, folder, observations)?.use { first ->
             val state = classify(first)
             if (state == "READY") {
-                check(clicked.all { it in setOf("NOTICE", "PERMISSIONS") })
+                check(clicked.all { it == "PERMISSIONS" })
                 return true
             }
-            if (state in setOf("NOTICE", "PERMISSIONS") && state !in clicked) {
+            if (state == "PERMISSIONS" && state !in clicked) {
                 clickStartupState(ui, folder, observations, events, clicked, first, state)
             }
         }
@@ -143,13 +143,7 @@ class AndroidWorldOnboardingSetupDeviceTest {
         first: Screen,
         state: String,
     ) {
-        val labelId =
-            if (state == "NOTICE") {
-                R.string.notice_continue
-            } else {
-                R.string.startup_permissions_continue
-            }
-        val label = app.getString(labelId)
+        val label = app.getString(R.string.startup_permissions_continue)
         val original = target(first, label)
         // Fresh tree and exact same native state/bounds immediately before normal UI click.
         capture(ui, folder, observations)?.use { fresh ->
@@ -242,10 +236,6 @@ class AndroidWorldOnboardingSetupDeviceTest {
 
         fun has(id: Int) = app.getString(id) in texts
         return when {
-            has(R.string.notice_title) -> {
-                classifyNotice(texts)
-            }
-
             has(R.string.startup_permissions_title) -> {
                 val complete = has(R.string.startup_permissions_help) && has(R.string.startup_permissions_continue)
                 if (complete) "PERMISSIONS" else "UNKNOWN"
@@ -255,18 +245,6 @@ class AndroidWorldOnboardingSetupDeviceTest {
                 classifyNavigation(screen)
             }
         }
-    }
-
-    private fun classifyNotice(texts: List<String>): String {
-        val sections =
-            listOf(
-                R.string.notice_section_1,
-                R.string.notice_section_2,
-                R.string.notice_section_3,
-                R.string.notice_section_4,
-                R.string.notice_continue,
-            )
-        return if (sections.all { app.getString(it) in texts }) "NOTICE" else "UNKNOWN"
     }
 
     private fun classifyNavigation(screen: Screen): String {

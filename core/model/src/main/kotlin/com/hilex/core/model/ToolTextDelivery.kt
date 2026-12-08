@@ -7,9 +7,16 @@ data class ToolTextDelivery(
     val readReference: String?,
     val nextOffset: Int,
     val inlineLimited: Boolean,
+    val observation: SnapshotObservation? = null,
 )
 
-enum class ToolTextPreview { INLINE_LIMIT, REQUEST_BUDGET, READER_UNAVAILABLE }
+data class SnapshotObservation(
+    val fingerprint: String,
+    val observedAtMillis: Long,
+    val repeatedText: String,
+)
+
+enum class ToolTextPreview { INLINE_LIMIT, REQUEST_BUDGET, READER_UNAVAILABLE, REPEATED_SNAPSHOT }
 
 enum class ToolMediaOmission {
     AUDIO_NOT_SUPPORTED,

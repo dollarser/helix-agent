@@ -55,6 +55,8 @@ Memory 已有受控 list/search/read；摘要前缀不代表全文不可读取�
 
 ## Decision history
 
+- 2026-12-08：同一回合中，连续且完整内联的 `ui_snapshot` 若页面状态、节点顺序与动作目标等价，较早结果保留本次元数据和调用引用，最后一次保留完整节点与操作句柄。失败、截断和预算预览打断比较。每次缩短旧快照后，按原整请求预算和优先级重新考虑未能内联的正文；新的请求重新选择投影。[Anthropic context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing) 提供将早期工具正文替换为占位、保留近期结果的先例；页面等价与句柄有效范围由本地观察决定。
+
 - 2026-12-06：所有者批准依每次实际请求的预算、提供方能力与授权交付有类型结果。图片采集、请求编译、观察到的传输分别记录。保留源截断、失败与未知效果的原结算语义。实施与验收单列于[工具结果与模型交付](../../architecture/tool-result-delivery.md)。
 
 - 2026-11-13：每个实际获准请求增加有界`tools.cost`诊断：最终modelSchema估算字节/token、工具数及最重三项的原请求索引。索引对应同次manifest的工具顺序，不记录名称、描述、schema正文或凭据；明确4字节/token与既有每工具包络估算，不伪称服务端tokenizer或实际传输字节。全量绑定仍由manifest保存，不用Top项代替；任务/摘要和真实usage仍按原字段分别记账。

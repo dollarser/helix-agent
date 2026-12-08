@@ -33,6 +33,20 @@ class ContextCapacityTest {
         assertEquals("CONTEXT_WINDOW_LIMIT", ContextCapacity.requestFailure(projected, 769, settings.window))
     }
 
+    @Test fun inputTriggerIsIndependentOfOutputUntilTheHardWindowIsExceeded() {
+        val settings = ProviderContextSettings(manualWindow = 200_000)
+        val request =
+            TurnContextRequest("fixture", emptyList(), emptyList(), 16_384, com.hilex.core.model.ReasoningEffort.OFF)
+        for (output in listOf(1024L, 16_384L)) {
+            val bounded = request.copy(maxOutputTokens = output)
+            assertEquals(false, ContextCapacity.shouldCompact(bounded, settings, Long.MAX_VALUE, 159_999))
+            assertEquals(true, ContextCapacity.shouldCompact(bounded, settings, Long.MAX_VALUE, 160_000))
+        }
+        val highTrigger = settings.copy(triggerPercent = 95)
+        assertEquals(false, ContextCapacity.shouldCompact(request, highTrigger, Long.MAX_VALUE, 183_616))
+        assertEquals(true, ContextCapacity.shouldCompact(request, highTrigger, Long.MAX_VALUE, 183_617))
+    }
+
     @Test fun continuationIncludesNewInputInTheMessageLimit() {
         val history =
             List(512) {

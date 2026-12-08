@@ -29,6 +29,9 @@ object ContextCapacity {
             window,
         )
 
+    internal fun inputTrigger(settings: com.hilex.provider.api.ProviderContextSettings): Long =
+        settings.window * settings.triggerPercent / 100
+
     /** Pressure signal; the first automatic attempt must also pass the compaction feasibility check. */
     fun shouldCompact(
         request: TurnContextRequest,
@@ -37,8 +40,8 @@ object ContextCapacity {
         input: Long,
     ): Boolean =
         settings.autoCompact && (
-            input >= settings.window * settings.triggerPercent / 100 - request.maxOutputTokens ||
-                input > inputLimit || request.messages.size >= ModelRequest.MAX_MESSAGES - 16
+            input >= inputTrigger(settings) || request.messages.size >= ModelRequest.MAX_MESSAGES - 16 ||
+                failure(request.messages.size, input, request.maxOutputTokens, inputLimit, settings.window) != null
         )
 
     fun forSummary(

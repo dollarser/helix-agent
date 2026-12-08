@@ -30,11 +30,35 @@ internal object ContextHistory {
     fun load(
         storage: HelixStorage,
         sessionId: String,
-    ): Snapshot {
+    ): Snapshot = loadPageRange(storage, sessionId, checkpoint(storage, sessionId), -1L)
+
+    fun loadAfter(
+        storage: HelixStorage,
+        sessionId: String,
+        messageId: String,
+    ): Snapshot? {
         val checkpoint = checkpoint(storage, sessionId)
+        val boundary = storage.messages.find(messageId) ?: return null
+        val valid = boundary.sessionId == sessionId && boundary.supersededBy == null && !displayCopy(boundary)
+        return if (valid && ContextCompaction.retained(listOf(boundary), checkpoint).isNotEmpty()) {
+            loadPageRange(storage, sessionId, checkpoint, boundary.sequence)
+        } else {
+            null
+        }
+    }
+
+    private fun displayCopy(row: MessageEntity): Boolean =
+        row.kind == ChatHistoryBuilder.KIND_TOOL_PROGRESS && row.role == "ASSISTANT"
+
+    private fun loadPageRange(
+        storage: HelixStorage,
+        sessionId: String,
+        checkpoint: ContextCheckpoint?,
+        afterSequence: Long,
+    ): Snapshot {
         val retained = mutableListOf<MessageEntity>()
         val contents = linkedMapOf<String, String?>()
-        var after = -1L
+        var after = afterSequence
         var bytes = 0L
         while (true) {
             val page = storage.messages.pageAfter(sessionId, after, PAGE_SIZE)
@@ -42,7 +66,7 @@ internal object ContextHistory {
             for (row in ContextCompaction.retained(page, checkpoint)) {
                 // Display copies have no independent model content or budget; the tool
                 // step owns the same response text and is materialized atomically.
-                if (row.kind == ChatHistoryBuilder.KIND_TOOL_PROGRESS && row.role == "ASSISTANT") continue
+                if (displayCopy(row)) continue
                 val size = row.contentRef?.let { ContentRef.parse(it).size } ?: 0
                 if (size > MAX_BODY_BYTES - bytes || retained.size >= MAX_RETAINED_ROWS) {
                     throw ContextCapacityException("CONTEXT_MATERIALIZATION_LIMIT")

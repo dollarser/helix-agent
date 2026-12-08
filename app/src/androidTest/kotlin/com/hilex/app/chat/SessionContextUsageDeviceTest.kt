@@ -1,6 +1,7 @@
 package com.hilex.app.chat
 
 import com.hilex.app.agent.ChatContextProjection
+import com.hilex.app.agent.ContextHistory
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.diagnostics.DiagnosticArchives
 import com.hilex.app.diagnostics.DiagnosticFilter
@@ -13,6 +14,7 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.transportIdentity
+import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -59,6 +61,11 @@ class SessionContextUsageDeviceTest {
             assertEquals(0L, ChatContextProjection.read(f.storage, "empty-unbound", f.service).usedTokens)
             f.storage.messages.append("imported-message", "empty-unbound", null, "USER", "TEXT", "Imported history")
             assertNull(ChatContextProjection.read(f.storage, "empty-unbound", f.service).usedTokens)
+            val id = "empty-unbound"
+            f.storage.messages.append("reply", id, null, "ASSISTANT", "TEXT", "New reply")
+            val suffix = ContextHistory.loadAfter(f.storage, id, "imported-message")
+            assertEquals(mapOf("reply" to "New reply"), suffix?.contents)
+            assertNull(ContextHistory.loadAfter(f.storage, id, "unknown"))
         }
     }
 
@@ -104,6 +111,11 @@ class SessionContextUsageDeviceTest {
             initial.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "FIXTURE_NO_REQUEST"))
             completed("a", 7474)
             completed("b", 12345)
+            f.service.contextSettingsStore
+                .write("p", config.transportIdentity, "a", ProviderContextSettings(manualWindow = 128000))
+            val updated = ChatContextProjection.read(f.storage, "a", f.service)
+            assertEquals(128000L, updated.windowTokens)
+            assertEquals("manual", updated.windowSource)
 
             fun input(session: String) = ChatContextProjection.read(f.storage, session, f.service).inputTokens
             assertEquals(7474L, input("a"))

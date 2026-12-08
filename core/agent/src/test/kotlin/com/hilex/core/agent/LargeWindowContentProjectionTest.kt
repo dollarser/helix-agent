@@ -84,7 +84,7 @@ class LargeWindowContentProjectionTest {
             )
         val base = request(protected, emptyList())
         // Leave room for the small catalog, but not the whole larger optional memory body.
-        val fillerTokens = window * 80 / 100 - base.maxOutputTokens - base.inputTokens() - 6000
+        val fillerTokens = window * 80 / 100 - base.inputTokens() - 6000
         val history =
             "H".repeat((fillerTokens * 4).toInt()).chunked(60_000).map {
                 ModelMessage(ModelRole.ASSISTANT, it)

@@ -17,10 +17,12 @@ import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.scheduled.ScheduledAgentRule
 import com.hilex.core.storage.scheduled.ScheduledAttempt
 import com.hilex.core.storage.scheduled.ScheduledRuleSnapshot
+import com.hilex.feature.conversation.application.ConversationTurnLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -191,6 +193,39 @@ class RuntimeScheduledAgentExecution(
                     ),
                 ).value
         }
+
+    override suspend fun resultLocation(attempt: ScheduledAttempt): ConversationTurnLocation? =
+        withContext(Dispatchers.IO) {
+            var location: ConversationTurnLocation? = null
+            storage.withTransaction {
+                val turn = storage.turns.find(attempt.turnId) ?: return@withTransaction
+                if (turn.sessionId != attempt.sessionId || turn.clientRequestId != requestId(attempt)) {
+                    return@withTransaction
+                }
+                val match =
+                    storage.messages.byTurn(turn.id).lastOrNull {
+                        it.sessionId == turn.sessionId && it.kind == "TEXT" && it.role in setOf("ASSISTANT", "USER")
+                    } ?: return@withTransaction
+                val waiting = storage.toolCalls.listByTurn(turn.id).firstOrNull { it.state == "AWAITING_APPROVAL" }
+                val position =
+                    waiting?.let {
+                        storage.toolCalls.timeline
+                            .messagePosition(turn.id, it.callId)
+                            ?.sequence
+                    }
+                val following = storage.messages.pageAfter(turn.sessionId, position ?: match.sequence, 50)
+                location =
+                    ConversationTurnLocation(
+                        turn.sessionId,
+                        turn.id,
+                        match.id,
+                        if (following.size < 50) Long.MAX_VALUE else following.last().sequence,
+                    )
+            }
+            location
+        }
+
+    override val recoveryChanges: Flow<Unit> = storage.scheduledTurnChanges().map { Unit }
 
     override suspend fun lookup(attempt: ScheduledAttempt): ScheduledTurnFact? =
         withContext(Dispatchers.IO) {

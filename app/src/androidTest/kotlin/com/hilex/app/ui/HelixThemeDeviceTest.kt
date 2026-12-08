@@ -34,7 +34,7 @@ import kotlin.math.pow
  *    mode — a bare `MaterialTheme {}` resolves to the static `LocalColorScheme` default, which is
  *    `lightColorScheme()`, i.e. a FIXED light scheme (verified against the material3 1.4.0 bytes:
  *    no material3 class references `isSystemInDarkTheme` / `uiMode`). The app therefore wraps both
- *    composition roots (the first-launch notice and the main shell) in [HelixTheme], which selects
+ *    composition roots (the first-launch permission review and the main shell) in [HelixTheme], which selects
  *    the scheme EXPLICITLY from `isSystemInDarkTheme()`. `composeSurfaceColorMatchesCurrentSystemMode`
  *    proves this on-device by sampling the real rendered pixels: the full-bleed, opaque Compose
  *    Scaffold surface must be dark in night mode and light in day mode. Because that surface is

@@ -2,7 +2,6 @@
 
 package com.hilex.feature.browser.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,11 +89,6 @@ fun BrowserTopBar(
     val isHttps =
         selectedTab?.url?.startsWith("https://", ignoreCase = true) == true &&
             selectedTab.error == null && !isEditing && !isLoading
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = if (isLoading) (progress.coerceIn(10, 100) / 100f) else 0f,
-        label = "browser_progress",
-    )
 
     Column(
         modifier =
@@ -278,16 +273,21 @@ fun BrowserTopBar(
         }
 
         // Slim Animated Loading Progress Indicator
-        AnimatedVisibility(visible = isLoading && animatedProgress > 0f) {
-            LinearProgressIndicator(
-                progress = { animatedProgress },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
-            )
+        Box(Modifier.fillMaxWidth().height(2.dp)) {
+            if (isLoading) {
+                key(selectedTab?.id, selectedTab?.navigationGeneration) {
+                    val animatedProgress by animateFloatAsState(
+                        progress.coerceIn(10, 100) / 100f,
+                        label = "browser_progress",
+                    )
+                    LinearProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                    )
+                }
+            }
         }
     }
 }

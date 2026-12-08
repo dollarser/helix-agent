@@ -1,5 +1,12 @@
 package com.hilex.app.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -19,6 +26,28 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+
+internal fun pageEnter(
+    direction: Int,
+    drawerOpen: Boolean = false,
+): EnterTransition =
+    if (drawerOpen) {
+        EnterTransition.None
+    } else {
+        fadeIn(tween(180)) +
+            slideInHorizontally(tween(180)) { direction * it / 12 }
+    }
+
+internal fun pageExit(
+    direction: Int,
+    drawerOpen: Boolean = false,
+): ExitTransition =
+    if (drawerOpen) {
+        ExitTransition.None
+    } else {
+        fadeOut(tween(140)) +
+            slideOutHorizontally(tween(180)) { direction * it / 12 }
+    }
 
 internal val LocalNavigationIsPermanent = staticCompositionLocalOf { false }
 

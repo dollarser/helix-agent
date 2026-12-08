@@ -67,9 +67,9 @@ class PromptContentProjectionTest {
     }
 
     @Test fun optionalContentCannotItselfReachTheAutoCompactionBoundary() {
-        // ceil((1 + 2 + 2628) / 4) + 32 message overhead + ceil(1 / 4) + 128 output = 819.
-        // The configured trigger is floor(1024 * 80 / 100) = 819, so equality must be omitted.
-        val input = request("C".repeat(2628))
+        // The complete input reaches floor(1024 * 80 / 100), including message overhead.
+        val input = request("C".repeat(3140))
+        assertEquals(819L, input.inputTokens())
         val automatic = settings.copy(autoCompact = true)
         val projected = ContextCompiler.projectContent(input, automatic)
         assertEquals(listOf("required"), projected.prompt?.sections?.map { it.name })

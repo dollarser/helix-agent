@@ -7,10 +7,8 @@ import com.hilex.core.model.SafetyProfile
  * (HXA-068, ADR-0012). This is the single fail-closed gate between the persisted rule store and
  * the engine:
  *
- * - **Profile switch** (ADR-0012: 规则在 Profile 切换时 fail closed): rules auto-approve ONLY
- *   while the current [SafetyProfile] is ADVANCED. A STANDARD profile — or a consumer build,
- *   which can never be ADVANCED — yields NO rules, so every sensitive egress re-gates to
- *   per-call confirmation.
+ * - The developer build supplies [SafetyProfile.ADVANCED]. The consumer build supplies
+ *   [SafetyProfile.STANDARD], so the engine receives no persistent high-sensitivity rules.
  * - **Storage** (ADR-0012: 存储损坏 fail closed): a [load]er that throws (unreadable store, a
  *   corrupt/undecodable row) yields NO rules rather than auto-approving a possibly-wrong set.
  *

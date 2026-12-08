@@ -49,3 +49,23 @@ ProviderCapabilities 可以保存 maxContextTokens，但 CapabilityProbe 当前�
 [Android 所有文件访问](https://developer.android.com/training/data-storage/manage-all-files)允许更广泛共享存储访问，但仍不能访问其他 App 私有目录。[Google Play 政策](https://support.google.com/googleplay/android-developer/answer/10467955?hl=en-GB)将文件管理器列为可能符合条件的核心用途，要求提交权限声明并通过审核。因此不能承诺“两包加此权限完全不影响上架”。按 accepted ADR-PLATFORM-001 也不能仅因存在审核就永久排除 consumer 的文件管理能力。
 
 本轮没有扩大 MANAGE_EXTERNAL_STORAGE 的分发面、Advanced 门禁或 Agent 根目录。若推进整个共享存储的独立读写，须明确手动文件管理 facade 与 Agent scope 的隔离、两个渠道的申报方案以及实际权限拒绝/撤销、冲突/恢复测试；保留 SAF 替代路径。当前所有文件访问仍按原有 developer 能力提供，不宣称 consumer 已获得全盘访问。
+
+## 2026-12-07 聊天上下文面板验收
+
+点击原有百分比圆圈可查看分类。当前有效窗口同时提供容量和来源，最近普通请求提供实测输入和分类估算；无法估算后续增长时，正数实测输入作为已用下限，剩余量显示上限并隐藏不确定的容量条。
+
+`scripts/check-all.sh --debug` 和 Developer Debug AndroidTest APK 构建通过。Consumer Debug 和 Developer Debug 各通过 12 项上下文用量宿主测试。API 36 日常模拟器覆盖安装 Developer Debug 后，应用及测试 APK 均与本地候选 SHA-256 一致。`ContextWindowDeviceTest`、`ComposerModelPlaceholderLayoutDeviceTest`、`SessionContextUsageDeviceTest` 共 8 项通过，覆盖已有测量后修改窗口、增长未知、分类、缓存、压缩和大字号等情况。
+
+在原有 36% 会话中，明暗主题均实测点开圆圈、核对四项分类和未归因差额、实测输入、缓存子集与回退来源，再返回原会话。明亮模式读到实测 72,493、后续估算 40、当前估算 72,533 词元，窗口采用 200,000 回退值。验收恢复原主题，未发送新模型请求。设备范围为 API 36 Developer Debug。
+
+### 圆圈增量读取与旧快照重复量
+
+圆圈按最近请求清单末条消息的 ID 查询元数据，校验会话、修订状态和保留条件后，从下一条序号读取正文。原 36% 会话的增量计算从加载 105 条、223,392 字节缩减为 1 条、96 字节，按同一规则仍为 40 词元。字节数按保留正文重建，未测物理磁盘流量或耗时。该候选通过 Debug 门禁，应用及测试 APK 覆盖安装后均核对 SHA-256。API 36 Developer Debug 的三组设备用例共 8 项通过，含增量正文集合与未知边界检查。原会话在明暗主题下均核对后续增长 40 和剩余 127,467。
+
+该请求带有 10 份内联文字快照。前 9 份的 400 个节点对象合计 117,392 个 UTF-8 字节。同一窗口内将节点和点击目标句柄映射到对应快照内的位置，保留文字、坐标、状态、操作目标和节点出现次数后，214 次节点出现与更早旧快照重复，对应 61,340 字节。第 5 至第 7 份的 49 个节点及顺序全部一致。此离线统计只描述该请求的节点内容，未更改模型可见快照。
+
+### 2026-12-08 连续快照与请求预算分配
+
+`ToolTextBudgetTest.reclaimedSnapshotBudgetRestoresUniqueResult` 在 4,096-token 窗口内构造一份独有结果和两份等价快照。三份全文连同输出预留超过窗口；投影后独有结果和最新快照均为全文，旧快照为重复提示，实际投影通过容量检查，再次投影得到相同结果。该测试证明预算重新分配的行为；实际节省量取决于本次请求装入的正文。
+
+完整 Debug 门禁通过。API 36 日常模拟器覆盖安装 Developer Debug 应用和测试 APK 后，两者 SHA-256 均与本地构建一致。`RepeatedSnapshotReplayDeviceTest` 的合成用例与原请求离线回放共 2 项通过。原请求 10 份快照中只缩短第 5、6 份，两条正文从 29,346 字节降至 856 字节，第 7 份保留最新节点句柄，其余消息保持一致。历史正文与工具参数从 178,866 降至 150,376 字节，生产估算从 46,317 降至 39,194 词元（减少 7,123，约 15.4%）。设备模型调用数增量为零；原请求服务端实测输入仍为 72,493。

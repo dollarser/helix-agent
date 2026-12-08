@@ -66,6 +66,8 @@ class HelixStorage internal constructor(
         File(requireNotNull((contentStore as? FileContentStore)?.root), "composer-input"),
     private val observeGrant: (AuthorizationChange) -> Unit = {},
 ) {
+    fun scheduledTurnChanges() = database.invalidationTracker.createFlow("turns", "tool_calls", "tool_call_reviews")
+
     val portableState by lazy {
         com.hilex.core.storage.backup
             .PortableStateRepository(database, contentStore)

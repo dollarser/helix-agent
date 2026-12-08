@@ -12,21 +12,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 @Suppress("TooManyFunctions") // Application lifecycle and lazy service ownership stay in one boundary.
 class HelixApplication : RuntimeStorageApplication() {
-    @Volatile private var startupNoticeStore: FirstLaunchStore? = null
+    @Volatile private var firstLaunchStore: FirstLaunchStore? = null
     private val mutableOnboarding = kotlinx.coroutines.flow.MutableStateFlow<StartupOnboarding?>(null)
     internal val startupOnboarding = mutableOnboarding.asStateFlow()
 
     internal fun refreshStartupOnboarding() {
-        startupNoticeStore?.let { mutableOnboarding.value = it.onboarding }
-    }
-
-    internal fun acceptStartupNotice() {
-        requireNotNull(startupNoticeStore).acceptNotice()
-        refreshStartupOnboarding()
+        firstLaunchStore?.let { mutableOnboarding.value = it.onboarding }
     }
 
     internal fun finishStartupPermissions() {
-        requireNotNull(startupNoticeStore).markSeen()
+        requireNotNull(firstLaunchStore).markSeen()
         refreshStartupOnboarding()
     }
 
@@ -223,7 +218,7 @@ class HelixApplication : RuntimeStorageApplication() {
             preflight = {
                 startupPhase("preflight") {
                     awaitPortableProfile()
-                    startupNoticeStore =
+                    firstLaunchStore =
                         FirstLaunchStore(
                             com.hilex.app.internal
                                 .PrefsLineStore(this, "helix-ui", synchronous = true),

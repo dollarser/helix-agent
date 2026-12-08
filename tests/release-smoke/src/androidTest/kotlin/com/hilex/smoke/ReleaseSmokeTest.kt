@@ -44,21 +44,20 @@ class ReleaseSmokeTest {
         ui.await("ASR 转写完整地址", "Full ASR transcription URL")
     }
 
-    @Test fun settingsAndAboutShowInstalledVersion() {
+    @Test fun settingsAndAboutExposeDistributionActions() {
         ui.click("应用导航", "App navigation")
         ui.activate("设置", "Settings")
         ui.activate("通用", "General")
         ui.await("语音服务", "Speech services")
-        ui.scrollTo("关于 Helix", "About Helix")
-        ui.await("关于 Helix", "About Helix")
-        val info = ui.context.packageManager.getPackageInfo(ui.context.packageName, 0)
-        val versionLabels =
-            arrayOf(
-                "版本：${info.versionName} (${info.longVersionCode})",
-                "Version: ${info.versionName} (${info.longVersionCode})",
-            )
-        ui.scrollTo(*versionLabels)
-        ui.await(*versionLabels)
-        assertFalse(info.versionName.isNullOrBlank())
+
+        fun verify(vararg labels: String) {
+            ui.scrollTo(*labels)
+            ui.await(*labels)
+        }
+        verify("关于 Hilex", "About Hilex")
+        verify("项目主页和源码", "Project homepage and source code")
+        verify("下载", "Download")
+        verify("检查更新", "Check for updates")
+        verify("反馈问题", "Report an issue")
     }
 }

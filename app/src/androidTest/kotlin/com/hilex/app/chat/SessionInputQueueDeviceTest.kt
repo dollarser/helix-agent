@@ -68,25 +68,23 @@ class SessionInputQueueDeviceTest {
                             it.kind == "TEXT"
                     }
                 val library = (compose.activity.application as com.hilex.app.HelixApplication).knowledge
+                val notes = library.noteService.notes
+
+                suspend fun notesForReply() = notes.first().filter { it.originMessageId == reply.id }
+                val saveAction = compose.onNodeWithTag("chat-save-note-${reply.id}")
                 try {
                     compose.onNodeWithTag("chat-message-toggle-${reply.id}").performScrollTo().performClick()
-                    compose.onNodeWithTag("chat-save-note-${reply.id}").performClick()
-                    compose.waitUntil(5000) {
-                        runBlocking {
-                            library.noteService.notes.first().any {
-                                it.originMessageId ==
-                                    reply.id
-                            }
-                        }
-                    }
-                    compose.onNodeWithTag("chat-save-note-${reply.id}").performClick()
+                    saveAction.performClick()
+                    compose.onNodeWithTag("chat-save-note-cancel").performClick()
+                    assertTrue(notesForReply().isEmpty())
+                    saveAction.performClick()
+                    assertTrue(notesForReply().isEmpty())
+                    compose.onNodeWithTag("chat-save-note-confirm").performClick()
+                    compose.waitUntil(5000) { runBlocking { notesForReply().isNotEmpty() } }
+                    saveAction.performClick()
+                    compose.onNodeWithTag("chat-save-note-confirm").performClick()
                     compose.waitForIdle()
-                    val saved =
-                        runBlocking {
-                            library.noteService.notes
-                                .first()
-                                .filter { it.originMessageId == reply.id }
-                        }
+                    val saved = notesForReply()
                     assertEquals(1, saved.size)
                     assertEquals("NOTE", saved.single().kind)
                     assertEquals("DRAFT", saved.single().state)
@@ -94,7 +92,7 @@ class SessionInputQueueDeviceTest {
                     assertEquals(1, requests.get())
                     captureKnowledgeComposer("reply-saved-note")
                 } finally {
-                    library.noteService.notes.first().filter { it.originMessageId == reply.id }.forEach {
+                    notesForReply().forEach {
                         library.noteService.management.remove(it)
                     }
                 }

@@ -7,7 +7,9 @@ import com.hilex.core.storage.scheduled.ScheduledAgentStore
 import com.hilex.core.storage.scheduled.ScheduledAttempt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
@@ -123,6 +125,20 @@ internal class ScheduledFakeExecution : ScheduledAgentExecution {
         check(!missingAck) { "Synthetic lost ACK" }
         return id
     }
+
+    override suspend fun resultLocation(attempt: ScheduledAttempt) =
+        facts[attempt.id]?.let { fact ->
+            com.hilex.feature.conversation.application.ConversationTurnLocation(
+                attempt.sessionId,
+                fact.turnId,
+                "message-${fact.turnId}",
+                Long.MAX_VALUE,
+            )
+        }
+
+    val changes = MutableStateFlow(0)
+
+    override val recoveryChanges: Flow<Unit> = changes.map { Unit }
 
     override suspend fun lookup(attempt: ScheduledAttempt) = facts[attempt.id]
 

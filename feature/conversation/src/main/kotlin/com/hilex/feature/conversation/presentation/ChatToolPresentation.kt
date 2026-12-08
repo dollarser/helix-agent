@@ -20,6 +20,16 @@ class ChatToolPresentation(
 
     fun nativeApprovals(turnId: String) = nativeCards.forTurn(turnId)
 
+    /** Reattach the same live broker card when its durable waiting call is opened from another session. */
+    fun restoreWaitingCards(rows: List<ToolTimelineRow>): List<ToolTimelineRow> =
+        rows.map { row ->
+            if (row.state == ToolCallState.AWAITING_APPROVAL && row.card == null) {
+                nativeCards.forCall(row.turnId, row.callId)?.let { row.copy(card = it) } ?: row
+            } else {
+                row
+            }
+        }
+
     fun publish(fact: ToolDisplayEvent) {
         when (fact) {
             is ToolDisplayEvent.Prepared -> {

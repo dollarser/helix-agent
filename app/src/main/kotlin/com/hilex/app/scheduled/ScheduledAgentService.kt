@@ -1,7 +1,5 @@
 package com.hilex.app.scheduled
 
-import com.hilex.core.model.ReminderRepeat
-import com.hilex.core.model.ReminderTime
 import com.hilex.core.storage.scheduled.ScheduledAgentRule
 import com.hilex.core.storage.scheduled.ScheduledAgentStore
 import com.hilex.core.storage.scheduled.ScheduledAttempt
@@ -17,11 +15,16 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -33,29 +36,40 @@ class ScheduledAgentService(
     private val wake: ScheduledAgentWake,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val calendar = ScheduledCalendar(store, wake, clock)
     private val producers = ConcurrentHashMap<String, Job>()
+    private val producerExits = MutableStateFlow(0L)
     private val userActions = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val openRequest = kotlinx.coroutines.flow.MutableStateFlow<ScheduledOpenRequest?>(null)
     val rules = store.dao.observeRules()
     val occurrences = store.dao.observeOccurrences()
     val failure = kotlinx.coroutines.flow.MutableStateFlow(false)
 
+    fun occurrencesForRule(ruleId: String) = store.dao.occurrencesForRule(ruleId)
+
     suspend fun sessions() = withContext(Dispatchers.IO) { execution.sessions() }
 
     fun close() = userActions.cancel()
 
     // Failed UI actions remain visible; no execution success receipt is returned.
-    @Suppress("TooGenericExceptionCaught")
     fun retryAsync(
         id: String,
         revision: Long,
         due: Long,
         expectedAttempt: String,
-    ): Job =
+    ): Job = userAction { retry(id, revision, due, expectedAttempt) }
+
+    fun runNow(
+        ruleId: String,
+        revision: Long,
+    ): Job = userAction { runConfirmedNow(ruleId, revision) }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun userAction(action: suspend () -> Unit): Job =
         userActions.launch {
             try {
                 failure.value = false
-                retry(id, revision, due, expectedAttempt)
+                action()
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -68,11 +82,16 @@ class ScheduledAgentService(
         maxRuntimeMillis: Long = draft.runtimeBudgetMillis,
     ): PreparedScheduledRule =
         withContext(Dispatchers.IO) {
-            validate(draft)
+            calendar.validate(draft)
             require(maxRuntimeMillis > 0)
             val scope = execution.scope(draft.sessionId, maxRuntimeMillis)
             PreparedScheduledRule(
-                draft.copy(scopeJson = scope.encode(), scopeHash = scope.hash, creator = "LOCAL_USER"),
+                draft.copy(
+                    scopeJson = scope.encode(),
+                    scopeHash = scope.hash,
+                    creator = "LOCAL_USER",
+                    nextAt = calendar.nextFor(draft, store.dao.rule(draft.id)),
+                ),
                 scope,
             )
         }
@@ -80,7 +99,7 @@ class ScheduledAgentService(
     suspend fun save(prepared: PreparedScheduledRule) =
         withContext(Dispatchers.IO) {
             val draft = prepared.rule
-            validate(draft)
+            calendar.validate(draft)
             check(
                 execution.scope(draft.sessionId, draft.runtimeBudgetMillis).hash == draft.scopeHash,
             ) { "Scheduled scope changed" }
@@ -90,8 +109,9 @@ class ScheduledAgentService(
                     val previous = store.dao.rule(draft.id)
                     check(previous == null || previous.revision == draft.revision)
                     require(store.dao.rules().count { it.enabled && it.id != draft.id } < MAX_RULES || !draft.enabled)
-                    val next = nextFor(draft, previous)
-                    if (previous != null && canCancelFuture(previous)) cancel = previous
+                    val next = calendar.nextFor(draft, previous)
+                    check(next == draft.nextAt) { "Scheduled time changed since review" }
+                    if (previous != null && calendar.canCancelFuture(previous)) cancel = previous
                     val rule =
                         draft.copy(
                             revision = (previous?.revision ?: 0) + 1,
@@ -112,7 +132,7 @@ class ScheduledAgentService(
                     rule
                 }
             cancel?.let { wake.cancelFuture(it) }
-            project(saved)
+            calendar.project(saved)
         }
 
     suspend fun pause(
@@ -123,7 +143,7 @@ class ScheduledAgentService(
         store.transaction {
             val rule = requireNotNull(store.dao.rule(id))
             check(rule.revision == expectedRevision)
-            if (canCancelFuture(rule)) cancel = rule
+            if (calendar.canCancelFuture(rule)) cancel = rule
             store.dao.save(
                 rule.copy(
                     enabled = false,
@@ -142,21 +162,64 @@ class ScheduledAgentService(
         id: String,
         revision: Long,
         due: Long,
-    ) = withContext(Dispatchers.IO) {
+    ): String? =
+        withContext(Dispatchers.IO) {
+            val producer = requireNotNull(currentCoroutineContext()[Job])
+            val existing =
+                store.dao
+                    .occurrence(id, revision, due)
+                    ?.takeIf { it.outcome in ACTIVE }
+                    ?.lastAttemptId
+            refreshAttempts()
+            val current = store.dao.rule(id) ?: return@withContext existing
+            if (!current.enabled || current.revision != revision || current.nextAt != due) return@withContext existing
+            if (due > clock()) {
+                wake.schedule(current, afterCurrent = true)
+                return@withContext existing
+            }
+            val attempt = store.transaction { admit(current, revision, due, producer) }
+            try {
+                if (attempt != null) execute(current, attempt)
+            } finally {
+                withContext(NonCancellable) { store.dao.rule(id)?.let { calendar.project(it) } }
+            }
+            attempt?.id ?: existing
+        }
+
+    /** A new user action, not a clock delivery or replay. Never project or advance the calendar. */
+    private suspend fun runConfirmedNow(
+        ruleId: String,
+        revision: Long,
+    ) {
         val producer = requireNotNull(currentCoroutineContext()[Job])
         refreshAttempts()
-        val current = store.dao.rule(id) ?: return@withContext
-        if (!current.enabled || current.revision != revision || current.nextAt != due) return@withContext
-        if (due > clock()) {
-            wake.schedule(current, afterCurrent = true)
-            return@withContext
-        }
-        val attempt = store.transaction { admit(current, revision, due, producer) }
-        try {
-            if (attempt != null) execute(current, attempt)
-        } finally {
-            withContext(NonCancellable) { store.dao.rule(id)?.let { project(it) } }
-        }
+        val rule = requireNotNull(store.dao.rule(ruleId))
+        check(rule.revision == revision && rule.creator == "LOCAL_USER" && rule.scopeHash.isNotBlank())
+        check(rule.status != "SCOPE_CHANGED" && scopeMatches(rule)) { "Scheduled scope changed" }
+        val attempt =
+            store.transaction {
+                val current = requireNotNull(store.dao.rule(ruleId))
+                check(current.revision == revision && current.scopeHash == rule.scopeHash)
+                check(current.status != "SCOPE_CHANGED")
+                check(store.dao.activeForSession(rule.sessionId, includeUnknown = false) == 0)
+                check(!execution.isBusy(rule.sessionId))
+                val due = calendar.immediateSlot(current)
+                val admitted = newAttempt(current, due, producer)
+                store.dao.save(
+                    ScheduledOccurrence(
+                        ruleId,
+                        revision,
+                        due,
+                        ScheduledRuleSnapshot.encode(current),
+                        "ADMITTING",
+                        clock(),
+                        admitted.id,
+                    ),
+                )
+                store.dao.save(admitted)
+                admitted
+            }
+        execute(rule, attempt)
     }
 
     /** Explicit replay, still bound to the original occurrence, scope and destination. */
@@ -213,40 +276,23 @@ class ScheduledAgentService(
     suspend fun reconcile() =
         withContext(Dispatchers.IO) {
             refreshAttempts()
-            store.dao.rules().forEach { rule ->
-                val due = rule.nextAt
-                if (rule.enabled && due != null) {
-                    if (clock() - due > MISSED_GRACE) {
-                        // Recovery is not a fresh clock execution authorization; never catch up.
-                        store.transaction {
-                            val current = store.dao.rule(rule.id)
-                            if (current?.revision == rule.revision && current.nextAt == due) {
-                                if (store.dao.occurrence(rule.id, rule.revision, due) == null) {
-                                    store.dao.save(
-                                        ScheduledOccurrence(
-                                            rule.id,
-                                            rule.revision,
-                                            due,
-                                            ScheduledRuleSnapshot.encode(rule),
-                                            "MISSED",
-                                            clock(),
-                                            skippedThrough = clock(),
-                                        ),
-                                    )
-                                }
-                                advance(rule, due)
-                            }
-                        }
-                        store.dao.rule(rule.id)?.let { project(it) }
-                    } else {
-                        project(rule)
-                    }
+            calendar.reconcile()
+        }
+
+    /** Idle screens observe only Room. A detached physically-live Turn is the sole timed recheck. */
+    suspend fun observeRecovery() {
+        store.dao.observeUnfinishedIds().distinctUntilChanged().collectLatest { ids ->
+            if (ids.isNotEmpty()) {
+                combine(execution.recoveryChanges, producerExits) { _, _ -> Unit }.collect {
+                    while (refreshAttempts()) delay(1000)
                 }
             }
         }
+    }
 
-    suspend fun refreshAttempts() =
+    suspend fun refreshAttempts(): Boolean =
         withContext(Dispatchers.IO) {
+            var detachedLive = false
             store.dao.unfinished().forEach { attempt ->
                 if (producers[attempt.id]?.isCompleted == false) return@forEach
                 val fact = execution.lookup(attempt)
@@ -258,8 +304,12 @@ class ScheduledAgentService(
                         fact.live -> "RUNNING"
                         else -> outcome(fact)
                     }
-                finish(attempt, state, fact?.turnId.orEmpty())
+                if (fact?.live == true) detachedLive = true
+                if (state != attempt.state || (fact != null && fact.turnId != attempt.turnId)) {
+                    finish(attempt, state, fact?.turnId.orEmpty(), expected = attempt)
+                }
             }
+            detachedLive
         }
 
     @Suppress("TooGenericExceptionCaught") // Persist failure/unknown; never turn an exception into success.
@@ -328,8 +378,9 @@ class ScheduledAgentService(
             last = fact
             store.transaction {
                 val current = requireNotNull(store.dao.attempt(attempt.id))
-                if (current.state in setOf("RUNNING", "WAITING")) {
-                    store.dao.save(current.copy(state = if (fact.waitingApproval) "WAITING" else "RUNNING"))
+                val state = if (fact.waitingApproval) "WAITING" else "RUNNING"
+                if (current.state in setOf("RUNNING", "WAITING") && current.state != state) {
+                    store.dao.save(current.copy(state = state))
                 }
             }
         }
@@ -400,40 +451,18 @@ class ScheduledAgentService(
             ),
         )
         attempt?.let { store.dao.save(it) }
-        advance(rule, due)
+        calendar.advance(rule, due)
         return attempt
     }
-
-    private suspend fun canCancelFuture(rule: ScheduledAgentRule): Boolean =
-        rule.nextAt?.let { store.dao.attemptsAt(rule.id, rule.revision, it) == 0 } == true
-
-    private fun nextFor(
-        draft: ScheduledAgentRule,
-        previous: ScheduledAgentRule?,
-    ): Long? {
-        val unchanged = previous?.enabled == true && draft.enabled && sameCalendar(previous, draft)
-        val next =
-            when {
-                !draft.enabled -> null
-                unchanged -> previous.nextAt
-                else -> time(draft).next(clock())
-            }
-        require(!draft.enabled || unchanged || next != null)
-        require(next == null || unchanged || next > clock())
-        return next
-    }
-
-    private fun sameCalendar(
-        left: ScheduledAgentRule,
-        right: ScheduledAgentRule,
-    ): Boolean = left.localTime == right.localTime && left.zone == right.zone && left.repeat == right.repeat
 
     private suspend fun finish(
         attempt: ScheduledAttempt,
         state: String,
         turn: String,
+        expected: ScheduledAttempt? = null,
     ) = store.transaction {
         val current = requireNotNull(store.dao.attempt(attempt.id))
+        if (expected != null && current != expected) return@transaction
         if (current.state !in ACTIVE && current.state != "UNKNOWN") return@transaction
         store.dao.save(
             current.copy(
@@ -456,14 +485,42 @@ class ScheduledAgentService(
         due: Long,
     ): String? = withContext(Dispatchers.IO) { store.dao.occurrence(id, revision, due)?.outcome }
 
+    internal suspend fun historyRecord(occurrence: ScheduledOccurrence): ScheduledRunRecord {
+        val record = resultRecord(occurrence.ruleId, occurrence.lastAttemptId)
+        return record?.takeIf {
+            it.occurrence.revision == occurrence.revision && it.occurrence.dueAt == occurrence.dueAt
+        }
+            ?: ScheduledRunRecord(occurrence, occurrence.outcome, null)
+    }
+
+    internal suspend fun resultRecord(
+        ruleId: String,
+        attemptId: String,
+    ): ScheduledRunRecord? =
+        withContext(Dispatchers.IO) {
+            val attempt = store.dao.attempt(attemptId)?.takeIf { it.ruleId == ruleId } ?: return@withContext null
+            val occurrence = store.dao.occurrence(ruleId, attempt.revision, attempt.dueAt) ?: return@withContext null
+            val original = ScheduledRuleSnapshot.decode(occurrence.ruleJson)
+            if (original.sessionId != attempt.sessionId || original.id != ruleId ||
+                original.revision != attempt.revision
+            ) {
+                return@withContext null
+            }
+            ScheduledRunRecord(
+                occurrence,
+                attempt.state,
+                if (attempt.turnId.isBlank()) null else execution.resultLocation(attempt),
+            )
+        }
+
     internal suspend fun notificationFact(
         id: String,
         revision: Long,
         due: Long,
+        attemptId: String,
     ): ScheduledResultFact? =
         withContext(Dispatchers.IO) {
-            val occurrence = store.dao.occurrence(id, revision, due) ?: return@withContext null
-            val attempt = store.dao.attempt(occurrence.lastAttemptId) ?: return@withContext null
+            val attempt = store.dao.attempt(attemptId) ?: return@withContext null
             val sameOccurrence = attempt.ruleId == id && attempt.revision == revision && attempt.dueAt == due
             val settled = (attempt.state in TERMINAL || attempt.state == "UNKNOWN") && attempt.completedAt != null
             if (!sameOccurrence || !settled) {
@@ -471,42 +528,6 @@ class ScheduledAgentService(
             }
             ScheduledResultFact(id, attempt.id, attempt.state)
         }
-
-    private suspend fun advance(
-        rule: ScheduledAgentRule,
-        due: Long,
-    ) {
-        val next = time(rule).next(maxOf(clock(), due))
-        store.dao.save(
-            rule.copy(
-                enabled = next != null,
-                nextAt = next,
-                status =
-                    if (next ==
-                        null
-                    ) {
-                        "FINISHED"
-                    } else {
-                        "PENDING"
-                    },
-                updatedAt = clock(),
-            ),
-        )
-    }
-
-    private suspend fun project(rule: ScheduledAgentRule) {
-        if (rule.enabled && rule.nextAt != null) {
-            wake.schedule(rule)
-            store.transaction {
-                val current = store.dao.rule(rule.id)
-                if (current?.revision == rule.revision &&
-                    current.nextAt == rule.nextAt
-                ) {
-                    store.dao.save(current.copy(status = "ENQUEUED"))
-                }
-            }
-        }
-    }
 
     private fun newAttempt(
         rule: ScheduledAgentRule,
@@ -524,7 +545,10 @@ class ScheduledAgentService(
                 clock(),
             )
         producers[attempt.id] = job
-        job.invokeOnCompletion { producers.remove(attempt.id, job) }
+        job.invokeOnCompletion {
+            producers.remove(attempt.id, job)
+            producerExits.update { it + 1 }
+        }
         return attempt
     }
 
@@ -533,18 +557,6 @@ class ScheduledAgentService(
         revision: Long,
         due: Long,
     ): Boolean = rule.enabled && rule.revision == revision && rule.nextAt == due
-
-    private fun time(rule: ScheduledAgentRule) =
-        ReminderTime(LocalDateTime.parse(rule.localTime), rule.zone, ReminderRepeat.valueOf(rule.repeat))
-
-    private fun validate(rule: ScheduledAgentRule) {
-        require(rule.id.isNotBlank() && rule.id.length <= 200 && rule.sessionId.isNotBlank())
-        require(
-            rule.title.isNotBlank() && rule.title.length <= 160 && rule.prompt.isNotBlank() &&
-                rule.prompt.length <= 6000,
-        )
-        time(rule).first()
-    }
 
     private fun outcome(fact: ScheduledTurnFact): String =
         when {
@@ -586,3 +598,9 @@ class ScheduledAgentService(
         internal val REPLAYABLE = setOf("COMPLETED", "CANCELLED", "FAILED", "INTERRUPTED", "UNKNOWN", "MISSED", "BUSY")
     }
 }
+
+internal data class ScheduledRunRecord(
+    val occurrence: ScheduledOccurrence,
+    val state: String,
+    val location: com.hilex.feature.conversation.application.ConversationTurnLocation?,
+)

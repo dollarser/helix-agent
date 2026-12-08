@@ -217,8 +217,7 @@ internal class ApplicationToolGateway(
      * The trusted facts the approval card is built from, captured at REQUEST time (before
      * the dispatch). The card must show what the binding hashes — the profile at request
      * time, the descriptor, the canonical arguments — so these facts are immutable once
-     * captured; a later profile switch cannot change a pending card (roadmap HXA-036 test
-     * B1: 切换 Profile 不改变待审批决定).
+     * captured and remain bound to the pending request.
      */
     private data class DispatchFacts(
         val descriptor: ToolDescriptor?,

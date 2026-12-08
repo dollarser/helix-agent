@@ -137,14 +137,15 @@ class ConversationSearchTest {
                 "recovery-past",
                 "answer",
                 "live-process-current",
-                "streaming",
+                "streaming-current-0",
             ),
             projection.rows.map { it.key },
         )
         assertEquals(6, projection.messageIndices["answer"])
         assertNull(projection.messageIndices["missing"])
         val matches = findMatches("match", projection)
-        assertEquals(listOf("tool-4:pasta", "tool-4:pastb", "answer", "streaming"), matches.map { it.targetId })
+        val targets = listOf("tool-4:pasta", "tool-4:pastb", "answer", "streaming-current-0")
+        assertEquals(targets, matches.map { it.targetId })
         assertEquals(listOf(2, 2, 6, 8), matches.map { it.listIndex })
     }
 

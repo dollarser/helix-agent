@@ -10,7 +10,12 @@ class ScheduledOpenRequestTest {
         val request = "00000000-0000-0000-0000-000000000002"
         val url = "helix://automation/$id?requestId=$request"
         assertEquals(ScheduledOpenRequest(id, request), ScheduledOpenRequest.parse(url))
+        val result = url.replace("requestId=", "attemptId=")
+        assertEquals(ScheduledOpenRequest(id, request, result = true), ScheduledOpenRequest.parse(result))
         listOf(
+            "$result&requestId=$request",
+            "$result&turnId=$request",
+            result.replace(request, "missing"),
             "$url&prompt=execute",
             "$url&requestId=$request",
             "$url#fragment",

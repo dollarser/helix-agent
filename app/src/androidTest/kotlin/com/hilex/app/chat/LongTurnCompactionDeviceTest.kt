@@ -548,12 +548,16 @@ class LongTurnCompactionDeviceTest {
                     com.hilex.core.model
                         .ToolName("time_now"),
                     "Synthetic schema cost",
-                    """{"type":"object","description":"${"x".repeat(52000)}"}""",
+                    """{"type":"object","description":"${"x".repeat(54000)}"}""",
                 )
             repeat(3) { step ->
                 val original = request(storage).copy(tools = listOf(schema))
-                assertTrue(ContextCompaction.pressure(original) >= smallWindow.window * 80 / 100)
-                assertTrue(ContextCompaction.pressure(original) < smallWindow.window)
+                val input = original.inputTokens()
+                assertTrue(input >= smallWindow.window * smallWindow.triggerPercent / 100)
+                assertNull(
+                    com.hilex.core.agent.ContextCapacity
+                        .requestFailure(original, input, smallWindow.window),
+                )
                 val prepared = round.prepare(original)
                 assertNull(prepared.failure)
                 assertNull(prepared.plan)

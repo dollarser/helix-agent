@@ -7,12 +7,19 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 
 internal const val SECTION_ROOT_KEY = "helix.navigation.section-root"
 
+internal fun NavController.isNestedPage(entry: NavBackStackEntry?): Boolean =
+    entry?.savedStateHandle?.get<Boolean>(SECTION_ROOT_KEY) != true && previousBackStackEntry != null
+
 /** Drawer switches replace the active section; nested actions continue to push their own routes. */
 internal fun NavController.openSection(route: String) {
-    navigate(route) {
-        popUpTo(graph.findStartDestination().id)
-        launchSingleTop = true
-    }
+    val options =
+        androidx.navigation.navOptions {
+            popUpTo(graph.findStartDestination().id)
+            launchSingleTop = true
+        }
+    // Static section names need neither deep-link matching nor argument decoding.
+    val section = graph.firstOrNull { it.route == route && it.arguments.isEmpty() }
+    if (section != null) navigate(section.id, null, options) else navigate(route, options)
     currentBackStackEntry?.savedStateHandle?.set(SECTION_ROOT_KEY, true)
 }
 

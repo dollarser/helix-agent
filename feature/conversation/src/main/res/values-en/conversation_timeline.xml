@@ -12,6 +12,7 @@
     <string name="chat_image_preview">Preview image</string>
     <string name="chat_image_unavailable">Image unavailable</string>
     <string name="knowledge_save_reply">Save as note</string>
+    <string name="knowledge_confirm_save_reply">Save this reply as a note?</string>
     <string name="message_edit_action">Edit</string>
     <string name="message_edit_stale_reply">This reply was generated before the message was edited. It has not been regenerated.</string>
     <string name="message_edit_history_unavailable">History edit markers are unavailable. Check which message this reply used.</string>

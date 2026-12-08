@@ -20,6 +20,14 @@ data class ConversationHistoryFocus(
     val through: Long,
 )
 
+/** A verified read-only location in the conversation timeline, not an execution request. */
+data class ConversationTurnLocation(
+    val sessionId: String,
+    val turnId: String,
+    val messageId: String,
+    val through: Long,
+)
+
 data class ConversationSteeringTarget(
     val state: TurnState,
     val providerSnapshot: String?,

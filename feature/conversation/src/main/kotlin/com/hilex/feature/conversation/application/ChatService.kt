@@ -571,10 +571,17 @@ class ChatService(
             selectNavigationTarget(value)
         }
 
-    private fun selectNavigationTarget(id: String?): Long =
+    // Guarded by screenNavigationGate; a later navigation always supersedes this landing.
+    private var pendingLocation: ConversationTurnLocation? = null
+
+    private fun selectNavigationTarget(
+        id: String?,
+        location: ConversationTurnLocation? = null,
+    ): Long =
         synchronized(screenNavigationGate) {
             screenReadRevision.incrementAndGet()
             cancelPendingSend()
+            pendingLocation = location
             openSession.set(id)
             (_navigationRevision.value + 1).also { _navigationRevision.value = it }
         }
@@ -1012,7 +1019,13 @@ class ChatService(
         return if (sessions.value.any { it.id == id }) selectSession(id) else null
     }
 
-    private fun selectSession(id: String): Long? {
+    fun openTurnLocation(location: ConversationTurnLocation): Boolean =
+        selectSession(location.sessionId, location) != null
+
+    private fun selectSession(
+        id: String,
+        location: ConversationTurnLocation? = null,
+    ): Long? {
         val openingSearchQuery =
             sessionSearch.value
                 .takeIf { state ->
@@ -1024,7 +1037,7 @@ class ChatService(
         dismissGoalReminder()
         if (preparingDraft) return null
         drafts.clear()
-        val revision = selectNavigationTarget(id)
+        val revision = selectNavigationTarget(id, location)
         conversationLaunchStore.selectSession(id)
         clearStagedAttachments()
         clearSessionSearch()
@@ -1044,7 +1057,9 @@ class ChatService(
                 }
             }
             refreshScreen()
-            if (openingSearchQuery != null && openSessionId == id) findHistoryMessage(openingSearchQuery, null, null)
+            if (location == null && openingSearchQuery != null && navigationRevision.value == revision) {
+                findHistoryMessage(openingSearchQuery, null, null)
+            }
         }
         return revision
     }
@@ -3950,6 +3965,7 @@ class ChatService(
                             historyLimit = 100,
                             historyThrough = focus.through,
                             focusedHistoryMessage = focus.messageId,
+                            focusedHistoryTurn = null,
                             historyFocusRevision = revision,
                         )
                     } else {
@@ -3964,7 +3980,14 @@ class ChatService(
         synchronized(screenNavigationGate) { screenReadRevision.incrementAndGet() }
         historySearchRevision.incrementAndGet()
         historySearchJob?.cancel()
-        _screen.update { it.copy(historyLimit = 100, historyThrough = Long.MAX_VALUE, focusedHistoryMessage = null) }
+        _screen.update {
+            it.copy(
+                historyLimit = 100,
+                historyThrough = Long.MAX_VALUE,
+                focusedHistoryMessage = null,
+                focusedHistoryTurn = null,
+            )
+        }
         workScope.launch { refreshPersistedScreen() }
     }
 
@@ -3989,7 +4012,20 @@ class ChatService(
     private fun refreshPersistedScreen() {
         val request =
             synchronized(screenNavigationGate) {
-                ConversationScreenRequest.capture(openSessionId, _screen.value, screenReadRevision.incrementAndGet())
+                val captured =
+                    ConversationScreenRequest.capture(
+                        openSessionId,
+                        _screen.value,
+                        screenReadRevision.incrementAndGet(),
+                    )
+                pendingLocation?.let {
+                    val window =
+                        captured.history.copy(
+                            limit = ConversationHistoryRequest.PAGE_SIZE,
+                            through = it.through,
+                        )
+                    captured.copy(history = window)
+                } ?: captured
             }
         val snapshot = readPersistedScreen(request) ?: return
         synchronized(screenNavigationGate) {
@@ -4030,13 +4066,26 @@ class ChatService(
             if (projected === current) return false
             val refreshed =
                 projected.copy(
+                    toolTimeline = toolPresentation.restoreWaitingCards(projected.toolTimeline),
                     sessions = sessions.value,
                     preparingDraft = preparingDraft,
                     pendingAttachments = stagedAttachmentsUi(),
                     shareDraftText = shareDraftText,
                     historyReadFailed = false,
                 )
-            if (_screen.compareAndSet(current, refreshed)) return true
+            val location = pendingLocation?.takeIf { it.sessionId == refreshed.openSessionId }
+            val landed =
+                location?.let {
+                    refreshed.copy(
+                        focusedHistoryMessage = it.messageId,
+                        focusedHistoryTurn = it.turnId,
+                        historyFocusRevision = historySearchRevision.incrementAndGet(),
+                    )
+                } ?: refreshed
+            if (_screen.compareAndSet(current, landed)) {
+                pendingLocation = null
+                return true
+            }
         }
     }
 

@@ -24,6 +24,11 @@ internal class NativeApprovalProjection {
         entries.putIfAbsent(card.approvalId, Entry(turnId, callId, card, sequence.getAndIncrement()))
     }
 
+    fun forCall(
+        turnId: String,
+        callId: String,
+    ): ApprovalCardUi? = entries.values.firstOrNull { it.turnId == turnId && it.callId == callId }?.card
+
     fun forTurn(turnId: String): List<ApprovalCardUi> =
         entries.values
             .filter {

@@ -74,7 +74,7 @@ def signature():
 def required_outputs():
     models = json.loads((ROOT / 'config/tts/model.lock.json').read_text())['files']
     return {'speech.aar', 'assets/tts-model-lock.json', 'assets/tts-licenses/BUILD.txt',
-            'assets/tts-licenses/Melo-MIT.txt', 'assets/tts-licenses/sherpa-Apache-2.0.txt'} | {
+            'assets/tts-licenses/Melo-MIT.txt'} | {
                 'test-assets/tts-test/' + name for name in models}
 
 
@@ -134,11 +134,10 @@ def build():
         if (BUILD / folder).exists():
             shutil.rmtree(BUILD / folder)
     assets=BUILD/'assets/tts-licenses'; assets.mkdir(parents=True,exist_ok=True)
-    shutil.copyfile(BUILD/'source/LICENSE',assets/'sherpa-Apache-2.0.txt')
     shutil.copyfile(BUILD/'model/LICENSE',assets/'Melo-MIT.txt')
     (assets/'BUILD.txt').write_text('sherpa-onnx 1.13.8; ASR + Melo VITS only. eSpeak/Piper and other TTS models removed.\n'
         'Recipe: scripts/build-tts-assets.py. Upstream source URL/hash: config/asr/dependencies.lock.json.\n'
-        'ASR-only BUILD notice describes the standalone check artifact; the APK uses this combined JNI.\n'
+        'sherpa-onnx license: asr-licenses/sherpa-Apache-2.0.txt.\n'
         'Shared dependencies/notices: asr-licenses. Model/lexicon/rules: config/tts/model.lock.json (MIT).\n')
     # Metadata ships with the app; large weights/frontends ship only in tests or explicit download.
     shutil.copyfile(ROOT/'config/tts/model.lock.json', BUILD/'assets/tts-model-lock.json')

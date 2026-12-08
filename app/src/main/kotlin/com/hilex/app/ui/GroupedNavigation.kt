@@ -61,15 +61,17 @@ internal fun GroupedNavigation(
     onNavigate: (String) -> Unit,
 ) {
     val groups = remember(destinations) { drawerGroups(destinations) }
-    val initialExpanded =
+    val selectedGroups =
         remember(groups, currentRoute) {
             groups
                 .filterValues { entries ->
                     entries.any { it.matches(currentRoute) }
                 }.keys
         }
-    var expandedGroups by rememberSaveable { mutableStateOf(initialExpanded.toList()) }
-    LaunchedEffect(currentRoute) { expandedGroups = (expandedGroups + initialExpanded).distinct() }
+    var expandedGroups by rememberSaveable { mutableStateOf(selectedGroups.toList()) }
+    LaunchedEffect(currentRoute) {
+        if (!expandedGroups.containsAll(selectedGroups)) expandedGroups = (expandedGroups + selectedGroups).distinct()
+    }
 
     Column(Modifier.fillMaxHeight()) {
         header()
@@ -156,7 +158,7 @@ internal fun GroupedNavigation(
                     )
                 } else {
                     val isExpanded = group in expandedGroups
-                    val hasSelectedChild = entries.any { it.matches(currentRoute) }
+                    val hasSelectedChild = group in selectedGroups
                     val expandedLabel =
                         stringResource(if (isExpanded) SharedR.string.nav_expanded else SharedR.string.nav_collapsed)
                     DrawerRow(

@@ -1,0 +1,26 @@
+// Local inputs for the offline notices packager. Paths stay under the ignored build directory.
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+
+gradle.beforeProject { project ->
+    if (project.path != ':app') return
+    project.tasks.register('resolveReleaseNoticeInputs') {
+        def output = project.rootProject.layout.buildDirectory.file('release-notices/inputs.json')
+        doLast {
+            def inputs = [:]
+            ['consumerReleaseRuntimeClasspath', 'developerReleaseRuntimeClasspath', 'helixJgit', 'coreLibraryDesugaring'].each { name ->
+                def incoming = project.configurations.getByName(name).incoming
+                def modules = incoming.resolutionResult.allComponents*.id.findAll { it instanceof ModuleComponentIdentifier }
+                def files = incoming.artifactView { componentFilter { !(it instanceof ProjectComponentIdentifier) } }.artifacts.artifacts
+                inputs[name] = [modules: modules*.displayName.sort(), artifacts: files.collect { artifact ->
+                    [module: artifact.id.componentIdentifier instanceof ModuleComponentIdentifier ? artifact.id.componentIdentifier.displayName : null,
+                     path: artifact.file.absolutePath]
+                }.sort { it.path }]
+            }
+            def target = output.get().asFile
+            target.parentFile.mkdirs()
+            target.text = JsonOutput.prettyPrint(JsonOutput.toJson(inputs))
+        }
+    }
+}

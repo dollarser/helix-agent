@@ -2,6 +2,7 @@ package com.hilex.feature.conversation.presentation
 
 import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -33,17 +34,21 @@ class ConversationSearchControllerTest {
     @Test fun replacementWindowAndStreamingRevisionRefreshMatchesBeforeFocusSelection() {
         val controller = ConversationSearchController()
         val turn = TurnUi("turn", TurnState.RECEIVING_MODEL, "needle stream", null, false)
-        val old = ConversationTimelineProjection(listOf(message("first"), ConversationRow.Progress(turn)))
+        val progress = ConversationRow.Progress(turn)
+        val old = ConversationTimelineProjection(listOf(message("first"), progress))
         controller.onQueryChange("needle", old)
-        assertEquals(listOf("first", "streaming"), controller.matches.map { it.targetId })
+        assertEquals(listOf("first", progress.key), controller.matches.map { it.targetId })
 
         val newWindow = listOf(ConversationRow.Older, message("second"))
         controller.updateMatches(ConversationTimelineProjection(newWindow + ConversationRow.Progress(turn)))
         assertNull(controller.selectTarget("first"))
         assertEquals(1, controller.selectTarget("second")?.listIndex)
-        assertEquals(2, controller.selectTarget("streaming")?.listIndex)
+        assertEquals(2, controller.selectTarget(progress.key)?.listIndex)
 
         val revised = ConversationRow.Progress(turn.copy(streamingText = "replaced"))
+        assertEquals(progress.key, revised.key)
+        assertNotEquals(progress.key, ConversationRow.Progress(turn.copy(modelStep = 1)).key)
+        assertNotEquals(progress.key, ConversationRow.Progress(turn.copy(id = "next")).key)
         controller.updateMatches(ConversationTimelineProjection(newWindow + revised))
         assertEquals("second", controller.matches.single().targetId)
         assertEquals(0, controller.currentMatchIndex)

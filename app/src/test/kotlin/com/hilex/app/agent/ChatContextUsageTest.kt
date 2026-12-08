@@ -1,11 +1,21 @@
 package com.hilex.app.agent
 
+import com.hilex.feature.conversation.presentation.ChatContextBreakdown
 import com.hilex.feature.conversation.presentation.ChatContextUsage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ChatContextUsageTest {
+    private val measured =
+        ChatContextProjection.InputSample(
+            snapshot = """{"transportIdentity":"endpoint","model":"a"}""",
+            usage = """{"inputTokens":100,"cachedInputTokens":0}""",
+            completed = true,
+            summary = false,
+            budgetRequest = """{"instructions":8,"history":120,"tools":6,"images":0,"windowSource":"provider"}""",
+        )
+
     @Test fun newConversationStartsAtZeroWithoutTreatingMissingTelemetryAsZero() {
         assertEquals(0L, ChatContextUsage.emptyConversation().usedTokens)
         assertEquals("0%", ChatContextUsage.emptyConversation().percentageLabel)
@@ -22,21 +32,19 @@ class ChatContextUsageTest {
                 """{"inputTokens":1000,"outputTokens":9000}""",
                 true,
                 false,
-                retainedGrowth = 200,
+                retainedGrowth = { 200 },
             )
         val usage = ChatContextProjection.select(sequenceOf(sample), "endpoint", "a")
         assertEquals(1000L, usage.inputTokens)
         assertEquals(1200L, usage.usedTokens)
         assertEquals(12L, usage.copy(windowTokens = 10000).percentage)
-        assertEquals(
-            1000L,
-            ChatContextProjection.select(sequenceOf(sample.copy(retainedGrowth = null)), "endpoint", "a").usedTokens,
-        )
+        val withoutGrowth = sample.copy(retainedGrowth = { null })
+        assertEquals(1000L, ChatContextProjection.select(sequenceOf(withoutGrowth), "endpoint", "a").usedTokens)
         assertEquals(
             Long.MAX_VALUE,
             ChatContextProjection
                 .select(
-                    sequenceOf(sample.copy(retainedGrowth = Long.MAX_VALUE)),
+                    sequenceOf(sample.copy(retainedGrowth = { Long.MAX_VALUE })),
                     "endpoint",
                     "a",
                 ).usedTokens,
@@ -78,6 +86,55 @@ class ChatContextUsageTest {
         val next = ChatContextProjection.InputSample(snapshot, """{"inputTokens":3000}""", true, false)
         assertEquals(3000L, ChatContextProjection.select(sequenceOf(next, compacted), "endpoint", "a").inputTokens)
         assertNull(ChatContextProjection.select(sequenceOf(next, compacted), "endpoint", "other").inputTokens)
+    }
+
+    @Test fun detailsComeFromTheSelectedMeasurementOnly() {
+        val skipped = measured.copy(retainedGrowth = { error("Unselected call loaded history") })
+        val samples =
+            sequenceOf(
+                skipped.copy(usage = """{"cachedInputTokens":20}"""),
+                skipped.copy(summary = true),
+                skipped.copy(completed = false),
+                measured,
+                skipped,
+            )
+        val result = ChatContextProjection.select(samples, "endpoint", "a")
+        assertEquals(ChatContextBreakdown(8, 120, 6, 0), result.breakdown)
+        assertEquals(0L, result.cachedInputTokens)
+        assertNull(result.windowSource)
+
+        for (latest in listOf(
+            skipped.copy(summary = true, committedEstimate = 30),
+            skipped.copy(snapshot = """{"transportIdentity":"other","model":"a"}"""),
+            measured.copy(usage = """{"inputTokens":10}""", budgetRequest = null),
+        )) {
+            val usage = ChatContextProjection.select(sequenceOf(latest, measured), "endpoint", "a")
+            assertNull(usage.breakdown)
+            assertNull(usage.cachedInputTokens)
+            assertNull(usage.windowSource)
+        }
+    }
+
+    @Test fun corruptDetailsPreserveIndependentMeasurements() {
+        for (budget in listOf("broken", "{}", "[]")) {
+            val sample = measured.copy(budgetRequest = budget)
+            val result = ChatContextProjection.select(sequenceOf(sample), "endpoint", "a")
+            assertEquals(100L, result.inputTokens)
+            assertEquals(0L, result.cachedInputTokens)
+            assertNull(result.breakdown)
+            assertNull(result.windowSource)
+        }
+        for (invalid in listOf("null", "-1", "1.5", "{}", "\"0\"")) {
+            val budget = requireNotNull(measured.budgetRequest).replace("\"images\":0", "\"images\":$invalid")
+            val sample = measured.copy(budgetRequest = budget)
+            val result = ChatContextProjection.select(sequenceOf(sample), "endpoint", "a")
+            assertNull(result.breakdown)
+            assertNull(result.windowSource)
+        }
+        val sample = measured.copy(usage = """{"inputTokens":10,"cachedInputTokens":11}""")
+        val result = ChatContextProjection.select(sequenceOf(sample), "endpoint", "a")
+        assertNull(result.cachedInputTokens)
+        assertEquals(ChatContextBreakdown(8, 120, 6, 0), result.breakdown)
     }
 
     @Test fun missingOrInvalidTelemetryIsNotAnEmptyContext() {

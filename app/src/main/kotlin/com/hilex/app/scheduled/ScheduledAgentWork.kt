@@ -65,15 +65,13 @@ class ScheduledAgentWorker(
             val container = app.awaitAppContainer()
             app.runtimeRecoveryReady.await()
             val service = requireNotNull(container.scheduledAgents)
-            val before = service.occurrenceOutcome(id, revision, due)
-            service.fire(id, revision, due)
-            if (before == null || before in ScheduledAgentService.ACTIVE) {
-                service.notificationFact(id, revision, due)?.let {
-                    // The ledger is already settled. Missing notification permission never replays the task.
-                    postResult(it)
-                }
-            }
-            if (service.occurrenceOutcome(id, revision, due) in setOf("FAILED", "UNKNOWN", "INTERRUPTED")) {
+            val attemptId = service.fire(id, revision, due)
+            val fact = attemptId?.let { service.notificationFact(id, revision, due, it) }
+            // A concurrent manual retry must never retarget this wake's notification or outcome.
+            fact?.let(::postResult)
+            if ((fact?.state ?: service.occurrenceOutcome(id, revision, due)) in
+                setOf("FAILED", "UNKNOWN", "INTERRUPTED")
+            ) {
                 Result.failure()
             } else {
                 Result.success()

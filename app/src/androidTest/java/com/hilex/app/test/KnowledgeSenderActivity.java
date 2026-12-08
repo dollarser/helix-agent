@@ -17,6 +17,13 @@ public class KnowledgeSenderActivity extends Activity {
         } else if (getIntent().getBooleanExtra("grantOnly", false)) {
             grantUriPermission(target, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } else {
+            boolean awaitReturn = getIntent().getBooleanExtra("awaitReturn", false);
+            if (awaitReturn) {
+                android.widget.TextView page = new android.widget.TextView(this);
+                page.setText(getIntent().getStringExtra("text"));
+                setContentView(page);
+                if (savedInstanceState != null) return;
+            }
             Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
             if (!getIntent().getBooleanExtra("chooser", false)) {
                 send.setClassName(target, "com.hilex.app.knowledge.KnowledgeCaptureActivity");
@@ -27,8 +34,10 @@ public class KnowledgeSenderActivity extends Activity {
                 send.setClipData(ClipData.newRawUri("Synthetic fixture", uri));
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
+            send.putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://com.android.settings"));
             startActivity(getIntent().getBooleanExtra("chooser", false)
                 ? Intent.createChooser(send, "Synthetic Helix collection test") : send);
+            if (awaitReturn) return;
         }
         finish();
     }

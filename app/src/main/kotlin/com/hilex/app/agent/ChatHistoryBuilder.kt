@@ -337,12 +337,19 @@ private fun resultProjection(
         (envelope["callRef"] as? JsonPrimitive)?.content?.takeIf {
             turnId != null && it.substringBefore('/') == turnId && it.substringAfter('/', "").isNotEmpty()
         }
+    val intact = !limited && ref != null && envelope["executorPayloadTruncated"] == JsonPrimitive(false)
     return com.hilex.core.model.ToolTextDelivery(
         canonicalText = text,
         previewText = previewText,
         readReference = ref,
         nextOffset = (preview["previewCharacters"] as JsonPrimitive).content.toInt(),
         inlineLimited = limited,
+        observation =
+            if (tool == "ui_snapshot" && status == "SUCCEEDED" && intact) {
+                SnapshotHistoryText.observation(summary, delivery)
+            } else {
+                null
+            },
     )
 }
 

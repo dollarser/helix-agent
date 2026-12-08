@@ -2,6 +2,7 @@ package com.hilex.app.scheduled
 
 import com.hilex.core.storage.scheduled.ScheduledAgentRule
 import com.hilex.core.storage.scheduled.ScheduledAttempt
+import com.hilex.feature.conversation.application.ConversationTurnLocation
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
@@ -103,7 +104,12 @@ interface ScheduledAgentExecution {
         attempt: ScheduledAttempt,
     ): String
 
+    /** Initial emission and invalidations of durable Turn, approval and review facts. */
+    val recoveryChanges: Flow<Unit>
+
     suspend fun lookup(attempt: ScheduledAttempt): ScheduledTurnFact?
+
+    suspend fun resultLocation(attempt: ScheduledAttempt): ConversationTurnLocation?
 
     fun observe(turnId: String): Flow<ScheduledTurnFact>
 

@@ -22,6 +22,86 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduledAgentRuntimeDeviceTest {
+    @Test fun runNowUsesConfirmedPlanScopeAndBindsTheRealTurnToItsFreshRequest(): Unit =
+        runBlocking {
+            val wire = ScriptedSseWire().apply { script(sseResponse(textAnswerStream("Manual result"))) }
+            ScheduledRuntimeFixture(wire.wireClient).use { f ->
+                f.ready()
+                val draft =
+                    com.hilex.core.storage.scheduled.ScheduledAgentRule(
+                        "manual",
+                        "Manual report",
+                        "Report synthetic facts.",
+                        "",
+                        "",
+                        "bound",
+                        "2030-01-01T10:00",
+                        "UTC",
+                        "DAILY",
+                        enabled = false,
+                    )
+                f.service.save(f.service.prepare(draft))
+                val saved = requireNotNull(f.ledger.dao.rule(draft.id))
+                f.service.runNow(saved.id, saved.revision).join()
+                val attempt =
+                    f.ledger.dao
+                        .observeAttempts()
+                        .first()
+                        .single()
+                val turn = f.storage.turns.resolve(attempt.turnId)
+                assertEquals(f.failureFacts(attempt, wire), "COMPLETED", attempt.state)
+                assertEquals(RuntimeScheduledAgentExecution.requestId(attempt), turn.clientRequestId)
+                assertEquals(saved.sessionId, turn.sessionId)
+                assertEquals(
+                    "PLAN",
+                    f.storage.turnRuntimeRecords
+                        .find(turn.id)
+                        ?.mode,
+                )
+                assertEquals(saved, f.ledger.dao.rule(saved.id))
+                assertEquals(1, wire.callCount)
+            }
+        }
+
+    @Test fun twoAttemptsInOneConversationLandOnTheirOwnReplyEvenAfterRetry(): Unit =
+        runBlocking {
+            val wire =
+                ScriptedSseWire().apply {
+                    val firstReply = sseResponse(textAnswerStream("First result"))
+                    val secondReply = sseResponse(textAnswerStream("Second result"))
+                    script(firstReply, secondReply)
+                }
+            ScheduledRuntimeFixture(wire.wireClient).use { f ->
+                val first = f.execute("Report the synthetic result.")
+                f.service.retry(first.ruleId, first.revision, first.dueAt, first.id)
+                val second =
+                    f.ledger.dao
+                        .observeAttempts()
+                        .first()
+                        .single { it.id != first.id }
+                assertEquals(first.sessionId, second.sessionId)
+                for ((attempt, expected) in listOf(second to "Second result", first to "First result")) {
+                    val record = requireNotNull(f.service.resultRecord(attempt.ruleId, attempt.id))
+                    val location = requireNotNull(record.location)
+                    assertEquals(attempt.turnId, location.turnId)
+                    val fact = f.service.notificationFact(attempt.ruleId, attempt.revision, attempt.dueAt, attempt.id)
+                    assertEquals(attempt.id, fact?.attemptId)
+                    assertTrue(f.chat.openTurnLocation(location))
+                    val state =
+                        kotlinx.coroutines.withTimeout(15_000) {
+                            f.chat.screen.first {
+                                it.openSessionId == attempt.sessionId && it.focusedHistoryMessage == location.messageId
+                            }
+                        }
+                    assertEquals(expected, state.messages.single { it.id == location.messageId }.content)
+                }
+                assertEquals(null, f.service.resultRecord("wrong-rule", first.id))
+                f.ledger.dao.save(first.copy(turnId = second.turnId))
+                assertEquals(null, requireNotNull(f.service.resultRecord(first.ruleId, first.id)).location)
+                assertEquals(2, wire.callCount)
+            }
+        }
+
     @Test fun runtimeUsesPlanAndOriginalSessionWithAuditedToolBackfill(): Unit =
         runBlocking {
             val wire =
@@ -216,13 +296,21 @@ class ScheduledAgentRuntimeDeviceTest {
     @Test fun changedRealSessionPermissionsRejectNextModelRequestBeforeWire(): Unit =
         runBlocking {
             rejectNextRequestAfterRealChange { fixture ->
-                fixture.storage.sessionPermissionConfigs.setForSession(
+                val configs = fixture.storage.sessionPermissionConfigs
+                val original = configs.forSession("bound") ?: configs.appDefault()
+                val changedMode =
+                    if (original.mode == SessionPermissionMode.FULL_ACCESS) {
+                        SessionPermissionMode.READ_ONLY
+                    } else {
+                        SessionPermissionMode.FULL_ACCESS
+                    }
+                configs.setForSession(
                     "bound",
-                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    SessionPermissionConfig.of(changedMode),
                     System.currentTimeMillis(),
                 )
                 assertEquals(
-                    SessionPermissionMode.FULL_ACCESS,
+                    changedMode,
                     fixture.storage.sessionPermissionConfigs
                         .forSession("bound")
                         ?.mode,

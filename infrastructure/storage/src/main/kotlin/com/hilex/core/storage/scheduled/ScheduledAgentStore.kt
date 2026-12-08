@@ -110,6 +110,20 @@ interface ScheduledAgentDao {
     )
     fun observeOccurrences(): Flow<List<ScheduledOccurrenceHistory>>
 
+    @Query(
+        "SELECT o.*, a.state AS lastAttemptState FROM scheduled_occurrences o " +
+            "LEFT JOIN scheduled_attempts a ON a.id = o.lastAttemptId AND a.ruleId = o.ruleId " +
+            "AND a.revision = o.revision AND a.dueAt = o.dueAt WHERE o.ruleId = :ruleId " +
+            "ORDER BY o.recordedAt DESC, o.dueAt DESC, o.revision DESC LIMIT 100",
+    )
+    fun occurrencesForRule(ruleId: String): Flow<List<ScheduledOccurrenceHistory>>
+
+    @Query(
+        "SELECT id FROM scheduled_attempts WHERE state IN " +
+            "('ADMITTING', 'RUNNING', 'STOP_REQUESTED', 'WAITING', 'UNKNOWN') ORDER BY id",
+    )
+    fun observeUnfinishedIds(): Flow<List<String>>
+
     @Query("SELECT * FROM scheduled_attempts ORDER BY createdAt DESC, id DESC LIMIT 200")
     fun observeAttempts(): Flow<List<ScheduledAttempt>>
 

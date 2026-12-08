@@ -24,7 +24,7 @@ CORE_CONVERSATION_CASE = (
 BASIC_CASES = tuple(("com.hilex.smoke.ReleaseSmokeTest", method) for method in (
     "modelSetupNavigationReturnsToConversation",
     "offlineResourcesAreVisibleBeforeCloudConfiguration",
-    "settingsAndAboutShowInstalledVersion",
+    "settingsAndAboutExposeDistributionActions",
 ))
 REINSTALL_CASE = ("com.hilex.smoke.ReleaseReinstallTest", "languageSelectionSurvivesOwnedReinstall")
 SUITE_CASES = {

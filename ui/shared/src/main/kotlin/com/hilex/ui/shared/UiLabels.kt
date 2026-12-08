@@ -63,7 +63,20 @@ object UiLabels {
         }
 
     /** Localized "MM-dd HH:mm" for session timestamps (device locale). */
-    fun formatTime(millis: Long): String = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+    fun formatTime(millis: Long): String {
+        val locale = Locale.getDefault()
+        val cached = timeFormat.get()
+        val format =
+            if (cached?.first == locale) {
+                cached.second
+            } else {
+                SimpleDateFormat("MM-dd HH:mm", locale).also { timeFormat.set(locale to it) }
+            }
+        format.timeZone = java.util.TimeZone.getDefault()
+        return format.format(Date(millis))
+    }
+
+    private val timeFormat = ThreadLocal<Pair<Locale, SimpleDateFormat>>()
 
     /** Human-readable byte size for a staged attachment (B / KiB / MiB), no decimals at large units. */
     fun formatBytes(bytes: Long): String {

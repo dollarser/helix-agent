@@ -1,5 +1,6 @@
 package com.hilex.feature.conversation.presentation
 
+import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.TurnState
 
 sealed class ConversationRow(
@@ -49,7 +50,7 @@ sealed class ConversationRow(
 
     class Progress(
         val turn: TurnUi,
-    ) : ConversationRow("streaming")
+    ) : ConversationRow("streaming-${turn.id}-${turn.modelStep}")
 }
 
 class ConversationTimelineProjection internal constructor(
@@ -57,6 +58,16 @@ class ConversationTimelineProjection internal constructor(
 ) {
     val hasLiveProcess = rows.any { it is ConversationRow.LiveProcess }
     val emptyConversation = ConversationRow.Empty in rows
+
+    fun pendingApprovalIndex(turnId: String?): Int? {
+        if (turnId == null) return null
+        return rows
+            .indexOfFirst { row ->
+                val tool = ((row as? ConversationRow.Content)?.content as? ConversationContent.Tool)?.value
+                tool != null && tool.turnId == turnId && tool.state == ToolCallState.AWAITING_APPROVAL
+            }.takeIf { it >= 0 }
+    }
+
     val messageIndices: Map<String, Int> =
         buildMap {
             rows.forEachIndexed { index, row ->

@@ -69,6 +69,8 @@ internal class ScheduledRuntimeFixture(
     private val job = SupervisorJob()
     private val scope = CoroutineScope(job + Dispatchers.IO)
     private val clock = SystemClock()
+
+    @Volatile private var reviewingAt: Long? = null
     val engine =
         createRoomTurnEngine(storage, clock, ::newId)
     var afterTool: () -> Unit = {}
@@ -94,7 +96,7 @@ internal class ScheduledRuntimeFixture(
             }
         status.builtInCatalog.save(
             catalog ?: BuiltInModelCatalog(
-                System.currentTimeMillis(),
+                System.currentTimeMillis() - if (wire != null) BuiltInModelCatalog.SUCCESS_TTL else 0L,
                 listOf(BuiltInModel.MODEL_ID),
                 purposes = mapOf(BuiltInModel.MODEL_ID to setOf(com.hilex.provider.api.ModelPurpose.CHAT)),
             ),
@@ -174,7 +176,10 @@ internal class ScheduledRuntimeFixture(
                 pipeline,
                 ledger,
             )
-        service = ScheduledAgentService(ledger, execution, ScheduledFakeWake())
+        service =
+            ScheduledAgentService(ledger, execution, ScheduledFakeWake()) {
+                reviewingAt ?: System.currentTimeMillis()
+            }
         providers.refresh()
         com.hilex.app.test
             .discoverFixtureTool(pipeline, "bound", "time_now")
@@ -203,6 +208,7 @@ internal class ScheduledRuntimeFixture(
                 if (request.method == "GET" && request.url == BuiltInModel.CATALOG_URL) {
                     check(request.body == null)
                     catalogRequests += request.url
+                    val architecture = org.json.JSONObject().put("output_modalities", org.json.JSONArray().put("text"))
                     val data = org.json.JSONArray()
                     models.forEach { model ->
                         data.put(
@@ -210,7 +216,7 @@ internal class ScheduledRuntimeFixture(
                                 .JSONObject()
                                 .put("id", model)
                                 .put("context_length", 32768)
-                                .put("output_modalities", org.json.JSONArray().put("text")),
+                                .put("architecture", architecture),
                         )
                     }
                     val body =
@@ -241,7 +247,8 @@ internal class ScheduledRuntimeFixture(
         maxRuntimeMillis: Long = ScheduledRuntimeBudget.DEFAULT_MILLIS,
     ): com.hilex.core.storage.scheduled.ScheduledAttempt {
         ready()
-        val due = LocalDateTime.now(ZoneOffset.UTC).plusNanos(250_000_000)
+        val reviewTime = System.currentTimeMillis()
+        val due = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(reviewTime + 1), ZoneOffset.UTC)
         val draft =
             ScheduledAgentRule(
                 newId(),
@@ -255,7 +262,12 @@ internal class ScheduledRuntimeFixture(
                 "ONCE",
                 enabled = true,
             )
-        service.save(service.prepare(draft, maxRuntimeMillis))
+        reviewingAt = reviewTime
+        try {
+            service.save(service.prepare(draft, maxRuntimeMillis))
+        } finally {
+            reviewingAt = null
+        }
         val rule = requireNotNull(ledger.dao.rule(draft.id))
         delay(maxOf(0, requireNotNull(rule.nextAt) - System.currentTimeMillis()) + 10)
         withTimeout(110_000) { service.fire(rule.id, rule.revision, requireNotNull(rule.nextAt)) }

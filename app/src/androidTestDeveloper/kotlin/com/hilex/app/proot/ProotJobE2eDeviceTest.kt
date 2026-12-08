@@ -45,7 +45,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * HXA-084 device acceptance, the private-process job E2E: com.helix.agent.developer
+ * HXA-084 private-process job E2E: the Developer target app
  * submits a REAL job through the ProotJobClient (cold binds),
  * the private service executes it under PRoot, and the main app recovers the
  * verified output archive — plus the screen/duplicate/not-found contracts the

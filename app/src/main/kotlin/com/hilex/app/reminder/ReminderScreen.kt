@@ -47,7 +47,7 @@ fun ReminderScreen(
     service: ReminderService,
     providers: com.hilex.app.provider.ProviderService? = null,
     scheduled: com.hilex.app.scheduled.ScheduledAgentService? = null,
-    onOpenSession: (String) -> Unit = {},
+    onOpenResult: (com.hilex.feature.conversation.application.ConversationTurnLocation) -> Unit = {},
 ) {
     val rows by service.items.collectAsStateWithLifecycle(emptyList())
     val request by service.openRequest.collectAsStateWithLifecycle()
@@ -106,7 +106,7 @@ fun ReminderScreen(
     }
     if (scheduling && scheduled != null) {
         com.hilex.app.scheduled
-            .ScheduledAgentScreen(scheduled, { scheduling = false }, onOpenSession)
+            .ScheduledAgentScreen(scheduled, { scheduling = false }, onOpenResult)
     } else if (interpreting) {
         ReminderInterpretScreen(providers, { interpreting = false }) { proposal ->
             page.openEditor(proposal)

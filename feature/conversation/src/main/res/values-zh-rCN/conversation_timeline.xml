@@ -12,6 +12,7 @@
     <string name="chat_image_preview">查看图片</string>
     <string name="chat_image_unavailable">图片不可用</string>
     <string name="knowledge_save_reply">保存为笔记</string>
+    <string name="knowledge_confirm_save_reply">将这条回复保存为笔记？</string>
     <string name="message_edit_action">编辑</string>
     <string name="message_edit_stale_reply">此回复基于编辑前的消息生成，未重新生成。</string>
     <string name="message_edit_history_unavailable">历史编辑标记暂不可用，请核对回复所依据的消息。</string>

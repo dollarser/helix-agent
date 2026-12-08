@@ -334,7 +334,7 @@ adb -s OWNER_AUTHORIZED_SERIAL install -r app/build/outputs/apk/developer/debug/
 
 consumer 是完整 Standard 产品渠道，需要验证时按授权单独安装 `app-consumer-debug.apk`；其商店资格和最终发行 artifact 由 HXA-120～123 决定，Debug 安装不证明商店验收。
 
-测试 PRoot/CLI 时安装 developer 主 APK，按对应用例触发验证、修复、登录或已授权 Job，私有 Runtime 再冷绑定；不另外安装 companion APK。普通启动、切换 Advanced 或被动刷新不得启动 Runtime。不要为调试绕过组件身份、协议或版本校验。
+测试 PRoot/CLI 时安装 developer 主 APK，按对应用例触发验证、修复、登录或已授权 Job，私有 Runtime 再冷绑定；不另外安装 companion APK。developer APK 已固定为 Pro；普通启动或被动刷新不得启动 Runtime。不要为调试绕过组件身份、协议或版本校验。
 
 不要把 `adb shell pm grant` 当正常用户权限流程。权限必须从产品 UI 引导用户在系统界面授予。
 

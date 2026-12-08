@@ -123,9 +123,8 @@ private class DecisionWaiter(
  *
  * Invariants (ADR-0012 / ADR-0052): no auto-approve path exists in this class —
  * the only way to [ApprovalAcquisition.Approved] is the user's typed decision on the
- * pending record, minted through the HXA-034 guards. Profile switches, permissions and
- * Root grants are not read here at all, so they cannot influence a pending decision
- * (roadmap HXA-036 test: 切换 Profile 不改变待审批决定).
+ * pending record, minted through the HXA-034 guards. The broker does not consult the
+ * build profile, Android permissions or Root grants to resolve a pending decision.
  */
 class StorageApprovalBroker(
     private val approvals: ApprovalRepository,

@@ -19,15 +19,14 @@ import org.junit.Test
 class StartupExperienceDeviceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun noticeAppearsDuringPreflightAndReadinessDoesNotInterruptReview() {
-        val state = mutableStateOf<AppStartupState>(AppStartupState.Loading)
-        val step = mutableStateOf(StartupOnboarding.NOTICE)
+    @Test fun readinessDoesNotInterruptPermissionReview() {
+        val state = mutableStateOf<AppStartupState>(AppStartupState.Initializing)
+        val step = mutableStateOf(StartupOnboarding.PERMISSIONS)
         compose.setContent {
             StartupExperience(
                 state.value,
                 step.value,
                 true,
-                { step.value = StartupOnboarding.PERMISSIONS },
                 { step.value = StartupOnboarding.COMPLETE },
                 { Text("fixture shell") },
                 {},
@@ -35,10 +34,8 @@ class StartupExperienceDeviceTest {
                 {},
             )
         }
-        compose.onNodeWithTag("first-launch-notice").assertIsDisplayed()
+        compose.onNodeWithTag("startup-permissions").assertIsDisplayed()
         compose.runOnIdle { state.value = AppStartupState.Ready }
-        compose.onNodeWithTag("first-launch-notice").assertIsDisplayed()
-        compose.onNodeWithTag("first-launch-continue").performScrollTo().performClick()
         compose.onNodeWithTag("startup-permissions").assertIsDisplayed()
         compose.onNodeWithText("fixture shell").assertDoesNotExist()
         compose.onNodeWithTag("startup-permissions-continue").performClick()
@@ -98,7 +95,6 @@ class StartupExperienceDeviceTest {
                 state.value,
                 StartupOnboarding.PERMISSIONS,
                 true,
-                {},
                 {},
                 { Text("fixture shell") },
                 { it.confirm() },

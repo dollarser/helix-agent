@@ -13,6 +13,7 @@ import com.hilex.app.ui.SETTINGS_DEFAULTS_ROUTE
 import com.hilex.app.ui.SETTINGS_SYSTEM_PERMISSIONS_ROUTE
 import com.hilex.app.ui.commandDetailRoute
 import com.hilex.app.ui.configurePluginFrom
+import com.hilex.app.ui.conversationScheduleRoute
 import com.hilex.app.ui.navigateFrom
 
 @Composable
@@ -100,6 +101,10 @@ internal fun SharedConversationDestination(
         },
         onAgentDefaults = { navController.navigateFrom(sourceEntry, SETTINGS_DEFAULTS_ROUTE) },
         onPermissions = { navController.navigateFrom(sourceEntry, SETTINGS_SYSTEM_PERMISSIONS_ROUTE) },
+        onCreateScheduledTask =
+            container.scheduledAgents?.let {
+                { id -> navController.navigateFrom(sourceEntry, conversationScheduleRoute(id)) }
+            },
         onSessionSettings = { navController.navigateFrom(sourceEntry, CONVERSATION_SETTINGS_ROUTE) },
         projects = container.projects,
         projectParent = remember(container, application) { ProjectParentDirectory(application, container) },

@@ -120,6 +120,7 @@ data class ChatScreenState(
     val historyThrough: Long = Long.MAX_VALUE,
     val hasNewerMessages: Boolean = false,
     val focusedHistoryMessage: String? = null,
+    val focusedHistoryTurn: String? = null,
     val historyFocusRevision: Long = 0,
     val blockedReasonEpoch: Long = 0,
     val disclosureSubmission: com.hilex.feature.conversation.input.ChatSubmission? = null,

@@ -32,11 +32,9 @@ class AsrAssetsTest(unittest.TestCase):
         licenses = {'assets/asr-licenses/' + name for name in notices}
         self.assertLessEqual(licenses | {'asr-only.aar', 'test-assets/asr-test/0.wav'}, asr.required_outputs())
         for recipe, model, base, required in (
-            (download, 'asr', 'test-assets/asr-model/', licenses | {'assets/asr-model-lock.json',
-                                                                    'assets/asr-licenses/model-Apache-2.0.txt'}),
+            (download, 'asr', 'test-assets/asr-model/', licenses | {'assets/asr-model-lock.json'}),
             (tts, 'tts', 'test-assets/tts-test/', {'speech.aar', 'assets/tts-model-lock.json',
-                                                   'assets/tts-licenses/BUILD.txt', 'assets/tts-licenses/Melo-MIT.txt',
-                                                   'assets/tts-licenses/sherpa-Apache-2.0.txt'}),
+                                                   'assets/tts-licenses/BUILD.txt', 'assets/tts-licenses/Melo-MIT.txt'}),
         ):
             models = json.loads((asr.ROOT / 'config' / model / 'model.lock.json').read_text())['files']
             self.assertLessEqual(required | {base + name for name in models}, recipe.required_outputs())

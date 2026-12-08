@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -195,11 +196,11 @@ fun ChatScreen(
         )
     }
 
-    val timelineListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    val searchController = remember { ConversationSearchController() }
+    val searchController = remember(screen.openSessionId) { ConversationSearchController() }
+    var focusedApproval by remember(screen.openSessionId) { mutableStateOf(false) }
     var focusedRevision by remember(screen.openSessionId) { mutableStateOf(-1L) }
-    var searchActive by remember { mutableStateOf(false) }
+    var searchActive by remember(screen.openSessionId) { mutableStateOf(false) }
     var expandedProcesses by rememberSaveable(screen.openSessionId) { mutableStateOf<List<String>>(emptyList()) }
     val revealProcesses = searchActive || screen.focusedHistoryMessage != null
     val historyRows =
@@ -215,17 +216,32 @@ fun ChatScreen(
             screen.isSending,
             screen.recoveryPanels,
         ) { conversationHistoryRows(screen, expandedProcesses.toSet(), revealProcesses) }
+    // Only an open search indexes live text. The progress row reads the current reply directly.
+    val indexedTurn = if (searchActive) screen.activeTurn else screen.activeTurn?.copy(streamingText = null)
     val projection =
         remember(
             historyRows,
-            screen.activeTurn,
+            indexedTurn,
             screen.recoveryPanels,
             screen.messages,
             screen.hasOlderMessages,
             screen.hasNewerMessages,
             screen.taskLedger.isEmpty(),
-        ) { conversationTimelineProjection(screen, historyRows) }
+        ) { conversationTimelineProjection(screen.copy(activeTurn = indexedTurn), historyRows) }
+    val followContent =
+        !projection.emptyConversation && !searchActive && screen.focusedHistoryMessage == null &&
+            !screen.hasNewerMessages
+    val approvalIndex = projection.pendingApprovalIndex(screen.focusedHistoryTurn)
+    val timelineListState =
+        key(screen.openSessionId) {
+            // The end spacer is immediately after the projected rows. Start there on the first measure.
+            val initialIndex =
+                approvalIndex ?: projection.messageIndices[screen.focusedHistoryMessage]
+                    ?: if (followContent) projection.rows.size else 0
+            rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+        }
     LaunchedEffect(
+        approvalIndex,
         projection,
         searchActive,
         screen.focusedHistoryMessage,
@@ -234,10 +250,12 @@ fun ChatScreen(
     ) {
         if (searchActive) searchController.updateMatches(projection)
         val id = screen.focusedHistoryMessage
-        if (id != null && focusedRevision != screen.historyFocusRevision) {
-            projection.messageIndices[id]?.let { index ->
+        val newTarget = focusedRevision != screen.historyFocusRevision || (approvalIndex != null && !focusedApproval)
+        if (id != null && newTarget) {
+            (approvalIndex ?: projection.messageIndices[id])?.let { index ->
                 searchController.selectTarget(id)
                 timelineListState.scrollToItem(index)
+                focusedApproval = approvalIndex != null
                 focusedRevision = screen.historyFocusRevision
             }
         }
@@ -419,9 +437,7 @@ fun ChatScreen(
         ConversationTimeline(
             sessionId = screen.openSessionId,
             followingResetKey = screen.hasNewerMessages,
-            followContent =
-                !projection.emptyConversation && !searchActive && screen.focusedHistoryMessage == null &&
-                    !screen.hasNewerMessages,
+            followContent = followContent,
             state = timelineListState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
@@ -577,7 +593,7 @@ fun ChatScreen(
                     }
 
                     is ConversationRow.Progress -> {
-                        val turn = row.turn
+                        val turn = screen.activeTurn ?: return@items
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (!turn.state.isTerminal && !turn.streamingText.isNullOrBlank()) {
                                 MessageRow(
@@ -587,7 +603,7 @@ fun ChatScreen(
                                         MessageUi("streaming", "assistant", turn.streamingText.orEmpty(), turn.id),
                                     readAloud = false,
                                     searchQuery = activeSearchQuery,
-                                    isCurrentMatch = "streaming" == currentTargetId,
+                                    isCurrentMatch = row.key == currentTargetId,
                                 )
                             }
                             if (!turn.state.isTerminal) humanControl(turn.id)

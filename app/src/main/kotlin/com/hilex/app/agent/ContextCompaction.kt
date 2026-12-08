@@ -84,8 +84,6 @@ internal object ContextCompaction {
                 )
         }
 
-    fun pressure(request: TurnContextRequest): Long = request.inputTokens() + request.maxOutputTokens
-
     /** Bounded host snapshot acquisition followed by the single pure compiler. */
     fun plan(
         storage: HelixStorage,

@@ -59,7 +59,7 @@ class FilesScreenTest {
     @Before
     fun setUp() {
         container = (composeRule.activity.application as HelixApplication).appContainer
-        // Deterministic, gate-free shell (dismisses the first-launch notice, re-arms STANDARD).
+        // Start with a fresh conversation after the optional first-launch permission review.
         composeRule.resetDeterministicUiState()
         // Start every test from a clean slate: clear the three user regions (files AND any
         // subdirectories a previous test created) plus the trash, then recreate the layout. Test

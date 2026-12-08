@@ -292,10 +292,6 @@ internal class ReleaseUiTestSupport {
         launch()
         val deadline = SystemClock.elapsedRealtime() + 15_000
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (node("首次使用须知", "First-launch notice") != null) {
-                scrollTo("我已知晓，继续", "I understand, continue")
-                activate("我已知晓，继续", "I understand, continue")
-            }
             if (node("后台运行与预览", "Background and preview") != null) {
                 // Continue without granting notification or battery-optimization permissions.
                 click("继续", "Continue")

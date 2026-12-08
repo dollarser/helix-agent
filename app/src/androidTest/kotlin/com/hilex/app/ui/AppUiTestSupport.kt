@@ -29,11 +29,8 @@ internal const val ASYNC_UI_TIMEOUT_MILLIS = 10_000L
 fun AndroidComposeTestRule<*, *>.container(): AppContainer = (activity.application as HelixApplication).appContainer
 
 /**
- * Re-arms the first-launch gate, recreates the
- * activity, and waits for the new composition. Because the gate is re-armed,
- * the fresh composition shows the notice over the shell — the helper
- * dismisses it so tests land on a deterministic, gate-free shell (the
- * FirstLaunchNoticeTest exercises the gate itself and does not use this).
+ * Re-arms first-launch permission review and recreates the activity with a fresh draft.
+ * Continues past the review and waits for the chat header before returning.
  */
 fun AndroidComposeTestRule<*, *>.resetDeterministicUiState() {
     waitForIdle()
@@ -56,12 +53,8 @@ fun AndroidComposeTestRule<*, *>.resetDeterministicUiState() {
     }
 }
 
-/** Dismisses the first-launch notice when it is on screen (idempotent). */
+/** Dismisses the first-launch permission review when it is on screen (idempotent). */
 fun AndroidComposeTestRule<*, *>.dismissFirstLaunchIfNeeded() {
-    if (onAllNodesWithTag("first-launch-continue").fetchSemanticsNodes().isNotEmpty()) {
-        onNodeWithTag("first-launch-continue").performScrollTo().performClick()
-        waitForIdle()
-    }
     if (onAllNodesWithTag("startup-permissions-continue").fetchSemanticsNodes().isNotEmpty()) {
         onNodeWithTag("startup-permissions-continue").performClick()
         waitForIdle()

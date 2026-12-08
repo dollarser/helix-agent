@@ -7,6 +7,7 @@ import java.util.UUID
 internal data class ScheduledOpenRequest(
     val ruleId: String,
     val requestId: String,
+    val result: Boolean = false,
 ) {
     companion object {
         fun parse(raw: String): ScheduledOpenRequest? =
@@ -18,10 +19,11 @@ internal data class ScheduledOpenRequest(
                 val rule = requireNotNull(uri.path.removePrefix("/").takeIf { "/$it" == uri.path })
                 require(UUID.fromString(rule).toString() == rule)
                 val query = requireNotNull(uri.rawQuery)
-                require(query.startsWith("requestId="))
-                val request = query.removePrefix("requestId=")
+                val key = query.substringBefore('=')
+                require(key == "requestId" || key == "attemptId")
+                val request = query.substringAfter('=')
                 require(UUID.fromString(request).toString() == request)
-                ScheduledOpenRequest(rule, request)
+                ScheduledOpenRequest(rule, request, result = key == "attemptId")
             }.getOrNull()
     }
 }

@@ -2,26 +2,17 @@ package com.hilex.app
 
 import com.hilex.app.internal.LineStore
 
-internal enum class StartupOnboarding { NOTICE, PERMISSIONS, COMPLETE }
+internal enum class StartupOnboarding { PERMISSIONS, COMPLETE }
 
-/** Notice acknowledgement and optional permission review share one durable write. */
+/** Records completion of the optional first-launch permission review. */
 class FirstLaunchStore(
     private val backing: LineStore,
 ) {
-    val noticeSeen: Boolean
-        get() = backing.lines(KEY).contains("1")
+    val completed: Boolean
+        get() = backing.lines(KEY) == listOf("1")
 
     internal val onboarding: StartupOnboarding
-        get() =
-            when {
-                !noticeSeen -> StartupOnboarding.NOTICE
-                backing.lines(KEY).contains("permissions") -> StartupOnboarding.PERMISSIONS
-                else -> StartupOnboarding.COMPLETE
-            }
-
-    internal fun acceptNotice() {
-        backing.setLines(KEY, listOf("1", "permissions"))
-    }
+        get() = if (completed) StartupOnboarding.COMPLETE else StartupOnboarding.PERMISSIONS
 
     fun markSeen() {
         backing.setLines(KEY, listOf("1"))

@@ -888,11 +888,8 @@ internal class DefaultAppContainer(
                     observations = com.hilex.app.diagnostics.runObservationSink,
                     // ADVANCED high-sensitivity egress rules (HXA-068, ADR-0005/0012): rehydrated
                     // from Room on every evaluation. [LiveEgressRules.current] is the single
-                    // fail-closed gate — it hands the engine the full bound set ONLY while the
-                    // current profile is ADVANCED (a Standard profile, or a consumer build which
-                    // can never be ADVANCED, yields nothing), and yields NOTHING when the store
-                    // cannot be read or holds a corrupt row, so neither a profile switch nor
-                    // storage corruption ever auto-approves a possibly-wrong rule.
+                    // gate for the build profile. Only the developer build loads these rules.
+                    // An unreadable store or corrupt row gives the engine an empty set.
                     ruleProvider = {
                         LiveEgressRules.current(profileStore.profile) {
                             storage.highSensitivityRules.all().map { it.rule }
