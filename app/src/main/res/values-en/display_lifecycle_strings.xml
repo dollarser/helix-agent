@@ -7,4 +7,14 @@
     <string name="display_live_unavailable">Host: background display unavailable; creation unconfirmed</string>
     <string name="display_live_unknown">Host: connection or display state unconfirmed</string>
     <string name="display_live_target">Last observed target: %1$s</string>
+    <string name="display_reason_target_unavailable">Last check: no actionable app window or task was confirmed on the background display. The app may still be running.</string>
+    <string name="display_reason_main_display_in_use">Launch was not sent: Android reported an app window or task on the main display, and moving it is disabled.</string>
+    <string name="display_reason_background_android_unsupported">Background display requires Android 12 or later.</string>
+    <string name="display_reason_background_backend_unavailable">The selected shell backend is not ready. Check its connection and authorization.</string>
+    <string name="display_reason_background_display_stale">The original display binding is stale. Check the selected display again.</string>
+    <string name="display_reason_background_display_unavailable">The original background display could not be obtained.</string>
+    <string name="display_reason_no_visible_app_window_or_task">Android reported no app window or visible task on the background display at the last check.</string>
+    <string name="display_reason_multiple_visible_tasks">Android reported multiple visible tasks on the background display; no unique target was confirmed.</string>
+    <string name="display_reason_task_metadata_unavailable">The background display exposed no readable app window, and visible task metadata could not be read.</string>
+    <string name="display_reason_scoped_window_unconfirmed">No readable app window was found on the background display. This scoped read did not use whole-display task lookup.</string>
 </resources>

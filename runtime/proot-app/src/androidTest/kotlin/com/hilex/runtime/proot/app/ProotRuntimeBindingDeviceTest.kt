@@ -1,0 +1,200 @@
+package com.hilex.runtime.proot.app
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Parcel
+import android.os.Process
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.runtime.proot.core.RuntimeLockCodec
+import com.hilex.runtime.proot.core.requireBaseline
+import com.hilex.runtime.proot.ipc.ProotHandshakeClient
+import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
+import com.hilex.runtime.proot.ipc.ProotRuntimeServiceBinder
+import com.hilex.runtime.proot.ipc.UnavailableCause
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Exercises the library host manifest, real PackageManager identity, and Binder wire replies. */
+@RunWith(AndroidJUnit4::class)
+class ProotRuntimeBindingDeviceTest {
+    private val targetContext get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private val assets get() = targetContext.assets
+
+    private fun readText(path: String): String = assets.open(path).bufferedReader().use { it.readText() }
+
+    @Test
+    fun theManifestDeclaresPrivateRuntimeComponents() {
+        val pm = targetContext.packageManager
+
+        val service =
+            pm.getServiceInfo(
+                ComponentName(targetContext.packageName, ProotRuntimeProtocol.SERVICE_CLASS),
+                0,
+            )
+        assertFalse("runtime service is private", service.exported)
+        assertEquals("${targetContext.packageName}:proot", service.processName)
+
+        val activity =
+            pm.getActivityInfo(
+                ComponentName(targetContext.packageName, ProotRuntimeProtocol.REPAIR_ACTIVITY_CLASS),
+                0,
+            )
+        assertFalse("repair activity is private", activity.exported)
+        assertEquals("${targetContext.packageName}:proot", activity.processName)
+
+        val launchers =
+            pm.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setPackage(targetContext.packageName),
+                0,
+            )
+        assertTrue("the library host has no launcher activity", launchers.isEmpty())
+    }
+
+    @Test
+    fun theCallerVerifierRequiresHostUidPackageAndCertificate() {
+        val ownUid = Process.myUid()
+        val ownPackage = targetContext.packageName
+        val ownDigests = ProotCallerVerifier.selfCertSha256s(targetContext)
+        assertTrue("own certificate digest must be readable", ownDigests.isNotEmpty())
+
+        assertTrue(ProotCallerVerifier.verify(targetContext, ownUid))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, "$ownPackage.other", ownDigests))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, ownPackage, listOf("0".repeat(64))))
+        assertFalse(ProotCallerVerifier.verify(targetContext, ownUid, ownPackage, emptyList()))
+        assertFalse(ProotCallerVerifier.verify(targetContext, Process.SYSTEM_UID, ownPackage, ownDigests))
+    }
+
+    @Test
+    fun theInProcessHandshakeServesTheLockConsistentDescriptor() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ProotHandshakeManifest.build(targetContext) },
+                callerVerifier = { true },
+            )
+        val outcome = ProotHandshakeClient.handshake(binder)
+        val descriptor = (outcome as ProotHandshakeClient.Outcome.Descriptor).descriptor
+
+        val lockText = readText("runtime/runtime-lock.json")
+        val lock = RuntimeLockCodec.parse(lockText)
+        lock.requireBaseline()
+        assertEquals(RuntimeLockCodec.sha256Hex(lock), descriptor.lockSha256)
+        assertEquals("arm64-v8a", descriptor.abi)
+        assertEquals(ProotRuntimeProtocol.PROTOCOL_VERSION, descriptor.protocolVersion)
+        assertEquals(listOf("handshake", "jobs", "stdio"), descriptor.capabilities)
+        val versionName = targetContext.packageManager.getPackageInfo(targetContext.packageName, 0).versionName
+        assertEquals(versionName, descriptor.runtimeVersion)
+    }
+
+    @Test
+    fun aFailingManifestProviderYieldsManifestFailedNotACrash() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = {
+                    throw IllegalStateException("boom")
+                },
+                callerVerifier = { true },
+            )
+        val outcome = ProotHandshakeClient.handshake(binder)
+        assertEquals(UnavailableCause.HANDSHAKE_FAILED, (outcome as ProotHandshakeClient.Outcome.Failed).cause)
+    }
+
+    @Test
+    fun anOverCapManifestYieldsManifestFailedNotAPartialRead() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ByteArray((ProotRuntimeProtocol.MAX_MANIFEST_BYTES + 1).toInt()) },
+                callerVerifier = { true },
+            )
+        val outcome = ProotHandshakeClient.handshake(binder)
+        assertEquals(UnavailableCause.HANDSHAKE_FAILED, (outcome as ProotHandshakeClient.Outcome.Failed).cause)
+    }
+
+    @Test
+    fun theServerRejectsAnUnknownClientProtocolVersion() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ProotHandshakeManifest.build(targetContext) },
+                callerVerifier = { true },
+            )
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(ProotRuntimeProtocol.INTERFACE_DESCRIPTOR)
+            data.writeInt(99)
+            val handled = binder.transact(ProotRuntimeProtocol.TX_HANDSHAKE, data, reply, 0)
+            assertTrue(handled)
+            // The protocol carries no cross-process exceptions: consume the status word,
+            // then the server's unsupported-protocol status byte (which the client
+            // maps to PROTOCOL_MISMATCH).
+            reply.readException()
+            assertEquals(
+                ProotRuntimeProtocol.REPLY_UNSUPPORTED_PROTOCOL.toInt(),
+                reply.readByte().toInt(),
+            )
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
+    @Test
+    fun aCallerVerifierRejectionAnswersCallerMismatchNotACrash() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ProotHandshakeManifest.build(targetContext) },
+                callerVerifier = { false },
+            )
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(ProotRuntimeProtocol.INTERFACE_DESCRIPTOR)
+            data.writeInt(ProotRuntimeProtocol.PROTOCOL_VERSION)
+            val handled = binder.transact(ProotRuntimeProtocol.TX_HANDSHAKE, data, reply, 0)
+            assertTrue(handled)
+            // The protocol carries no cross-process exceptions: the rejection is a
+            // stable status byte (which the client maps to SIGNATURE_MISMATCH).
+            reply.readException()
+            assertEquals(
+                ProotRuntimeProtocol.REPLY_CALLER_MISMATCH.toInt(),
+                reply.readByte().toInt(),
+            )
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+        // And the client-side mapping of the same byte.
+        val clientBinder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ProotHandshakeManifest.build(targetContext) },
+                callerVerifier = { false },
+            )
+        val outcome = ProotHandshakeClient.handshake(clientBinder)
+        assertEquals(UnavailableCause.SIGNATURE_MISMATCH, (outcome as ProotHandshakeClient.Outcome.Failed).cause)
+    }
+
+    @Test
+    fun anUnknownTransactionCodeIsIgnored() {
+        val binder =
+            ProotRuntimeServiceBinder(
+                manifestProvider = { ProotHandshakeManifest.build(targetContext) },
+                callerVerifier = { true },
+            )
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken("com.hilex.runtime.proot.IUnknown/1")
+            val handled = binder.transact(9999, data, reply, 0)
+            assertFalse("unknown codes fall through to the base Binder (unhandled)", handled)
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+}

@@ -231,9 +231,9 @@ for path in scanned:
 
 # ── Check 3: locale-independent executor details never cross into visible chat UI ─────
 display_paths = (
-    "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
-    "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
-    "app/src/main/kotlin/com/helix/app/infrastructure/conversation/ConversationToolDisplay.kt",
+    "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolPresentation.kt",
+    "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolTimeline.kt",
+    "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
 )
 for display_path in display_paths:
     display_text = (root / display_path).read_text(encoding="utf-8")

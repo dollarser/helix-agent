@@ -26,8 +26,8 @@
 ### C01 — P0：并行批次进程死亡后，全局启动恢复重复失败
 
 - **根因机制**：生产调度已支持并行读，但恢复输入对象仍强制“每 Turn 最多一个 RUNNING”。断言发生在构造恢复计划阶段，早于事务及终态父子对账。
-- **代码路径**：`app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt:407-410` 开始批次；`tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt:239-249` 可提交多个不冲突调用；`app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt:423` 将各调用持久化为 RUNNING。重启进入 `app/src/main/kotlin/com/helix/app/HelixApplication.kt:68-81` → `app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75` → `:135-147` → `core/agent/src/main/kotlin/com/helix/core/agent/RecoveryCoordinator.kt:29-36`。
-- **具体状态序列**：T 进入 RUNNING_TOOL；A、B 两个获准并行的读调用均已写 RUNNING；在批次结果结算前 SIGKILL。重启时 `TurnDao.listActive`（`core/storage/src/main/kotlin/com/helix/core/storage/dao/TurnDao.kt:54-57`）选中 T，构造 `PersistedTurn` 时计数为 2，抛 `IllegalArgumentException("at most one RUNNING tool call per turn (serial execution)")`。不是历史报告部分文字所称的 ISE。
+- **代码路径**：`app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt:407-410` 开始批次；`tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt:239-249` 可提交多个不冲突调用；`app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt:423` 将各调用持久化为 RUNNING。重启进入 `app/src/main/kotlin/com/helix/app/HelixApplication.kt:68-81` → `app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75` → `:135-147` → `core/agent/src/main/kotlin/com/hilex/core/agent/RecoveryCoordinator.kt:29-36`。
+- **具体状态序列**：T 进入 RUNNING_TOOL；A、B 两个获准并行的读调用均已写 RUNNING；在批次结果结算前 SIGKILL。重启时 `TurnDao.listActive`（`core/storage/src/main/kotlin/com/hilex/core/storage/dao/TurnDao.kt:54-57`）选中 T，构造 `PersistedTurn` 时计数为 2，抛 `IllegalArgumentException("at most one RUNNING tool call per turn (serial execution)")`。不是历史报告部分文字所称的 ISE。
 - **为什么每次启动失败**：`recover():75` 的参数扫描已抛出，`:78` 的事务完全没有执行；`:81` 的“终态父 Turn 下未结算子调用”补救也没机会运行，且 T 本就不是终态父。Application 只记录日志，不改行；下一次扫描仍读到同一组 RUNNING 行。
 - **用户与数据影响**：T 保持 RUNNING_TOOL、调用保持 RUNNING，任务投影仍显示运行；`onRecoveryCompleted()`、排队输入 park、Goal park、提醒对账均被跳过。一次坏 Turn 可阻断整个此次恢复，不仅阻断自身。修订的 `TurnCoordinator.kt:602-606` 全会话终态检查也不通过。
 - **手动清理边界**：停止走 `ChatService.kt:2659-2709`，重启后没有内存 active owner，进入只允许 INTERRUPTED 的分支并抛错，因此普通 Stop 不能修复。不是“任何办法都无法清理”：隐私永久删除会话的 `ChatService.kt:942-945` 只检查内存 owner，`PrivacyDeletionService.kt:36-43` 可删除此会话；这是破坏性删除，不是结果恢复。新会话也不等于清除全局恢复毒化行。
@@ -37,7 +37,7 @@
 
 ### C02 — P1：重新生成先隐藏历史，再尝试启动，替换失败没有回滚
 
-- **根因与路径**：`app/src/main/kotlin/com/helix/app/chat/ChatService.kt:2591-2602` 单独执行 supersede、刷新 UI，然后调用 submitTurn；`core/storage/src/main/kotlin/com/helix/core/storage/repository/MessageRepository.kt:92-98` 没有与新 Turn 创建绑定。`ChatService.kt:2800-2801,2834-2838` 可以返回 false，`:3450-3452` 可以拒绝 busy；调用者没有处理返回值。
+- **根因与路径**：`app/src/main/kotlin/com/helix/app/chat/ChatService.kt:2591-2602` 单独执行 supersede、刷新 UI，然后调用 submitTurn；`core/storage/src/main/kotlin/com/hilex/core/storage/repository/MessageRepository.kt:92-98` 没有与新 Turn 创建绑定。`ChatService.kt:2800-2801,2834-2838` 可以返回 false，`:3450-3452` 可以拒绝 busy；调用者没有处理返回值。
 - **触发场景**：supersede 成功后进程死亡；或入口检查后另一发送先占会话；或 Provider 在检查后变化，使新 Turn 准入拒绝。
 - **错误结果与范围**：旧回答及之后有效消息被持久标记 superseded，普通历史查询过滤它们（`MessageDao.kt:18,49-56`），但没有替代 Turn/回答。`supersededBy=requestId` 可指向从未创建 Turn 的请求。审计/原始行仍在，不能称为正文物理删除；UI 没有此次失败的自动恢复。
 - **严重度理由**：核心重新生成操作失败却改变有效历史，P1；不把保留的审计正文说成永久丢字节。
@@ -45,7 +45,7 @@
 
 ### C03 — P1：最新“回答”的重新生成会隐藏其后的未获回答用户消息
 
-- **根因与路径**：`app/src/main/kotlin/com/helix/app/ui/ConversationSection.kt:318-322` 只要求目标是最后一个非 user 消息，未要求它属于最新用户输入；`ChatService.kt:2568-2581` 只验 session/role 并找原 USER；`:2592` 调用从该 assistant.sequence 起的范围 supersede；`core/storage/src/main/kotlin/com/helix/core/storage/dao/MessageDao.kt:49-56` 将范围内全部有效消息隐藏。
+- **根因与路径**：`app/src/main/kotlin/com/helix/app/ui/ConversationSection.kt:318-322` 只要求目标是最后一个非 user 消息，未要求它属于最新用户输入；`ChatService.kt:2568-2581` 只验 session/role 并找原 USER；`:2592` 调用从该 assistant.sequence 起的范围 supersede；`core/storage/src/main/kotlin/com/hilex/core/storage/dao/MessageDao.kt:49-56` 将范围内全部有效消息隐藏。
 - **可确定触发**：U1→A1 成功；再发 U2，Provider 在产生任何 assistant 消息前失败；此时不在发送中，最后非 user 仍是 A1，重新生成按钮可用。点击 A1 后，U2 也被 supersede，重跑的却是 U1。
 - **影响**：用户只是重生成上一回答，后续已提交问题从有效历史及后续模型上下文消失；与 C02 不同，此问题在替换启动成功时也发生。过期 UI 回调还可传更早 assistant，服务端没有 latest/superseded 守卫。
 - **严重度理由**：错误选择替换范围和用户输入，P1。
@@ -53,7 +53,7 @@
 
 ### C04 — P1：合法 UNKNOWN 结算阻止全批结果进入模型历史，Turn 归类 INTERNAL
 
-- **根因与路径**：`tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDispatcher.kt:896-908,958-963` 会合法返回 requiresReview；`app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt:268-290,313-319` 先持久结算，再把 slot 标 UNKNOWN；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:125-128,297` 在消息事务前拒绝 UNKNOWN；`AgentLoop.kt:410-419` 无专用分支；`ChatService.kt:3703-3712` 归为 FAILED/INTERNAL。
+- **根因与路径**：`tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolDispatcher.kt:896-908,958-963` 会合法返回 requiresReview；`app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt:268-290,313-319` 先持久结算，再把 slot 标 UNKNOWN；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:125-128,297` 在消息事务前拒绝 UNKNOWN；`AgentLoop.kt:410-419` 无专用分支；`ChatService.kt:3703-3712` 归为 FAILED/INTERNAL。
 - **触发**：一个正常完成的调用和一个超时/输出 schema 错误且 requiresReview 的调用同批，用户不必点击停止。由 timeout 单独即可走到异常；不依赖取消协程的竞争顺序。
 - **影响**：tool_results 中已有结果，但包括成功 slot 在内的整批 TOOL 消息都未在 `TurnCoordinator.kt:306-314` 写入。用户看到内部错误，实际需复核的事实被混入程序错误。结果并非从结果表消失，应称“模型可见回填缺失”。
 - **严重度理由**：合法核心结果触发错误终态且丢失模型回填，P1。
@@ -61,7 +61,7 @@
 
 ### C05 — P1：Responses 参数累计缓冲无上限，上层超限不会停止输入
 
-- **根因与路径**：`provider/openai-responses/src/main/kotlin/com/helix/provider/openai/responses/ResponsesStreamDecoder.kt:275,291-305` 为每个调用建 StringBuilder 并无条件追加全部 delta，直到 done 才取出。`app/src/main/kotlin/com/helix/app/agent/ModelStreamState.kt:134-141` 的上限只保护另一份 arguments 并设置 errorCode；`AgentLoop.kt:365-372` 继续 collect。`provider/api/src/main/kotlin/com/helix/provider/api/WireModelProvider.kt:131-135` 只根据 decoder.protocolEnded 停止读取，未得到上层超限反馈。
+- **根因与路径**：`provider/openai-responses/src/main/kotlin/com/hilex/provider/openai/responses/ResponsesStreamDecoder.kt:275,291-305` 为每个调用建 StringBuilder 并无条件追加全部 delta，直到 done 才取出。`app/src/main/kotlin/com/helix/app/agent/ModelStreamState.kt:134-141` 的上限只保护另一份 arguments 并设置 errorCode；`AgentLoop.kt:365-372` 继续 collect。`provider/api/src/main/kotlin/com/hilex/provider/api/WireModelProvider.kt:131-135` 只根据 decoder.protocolEnded 停止读取，未得到上层超限反馈。
 - **触发**：自建/异常 Responses 服务对一个已开始函数调用持续发送合法的小块 arguments.delta，不发 done；各 SSE 事件可独立满足解析限制，累计参数超上层限制。
 - **影响**：解码器仍保留完整累计文本，参数上限不能约束实际内存；可持续增加主进程堆占用。超时最多限制持续时间，不提供累计字节上限。实际 OOM 门槛依设备和速率，本审查未复现 OOM。
 - **严重度理由**：网络输入可绕过设计的累计资源上限，属于核心流资源无界增长，P1。
@@ -69,7 +69,7 @@
 
 ### C06 — P1：JavaScript 工具宣传 256 KiB，实际超过 64 KiB 就失败
 
-- **路径与机制**：`runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/tool/CodeJavascriptRunTool.kt:94,222-230` 使用默认 256 KiB 输出限制但不设置 outputFile；`runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionClient.kt:53` 默认 null；`JsExecutionService.kt:380-388` 在无 PFD 且超过 PARCEL_INLINE_MAX_BYTES 时返回 OUTPUT_LIMIT。
+- **路径与机制**：`runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/tool/CodeJavascriptRunTool.kt:94,222-230` 使用默认 256 KiB 输出限制但不设置 outputFile；`runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/JsExecutionClient.kt:53` 默认 null；`JsExecutionService.kt:380-388` 在无 PFD 且超过 PARCEL_INLINE_MAX_BYTES 时返回 OUTPUT_LIMIT。
 - **触发**：`return "x".repeat(70000);`，序列化后仍小于 256 KiB，执行正常却因内联阈值失败。
 - **影响**：所有通过工具入口返回 64–256 KiB 的结果；错误文案 `CodeJavascriptRunTool.kt:311` 还说超过 256 KiB，按该提示缩小到 100 KiB 仍失败。
 - **严重度理由**：正常契约内输出无法完成，P1，不是静默截断。
@@ -77,7 +77,7 @@
 
 ### C07 — P1：未提交 Root 文件后端将流式传输变成无界整文件堆缓存
 
-- **路径与机制**：`app/src/main/kotlin/com/helix/app/AppFileServices.kt:156-168` 接入 root backend；`app/src/main/kotlin/com/helix/app/files/ManualFileTree.kt:26-38,98-105` 以流接口复制/验 hash；新文件 `app/src/developer/kotlin/com/helix/app/root/RootFileModule.kt:145-148` 实际先 readAllBytes，`:160-167` 写端用 ByteArrayOutputStream，close 再 toByteArray。`tools/root/src/main/kotlin/com/helix/tools/root/RootFileAccessor.kt:143-147` 先收集整份 Base64 行、join，再解码。
+- **路径与机制**：`app/src/main/kotlin/com/helix/app/AppFileServices.kt:156-168` 接入 root backend；`app/src/main/kotlin/com/helix/app/files/ManualFileTree.kt:26-38,98-105` 以流接口复制/验 hash；新文件 `app/src/developer/kotlin/com/helix/app/root/RootFileModule.kt:145-148` 实际先 readAllBytes，`:160-167` 写端用 ByteArrayOutputStream，close 再 toByteArray。`tools/root/src/main/kotlin/com/hilex/tools/root/RootFileAccessor.kt:143-147` 先收集整份 Base64 行、join，再解码。
 - **触发**：developer 文件管理器复制/移动大型 Root 文件，或向 Root 目标复制大型普通文件。`ManualFileOperations.kt:40-78` 没有文件尺寸准入，底层 read 在返回 InputStream 前也不能响应上层块间取消。
 - **影响**：主进程同时持有 Base64 文本、拼接文本、解码数组，写端又可能复制数组；hash 复验再次整文件读取。确定的是内存复杂度随文件增长且取消检查被延迟，实际 OOM/卡顿程度依设备，不宣称已测得峰值。
 - **严重度理由**：已接入的手动文件核心流失去流式资源界限，P1。
@@ -101,7 +101,7 @@
 
 ### C10 — P2：QuickJS 拒绝已解析请求时没有显式关闭接收的 PFD
 
-- **路径**：`runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionService.kt:110-133` 已得到 envelope 后，validation 拒绝及 busy/used 分支直接返回；关闭 PFD 只在 `:181-185`，这两个分支未进入。
+- **路径**：`runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/JsExecutionService.kt:110-133` 已得到 envelope 后，validation 拒绝及 busy/used 分支直接返回；关闭 PFD 只在 `:181-185`，这两个分支未进入。
 - **触发**：源/输入走 PFD，绑定耗时使 deadline 到期，被 validation 拒绝；或直接协议客户端重复使用同一实例。
 - **影响**：service 端复制的描述符没有确定性释放；client finally 关闭自己的副本不能替代 service 关闭。一次性 isolated 实例被回收后可释放，不能称为永久/无限系统 FD 泄漏。畸形 parcel 部分读取的泄漏不能仅凭这一段断言，未扩大结论。
 - **严重度理由**：有界生命周期中的资源清理缺陷，P2。
@@ -119,7 +119,7 @@
 
 ### P01 — P1：PRoot 运行期异常可能留下无人管理的进程组
 
-- **机制与路径**：`runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt:449-476` 启动进程、登记 watchdog 后调用通知等外部设施；`:526-538` catch 在 process.isAlive 时仅取 null exit 并 terminalFailed；`:539-546` 取消 watchdog、移除 liveJobs/窗口和 owner，没有 kill。
+- **机制与路径**：`runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt:449-476` 启动进程、登记 watchdog 后调用通知等外部设施；`:526-538` catch 在 process.isAlive 时仅取 null exit 并 terminalFailed；`:539-546` 取消 watchdog、移除 liveJobs/窗口和 owner，没有 kill。
 - **触发假设**：进程仍存活时 postRunning/记录 I/O/waitFor 抛异常。清理缺口确定，但本轮没有触发真实平台异常，故 PLAUSIBLE。
 - **影响与定级**：任务可能显示 FAILED，命令仍继续访问文件/网络且失去常规取消和租期控制；资源不可控，P1。service 重启后的扫尾不等于当前运行实例已回收。
 - **修复方向**：从 spawn 起拥有 process/PGID；异常和最终清理中先终止并验证组停止，再发布可证明终态；清理操作自身异常不得跳过后续清理。HXA-196 正常租期及主进程 SIGKILL 验收不能覆盖此异常分支。
@@ -133,7 +133,7 @@
 
 ### P03 — P1：MCP 缺少应用级整体握手/元数据 deadline
 
-- **路径**：`extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpHandshake.kt:78-102` 覆盖 endpoint、connect、snapshotMetadata、close 却无整体 deadline；`McpHttpClientFactory.kt:16-36` 未设置 callTimeout；`SdkMcpClientFacade.kt:28-39` 使用 SDK ClientOptions 默认值。
+- **路径**：`extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/McpHandshake.kt:78-102` 覆盖 endpoint、connect、snapshotMetadata、close 却无整体 deadline；`McpHttpClientFactory.kt:16-36` 未设置 callTimeout；`SdkMcpClientFacade.kt:28-39` 使用 SDK ClientOptions 默认值。
 - **触发假设**：异常服务持续发送小 SSE keep-alive，或多次元数据请求/清理停滞。`McpOkHttpResponseLimit.kt` 是单事件/JSON 字节限制，不是总时间限制。
 - **影响与定级**：设置页操作长时间 busy、连接资源占用，P1 候选。
 - **证据边界**：没有展开 SDK 0.15.0 内部 timeout 实现，也未网络复现，因此历史“没有任何超时、initialize 必然永久挂起”不应继续当 CONFIRMED。应用没设置 timeout 并不证明依赖没有默认 timeout。
@@ -141,21 +141,21 @@
 
 ### P04 — P2：QuickJS bind 消耗执行 deadline，并可能被误归类为非法请求
 
-- **路径**：`runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionClient.kt:106-145` 在 transport 与 bind 前固定 deadline；`JsServiceValidation.kt:20` 到期返回 deadline already expired；`JsExecutionService.kt:116-120` 映射 REQUEST_REJECTED。
+- **路径**：`runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/JsExecutionClient.kt:106-145` 在 transport 与 bind 前固定 deadline；`JsServiceValidation.kt:20` 到期返回 deadline already expired；`JsExecutionService.kt:116-120` 映射 REQUEST_REJECTED。
 - **触发假设**：采用允许的 100 ms 限制或冷启动慢于限额，服务开始处理时已过期。
 - **影响与理由**：脚本尚未执行就失败，且预算到期显示为请求拒绝；P2。生产工具 `CodeJavascriptRunTool.kt:222` 固定 DEFAULTS=10 秒，不支持模型设 100 ms，故撤回历史“所有 JS 小超时必灭/P0”外推。实际冷绑定延迟未测。
 - **修复方向**：明确总调用 deadline 与 engine budget 的关系；若限额本就是含启动总时间，保留计时但返回 TIMEOUT；若契约保证 engine 时间，bind 后设置 engine deadline，同时另设整体上限。
 
 ### P05 — P2：QuickJS 大输入在 isolated 进程中先完整包装，后检查大小
 
-- **路径**：`runtime/quickjs/src/main/kotlin/com/helix/runtime/quickjs/JsExecutionService.kt:323-332` build 完整程序后 toByteArray；`JsAbiAssembly.kt:137-171,188-191` 字符串拼接和 6 倍最大展开预算；`JsExecutionLimits.kt:73-74` 默认 2 MiB、允许上限 32 MiB。
+- **路径**：`runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/JsExecutionService.kt:323-332` build 完整程序后 toByteArray；`JsAbiAssembly.kt:137-171,188-191` 字符串拼接和 6 倍最大展开预算；`JsExecutionLimits.kt:73-74` 默认 2 MiB、允许上限 32 MiB。
 - **触发假设**：底层客户端把输入提高至 32 MiB，输入有大量需要转义的字符，且设备堆紧张。
 - **影响与理由**：JVM 字符串及副本的峰值不受 QuickJS heap 限制，可能导致 isolated 服务 OOM/失败，P2；这是 isolated 进程，历史“host 堆 150–250 MiB”不能照抄。当前 MAX_SOURCE+6*MAX_INPUT+overhead 没有 Int 溢出的证据。
 - **修复方向**：包装前计数和容量准入，减少副本，按进程内存预算限制输入，而非只限制 native QuickJS heap；实测后再写峰值。
 
 ### P06 — P2：GC 接线后，旧内容复用能绕过一小时宽限并被并发删除
 
-- **潜在路径**：`core/storage/src/main/kotlin/com/helix/core/storage/content/ContentStore.kt:37-69` 对已存在相同 hash 的内容复用且不刷新 mtime；`StorageGarbageCollector.kt:71-74,110-117` 先按旧 mtime 准入，查询三表无引用后独立 delete；`ToolSettlementWriter.kt:24-28` 文件写入/复用与结果索引提交分离。
+- **潜在路径**：`core/storage/src/main/kotlin/com/hilex/core/storage/content/ContentStore.kt:37-69` 对已存在相同 hash 的内容复用且不刷新 mtime；`StorageGarbageCollector.kt:71-74,110-117` 先按旧 mtime 准入，查询三表无引用后独立 delete；`ToolSettlementWriter.kt:24-28` 文件写入/复用与结果索引提交分离。
 - **具体交错**：旧孤儿文件 F 已超过一小时；GC 查无引用；活跃调用复用 F 并提交 contentRef；GC 随后 delete F。或者复用后、提交前 GC 删除。随后正文读取报 content not found。
 - **当前边界与定级**：C08 确认今天没有生产触发者，因此不能宣称当前活跃 Turn 已能被 GC 误删。作为新增 API 的潜在缺陷计 P2，接入后若无互斥可升级为数据丢失 P0 风险。
 - **修复方向**：内容发布/引用提交与 GC 用共享锁、pin 或两阶段 tombstone 协议；单靠 mtime 宽限不是事务保护。只在“查询引用”上加 Room 事务仍不能约束文件侧复用。严格限定扫描根和路径布局，避免未来调用方传入宽根。

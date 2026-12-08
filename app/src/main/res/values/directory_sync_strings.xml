@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-  <string name="sync_title">Helix work 文件夹双向同步</string>
-  <string name="sync_summary">默认选择「Helix 文件 / work」。设置同步前，请在「添加存储位置」中授权一个可写的外部文件夹。新增和单侧修改双向复制；双方修改、删除及类型冲突暂停。自动运行最短 15 分钟，可能延后。</string>
+  <string name="sync_title">Hilex work 文件夹双向同步</string>
+  <string name="sync_summary">默认选择「Hilex 文件 / work」。设置同步前，请在「添加存储位置」中授权一个可写的外部文件夹。新增和单侧修改双向复制；双方修改、删除及类型冲突暂停。自动运行最短 15 分钟，可能延后。</string>
   <string name="sync_left">左侧</string>
   <string name="sync_right">右侧</string>
   <string name="sync_select">选择已授权来源</string>

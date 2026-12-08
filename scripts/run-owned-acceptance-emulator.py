@@ -14,6 +14,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from candidate_identity import APPLICATION_IDS, require_candidate_package
 from owned_acceptance import split_recovery_log
 from instrumentation_junit import summary_passed
 from emulator_input import enable_hardware_keyboard, enable_onscreen_keyboard
@@ -43,10 +44,14 @@ def run(args):
         shutil.copyfile(source, target)
         artifacts[label] = hashlib.sha256(target.read_bytes()).hexdigest()
     (output / "artifacts.json").write_text(json.dumps(artifacts, indent=2))
-    # Clean installation is only for the ordinary app-targeting instrumentation path.
-    # Independent Release smoke hosts intentionally target their own package instead.
-    app_package = (owned_emulator.verify_apk_target(sdk, output / "app.apk", output / "test.apk", args.runner)
-                   if args.clean_install else None)
+    test_package = args.runner.partition("/")[0]
+    flavor = next((name for name, package in APPLICATION_IDS.items() if test_package == package + ".test"), None)
+    # Independent Release smoke hosts target themselves; product tests target the installed app.
+    app_package = None
+    if args.clean_install or flavor is not None:
+        app_package = owned_emulator.verify_apk_target(sdk, output / "app.apk", output / "test.apk", args.runner)
+        if flavor is not None:
+            require_candidate_package(flavor, app_package)
     enable_hardware_keyboard(args.avd)
     command = [str(sdk / "emulator/emulator"), "-avd", args.avd, "-port", str(args.port),
                "-read-only", "-no-window", "-no-audio", "-no-snapshot", "-no-boot-anim",

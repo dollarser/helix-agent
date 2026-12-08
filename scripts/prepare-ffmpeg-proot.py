@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the pinned Android FFmpeg closure and package it for the existing Advanced PRoot lane."""
+"""Verify the pinned Android FFmpeg closure and package it for the existing Hilex Pro PRoot lane."""
 from __future__ import annotations
 import argparse
 import hashlib

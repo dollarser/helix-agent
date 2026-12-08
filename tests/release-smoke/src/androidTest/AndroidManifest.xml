@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application>
-        <activity android:name="com.helix.smoke.ReleaseFixtureActivity" android:exported="true">
+        <activity android:name="com.hilex.smoke.ReleaseFixtureActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -10,8 +10,8 @@
         </activity>
     </application>
     <queries>
-        <provider android:authorities="com.helix.agent.developer.adb-helper" />
+        <provider android:authorities="com.hilex.agent.pro.adb-helper" />
         <package android:name="${smokeTarget}" />
-        <package android:name="${smokeTarget}.developer" />
+        <package android:name="${smokeTarget}.pro" />
     </queries>
 </manifest>

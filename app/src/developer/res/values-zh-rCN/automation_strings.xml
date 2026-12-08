@@ -39,13 +39,13 @@
     <string name="automation_grant_disabled">已关闭</string>
     <string name="automation_grant_saved">已开启 Mobile Use，按当前权限提供可用功能。</string>
     <string name="automation_grant_not_ready">已开启 · 仅应用查询</string>
-    <string name="automation_enable_accessibility">已可查询授权范围内的应用。点击下方按钮开启 Helix 无障碍后，可读取界面、点击和截图；Root 和 Shizuku 为可选能力。</string>
+    <string name="automation_enable_accessibility">已可查询授权范围内的应用。点击下方按钮开启 Hilex 无障碍后，可读取界面、点击和截图；Root 和 Shizuku 为可选能力。</string>
     <string name="automation_grant_privileged">已开启 · 高权限屏幕操作</string>
     <string name="automation_privileged_guidance">Root/Shizuku 可独立观察屏幕、执行手势和精确点击。整屏截图需授权所有应用；仅截应用窗口需 Android 14 及以上的无障碍服务。语义节点工具仍需无障碍。</string>
     <string name="mobile_use_workflows">已保存的操作经验</string>
     <string name="mobile_use_workflows_empty">暂无操作经验</string>
     <string name="mobile_use_workflow_working">处理中…</string>
-    <string name="mobile_use_workflow_changed">这条经验已更改或移除，请重新查看。</string>
+    <string name="mobile_use_workflow_changed">这条经验已被移除。</string>
     <string name="mobile_use_workflow_list_failed">无法读取经验列表。</string>
     <string name="mobile_use_workflow_delete_failed">无法确认删除结果，请重新查看。</string>
 </resources>

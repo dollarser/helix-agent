@@ -22,17 +22,17 @@
 
 | 主题 | 本次源码/证据锚点 | 剩余问题与任务归属 |
 | --- | --- | --- |
-| 执行入口 | [AgentRuntime](../../../core/agent/src/main/kotlin/com/helix/core/agent/AgentRuntime.kt)、[AppAgentRuntime](../../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt) 已有 submit/cancel/observe | 审计新增入口是否遵守同一准入，不再创建另一套 AgentRuntime |
-| 单循环 | [AgentLoop](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt) 已承载模式共用执行 | 不再讨论“四套Loop统一”或仅为改名重构；收益要落在可测依赖和行为上 |
-| 请求与压缩 | [ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)、[ContextCompactionRound](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/ContextCompactionRound.kt) 是生产主干 | 保留历史配对、摘要、附件和恢复；旧 ContextBuilder 不再是待合并的第二套生产系统 |
-| Prompt | [PromptRegistry](../../../core/agent/src/main/kotlin/com/helix/core/agent/PromptRegistry.kt) 与内置 sections 已存在 | 可研究预算、冲突诊断和来源呈现，不把 Registry 再列为待新建模块 |
-| Plan 与步骤 | [PlanReviewService](../../../app/src/main/kotlin/com/helix/app/plan/PlanReviewService.kt)、[PlanReviewDialog](../../../app/src/main/kotlin/com/helix/app/ui/PlanReviewDialog.kt)、[TaskLedgerProjection](../../../app/src/main/kotlin/com/helix/app/todo/TaskLedgerProjection.kt) 已存在 | [HXA-192](../../completion-records/HXA-192.md) 已交付用户审阅→执行→当前授权的设备证据；元数据不是工具批准 |
-| 任务与产物 | [TasksScreen](../../../app/src/main/kotlin/com/helix/app/ui/TasksScreen.kt)、[ArtifactsScreen](../../../app/src/main/kotlin/com/helix/app/ui/ArtifactsScreen.kt) 已有 | 202/203/204补直接导航、实际可用性、恢复交互，不重建任务库 |
-| MCP 与浏览器 | [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt) 已有发现；[BrowserScreen](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt) 已有标签与下载区 | 207完善添加到使用闭环；浏览器后续优化须具体描述，不能再写“补tab UI” |
-| Goal | [HXA-208](../../completion-records/HXA-208.md) 交付完整模型工具与前后台连续运行；[GoalDriver](../../../core/agent/src/main/kotlin/com/helix/core/agent/GoalDriver.kt) 已有 | Schedule、Channel、Hooks不因此自动获得授权；不把GoalDriver放回候选清单 |
+| 执行入口 | [AgentRuntime](../../../core/agent/src/main/kotlin/com/hilex/core/agent/AgentRuntime.kt)、[AppAgentRuntime](../../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt) 已有 submit/cancel/observe | 审计新增入口是否遵守同一准入，不再创建另一套 AgentRuntime |
+| 单循环 | [AgentLoop](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoop.kt) 已承载模式共用执行 | 不再讨论“四套Loop统一”或仅为改名重构；收益要落在可测依赖和行为上 |
+| 请求与压缩 | [ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)、[ContextCompactionRound](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/ContextCompactionRound.kt) 是生产主干 | 保留历史配对、摘要、附件和恢复；旧 ContextBuilder 不再是待合并的第二套生产系统 |
+| Prompt | [PromptRegistry](../../../core/agent/src/main/kotlin/com/hilex/core/agent/PromptRegistry.kt) 与内置 sections 已存在 | 可研究预算、冲突诊断和来源呈现，不把 Registry 再列为待新建模块 |
+| Plan 与步骤 | [PlanReviewService](../../../app/src/main/kotlin/com/hilex/app/plan/PlanReviewService.kt)、[PlanReviewDialog](../../../app/src/main/kotlin/com/hilex/app/ui/PlanReviewDialog.kt)、[TaskLedgerProjection](../../../app/src/main/kotlin/com/hilex/app/todo/TaskLedgerProjection.kt) 已存在 | [HXA-192](../../completion-records/HXA-192.md) 已交付用户审阅→执行→当前授权的设备证据；元数据不是工具批准 |
+| 任务与产物 | [TasksScreen](../../../app/src/main/kotlin/com/hilex/app/ui/TasksScreen.kt)、[ArtifactsScreen](../../../app/src/main/kotlin/com/hilex/app/ui/ArtifactsScreen.kt) 已有 | 202/203/204补直接导航、实际可用性、恢复交互，不重建任务库 |
+| MCP 与浏览器 | [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) 已有发现；[BrowserScreen](../../../feature/browser/src/main/kotlin/com/hilex/feature/browser/ui/BrowserScreen.kt) 已有标签与下载区 | 207完善添加到使用闭环；浏览器后续优化须具体描述，不能再写“补tab UI” |
+| Goal | [HXA-208](../../completion-records/HXA-208.md) 交付完整模型工具与前后台连续运行；[GoalDriver](../../../core/agent/src/main/kotlin/com/hilex/core/agent/GoalDriver.kt) 已有 | Schedule、Channel、Hooks不因此自动获得授权；不把GoalDriver放回候选清单 |
 | 授权 | 200/201的规则、审计和设置有交付证据；[ADR-PERMISSIONS-001](../../adr/permissions/001-session-authorization.md) 是当前已接受目标 | [HXA-209](../../completion-records/HXA-209.md) 已交付；旧三态工具偏好不是新方案验收证据 |
 | 执行域 | developer 单APK内置PRoot/Subscriptions，私有进程共享UID；QuickJS isolated UID | [HXA-193](../../completion-records/HXA-193.md) 收口资产/升级/CI，不重做单APK接线；同UID不承诺凭据、文件或网络隔离 |
-| Git | [GitWorkspaceReader](../../../app/src/main/kotlin/com/helix/app/git/GitWorkspaceReader.kt)、[GitStatusScreen](../../../app/src/main/kotlin/com/helix/app/ui/GitStatusScreen.kt) 已有只读状态/diff | 不据此宣称完整仓库写操作、远端认证、clone/PR闭环；普通文件交付不依赖远程Git |
+| Git | [GitWorkspaceReader](../../../app/src/main/kotlin/com/hilex/app/git/GitWorkspaceReader.kt)、[GitStatusScreen](../../../app/src/main/kotlin/com/hilex/app/ui/GitStatusScreen.kt) 已有只读状态/diff | 不据此宣称完整仓库写操作、远端认证、clone/PR闭环；普通文件交付不依赖远程Git |
 | 终端 | 同步Job与最终结果已有；[终端设计](../../architecture/terminal.md) 已接受 | 194～199仍需命令详情、实时日志、后台owner、PTY、多会话与专项验收；Goal续轮不等于这些功能 |
 | Provider验证 | [SGLang补验](../../bug-fixes/2026-09-16-main-thinking-and-startup.md) 有指定端点的自动化证据 | 连接、能力、真实任务和全部供应商覆盖分别统计；不扩大成所有账号/模型已验收 |
 

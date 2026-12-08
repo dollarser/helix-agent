@@ -99,3 +99,7 @@ Owner 授权的 API36 模拟器使用全新的备份专用包和合成资料，�
 导出快照与恢复预览共用主进程私有 `profile-restore/stage-<进程随机 UUID>-<操作 UUID>`。目录名在创建时即标记主进程实例，创建、启动扫描及排队共用替换锁。启动只回收精确匹配命名的目录，跳过本进程暂存和持久指针所指向的目录，不跟随符号链接；指针损坏时保留现场。回收中断留下的目录在下次启动重试。完成或回滚后的暂存继续按清理收据收尾。
 
 2026-12-03，API 29 和 API 36 的 Developer Debug 隔离包均通过真实 DocumentsUI 目录选择：连续同名导出的两个 ZIP 各自可读，第三次导出在写入中取消，仅本次新建的 URI 消失，前两份归档字节保持一致。两台模拟器还各通过 13 项备份恢复用例。本轮完整 Debug 门禁已通过，设备定向回归每台 40 项全部通过；日用 API 36 Developer 包覆盖安装后与冻结门禁产物逐字节摘要一致。回执在 `build/persistence-cleanup/debug-final.log` 及 `build/persistence-cleanup/final/`。
+
+## Decision history — 2026-12-04 正式版语言偏好
+
+0.1.0 起，语言设置和便携备份共用 `app_language` 库的 `choice` 键，保存 `SYSTEM`、`ZH_CN` 或 `EN`。正式版从独立安装身份开始，不导入预览版语言库。

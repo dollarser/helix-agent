@@ -1,0 +1,9 @@
+<resources>
+    <string name="runtime_export_action">Export filtered events</string>
+    <string name="runtime_export_cancel">Cancel export</string>
+    <string name="runtime_export_result">Saved %1$d retained events. Unreadable ranges: %2$d. Expired or cleared events and live logcat are not included.</string>
+    <string name="runtime_export_interrupted">Export was interrupted. The selected document may be incomplete.</string>
+    <string name="runtime_export_cancelled">Export cancelled. The selected document may be incomplete.</string>
+    <string name="runtime_export_failed">Export failed. The selected document may be incomplete.</string>
+    <string name="runtime_export_picker_unavailable">No document picker is available.</string>
+</resources>

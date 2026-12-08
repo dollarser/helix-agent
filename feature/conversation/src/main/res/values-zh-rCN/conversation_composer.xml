@@ -25,7 +25,7 @@
     <string name="chat_preparing">正在准备本次请求…</string>
     <string name="chat_receiving_model">正在思考或生成回复…</string>
     <string name="chat_waiting_approval">等待你处理审批卡后继续。</string>
-    <string name="chat_running_tool">正在执行工具…</string>
+    <string name="chat_running_tool_count">正在执行 %1$d 个工具调用</string>
     <string name="chat_recording_result">正在保存工具结果…</string>
     <string name="chat_cancelling">正在停止并记录本次执行结果…</string>
     <string name="chat_interrupted">执行已中断，请检查任务状态。</string>
@@ -41,7 +41,29 @@
     <string name="chat_reasoning_high">高</string>
     <string name="chat_context_title">上下文窗口</string>
     <string name="chat_context_unknown">未知</string>
-    <string name="chat_context_usage">上下文上限：%2$s tokens\n已占用：%1$s tokens</string>
+    <string name="chat_context_usage">上下文上限：%2$s 词元\n已占用：%1$s 词元</string>
+    <string name="chat_context_used">已占用</string>
+    <string name="chat_context_history">历史消息</string>
+    <string name="chat_context_instructions">系统指令</string>
+    <string name="chat_context_tools">工具定义</string>
+    <string name="chat_context_images">图像</string>
+    <string name="chat_context_gap">未归因差额</string>
+    <string name="chat_context_remaining">剩余空间</string>
+    <string name="chat_context_growth">后续增长（估算）</string>
+    <string name="chat_context_estimate">最近请求的本地分类估算</string>
+    <string name="chat_context_measured">最近实测输入：%1$s 词元</string>
+    <string name="chat_context_cached">其中缓存命中：%1$s 词元</string>
+    <string name="chat_context_excess">分类估算之和超过实测输入。容量条按实测输入和后续增长绘制。</string>
+    <string name="chat_context_empty">当前输入占用为零。</string>
+    <string name="chat_context_missing">暂无分类估算。</string>
+    <string name="chat_context_compacted">当前占用为压缩后的本地估算。</string>
+    <string name="chat_context_provider">窗口大小由服务端报告</string>
+    <string name="chat_context_manual">窗口大小由用户设置</string>
+    <string name="chat_context_fallback">窗口大小采用默认估算</string>
+    <string name="chat_context_portion">%1$s 词元 · %2$s</string>
+    <string name="chat_context_count">%1$s 词元</string>
+    <string name="chat_context_usage_unknown">窗口使用率未知</string>
+    <string name="chat_context_percent_used">窗口已用 %1$s</string>
     <string name="chat_context_close">关闭</string>
     <string name="tasks_state_needs_review">执行中断，待核查</string>
     <string name="chat_reasoning_xhigh">极高</string>
@@ -95,4 +117,5 @@
     <string name="voice_input_single">单次语音</string>
     <string name="composer_add_session_group">本会话能力</string>
     <string name="chat_reasoning_unsupported">此模型不支持调节思考强度</string>
+    <string name="composer_submitting">正在提交当前消息…</string>
 </resources>

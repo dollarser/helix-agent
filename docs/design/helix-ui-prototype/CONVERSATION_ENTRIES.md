@@ -50,7 +50,7 @@
 | --- | --- | --- |
 | 加号中的会话设置 | 顶部三点 → 会话设置 | `AdaptiveConversationHeader` → 原 `SessionSettingsScreen`；移除加号回调的所有当前消费者。 |
 | 专家入口直接编辑会话指令 | 加号 / 会话设置只选择；侧栏 → 插件与专家 → 专家创建/编辑/严格 JSON 导入 | `ExpertLibraryRepository` → Room `experts`；`ChatService.selectExpert` 复制到 `session_experts`。原会话和 Turn 快照独立；主机覆盖导入界限/失败/重建。 |
-| 引用中的记忆配置 | 全局记忆在应用设置；项目记忆在项目详情 | 原 `MemoryDialog`/`MemoryService` 保留；项目入口不再展示全局配置开关；没有新建会话记忆 scope。 |
+| 引用中的记忆配置 | 全局记忆在应用设置；项目记忆在项目设置 | 原 `MemoryDialog`/`MemoryService` 保留；项目入口不再展示全局配置开关；没有新建会话记忆 scope。 |
 | 插件及独立技能混合即时保存 | 加号选择插件，应用才保存；独立技能会话开关在会话设置，加号技能入口仅加入当前消息 | `applySessionSelection` 在同一事务里做基线/就绪校验；主机覆盖暂存取消、失败、迟到应用、取消传播及部分就绪。配置仍在插件管理，必要授权说明保留。 |
 | 输入区成果、TaskLedger、Goal、分支说明 | 顶部会话管理保留 | 原 `ConversationArtifacts`、`TaskLedgerCard`、Goal 回调均保留；相关测试源码按新入口更新。消息上的分支/编辑/引用也未裁剪。 |
 | 输入区消息投递方式 | 输入区三点 → 输入选项 | 原 `SessionInputDeliverySelector` 和 `setImmediateMessages`，作用于当前会话；空闲/处理中和单条队列操作语义不变。 |
@@ -68,7 +68,7 @@
 | 产品域 | 已核对的用户入口 → 真实实现 | 本轮结论 |
 | --- | --- | --- |
 | 会话 / 历史 / 搜索 | 抽屉当前/新建/全部会话 → `ChatScreen` / `ConversationHistoryScreen`；标题搜索 → 当前搜索控制器 | 保留；引用改用真实目录观察并开面板刷新，新增“屏幕快照生成后才插入来源”的设备测试源码，未执行设备。 |
-| 项目与记忆 | 抽屉项目 → `ProjectsScreen` → `ProjectDetailScreen` 的会话/文件/指令/记忆 | 保留稳定 projectId；Global 配置不藏在项目编辑器中。 |
+| 项目与记忆 | 全部会话 → 项目行展开成员；齿轮 → `ProjectEditor` → 指令与项目记忆 | 保留稳定 projectId；Global 配置不藏在项目编辑器中。 |
 | 知识库 | 抽屉知识库 / 加号引用 → `KnowledgeScreen` / 原资料选择与 `stageKnowledgeReferences` | 保留资料、笔记、来源、编辑、引用与回到当前草稿；未改上一任务知识库实现。 |
 | 提醒 / 定时 Agent | 工作 → 提醒 → `ReminderScreen`；`scheduled-entry` → `ScheduledAgentScreen`，自然语言 → `ReminderInterpretScreen` | 页内有真实服务回调；不是只有隐藏的定时路由。未调用真实服务。 |
 | 任务 / Goal / 计划 / 中断 | 工作任务 → `TasksScreen`；会话管理 Goal/任务；消息/持久投影 → 原计划审阅、用户提问、审批与恢复面板 | 保留原恢复事实与动作；不把完成 Turn 当副作用验收，不删中断提示。 |

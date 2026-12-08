@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="process_messages">执行过程：%1$d 条过程消息</string>
+    <string name="process_messages_calls">执行过程：%1$d 条过程消息，%2$d 次工具调用</string>
     <string name="tool_group_show">查看 %1$d 次工具调用</string>
+    <string name="tool_group_action">%1$s（%2$d 次调用）</string>
     <string name="tool_group_hide">收起 %1$d 次工具调用</string>
     <string name="tool_observed_background">观察记录：后台屏 · %1$s</string>
     <string name="tool_observed_main">观察记录：主屏 · %1$s</string>
@@ -9,10 +12,11 @@
     <string name="chat_image_preview">查看图片</string>
     <string name="chat_image_unavailable">图片不可用</string>
     <string name="knowledge_save_reply">保存为笔记</string>
+    <string name="knowledge_confirm_save_reply">将这条回复保存为笔记？</string>
     <string name="message_edit_action">编辑</string>
     <string name="message_edit_stale_reply">此回复基于编辑前的消息生成，未重新生成。</string>
     <string name="message_edit_history_unavailable">历史编辑标记暂不可用，请核对回复所依据的消息。</string>
-    <string name="chat_ledger_empty">本会话尚未生成任务清单。Helix 创建清单后会在这里显示进度。</string>
+    <string name="chat_ledger_empty">本会话尚未生成任务清单。Hilex 创建清单后会在这里显示进度。</string>
     <string name="session_fork_action">从这里新建分支</string>
     <string name="disclosure_title">数据外发审批</string>
     <string name="disclosure_provider">Provider：%1$s（%2$s）</string>
@@ -168,7 +172,7 @@
     <string name="tool_purpose_share_files">分享文件</string>
     <string name="tool_purpose_create_note">交给备忘录应用保存</string>
     <string name="tool_purpose_open_file">选择应用打开文件</string>
-    <string name="tool_purpose_open_page">打开 Helix 页面</string>
+    <string name="tool_purpose_open_page">打开 Hilex 页面</string>
     <string name="tool_purpose_open_settings">打开系统设置</string>
     <string name="tool_purpose_prepare_calendar_event">准备日历草稿</string>
     <string name="tool_purpose_create_calendar_event">创建日历事件</string>
@@ -190,6 +194,9 @@
     <string name="tool_field_instructions">说明</string>
     <string name="tool_field_description">描述</string>
     <string name="tool_field_status">状态</string>
+    <string name="tool_field_failure_code">错误代码</string>
+    <string name="tool_field_side_effect_free">已确认无副作用</string>
+    <string name="tool_field_requires_review">需要核实结果</string>
     <string name="tool_field_error">错误</string>
     <string name="tool_field_message">信息</string>
     <string name="tool_field_text">文字</string>
@@ -201,4 +208,13 @@
     <string name="tool_field_observation">观察状态</string>
     <string name="tool_field_empty">无条目</string>
     <string name="tool_field_none">无</string>
+    <string name="tool_reason_target_changed">点击前目标已变化，未发送点击。</string>
+    <string name="tool_timeout_read_only">只读检查超时。可以重新查看屏幕，无需重复之前的操作。</string>
+    <string name="tool_timeout_before_dispatch">操作尚未发出就已超时。请先查看当前屏幕，再决定是否执行。</string>
+    <string name="tool_timeout_uncertain">操作超时，可能已经生效。请核对页面上的值或目标应用中的记录，例如消息是否已发出。只有确认仍有必要时，才重复操作。</string>
+    <string name="tool_timeout_image_unpublished">截图超时，没有图片发布。请确认屏幕仍显示所需内容，再决定是否重新截图。</string>
+    <string name="tool_timeout_image_uncertain">截图超时，但图片可能已经发布。请先检查此任务中已有的图片，再决定是否重新截图。</string>
+    <string name="tool_reason_wait_cancelled">等待已取消。</string>
+    <string name="tool_reason_wait_field">等待请求被拒绝，请检查 %1$s 字段。</string>
+    <string name="tool_reason_wait_schema">等待请求含有不支持或无效的字段。</string>
 </resources>

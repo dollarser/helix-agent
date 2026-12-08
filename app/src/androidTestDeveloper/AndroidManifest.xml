@@ -3,30 +3,30 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
-        <activity android:name="com.helix.app.eval.EditableHintFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
-        <activity android:name="com.helix.app.eval.RecordIdentityFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
-        <provider android:name="com.helix.app.eval.RecordIdentityFixtureActivity$StateProvider" android:authorities="${applicationId}.record-identity" android:exported="true" />
-        <activity android:name="com.helix.app.eval.ScrollBoundaryFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
-        <activity android:name="com.helix.app.eval.MobileInteractionFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
-        <provider android:name="com.helix.app.eval.MobileInteractionFixtureActivity$StateProvider" android:authorities="${applicationId}.mobile-interaction" android:exported="true" />
-        <activity android:name="com.helix.app.eval.DynamicCoordinateFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
-        <provider android:name="com.helix.app.eval.DynamicCoordinateFixtureActivity$StateProvider" android:authorities="${applicationId}.dynamic-coordinate" android:exported="true" />
-        <activity android:name="com.helix.app.eval.BackgroundPreviewPageActivity" android:exported="false" />
-        <activity android:name="com.helix.app.eval.FileShareReceiptActivity" android:exported="true" />
-        <activity android:name="com.helix.app.eval.BackgroundDisplayFixtureActivity"
+        <activity android:name="com.hilex.app.eval.EditableHintFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity android:name="com.hilex.app.eval.RecordIdentityFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <provider android:name="com.hilex.app.eval.RecordIdentityFixtureActivity$StateProvider" android:authorities="${applicationId}.record-identity" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.ScrollBoundaryFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity android:name="com.hilex.app.eval.MobileInteractionFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <provider android:name="com.hilex.app.eval.MobileInteractionFixtureActivity$StateProvider" android:authorities="${applicationId}.mobile-interaction" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.DynamicCoordinateFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <provider android:name="com.hilex.app.eval.DynamicCoordinateFixtureActivity$StateProvider" android:authorities="${applicationId}.dynamic-coordinate" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.BackgroundPreviewPageActivity" android:exported="false" />
+        <activity android:name="com.hilex.app.eval.FileShareReceiptActivity" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.BackgroundDisplayFixtureActivity"
             android:exported="true" android:label="Helix background fixture">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <provider android:name="com.helix.app.eval.CapabilityFixtureStateProvider"
+        <provider android:name="com.hilex.app.eval.CapabilityFixtureStateProvider"
             android:authorities="${applicationId}.capability-state" android:exported="true" />
-        <activity android:name="com.helix.app.eval.TouchReviewActivity" android:exported="true" />
-        <activity android:name="com.helix.app.eval.AutomationInstallSourceActivity" android:exported="true" />
-        <provider android:name="com.helix.app.eval.AutomationInstallFixtureProvider" android:authorities="${applicationId}.installfixture" android:exported="false" android:grantUriPermissions="true">
+        <activity android:name="com.hilex.app.eval.TouchReviewActivity" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.AutomationInstallSourceActivity" android:exported="true" />
+        <provider android:name="com.hilex.app.eval.AutomationInstallFixtureProvider" android:authorities="${applicationId}.installfixture" android:exported="false" android:grantUriPermissions="true">
         </provider>
         <!-- Synthetic UI in the test APK, launched from the different target-app UID. -->
-        <activity android:name="com.helix.app.eval.AutomationEvaluationActivity" android:exported="true" />
+        <activity android:name="com.hilex.app.eval.AutomationEvaluationActivity" android:exported="true" />
     </application>
 </manifest>

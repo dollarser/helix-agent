@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="files_open_terminal_here">Open terminal in current directory</string>
+    <string name="files_open_terminal_here">Open terminal</string>
 </resources>

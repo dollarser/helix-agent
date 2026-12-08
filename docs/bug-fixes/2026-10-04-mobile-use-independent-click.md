@@ -36,7 +36,7 @@ Affected modules: app, tools/automation, extensions/mobile-use
 
 ```bash
 ./gradlew :tools:automation:testDebugUnitTest :extensions:mobile-use:testDebugUnitTest \
-  :app:testDeveloperDebugUnitTest --tests 'com.helix.app.automation.shizuku.*' \
+  :app:testDeveloperDebugUnitTest --tests 'com.hilex.app.automation.shizuku.*' \
   :app:assembleDeveloperDebug :app:assembleConsumerDebug \
   :app:compileDeveloperDebugAndroidTestKotlin spotlessCheck detekt --console=plain
 python3 -m unittest scripts.tests.test_mobile_use_contract

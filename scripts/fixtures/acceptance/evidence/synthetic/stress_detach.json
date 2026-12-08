@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.DetachedJobControlDeviceTest",
+  "test_class": "com.hilex.app.proot.DetachedJobControlDeviceTest",
   "test_method": "detachIdle30m",
   "status": "skipped",
   "skip_reason": "Pending dedicated 30-minute idle physical run"

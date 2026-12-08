@@ -57,8 +57,8 @@ class RunnerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, self.assertRaisesRegex(RuntimeError, "did not remove"):
             owned.clean_install_packages(device, "app", "app.test", Path(directory))
 
-    def verify_target(self, package="com.helix.agent.developer", target=None,
-                      test_package="com.helix.agent.developer.test", runner=None):
+    def verify_target(self, package="com.hilex.agent.pro", target=None,
+                      test_package="com.hilex.agent.pro.test", runner=None):
         manifest = '<manifest package="' + package + '" />'
         test = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
                 'package="' + test_package + '"><instrumentation android:name=".Runner" '
@@ -68,26 +68,50 @@ class RunnerTest(unittest.TestCase):
                                            runner or test_package + "/.Runner")
 
     def test_integrated_product_target_matches(self):
-        self.assertEqual(self.verify_target(), "com.helix.agent.developer")
+        self.assertEqual(self.verify_target(), "com.hilex.agent.pro")
 
     def test_retired_runtime_and_self_host_cannot_be_product_target(self):
-        for package in ("com.helix.runtime.cli", "com.helix.runtime.cli.app.test",
-                        "com.helix.runtime.proot", "com.helix.runtime.proot.app.test"):
+        for package in ("com.hilex.runtime.cli", "com.hilex.runtime.cli.app.test",
+                        "com.hilex.runtime.proot", "com.hilex.runtime.proot.app.test"):
             with self.subTest(package=package), self.assertRaisesRegex(ValueError, "integrated Helix APK"):
                 self.verify_target(package=package)
 
     def test_wrong_flavor_or_runner_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "does not target"):
-            self.verify_target(target="com.helix.agent")
+            self.verify_target(target="com.hilex.agent")
         with self.assertRaisesRegex(ValueError, "Runner package"):
             self.verify_target(runner="other.test/.Runner")
         with self.assertRaisesRegex(ValueError, "does not target"):
-            self.verify_target(runner="com.helix.agent.developer.test/.Missing")
+            self.verify_target(runner="com.hilex.agent.pro.test/.Missing")
+
+    def test_signal_control_rejects_preview_and_unknown_packages_before_adb(self):
+        from android_process_control import kill_emulator_app
+
+        with patch.object(owned.subprocess, "check_output") as probe, patch.object(owned.subprocess, "run") as run:
+            for package in ("com.helix.agent", "com.helix.agent.developer", "com.other.app"):
+                with self.subTest(package=package), self.assertRaises(ValueError):
+                    kill_emulator_app(["adb", "-s", "emulator-5560"], package, 123)
+            probe.assert_not_called()
+            run.assert_not_called()
+
+    def test_both_formal_packages_require_an_owned_pid_before_signalling(self):
+        from android_process_control import kill_emulator_app
+
+        base = ["adb", "-s", "emulator-5560"]
+        for package in ("com.hilex.agent", "com.hilex.agent.pro"):
+            with self.subTest(package=package), patch.object(owned.subprocess, "check_output", side_effect=["0", "456"]), \
+                    patch.object(owned.subprocess, "run") as run, self.assertRaisesRegex(RuntimeError, "PID"):
+                kill_emulator_app(base, package, 123)
+            run.assert_not_called()
+            with patch.object(owned.subprocess, "check_output", side_effect=["0", "123"]), \
+                    patch.object(owned.subprocess, "run", return_value=SimpleNamespace(stdout="")) as run:
+                kill_emulator_app(base, package, 123)
+            run.assert_any_call(base + ["shell", "su", "0", "kill", "-9", "123"], check=True, timeout=5)
 
     def test_other_library_targets_remain_supported(self):
-        self.assertEqual(self.verify_target(package="com.helix.tools.browser.test",
-                                           test_package="com.helix.tools.browser.test"),
-                         "com.helix.tools.browser.test")
+        self.assertEqual(self.verify_target(package="com.hilex.tools.browser.test",
+                                           test_package="com.hilex.tools.browser.test"),
+                         "com.hilex.tools.browser.test")
 
     @patch.dict(owned.os.environ, {"ANDROID_HOME": "/fixture/sdk"})
     @patch.object(owned.subprocess, "Popen")

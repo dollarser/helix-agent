@@ -5,14 +5,14 @@
      Merges into the debug variants' manifest; never part of a release build. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <service android:name="com.helix.app.network.NativeDnsProbeService"
+        <service android:name="com.hilex.app.network.NativeDnsProbeService"
             android:process=":subscriptions" android:exported="false" />
         <activity
-            android:name="com.helix.app.ui.LocalizedComposeActivity"
+            android:name="com.hilex.app.ui.LocalizedComposeActivity"
             android:exported="false"
             android:theme="@style/Theme.Helix" />
         <activity
-            android:name="com.helix.app.diagnostics.DiagnosticFailureActivity"
+            android:name="com.hilex.app.diagnostics.DiagnosticFailureActivity"
             android:exported="true"
             android:permission="android.permission.DUMP" />
     </application>

@@ -1,18 +1,16 @@
 /* 页面清单是评审目录和覆盖文档的共同数据源；source 相对仓库根目录。 */
-const UI='app/src/main/kotlin/com/helix/app/ui/';
+const UI='app/src/main/kotlin/com/hilex/app/ui/';
 const PAGES=[
 ['startup','启动与恢复','AppStartupScreen.kt','启动、失败、预览库重建确认','设置'],
 ['question-input','请求用户输入','UserQuestionDialog.kt','单选、多选、自填、取消','会话'],
 ['background','后台工作与调用结果','BackgroundTaskDialog.kt','状态、停止、结果、调用清单','工作'],
-['chat','当前会话','feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatScreen.kt','发送、停止、消息操作、草稿','会话'],
-['history','全部会话','feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationHistoryScreen.kt','搜索、筛选、打开、重命名、删除','会话'],
-['search','会话内搜索','feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ConversationSearch.kt','搜索、定位消息','会话'],
+['chat','当前会话','feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatScreen.kt','发送、停止、消息操作、草稿','会话'],
+['history','全部会话','feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationHistoryScreen.kt','项目行展开成员、齿轮设置、搜索、会话归档与恢复','会话'],
+['search','会话内搜索','feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ConversationSearch.kt','搜索、定位消息','会话'],
 ['session','会话设置','SessionSettingsScreen.kt','工作区、专家、连接器、导出、归档','会话'],
-['projects','项目','projects/ui/ProjectsScreen.kt','新建、检索、打开项目','项目'],
-['project','项目详情','projects/ui/ProjectDetailScreen.kt','说明、项目会话、工作目录','项目'],
 ['models','模型与连接','SettingsScreen.kt','来源分组、连接、配置、选择','模型'],
 ['provider','自配 API','provider/ui/ProviderFormDialog.kt','模板、校验、保存、连接检测','模型'],
-['subscription','订阅服务','runtime/cli-app/src/main/kotlin/com/helix/runtime/cli/app/SubscriptionScreen.kt','登录、版本、认证目录','模型'],
+['subscription','订阅服务','runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/SubscriptionScreen.kt','登录、版本、认证目录','模型'],
 ['local','本地模型','LocalModelStorageSection.kt','导入、加载、卸载、能力信息','模型'],
 ['account','账号与服务','AccountSettings.kt','未登录、已登录、过期、退出','账号'],
 ['tasks','全部任务','TasksScreen.kt','筛选、打开、精确停止','工作'],
@@ -32,8 +30,8 @@ const PAGES=[
 ['files','文件管理器','FilesScreen.kt','位置、选择、预览、编辑、恢复、引用','工具'],
 ['file','文件编辑与预览','FilesScreen.kt','直接编辑、保存冲突、恢复','工具'],
 ['location','文件位置','FileLocationNavigation.kt','应用工作区、授权目录','工具'],
-['terminal','终端','app/src/developer/kotlin/com/helix/app/terminal/ManualTerminalScreen.kt','命令、运行、停止、会话','工具'],
-['browser','浏览器','feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt','地址、后退、标签、网页边界','工具'],
+['terminal','终端','app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalScreen.kt','命令、运行、停止、会话','工具'],
+['browser','浏览器','feature/browser/src/main/kotlin/com/hilex/feature/browser/ui/BrowserScreen.kt','地址、后退、标签、网页边界','工具'],
 ['git','Git 状态','GitStatusScreen.kt','当前会话仓库、差异、边界','工具'],
 ['extensions','插件','ExtensionsScreen.kt','已添加/发现/添加；配置/提示与工具/详情','扩展'],
 ['plugin','插件详情','ExtensionsScreen.kt','能力、前置、配置、启用、卸载','扩展'],
@@ -46,7 +44,7 @@ const PAGES=[
 ['permissions','权限与安全','SettingsScreen.kt','会话预设、profile、LAN、出站规则','设置'],
 ['system','系统权限','SystemPermissionsScreen.kt','麦克风、通知、文件授权、拒绝','设置'],
 ['runtime','运行环境','SettingsScreen.kt','QuickJS、PRoot、订阅运行时','设置'],
-['proot','PRoot 环境','runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/ProotEnvScreen.kt','安装、进度、取消、状态','设置'],
+['proot','PRoot 环境','runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotEnvScreen.kt','安装、进度、取消、状态','设置'],
 ['storage','存储管理','StorageUsageSection.kt','分类、缓存、模型、清理确认','设置'],
 ['audit','诊断与审计','AuditScreen.kt','记录、筛选、报告、能力链接','设置'],
 ['readiness','就绪检查','CapabilityReadinessScreen.kt','检查、缺失条件、对应设置','设置'],
@@ -54,7 +52,7 @@ const PAGES=[
 ['setup','首次配置','FirstLaunchNoticeScreen.kt','告知、选择模型、就绪','设置'],
 ['speech','语音设置','CloudSpeechSettings.kt','本地/云端、资源、上传说明','设置'],
 ['network','网络设置','network/NetworkSettingsActivity.kt','代理、DNS、保存、校验','设置'],
-['mobile','设备自动化','app/src/developer/kotlin/com/helix/app/automation/MobileUseSettings.kt','Advanced、授权、可用性','设置'],
+['mobile','设备自动化','app/src/developer/kotlin/com/hilex/app/automation/MobileUseSettings.kt','Advanced、授权、可用性','设置'],
 ['about','关于 Helix','AboutHelixSection.kt','渠道、版本、许可','设置']
-].map(([id,title,source,interactions,group])=>({id,title,source:source.startsWith('runtime/')||source.startsWith('feature/')||source.startsWith('app/')?source:source==='AppStartupScreen.kt'?'app/src/main/kotlin/com/helix/app/'+source:source.includes('/')?'app/src/main/kotlin/com/helix/app/'+source:UI+source,interactions,group}));
+].map(([id,title,source,interactions,group])=>({id,title,source:source.startsWith('runtime/')||source.startsWith('feature/')||source.startsWith('app/')?source:source==='AppStartupScreen.kt'?'app/src/main/kotlin/com/hilex/app/'+source:source.includes('/')?'app/src/main/kotlin/com/hilex/app/'+source:UI+source,interactions,group}));
 const SCENARIOS=[['blank','新会话 / 空白'],['login-return','模型 → 登录 → 返回'],['expired','账号过期 / 保留草稿'],['stream','生成中 / 停止'],['voice','语音 → 输入框实时识别 → 原处编辑'],['approval','工具审批 / 拒绝'],['unknown','副作用未知 / 不重放'],['blocked','Goal 阻塞 / 恢复'],['permission','麦克风拒绝'],['error','加载错误 / 重试'],['empty','检索空结果'],['loading','加载中 / 取消'],['conflict','文件版本冲突'],['first','首次启动'],['voice-timeout','录音达到 120 秒'],['voice-focus-loss','音频焦点丢失 / 停止'],['source-failure','来源提取失败 / 保留原件'],['catalog-signature','目录签名失败 / 禁止安装'],['context-save-failure','上下文保存失败 / 重试'],['system-picker','系统选择器模拟 / 拒绝 URI'],['restart-review','重启恢复 / 未知效果核对']];

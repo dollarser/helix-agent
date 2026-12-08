@@ -110,7 +110,7 @@ HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶
 
 ### HXA-232：自动核查与明确结束（2026-09-30）
 
-发生 NEEDS_REVIEW/非用户停止的 INTERRUPTED 后，Harness 自动查询原订阅/PRoot 执行器，并以 `auto-recovery:<parent>` 持久请求身份最多创建一个只读核查 Turn。核查不能升级模式、修改配置、提交写操作、复用旧执行或递归创建核查后继。准入要求原前驱仍是会话最后一个 Turn，Provider/模型快照未漂移；用户 Stop/pause、撤权、模型不可用和额度不足均不被绕过。崩溃发生在持久 claim 与 admission 之间时明确结束，不无限重试。
+发生 NEEDS_REVIEW/非用户停止的 INTERRUPTED 后，先由宿主按原调用身份读取持久回执，并在有原订阅/PRoot 执行绑定时作有界查询。没有可由只读核查进一步回答的具体目标，宿主直接结束恢复，不创建子 Turn 或 ModelCall；这一步不依赖 Provider 快照。只有存在绑定到原操作、尚待核实且当前获准读取的具体目标时，才可按既有准入规则以 `auto-recovery:<parent>` 持久请求身份最多创建一个只读核查 Turn。核查不能升级模式、修改配置、提交写操作、复用旧执行或递归创建核查后继。准入要求原前驱仍是会话最后一个 Turn，Provider/模型快照未漂移；用户 Stop/pause、撤权、模型不可用和额度不足均不被绕过。崩溃发生在持久 claim 与 admission 之间时明确结束，不无限重试。
 
 核查结束关闭旧 attempt，保留原 ToolCall/result/review 与外部执行所有权。无法证明的副作用继续 UNKNOWN；不自动写 ACKNOWLEDGED_UNKNOWN，不把只读核查回复算作原任务成功。模型或授权不可用时持久化可见的结束通知，不能伪造模型已作判断。下面保留的人工 review 服务是可选的显式事实操作，不再是自动核查或结束 attempt 的前提；旧未知效果事实继续可见；普通新用户任务仍经正常权限，不因历史 UNKNOWN 全会话拒绝写入。自动核查自身仍限只读，不借此扩大自动执行授权。
 
@@ -288,6 +288,14 @@ UI 不直接访问 DAO。
 命令折叠行优先显示有效说明，缺省时从实际命令生成有界预览，必要时回退到本地化操作名。界面独立显示真实工具名和执行状态。后台控制行显示本次动作，可用时附原任务标题。其他工具按实际操作及目标显示。展开查看实际参数与结果，审批卡依据实际命令、参数和作用范围展示。已知工具 schema 中的内部定位元数据不进入聊天预览、完整内容及搜索片段；正文、代码、错误和未知第三方业务字段不按关键词删改。原参数、结果、call identity 及审计仍保存在持久记录和显式技术诊断，模型上下文不受展示投影影响。待审批卡保持可见；status、result、approval、UNKNOWN/NEEDS_REVIEW 始终来自 Harness，不通过额外 LLM 总结推断执行事实。自然语言过滤是有界防护，不是语义真实性证明；通过过滤的文本仍不获得执行或授权权威。
 
 Mobile Use输入动作的模型可见结果采用`status=DISPATCHED`、`effectStatus=UNVERIFIED`，只确认派发/平台动作调用完成，不能证明目标接受触摸或用户任务完成；后续由模型通过新观察或直接业务事实核验。此处UNVERIFIED不是执行器丢失回执的UNKNOWN，不改变ToolCall完成、取消、NEEDS_REVIEW或恢复状态。平台未提供拒绝回执时，不从节点缺失/页面不变伪造敏感过滤原因；Helix自身明确的敏感目标拒绝仍是执行前失败。仅变更Mobile Use工具输出契约与版本，保留历史结果，不修改核心状态枚举、Room或自动重放策略。
+
+#### 主聊天时间线的执行过程摘要
+
+活跃 Turn 的常规进度默认占一行。该行随当前阶段和动作原位更新，例如从等待模型变为读取某文件；多个调用并行时显示实际运行的调用数，随各调用开始和结束更新。可确认的过程文字（如 `TOOL_PROGRESS`）和已定位到本 Turn 的普通工具调用默认收在行内，点开即可按原序查看。工具阶段不沿用上一段模型流文本：已归档的调用前言由过程行展示，不能在行外再作为实时答复显示一次；后续模型轮次的新答复仍直接显示。待审批动作在行外直接显示实际请求、范围和可用操作。用户消息、实时答复正文及用途无法确认的助手正文直接展示；消息措辞、相邻位置和分页窗口末尾均不足以判定中间消息。
+
+Room 确认 Turn 成功结算后，最终答复直接展示，已确认的常规过程及无待核查效果的成功调用保留在默认收起的执行过程行。没有过程可回看时省略该行。搜索命中收起的记录时自动展开并定位原项。
+
+摘要沿用原 Turn 和调用身份，展开后按原序查看过程原文、工具状态与详情，搜索仍可定位到组内记录。遇到失败、拒绝、取消、UNKNOWN、NEEDS_REVIEW 或仍需核验的效果，主时间线保留相应事实和可用的恢复动作，即使后来收到最终答复也不能把这些项归为成功。重开会话按同一组持久事实投影；折叠仅改变阅读方式。
 
 ### 16. 当前输入与静默会话缓存
 
@@ -597,7 +605,7 @@ OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可�
 
 同一会话在主页面与浮动聊天窗口共用待答入口。按返回键、点弹窗外部或选择稍后回答只收起面板；待答问题继续由 Room 提供，用户可从聊天界面点开再答。显式“跳过”才写入该题的忽略记录；“发送回答”沿用普通消息投递。收起不构成答案，不改变原轮次的权限或排队规则。按请求标识区分展示、提交和拒绝的参考见上节。
 
-API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/helix/app/chat/PendingQuestionHostsDeviceTest.kt)
+API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/hilex/app/chat/PendingQuestionHostsDeviceTest.kt)
 
 ## Decision history — 2026-12-01：主动再次提交与请求重投
 
@@ -621,8 +629,63 @@ OpenCode v1.2.0 分批读取会话消息，再使用该批消息 ID 一次取齐
 
 当前工具调用写入端将空白输入规范化后保存业务参数。严格模型历史读取拒绝已存为空白的参数；停泊恢复要求原本地身份，时间线也仅用已存 localId 定位工具。缺失位置只影响相应展示项。
 
+## Decision history — 2026-12-04：自动核查与用户输入、工具历史分开投影
+
+自动核查提示来自宿主，只有本次核查需要读取。主聊天显示实际用户提交与可见答复，普通后续请求排除过去的内部核查指令。按持久恢复身份识别指令可保留用户自己输入的同文消息。原始执行和恢复记录继续用于审计。中断后组装后续请求时，工具消息必须与原调用配对，缺少回包不能推断业务成功或重新执行。日常 API 36 的原会话曾在工具请求后直接接入核查提示；服务端以 HTTP 400 拒绝了消息角色。
+
+Codex 将用户消息与中断事件分别建模，并在构造模型历史时规范化工具调用和结果。其恢复路径可在请求投影中补 `aborted` 回包、移除孤立结果。Helix 依赖原执行的持久回执判定效果；请求格式修复不能替代这些回执。[Codex 事件类型](https://github.com/openai/codex/blob/b44f6e7ba9399162c5fd7d35c5d9d642cc1f1e19/codex-rs/protocol/src/protocol.rs#L1597-L1736) · [Codex 请求规范化](https://github.com/openai/codex/blob/b44f6e7ba9399162c5fd7d35c5d9d642cc1f1e19/codex-rs/core/src/context_manager/normalize.rs#L58-L171)
+
+Claude Agent SDK 的 `UserMessage.origin` 明确区分注入事件和重放的用户消息，系统消息另有类型。这个来源字段说明模型侧角色本身不足以判断谁输入了内容。Helix 可利用持久核查身份与首条消息来源做同层判断。SDK 类型定义没有规定桌面端的具体气泡样式。[Claude Agent SDK 消息来源](https://github.com/anthropics/claude-agent-sdk-python/blob/42ade7e266dc906680383330d0b84c898f0e9e6b/src/claude_agent_sdk/types.py#L1424-L1474)
+
+API 36 Developer Debug 已在日常模拟器的原故障会话覆盖复测。旧版中可见的英文核查气泡在新版消失，原用户提问与中断状态仍可见。通过聊天界面发送唯一校验词后，内置模型返回相同文字并显示在界面；本轮完成且工具调用为零。请求清单排除了两条内部核查消息，保留了包括本轮在内的五条真实用户提交。隔离 API 36 的重新打开会话回归也通过。
+
 ## Decision history — 2026-12-03：空闲会话的普通发送
 
 队列面板展示提交准入结束后仍待投递或需处理的输入。空闲发送时，输入落盘与交给新 Turn 之间的短暂状态不属于用户可操作的队列；不等模型首字，也不设防闪延时。运行中确实排队的消息、停泊项及其原 revision 保持可见。[既有 Codex / Claude Code 交互调研](../../evidence/research-history/conversation-context-and-steering.md#4-codex-与-claude-code-的可借鉴机制)支持区分普通发送和运行中排队；读取准入结束后的 Room 状态是 Helix 的本地实现。
 
 API 36 Developer Debug 回归 `SessionInputQueueDeviceTest.idleSubmissionIsNeverProjectedAsQueuedButBusySubmissionIs` 观察队列面板读取的同一数据源。空闲时发送的第一条消息直接进入新 Turn；回环模型收到请求、尚未回复时，第二条消息显示在队列中。观察期间的队列快照均未出现第一条消息。同一候选也通过了 `queueWaitsForFinalAnswerAndCreatesExactlyOneSuccessor` 和 `explicitStopParksTheOldQueueAndDoesNotDeliverItOnANewSend`，分别验证正常续发只创建一个后续 Turn，以及显式停止后新发送不会带出旧队列。
+
+## Decision history — 2026-12-03：主聊天时间线按 Turn 收起已确认的执行过程
+
+11 月 3 日的规则以可见消息为工具分组边界。Owner 描述了在 Claude Code 桌面端看到的正常执行过程：`Thinking` 和 `Reading` 在同一行原位刷新，展开后才看到过程。该行在 Owner 所用界面的原位刷新是直接观察，未记录当时版本；不能据此外推各版本的默认行为、并发计数或异常处理。Helix 据此将常规折叠提前到活跃 Turn，在手机上用一行更新阶段、动作及实际并发数，展开查看过程，搜索命中自动展开定位。审批、异常、未知效果、恢复操作及实时答复始终在行外；完成后可直接阅读最终答复。`RoomTurnRoundStore` 在一次事务中将工具响应所附可见文字写为 `TOOL_PROGRESS`，并把工具请求消息绑定到原 ModelCall；这是 Helix 可用于识别过程文字的本地依据。API 29 Standard 与 Developer Debug 的回环模型会话均已验证：经 Dispatcher 写入文件后，收起时可直接看到最终答复，展开后可见原始过程消息，产物预览可读取实际写入的内容。[Room 写入路径](../../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnRoundStore.kt)
+
+紧凑间距版本保留字号与点击区域。API 29、36 的 Standard 与 Developer 模拟器相关回归共通过 58/58。最终展开状态改用只读列表后，`scripts/check-all.sh --debug` 通过，API 29 Standard 的 `ConversationDisclosureDeviceTest` 复测同一次请求的执行中、完成收起、完成展开三态；日用 API 36 覆盖安装的 Developer APK 摘要与构建产物一致，主界面启动成功。最终候选未重跑四组全套，也未执行 Release 或真机验证。
+
+- Codex TUI 的官方渲染快照显示运行中的 `Exploring` 和实际动作，探索记录可合并为 `Explored`，失败项仍带各自的退出码。最终答复快照中正文直接可见。这些快照分别证明当时的可见状态，不能据此推断 Codex 将任意中间文字、工具调用统一收进一个可点击的成功摘要。[运行中](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__exploring_step1_start_ls.snap) · [混合结果](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/tests/snapshots/codex_tui__chatwidget__tests__exec_flow__exploration_nonzero_exits_remain_visible_beside_successful_reads.snap) · [最终答复](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__single_line_final_answer_hides_working_status.snap)
+- Claude Code 全屏终端的 `/focus` 由用户开启，保留最近提示、一行工具摘要和最终答复。官方同时记录了权限提示可直接选择、折叠的工具调用与结果可点击展开、`Ctrl+O` 可查看详细执行记录。这些是各自视图的交互依据；文档没有说明 `/focus` 摘要本身可点击，或仅在 Turn 成功后自动启用。Helix 在活跃 Turn 默认收起普通过程，持续显示审批与效果未知项；成功结算后保留过程供回看。这些时机和边界由本机时间线决定。[全屏交互](https://code.claude.com/docs/en/fullscreen) · [交互快捷键](https://code.claude.com/docs/en/interactive-mode)
+
+**运行时的动作说明从哪里来。** Codex 的模型指令要求在 `commentary` 中向用户说明当前工作；早期版本的 preamble 明确允许用一句话说明一组相关调用。这种文字可以表达“为什么查这个文件”。另一条路径直接读取 shell 命令参数：解析器识别读取、列目录、搜索等已知动作，TUI 按解析结果组合探索行，再随执行事件更新显示。`Exploring` 在命令开始时已可见，退出状态另行记录。模型指令证明特定模板要求这种沟通，TUI 源码证明命令行呈现；两者都不能保证每次调用都有前言，也不能证明桌面端默认使用同一布局。[模型指令模板](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/models-manager/models.json) · [历史 preamble 指令](https://github.com/openai/codex/blob/rust-v0.80.0/codex-rs/core/prompt_with_apply_patch_instructions.md#L31-L42) · [命令解析](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/shell-command/src/parse_command.rs) · [探索行分组](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/exec_cell/model.rs#L254-L264)
+
+Claude Code 的 Bash 调用允许模型在 `command` 之外给出可选的 `description`。终端文档确认默认转录视图为简短工具摘要，例如实际命令和输出行数；命令运行时可展开进度行查看输出。Agent SDK 另有 `tool_progress`，运行时可用工具身份和已用秒数发出心跳。心跳说明调用仍在进行，无法解释用户任务的目的。SDK 字段不能证明 CLI 或桌面端默认以 `description` 为标题、逐条展示心跳，也没有证据要求 Claude 每次调用前生成一段说明。[Bash 输入与工具进度事件](https://code.claude.com/docs/en/agent-sdk/typescript) · [终端默认摘要](https://code.claude.com/docs/en/settings-reference#verbose) · [终端实时输出](https://code.claude.com/docs/en/fullscreen)
+
+Helix 的现有分工适合手机时间线：模型已给出的可见过程文字解释目的；`ToolPurpose` 用已知工具及实际目标生成动作标题（如读取某个文件）；`CommandTitle` 对命令启动优先采用经入口清理的说明，缺省时使用受限脚本首行，再回退本地化动作名。这个回退没有解析 shell 语义。原来的 `TurnProgressLabel` 只依据 Turn 状态和待审批标记展示阶段。现在单行在可定位到当前调用时采用其动作标题，并发时带实际运行数；点开可查看各调用和已确认的过程原文。模型未说明目的时保留已知动作和状态即可；无需另发模型请求为每次调用补写意图。审批继续展示实际请求，成功与否继续由执行记录给出。[ToolPurpose](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ToolPurpose.kt) · [CommandTitle](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/CommandTitle.kt) · [TurnProgressLabel](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/TurnProgressLabel.kt)
+
+另以本机 Claude Desktop 7.37095.0 随包 Code 会话渲染资源 (`ion-dist.asar` 的 Bash 标题分支和 `TranscriptRenderer`) 核对普通前台单调用：可用说明优先；无说明时仍可从若干常见命令生成动作标题；都不可用时按状态回退为 `Running` / `Ran` 加命令摘要。特殊结果、失败、分组和后台执行另有分支。此项为版本化客户端观察，不证明远程加载版本。Helix 本次保留既有命令标题规则，不引入 shell 解析器或推测脚本效果。
+
+## Decision history — 2026-12-04：中断后先由宿主核对，再决定是否调用模型
+
+恢复会话不等于请求模型继续工作。[Claude Code 会话恢复](https://code.claude.com/docs/en/sessions)在恢复时提示未完成的后台任务，提示本身不启动模型轮次；[Cline v3.17.0](https://github.com/cline/cline/blob/v3.17.0/src/core/task/index.ts#L1006-L1033)先询问是否继续。[Gemini CLI 检查点](https://github.com/google-gemini/gemini-cli/blob/d2d10b90a3213704c77c31b58cbb5669cfdadecd/docs/cli/checkpointing.md)由用户显式恢复；这不表示 Android 可以回滚外部效果。[Codex 的请求历史规范化](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/context_manager/normalize.rs#L61-L153)由宿主补齐缺失工具响应，是维护下一次请求格式的依据，不是效果回执，也不是自动启动核查模型的依据。
+
+Helix 沿用 HXA-232 已接受的定向只读核查，不将它当作每次中断的默认后继。例如手机脚本超时，父调用待核查，子调用的回执写明「执行前取消」。这些事实宿主可直接读取；没有绑定到原执行的文件或界面对象，再问模型也无法确定手机上发生了什么。保留原调用及未知效果，在原任务下提示一次，不重放脚本。相反，若中断的文件移动或归档操作留下明确的目的路径，原模型请求的工具所有者与工作目录绑定仍可验证，且当前允许读取，则可按原快照与权限启动一次 Plan 核查。在原调用之后已有对同一目标的已验证观察时，不再为该目标核查。读到当前文件也不证明原操作成功。用户显式提交的新任务和已受理队列项仍分别按自己的身份与正常授权执行。
+
+## Decision history — 2026-12-05：活跃过程行一次展开到工具调用
+
+在活跃 Turn 中点击「正在等待模型回应」等过程行，按时间线顺序展示过程消息和每次工具调用。新增调用沿用当前展开状态。单个调用仍可展开查看参数和结果。成功结束后的历史分组和需立即处理的审批、异常沿用原有呈现。这个交互沿用上文记录的 Claude Code 运行中展开进度行查看执行过程的行为，减少手机上的一次重复点击。
+
+## Decision history — 2026-12-06：原 Turn 拥有人工接管决策
+
+人工接管的最近一次明确用户决策与记录时间保存在原 Turn（`humanHandoffState`、`humanHandoffAt`），不再从审计事件或可清理的诊断日志推断。`REQUESTED` 本身不授予执行：交回仍须属于当前会话的最新可见 Turn，且原 Turn 已终止或待复核；后续提交沿原有准入创建新 Turn。已提交、已完成、已取消、缺失或未知的决策不能交回。
+
+删除会话时接管状态随原 Turn 删除；清理诊断日志不改变是否可以交回，删除会话也不隐式清理日志。可移植恢复不转移来源设备上尚待交回的 `REQUESTED` 决策。
+
+## Decision history — 2026-12-07：Mobile Use 超时后的效果与核查
+
+日常 API 36 实例的 `ui_snapshot` 和 `ui_click` 分别在 15.820 秒和 15.079 秒记录 `WATCHDOG_DEADLINE`，两份原始结果都要求复核。语义快照只读取当前界面，后续引用须使用新观察返回的节点；点击可能已经改变目标应用。新调用按本机执行器能证明的事实向模型和会话卡片报告结果。纯观察超时可以重新观察；动作派发或截图产物发布前能保证停止时，报告本次未发出；已经进入可能产生效果的步骤时，保留未知，先检查目标应用中的具体结果或已发布产物。普通等待条件未满足仍由 `ui_wait` 返回自己的观察结果。执行线程、原授权、历史记录及后继核查遵循上文既有规则。
+
+OpenAI 与 Anthropic 的 computer-use 示例在输入动作之后把新的屏幕观察交给模型；Playwright 的动作可执行性检查可能在点击前超时。Helix 仅在能阻止迟到执行越过派发边界时承诺未发出。Android 界面动作回执无法证明消息已发送或记录已保存；已有授权和可识别目标允许时先读取业务事实，仅在后续动作依赖无法观察的结果时请用户核对。[OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) · [Anthropic Computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool) · [Playwright actionability](https://playwright.dev/docs/actionability)
+
+## Decision history — 2026-12-07：切换目标后重试后继请求
+
+日常实例中，用户在点击结果未知后改为关闭应用。新请求因模型服务鉴权失败，显式重试仍以这条新指令为最后一条用户消息，却重新带入了先前中断任务的工具协议。模型随即复用了旧点击参数，宿主以 `STALE_TOKEN` 拒绝派发。重试应保留被重试请求对中断历史的可见范围，沿用其用户消息、按本次请求授权；对未知效果仍保留持久事实。模型按最新要求取舍未完成的操作及待办，用户仅要求继续时保留相容步骤，任务改向后需要操作应用时先观察当前界面。
+
+OpenAI Model Spec 规定后来的同级指令在冲突处取代先前指令；含义相容的追问可沿用前文。Computer Use 指南要求根据当前屏幕选择下一步。Helix 用已记录的轮次关系复原历史范围，将自然语言的目标判断交给模型。[OpenAI Model Spec](https://model-spec.openai.com/2025-12-18.html#follow-all-applicable-instructions) · [OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use/)

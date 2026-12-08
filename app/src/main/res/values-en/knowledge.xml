@@ -21,12 +21,22 @@
     <string name="knowledge_retry">Retry local extraction / public link</string>
     <string name="knowledge_reference">Add selected reference to chat draft</string>
     <string name="knowledge_no_viewer">No application can open this original file.</string>
-    <string name="knowledge_share_target">Collect in Helix</string>
+    <string name="knowledge_share_target">Collect in Hilex</string>
     <string name="knowledge_visual_reading_hint">Attach an image in chat, or view scanned PDF pages with document tools, to use the vision model. Review the result before saving it as knowledge.</string>
     <string name="knowledge_pending_title">Unfinished saves</string>
-    <string name="knowledge_pending_message">The original file is kept. Save the unsaved text as a new note?</string>
+    <string name="knowledge_pending_missing">The document for the save recorded on %1$s is missing. You can dismiss this notice.</string>
+    <string name="knowledge_pending_changed">The document no longer matches the save recorded on %1$s. Restore the expected document and check again.</string>
+    <string name="knowledge_pending_acknowledge">Dismiss missing save</string>
+    <string name="knowledge_pending_recheck">Check again</string>
     <string name="knowledge_pending_recover">Save as note</string>
     <string name="knowledge_pending_close">Later</string>
     <string name="knowledge_note_save_failed">Could not confirm the save, or the file changed. Your edits are still here. Reopen the document to check before trying again.</string>
     <string name="knowledge_original_unavailable">Could not open this document. Try reopening or importing the file.</string>
+    <string name="knowledge_share_stay">Stay in Helix</string>
+    <string name="knowledge_share_return">Return to previous app</string>
+    <string name="knowledge_capture_saved">Source saved</string>
+    <string name="knowledge_capture_duplicate">Source already saved</string>
+    <string name="knowledge_view_original">View original</string>
+    <string name="knowledge_post_unavailable">The full public post could not be verified. The original share is still available.</string>
+    <string name="knowledge_post_unverified">X made the text below public, but did not confirm it is the full post.</string>
 </resources>

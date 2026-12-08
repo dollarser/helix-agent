@@ -56,7 +56,7 @@ M0 已按下表创建 `gradle/libs.versions.toml`。当前构建和 lockfile 是
 | Navigation Compose | `androidx.navigation:navigation-compose` | `2.9.8` |
 | Room | `androidx.room:room-*` | `2.8.4` |
 | WorkManager | `androidx.work:work-runtime-ktx` | `2.11.2` |
-| HTTP/SSE | `com.squareup.okhttp3:okhttp`, `okhttp-sse` | `5.5.0` |
+| HTTP/SSE | `com.squareup.okhttp3:okhttp`, `okhttp-sse` | `5.5.1` |
 | JSON | `org.jetbrains.kotlinx:kotlinx-serialization-json` | `1.9.0` |
 | QuickJS | `app.cash.zipline:zipline` | `1.27.0` |
 | 图片 EXIF | `androidx.exifinterface:exifinterface` | `1.4.2`（全量回归修复平台 EXIF Lint，保留 ADR-AGENT-003 边界） |
@@ -73,7 +73,7 @@ M0 已按下表创建 `gradle/libs.versions.toml`。当前构建和 lockfile 是
 - 不引入 Hilt/Koin；采用手工 `AppContainer`。
 - 不引入 LangChain4j/Semantic Kernel；自研有限 Agent Loop。
 - Provider 流协议直接使用 OkHttp；Ktor 只封装在 MCP module，因为官方 SDK 依赖 Ktor。
-- HXA-077 / accepted ADR-A2A-001 选择 Helix 自有 `A2aClientFacade` + 既有 OkHttp 5.5.0 / `okhttp-sse` 5.5.0 / kotlinx.serialization 1.9.0 实现最小 A2A v1.0 Client；官方 A2A Java SDK 1.3.1.Final 只保留在 `:spikes:a2a-sdk` 作为 JVM/R8 决策证据，不得进入 production module。该 Spike 不代表当前全产品验收；后续实现及验证范围见 [A2A ADR](../adr/a2a/001-client-interoperability.md) 和 HXA-077～079 完成记录。
+- HXA-077 / accepted ADR-A2A-001 选择 Helix 自有 `A2aClientFacade` + 既有 OkHttp 5.5.1 / `okhttp-sse` 5.5.1 / kotlinx.serialization 1.9.0 实现最小 A2A v1.0 Client；官方 A2A Java SDK 1.3.1.Final 只保留在 `:spikes:a2a-sdk` 作为 JVM/R8 决策证据，不得进入 production module。该 Spike 不代表当前全产品验收；后续实现及验证范围见 [A2A ADR](../adr/a2a/001-client-interoperability.md) 和 HXA-077～079 完成记录。
 - 不引入通用 shell/process 库；PRoot Runner 自己封装明确的 argv 和 lifecycle。
 - 不使用已 deprecated 的 `androidx.security:security-crypto` 作为新设计核心；使用 Android Keystore + 明确的加密存储封装。
 - Agent Skills 自行实现 Kotlin parser/loader；官方 `skills-ref` 只作规范 fixture，不作 Android production 依赖。
@@ -211,9 +211,9 @@ CLI Runtime library：:runtime:cli-app:assembleDebug / assembleRelease
 
 developer APK 内置 PRoot/RootFS 与订阅 Runtime 模块，通过非导出的 `:proot`、`:subscriptions` 私有进程按需运行；这些进程共享主 App UID、数据访问和网络权限，不是独立 APK，也不提供离线或凭据隔离保证。consumer 排除这些模块，QuickJS 仍使用 isolated UID。CI 验证最终 APK 的组件、进程及制品边界，契约见 [ADR-RUNTIME-001](../adr/runtime/001-execution-domains.md)。
 
-发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；当前 consumer/developer 只用于开发和边界测试，不预设哪个等于最终商店包。开发、CI 和路径继续使用现有 flavor 名，未经 HXA-122 的 applicationId/签名/channel 决定不得机械重命名。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
+发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；Standard 和 Advanced 分别使用 `consumer` 和 `developer` flavor，构建任务与 APK 路径沿用这两个名称。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
 
-applicationId 基线：`consumer=com.helix.agent`、`developer=com.helix.agent.developer`；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
+正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.pro`（Advanced）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
 
 Release 已启用 R8 代码与资源优化，Debug 保持可调试。默认 APK 含 arm64-v8a/x86_64；分别生成未签名分发候选并验证最终边界：
 
@@ -334,7 +334,7 @@ adb -s OWNER_AUTHORIZED_SERIAL install -r app/build/outputs/apk/developer/debug/
 
 consumer 是完整 Standard 产品渠道，需要验证时按授权单独安装 `app-consumer-debug.apk`；其商店资格和最终发行 artifact 由 HXA-120～123 决定，Debug 安装不证明商店验收。
 
-测试 PRoot/CLI 时安装 developer 主 APK，按对应用例触发验证、修复、登录或已授权 Job，私有 Runtime 再冷绑定；不另外安装 companion APK。普通启动、切换 Advanced 或被动刷新不得启动 Runtime。不要为调试绕过组件身份、协议或版本校验。
+测试 PRoot/CLI 时安装 developer 主 APK，按对应用例触发验证、修复、登录或已授权 Job，私有 Runtime 再冷绑定；不另外安装 companion APK。developer APK 已固定为 Pro；普通启动或被动刷新不得启动 Runtime。不要为调试绕过组件身份、协议或版本校验。
 
 不要把 `adb shell pm grant` 当正常用户权限流程。权限必须从产品 UI 引导用户在系统界面授予。
 

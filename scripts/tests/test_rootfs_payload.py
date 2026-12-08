@@ -40,6 +40,7 @@ class RootfsPayloadTests(unittest.TestCase):
             self.assertEqual(first, target.read_bytes())
             decoder = lzma.LZMADecompressor(memlimit=16 * 1024 * 1024)
             self.assertEqual(raw, decoder.decompress(first))
+            self.assertEqual(lzma.CHECK_CRC32, decoder.check)
             self.assertTrue(decoder.eof)
             self.assertEqual(b"", decoder.unused_data)
 

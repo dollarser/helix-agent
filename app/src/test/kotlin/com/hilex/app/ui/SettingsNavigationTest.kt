@@ -1,0 +1,58 @@
+package com.hilex.app.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsNavigationTest {
+    @Test fun historyAndSearchSelectAllConversations() {
+        listOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE).forEach {
+            assertTrue(isConversationHistoryRoute(it))
+        }
+        assertFalse(isConversationHistoryRoute("sessions"))
+    }
+
+    @Test fun storageAndDiagnosticsAreExplainedSettingsEntries() {
+        listOf(SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE).forEach { route ->
+            val entry = moreToolEntries.single { it.route == route }
+            assertTrue(entry.descriptionRes != null)
+        }
+    }
+
+    @Test fun eachSettingsPageHasExactlyOneDrawerEntry() {
+        val routes = settingsDrawerEntries.map { it.route }
+        assertEquals(routes.size, routes.distinct().size)
+        assertEquals(
+            listOf(
+                "settings",
+                "settings/defaults",
+                SETTINGS_SYSTEM_PERMISSIONS_ROUTE,
+                "settings/permissions",
+            ),
+            routes,
+        )
+        routes.forEach { route ->
+            assertEquals(listOf(route), settingsDrawerEntries.filter { it.matches(route) }.map { it.route })
+        }
+    }
+
+    @Test fun systemPermissionsHighlightsItsOwnEntry() {
+        assertEquals(
+            listOf(SETTINGS_SYSTEM_PERMISSIONS_ROUTE),
+            settingsDrawerEntries.filter { it.matches(SETTINGS_SYSTEM_PERMISSIONS_ROUTE) }.map { it.route },
+        )
+        assertFalse(settingsDrawerEntries.first().matches("settings-other"))
+    }
+
+    @Test fun diagnosticsOwnsChecksAndRuntimeIsNotAGlobalEntry() {
+        listOf("setup", SETUP_READINESS_ROUTE, SETUP_CAPABILITIES_ROUTE).forEach { child ->
+            assertEquals(
+                listOf(SETTINGS_AUDIT_ROUTE),
+                moreToolEntries.filter { it.matches(child) }.map { it.route },
+            )
+        }
+        assertTrue(settingsDrawerEntries.none { it.matches("setup/runtime") })
+        assertTrue(settingsDrawerEntries.none { it.matches("setup-other/runtime") })
+    }
+}

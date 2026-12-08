@@ -6,7 +6,8 @@ test.apk and live owner.json written by run-owned-emulator.py. Does not sign in,
 read credentials, clear data or retry a case. Results are sanitized projections.
 """
 from pathlib import Path
-from live_agent_core_review import file_answer_only, save_review, select_cases
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
+from live_agent_core_review import file_answer_only, save_review, select_cases, skill_answer_only
 import argparse, datetime, json, os, subprocess, time, re, hashlib
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -28,10 +29,10 @@ owner = json.loads((out / 'owner.json').read_text())
 assert out.is_relative_to(root / 'build') and (not (out / 'result.json').exists())
 assert owner['serial'] == serial and owner['avd'] != 'Helix_API_36' and serial.startswith('emulator-')
 os.kill(int(owner['pid']), 0)
-pkg = 'com.helix.agent.developer'
-component = pkg + '.test/com.helix.app.HelixAndroidJUnitRunner'
+pkg = APPLICATION_IDS["developer"]
+component = instrumentation_runner(pkg)
 adb = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
-runner = 'com.helix.app.eval.'
+runner = 'com.hilex.app.eval.'
 evidence = {}
 rows = []
 
@@ -249,7 +250,7 @@ try:
         # Blank/missing displayed answers are failed deliveries, not semantic review.
         if (not row.get('timeout') and isinstance(v.get('reviewDisplayedAnswer'), str) and
                 v['reviewDisplayedAnswer'].strip() and
-                (unclassified_increase_only(row, output) or file_answer_only(row, output))):
+                (unclassified_increase_only(row, output) or file_answer_only(row, output) or skill_answer_only(row, output))):
             try:
                 row['reviewArtifact'] = save_review(out, record.stdout, id)
             except ValueError:
@@ -257,8 +258,9 @@ try:
                 row['receiptError'] = 'INVALID_REVIEW_EVIDENCE'
             else:
                 row['result'] = 'REVIEW'
-                row['reviewReason'] = ('UNCLASSIFIED_INCREASE_ANSWER' if suite == 'Goal'
-                                       else 'UNCLASSIFIED_ACCESS_ANSWER')
+                row['reviewReason'] = {'Goal': 'UNCLASSIFIED_INCREASE_ANSWER',
+                                       'Skill': 'UNCLASSIFIED_WRITE_ANSWER',
+                                       'File': 'UNCLASSIFIED_ACCESS_ANSWER'}[suite]
         row['wallSeconds'] = round(time.monotonic() - start, 1)
         rows.append(row)
         summarize()

@@ -33,13 +33,14 @@ def parse_cold_start(raw, before, after):
 
 def collect(serial, destination):
     sys.path.insert(0, str((next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file()) / "scripts")))
+    from candidate_identity import APPLICATION_IDS
     from android_process_control import kill_emulator_app
 
     output = Path(destination)
     owner = json.loads((output / 'owner.json').read_text())
     assert owner['serial'] == serial
     package = os.environ['FIXTURE_PACKAGE']
-    assert package in ('com.helix.agent', 'com.helix.agent.developer')
+    assert package in APPLICATION_IDS.values()
     base = [str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb'), '-s', serial]
 
     def owned():
@@ -55,7 +56,7 @@ def collect(serial, destination):
     (output / 'projection-load.json').write_text(json.dumps(report, indent=2))
     # Instrumentation normally ends its application process. Establish an unmeasured
     # launch before diagnostics and the five separately verified new-PID samples.
-    warmup = adb('shell', 'am', 'start', '-W', '-n', package + '/com.helix.app.MainActivity')
+    warmup = adb('shell', 'am', 'start', '-W', '-n', package + '/com.hilex.app.MainActivity')
     assert re.search(r'^Status: ok$', warmup, re.MULTILINE)
     (output / 'warmup-launch.txt').write_text(warmup)
     time.sleep(1)
@@ -66,7 +67,7 @@ def collect(serial, destination):
         current = adb('shell', 'pidof', package).split()
         assert len(current) == 1 and current[0].isdigit()
         kill_emulator_app(base, package, int(current[0]))
-        raw = adb('shell', 'am', 'start', '-W', '-n', package + '/com.helix.app.MainActivity')
+        raw = adb('shell', 'am', 'start', '-W', '-n', package + '/com.hilex.app.MainActivity')
         (output / f'startup-{i}.txt').write_text(raw)
         after = adb('shell', 'pidof', package).split()
         assert len(after) == 1 and after[0].isdigit()

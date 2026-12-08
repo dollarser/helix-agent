@@ -48,8 +48,7 @@ def prepare():
     with (assets / 'asr-licenses/SOURCES.txt').open('a') as notices:
         notices.write('Selected ASR model: ' + lock['model'] + '\nSource: ' + lock['source'] +
                       '\nLicense: Apache-2.0, as declared by its model card; Xiaomi AI Lab Next-gen-Kaldi team.\n' +
-                      'The upstream zipformer Python implementation is not included.\n')
-    shutil.copyfile(assets / 'asr-licenses/sherpa-Apache-2.0.txt', assets / 'asr-licenses/model-Apache-2.0.txt')
+                      'Shared Apache-2.0 license text: sherpa-Apache-2.0.txt.\n')
     downloads = OUTPUT / 'models'
     downloads.mkdir(parents=True, exist_ok=True)
     for name, row in lock['files'].items():
@@ -71,7 +70,7 @@ def prepare():
 
 def required_outputs():
     models = json.loads(LOCK.read_text())['files']
-    return asr.license_outputs() | {'assets/asr-model-lock.json', 'assets/asr-licenses/model-Apache-2.0.txt'} | {
+    return asr.license_outputs() | {'assets/asr-model-lock.json'} | {
         'test-assets/asr-model/' + name for name in models}
 
 

@@ -64,7 +64,7 @@ Owner 确认旧、新账号域使用通用令牌，持久记录不保存或判�
 | app/src/androidTest/.../ui/AccountLoginFormDeviceTest.kt、voice/CloudSpeechDeviceTest.kt | 合成表单检查及旧真实服务profile明确拒绝 |
 | README、Provider/语音同一ADR、status、HXA-307、接入说明 | 当前事实与历史证据边界 |
 
-表中 `app/` 主源码缩写相对于 `app/src/main/kotlin/com/helix`，测试缩写为对应测试根；会话选模入口位于 `feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ComposerModelMenu.kt`。
+表中 `app/` 主源码缩写相对于 `app/src/main/kotlin/com/helix`，测试缩写为对应测试根；会话选模入口位于 `feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ComposerModelMenu.kt`。
 
 ## 验收证据与开放边界
 

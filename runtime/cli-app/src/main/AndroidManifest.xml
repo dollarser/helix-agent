@@ -4,25 +4,25 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <application>
-        <activity android:name="com.helix.runtime.cli.app.CliRuntimeHomeActivity"
+        <activity android:name="com.hilex.runtime.cli.app.CliRuntimeHomeActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <activity android:name="com.helix.runtime.cli.app.CodexLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.CodexLoginActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <activity android:name="com.helix.runtime.cli.app.CopilotLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.CopilotLoginActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <activity android:name="com.helix.runtime.cli.app.ClaudeLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.ClaudeLoginActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <activity android:name="com.helix.runtime.cli.app.AntigravityLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.AntigravityLoginActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <activity android:name="com.helix.runtime.cli.app.GrokLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.GrokLoginActivity"
             android:process=":subscriptions" android:exported="false"
             android:theme="@style/Theme.Helix.Subscription" android:launchMode="singleTask" />
-        <service android:name="com.helix.runtime.cli.app.CliRuntimeService"
+        <service android:name="com.hilex.runtime.cli.app.CliRuntimeService"
             android:process=":subscriptions" android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>

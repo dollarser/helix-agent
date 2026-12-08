@@ -111,22 +111,24 @@ CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持
 
 使用官方 [ModelScope Hub CLI](https://github.com/modelscope/modelscope_hub#ms-hub-upload)，无需克隆数据集或配置 Git/LFS 上传凭据。本机发布前先核对 `modelscope --version`、`modelscope upload --help` 与 `modelscope whoami`；本次确认的 CLI 为 modelscope-hub 0.7.1。认证由 CLI 本地登录管理，令牌不写进文档、脚本或日志。
 
-成功构建、签名并完成当前候选验收后，将仅含本版 APK 的目录上传到新版本子目录：
+以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 仅有这两个 ARM64 文件：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.pro`）。
 
 ```bash
-modelscope upload dollars/Helix build/release-apks releases/v0.0.12 \
+modelscope upload dollars/Helix "${stage:?}/releases/v0.1.0" releases/v0.1.0 \
   --repo-type dataset --revision master --include '*.apk' \
-  --commit-message 'Publish Helix v0.0.12 APKs'
+  --commit-message 'Publish Helix v0.1.0 APKs'
 ```
 
-示例中的本地目录必须替换为本轮已核验的签名制品目录，版本路径随版本明确指定；不上传整个工作区，不使用会删除远端其他文件的 `--sync`。旧版本目录保留，不覆盖已发布同名 APK。上传成功后从公开 `resolve/master/releases/v<versionName>/...apk` 完整下载并核对 SHA-256、字节数；确认两渠道均可下载后才发布 `update-manifest.json` 和下载 README：
+示例中的本地目录必须替换为本轮已核验的签名制品目录，版本路径随版本明确指定；不上传整个工作区，不使用会删除远端其他文件的 `--sync`。旧版本目录保留，不覆盖已发布同名 APK。上传成功后从公开 `resolve/master/releases/v<versionName>/...apk` 完整下载并核对 SHA-256、字节数；确认下载件与已验签候选完全一致、两条清单记录与真实 APK 的包名、版本、ABI 一致后才发布 `releases/update-manifest.json` 和下载 README：
 
 ```bash
-modelscope upload dollars/Helix build/release-metadata/update-manifest.json update-manifest.json \
+modelscope upload dollars/Helix "${stage:?}/releases/update-manifest.json" releases/update-manifest.json \
   --repo-type dataset --revision master --commit-message 'Update Helix release manifest'
 modelscope upload dollars/Helix build/release-metadata/README.md README.md \
   --repo-type dataset --revision master --commit-message 'Update Helix download page'
 ```
+
+根 `update-manifest.json` 不在正式版上传目标内。先验证正式清单和两个 APK 的公开回读，再单独投放过渡版：根清单只能列 `releases/v0.0.16/` 下与 `0.0.15` 分别同包名、同签名的真实 `0.0.16` APK，不能把正式 APK 标作旧包名。公开回读后核对 Standard → Standard、Advanced → Advanced 两跳；任一制品缺失或身份不符时停止，不改根清单。不要复用历史预览发布脚本投放正式版。
 
 清单按当前分发协议保持 schemaVersion 1，填写真实包名、ABI、versionName/versionCode、公开地址、校验值与大小。再次公开读取清单并检查其每个新下载项；CLI 成功返回不代替下载核验或应用内更新检查。GitHub Release 仍只附 APK，源码使用标签归档，校验与签名身份写入正文。认证失败时保留已完成步骤，不把 Git 凭据缺失等同于 CLI 未登录。
 

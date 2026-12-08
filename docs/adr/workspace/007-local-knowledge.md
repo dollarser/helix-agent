@@ -106,6 +106,16 @@ PDF 原件可用 `knowledge_read` 的 `fileIndex/page` 逐页读取，`offset/li
 
 ## Decision history
 
+- **2026-12-07　保存回复前确认，外部分享完成后选择去向。** 点击回复的「保存为笔记」先询问是否保存这条回复；确认后沿用原有的消息身份去重，取消或关闭弹窗均不写入。通过 Android 分享进入资料库时，导入成功或核实资料已存在后，用户可选择留在 Helix 或返回来源应用。返回交由 Android 任务栈处理，导入失败时保留原有错误反馈。
+
+- **2026-12-06　分享原件与提取正文分开。** 资料详情始终提供「查看原件」：按接收内容保留分享文字（含原链接）和已成功复制的原格式文件，提取或重试不覆盖原件。仅在导入成功或核实已有相同资料后发短暂回执，回执不代表已提取正文。三点菜单提供重试、提问、整理与来源信息，不直接展开原件。X/Twitter 帖子使用[官方匿名 oEmbed](https://docs.x.com/x-for-websites/oembed-api)的公开正文，保留段落、链接及出处；请求只带帖子身份，不带原始分享文字、跟踪参数或登录态。无法核验的公开片段、截断预览、不可访问和拒绝读取不算完整正文。普通网页仍按未核实的通用提取处理。
+
+  修复了从纯文本资料详情提问时的引用修订：没有文件和提取报告时，空报告数组与缺省报告都使用正文 SHA-256。设备用例通过详情菜单选择引用，并核对草稿中实际收到的资料身份和修订。
+
+  匿名实测：[多行短帖](https://x.com/XDevelopers/status/1228393702244134912)和[带链接短帖](https://x.com/Interior/status/507185938620219395)返回正文；[长帖发布公告](https://x.com/Subscriptions/status/1623411400545632256)同样返回 HTTP 200，但正文截断，不能据响应成功判定完整。oEmbed 未提供长帖完整性标志；自长帖功能发布日（2023-02-08 UTC）起，或无法确定年代时，无明显截断的公开嵌入也只作为未核实文本保留。[聚焦验证](../../../tools/android/src/test/kotlin/com/hilex/tools/android/PublicXPostTest.kt)分别覆盖真实匿名样例和本地异常响应。
+
+  本次分享验收通过完整 Debug 门禁。Developer API 36 模拟器通过 10 项，包含真实匿名 X 帖子；Consumer API 29 模拟器通过 9 项。两个渠道均验证外部应用经系统分享面板保存、首次与重复回执、授权撤回后查看原件、部分导入、提取重试和详情操作。日常模拟器 `Helix_API_36` 已覆盖安装，设备上的 APK 与冻结 Developer 候选 SHA-256 一致。
+
 - **2026-12-03　API 29 保存冲突恢复。** Android 10 的 MediaProvider 拒绝在 `MediaStore.Files` 行上通过 `RELATIVE_PATH` 移动文件或通过 `DISPLAY_NAME` 改名。用户明确恢复后，Helix 在 `recovered/` 新建本应用拥有的待发布副本，核对完整字节哈希，将新行 ID 写入原私有回执，再发布并复核归属、目录和哈希。仅在归档核验成功后清除该提案行，外部已编辑版本保留。中断后的显式重试沿用回执行与确定的笔记 ID。支持原行移动的平台继续保留归档行身份。
 
 - **2026-12-03　引用批量核对与目录增量解码。** 选择器只读取笔记、资料和关联的私有来源；一组已选引用在确认或冻结时，每个相关目录只扫描一次。单项预览、下一次确认和写入冲突检查仍读取当前文档。资料删除绑定已确认的文档哈希，外部编辑后须重新确认。笔记中的引用必须属于该笔记且来源 ID 唯一；资料的原件清单及非空提取报告必须是对象数组。坏件只隔离相关身份，恢复导入对目标库采用相同规则，导入包本身仍完整预检。冻结摘录不因来源缺失而删除。全库词法检索在截取 128 条候选前先排除删除中的资料，并使用与排名一致的标题和当前可读正文；否则不可返回的记录会占满候选窗口。
@@ -116,7 +126,7 @@ PDF 原件可用 `knowledge_read` 的 `fileIndex/page` 逐页读取，`offset/li
 
 - **2026-11-30　按已解析的 Office 类型打开原件。** 分享方报告 ZIP、通用二进制或通配 MIME 时，文件名可选择候选解析器。隔离解析器成功检查该原件后，提取报告按文件记录确认的 MIME；后续正文分页超时仍保留已确认的类型。用户打开原件时，Android `ACTION_VIEW` 携带原件的 content URI、显式 MIME 和临时只读授权，使系统能匹配 Office 查看器。格式检查失败则使用分享方报告的 MIME。用户重新提取时清除上次的确认结果，再据本次检查写入，不迁移旧资料。Android 的 `setDataAndType` 支持同时指定 URI 和类型；Apache Tika 的 OOXML 检测器通过包关系和核心部件的内容类型识别文档，说明单凭 ZIP 容器或后缀不足以确认 Office 子类型。[Android Intent](https://developer.android.com/reference/android/content/Intent#setDataAndType(android.net.Uri,%20java.lang.String)) · [Apache Tika OPCPackageDetector](https://github.com/apache/tika/blob/main/tika-parsers/tika-parsers-standard/tika-parsers-standard-modules/tika-parser-microsoft-module/src/main/java/org/apache/tika/detect/microsoft/ooxml/OPCPackageDetector.java)
 
-  API 36 上，Standard 隔离验证包和普通 Developer Debug 各通过两项设备回归。批量导入后逐文件核对了打开原件的 MIME、URI 只读授权和原件字节；重新提取时，格式检查失败会恢复分享方报告的类型，检查再次成功后恢复 Office 类型。[设备测试](../../../app/src/androidTest/kotlin/com/helix/app/knowledge/KnowledgeCollectionDeviceTest.kt)
+  API 36 上，Standard 隔离验证包和普通 Developer Debug 各通过两项设备回归。批量导入后逐文件核对了打开原件的 MIME、URI 只读授权和原件字节；重新提取时，格式检查失败会恢复分享方报告的类型，检查再次成功后恢复 Office 类型。[设备测试](../../../app/src/androidTest/kotlin/com/hilex/app/knowledge/KnowledgeCollectionDeviceTest.kt)
 
 - **2026-11-30　从知识资料读回 Office 原件。** 收藏 DOCX 时按段落和表格行提取，收藏 PPT/PPTX 时按放映顺序提取页内文字及讲者备注。会话沿用 `knowledge_search` 查找已提取文字；`knowledge_read` 用 `fileIndex` 配合 `block` 或 `slide` 读回指定原件，位置从 1 开始。原件修订、会话引用和本地点击预览沿用同一授权与版本校验。PowerPoint Copilot 以幻灯片作为回答出处，NotebookLM 用所选来源约束回答；Android 可从 Office 结构可靠取得块号、页序和文字，但无法据此推断 Word 排版页码或图片中的文字。[PowerPoint Copilot](https://support.microsoft.com/en-us/powerpoint/copilot/summarize-your-presentation-with-copilot-in-powerpoint) · [NotebookLM 来源](https://support.google.com/gemininotebook/answer/16179559?hl=en) · [本机原件读取契约](006-pdf-reading.md#decision)
 

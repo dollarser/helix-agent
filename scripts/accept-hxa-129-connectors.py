@@ -1,4 +1,5 @@
 """HXA-129 local acceptance. Run under with-host-slot; never attach to an existing emulator."""
+from candidate_identity import instrumentation_runner, verified_debug_package
 import argparse
 import json
 import os
@@ -12,33 +13,33 @@ args = parser.parse_args()
 output = Path(args.output)
 output.mkdir(parents=True, exist_ok=False)
 classes = ','.join([
-    'com.helix.app.connector.ConnectorLifecycleDeviceTest',
-    'com.helix.app.connector.ConnectorSnapshotReferenceDeviceTest',
-    'com.helix.app.connector.ConnectorCatalogDeviceTest',
-    'com.helix.app.connector.ConnectorSendBoundaryDeviceTest',
-    'com.helix.app.connector.ConnectorDispatchDeviceTest',
-    'com.helix.app.connector.ConnectorSessionPanelDeviceTest',
-    'com.helix.app.connector.ConnectorDeviceTest',
-    'com.helix.app.ConnectorInstallationDeviceTest',
-    'com.helix.app.marketplace.MarketplaceDeviceTest',
-    'com.helix.app.SkillInstallationDeviceTest',
-    'com.helix.app.SkillToolsDeviceTest',
-    'com.helix.app.McpToolDiscoveryDeviceTest',
-    'com.helix.app.SessionPermissionDeviceTest',
-    'com.helix.app.chat.SessionForkDeviceTest',
-    'com.helix.app.connector.ConnectorUiDeviceTest',
+    'com.hilex.app.connector.ConnectorLifecycleDeviceTest',
+    'com.hilex.app.connector.ConnectorSnapshotReferenceDeviceTest',
+    'com.hilex.app.connector.ConnectorCatalogDeviceTest',
+    'com.hilex.app.connector.ConnectorSendBoundaryDeviceTest',
+    'com.hilex.app.connector.ConnectorDispatchDeviceTest',
+    'com.hilex.app.connector.ConnectorSessionPanelDeviceTest',
+    'com.hilex.app.connector.ConnectorDeviceTest',
+    'com.hilex.app.ConnectorInstallationDeviceTest',
+    'com.hilex.app.marketplace.MarketplaceDeviceTest',
+    'com.hilex.app.SkillInstallationDeviceTest',
+    'com.hilex.app.SkillToolsDeviceTest',
+    'com.hilex.app.McpToolDiscoveryDeviceTest',
+    'com.hilex.app.SessionPermissionDeviceTest',
+    'com.hilex.app.chat.SessionForkDeviceTest',
+    'com.hilex.app.connector.ConnectorUiDeviceTest',
 ])
 storage_classes = ','.join([
-    'com.helix.core.storage.FreshSchemaDeviceTest',
-    'com.helix.core.storage.PreviewDatabaseGateDeviceTest',
-    'com.helix.core.storage.RoomGuardAndConfigTablesTest',
+    'com.hilex.core.storage.FreshSchemaDeviceTest',
+    'com.hilex.core.storage.PreviewDatabaseGateDeviceTest',
+    'com.hilex.core.storage.RoomGuardAndConfigTablesTest',
 ])
 summary = []
 port = 5660
 for api in (29, 36):
     for flavor in ('consumer', 'developer'):
-        package = 'com.helix.agent' + ('.developer' if flavor == 'developer' else '')
-        runner = package + '.test/com.helix.app.HelixAndroidJUnitRunner'
+        package = verified_debug_package(flavor, Path(os.environ["ANDROID_HOME"]), Path.cwd() / "app/build/outputs/apk")
+        runner = instrumentation_runner(package)
         batch = f'api{api}-{flavor}'
         command = [sys.executable, 'scripts/run-owned-emulator.py',
                    '--avd', f'Helix191_API{api}', '--port', str(port),
@@ -62,7 +63,7 @@ for api in (29, 36):
         result = subprocess.run([sys.executable, 'scripts/run-owned-emulator.py',
                                  '--avd', f'Helix191_API{api}', '--port', str(port),
                                  '--apk', apk, '--test-apk', apk,
-                                 '--runner', 'com.helix.core.storage.test/androidx.test.runner.AndroidJUnitRunner',
+                                 '--runner', 'com.hilex.core.storage.test/androidx.test.runner.AndroidJUnitRunner',
                                  '--classes', storage_classes,
                                  '--output', str(output / batch), '--timeout', '600'],
                                 stdout=log, stderr=subprocess.STDOUT, check=False)

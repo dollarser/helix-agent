@@ -6,3 +6,6 @@
 # Unified-diff blank context lines require one space; preserve the hash-pinned patch bytes.
 # Keep blank-at-eof, space-before-tab and all other staged/source checks enabled.
 /scripts/experiments/ffmpeg/ffmpeg-ready/mediacodec-no-encoder-flush.patch whitespace=-blank-at-eol
+
+# Preserve the upstream JGit notice exactly as distributed in the signed APKs.
+/app/src/main/assets/licenses/JGit-about.html whitespace=-blank-at-eol,-space-before-tab

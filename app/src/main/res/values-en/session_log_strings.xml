@@ -1,0 +1,11 @@
+<resources>
+    <string name="session_log_browse">Browse by session</string>
+    <string name="session_log_current">View session logs</string>
+    <string name="session_log_search">Session name or ID</string>
+    <string name="session_log_turn">Turn %1$d</string>
+    <string name="session_log_empty">No sessions</string>
+    <string name="session_log_no_sessions">No matching sessions</string>
+    <string name="session_log_no_turns">No turns in this session</string>
+    <string name="session_log_missing">Session no longer available</string>
+    <string name="session_log_more">Show more sessions</string>
+</resources>

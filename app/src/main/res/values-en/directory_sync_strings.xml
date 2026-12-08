@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-  <string name="sync_title">Helix work folder two-way sync</string>
-  <string name="sync_summary">The Helix Files / work folder is selected by default. Add an external folder with write access in Files before setting up sync. New files and one-sided changes copy both ways; conflicting edits, deletions and type changes pause. Automatic runs are at least 15 minutes apart and may be delayed.</string>
+  <string name="sync_title">Hilex work folder two-way sync</string>
+  <string name="sync_summary">The Hilex Files / work folder is selected by default. Add an external folder with write access in Files before setting up sync. New files and one-sided changes copy both ways; conflicting edits, deletions and type changes pause. Automatic runs are at least 15 minutes apart and may be delayed.</string>
   <string name="sync_left">Left</string>
   <string name="sync_right">Right</string>
   <string name="sync_select">Select an authorized source</string>

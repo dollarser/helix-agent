@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.export.SessionExportJourneyDeviceTest",
+  "test_class": "com.hilex.app.export.SessionExportJourneyDeviceTest",
   "test_method": "writesAndClosesActualDocumentWithCompleteTailAndStableMessageIdentity",
   "status": "passed",
   "metrics": {

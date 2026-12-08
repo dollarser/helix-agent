@@ -56,7 +56,7 @@ Helix 保持面向开发者与效率用户的 Android 本机执行工作台：Co
 
 本节是 2026-09-28～30 的源码起点，保留当时问题如何促成 R/J 方案；不是今天的缺陷或待开发清单。当前结构看 [overview](overview.md)，2026-10-14 接缝与新增目标看 第 23 节。
 
-**2026-09-30 职责修订的时效校准：**本次读取 `main/7480141b` 加并行工作树。HXA-232 已在源码中取消 Mobile Use 每十次动作确认，并让已授权目标经新快照验证后自动恢复；仍保留 5 分钟/30 动作上限。相应执行分支见 [AutomationSessionManager](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationSessionManager.kt) 的 `resumeOnVerifiedTarget/completeAction`，不能仅因旧 CHECKPOINT 常量还在就断言周期确认仍生效。[自主恢复审查](../evidence/research-history/harness-human-intervention-audit-2026-09-29.md)与 [Mobile Use 专题](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)保留历史发现；当前交付和验证以 HXA-232 的记录为准。本次只核对与职责有关的入口，不把先前 C02–C17 的全部行号、hash 或缺口重新声明为今日事实。
+**2026-09-30 职责修订的时效校准：**本次读取 `main/7480141b` 加并行工作树。HXA-232 已在源码中取消 Mobile Use 每十次动作确认，并让已授权目标经新快照验证后自动恢复；仍保留 5 分钟/30 动作上限。相应执行分支见 [AutomationSessionManager](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/AutomationSessionManager.kt) 的 `resumeOnVerifiedTarget/completeAction`，不能仅因旧 CHECKPOINT 常量还在就断言周期确认仍生效。[自主恢复审查](../evidence/research-history/harness-human-intervention-audit-2026-09-29.md)与 [Mobile Use 专题](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)保留历史发现；当前交付和验证以 HXA-232 的记录为准。本次只核对与职责有关的入口，不把先前 C02–C17 的全部行号、hash 或缺口重新声明为今日事实。
 
 | 已有能力 | 本轮方向 |
 | --- | --- |
@@ -339,21 +339,21 @@ R2/J1/R3 按内测瓶颈和当前任务选择；R2 存储端口不能反向成�
 | 编号 | 来源与读取范围 | 支持的事实 |
 | --- | --- | --- |
 | C01 | [README](../../README.md)，3–5、21–27；[产品策略](../product/market-users-and-commercialization.md) | 完整 Android 本机产品；Standard/Advanced 与渠道不同；不以远程 Worker 为基础 |
-| C02 | [AgentLoop.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/AgentLoop.kt)，3–37 | Loop 仍依赖 App ProviderService、HelixStorage、资源字符串与 refreshScreen |
-| C03 | [AgentLoopPorts.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/helix/app/agent/AgentLoopPorts.kt)，18–73 | 上下文入口已存在；执行 port 混合消息物化、TurnEntity、TurnCoordinator |
-| C04 | [ChatRequestAssembler.kt](../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)，23–70 | 已有唯一生产上下文入口；不是从零补 Context 系统 |
-| C05 | [ToolDispatcher.kt](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDispatcher.kt)，563–578 | descriptor 与 executor 当前分别解析 |
-| C06 | [ToolScheduler.kt](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt)，139–153 | Scheduler 依据独立解析的 descriptor 构建 footprint |
-| C07 | [ExecutionOwnership.kt](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ExecutionOwnership.kt)，143–172、182–207 | 控制动作可能在整个 action 中持有 reconciliation permit，不能直接用于长等待 |
-| C08 | [DetachedJobControl.kt](../../app/src/developer/kotlin/com/helix/app/proot/DetachedJobControl.kt)，14–48 | status/cancel 已存在；terminal 与 settlementPending 分开 |
-| C09 | [ExecutionTarget.kt](../../core/model/src/main/kotlin/com/helix/core/model/ExecutionTarget.kt)，10–50；[Runtime ADR](../adr/runtime/001-execution-domains.md)，14–21 | 目标类型已存在；旧独立 APK/UID 注释与现行同 UID 私有进程契约不一致 |
-| C10 | [ModelToolExposureOrder.kt](../../app/src/main/kotlin/com/helix/app/chat/ModelToolExposureOrder.kt)，12–76 | 核心优先与工具组合已经存在，不重做历史 64-tool 缺陷项目 |
+| C02 | [AgentLoop.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoop.kt)，3–37 | Loop 仍依赖 App ProviderService、HelixStorage、资源字符串与 refreshScreen |
+| C03 | [AgentLoopPorts.kt](https://github.com/dollarser/helix-agent/blob/05e910039e03095d98649d96a9e64a3a71bcb078/app/src/main/kotlin/com/hilex/app/agent/AgentLoopPorts.kt)，18–73 | 上下文入口已存在；执行 port 混合消息物化、TurnEntity、TurnCoordinator |
+| C04 | [ChatRequestAssembler.kt](../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)，23–70 | 已有唯一生产上下文入口；不是从零补 Context 系统 |
+| C05 | [ToolDispatcher.kt](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolDispatcher.kt)，563–578 | descriptor 与 executor 当前分别解析 |
+| C06 | [ToolScheduler.kt](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt)，139–153 | Scheduler 依据独立解析的 descriptor 构建 footprint |
+| C07 | [ExecutionOwnership.kt](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ExecutionOwnership.kt)，143–172、182–207 | 控制动作可能在整个 action 中持有 reconciliation permit，不能直接用于长等待 |
+| C08 | [DetachedJobControl.kt](../../app/src/developer/kotlin/com/hilex/app/proot/DetachedJobControl.kt)，14–48 | status/cancel 已存在；terminal 与 settlementPending 分开 |
+| C09 | [ExecutionTarget.kt](../../core/model/src/main/kotlin/com/hilex/core/model/ExecutionTarget.kt)，10–50；[Runtime ADR](../adr/runtime/001-execution-domains.md)，14–21 | 目标类型已存在；旧独立 APK/UID 注释与现行同 UID 私有进程契约不一致 |
+| C10 | [ModelToolExposureOrder.kt](../../app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt)，12–76 | 核心优先与工具组合已经存在，不重做历史 64-tool 缺陷项目 |
 | C11 | [Connector ADR](../adr/connectors/003-ownership-and-installation.md)，18–66 | 已有稳定身份、Room 提交、会话选择、来源撤销与收尾清理契约 |
 | C12 | [Turn ADR](../adr/agent/001-turn-coordination.md)，47–138；[Job ADR](../adr/runtime/002-terminal-and-jobs.md)，14–22 | batch 结算、不可变 review、successor Turn、独立 Runtime Job 与不自动唤醒 |
 | C13 | [status](../development/status.md)、[HXA-231](../completion-records/HXA-231.md) | 当前授权与实现边界，不因本文而改变 |
-| C14 | [ToolExecution.kt](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolExecution.kt)，33–40、109–141 | 同步 execute 与现有 TimedOutWithEffectTruth/CancelledWithEffectTruth 类型；不是所有取消/超时都只能走通用 unknown |
-| C15 | [ToolDeadlineRunner.kt](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDeadlineRunner.kt)，30–88；ToolScheduler，139–176、280–306 | Future 阻塞等待、watchdog、Scheduler worker 直调 Dispatcher，是 J1 接线需改变的位置 |
-| C16 | [DetachedJobClient.kt](../../runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/DetachedJobClient.kt)，71–73、81–151 | QUERY/CANCEL 为同步 Binder；连接有 20 秒等候，不能把未来 await 描述成现成事件协议 |
+| C14 | [ToolExecution.kt](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolExecution.kt)，33–40、109–141 | 同步 execute 与现有 TimedOutWithEffectTruth/CancelledWithEffectTruth 类型；不是所有取消/超时都只能走通用 unknown |
+| C15 | [ToolDeadlineRunner.kt](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolDeadlineRunner.kt)，30–88；ToolScheduler，139–176、280–306 | Future 阻塞等待、watchdog、Scheduler worker 直调 Dispatcher，是 J1 接线需改变的位置 |
+| C16 | [DetachedJobClient.kt](../../runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/DetachedJobClient.kt)，71–73、81–151 | QUERY/CANCEL 为同步 Binder；连接有 20 秒等候，不能把未来 await 描述成现成事件协议 |
 | C17 | [根 build.gradle.kts](../../build.gradle.kts)，166–215；[settings.gradle.kts](../../settings.gradle.kts)，30–65 | core:agent 当前仅项目依赖 core:model；模块配置集中在根脚本，没有子目录 build 文件不代表模块不存在 |
 
 当时关键文件的哈希可从本文件 Git 历史追溯；维护正文保留上面的源码版本、路径和符号，不维护一份会随工作树漂移的文件哈希清单。
@@ -568,12 +568,12 @@ Plan/Goal/Todo/用户问答使用窄领域命令接口，不接收整个 AgentLo
 
 | 对象/证据 | 分类 | 后续处理 |
 | --- | --- | --- |
-| [AutomationSessionManager](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationSessionManager.kt)：`completeAction/resumeOnVerifiedTarget` | 周期确认已移除、已授权目标可恢复 | 保留 HXA-232 改进；旧常量/枚举是否仍有消费者另查，不恢复每十步人工流程 |
+| [AutomationSessionManager](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/AutomationSessionManager.kt)：`completeAction/resumeOnVerifiedTarget` | 周期确认已移除、已授权目标可恢复 | 保留 HXA-232 改进；旧常量/枚举是否仍有消费者另查，不恢复每十步人工流程 |
 | 同文件的 5 分钟/30 动作上限 | 已存在运行策略，不是 Android 强制值 | 评估任务级有界许可及可调默认；模型不可自行扩额，不将此调整混入纯 R1 迁移 |
-| [AutomationActions](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationActions.kt)：send/publish 等点击拒绝 | 过粗业务限制的候选改进 | 在真实目标/内容/授权可绑定时评估精确 ASK/ALLOW；身份无法保证的情况仍拒绝或请求用户，不用模型自报安全替代 |
-| [AutomationTools](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationTools.kt)：`action` 将非成功统一标记 `sideEffectFree=true` | 执行反馈正确性风险 | 先按发出前/后构造反例并修正结果事实；尚未证明真实设备重复提交，不以扩大重试掩盖 |
-| 同文件 `wait/findJson` 与 [AutomationWaiter](../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/automation/AutomationWaiter.kt) | 生产/测试接线与结果表达问题 | 验证真实生产路径，补原因、快照来源及截断，不重新造 UI 等待系统 |
-| [EffectFootprintBuilder](../../tools/framework/src/main/kotlin/com/helix/tools/framework/EffectFootprint.kt)：原 Accessibility/写/代码类别全局排他 | HXA-238 已按所有者裁决移除 | 不因类别/用户路径锁结果；保留真实权限、token/绑定校验、内部状态短同步及实际引擎容量，不重开旧全局屏障 |
+| [AutomationActions](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/AutomationActions.kt)：send/publish 等点击拒绝 | 过粗业务限制的候选改进 | 在真实目标/内容/授权可绑定时评估精确 ASK/ALLOW；身份无法保证的情况仍拒绝或请求用户，不用模型自报安全替代 |
+| [AutomationTools](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/tools/AutomationTools.kt)：`action` 将非成功统一标记 `sideEffectFree=true` | 执行反馈正确性风险 | 先按发出前/后构造反例并修正结果事实；尚未证明真实设备重复提交，不以扩大重试掩盖 |
+| 同文件 `wait/findJson` 与 [AutomationWaiter](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/automation/AutomationWaiter.kt) | 生产/测试接线与结果表达问题 | 验证真实生产路径，补原因、快照来源及截断，不重新造 UI 等待系统 |
+| [EffectFootprintBuilder](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/EffectFootprint.kt)：原 Accessibility/写/代码类别全局排他 | HXA-238 已按所有者裁决移除 | 不因类别/用户路径锁结果；保留真实权限、token/绑定校验、内部状态短同步及实际引擎容量，不重开旧全局屏障 |
 | [HXA-232](../completion-records/HXA-232.md) 与 [Goal ADR](../adr/goal/001-lifecycle-and-completion.md) 的有界恢复核查 | 已接受实现与待评估策略分开 | 原执行器对账/去重/账本继续保留；核查限额和核查结束后的失败是当前策略，不作为所有未来恢复的永久终点 |
 | Goal 的自然语言完成判断、可选确定性验收 | 已正确区分模型判断和平台事实 | 不重开通用强制 verifier；恢复核查完成不冒充原任务完成 |
 | Mobile Use 锁屏/截图/渠道条件 | 平台能力、当前许可策略与候选功能分别记录 | 复用专题的状态事实；不默认建立“所有受阻任务都等待人工”的新工作流，不从亮屏/ADB 推导解锁资格或商店准入 |
@@ -1523,13 +1523,13 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 
 | 11 月 6 日观察及源码入口 | 当时的设计判断 |
 | --- | --- |
-| [TurnEngine](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/core/agent/src/main/kotlin/com/helix/core/agent/runtime/TurnEngine.kt) 和 driver 已在 Core；[RoomTurnLifecycleStore](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/infrastructure/agent/RoomTurnLifecycleStore.kt) 实现持久命令 | HXA-287 A/B/C 已交付，不重新排“抽离完整 Engine” |
-| [ChatService](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/chat/ChatService.kt) 仍构造 runtime、gateway、AgentLoopHost，并协调 draft/screen | 剩余问题是装配寄居表现门面，不是第二 Engine 或文件长本身 |
-| [DefaultAppContainer](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt) 从 Application 反向取 knowledge/account，并在构造期启动观察与恢复 | 组合根合法；需要显式输入及一次启动/关闭的生命周期边界 |
-| [TurnSubmissionCommandHandler](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/application/agent/TurnSubmissionCommandHandler.kt) 仍依赖具体 ProviderService、HelixStorage 与 infrastructure snapshot | application 目前是职责目录，不是完整中立的编译边界 |
-| [ChatScreen](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/ui/ChatScreen.kt) / [ConversationSection](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/ui/ConversationSection.kt) 隐式取 knowledge/readAloud | 显式传入状态/动作或窄服务；不引入新的全局服务容器 |
-| [SessionInputModels](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/core/storage/src/main/kotlin/com/helix/core/storage/repository/SessionInputModels.kt) 混合输入命令与持久记录，UI 使用 storage 的 InputSkillActivation | 按真实语义迁移类型，不能把所有存储 DTO 一股脑搬进 core:model |
-| [SystemPromptContext](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/application/context/SystemPromptContext.kt) 已有统一来源/授权处理，但依赖具体存储与 MemoryService | 分离事实取得与纯内容映射；不重建 Compiler 或改变检索策略 |
+| [TurnEngine](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/core/agent/src/main/kotlin/com/hilex/core/agent/runtime/TurnEngine.kt) 和 driver 已在 Core；[RoomTurnLifecycleStore](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnLifecycleStore.kt) 实现持久命令 | HXA-287 A/B/C 已交付，不重新排“抽离完整 Engine” |
+| [ChatService](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/chat/ChatService.kt) 仍构造 runtime、gateway、AgentLoopHost，并协调 draft/screen | 剩余问题是装配寄居表现门面，不是第二 Engine 或文件长本身 |
+| [DefaultAppContainer](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt) 从 Application 反向取 knowledge/account，并在构造期启动观察与恢复 | 组合根合法；需要显式输入及一次启动/关闭的生命周期边界 |
+| [TurnSubmissionCommandHandler](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/application/agent/TurnSubmissionCommandHandler.kt) 仍依赖具体 ProviderService、HelixStorage 与 infrastructure snapshot | application 目前是职责目录，不是完整中立的编译边界 |
+| [ChatScreen](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/ui/ChatScreen.kt) / [ConversationSection](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/ui/ConversationSection.kt) 隐式取 knowledge/readAloud | 显式传入状态/动作或窄服务；不引入新的全局服务容器 |
+| [SessionInputModels](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/core/storage/src/main/kotlin/com/hilex/core/storage/repository/SessionInputModels.kt) 混合输入命令与持久记录，UI 使用 storage 的 InputSkillActivation | 按真实语义迁移类型，不能把所有存储 DTO 一股脑搬进 core:model |
+| [SystemPromptContext](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/application/context/SystemPromptContext.kt) 已有统一来源/授权处理，但依赖具体存储与 MemoryService | 分离事实取得与纯内容映射；不重建 Compiler 或改变检索策略 |
 | [根构建配置](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/build.gradle.kts) 已有集中式模块依赖表，项目依赖使用 implementation；[架构护栏](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/scripts/tests/test_agent_layer_boundaries.py) 已限制 Core/App/UI 方向 | 并非完全没有依赖治理；仍需防止同 App 模块内绕行及未覆盖的 application→infrastructure 依赖 |
 
 **2026-11-12 Goal 协调与工具网关剩余存储依赖收敛：**
@@ -1660,19 +1660,19 @@ feature 内优先按能力组织，再区分 presentation/application；不把�
 | 当前名称/位置 | 问题与目标 | 候选调整及实施阶段 |
 | --- | --- | --- |
 | `core/storage` / `:core:storage` | Room/ContentStore 基础设施与上层输入契约混在一起；Core 路径掩盖真实依赖 | C 先归位业务契约，E 再将持久实现迁到 `infrastructure/storage` / `:infrastructure:storage`；不是整个目录直接平移 |
-| [ChatService](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/chat/ChatService.kt) | 同时承担表现协调、输入动作和运行装配，名称无法说明剩余职责 | B/C 先复用现有协作者并迁出装配、应用命令；若仅剩表现协调可用 `ConversationPresenter`，仅在确属 ViewModel 生命周期时用 `ConversationViewModel`，没有独立职责则删除原总入口；不换成同样宽泛的 `ConversationManager` / `AgentService` |
-| [chat/ChatImagePreview](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/chat/ChatImagePreview.kt) 与 [ui/ChatImagePreview](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/helix/app/ui/ChatImagePreview.kt) | 同名文件分别负责受约束图片读取与 Compose 展示，搜索时难以辨认层次 | B 的相关 UI/读取边界切片中，读取实现可改为 `ConversationImageReader`，UI 文件保留 Preview 或用 `ConversationImagePreview`；不合并两层，不丢会话绑定、哈希和大小验证 |
-| [SessionInputModels](../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/repository/SessionInputModels.kt) | 输入规格、配置、接受结果与持久记录同处 repository 包 | C 按用户意图、已验证快照、持久记录分清归属；文件可用 `SessionInput.kt`、`SessionInputRecord.kt` 等主要概念命名，不强制每类型一文件，不把所有 Spec 机械改成 Command |
-| [AgentLoopHost](../../app/src/main/kotlin/com/helix/app/agent/AgentLoopHost.kt) | 实现 TurnLoopRunner，负责 Core Loop 的应用接线与 Goal 时间控制；Host 表意偏宽 | B 明确剩余职责后可用 `AppTurnLoopRunner`；继续调用唯一 Core AgentLoop，不因改名创建第二 Engine/Loop |
-| [SystemPromptContext](../../app/src/main/kotlin/com/helix/app/application/context/SystemPromptContext.kt) | 名称像数据对象，实际涉及事实取得、来源注册和内容组装 | D 分离事实读取与映射后，组装部分可用 `SystemPromptAssembler`；复用 PromptRegistry/Compiler，不只改名或顺带改检索策略 |
-| [RoomToolSettlementWriter](../../app/src/main/kotlin/com/helix/app/infrastructure/tools/RoomToolSettlementWriter.kt) | 已迁入 infrastructure，应用结算仅依赖完整命令端口 | 保持 ToolResult/ToolCall/budget 原子结算；拒绝路径的审计与预算由同一 Room adapter 提交，不暴露通用事务回调 |
-| [TurnRuntimeSnapshot](../../app/src/main/kotlin/com/helix/app/infrastructure/agent/TurnRuntimeRecordCodec.kt) | 应用消费的配置/用量快照藏在基础设施 Codec 文件中，容易混同实时观察状态 | C 将类型独立到实际契约归属；只有需要明确区分实时快照时才考虑 `PersistedTurnRuntimeSnapshot`，不能把它改成 UiState 或丢掉持久配置/用量语义 |
+| [ChatService](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/chat/ChatService.kt) | 同时承担表现协调、输入动作和运行装配，名称无法说明剩余职责 | B/C 先复用现有协作者并迁出装配、应用命令；若仅剩表现协调可用 `ConversationPresenter`，仅在确属 ViewModel 生命周期时用 `ConversationViewModel`，没有独立职责则删除原总入口；不换成同样宽泛的 `ConversationManager` / `AgentService` |
+| [chat/ChatImagePreview](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/chat/ChatImagePreview.kt) 与 [ui/ChatImagePreview](https://github.com/dollarser/helix-agent/blob/031042299b05bd39cf197267b98d2c8cbd7953b8/app/src/main/kotlin/com/hilex/app/ui/ChatImagePreview.kt) | 同名文件分别负责受约束图片读取与 Compose 展示，搜索时难以辨认层次 | B 的相关 UI/读取边界切片中，读取实现可改为 `ConversationImageReader`，UI 文件保留 Preview 或用 `ConversationImagePreview`；不合并两层，不丢会话绑定、哈希和大小验证 |
+| [SessionInputModels](../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/repository/SessionInputModels.kt) | 输入规格、配置、接受结果与持久记录同处 repository 包 | C 按用户意图、已验证快照、持久记录分清归属；文件可用 `SessionInput.kt`、`SessionInputRecord.kt` 等主要概念命名，不强制每类型一文件，不把所有 Spec 机械改成 Command |
+| [AgentLoopHost](../../app/src/main/kotlin/com/hilex/app/agent/AgentLoopHost.kt) | 实现 TurnLoopRunner，负责 Core Loop 的应用接线与 Goal 时间控制；Host 表意偏宽 | B 明确剩余职责后可用 `AppTurnLoopRunner`；继续调用唯一 Core AgentLoop，不因改名创建第二 Engine/Loop |
+| [SystemPromptContext](../../app/src/main/kotlin/com/hilex/app/application/context/SystemPromptContext.kt) | 名称像数据对象，实际涉及事实取得、来源注册和内容组装 | D 分离事实读取与映射后，组装部分可用 `SystemPromptAssembler`；复用 PromptRegistry/Compiler，不只改名或顺带改检索策略 |
+| [RoomToolSettlementWriter](../../app/src/main/kotlin/com/hilex/app/infrastructure/tools/RoomToolSettlementWriter.kt) | 已迁入 infrastructure，应用结算仅依赖完整命令端口 | 保持 ToolResult/ToolCall/budget 原子结算；拒绝路径的审计与预算由同一 Room adapter 提交，不暴露通用事务回调 |
+| [TurnRuntimeSnapshot](../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/TurnRuntimeRecordCodec.kt) | 应用消费的配置/用量快照藏在基础设施 Codec 文件中，容易混同实时观察状态 | C 将类型独立到实际契约归属；只有需要明确区分实时快照时才考虑 `PersistedTurnRuntimeSnapshot`，不能把它改成 UiState 或丢掉持久配置/用量语义 |
 
 **名字准确时，优先调整归属，不强制改名：**
 
-- [AppAgentRuntime](../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt) 是真实 AgentRuntime 应用适配，不是旧兼容壳。第二阶段已从 chat 迁至 application/agent；保留提交、取消和晚订阅持久终态补发，新增改动验收状态见 24.1。
-- [DefaultAppContainer](../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt) 是合法组合根。B 分离构造与启动/观察/恢复生命周期，不为消除 Default 创建一组互相查询的 Container。
-- [GoalRunSettlement](../../app/src/main/kotlin/com/helix/app/agent/GoalRunSettlement.kt)、[GoalTimeBudget](../../app/src/main/kotlin/com/helix/app/agent/GoalTimeBudget.kt)、[GoalDetachedBudget](../../app/src/main/kotlin/com/helix/app/agent/GoalDetachedBudget.kt) 的词汇对应真实结算、预算和执行生命周期。C 按规则与持久实现归位，不仅因旧 agent 包或 Detached 字样改名。
+- [AppAgentRuntime](../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt) 是真实 AgentRuntime 应用适配，不是旧兼容壳。第二阶段已从 chat 迁至 application/agent；保留提交、取消和晚订阅持久终态补发，新增改动验收状态见 24.1。
+- [DefaultAppContainer](../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt) 是合法组合根。B 分离构造与启动/观察/恢复生命周期，不为消除 Default 创建一组互相查询的 Container。
+- [GoalRunSettlement](../../app/src/main/kotlin/com/hilex/app/agent/GoalRunSettlement.kt)、[GoalTimeBudget](../../app/src/main/kotlin/com/hilex/app/agent/GoalTimeBudget.kt)、[GoalDetachedBudget](../../app/src/main/kotlin/com/hilex/app/agent/GoalDetachedBudget.kt) 的词汇对应真实结算、预算和执行生命周期。C 按规则与持久实现归位，不仅因旧 agent 包或 Detached 字样改名。
 - `TurnEngine`、`AgentLoop`、`TurnSubmissionCommandHandler`、职责明确的 Registry/Dispatcher/Codec 与 Room 适配器可保留。`ChatScreen`、`ChatUiModels` 在纯展示层仍合理；不全仓替换 Chat/App/Default/Host/Service 后缀。
 
 **历史字样必须按行为核实：**`ChatService.completedLegacySubmission()` 仍由提交回执恢复调用，依据已持久化 Turn/输入核对请求身份。C 可考虑改为 `submissionOutcomeFromPersistedTurn()`，但先核对当前生产者、缺失输入记录时的恢复路径与测试：仍服务当前正确性则保留行为并准确命名；只有证明仅服务已废弃内部格式才删除。`legacyScopeRoots` 等字段也不能按名称判死；平台/外部协议/插件的 Compatibility 可能是当前支持能力，而非旧内部兼容。不得用重命名掩盖实际应删除的废弃路径，也不得用删除旧名绕过身份、授权或恢复保证。

@@ -143,7 +143,7 @@
 +            com.helix.app.provider.ProviderChannelPolicy.groups(
 +                com.helix.app.provider.SubscriptionProviderModule.providerIds.isNotEmpty(),
 +            )
-+        if (com.helix.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT in managedGroups) {
++        if (com.hilex.core.model.ProviderProvisioningKind.MANAGED_ACCOUNT in managedGroups) {
 +            compose.onNodeWithTag("provider-group-MANAGED_ACCOUNT").assertIsDisplayed()
 +        } else {
 +            compose.onNodeWithTag("provider-group-MANAGED_ACCOUNT").assertDoesNotExist()

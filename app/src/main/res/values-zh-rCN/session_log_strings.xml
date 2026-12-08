@@ -1,0 +1,11 @@
+<resources>
+    <string name="session_log_browse">按会话查看</string>
+    <string name="session_log_current">查看会话日志</string>
+    <string name="session_log_search">会话名称或 ID</string>
+    <string name="session_log_turn">第 %1$d 轮</string>
+    <string name="session_log_empty">暂无会话</string>
+    <string name="session_log_no_sessions">没有匹配的会话</string>
+    <string name="session_log_no_turns">该会话暂无轮次</string>
+    <string name="session_log_missing">会话已不存在</string>
+    <string name="session_log_more">查看更多会话</string>
+</resources>

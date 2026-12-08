@@ -35,11 +35,11 @@ _evidence_spec = importlib.util.spec_from_file_location(
 _evidence = importlib.util.module_from_spec(_evidence_spec)
 _evidence_spec.loader.exec_module(_evidence)
 
-PACKAGE = "com.helix.feature.browser.test"
+PACKAGE = "com.hilex.feature.browser.test"
 COMPONENT = PACKAGE + "/androidx.test.runner.AndroidJUnitRunner"
-TEST_CLASS = "com.helix.feature.browser.BrowserAutofillSoakDeviceTest"
+TEST_CLASS = "com.hilex.feature.browser.BrowserAutofillSoakDeviceTest"
 APK_REL = pathlib.Path("feature/browser/build/outputs/apk/androidTest/debug/browser-debug-androidTest.apk")
-DEVICE_FILES = "/sdcard/Android/data/com.helix.feature.browser.test/files"
+DEVICE_FILES = "/sdcard/Android/data/com.hilex.feature.browser.test/files"
 APK_SNAP = "apks/" + PACKAGE + ".apk"
 RESULT_STATES = ["PASS", "FAIL_FUNCTIONAL", "FAIL_RESOURCE", "INFRA_INTERRUPTED", "INCONCLUSIVE", "CANCELLED"]
 
@@ -80,7 +80,7 @@ ACTIVE_WATCHDOG = lambda cycle: max(WATCHDOG_S, cycle + 60)
 DISK_START_MIN_GB = 20
 DISK_STOP_MIN_GB = 5
 LOGCAT_ROTATE_MB = 200
-AUTOFILL_ON_COMPONENT = PACKAGE + "/com.helix.feature.browser.FixtureAutofillService"
+AUTOFILL_ON_COMPONENT = PACKAGE + "/com.hilex.feature.browser.FixtureAutofillService"
 
 _cancelled = False
 

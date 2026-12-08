@@ -38,7 +38,7 @@ subprocess.run([adb, "-s", serial, "logcat", "-b", "all", "-c"], check=True)
 
 result = subprocess.run([
     adb, "-s", serial, "shell", "am", "instrument", "-w",
-    "-e", "class", "com.helix.app.ExtensionJourneyDeviceTest#recoverExtensionJourneyScope",
+    "-e", "class", "com.hilex.app.ExtensionJourneyDeviceTest#recoverExtensionJourneyScope",
     "-e", "extensionJourneyPhase", "recover",
     runner,
 ], text=True, capture_output=True, timeout=600)
@@ -55,7 +55,7 @@ raw, prior = split_recovery_log(raw, seed_pid)
     "verificationSha256": sha256(output / "extension-recovery-logcat.txt"),
 }, indent=2))
 records = test_records(raw)
-assert set(records) == {"com.helix.app.ExtensionJourneyDeviceTest#recoverExtensionJourneyScope"}
+assert set(records) == {"com.hilex.app.ExtensionJourneyDeviceTest#recoverExtensionJourneyScope"}
 assert all(row["status"] == "passed" for row in records.values()), "Recovery method did not pass"
 sys.stdout.write(result.stdout + ("\n" if result.stdout and not result.stdout.endswith("\n") else ""))
 if result.returncode != 0:

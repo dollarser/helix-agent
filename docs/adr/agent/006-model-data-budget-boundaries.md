@@ -12,8 +12,8 @@ Deciders: Project owner（授权在独立 worktree 优化工具回显、模型�
 ## Decision
 
 - 聊天气泡只投影用户与助手正文。工具调用、结果、压缩 checkpoint 保留持久记录和协议配对，工具过程从现有可展开工具时间线查看；不按内容是否像 JSON 删除真实用户/助手正文。
-- 模型仍收到 TOOL 结果。已知 QuickJS 包装中的 JSON 字符串可解码一层，保留业务字段；未知格式原样保留，不递归删用户字段。
-- 大于 32 KiB 的已结算成功结果或失败诊断，在 `tools_read_result` 已注册且该会话启用时，模型投影为明确标注截断的 JSON，含 `resultRef`、前 2048 个 Unicode code point、`nextOffset` 和总字符数。完整正文仍在 `tool_results`/内容存储；失败诊断不冒充验证成功。读取工具被禁用时不生成无法读取的新投影。
+- 模型仍收到 TOOL 结果。可信生产者可在生成结果时选择模型所需业务字段；QuickJS 在其包装边界解释一次。保留原正文、校验与来源，未知业务字段不递归过滤。
+- 依本次请求预算投影成功结果与失败诊断。32 KiB UTF-8 为初始内联阈值，超阈值或整批超出可用预算时给出有界预览，保留原调用身份和必要状态。预览与 Unicode 偏移指向同一已保存正文。仅当当前会话的 `tools_read_result` 可用且引用有效时提供补读动作，否则说明省略范围和原因。必要配对仍超窗时沿用压缩或容量停止。
 - `tools_read_result` 是本地只读工具，走既有 schema、授权、执行限制和审计管线。引用包含本地 Turn/ToolCall ID；执行器以 Dispatcher 注入的会话与 Turn 验证归属，返回同会话已验证的成功正文，或已保存的 FAILED/NEEDS_REVIEW/INTERRUPTED 诊断。`sourceStatus` 和 `sourceVerified` 保留原动作事实，读取成功不表示原动作成功。`contentKind=tool_result` 区别结果正文与另行捕获的 stdout/stderr；受管执行保留已知退出码和日志截断事实，仅在原调用具有可读取的日志证据且本会话可使用日志读取工具时推荐 `logRef`/`logReadTool`，正文没有 stderr 不证明日志未保存。每页默认/最多 8192 个 code point，可用 `maxCharacters` 请求 1–8192 的较小页面，输出最多 64 KiB，期限 5 秒；取消、过期、缺失、未结算或校验失败返回相应结果，不执行原工具、不读取任意路径、不扩大授权。原工具输出受框架 8 MiB 硬上限约束；此实现按页输出但每次读取会校验完整原内容，不承诺文件流式随机访问。
 - 上下文预检、Turn 准入和 Goal 预留共用输入估算，包括指令、历史/工具参数、工具 schema、消息协议开销和图片余量。Provider 报告用量优先；缺失时保守估算，部分输出工具参数也计费。估算不是模型 tokenizer 的精确计数；已有实际输入校准仍保留。
 - 单次输出、消息数量、Provider 窗口和压缩失败分别诊断。累计资源上限字段诊断为 null，旧错误码只作历史记录解释。每次调用通过 `budget.request` 保存压缩前上下文与预算快照，`budget.admitted` 保存实际获准任务/摘要请求的估算与输出上限，`budget.result` 保存结算与用量来源，`context.compaction` 保存摘要结果。元数据带格式版本，单条不超过 512 字符，不含正文、凭据或外部地址。
@@ -54,6 +54,10 @@ Memory 已有受控 list/search/read；摘要前缀不代表全文不可读取�
 - [实施状态](../../development/status.md)
 
 ## Decision history
+
+- 2026-12-08：同一回合中，连续且完整内联的 `ui_snapshot` 若页面状态、节点顺序与动作目标等价，较早结果保留本次元数据和调用引用，最后一次保留完整节点与操作句柄。失败、截断和预算预览打断比较。每次缩短旧快照后，按原整请求预算和优先级重新考虑未能内联的正文；新的请求重新选择投影。[Anthropic context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing) 提供将早期工具正文替换为占位、保留近期结果的先例；页面等价与句柄有效范围由本地观察决定。
+
+- 2026-12-06：所有者批准依每次实际请求的预算、提供方能力与授权交付有类型结果。图片采集、请求编译、观察到的传输分别记录。保留源截断、失败与未知效果的原结算语义。实施与验收单列于[工具结果与模型交付](../../architecture/tool-result-delivery.md)。
 
 - 2026-11-13：每个实际获准请求增加有界`tools.cost`诊断：最终modelSchema估算字节/token、工具数及最重三项的原请求索引。索引对应同次manifest的工具顺序，不记录名称、描述、schema正文或凭据；明确4字节/token与既有每工具包络估算，不伪称服务端tokenizer或实际传输字节。全量绑定仍由manifest保存，不用Top项代替；任务/摘要和真实usage仍按原字段分别记账。
 

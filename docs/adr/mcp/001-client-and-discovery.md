@@ -71,6 +71,12 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 ## Decision history
 
+- 2026-12-04：当用途搜索返回的工具不能完成任务时，基础提示引导模型按实现方式查找。Android 公共 API 对应 `code_javascript_run`，Linux 环境的命令对应 `bash`。模型沿用精确名称搜索，再按当前请求提供的 schema、执行环境和权限行动。依据是 Gemini CLI 在系统提示中点名通用 shell 的适用环境，以及 Claude Code 分别提供通用命令执行和延迟工具发现。两个运行环境的映射是 Helix 本地选择。此前两次真实会话连续搜索专用设备工具共七次，均未发现可用的原生脚本入口。[Gemini CLI 系统提示](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/core/prompts.ts) · [Claude Code 工具参考](https://code.claude.com/docs/en/tools-reference)
+
+  API 36 Developer Debug 覆盖安装后，在两个全新完全访问会话中逐字重放原问题。型号和 Android 版本用例搜索三次，硬件平台用例搜索两次；两者最后一次搜索都包含脚本工具名，随后模型请求曝光其 schema，各执行一段原生脚本。回执与最终回答分别为 `sdk_gphone64_arm64` / `16` 和 `ranchu`，与 `getprop` 一致。完整 Debug 门禁通过。此次实测限于这两个问题及该模拟器，原始搜索、请求工具表和回执见 `build/discovery-runtime-live-{0,1}.json`。
+
+- 2026-12-03：`tools_search` 的匹配项返回名称、描述、来源和类别。模型按下一次请求中提供的名称调用，版本选择、快照校验与审计由宿主完成。[Anthropic Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) 以 `tool_reference.tool_name` 引用发现项，未命中时返回空引用；[OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search) 按名称空间加载延迟提供的工具定义。Helix 保留来源与下一请求可用的提示，使同名远端动作和曝光时机可辨。
+
 - 2026-11-26：模型可用单个用途查询发现工具，已知名称可直接查找。[Claude Code](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) 支持按需发现，[Codex 固定提交](https://github.com/openai/codex/blob/0c7362d121d1c7f69540262425fd4e2209fd8e8d/codex-rs/core/src/tools/handlers/tool_search.rs) 接受普通查询并限制结果，[Anthropic 托管搜索](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#response-format) 分别返回匹配引用或空列表。Helix 按查询条件给出恢复提示：保留用户指定的服务，防止改投同名动作；模型为检索附加的类别可去掉。具体提示、返回上限及下一请求加载时机由 Helix 定义。
 
 - 2026-11-28（精确来源筛选）：`tools_search.source` 使用目录返回的来源 ID，去除首尾空白后区分大小写。分别注册的 `mcp:Notes` 与 `mcp:notes` 可以有同名动作，选中的来源被禁用时返回空集。自由文本仍可跨来源检索。Gemini CLI 和 Codex 均保留服务器与原工具的映射；大小写匹配是 Helix 目录身份的本地约定。[Gemini CLI v0.10.0](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/tools/mcp-tool.ts#L81-L100) · [Codex rust-v0.46.0](https://github.com/openai/codex/blob/rust-v0.46.0/codex-rs/core/src/mcp_connection_manager.rs#L350-L354)

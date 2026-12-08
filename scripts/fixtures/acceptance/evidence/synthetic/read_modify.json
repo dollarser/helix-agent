@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.TaskJourneyDeviceTest",
+  "test_class": "com.hilex.app.TaskJourneyDeviceTest",
   "test_method": "taskArtifactsDialogListsByRealOwnership",
   "status": "passed",
   "metrics": {

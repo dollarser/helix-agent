@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill the result owner after fetch, durable persistence, or acknowledgement; never resubmit."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import json
@@ -11,8 +12,8 @@ import time
 
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 
-PACKAGE = 'com.helix.agent.developer'
-SERVICE = 'com.helix.runtime.cli.app.CliRuntimeService'
+PACKAGE = ADVANCED
+SERVICE = 'com.hilex.runtime.cli.app.CliRuntimeService'
 COMPONENT = PACKAGE + '/' + SERVICE
 
 
@@ -75,12 +76,14 @@ def main():
         parser.error('--local-only requires --boundary acknowledged')
     if args.expired and (args.local_only or args.boundary == 'acknowledged'):
         parser.error('--expired requires unacknowledged online fixture')
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for pkg, path in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for pkg, path in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', pkg], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest(), pkg
@@ -103,10 +106,10 @@ def main():
                 age_owned_result(base, job, args.output)
             log = args.output / f'cli-owner-{phase}.log'
             cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                'com.helix.app.provider.CliResultOwnerKillDeviceTest', '-e', 'cli.result.phase', phase,
+                'com.hilex.app.provider.CliResultOwnerKillDeviceTest', '-e', 'cli.result.phase', phase,
                 '-e', 'cli.result.expired', str(args.expired).lower(),
                 '-e', 'cli.result.boundary', args.boundary, '-e', 'cli.result.localOnly', str(args.local_only).lower(),
-                'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+                instrumentation_runner(ADVANCED)]
             with log.open('w') as output:
                 proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
                 if phase == 'prepare':
@@ -121,7 +124,7 @@ def main():
                         raise RuntimeError(f'No ready Job boundary: {log}; inspect owned fixture before continuing')
                     pid, job = match.groups()
                     runtime = subprocess.check_output(base + ['shell', 'pidof', PACKAGE + ':subscriptions'], text=True).split()
-                    kill_emulator_app(base, 'com.helix.agent.developer', pid)
+                    kill_emulator_app(base, ADVANCED, pid)
                     proc.wait(timeout=10)
                     assert 'shortMsg=Process crashed.' in log.read_text()
                     records.append(dict(phase=phase, job=job, mainPid=int(pid), runtimePids=runtime,

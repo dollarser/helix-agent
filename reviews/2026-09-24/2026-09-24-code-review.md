@@ -339,7 +339,7 @@ HelixApp (MainActivity.kt:176)
 ### P0-1：进程在并行工具批次中死亡后，恢复流程**永久失效**
 
 **位置**
-- `core/agent/src/main/kotlin/com/helix/core/agent/RecoveryCoordinator.kt:32-36`
+- `core/agent/src/main/kotlin/com/hilex/core/agent/RecoveryCoordinator.kt:32-36`
 - `app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:135-148`
 - `app/src/main/kotlin/com/helix/app/HelixApplication.kt:68-85`
 

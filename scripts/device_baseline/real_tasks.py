@@ -145,7 +145,7 @@ def main():
     if args.freeze_manifest:
         if args.batch:
             parser.error("Choose either freeze or summary")
-        source = Path(__file__).resolve().parents[2] / "app/src/main/kotlin/com/helix/app/provider/BuiltInModel.kt"
+        source = Path(__file__).resolve().parents[2] / "app/src/main/kotlin/com/hilex/app/provider/BuiltInModel.kt"
         result = freeze_manifest(load(args.freeze_manifest), source.read_text())
         with args.output.open("x") as stream:
             json.dump(result, stream, ensure_ascii=False, indent=2)

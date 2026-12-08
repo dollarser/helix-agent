@@ -4,6 +4,7 @@
 Requires the matching developer app and test APK already installed, and emulator su.
 Only the dedicated test fixture database is reset. No Runtime credentials are touched.
 """
+from candidate_identity import ADVANCED, instrumentation_runner
 import argparse
 import json
 import os
@@ -12,9 +13,9 @@ import re
 import subprocess
 import time
 
-PACKAGE = 'com.helix.agent.developer'
-RUNNER = PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner'
-TEST = 'com.helix.app.goal.GoalEvidenceProcessKillDeviceTest'
+PACKAGE = ADVANCED
+RUNNER = instrumentation_runner(PACKAGE)
+TEST = 'com.hilex.app.goal.GoalEvidenceProcessKillDeviceTest'
 
 
 def exercise(prefix, output, boundary):

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator app during approved isolated JavaScript execution; verify no startup replay."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -23,6 +24,11 @@ class Fixture(http.server.BaseHTTPRequestHandler):
     recovering = False
     execution_requests = 0
     lock = threading.Lock()
+
+    def end_headers(self):
+        # This HTTP/1.0 fixture closes each response; one-shot clients must open a new socket.
+        self.send_header("Connection", "close")
+        super().end_headers()
 
     def log_message(self, *_args):
         pass
@@ -57,10 +63,17 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         with self.lock:
             type(self).model_requests += 1
         match = re.search(r'JS_KILL_TOOL=([^\s"\\]+)', json.dumps(request))
-        tool = match.group(1) if match else 'echo'
-        args = json.dumps({'code': 'while (true) {}'}) if match else '{"text":"probe"}'
+        tool = 'echo'
+        args = '{"text":"probe"}'
         has_tools = bool(request.get('tools'))
         if match and not self.recovering:
+            declarations = [entry['function'] for entry in request.get('tools', [])]
+            names = [fn['name'] for fn in declarations if fn['description'].startswith('Fresh QuickJS function body;')]
+            if len(names) != 1:
+                self.send_error(422, 'The fixture requires one declared QuickJS tool')
+                return
+            tool = names[0]
+            args = json.dumps({'access': 'isolated', 'code': 'while (true) {}'})
             type(self).execution_requests += 1
         if self.recovering:
             has_tools = False
@@ -76,7 +89,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
 def workers(base):
     lines = subprocess.check_output(base + ['shell', 'ps', '-A', '-o', 'PID,NAME'], text=True).splitlines()
     return [int(line.split()[0]) for line in lines if len(line.split()) == 2 and
-            line.split()[1].startswith('com.helix.agent.developer:helix_js')]
+            line.split()[1].startswith(f'{ADVANCED}:helix_js')]
 
 
 def cpu_sample(base, pid):
@@ -108,8 +121,8 @@ def await_executing_worker(base):
 def phase(base, port, name, output):
     path = output / f'js-kill-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-        'com.helix.app.eval.JavascriptProcessKillDeviceTest', '-e', 'js.kill.port', str(port),
-        '-e', 'js.kill.phase', name, '-e', 'js.kill.boundary', Fixture.boundary, 'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+        'com.hilex.app.eval.JavascriptProcessKillDeviceTest', '-e', 'js.kill.port', str(port),
+        '-e', 'js.kill.phase', name, '-e', 'js.kill.boundary', Fixture.boundary, instrumentation_runner(ADVANCED)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -127,7 +140,7 @@ def phase(base, port, name, output):
                 worker = None
             else:
                 worker = await_executing_worker(base)
-            kill_emulator_app(base, 'com.helix.agent.developer', match.group(1))
+            kill_emulator_app(base, ADVANCED, match.group(1))
             proc.wait(timeout=15)
             assert 'shortMsg=Process crashed.' in path.read_text()
             deadline = time.monotonic() + 15
@@ -157,13 +170,15 @@ def main():
     Fixture.after_recovery = args.after_recovery
     Fixture.call_id = args.call_id
     Fixture.boundary = args.boundary
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     assert not workers(base), "Existing isolated worker must be inspected first"
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for package, relative in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for package, relative in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', package], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(relative).read_bytes()).hexdigest(), package
@@ -179,12 +194,8 @@ def main():
         recovery_phases = ['recover', 'resolve-denial', 'verify-denial'] if args.after_recovery == 'deny' else ['recover', 'recover-final']
         for name in recovery_phases:
             records.append(phase(base, server.server_port, name, args.output))
-            if Fixture.boundary == 'approval':
-                assert Fixture.execution_requests == 1, 'Original script was requested again'
-                assert 0 <= Fixture.model_requests - before <= 1, 'Recovery inspection was duplicated'
-            else:
-                assert Fixture.execution_requests == 1, 'Original script was requested more than once'
-                assert Fixture.model_requests - before <= 1, 'Recovery inspection was duplicated'
+            assert Fixture.execution_requests == 1, 'Original script was requested again'
+            assert Fixture.model_requests == before, 'Host-only recovery sent a model request'
             assert not workers(base), 'Startup recreated an isolated worker'
         result = dict(serial=args.serial, boundary=args.boundary, afterRecovery=args.after_recovery, records=records, installedApks=hashes,
                       modelRequests=Fixture.model_requests, recoveryModelRequests=Fixture.model_requests-before,

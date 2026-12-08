@@ -38,8 +38,8 @@ ChatContextProjection 在选择完成的 ModelCall 前先过滤 Turn 终态，�
 
 ```bash
 ./gradlew :core:agent:test :core:storage:testDebugUnitTest \
-  :app:testDeveloperDebugUnitTest --tests 'com.helix.app.agent.ChatContextUsageTest' \
-  --tests 'com.helix.app.chat.SessionInput*Test' --tests 'com.helix.app.ui.ConversationDraft*Test' \
+  :app:testDeveloperDebugUnitTest --tests 'com.hilex.app.agent.ChatContextUsageTest' \
+  --tests 'com.hilex.app.chat.SessionInput*Test' --tests 'com.hilex.app.ui.ConversationDraft*Test' \
   :app:assembleDeveloperDebug :app:assembleConsumerDebug \
   :app:assembleDeveloperDebugAndroidTest :app:assembleConsumerDebugAndroidTest \
   :core:storage:assembleDebugAndroidTest :app:lintDeveloperDebug :app:lintConsumerDebug \

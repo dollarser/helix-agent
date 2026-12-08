@@ -1,0 +1,187 @@
+package com.hilex.app.infrastructure.tools
+
+import com.hilex.app.application.tools.PrepareToolCall
+import com.hilex.app.application.tools.ScriptParentCommand
+import com.hilex.app.application.tools.ToolCallFact
+import com.hilex.app.application.tools.ToolDispatchCall
+import com.hilex.app.application.tools.ToolDispatchTurn
+import com.hilex.app.application.tools.ToolGatewayStore
+import com.hilex.app.application.tools.ToolLoopHistory
+import com.hilex.app.application.tools.ToolLoopResult
+import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
+import com.hilex.core.agent.ToolLoopProgress
+import com.hilex.core.model.Clock
+import com.hilex.core.model.ToolCallState
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.ToolCallEntity
+import com.hilex.core.storage.repository.ToolCallOrigin
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/** Storage ownership checks and writes share one transaction; scheduler and UI stay outside it. */
+@Suppress("TooManyFunctions") // One adapter implements the gateway persistence boundary.
+internal class RoomToolGatewayStore(
+    private val storage: HelixStorage,
+    private val clock: Clock,
+) : ToolGatewayStore {
+    override fun verifiedReadPayloadHash(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+    ): String? =
+        transaction {
+            val read = storage.toolCalls.byTurnAndCallId(turnId, callId)
+            if (storage.turns.find(turnId)?.sessionId != sessionId || read?.name != "read" ||
+                read.state != "COMPLETED"
+            ) {
+                return@transaction null
+            }
+            storage.toolResults
+                .byToolCall(read.id)
+                ?.takeIf { it.verified && it.status == "SUCCEEDED" }
+                ?.contentRef
+                ?.let(com.hilex.core.storage.content.ContentRef::parse)
+                ?.sha256
+        }
+
+    override fun turn(turnId: String): ToolDispatchTurn {
+        val row = storage.turns.resolve(turnId)
+        return ToolDispatchTurn(row.id, row.sessionId, AutomaticRecoveryPolicy.isInspection(row))
+    }
+
+    override fun batchTurn(
+        turnId: String,
+        sessionId: String,
+        modelCallId: String,
+    ): ToolDispatchTurn =
+        transaction {
+            val turn = turn(turnId)
+            require(turn.sessionId == sessionId) { "TOOL_BATCH_SESSION_MISMATCH" }
+            require(storage.modelCalls.resolve(modelCallId).turnId == turn.id) { "MODEL_CALL_TURN_MISMATCH" }
+            turn
+        }
+
+    override fun canReviewApproval(
+        sessionId: String,
+        turnId: String,
+        callId: String,
+    ): Boolean =
+        transaction {
+            val turn = storage.turns.resolve(turnId)
+            turn.sessionId == sessionId && turn.state == "RUNNING_TOOL" &&
+                storage.toolCalls.byTurnAndCallId(turnId, callId)?.state == ToolCallState.AWAITING_APPROVAL.name
+        }
+
+    override fun awaitingApproval(
+        turnId: String,
+        callId: String,
+    ): String =
+        transaction {
+            val turn = storage.turns.resolve(turnId)
+            storage.toolCalls.byTurnAndCallId(turnId, callId)?.let { row ->
+                storage.toolCalls.updateState(row, ToolCallState.AWAITING_APPROVAL)
+            }
+            turn.sessionId
+        }
+
+    override fun prepare(command: PrepareToolCall): ToolDispatchCall =
+        storage.toolCalls
+            .append(
+                id = command.callId,
+                turnId = command.turnId,
+                callId = command.callId,
+                name = command.name,
+                version = command.version,
+                argsJson = command.argsJson,
+                state = ToolCallState.PENDING.name,
+                modelIntent = command.modelIntent,
+                origin = command.origin?.let { ToolCallOrigin(it.modelCallId, it.callIndex) },
+            ).fact()
+
+    override fun running(rowId: String): ToolCallFact =
+        transaction {
+            val row = storage.toolCalls.resolve(rowId)
+            storage.toolCalls.updateState(row, ToolCallState.RUNNING)
+            ToolCallFact(
+                storage.turns.resolve(row.turnId).sessionId,
+                row.turnId,
+                row.callId,
+                row.name,
+                row.argsJson,
+                row.modelIntent,
+            )
+        }
+
+    override fun directoryRef(sessionId: String): String? = storage.sessions.resolve(sessionId).directoryRef
+
+    override fun reserveGoalCall(
+        turnId: String,
+        callId: String,
+    ): Boolean = transaction { RoomGoalToolCallBudget(storage, clock).reserve(turnId, callId) }
+
+    override fun recordScriptParent(command: ScriptParentCommand) {
+        storage.recordScriptParent(
+            command.sessionId,
+            command.turnId,
+            command.callId,
+            command.parentCallId,
+            command.parentName,
+            command.retainingExecution,
+        )
+    }
+
+    override fun loopHistory(turnId: String): ToolLoopHistory =
+        transaction {
+            val boundary = storage.turns.resolve(turnId).loopResetOrdinal ?: -1L
+            val calls = storage.toolCalls.recentByTurn(turnId, ToolLoopProgress.WINDOW).filter { it.ordinal > boundary }
+            val results =
+                calls
+                    .mapNotNull { call ->
+                        storage.toolResults.byToolCall(call.id)?.let {
+                            call.id to
+                                ToolLoopResult(
+                                    it.id,
+                                    it.toolCallId,
+                                    it.status,
+                                    it.summary,
+                                    it.contentRef,
+                                    it.verified,
+                                )
+                        }
+                    }.toMap()
+            val observations =
+                calls
+                    .mapNotNull { call ->
+                        if (call.state == "COMPLETED" && results[call.id]?.verified == true) {
+                            trustedObservation(call)?.let { call.id to it }
+                        } else {
+                            null
+                        }
+                    }.toMap()
+            ToolLoopHistory(calls.map { it.fact() }, results, observations)
+        }
+
+    override fun resetLoopProgress(turnId: String) = storage.turns.resetLoopProgress(turnId)
+
+    private fun trustedObservation(call: ToolCallEntity): JsonObject? =
+        call.jobObservation?.let { Json.parseToJsonElement(it) as? JsonObject }
+
+    private fun ToolCallEntity.fact() =
+        ToolDispatchCall(
+            id,
+            turnId,
+            callId,
+            name,
+            version,
+            argsJson,
+            argsHash,
+            state,
+            modelIntent,
+        )
+
+    private fun <T> transaction(block: () -> T): T {
+        var result: Result<T>? = null
+        storage.withTransaction { result = Result.success(block()) }
+        return checkNotNull(result).getOrThrow()
+    }
+}

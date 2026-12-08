@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file())
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from android_process_control import kill_emulator_app
 
 SCENARIOS = {"pending", "appended", "http_in_flight", "cancelling"}
@@ -27,16 +28,16 @@ VERIFY_METHODS = {
 }
 BREAKPOINTS = {
     "appended": {
-        "source": ROOT / "app/src/main/kotlin/com/helix/app/chat/ChatService.kt",
+        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
         # TurnCoordinator.start is nested inside launchTurn's transaction. Stop only after
         # the OUTERMOST transaction returned, before the worker can start a model request.
         "marker": "val coordinator = started.coordinator",
-        "class": "com.helix.app.chat.ChatService",
+        "class": "com.hilex.app.chat.ChatService",
     },
     "cancelling": {
-        "source": ROOT / "app/src/main/kotlin/com/helix/app/chat/ChatService.kt",
+        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
         "marker": "publishTurn(TurnUi(turnId, TurnState.CANCELLING",
-        "class": "com.helix.app.chat.ChatService$cancelRuntimeTurn$2",
+        "class": "com.hilex.app.chat.ChatService$cancelRuntimeTurn$2",
     },
 }
 
@@ -50,16 +51,16 @@ package = os.environ["HXA216_PACKAGE"]
 scenario = os.environ["HXA216_SCENARIO"]
 server_port = int(os.environ["HXA216_SERVER_PORT"])
 flavor = os.environ["HXA216_FLAVOR"]
-if package not in ("com.helix.agent", "com.helix.agent.developer"):
+if package not in APPLICATION_IDS.values():
     raise RuntimeError("Refusing to operate on a non-Helix package")
 if scenario not in SCENARIOS:
     raise RuntimeError("Unknown process-recovery scenario: " + scenario)
-if flavor not in ("consumer", "developer"):
-    raise RuntimeError("Unknown debug flavor: " + flavor)
+if APPLICATION_IDS.get(flavor) != package:
+    raise RuntimeError(f"Flavor {flavor} does not match {package}")
 adb_path = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
 base = [adb_path, "-s", serial]
-runner = package + ".test/com.helix.app.HelixAndroidJUnitRunner"
-test_class = "com.helix.app.chat.SessionInputProcessRecoveryDeviceTest"
+runner = instrumentation_runner(package)
+test_class = "com.hilex.app.chat.SessionInputProcessRecoveryDeviceTest"
 
 
 def adb(*args, timeout=40):
@@ -127,7 +128,7 @@ def tap(node):
 
 
 def open_session(title):
-    adb("shell", "am", "start", "-W", "-n", package + "/com.helix.app.MainActivity")
+    adb("shell", "am", "start", "-W", "-n", package + "/com.hilex.app.MainActivity")
     navigation = wait_node(lambda node: node.get("content-desc") in ("应用导航", "App navigation"), "navigation")
     tap(navigation)
     history = wait_node(lambda node: node.get("text") in ("全部会话", "All conversations"), "history")
@@ -378,8 +379,7 @@ finally:
 if scenario in ("pending", "http_in_flight", "cancelling"):
     wait_server(lambda state: state["disconnectedCount"] >= 1, "killed-socket-disconnected", timeout=15)
 
-# Let the separately authorized read-only recovery inspection complete; the old socket
-# already disconnected. Completing new requests does not replay or complete the old attempt.
+# Only the explicitly queued successor can make a new request after the old socket disconnects.
 control("mode", {"mode": "complete"})
 open_session(fixture["title"])
 after_pid = int(adb("shell", "pidof", package).strip())
@@ -394,7 +394,7 @@ if scenario == "cancelling":
 # Delivered inputs no longer have a permanent status panel. Their original request identity,
 # delivery and replay boundaries are asserted below against the server and durable Room facts.
 
-expected_chats = {"pending": 3, "appended": 1, "http_in_flight": 2, "cancelling": 1}[scenario]
+expected_chats = {"pending": 2, "appended": 0, "http_in_flight": 1, "cancelling": 1}[scenario]
 stable = wait_server(lambda state: state["chatCount"] == expected_chats, "after-restart")
 time.sleep(2)
 stable_again = control("state")

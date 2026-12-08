@@ -1,0 +1,29 @@
+<resources>
+    <string name="turn_log_open_calls">View calls for this turn</string>
+    <string name="turn_log_identity">Turn %1$s</string>
+    <string name="turn_log_missing">Turn unavailable</string>
+    <string name="turn_log_empty">No calls recorded for this turn</string>
+    <string name="turn_log_error">Could not load the calls for this turn. Try again.</string>
+    <string name="turn_log_unlinked">Tools without a linked model call</string>
+    <string name="turn_log_model">Model call %1$d</string>
+    <string name="turn_log_tool">Tool · %1$s</string>
+    <string name="turn_log_attempt">Attempt %1$d</string>
+    <string name="turn_log_millis">%1$d ms</string>
+    <string name="turn_log_elapsed">Call duration %1$s</string>
+    <string name="turn_log_input_tokens">Input tokens %1$d</string>
+    <string name="turn_log_output_tokens">Output tokens %1$d</string>
+    <string name="turn_log_queue">Queued %1$s</string>
+    <string name="turn_log_policy">Policy check %1$s</string>
+    <string name="turn_log_approval">Approval wait %1$s</string>
+    <string name="turn_log_execution">Execution through settlement %1$s</string>
+    <string name="turn_log_total">Dispatch through settlement %1$s</string>
+    <string name="turn_log_referenced">Result referenced when compiling model request %1$d</string>
+    <string name="turn_log_delivery_compiled">Compiled request · submission not established</string>
+    <string name="turn_log_delivery_encoded">Attempt %1$d · encoded, submission not confirmed</string>
+    <string name="turn_log_delivery_written">Attempt %1$d · request body written; model use unknown</string>
+    <string name="turn_log_delivery_inline">inline text</string>
+    <string name="turn_log_delivery_preview">text preview (%1$s)</string>
+    <string name="turn_log_delivery_images">%1$d native image(s)</string>
+    <string name="turn_log_delivery_omitted">media omitted (%1$s)</string>
+    <string name="turn_log_delivery_more">%1$d earlier result(s) not listed</string>
+</resources>

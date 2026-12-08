@@ -4,11 +4,11 @@
 
 ## 当前承接（2026-11-18）
 
-以下第 1–11 节保留 2026-10-14/15 设计与验收快照，其中“仅英文”“未传实际渠道”等是当时缺口。当前 [HelixUserGuide](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/HelixUserGuide.kt) 已打包英文与[中文索引/八章](../../../extensions/skills/src/main/resources/helix-docs/index.zh-CN.md)；[HelixHelpIdentity](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/HelixHelpIdentity.kt) 接收宿主 versionName、versionCode、distribution、applicationId 和 debuggable，未提供值保留 null。revision 覆盖实际资源内容，仍不包含 sourceRevision/dirty、签名或正式发布证明。英文正文仍位于 Kotlin，中文为受跟踪资源，不是整库文档自动发布。
+以下第 1–11 节保留 2026-10-14/15 设计与验收快照，其中“仅英文”“未传实际渠道”等是当时缺口。当前 [HelixUserGuide](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HelixUserGuide.kt) 已打包英文与[中文索引/八章](../../../extensions/skills/src/main/resources/helix-docs/index.zh-CN.md)；[HelixHelpIdentity](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HelixHelpIdentity.kt) 接收宿主 versionName、versionCode、distribution、applicationId 和 debuggable，未提供值保留 null。revision 覆盖实际资源内容，仍不包含 sourceRevision/dirty、签名或正式发布证明。英文正文仍位于 Kotlin，中文为受跟踪资源，不是整库文档自动发布。
 
 2026-11-18 文本修订同步英文 Mobile Use 的“插件与专家”入口、电脑 ADB helper 与后台屏边界，并将入门说明从仅自配 API 改为模型来源配置。仍未提供独立内容生成管线、完整模型设置分项说明或截图专题；双语章节主题对应不等于每句内容逐字等价。
 
-本次核对代码与文档事实，并通过 `:extensions:skills:test --tests com.helix.extensions.skills.BuiltInSkillsTest`；未重新运行模型问答、APK 构建或安装；帮助文字修订须随后续成功构建交付，旧 APK 不会因仓库文档更新而改变。下方历史数量、失败和未验证范围保持原日期归属。
+本次核对代码与文档事实，并通过 `:extensions:skills:test --tests com.hilex.extensions.skills.BuiltInSkillsTest`；未重新运行模型问答、APK 构建或安装；帮助文字修订须随后续成功构建交付，旧 APK 不会因仓库文档更新而改变。下方历史数量、失败和未验证范围保持原日期归属。
 
 ## 1. 产品定位与结论
 
@@ -22,16 +22,16 @@
 
 | 方面 | 已核实实现 | 设计影响 |
 | --- | --- | --- |
-| Skill 正文与资源 | [SkillTools](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillTools.kt) 提供 `skills_list/read/read_resource`；[SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) 校验启用、来源和调用资格，内置资源也走同一路径 | 复用 `source/name/snapshotHash`，不新建文档专用读取协议作为前提 |
-| 内置资源完整性 | [SkillLoader.loadBuiltIn](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt) 把资源路径、长度和字节纳入内容 hash；资源只允许 references／assets，拒绝路径穿越 | 可将 manifest、索引、帮助章节打包为资源；包内更新必须更新内容身份 |
-| 装载边界 | [PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) 区分目录、必要短指导和已激活正文；[BrowserPlugin](../../../extensions/browser/src/main/kotlin/com/helix/extensions/browser/BrowserPlugin.kt) 已示范 APK 内 Skill＋参考资料 | 可复用包装方式。当前 packaged resources 是内存字符串 map，按需进入模型不等于资源 IO／内存完全懒加载；MVP 控制包大小 |
-| 工具发现 | [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt) 的 `tools_search` 按名称／描述／来源等发现工具，新 schema 在下一请求生效 | 工具检索不等于 Skill 内容检索。Skill 身份来自 `skills_list` 或真实目录；不能让模型猜 hash，不能在同一响应搜索后立即调用尚未曝光工具 |
-| 初始可发现性 | [ModelToolExposureOrder](../../../app/src/main/kotlin/com/helix/app/chat/ModelToolExposureOrder.kt) 默认集合包含 `skills_read` 和 `skills_read_resource`，不包含所有 Skill 的全文或 `skills_list`；`helix-docs` 的简短目录提示由插件装配，其他插件目录仍受会话选择约束 | 新增 SKILL.md 本身不保证自然语言发现；当前短元数据、默认工具及真实模型按需读取已完成有界验证，见 第 11 节 |
-| 网页访问 | [http_fetch](../../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchTool.kt) 支持有界 GET／HEAD，返回 finalUrl、状态、类型和截断标记；实现按重定向检查 SSRF／DNS／目标范围 | 可取官方 Markdown 页面；不是互联网搜索引擎，也没有现成的“仅官方文档”语义过滤或版本解析 |
-| 浏览器 | [browser_snapshot](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserInspectionTools.kt) 返回有界页面语义树、URL、origin 和 generation | 仅在已选 Browser 插件、确实需要渲染页面时采用；URL／标题不是正文证据，不为简单帮助问题启动浏览器操作 |
-| 官方入口 | [README](../../../README.md) 和 [AboutHelixSection](../../../app/src/main/kotlin/com/helix/app/ui/AboutHelixSection.kt) 指向 `github.com/dollarser/helix-agent`、发布页与问题页 | 已有官方仓库身份。未发现本轮可依赖的独立官方帮助站配置，不发明 `docs.helix…` 域名或假链接 |
+| Skill 正文与资源 | [SkillTools](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillTools.kt) 提供 `skills_list/read/read_resource`；[SkillRepository](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillRepository.kt) 校验启用、来源和调用资格，内置资源也走同一路径 | 复用 `source/name/snapshotHash`，不新建文档专用读取协议作为前提 |
+| 内置资源完整性 | [SkillLoader.loadBuiltIn](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillLoader.kt) 把资源路径、长度和字节纳入内容 hash；资源只允许 references／assets，拒绝路径穿越 | 可将 manifest、索引、帮助章节打包为资源；包内更新必须更新内容身份 |
+| 装载边界 | [PluginRegistry.instructions](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginExecutionContext.kt) 区分目录、必要短指导和已激活正文；[BrowserPlugin](../../../extensions/browser/src/main/kotlin/com/hilex/extensions/browser/BrowserPlugin.kt) 已示范 APK 内 Skill＋参考资料 | 可复用包装方式。当前 packaged resources 是内存字符串 map，按需进入模型不等于资源 IO／内存完全懒加载；MVP 控制包大小 |
+| 工具发现 | [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) 的 `tools_search` 按名称／描述／来源等发现工具，新 schema 在下一请求生效 | 工具检索不等于 Skill 内容检索。Skill 身份来自 `skills_list` 或真实目录；不能让模型猜 hash，不能在同一响应搜索后立即调用尚未曝光工具 |
+| 初始可发现性 | [ModelToolExposureOrder](../../../app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt) 默认集合包含 `skills_read` 和 `skills_read_resource`，不包含所有 Skill 的全文或 `skills_list`；`helix-docs` 的简短目录提示由插件装配，其他插件目录仍受会话选择约束 | 新增 SKILL.md 本身不保证自然语言发现；当前短元数据、默认工具及真实模型按需读取已完成有界验证，见 第 11 节 |
+| 网页访问 | [http_fetch](../../../tools/android/src/main/kotlin/com/hilex/tools/android/HttpFetchTool.kt) 支持有界 GET／HEAD，返回 finalUrl、状态、类型和截断标记；实现按重定向检查 SSRF／DNS／目标范围 | 可取官方 Markdown 页面；不是互联网搜索引擎，也没有现成的“仅官方文档”语义过滤或版本解析 |
+| 浏览器 | [browser_snapshot](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserInspectionTools.kt) 返回有界页面语义树、URL、origin 和 generation | 仅在已选 Browser 插件、确实需要渲染页面时采用；URL／标题不是正文证据，不为简单帮助问题启动浏览器操作 |
+| 官方入口 | [README](../../../README.md) 和 [AboutHelixSection](../../../app/src/main/kotlin/com/hilex/app/ui/AboutHelixSection.kt) 指向 `github.com/dollarser/helix-agent`、发布页与问题页 | 已有官方仓库身份。未发现本轮可依赖的独立官方帮助站配置，不发明 `docs.helix…` 域名或假链接 |
 | 版本信息 | [app/build.gradle.kts](../../../app/build.gradle.kts) 当前为 versionName `0.0.5`、versionCode `1`；About 显示 PackageInfo，consumer／developer 有不同应用 ID | 版本名不足以区分开发构建；当前 manifest 记录 app version/versionCode、distribution 集合和 docs revision，但不记录 buildId、sourceRevision、dirty 状态或实际渠道 flavor，因此不能识别某个安装候选 |
-| 当前状态诊断 | [DiagnosticReportService](../../../app/src/main/kotlin/com/helix/app/diagnostics/DiagnosticReportService.kt) 是用户触发的无正文支持快照；[ui_device](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationDeviceTools.kt) 是插件领域的当前观察 | 没有据此证明存在统一、模型可调用的 App 版本／权限诊断工具。UI 诊断不能直接冒充模型接口，文档也不能证明当前设备已授权或连接成功 |
+| 当前状态诊断 | [DiagnosticReportService](../../../app/src/main/kotlin/com/hilex/app/diagnostics/DiagnosticReportService.kt) 是用户触发的无正文支持快照；[ui_device](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/tools/AutomationDeviceTools.kt) 是插件领域的当前观察 | 没有据此证明存在统一、模型可调用的 App 版本／权限诊断工具。UI 诊断不能直接冒充模型接口，文档也不能证明当前设备已授权或连接成功 |
 | 用户文档 | [文档中心](../../README.md) 同时索引产品、架构、ADR、任务、研究和历史证据；[product](../../product/README.md) 也混合已实现行为与产品方案 | 尚不适合作为整库用户问答语料。先明确发布白名单和用户说明来源，防止把 accepted 设计或历史报告当可用功能 |
 
 既有 [ADR-SKILLS-001](../../adr/skills/001-authoring-and-installation.md) 和 [Plugin 归属契约](../../adr/connectors/003-ownership-and-installation.md) 已允许零工具内容包，`allowed-tools`、安装、启用和来源声明均不授予执行权限。设计不需要绕过这些契约。
@@ -200,6 +200,6 @@ MVP 合计初估 **5～9 人日**，表示工作量而非日历工期；未知�
 
 2026-10-15 Owner 授权继续完成内置帮助 Skill 和预览准备。实际改动位于 `extensions/skills`、默认工具曝光、插件提示装配及相关测试：manifest 从章节资源稳定计算 SHA-256 revision；每个 Skill snapshot hash 同时覆盖 Skill 正文、manifest、索引和章节；`skills_read_resource` 只能按精确 hash/相对路径从已启用且模型可读的 Skill 取回内容。默认目录只加入一条简短 `helix-docs` 元数据，正文按需读取。章节目前是模块内英文源文本，不是从 `docs/product/help/` 生成；内容审校、渠道/dirty build 绑定、完整引用语义评测和静态帮助查看器均未完成。当前用户要求暂不改最终版本号、不覆盖真机；0.06 的版本映射和 OnePlus 保留数据安装决定仍待回复。
 
-本阶段定向验证命令 `./gradlew :extensions:skills:test --tests com.helix.extensions.skills.BuiltInSkillsTest :extensions:plugin:test --tests com.helix.extensions.plugin.PluginRegistryTest :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.ModelToolExposureOrderTest` exit 0；skills 2 项、plugin 20 项及 App 指定测试通过。覆盖资源 revision/hash、默认可读章节、路径穿越/错误 hash/禁用拒绝、插件规则及默认工具面。该主机阶段未执行设备、真实模型、长稳、全仓回归或正式发布验收；设备与模型的后续结果另记如下。保留早期失败尝试，不把定向测试扩张为完整 第 10 节 验收。
+本阶段定向验证命令 `./gradlew :extensions:skills:test --tests com.hilex.extensions.skills.BuiltInSkillsTest :extensions:plugin:test --tests com.hilex.extensions.plugin.PluginRegistryTest :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.ModelToolExposureOrderTest` exit 0；skills 2 项、plugin 20 项及 App 指定测试通过。覆盖资源 revision/hash、默认可读章节、路径穿越/错误 hash/禁用拒绝、插件规则及默认工具面。该主机阶段未执行设备、真实模型、长稳、全仓回归或正式发布验收；设备与模型的后续结果另记如下。保留早期失败尝试，不把定向测试扩张为完整 第 10 节 验收。
 
 2026-10-15 后续验收：新建独占 API36 模拟器上的 `HelixDocsDeviceTest` 1/1 通过，本机 `Qwen3.8-27B` 的 `HelixDocsLiveModelDeviceTest` 1/1 通过。真实模型按需读取 manifest、索引和渠道章节，引用版本、章节和完整 revision，并明确 OnePlus 保留数据覆盖安装行为尚无文档依据。实际运行证据为 ignored `build/helix-docs-device-2026-10-15/run-4` 与 `run-8-live`；早期夹具失败位于 run-1～3、run-5-live～7-live，模型曾遗漏 references/ 前缀后自行修正，不能计为全程无错。该轮只构建两渠道 0.0.5 Debug 预览，非发行候选；不覆盖真机升级、全章节语义评测或长稳。过时制品哈希和重复发行交接页已删除，历史可从 Git 追溯，当前发行要求统一查发行就绪说明。

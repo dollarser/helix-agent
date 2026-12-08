@@ -20,8 +20,8 @@ Owner 授权参考 WorkBuddy 移动版迁移工具名、描述和常见操作方
 | `device_prepare_calendar_event` | 标题、起止 epoch 毫秒、可选时区/地点/说明 | 校验并持有结构化草稿，不写日历 |
 | `device_create_calendar_event` | `draftId` | 授权及日历权限校验后写入系统 Calendar Provider |
 | `device_create_reminder` | `time`（含 UTC offset 的 ISO 8601）, `label` | 保存 Helix 一次性近似通知提醒，返回实际调度状态 |
-| `device_list_reminders` | 无 | 查询最多 50 个活动定时提醒及 ID/revision，`hasMore` 表示截断 |
-| `device_cancel_reminder` | `id`, `revision` | 必须先在同一会话查询，原子重检持久修订后取消 |
+| `device_list_reminders` | 无 | 查询最多 50 个活动定时提醒及 ID，`hasMore` 表示截断 |
+| `device_cancel_reminder` | `id` | 必须先在同一会话查询，按 ID 取消当前仍活动的提醒 |
 | `device_open_page` | `route` 枚举 | 向原生 UI 请求导航；账号路由进入设置顶部账号区 |
 
 页面枚举为 `home/settings/permissions/systemPermissions/session/account/models/memoryLibrary/reminders/tasks/plugins`。`permissions` 前往「权限与安全」管理 Agent 规则，`systemPermissions` 前往「授权管理」查看 Android 授权并由用户操作。不接受任意路由和任意 params，不提供不存在的 WorkBuddy 页面。`navigation-requested` 表示已排入应用内导航请求，不是渲染验收。
@@ -41,7 +41,7 @@ Owner 授权参考 WorkBuddy 移动版迁移工具名、描述和常见操作方
 
 每次最多 8 个文件、合计 20 MiB；读取过程中及启动面板前检查取消。失败/启动前取消清理本次暂存；已启动面板后不宣称交接回滚，不撤销正在交给用户处理的快照，缓存由 Android 管理。文件来自已授权作用域不代表已授权外发，仍需当前操作规则许可。
 
-提醒取消不是删除用户数据；历史、修订与实际通知事实保留在现有 Room 服务。先查询 ID/revision，服务锁内复检，持久取消先于撤销系统投影。通知关闭或调度降级如实返回，保存不是送达证明。进程死亡、取消或异常不能自动重放未知副作用。
+提醒取消不是删除用户数据；历史、修订与实际通知事实保留在现有 Room 服务。先查询 ID，服务锁内复检，持久取消先于撤销系统投影。通知关闭或调度降级如实返回，保存不是送达证明。进程死亡、取消或异常不能自动重放未知副作用。
 
 ## 验证范围
 

@@ -4,7 +4,7 @@
     <string name="approval_action_deny">Deny</string>
     <string name="approval_no_egress">No egress</string>
     <string name="approval_no_input">No input</string>
-    <string name="approval_profile_advanced">Advanced (enhanced, not full access)</string>
+    <string name="approval_profile_advanced">Pro (enhanced, not full access)</string>
     <string name="approval_profile_standard">Standard</string>
     <string name="approval_state_approved">Approved</string>
     <string name="approval_state_denied">Denied</string>

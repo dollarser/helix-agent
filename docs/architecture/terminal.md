@@ -22,7 +22,7 @@ developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会
 
 | 工具 | 参数与行为 |
 | --- | --- |
-| `code_linux_job_start` | 复用 Linux 命令、输入及原 output；`leaseSeconds` 默认 300、最大 1800。返回 accepted 和 originalCallId，不代表执行成功。 |
+| `bash`（`run_in_background: true`） | 与前台共用 `script` 和产物参数。`leaseSeconds` 默认 300、最大 1800。默认返回 accepted 和 originalCallId；`waitMode: AUTO` 在有界等待内完成时直接返回原结果，否则返回同一句柄。 |
 | `code_linux_job_status` | 仅 originalCallId；只查询可信当前会话的原 Job，不续租、不导入。 |
 | `jobs_await` | 同会话原调用 handles，ANY/ALL，有界等待；返回等待原因与原状态/待结算事实，不取消原任务、不续租、不导入。 |
 | `code_linux_job_cancel` | 仅 originalCallId；幂等取消原 Job，终态仍需收取结算。 |
@@ -98,7 +98,25 @@ developer 的侧栏提供独立终端入口，无需创建或选择聊天；默�
 
 ### 使用与停止
 
+在普通终端输入 `su` 可进入设备 Root 管理器提供的 Android shell；输入 `rish` 可进入已安装的官方 Shizuku 管理器提供的 shell。输入 `id -u` 核对执行身份（通常为 ADB shell 的 `2000` 或 Root 的 `0`），输入 `exit` 或 Ctrl-D 回到原 Linux shell。两条命令仅支持交互式调用，启动 Android 子 shell 时采用系统环境；子 shell 中的 `cd` 不影响外层目录。Root 或 Shizuku 的授权按设备管理器实际提示处理。如果打开终端后才安装 Shizuku，请新建终端以发现启动器。如果 `rish` 返回 255，终端会另起一行提示检查 Shizuku 服务，并核对已发出命令的结果。API 36 上主动停止运行中的 Shizuku 服务会出现这个状态。单凭 255 无法确认具体原因或远端命令的效果。
+
+在 `rish` 中需要获取某条 Android 命令的退出码时，请在子 shell 内紧接着读取 `$?`。回到外层 shell 后，`$?` 表示本地加载器的退出状态。API 36 上的 Shizuku 13.6.0 实测中，输入 `exit 37` 后外层读到 `0`；单独启动同一官方加载器也得到 `0`。
+
+2026-12-03 的 Advanced Debug 模拟器验收覆盖 API 34 的 Magisk 30.7（`su`、UID 0）与 API 36 的 Shizuku 13.6.0（`rish`、UID 2000）。两条路径均取得 Android PTY，`exit 0` 后保留原 Linux shell 的 PID、工作目录和环境。API 36 另验证了拒绝授权后返回、缺少可用 `su` 或 Shizuku 时返回 127，以及在普通终端页面按 Ctrl-D 从 Android `/` 返回原 `/workspace`。在已授权的交互会话中终止 Shizuku 服务后，修复版实测返回 255，检查服务的说明和外层提示符各自另起一行。原 shell 的 PID、目录和环境均保留，仍可执行命令和写文件；服务保持停止。
+
 HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收起键盘”扩大阅读区域；滚动/选字不请求键盘，只读连接不可输入。静态环境/共享 UID/租期说明与许可证在“帮助”中，错误与执行状态不隐藏。底部默认提供 Esc/Tab/Ctrl-C/Ctrl-D 和方向键，“更多键”展开 Home/End/PgUp/PgDn/Del、常用 Ctrl 编辑组合和 shell 符号；方向键经原模拟器处理应用光标模式，输入仍受原有队列和归属限制。字体为 Inconsolata Regular（初始 13sp，可双指缩放），CJK 缺字使用系统回退，不改终端网格语义；设备效果按本任务实际验收单列。
+
+「终端 → ⋮ → 运行环境」直接打开私有运行时的维护页。健康时显示安装状态，可从更多菜单检查环境或移除环境以释放空间。缺少环境、需要更新、安装损坏时，各自显示对应操作。安装记录丢失或损坏时，先核验可恢复的安装；用户选择恢复后再次检查身份。无法安全恢复时才提供删除并重新准备，确认时说明将删除环境内的软件、文件和未收取的作业结果，并立即用内置资源安装。移除环境会停在未安装状态。两种操作均保留工作区文件。新终端会话的创建独立于旧会话的恢复。
+
+手动终端提示符随 `cd` 更新，目录后显示一个空格、字面 `$` 和输入空格。根目录显示 `/ $ `，当前 shell 的家目录显示 `~ $ `；根目录同时是家目录时仍显示 `/ $ `。一、两层目录保留完整路径，三级及以上保留最后两层，例如 `/workspace/项目/src` 显示 `…/项目/src $ `。中文、空格和长目录名均保留。进入 `su` 或 `rish` 后，Android 提示符在目录前显示 `host:`，例如 `host:/ $ `。退出后恢复原 Alpine 目录提示符。可在子 shell 中用 `id -u` 核对身份。按目录层数缩短路径的先例见 [Bash 的 PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)。
+
+安装后第一次使用 Linux 环境时，Runtime 解压内置 RootFS、核对完整 tar 的 SHA-256 并完成安装检查，随后启动交互 shell。重启应用会复用已经准备好的环境。XZ 使用 CRC32，tar 读取器在所有成员间复用同一块 64 KiB 缓冲区。
+
+有 Android 共享存储访问权时，输入 `/sdcard` 或粘贴主卷实际路径，访问的是同一份手机文件。例如，从主卷 `Documents/项目` 打开的新终端中，`/workspace/笔记.txt` 与 `/sdcard/Documents/项目/笔记.txt` 是同一原件。聊天 Bash 和后台 Job 使用同样的路径命名，但仍按原工具授权执行。切换目录不会触发额外的 Hilex 文件审批，也不会给 Agent 增加权限。只有文档 URI 的位置不能作为 Linux 目录挂载。
+
+普通终端的 `df -h` 按这一 PTY 的 RootFS、工作区和绑定目录列出文件系统。`df -lh` 以易读单位列出本地文件系统。Android 独有且未映射的挂载点不出现在 guest 挂载表；显式查询不存在的路径仍输出错误并返回非零退出码。
+
+普通 Alpine 终端、聊天 `bash` 和后台 Linux Job 使用 PRoot 模拟 root，以兼容发行包安装脚本。guest 内 `id -u` 显示 0；Android 内核仍使用应用 UID。查看或授权真实 Android root 和 Shizuku shell 应使用手动终端中对应的入口。
 
 从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
 

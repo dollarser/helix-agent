@@ -11,22 +11,26 @@ import hashlib
 import json
 import lzma
 
+import sys
+
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import require_candidate_package
 SDK = Path(os.environ.get("ANDROID_HOME", str(Path.home() / "Library/Android/sdk")))
 ANALYZER = SDK / "cmdline-tools/latest/bin/apkanalyzer"
 A = "{http://schemas.android.com/apk/res/android}"
 COMPONENTS = {
-    "com.helix.runtime.cli.app.CliRuntimeService": ("service", ":subscriptions"),
-    "com.helix.runtime.proot.app.ProotRuntimeService": ("service", ":proot"),
-    "com.helix.runtime.proot.app.ProotDetachedJobService": ("service", ":proot"),
-    "com.helix.runtime.proot.app.ProotTerminalService": ("service", ":proot"),
-    "com.helix.runtime.proot.app.ProotJobStopReceiver": ("receiver", ":proot"),
+    "com.hilex.runtime.cli.app.CliRuntimeService": ("service", ":subscriptions"),
+    "com.hilex.runtime.proot.app.ProotRuntimeService": ("service", ":proot"),
+    "com.hilex.runtime.proot.app.ProotDetachedJobService": ("service", ":proot"),
+    "com.hilex.runtime.proot.app.ProotTerminalService": ("service", ":proot"),
+    "com.hilex.runtime.proot.app.ProotJobStopReceiver": ("receiver", ":proot"),
 }
 for activity in ("CodexLoginActivity", "CopilotLoginActivity", "ClaudeLoginActivity", "AntigravityLoginActivity",
                  "GrokLoginActivity", "CliRuntimeHomeActivity"):
-    COMPONENTS["com.helix.runtime.cli.app." + activity] = ("activity", ":subscriptions")
+    COMPONENTS["com.hilex.runtime.cli.app." + activity] = ("activity", ":subscriptions")
 for activity in ("ProotRepairActivity", "ProotLegalActivity"):
-    COMPONENTS["com.helix.runtime.proot.app." + activity] = ("activity", ":proot")
+    COMPONENTS["com.hilex.runtime.proot.app." + activity] = ("activity", ":proot")
 
 
 def packaged_xml_path(resource_table, name):
@@ -62,7 +66,7 @@ def verify_http_network_config(app, config, resource_table=""):
 def verify_document_reader(app, package):
     """HXA-284: both channels parse untrusted PDF/DOCX only in a private isolated UID."""
     matches = [item for item in app.findall("service")
-               if item.get(A + "name") == "com.helix.app.documents.DocumentReaderService"]
+               if item.get(A + "name") == "com.hilex.app.documents.DocumentReaderService"]
     if len(matches) != 1:
         raise RuntimeError("Missing or duplicate Document parser service")
     service = matches[0]
@@ -74,12 +78,12 @@ def verify_document_reader(app, package):
 def verify_mobile_app_visibility(manifest, developer):
     permissions = {item.get(A + "name") for item in manifest.findall("uses-permission")}
     if ("android.permission.QUERY_ALL_PACKAGES" in permissions) != developer:
-        raise RuntimeError("App-picker package visibility must be present only in Advanced APK")
+        raise RuntimeError("App-picker package visibility must be present only in the Hilex Pro APK")
 
 
 def verify_shizuku(app, developer):
     providers = [item for item in app.findall('provider') if item.get(A + 'name') == 'rikka.shizuku.ShizukuProvider']
-    activities = [item for item in app.findall('activity') if item.get(A + 'name') == 'com.helix.tools.deviceaccess.ShizukuPermissionActivity']
+    activities = [item for item in app.findall('activity') if item.get(A + 'name') == 'com.hilex.tools.deviceaccess.ShizukuPermissionActivity']
     if not developer:
         if providers or activities:
             raise RuntimeError('Standard APK leaked Shizuku')
@@ -95,15 +99,24 @@ def verify_shizuku(app, developer):
 
 def verify_mobile_use(app, developer, config=None, resource_table=""):
     """HXA-243: inspect actual service metadata, not just a dependency or UI flag."""
-    name = "com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
-    services = [item for item in app.findall("service") if item.get(A + "name") == name]
+    name = "com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
+    action = "android.accessibilityservice.AccessibilityService"
+    services = [item for item in app.findall("service") if item.get(A + "name") == name or
+                any(entry.get(A + "name") == action for entry in item.findall("intent-filter/action"))]
+    receiver_name = name.rsplit(".", 1)[0] + ".AutomationStopReceiver"
+    receivers = [item for item in app.findall("receiver") if item.get(A + "name") == receiver_name]
     if not developer:
-        if services or config is not None:
+        if services or receivers or config is not None:
             raise RuntimeError("Standard APK leaked Mobile Use service/capabilities")
         return
     if len(services) != 1 or config is None or config.tag != "accessibility-service":
         raise RuntimeError("Missing Mobile Use service/capabilities")
     service = services[0]
+    if service.get(A + "name") != name or not any(
+            entry.get(A + "name") == action for entry in service.findall("intent-filter/action")):
+        raise RuntimeError("Mobile Use accessibility component is not registered for system discovery")
+    if len(receivers) != 1 or receivers[0].get(A + "exported") != "false":
+        raise RuntimeError("Missing or exposed Mobile Use stop receiver")
     if service.get(A + "permission") != "android.permission.BIND_ACCESSIBILITY_SERVICE":
         raise RuntimeError("Accessibility service is not system-permission protected")
     if service.get(A + "exported") != "true":
@@ -146,7 +159,7 @@ def verify_media_payload(archive, developer, abis=None):
     assets = {name for name in names if name.startswith('assets/runtime/media/')}
     if not developer:
         if present or assets:
-            raise RuntimeError('Standard APK contains Advanced FFmpeg payload')
+            raise RuntimeError('Standard APK contains the Hilex Pro FFmpeg payload')
         return
     includes_arm64 = abis is None or 'arm64-v8a' in abis
     expected_native = {'lib/arm64-v8a/' + name for name in native_names} if includes_arm64 else set()
@@ -232,7 +245,7 @@ def verify_quickjs_library(archive, abi):
     if not re.search(r'Machine:\s*' + machine, result):
         raise RuntimeError(f'Wrong QuickJS machine for {abi}')
     for symbol in ('Java_app_cash_zipline_QuickJs_createContext',
-                   'Java_com_helix_runtime_quickjs_JsPendingJobs_executeOneJob'):
+                   'Java_com_hilex_runtime_quickjs_JsPendingJobs_executeOneJob'):
         if not re.search(r'FUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+' + symbol + r'$', result, re.M):
             raise RuntimeError(f'{entry} missing JNI export {symbol}')
     dependencies = set(re.findall(r'Shared library: \[(.*?)\]', result))
@@ -270,10 +283,10 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
     verify_mobile_use(app, developer, mobile_config, resources)
     verify_shizuku(app, developer)
     verify_document_reader(app, package)
-    assert package == "com.helix.agent" + (".developer" if developer else "")
+    require_candidate_package("developer" if developer else "consumer", package)
     components = {element.get(A + "name"): element for element in app}
     # Network configuration belongs to global settings; the retired subscription entry must not return.
-    assert "com.helix.runtime.cli.app.SubscriptionNetworkSettingsActivity" not in components
+    assert "com.hilex.runtime.cli.app.SubscriptionNetworkSettingsActivity" not in components
     for name, (kind, suffix) in COMPONENTS.items():
         component = components.get(name)
         if not developer:
@@ -283,7 +296,7 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
         assert component.get(A + "exported") == "false", f"exported {name}"
         assert component.get(A + "process") in (suffix, package + suffix), f"wrong process {name}"
         assert component.get(A + "isolatedProcess", "false") == "false", f"unsupported isolated runtime {name}"
-    terminal = components.get("com.helix.app.terminal.ManualTerminalActivity")
+    terminal = components.get("com.hilex.app.terminal.ManualTerminalActivity")
     assert (terminal is not None) == developer
     if terminal is not None:
         assert terminal.get(A + "exported") == "false"
@@ -292,16 +305,16 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
     assert quickjs and all(element.get(A + "exported") == "false" for element in quickjs)
     permissions = {element.get(A + "name") for element in manifest.findall("uses-permission")}
     assert ("android.permission.FOREGROUND_SERVICE_SPECIAL_USE" in permissions) == developer
-    probe = "com.helix.app.proot.DetachedOwnerProbeActivity"
+    probe = "com.hilex.app.proot.DetachedOwnerProbeActivity"
     assert (probe in components) == (developer and build_type == "debug"), "debug owner-death probe leaked"
-    pty_probe = "com.helix.runtime.proot.app.PtyNativeProbeService"
+    pty_probe = "com.hilex.runtime.proot.app.PtyNativeProbeService"
     assert (pty_probe in components) == (developer and build_type == "debug"), "debug PTY probe leaked"
     if pty_probe in components:
         assert components[pty_probe].get(A + "exported") == "false"
         assert components[pty_probe].get(A + "process") in (":proot", package + ":proot")
     if developer:
         for service in ("ProotDetachedJobService", "ProotTerminalService"):
-            owner = components["com.helix.runtime.proot.app." + service]
+            owner = components["com.hilex.runtime.proot.app." + service]
             # apkanalyzer decodes this framework flag numerically on some SDK versions.
             service_type = owner.get(A + "foregroundServiceType")
             assert service_type == "specialUse" or int(service_type, 0) == 0x40000000
@@ -335,25 +348,28 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
             if not mapping.is_file() or not mapping.stat().st_size:
                 raise RuntimeError('Optimized Release requires its own R8 mapping')
             dex = original_dex_identities(defined_dex_classes(apk), mapping.read_text())
-        for namespace in (b"Lrikka/shizuku/", b"Lcom/helix/extensions/mobileuse/automation/backend/"):
+        for namespace in (b"Lrikka/shizuku/", b"Lcom/hilex/extensions/mobileuse/automation/backend/"):
             assert (namespace in dex) == developer, f"wrong {flavor} Shizuku dex {namespace}"
-        for namespace in (b"Lcom/topjohnwu/superuser/", b"Lcom/helix/extensions/mobileuse/automation/backend/RootAutomationService;"):
+        for namespace in (b"Lcom/topjohnwu/superuser/", b"Lcom/hilex/extensions/mobileuse/automation/backend/RootAutomationService;"):
             assert (namespace in dex) == developer, f"wrong {flavor} Root dex {namespace}"
-        assert "com.helix.extensions.mobileuse.automation.backend.RootAutomationService" not in components, "libsu service is not an Android component"
-        for retired in (b"Lcom/helix/provider/api/CleartextAuthorization;",
-                        b"Lcom/helix/app/provider/CleartextBindingStore;"):
+        assert "com.hilex.extensions.mobileuse.automation.backend.RootAutomationService" not in components, "libsu service is not an Android component"
+        for retired in (b"Lcom/hilex/provider/api/CleartextAuthorization;",
+                        b"Lcom/hilex/app/provider/CleartextBindingStore;"):
             if retired in dex:
                 raise RuntimeError("Obsolete HTTP consent implementation remains in APK")
-        if b'Lcom/helix/runtime/media/' in dex:
+        if b'Lcom/hilex/runtime/media/' in dex:
             raise RuntimeError('Retired independent media Runtime is still packaged')
-        assert (b"Lcom/helix/app/proot/DetachedOwnerProbeActivity;" in dex) == (developer and build_type == "debug")
-        assert (b"Lcom/helix/runtime/proot/app/PtyNativeProbeService;" in dex) == (developer and build_type == "debug")
-        for namespace in (b"Lcom/helix/runtime/cli/", b"Lcom/helix/runtime/proot/"):
+        assert (b"Lcom/hilex/app/proot/DetachedOwnerProbeActivity;" in dex) == (developer and build_type == "debug")
+        assert (b"Lcom/hilex/runtime/proot/app/PtyNativeProbeService;" in dex) == (developer and build_type == "debug")
+        for namespace in (b"Lcom/hilex/runtime/cli/", b"Lcom/hilex/runtime/proot/"):
             assert (namespace in dex) == developer, f"wrong {flavor} dex {namespace}"
         assert (b"Lorg/connectbot/terminal/" in dex) == developer
         for asset in ("NOTICE.txt", "Apache-2.0.txt", "libvterm-MIT.txt"):
             assert ("assets/terminal-licenses/" + asset in names) == developer
         assert any(name.endswith("/libjni_cb_term.so") for name in names) == developer
+        for abi in abis:
+            bridge = f'lib/{abi}/libhelix_terminal_bridge.so'
+            assert (bridge in names) == developer, f'wrong {flavor} manual terminal bridge: {abi}'
         native = [name for name in names if name.endswith("/libhelix_loader.so")]
         assert bool(native) == (developer and 'arm64-v8a' in abis), f"wrong {flavor} PRoot native payload"
         if developer:

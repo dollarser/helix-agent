@@ -97,7 +97,7 @@ def verified_inputs(root):
 def inspect_reports(report_root, selected):
     results = []
     for cls, method in selected.items():
-        suite = ET.parse(report_root / f'TEST-com.helix.app.connector.{cls}.xml').getroot()
+        suite = ET.parse(report_root / f'TEST-com.hilex.app.connector.{cls}.xml').getroot()
         cases = suite.findall('testcase')
         if len(cases) != 1 or cases[0].get('name') != method:
             raise ValueError(f'Unexpected or empty execution: {cls}')
@@ -125,14 +125,14 @@ def test(args):
         task = f'test{flavor.title()}DebugUnitTest'
         command = [str(ROOT / 'gradlew'), f':app:{task}', '--rerun']
         for cls, method in selected.items():
-            command += ['--tests', f'com.helix.app.connector.{cls}.{method}']
+            command += ['--tests', f'com.hilex.app.connector.{cls}.{method}']
         with (args.output / f'{flavor}.log').open('w') as log:
             status = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
         reports = ROOT / 'app/build/test-results' / task
         dest = args.output / flavor
         dest.mkdir()
         for cls in selected:
-            source = reports / f'TEST-com.helix.app.connector.{cls}.xml'
+            source = reports / f'TEST-com.hilex.app.connector.{cls}.xml'
             if source.is_file():
                 shutil.copyfile(source, dest / source.name)
         if status:

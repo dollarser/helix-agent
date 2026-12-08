@@ -15,10 +15,10 @@
 
 | 范围 | 主要文件 |
 | --- | --- |
-| 插件与工作导航 | [ExtensionsScreen](../../../app/src/main/kotlin/com/helix/app/ui/ExtensionsScreen.kt)、[PluginManagementCard](../../../app/src/main/kotlin/com/helix/app/plugin/PluginManagementCard.kt)、[GroupedNavigation](../../../app/src/main/kotlin/com/helix/app/ui/GroupedNavigation.kt) |
-| 终端进入及控制 | [ManualTerminalViewModel](../../../app/src/developer/kotlin/com/helix/app/terminal/ManualTerminalViewModel.kt)、[ManualTerminalScreen](../../../app/src/developer/kotlin/com/helix/app/terminal/ManualTerminalScreen.kt)、[TerminalToolbar](../../../app/src/developer/kotlin/com/helix/app/terminal/TerminalToolbar.kt) |
-| 图片读取与事实描述 | [ChatImagePreview 应用服务](../../../app/src/main/kotlin/com/helix/app/infrastructure/chat/ChatImagePreview.kt)、[ChatService](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt)、[AttachmentContext](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/attachment/AttachmentContext.kt) |
-| 图片界面 | [ChatImagePreview 界面](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatImagePreview.kt)、[PendingAttachmentStrip](../../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/PendingAttachmentStrip.kt) |
+| 插件与工作导航 | [ExtensionsScreen](../../../app/src/main/kotlin/com/hilex/app/ui/ExtensionsScreen.kt)、[PluginManagementCard](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginManagementCard.kt)、[GroupedNavigation](../../../app/src/main/kotlin/com/hilex/app/ui/GroupedNavigation.kt) |
+| 终端进入及控制 | [ManualTerminalViewModel](../../../app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalViewModel.kt)、[ManualTerminalScreen](../../../app/src/developer/kotlin/com/hilex/app/terminal/ManualTerminalScreen.kt)、[TerminalToolbar](../../../app/src/developer/kotlin/com/hilex/app/terminal/TerminalToolbar.kt) |
+| 图片读取与事实描述 | [ChatImagePreview 应用服务](../../../app/src/main/kotlin/com/hilex/app/infrastructure/chat/ChatImagePreview.kt)、[ChatService](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt)、[AttachmentContext](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/attachment/AttachmentContext.kt) |
+| 图片界面 | [ChatImagePreview 界面](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatImagePreview.kt)、[PendingAttachmentStrip](../../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/PendingAttachmentStrip.kt) |
 
 ## 实际验证
 

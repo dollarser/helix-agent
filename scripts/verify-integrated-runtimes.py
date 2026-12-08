@@ -5,20 +5,22 @@ from pathlib import Path
 import subprocess
 import sys
 
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
+
 ROOT = Path(__file__).resolve().parents[1]
 CASES = [
-    "com.helix.app.proot.IntegratedRuntimeDeviceTest",
-    "com.helix.app.proot.LinuxRunToolE2eDeviceTest",
-    "com.helix.app.provider.CodexSubscriptionProviderE2eDeviceTest",
-    "com.helix.app.provider.CliRuntimeRunningRecoveryDeviceTest",
-    "com.helix.app.proot.UpgradeRecoveryDeviceTest",
-    "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported",
-    "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aProcessDeathIsDeadObjectAndTheColdRebindRecovers",
-    "com.helix.app.proot.ProotRuntimeBindingE2eDeviceTest#aNullOnBindIsAnImmediateBindRefusedNotATimeout",
-    "com.helix.app.proot.ProotJobE2eDeviceTest",
-    "com.helix.app.proot.IntegratedRuntimeUiDeviceTest",
-    "com.helix.app.proot.ProotPtyNativeDeviceTest",
-    "com.helix.app.proot.ProotTerminalSessionDeviceTest",
+    "com.hilex.app.proot.IntegratedRuntimeDeviceTest",
+    "com.hilex.app.proot.LinuxRunToolE2eDeviceTest",
+    "com.hilex.app.provider.CodexSubscriptionProviderE2eDeviceTest",
+    "com.hilex.app.provider.CliRuntimeRunningRecoveryDeviceTest",
+    "com.hilex.app.proot.UpgradeRecoveryDeviceTest",
+    "com.hilex.app.proot.ProotRuntimeBindingE2eDeviceTest#missingRuntimeServiceIsStablyReported",
+    "com.hilex.app.proot.ProotRuntimeBindingE2eDeviceTest#aProcessDeathIsDeadObjectAndTheColdRebindRecovers",
+    "com.hilex.app.proot.ProotRuntimeBindingE2eDeviceTest#aNullOnBindIsAnImmediateBindRefusedNotATimeout",
+    "com.hilex.app.proot.ProotJobE2eDeviceTest",
+    "com.hilex.app.proot.IntegratedRuntimeUiDeviceTest",
+    "com.hilex.app.proot.ProotPtyNativeDeviceTest",
+    "com.hilex.app.proot.ProotTerminalSessionDeviceTest",
 ]
 
 
@@ -32,14 +34,14 @@ if __name__ == "__main__":
     parser.add_argument("--proot-death-only", action="store_true",
                         help="Run the private-process installation check and the two PRoot death phases only")
     args = parser.parse_args()
-    cases = ["com.helix.app.proot.IntegratedRuntimeDeviceTest"] if args.proot_death_only else CASES
+    cases = ["com.hilex.app.proot.IntegratedRuntimeDeviceTest"] if args.proot_death_only else CASES
     subprocess.run([
         sys.executable, str(ROOT / "scripts/run-owned-emulator.py"),
         "--avd", args.avd, "--port", str(args.port), "--output", args.output,
         "--memory-mb", str(args.memory_mb), "--cores", str(args.cores),
         "--apk", str(ROOT / "app/build/outputs/apk/developer/debug/app-developer-debug.apk"),
         "--test-apk", str(ROOT / "app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk"),
-        "--runner", "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner",
+        "--runner", instrumentation_runner(APPLICATION_IDS["developer"]),
         "--classes", ",".join(cases), "--timeout", "600", "--raw-results",
         "--after-script", str(ROOT / "scripts/verify-proot-runtime-death.py"),
     ], check=True, cwd=ROOT)

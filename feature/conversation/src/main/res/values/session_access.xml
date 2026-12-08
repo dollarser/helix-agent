@@ -1,9 +1,8 @@
 <resources>
     <string name="session_access_title">会话访问</string>
-    <string name="session_access_source">来源：%1$s
-%2$s</string>
-    <string name="session_access_target">目标：%1$s
-%2$s</string>
+    <string name="session_access_source">来源：%1$s</string>
+    <string name="session_access_target">目标：%1$s</string>
+    <string name="session_access_unavailable_target">不在列表中的会话</string>
     <string name="session_access_read">读取历史</string>
     <string name="session_access_manage">重命名、归档和恢复</string>
     <string name="session_access_revoke">撤销全部访问</string>

@@ -8,7 +8,7 @@ fi
 
 cd "$(dirname "$0")/.."
 serial="$1"
-package_name="com.helix.extensions.mobileuse.test"
+package_name="com.hilex.extensions.mobileuse.test"
 runner="$package_name/androidx.test.runner.AndroidJUnitRunner"
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$(dirname "$(dirname "$(command -v adb)")")}}"
 ./gradlew :extensions:mobile-use:assembleDebugAndroidTest
@@ -37,8 +37,8 @@ if (manifest.get('package'), test.get(android + 'targetPackage'), test.get(andro
 print(apk)
 PYTHON
 )"
-setup_class="com.helix.extensions.mobileuse.automation.AutomationForceStopSetupDeviceTest"
-recovery_class="com.helix.extensions.mobileuse.automation.AutomationForceStopRecoveryDeviceTest"
+setup_class="com.hilex.extensions.mobileuse.automation.AutomationForceStopSetupDeviceTest"
+recovery_class="com.hilex.extensions.mobileuse.automation.AutomationForceStopRecoveryDeviceTest"
 original_services="$(adb -s "$serial" shell settings get secure enabled_accessibility_services | tr -d '\r')"
 original_accessibility_enabled="$(
   adb -s "$serial" shell settings get secure accessibility_enabled | tr -d '\r'

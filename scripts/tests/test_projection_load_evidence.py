@@ -70,7 +70,7 @@ class ProjectionEvidenceTest(unittest.TestCase):
     def test_dead_owned_process_is_rejected_before_any_adb_action(self):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, 'owner.json').write_text(json.dumps(dict(serial='emulator-5680', pid=123, avd='Owned')))
-            with patch.dict(collector.os.environ, FIXTURE_PACKAGE='com.helix.agent', ANDROID_HOME='/sdk'), \
+            with patch.dict(collector.os.environ, FIXTURE_PACKAGE='com.hilex.agent', ANDROID_HOME='/sdk'), \
                     patch.object(collector.os, 'kill', side_effect=ProcessLookupError), \
                     patch.object(collector.subprocess, 'check_output') as adb:
                 with self.assertRaises(ProcessLookupError):

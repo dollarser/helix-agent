@@ -1,0 +1,91 @@
+package com.hilex.app.infrastructure.chat
+
+import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.ImageReference
+import com.hilex.core.model.VisionLimits
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.workspace.FileScopePath
+import java.nio.file.Files
+
+/**
+ * The HXA-055 image-binding re-verification the single context-construction system
+ * ([ChatRequestAssembler], HX2-03) performs before re-carrying persisted image references:
+ * each image binding is re-verified against its artifact and the request-wide base64 budget is
+ * enforced; any miss fails the turn closed — no silent drop, no raw fallback.
+ */
+internal class ImageReferenceVerifier(
+    private val storage: HelixStorage,
+    private val attachmentStaging: AttachmentStagingSupport,
+) {
+    /**
+     * The verified [ImageReference]s bound to one persisted USER message (HXA-055): every
+     * binding whose artifact is an image (closed media type) is re-verified — artifact present,
+     * bytes hash to the bound SHA-256, magic agrees with the registered type — and the
+     * request-wide base64 budget is enforced. Any miss throws [IllegalArgumentException] and
+     * the turn fails closed; there is no silent drop and no raw fallback.
+     */
+    suspend fun imageReferencesFor(messageId: String): List<ImageReference> =
+        verifiedImagesFor(messageId).map { it.reference }
+
+    suspend fun verifiedImagesFor(messageId: String): List<ImageBindingFacts> {
+        val images = storage.messageAttachments.listByMessage(messageId).mapNotNull { verifiedImageBinding(it) }
+        require(images.sumOf { it.base64Bytes } <= VisionLimits.MAX_TOTAL_BASE64_PER_REQUEST_BYTES) {
+            "the message's images exceed the per-request budget"
+        }
+        return images
+    }
+
+    /**
+     * One persisted binding re-verified against its artifact (HXA-055): [null] when the binding
+     * is NOT an image (a text attachment), a verified [ImageReference] + its base64 size when it
+     * is, and an [IllegalArgumentException] (the turn fails closed) when the artifact changed or
+     * vanished — the ADR's re-verify-before-send/retry/restore rule.
+     */
+    data class ImageBindingFacts(
+        val reference: ImageReference,
+        val base64Bytes: Long,
+    )
+
+    @Suppress("ThrowsCount") // one throw per closed re-verification failure (existence / path / hash / magic)
+    suspend fun verifiedImageBinding(
+        binding: com.hilex.core.storage.entity.MessageAttachmentEntity,
+    ): ImageBindingFacts? {
+        val artifact =
+            runCatching { storage.artifacts.resolve(binding.artifactId) }
+                .getOrNull()
+                ?: throw IllegalArgumentException("bound image artifact no longer exists — re-verify the session")
+        if (artifact.mediaType !in VisionLimits.NORMALIZED_MEDIA_TYPES) return null // text binding
+        require(artifact.size <= VisionLimits.MAX_NORMALIZED_RAW_BYTES) {
+            "bound image exceeds the per-image wire budget"
+        }
+        val scopePath =
+            runCatching { FileScopePath.fromModelReference(artifact.relativePath) }
+                .getOrNull()
+                ?: throw IllegalArgumentException("bound image artifact path is invalid — re-verify the session")
+        val file =
+            runCatching { attachmentStaging.resolveWorkspacePath(scopePath) }
+                .getOrNull()
+                ?: throw IllegalArgumentException("bound image artifact path escapes the workspace")
+        require(Files.isRegularFile(file)) {
+            "bound image artifact is missing — the message can no longer be restored"
+        }
+        val bytes =
+            try {
+                com.hilex.app.vision.VerifiedImageBytes.read(artifact.size, binding.boundSha256, artifact.mediaType) {
+                    Files.newInputStream(file)
+                }
+            } catch (e: java.io.IOException) {
+                throw IllegalArgumentException("bound image artifact is unreadable — re-verify the session", e)
+            }
+        return ImageBindingFacts(
+            reference =
+                ImageReference(
+                    ArtifactRef(artifact.id),
+                    artifact.mediaType,
+                    com.hilex.core.model
+                        .ImageBinding(artifact.sessionId, binding.messageId, binding.boundSha256),
+                ),
+            base64Bytes = ((bytes.size + 2L) / 3L) * 4L,
+        )
+    }
+}

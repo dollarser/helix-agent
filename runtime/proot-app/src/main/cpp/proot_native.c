@@ -8,7 +8,7 @@
  * non-positive value as a platform fault (it fails closed elsewhere).
  */
 JNIEXPORT jlong JNICALL
-Java_com_helix_runtime_proot_app_ProotNative_nativeGetpagesize(JNIEnv *env, jobject thiz) {
+Java_com_hilex_runtime_proot_app_ProotNative_nativeGetpagesize(JNIEnv *env, jobject thiz) {
     (void) env;
     (void) thiz;
     long page = getpagesize();

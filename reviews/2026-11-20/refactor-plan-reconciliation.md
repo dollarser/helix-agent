@@ -26,11 +26,11 @@
 
 | 历史计划或任务 | 今天由谁负责 | 裁决与剩余边界 |
 | --- | --- | --- |
-| 220/221/223 → R2-A（234）→ 287-A/B/C，收敛 Turn 生命周期 | [Core TurnEngine](../../core/agent/src/main/kotlin/com/helix/core/agent/runtime/TurnEngine.kt) 接纳 Turn，[Room 适配器](../../app/src/main/kotlin/com/helix/app/infrastructure/agent/RoomTurnLifecycleStore.kt)提交持久事实，[会话装配根](../../app/src/main/kotlin/com/helix/app/composition/ConversationComposition.kt)接入生产。 | **已实施**。恢复、取消与 UNKNOWN 的组合覆盖仍有边界。恢复界面不能重放工具。 |
-| R1（231），原子绑定及准入 | [ToolBindingStore](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) 发布描述、执行器与绑定身份，Dispatcher 在执行准入时复核。 | **已实施**。11 月 20 日工作树又优化了按插件归属读取快照的成本。展示快照不能替执行授权。 |
-| R3/R5（235），插件归属、选择与呈现 | [PluginRegistry](../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)区分安装、当前会话选择、发布和就绪。 | **已实施主要生命周期**。共享资源的释放及撤权竞态仍按对应组合验证。 |
+| 220/221/223 → R2-A（234）→ 287-A/B/C，收敛 Turn 生命周期 | [Core TurnEngine](../../core/agent/src/main/kotlin/com/hilex/core/agent/runtime/TurnEngine.kt) 接纳 Turn，[Room 适配器](../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnLifecycleStore.kt)提交持久事实，[会话装配根](../../app/src/main/kotlin/com/hilex/app/composition/ConversationComposition.kt)接入生产。 | **已实施**。恢复、取消与 UNKNOWN 的组合覆盖仍有边界。恢复界面不能重放工具。 |
+| R1（231），原子绑定及准入 | [ToolBindingStore](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolBindingStore.kt) 发布描述、执行器与绑定身份，Dispatcher 在执行准入时复核。 | **已实施**。11 月 20 日工作树又优化了按插件归属读取快照的成本。展示快照不能替执行授权。 |
+| R3/R5（235），插件归属、选择与呈现 | [PluginRegistry](../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginRegistry.kt)区分安装、当前会话选择、发布和就绪。 | **已实施主要生命周期**。共享资源的释放及撤权竞态仍按对应组合验证。 |
 | J1/J2（236/248/249），观察和转后台 | 观察、停止等待和收取均关联原 Job。等待者、执行器与持久收据各有独立生命周期。 | **已实施**。释放前台等待不释放仍在运行的物理容量；进程退出、输出结束、结果提交分别取证。[现行执行边界](../../docs/completion-records/HXA-288.md) |
-| R2-A、286、293-A、294-A/B/C，工具指导、Skill 与上下文 | [请求组装](../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt)读取可用事实，[ContextCompiler](../../core/agent/src/main/kotlin/com/helix/core/agent/ContextCompiler.kt)生成模型请求内容。 | **主路径已实施**。目录发现与 Skill 激活有独立语义。293-B 的 Memory 对照经更正后两组各 3/4，样本不支持更换默认策略。 |
+| R2-A、286、293-A、294-A/B/C，工具指导、Skill 与上下文 | [请求组装](../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)读取可用事实，[ContextCompiler](../../core/agent/src/main/kotlin/com/hilex/core/agent/ContextCompiler.kt)生成模型请求内容。 | **主路径已实施**。目录发现与 Skill 激活有独立语义。293-B 的 Memory 对照经更正后两组各 3/4，样本不支持更换默认策略。 |
 | 289–292，文件搜索、网页正文、MCP Resources、Browser 表单 | 各能力已有生产入口，沿既有工具准入和结果回填运行。 | 属于**功能交付与质量验证**。[HXA-291](../../docs/completion-records/HXA-291.md) 后续分别用单张 PNG 和 JPEG 盲测，模型均答对随机短码。其他类型及跨模型可靠性仍待验证。[能力与证据索引](../../docs/development/roadmap.md) |
 
 旧计划沿革也影响判读。`87f08c17d` 清理产品完成与后台终端计划，把工作区体验合入产品文档；`025af1ad8` 删除的 `next-work-plan.md` 同时含已交付与待办。`7480141ba` 将能力、插件与剩余工作三份方案改名整合；`47d74c276`、`bbfbe7a5a` 留下 10 月演进与发行顺序复核。旧文件消失只说明入口变化。9 月 R0 是基线、R4/R5 涉及跨域清理和体验，单项接线只证明对应切片。
@@ -41,17 +41,17 @@
 | --- | --- | --- |
 | A 基线 | 已纠正早期对 Core、Room 和模块的描述。 | 从蓝图 24.1 与当前构建图出发，避免重复提取。 |
 | B 装配 | 主要会话切片已集中到 ConversationComposition。 | 保留唯一装配根，单独检查审批接收端的安装顺序。 |
-| C 用例 | 提交、Goal 与工具结算已有分片；Goal 时间预算仍直接协调持久租约。 | 保持原子结算与租约恢复。遇到重复结算逻辑或无法隔离的时钟测试时再抽窄接口。[GoalTimeBudget](../../app/src/main/kotlin/com/helix/app/agent/GoalTimeBudget.kt) |
+| C 用例 | 提交、Goal 与工具结算已有分片；Goal 时间预算仍直接协调持久租约。 | 保持原子结算与租约恢复。遇到重复结算逻辑或无法隔离的时钟测试时再抽窄接口。[GoalTimeBudget](../../app/src/main/kotlin/com/hilex/app/agent/GoalTimeBudget.kt) |
 | D 上下文 | 复核时，提示词渲染只需要专家显示名、指令、建议模式与关联数量，却依赖存储类型 `ExpertProfile`。 | 同日已将字段投影移到事实读取端。预检读取当前会话配置，正式请求和工具回填沿用原 Turn 的快照。实现及等价性、快照隔离验证见[蓝图 24.1](../../docs/architecture/harness-refactor-plan.md#241-结论基线与范围)。 |
 | E 编译边界 | `:feature:conversation`、`:ui:shared`、`:infrastructure:storage` 已成实际 Gradle 模块。 | 维护禁依赖方向。Room 的包名、schema 与运行身份可保持稳定。[模块声明](../../settings.gradle.kts) |
 | F 综合验收 | 已有多项代表用例和有界 Debug/API36 记录。本次未找到覆盖蓝图全部代表路径、禁止依赖及资源收益的同一候选总验收。 | 将尚需证明的命题与候选、检查、结果逐一对应。引用旧记录时保留候选和范围，资源收益需同工作负载前后测量。[有界收尾](../../docs/evidence/development/architecture-closeout.md) · [总体蓝图](../../docs/architecture/harness-refactor-plan.md) |
 
-两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/completion-records/HXA-291.md) 已更新这一判断。模块迁移也已有实证：历史迁移候选记录 JVM 7,440 项通过、10 项跳过，API36 共 151 次方法执行通过；随后 SAF 修复候选的 storage 33 项另计。相关数字取自[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)，本次未重新运行这些制品。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
+两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/completion-records/HXA-291.md) 已更新这一判断。模块迁移也已有实证：历史迁移候选记录 JVM 7,440 项通过、10 项跳过，API36 共 151 次方法执行通过；随后 SAF 修复候选的 storage 33 项另计。相关数字取自[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)，本次未重新运行这些制品。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
 
 ## 剩余项与处理顺序
 
 1. **HXA-288 的条件性候选。** 原 Job 身份、物理容量、观察/取消、类型化结果、日志/ACK、默认原位运行均已交付。① 当代表性扩展需要可信执行角色或重复解析原调用造成实际成本时，收窄 LaunchWait/观察接口，验证 no-start、旧 generation、取消、UNKNOWN；② 截图用途与请求路径投影只有在保持原身份、披露与授权后才值得统一；11 月 20 日提出的跨来源层级 manifest 已于 11 月 27 日随快照执行模式撤销。[原任务逐项裁决](../../docs/completion-records/HXA-288.md)
-2. **审批接线和 Connector 轮询列为观察项。** 审批接收端有启动顺序依赖，详见下表。Connector 已把单次协议请求交给 [OAuth 协调器](../../app/src/main/kotlin/com/helix/app/mcp/oauth/McpOAuthCoordinator.kt)，设备码轮询循环仍由 [Compose 页面](../../app/src/main/kotlin/com/helix/app/connector/ConnectorSection.kt)的 `rememberCoroutineScope` 启动。只有产品要求离页继续、出现重复轮询，或轮询策略需要独立测试时，才下沉循环；保留超时、取消与尝试身份。本次未发现要求离页继续的契约。
+2. **审批接线和 Connector 轮询列为观察项。** 审批接收端有启动顺序依赖，详见下表。Connector 已把单次协议请求交给 [OAuth 协调器](../../app/src/main/kotlin/com/hilex/app/mcp/oauth/McpOAuthCoordinator.kt)，设备码轮询循环仍由 [Compose 页面](../../app/src/main/kotlin/com/hilex/app/connector/ConnectorSection.kt)的 `rememberCoroutineScope` 启动。只有产品要求离页继续、出现重复轮询，或轮询策略需要独立测试时，才下沉循环；保留超时、取消与尝试身份。本次未发现要求离页继续的契约。
 3. **按原任务补证。** 11 月 20 日审查所列的恢复、表单、搜索、跨会话和提醒等多项有界验收已归入[完成记录](../../docs/completion-records/index.md)。HXA-237 仍有订阅账号条件，290/291 和 310 的服务、模型与声学边界分别见原卡；发行及其他外部条件以路线图为准。[路线图](../../docs/development/roadmap.md)
 
 ## 容易误标的架构建议：原问题和原处方分开判断
@@ -59,13 +59,13 @@
 | 历史建议 | 今天的裁决 | 依据和改变判断的条件 |
 | --- | --- | --- |
 | “三条反向依赖”，把相关类型一律提升到 `core:model` | **误判，撤回** | [实际依赖](../../build.gradle.kts)：storage 实现用 policy 值；QuickJS 消费工具契约；Browser feature 实现 browser tool 的 port。三者都不是 Core 反向依赖 App/UI。提升类型反而迫使核心知道后端细节。 |
-| 把巨型 `ChatService` 改成空壳，按功能复制多个协调器 | **问题成立，原处方过宽** | [当前装配](../../app/src/main/kotlin/com/helix/app/composition/ConversationComposition.kt)、[会话应用服务](../../feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt) 已分离运行与展示；提交、队列、停止不能另建并行入口。仅迁移拥有独立事实和生命周期的行为。 |
-| 用 Service Locator/Hilt/Koin 消除大容器 | **不做；只保留具体接缝** | [容器](../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt) 持有唯一装配图；[审批卡接收端](../../app/src/main/kotlin/com/helix/app/tool/ApprovalCardSinkHolder.kt) 确有装配时间依赖，未安装不等于默认批准。若出现启动前投递、订阅生命周期冲突或测试不可隔离，再改这个接缝，验收冷启动、重复 start、早到审批不丢失/不误批。不是已复现的审批故障。 |
-| 统一所有 Runtime/Provider/文件后端/结果为一个接口或进程 | **错误抽象** | [运行域 ADR](../../docs/adr/runtime/001-execution-domains.md)：QuickJS isolated UID、同 UID 私有进程和远端 HTTP 的身份/退出语义不同。[手动文件操作](../../app/src/main/kotlin/com/helix/app/files/ManualFileOperations.kt) 可共享已证明的操作，但 URI、路径、授权根与运行副本不互换。可抽共同契约，不伪造共同保证。 |
-| 把 Dispatcher 按阶段拆成独立权威、把 PRoot 启动/退出割开 | **保留单一权威；允许内部拆分** | [Dispatcher](../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDispatcher.kt)、[PRoot runner](../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt)。权限重验、审计与原调用身份需要连续；等待者取消不代表进程退出。仅当新接缝不制造双重结算或提前释放容量时再抽。 |
+| 把巨型 `ChatService` 改成空壳，按功能复制多个协调器 | **问题成立，原处方过宽** | [当前装配](../../app/src/main/kotlin/com/hilex/app/composition/ConversationComposition.kt)、[会话应用服务](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt) 已分离运行与展示；提交、队列、停止不能另建并行入口。仅迁移拥有独立事实和生命周期的行为。 |
+| 用 Service Locator/Hilt/Koin 消除大容器 | **不做；只保留具体接缝** | [容器](../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt) 持有唯一装配图；[审批卡接收端](../../app/src/main/kotlin/com/hilex/app/tool/ApprovalCardSinkHolder.kt) 确有装配时间依赖，未安装不等于默认批准。若出现启动前投递、订阅生命周期冲突或测试不可隔离，再改这个接缝，验收冷启动、重复 start、早到审批不丢失/不误批。不是已复现的审批故障。 |
+| 统一所有 Runtime/Provider/文件后端/结果为一个接口或进程 | **错误抽象** | [运行域 ADR](../../docs/adr/runtime/001-execution-domains.md)：QuickJS isolated UID、同 UID 私有进程和远端 HTTP 的身份/退出语义不同。[手动文件操作](../../app/src/main/kotlin/com/hilex/app/files/ManualFileOperations.kt) 可共享已证明的操作，但 URI、路径、授权根与运行副本不互换。可抽共同契约，不伪造共同保证。 |
+| 把 Dispatcher 按阶段拆成独立权威、把 PRoot 启动/退出割开 | **保留单一权威；允许内部拆分** | [Dispatcher](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolDispatcher.kt)、[PRoot runner](../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt)。权限重验、审计与原调用身份需要连续；等待者取消不代表进程退出。仅当新接缝不制造双重结算或提前释放容量时再抽。 |
 | 根 Gradle 必须迁移 convention plugins；每个功能、每个接口拆一个模块 | **无充分理由** | [模块声明](../../settings.gradle.kts)和[维护裁决](../../docs/evidence/development/maintenance-boundaries-2026-10-10.md)。已经形成实际隔离的 conversation/shared/storage 是合理迁移；其他目录需用禁止依赖、独立测试、构建瓶颈或多个实际消费者来证明成本值得。 |
 | 把所有测试目录合并，或以无生产调用为由直接删除参考测试 | **误标** | 当前 `testing/` 没有 Git 跟踪文件，不是待删的 Gradle 模块；`:tests:release-smoke`、三个 `:spikes:*` 有独立 opt-in 开关。入口整合与删除覆盖是两件事；替换参考模型前必须映射生产不变量。 |
-| 每个新模型端点都需新 Provider 架构；MCP 连接数增长就应改传输层 | **按触发条件，不按厂商数量做** | [ProviderFactory](../../app/src/main/kotlin/com/helix/app/provider/ProviderFactory.kt)按协议装配；相同协议的新端点与新增线协议不是一回事。仅在新协议、新 transport 或多处冲突分支有实际消费者时抽对应工厂，不开放动态宿主代码。 |
+| 每个新模型端点都需新 Provider 架构；MCP 连接数增长就应改传输层 | **按触发条件，不按厂商数量做** | [ProviderFactory](../../app/src/main/kotlin/com/hilex/app/provider/ProviderFactory.kt)按协议装配；相同协议的新端点与新增线协议不是一回事。仅在新协议、新 transport 或多处冲突分支有实际消费者时抽对应工厂，不开放动态宿主代码。 |
 
 ## 会改变排期的旧结论
 

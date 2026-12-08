@@ -2,6 +2,7 @@ import com.android.build.api.dsl.LibraryExtension
 
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // A pinned APK input, not a device download or a second Runtime.
@@ -78,7 +79,7 @@ extensions.configure<LibraryExtension> {
 }
 
 android {
-    namespace = "com.helix.runtime.proot.app"
+    namespace = "com.hilex.runtime.proot.app"
     compileSdk = 37
 
     defaultConfig {
@@ -101,10 +102,11 @@ android {
         }
     }
 
-    // HXA-083: the handshake descriptor reports the companion's versionName; AGP 8
+    // HXA-083: the handshake descriptor reports the host APK's versionName; AGP 8
     // disables BuildConfig by default.
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     compileOptions {
@@ -133,13 +135,17 @@ android {
 // Test baseline (matches the root build's android-library convention): the first M8
 // instrumented/JVM test does not need to re-declare the platform dependency.
 dependencies {
+    implementation(project(":ui:shared"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.compose.material3)
     testImplementation(libs.junit4)
-    // HXA-080: the Runtime APK owns the embedded runtime-lock.json / manifest / license
+    // HXA-080: the runtime library packages the embedded runtime-lock.json / manifest / license
     // schema (architecture doc local-code-execution section 6.3 唯一版本真相); the installer
     // (HXA-082) and the license page (HXA-087) parse it with the shared :runtime:proot-core
     // codec. The androidTest below proves the codec runs on the Android runtime (API 29/36).
     implementation(project(":runtime:proot-core"))
-    // HXA-083: the cross-APK hand-rolled protocol (handshake, PFD manifest channel)
+    // HXA-083: the cross-process Binder protocol (handshake, PFD manifest channel)
     // is shared with the main app's :runtime:proot-client — both bundle the same
     // wire constants so the protocol cannot drift.
     implementation(project(":runtime:proot-ipc"))

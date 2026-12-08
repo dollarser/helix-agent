@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.ProotOwnerProcessKillDeviceTest",
+  "test_class": "com.hilex.app.proot.ProotOwnerProcessKillDeviceTest",
   "test_method": "processDeathReconcilesWithoutReplay",
   "status": "passed",
   "metrics": {

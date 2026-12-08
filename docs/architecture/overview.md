@@ -40,7 +40,7 @@ flowchart TD
   Provider --> Subscription[可选订阅客户端与私有进程]
 ```
 
-图表示职责与调用方向，不表示每层一个进程或 Server。当前由 [ConversationComposition](../../app/src/main/kotlin/com/helix/app/composition/ConversationComposition.kt) 统一装配唯一 Engine、runtime、AgentLoopHost、gateway 及提交/停止命令，再注入 `ChatService`；[AppAgentRuntime](../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt) 位于 application/agent，submit 调提交准备，cancel 调 Core 停止命令。`DefaultAppContainer` 显式接收 account/knowledge，构造不启动观察；一次性 `start()` 才启动会话、screen/foreground collectors 与恢复。这里调整的是装配与启动边界，不是独立部署的 Harness。Engine 持久结算后才释放 live owner 并发布相应观察；UI 投影不反向提交终态。
+图表示职责与调用方向，不表示每层一个进程或 Server。当前由 [ConversationComposition](../../app/src/main/kotlin/com/hilex/app/composition/ConversationComposition.kt) 统一装配唯一 Engine、runtime、AgentLoopHost、gateway 及提交/停止命令，再注入 `ChatService`；[AppAgentRuntime](../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt) 位于 application/agent，submit 调提交准备，cancel 调 Core 停止命令。`DefaultAppContainer` 显式接收 account/knowledge，构造不启动观察；一次性 `start()` 才启动会话、screen/foreground collectors 与恢复。这里调整的是装配与启动边界，不是独立部署的 Harness。Engine 持久结算后才释放 live owner 并发布相应观察；UI 投影不反向提交终态。
 
 输入 delivery/config/spec/reference 值归 `core:model/input`，持久 Record、状态与正文引用继续由 storage 持有；提交准备通过 `PendingSubmissionInput` 消费所需事实，队列 UI 通过 `PendingInputView` 消费展示值，均不接收整条持久输入行。原 `feature:conversation-input` 已并入 `feature:conversation`：会话 presentation/application、草稿、提交与回执状态机共用真实编译边界，通过窄端口取得宿主事实，不依赖 App、Room 或 storage 模块。共享呈现与离线预览资源由 `ui:shared` 持有；Room/ContentStore 已迁至 `infrastructure:storage`。设置、语音等 UI 的 `HelixApplication` 查询已替换为显式依赖。迁移与后续 SAF 修复的 Debug 主机、API36 有界设备验收按不同候选分别记录，不能推导新 Release 或整个产品通过，详见[实施范围与验证状态](harness-refactor-plan.md#241-结论基线与范围)。
 
@@ -61,7 +61,7 @@ Chat、Plan、Act、Goal 共用执行循环，差异由工具曝光与 Policy �
 
 ## 模块、权限与资源边界
 
-`core:model`、`core:agent`、`core:policy`、`core:workspace` 是 JVM 模块；`infrastructure:storage` 是承载 Room/ContentStore 的 Android Library，不再作为 Core 模块。其 `com.helix.core.storage` 包名、JNI 符号与数据库 schema 身份保留，不代表保留旧 Gradle 模块或兼容门面。`core:agent` 通过中立端口复用，完整 TurnEngine/driver/live owner 在 Core，经闭合生命周期/round 端口工作，Room 持久适配在 App infrastructure；当前没有另一个独立 Turn Server。`feature:conversation` 只依赖所需 Core、provider:api 与 ui:shared；`ui:shared` 不依赖 App、feature 或 storage。真实模块依赖见[Gradle 声明](../../build.gradle.kts)和[模块列表](../../settings.gradle.kts)。
+`core:model`、`core:agent`、`core:policy`、`core:workspace` 是 JVM 模块；`infrastructure:storage` 是承载 Room/ContentStore 的 Android Library，不再作为 Core 模块。其 `com.hilex.core.storage` 包名、JNI 符号与数据库 schema 身份保留，不代表保留旧 Gradle 模块或兼容门面。`core:agent` 通过中立端口复用，完整 TurnEngine/driver/live owner 在 Core，经闭合生命周期/round 端口工作，Room 持久适配在 App infrastructure；当前没有另一个独立 Turn Server。`feature:conversation` 只依赖所需 Core、provider:api 与 ui:shared；`ui:shared` 不依赖 App、feature 或 storage。真实模块依赖见[Gradle 声明](../../build.gradle.kts)和[模块列表](../../settings.gradle.kts)。
 
 一次工具调用按原 Registry 绑定和 schema 校验，进入 live capability / Policy 硬约束、工具可用性与会话授权，再按需要取得精确审批；等待后开始执行前复检取消、权限和绑定。安装、会话选择、系统权限、配置就绪和某次调用的批准分别记录：系统权限满足能力条件，readiness 只说明可观察准备事实，均不能替代 Dispatcher 准入。具体规则归[权限 ADR](../adr/permissions/001-session-authorization.md)和[工具 ADR](../adr/tools/001-descriptor-contract.md)。
 

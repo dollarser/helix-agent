@@ -3,8 +3,8 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-UI = ROOT / 'app/src/main/kotlin/com/helix/app/ui'
-PRESENTATION = ROOT / 'feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation'
+UI = ROOT / 'app/src/main/kotlin/com/hilex/app/ui'
+PRESENTATION = ROOT / 'feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation'
 
 
 class ConversationDependenciesTest(unittest.TestCase):
@@ -21,9 +21,9 @@ class ConversationDependenciesTest(unittest.TestCase):
     def test_remaining_settings_and_voice_services_are_explicit(self):
         for path in UI.glob('*.kt'):
             self.assertNotIn('HelixApplication', path.read_text(), path.name)
-        source = (ROOT / 'app/src/main/kotlin/com/helix/app/voice/SpeechSettingsStore.kt').read_text()
+        source = (ROOT / 'app/src/main/kotlin/com/hilex/app/voice/SpeechSettingsStore.kt').read_text()
         self.assertNotIn('HelixApplication', source)
-        self.assertRegex(source, r'account:\s+(?:com\.helix\.app\.account\.)?AccountSession')
+        self.assertRegex(source, r'account:\s+(?:com\.hilex\.app\.account\.)?AccountSession')
         self.assertNotIn('fun AccountSettingsEntry(', (UI / 'AccountSettings.kt').read_text())
 
     def test_shell_supplies_knowledge_and_audio_dependencies(self):

@@ -113,7 +113,7 @@ def attribution():
     for dependency, names in DEPENDENCY_NOTICES.items():
         for name in names:
             files[dependency + '-' + name.replace('/', '-') + '.txt'] = deps / (dependency + '-src') / name
-    # The ORT distribution embeds its corresponding notices in META-INF.
+    # Preserve notices supplied by the archive and supplement them with the pinned texts below.
     with zipfile.ZipFile(BUILD / 'ort.zip') as archive:
         for name in archive.namelist():
             if 'license' in name.lower() or 'notice' in name.lower():
@@ -122,7 +122,8 @@ def attribution():
     for name, source in files.items():
         shutil.copyfile(source, output / name)
     (output / 'SOURCES.txt').write_text(
-        'ASR only; TTS/eSpeak/speaker diarization/WebSocket/binaries disabled.\n'
+        'Intermediate ASR build: TTS/eSpeak, speaker diarization, WebSocket and binaries disabled.\n'
+        'The app ships the combined ASR + Melo TTS runtime described in tts-licenses/BUILD.txt.\n'
         'sherpa-onnx v1.13.8, Apache-2.0; ONNX Runtime 1.28.2, MIT.\n'
         'Native sources and transitive source URLs/hashes: https://github.com/k2-fsa/sherpa-onnx/tree/v1.13.8/cmake\n'
         'Unmodified Eigen 5.0.1 MPL-2.0 source: https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz\n'

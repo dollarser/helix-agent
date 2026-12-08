@@ -18,21 +18,21 @@ from instrumentation_junit import require_passed, to_xml
 
 
 CORE_CONVERSATION_CASE = (
-    "com.helix.smoke.ReleaseConversationSmokeTest",
+    "com.hilex.smoke.ReleaseConversationSmokeTest",
     "conversationToolBackfillAndCancellationSurviveProcessRestart",
 )
-BASIC_CASES = tuple(("com.helix.smoke.ReleaseSmokeTest", method) for method in (
+BASIC_CASES = tuple(("com.hilex.smoke.ReleaseSmokeTest", method) for method in (
     "modelSetupNavigationReturnsToConversation",
     "offlineResourcesAreVisibleBeforeCloudConfiguration",
-    "settingsAndAboutShowInstalledVersion",
+    "settingsAndAboutExposeDistributionActions",
 ))
-REINSTALL_CASE = ("com.helix.smoke.ReleaseReinstallTest", "languageSelectionSurvivesOwnedReinstall")
+REINSTALL_CASE = ("com.hilex.smoke.ReleaseReinstallTest", "languageSelectionSurvivesOwnedReinstall")
 SUITE_CASES = {
     "basic": (*BASIC_CASES, CORE_CONVERSATION_CASE),
     "core": (CORE_CONVERSATION_CASE,),
-    "mobile-use": (("com.helix.smoke.MobileUseReleaseTest",
+    "mobile-use": (("com.hilex.smoke.MobileUseReleaseTest",
                     "configuredScopeAndConversationChoiceSurviveRestartUntilUserRevokes"),),
-    "mobile-use-execution": (("com.helix.smoke.MobileUseExecutionReleaseTest", "requestedExecutionBoundary"),),
+    "mobile-use-execution": (("com.hilex.smoke.MobileUseExecutionReleaseTest", "requestedExecutionBoundary"),),
     "reinstall": (REINSTALL_CASE,),
 }
 
@@ -46,8 +46,8 @@ def require_suite_passed(raw, suite):
 
 
 def isolated_package(value):
-    if not re.fullmatch(r"com\.helix\.validation\.[a-z][a-z0-9]*(?:\.developer)?", value):
-        raise ValueError("An isolated com.helix.validation.<name> package is required")
+    if not re.fullmatch(r"com\.hilex\.validation\.[a-z][a-z0-9]*(?:\.pro)?", value):
+        raise ValueError("An isolated com.hilex.validation.<name> package is required")
     return value
 
 
@@ -97,7 +97,7 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=False)
     adb = [args.adb, "-s", args.serial]
     app = args.application_id
-    if args.suite.startswith("mobile-use") and not app.endswith(".developer"):
+    if args.suite.startswith("mobile-use") and not app.endswith(".pro"):
         parser.error("Mobile Use currently requires the Developer target")
     if args.suite == "mobile-use-execution":
         if args.boundary is None or not re.fullmatch(r"emulator-\d+", args.serial):
@@ -105,8 +105,8 @@ def main():
     elif args.boundary is not None:
         parser.error("--boundary only applies to mobile-use-execution")
     test_package = command([args.apkanalyzer, "manifest", "application-id", str(args.test_apk)])
-    if not re.fullmatch(r"com\.helix\.validation\.[a-z][a-z0-9]*\.test", test_package):
-        raise ValueError("Test APK must use an isolated com.helix.validation.<name>.test applicationId")
+    if not re.fullmatch(r"com\.hilex\.validation\.[a-z][a-z0-9]*\.test", test_package):
+        raise ValueError("Test APK must use an isolated com.hilex.validation.<name>.test applicationId")
     expected = [app, test_package]
     artifacts = []
     for path, package in zip((args.apk, args.test_apk), expected):
@@ -124,7 +124,7 @@ def main():
     report.write_text(json.dumps(metadata, indent=2) + "\n")
     installed = []
     accessibility = None
-    service = app + "/com.helix.extensions.mobileuse.automation.HelixAccessibilityService"
+    service = app + "/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
     try:
         for path, package in zip((args.apk, args.test_apk), expected):
             installed.append(package)

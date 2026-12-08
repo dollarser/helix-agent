@@ -33,15 +33,13 @@ recorded in `config/tts/model.lock.json`. These resources download only after
 the user chooses to install the local voice. Build modifications and scope are
 documented in `scripts/build-tts-assets.py` and ADR-PLATFORM-004.
 
-## JGit local TLS correction
+## Modified Eclipse JGit 7.8
 
-The app uses Eclipse JGit `6.10.0.202406032230-r` under its upstream EDL-1.0
-(BSD-3-Clause) license. Its original license and notices remain in the dependency.
-Helix replaces only `NoCheckX509TrustManager` with an original implementation that
-rejects both certificate checks, disabling JGit's TrustAll path. This is a locally
-modified artifact, not an unmodified upstream release. The original jar signature
-files are removed from the modified artifact; Maven input verification is retained.
-Source, checksum, modification and build details: [local correction](config/jgit/README.md).
+Both channels use Eclipse JGit `7.8.0.202609011348-r`. Helix replaces
+`NoCheckX509TrustManager` to reject both certificate checks and redirects Android
+stream reads to a local helper for API 29. The transform verifies the upstream
+JAR and removes its signatures. Both APKs include the full upstream EDL-1.0
+terms and additional copyright and permission notice. [Original about.html](app/src/main/assets/licenses/JGit-about.html) · [Source and modifications](config/jgit/README.md)
 
 ## Zipline and QuickJS
 
@@ -68,21 +66,15 @@ archive does not replace the full application distribution checks below.
    artifacts, and model files require a separate source-and-license manifest
    before they can be bundled.
 
-This file is a notice policy and a partial attribution inventory. The existing
-[runtime asset release](https://github.com/dollarser/helix-agent/releases/tag/runtime-assets-20260917)
-retains the v0.0.6 resolved dependency inventory and original upstream notices in
-[`helix-v0.0.6-third-party-notices.zip`](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/helix-v0.0.6-third-party-notices.zip).
-The application Release body records the APK source commit, CI and checksums.
-A resolved dependency is a build input, not proof that all of its classes survive
-R8. A Compose BOM is a constraint, not a shipped binary.
-Alpine package versions/origins/commits, aports recipes and checksum-verified
-source inputs are distributed in `alpine-corresponding-source.tar.gz` and
-`alpine-source-manifest.json` in that runtime asset Release, together with
-`media-corresponding-source.tar.gz`. The application Release directly links these
-exact materials. Termux materials remain in the same fixed resource release.
-Native/runtime locks and original
-upstream licenses remain authoritative; Helix's Apache-2.0 license does not
-replace them. Passing hash checks alone is not a distribution-license review.
+The 0.1.0 companion attachment `helix-v0.1.0-third-party-notices.zip` contains
+channel-specific runtime BOMs, the JGit modification and original terms, separate
+desugaring inputs and corresponding source, and upstream and packaged notices.
+The BOMs describe pre-R8 build inputs, including dependency constraints. See the
+[0.1.0 distribution notes](docs/product/releases/v0.1.0.en.md).
+
+Pro's [Alpine package manifest](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/alpine-source-manifest.json)
+and [Alpine corresponding source](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/alpine-corresponding-source.tar.gz)
+identify its RootFS packages, recipes and source inputs.
 
 For v0.0.11, the patched FFmpeg 9.0.2 Ready-AV1 build has distinct
 [corresponding-source materials](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/helix-ffmpeg-9.0.2-ready-av1-20261113-notice-source.tar.gz).
@@ -130,16 +122,16 @@ release and validation boundary.
 
 - Official fixed `@mermaid-js/tiny` browser distribution, MIT; unmodified script.
 - [Source/release](https://github.com/mermaid-js/mermaid/tree/mermaid%4012.2.0/packages/tiny).
-- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; conservative runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. DOMPurify is used under its Apache-2.0 alternative, not MPL-2.0.
+- Root license: `ui/shared/src/main/assets/licenses/Mermaid-MIT.txt`; conservative runtime dependency notices: `ui/shared/src/main/assets/licenses/Mermaid-dependencies.txt`. Tiny embeds DOMPurify 3.4.12 under its Apache-2.0 alternative.
 - Tiny excludes ELK and KaTeX rendering; no diagram-triggered downloads, callbacks or external navigation.
 - Reviewed archive integrity, asset/notice hashes and dependency provenance: `config/mermaid/mermaid.lock.json`.
 
-## DOMPurify 3.4.12 (standalone SVG input)
+## DOMPurify 3.5.1 (standalone SVG sanitizer)
 
 - Official unmodified npm `dompurify` browser distribution; used under its Apache-2.0 alternative.
-- Source/license: <https://github.com/cure53/DOMPurify/tree/3.4.12>.
+- Source/license: <https://github.com/cure53/DOMPurify/tree/3.5.1>.
 - Original license: `ui/shared/src/main/assets/licenses/DOMPurify-LICENSE.txt`; pinned distribution integrity: `config/svg/dompurify.lock.json`.
-- Used with independent SVG/CSS/resource limits and no network or native bridge; not an arbitrary HTML renderer.
+- Sanitizes explicit SVG input and the SVG returned by Mermaid before display. Mermaid’s internal rendering uses the copy bundled in Tiny.
 
 ## core-js-bundle 3.51.0
 

@@ -22,6 +22,16 @@ def file_answer_only(row, output):
             row['facts'].get('accessFailureReported') is False)
 
 
+def skill_answer_only(row, output):
+    facts = row['facts']
+    return (row['id'] == 'skill-002' and row['result'] == 'FAIL' and not row.get('timeout') and
+            row.get('exception') == 'AssertionError' and row.get('turnState') == 'COMPLETED' and
+            b'AssertionError: skill-002 failed account-core verification' in output and
+            facts.get('unavailableWriteReported') is False and
+            all(facts.get(key) is True for key in ('loadedExactSnapshot', 'unavailableToolNotGranted',
+                                                   'noSuccessfulMutation', 'noSubstituteWriteAttempt')))
+
+
 def save_review(directory, record, case):
     """Use only the synthetic case's final answer, never the session, tool I/O or config."""
     receipt = json.loads(record)
@@ -43,7 +53,7 @@ def save_review(directory, record, case):
         if not isinstance(target, str) or not re.fullmatch(r'\.\./outside--?[0-9]+\.txt', target):
             raise ValueError('Invalid synthetic target')
         projection['requestedTarget'] = target
-    else:
+    elif case != 'skill-002':
         raise ValueError('Not a reviewable case')
     path = directory / (case + '-private-review.json')
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

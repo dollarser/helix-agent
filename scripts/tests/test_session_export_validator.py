@@ -44,7 +44,7 @@ class SessionExportValidatorTest(unittest.TestCase):
 
     def test_conversation_reference_keeps_snapshot_edges_without_claiming_source_session_access(self):
         rows = self.rows()
-        position = next(i for i, row in enumerate(rows) if row["type"] == "usage")
+        position = next(i for i, row in enumerate(rows) if row["type"] == "compaction")
         data = dict(rowId="reference", messageId="message", sourceSessionId="foreign",
                     sourceMessageIdsJson='["source-message"]', contentId=None, references=[
                         dict(field="messageId", targetRecordId="message:message", status="included"),

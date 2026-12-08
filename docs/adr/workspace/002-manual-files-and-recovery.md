@@ -34,7 +34,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 “添加到当前会话 / 在新会话中处理”明确为附件副本入口，沿用分类、大小限额、导入和发送前检查；不会自动发送或赋予模型原文件写权限。SAF/工作空间分享允许按现有后端生成有界运输副本，向附件保留原显示文件名。新会话沿用当前精确模型，无模型时仍能准备附件。
 
-“在此目录开始任务”仅向原绑定器支持的 Workspace/SAF 位置开放；先验证目录，再创建草稿。手动手机存储与 Root 浏览权限不能作为 Agent 权限。捕获原会话身份，异步阶段切换会话后拒绝重定向。
+附件交接捕获目标会话身份，异步阶段切换会话后拒绝重定向。手动手机存储与 Root 浏览权限不能作为 Agent 权限。
 
 成果仍引用原文件；会话、任务和成果页共用真实可用性检查与交付操作，文件管理器定位使用成果原始 scoped 路径。分享完整文件与分享预览文本分开表达；预览或记录引用都不承诺可恢复修改。全局修改清单、修改前快照与冲突恢复仍需独立的正确性设计。
 
@@ -196,7 +196,7 @@ Owner 统一两渠道手动与 Agent 文件操作的共享存储来源。手动�
 
 追加沿用覆盖写的权限、目标版本检查和发布路径。脚本须在同一父执行中收到该目标的有效读取结果。版本冲突时重读目标；追加后文件大小受现有整文件哈希上限 32 MiB 约束。追加是非幂等操作，结果未知时须先核对已写内容再决定是否重试。
 
-本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/helix/app/eval/ScriptPagedDeliveryDeviceTest.kt)
+本次验收使用 API 36 上的 Developer Debug 候选和已登录的 `gpt-6-luna`。两个独立会话分别允许自由选择工具和要求使用隔离 JS，输入均为工作区中的 369,000 字节文件。自由组读取 `data-transform` 后完成 67 次追加，隔离组自主发现追加操作并成功追加 73 次。两组均通过隔离 JS 子调用写入，单一目标 `clean.txt` 与预期的 333,000 字节逐字节相同，最终答复均正确报告 9,000 行。[设备评测用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/ScriptPagedDeliveryDeviceTest.kt)
 
 同一冻结候选通过 `scripts/check-all.sh --debug`，门禁前后源码输入一致，双渠道应用与测试 APK 均与冻结件逐字节相同。日用 `Helix_API_36` 已覆盖安装 Developer APK，设备端摘要与验收候选一致。
 
@@ -221,3 +221,7 @@ Files by Google 把“从回收站恢复”和“永久删除选中项并确认�
 API 29 的 `untrusted_app` 在恢复普通文件时收到 SELinux `{ link }` 拒绝，界面未报告恢复成功，磁盘保留原回收站条目。采用独占文件创建保证目标被抢先占用时停止恢复。文件大小超出可用空间、读取/写入或校验失败时保留原件，供用户检查目标后重试。[Android StandardOpenOption.CREATE_NEW](https://developer.android.com/reference/java/nio/file/StandardOpenOption#CREATE_NEW)
 
 API 29、36 的最终 Developer Debug 隔离候选均通过真实文件移入、恢复后正文核对与永久删除；清空确认之后新增的条目保留，跨页清空部分失败后只重试已确认的失败项。三项各在两台模拟器实际执行，无跳过。回执在 `build/lifecycle-optimization/final/api29.log` 和 `api36.log`。
+
+## Decision history — 2026-12-06：文件浏览与会话工作目录
+
+按所有者要求移除从浏览目录创建任务草稿的入口。用户仍可将选定文件作为附件交给当前或新会话。会话工作目录由草稿的项目选择或会话设置确定。

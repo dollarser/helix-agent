@@ -39,14 +39,14 @@ class DetektTestSourceContracts(unittest.TestCase):
         for rule, patterns in rule_exclusions().items():
             for source in ('androidTest', 'androidTestDeveloper', 'androidTestConsumerDebug'):
                 with self.subTest(rule=rule, source=source):
-                    path = f'/repo/app/src/{source}/kotlin/com/helix/app/Example.kt'
+                    path = f'/repo/app/src/{source}/kotlin/com/hilex/app/Example.kt'
                     self.assertTrue(any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns))
 
     def test_production_sources_remain_checked(self):
         for rule, patterns in rule_exclusions().items():
             for source in ('main', 'developer', 'consumer', 'debug', 'developerDebug'):
                 with self.subTest(rule=rule, source=source):
-                    path = f'/repo/app/src/{source}/kotlin/com/helix/app/Example.kt'
+                    path = f'/repo/app/src/{source}/kotlin/com/hilex/app/Example.kt'
                     self.assertFalse(any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns))
 
     def test_no_rule_category_or_global_test_exclusion(self):

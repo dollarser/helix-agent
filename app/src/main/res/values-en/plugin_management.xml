@@ -26,4 +26,6 @@
     <string name="plugin_component_browser">Browser</string>
     <string name="plugin_component_other">Component</string>
     <string name="plugin_component_ready">Ready</string>
+    <string name="plugin_unavailable_name">Unavailable plugin</string>
+    <string name="expert_missing_dependency_name">Missing dependency</string>
 </resources>

@@ -1,0 +1,52 @@
+package com.hilex.app
+
+import androidx.compose.runtime.Composable
+import com.hilex.app.ui.StartupPermissionsScreen
+import com.hilex.core.storage.PreviewDatabaseResetRequired
+import com.hilex.ui.shared.HelixTheme
+
+/** Error/reset review always wins; readiness never interrupts permission review. */
+@Composable
+@Suppress("FunctionName", "LongParameterList")
+internal fun StartupExperience(
+    state: AppStartupState,
+    onboarding: StartupOnboarding?,
+    contentReady: Boolean,
+    onPermissionsDone: () -> Unit,
+    content: @Composable () -> Unit,
+    onConfirmReset: (PreviewDatabaseResetRequired) -> Unit,
+    onExit: () -> Unit,
+    onRecheck: () -> Unit,
+) {
+    val blocked =
+        state is AppStartupState.ResetRequired || state == AppStartupState.Failed ||
+            state == AppStartupState.RestoreFailed
+    HelixTheme {
+        when {
+            blocked -> {
+                AppStartupScreen(state, onConfirmReset, onExit, onRecheck)
+            }
+
+            state == AppStartupState.Loading || onboarding == null -> {
+                AppStartupScreen(
+                    state,
+                    onConfirmReset,
+                    onExit,
+                    onRecheck,
+                )
+            }
+
+            onboarding == StartupOnboarding.PERMISSIONS -> {
+                StartupPermissionsScreen(onPermissionsDone)
+            }
+
+            contentReady -> {
+                content()
+            }
+
+            else -> {
+                AppStartupScreen(state, onConfirmReset, onExit, onRecheck)
+            }
+        }
+    }
+}

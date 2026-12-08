@@ -24,7 +24,7 @@
 
 ## R2：恢复批内写屏障，不取消合法读并行
 
-位置：[ToolScheduler.admitNext/tryClaimSlot](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt)（当前229–267行）。准入遍历所有未提交项，只和运行集比较。`read A → write B → read C`中，B因A占槽等待，C仍可获准。探针实际只证明启动顺序；C读到B之前的数据是合理影响推断，尚未通过共享值断言动态验证。
+位置：[ToolScheduler.admitNext/tryClaimSlot](../../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt)（当前229–267行）。准入遍历所有未提交项，只和运行集比较。`read A → write B → read C`中，B因A占槽等待，C仍可获准。探针实际只证明启动顺序；C读到B之前的数据是合理影响推断，尚未通过共享值断言动态验证。
 
 运行中footprint检查仍受锁保护，因此这是批内依赖/屏障问题，不是授权绕过或已运行读写互斥失败。现有注释承诺exclusive full barrier与queue-order fairness，需要实现与契约一致。
 
@@ -32,13 +32,13 @@
 
 ## R3：把检查与等待纳入同一唤醒协议
 
-位置：[ToolScheduler.scheduleReservedBatch/releaseSlot](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt)（159–173、304–312行）。B准入失败后、读取signal之前，A释放槽并替换/完成旧signal；B拿到新的未完成signal，此时自己的future还未提交。若没有下一次释放，等待可能一直持续。探针验证旧signal已完成、新waiter未完成，而槽位已经可获取；它不是完整`scheduleBatch`端到端卡死测试。
+位置：[ToolScheduler.scheduleReservedBatch/releaseSlot](../../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt)（159–173、304–312行）。B准入失败后、读取signal之前，A释放槽并替换/完成旧signal；B拿到新的未完成signal，此时自己的future还未提交。若没有下一次释放，等待可能一直持续。探针验证旧signal已完成、新waiter未完成，而槽位已经可获取；它不是完整`scheduleBatch`端到端卡死测试。
 
 最小优化：准入前捕获signal/版本，并在一致的锁/复查协议下登记等待；或复用锁关联条件等待。补完整两批次latch测试，精确控制“检查失败→释放→订阅”窗口，并验证取消能唤醒等待者。不要只补future回调而保留读取signal之前的空窗。
 
 ## R6：让每个已执行槽位都有可恢复的结算事实
 
-位置：[ChatToolCalls.runToolBatch](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/helix/app/chat/ChatToolCalls.kt)（241–295）、[ChatToolSettlement](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/helix/app/chat/ChatToolSettlement.kt)（36–90）、[TurnRecovery（原 RecoveryCoordinatorApp）](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/engine/TurnRecovery.kt)（73–125）。
+位置：[ChatToolCalls.runToolBatch](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/hilex/app/chat/ChatToolCalls.kt)（241–295）、[ChatToolSettlement](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/hilex/app/chat/ChatToolSettlement.kt)（36–90）、[TurnRecovery（原 RecoveryCoordinatorApp）](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/engine/TurnRecovery.kt)（73–125）。
 
 batch执行后按序`map`写结果。成功路径先写ToolCall COMPLETED，再append正文/结果、markVerified、投影UI，最后结算Goal预算；外层没有覆盖这些写入的统一事务。局部写失败会中止后续槽位结算，随后Turn终局写仍可能成功。于是可能出现COMPLETED无结果、后续已执行槽位仍未结算；启动恢复只扫描非终态Turn，不能保证找回终态父级下的遗漏。
 
@@ -50,15 +50,15 @@ batch执行后按序`map`写结果。成功路径先写ToolCall COMPLETED，再a
 
 ## R7：协议结束后关闭读取，保留尾部usage
 
-位置：[WireModelProvider.stream](../../../provider/api/src/main/kotlin/com/helix/provider/api/WireModelProvider.kt)（131–146）、[ChatCompletionsStreamDecoder.handle](../../../provider/openai-chat/src/main/kotlin/com/helix/provider/openai/chat/ChatCompletionsStreamDecoder.kt)（119–149）。chunk回调持续返回true，decoder忽略`[DONE]`。兼容服务在协议结束后延迟关闭响应时，flow仍等待EOF；普通立即EOF服务不暴露此问题。
+位置：[WireModelProvider.stream](../../../provider/api/src/main/kotlin/com/hilex/provider/api/WireModelProvider.kt)（131–146）、[ChatCompletionsStreamDecoder.handle](../../../provider/openai-chat/src/main/kotlin/com/hilex/provider/openai/chat/ChatCompletionsStreamDecoder.kt)（119–149）。chunk回调持续返回true，decoder忽略`[DONE]`。兼容服务在协议结束后延迟关闭响应时，flow仍等待EOF；普通立即EOF服务不暴露此问题。
 
 不能收到Completed就立即切断，因为finish之后还可能有usage。最小优化是显式区分协议终止和单个事件完成；覆盖finish→usage→DONE、跨chunk DONE、合法EOF无DONE、bare DONE无finish及取消/错误关闭。若调整公共decoder端口，同时核对Responses/Anthropic各自结束语义，不把Chat协议规则硬套到其他Provider。
 
 ## R4/R8：先补证明，再决定防护与拆分
 
-R4底层：[TurnRepository.updateState](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/repository/TurnRepository.kt)（69–85）仍按传入快照校验，[TurnDao](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/dao/TurnDao.kt)（59–69）仍仅按id更新。替身探针能重现旧值覆盖，但当前`cancelTurn`已在`turnGate + storage.withTransaction`内重新resolve；Coordinator迁移/终局和启动恢复也在事务内读取。**旧文“当前stopTask可把COMPLETED写回CANCELLING”应撤回。** 是否加CAS，应先核查全部写者；采用时用真Room验证两个写者、过期step和失败行数，不能只重复DAO替身实验。
+R4底层：[TurnRepository.updateState](../../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/repository/TurnRepository.kt)（69–85）仍按传入快照校验，[TurnDao](../../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/dao/TurnDao.kt)（59–69）仍仅按id更新。替身探针能重现旧值覆盖，但当前`cancelTurn`已在`turnGate + storage.withTransaction`内重新resolve；Coordinator迁移/终局和启动恢复也在事务内读取。**旧文“当前stopTask可把COMPLETED写回CANCELLING”应撤回。** 是否加CAS，应先核查全部写者；采用时用真Room验证两个写者、过期step和失败行数，不能只重复DAO替身实验。
 
-R8：[ChatService.runTurn/terminalize](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/helix/app/chat/ChatService.kt)（3612–3744）仍将终局与后置投影放在同一异常域，但[TurnCoordinator.terminalize](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt)（497–503）在已终态时早退，ChatService随后读取持久结果。因此原文“再次提交FAILED必然非法/改写原结果”过强。剩余问题是提交后清理、投影、提醒、队列drain中途失败的幂等与补偿；在提交后/释放前/通知中注入异常，再确定最小提交结果对象与通知重试边界。
+R8：[ChatService.runTurn/terminalize](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/hilex/app/chat/ChatService.kt)（3612–3744）仍将终局与后置投影放在同一异常域，但[TurnCoordinator.terminalize](https://github.com/dollarser/helix-agent/blob/9a9b25dd50e24f4f631605968b6dbbde1be7f1f1/app/src/main/kotlin/com/hilex/app/agent/TurnCoordinator.kt)（497–503）在已终态时早退，ChatService随后读取持久结果。因此原文“再次提交FAILED必然非法/改写原结果”过强。剩余问题是提交后清理、投影、提醒、队列drain中途失败的幂等与补偿；在提交后/释放前/通知中注入异常，再确定最小提交结果对象与通知重试边界。
 
 R1当前保留按turnId释放的保护，正常持久终局后允许显式释放占用，不必为解决旧isActive问题再增加一套会话占用状态机。R5现有重新读库已解决原来的投影不一致；返回不可变receipt可作为后续简化，但不再列为未修复P1。
 

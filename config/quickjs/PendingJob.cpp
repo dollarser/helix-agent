@@ -2,7 +2,7 @@
 
 // The caller owns this open engine and all its jobs on the same thread.
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_helix_runtime_quickjs_JsPendingJobs_executeOneJob(JNIEnv* env, jobject, jlong handle) {
+Java_com_hilex_runtime_quickjs_JsPendingJobs_executeOneJob(JNIEnv* env, jobject, jlong handle) {
   auto* context = reinterpret_cast<Context*>(handle);
   if (!context) {
     env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "QuickJs is closed");

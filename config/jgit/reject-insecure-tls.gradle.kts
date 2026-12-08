@@ -115,7 +115,7 @@ abstract class RejectInsecureJgit : TransformAction<RejectInsecureJgit.Parameter
                             patched.closeEntry()
                         }
                     }
-                    val bridge = "com/helix/jgit/AndroidInputStreams.class"
+                    val bridge = "com/hilex/jgit/AndroidInputStreams.class"
                     patched.putNextEntry(ZipEntry(bridge).apply { time = 0L })
                     patched.write(temporary.resolve(bridge).readBytes())
                     patched.closeEntry()
@@ -158,7 +158,7 @@ abstract class RejectInsecureJgit : TransformAction<RejectInsecureJgit.Parameter
                                 changed = true
                                 super.visitMethodInsn(
                                     Opcodes.INVOKESTATIC,
-                                    "com/helix/jgit/AndroidInputStreams",
+                                    "com/hilex/jgit/AndroidInputStreams",
                                     name,
                                     "(Ljava/io/InputStream;" + descriptor.substring(1),
                                     false,
@@ -176,7 +176,7 @@ abstract class RejectInsecureJgit : TransformAction<RejectInsecureJgit.Parameter
     }
 }
 
-val hardened = Attribute.of("com.helix.jgit.reject-insecure-tls", Boolean::class.javaObjectType)
+val hardened = Attribute.of("com.hilex.jgit.reject-insecure-tls", Boolean::class.javaObjectType)
 val artifactType = Attribute.of("artifactType", String::class.java)
 dependencies {
     attributesSchema.attribute(hardened)

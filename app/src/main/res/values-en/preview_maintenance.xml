@@ -7,13 +7,13 @@
     <string name="terminal_environment_repair">The Linux environment needs repair. Open Environment to repair it.</string>
     <string name="terminal_environment_prepare_failed">Could not prepare Linux. Open Environment to retry.</string>
     <string name="files_choose_import">Choose a file</string>
-    <string name="files_import_builtin">Browse Helix files</string>
+    <string name="files_import_builtin">Browse Hilex files</string>
     <string name="files_import_system">System file picker</string>
     <string name="files_import_unavailable">This file is unavailable. Choose another file.</string>
     <string name="terminal_environment_busy">The Linux environment is being maintained. Try again shortly.</string>
-    <string name="startup_clear_data">Clear all Helix app data</string>
-    <string name="startup_clear_title">Permanently clear Helix app data?</string>
-    <string name="startup_clear_scope">Android will clear this Helix installation’s database, conversations, settings, sign-in credentials, and files in internal and external app-specific storage, including models and the Linux environment stored there. Notifications, runtime permissions and file access grants will also be cleared. This cannot be undone. Shared documents outside app-specific storage and other apps’ data will not be cleared; you may need to grant access to those documents again. Helix will close; reopen it manually.</string>
-    <string name="startup_clear_requested">Clear requested. Reopen Helix manually after it closes.</string>
-    <string name="startup_clear_refused">Android did not accept the request. Retry or clear Helix storage in Android Settings.</string>
+    <string name="startup_clear_data">Clear all Hilex app data</string>
+    <string name="startup_clear_title">Permanently clear Hilex app data?</string>
+    <string name="startup_clear_scope">Android will clear this Hilex installation’s database, conversations, settings, sign-in credentials, and files in internal and external app-specific storage, including models and the Linux environment stored there. Notifications, runtime permissions and file access grants will also be cleared. This cannot be undone. Shared documents outside app-specific storage and other apps’ data will not be cleared; you may need to grant access to those documents again. Hilex will close; reopen it manually.</string>
+    <string name="startup_clear_requested">Clear requested. Reopen Hilex manually after it closes.</string>
+    <string name="startup_clear_refused">Android did not accept the request. Retry or clear Hilex storage in Android Settings.</string>
 </resources>

@@ -2,11 +2,11 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-val smokeTarget = providers.gradleProperty("helix.smokeApplicationId").getOrElse("com.helix.validation.hostcheck")
-require(smokeTarget.matches(Regex("com\\.helix\\.validation\\.[a-z][a-z0-9]*")))
+val smokeTarget = providers.gradleProperty("helix.smokeApplicationId").getOrElse("com.hilex.validation.hostcheck")
+require(smokeTarget.matches(Regex("com\\.hilex\\.validation\\.[a-z][a-z0-9]*")))
 
 android {
-    namespace = "com.helix.validation.releasechecks"
+    namespace = "com.hilex.validation.releasechecks"
     compileSdk = 37
     defaultConfig {
         minSdk = 29

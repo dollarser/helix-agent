@@ -63,12 +63,12 @@ Helix 已覆盖文件、网页交互、手机操作、文档读取、代码执�
 
 源码依据：
 
-- 文件：[当前 GlobTool](../../../tools/files/src/main/kotlin/com/helix/tools/files/GlobTool.kt)（原 FilesSearchTool 已在 HXA-289 删除）、[EditTool](../../../tools/files/src/main/kotlin/com/helix/tools/files/EditTool.kt)。已有精确编辑和内容 hash 校验，不能因竞品有 `apply_patch` 就断言 Helix 缺少安全编辑。
-- 网络和浏览器：[HttpFetchTool](../../../tools/android/src/main/kotlin/com/helix/tools/android/HttpFetchTool.kt)、[BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt)、[BrowserInteractionTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserInteractionTools.kt)。
-- 手机：[AutomationTools](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationTools.kt)、[AutomationDeviceTools](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/tools/AutomationDeviceTools.kt)。
-- 文档与帮助：[DocumentTools](../../../extensions/documents/src/main/kotlin/com/helix/extensions/documents/DocumentTools.kt)、[文档插件方案](../../product/document-processing-plugin.md)、[helix-docs 实现边界](helix-docs-design-2026-10-14.md)。
-- 执行与 Goal：[LinuxRunTool](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxRunTool.kt)、[DetachedJobTools](../../../app/src/developer/kotlin/com/helix/app/proot/DetachedJobTools.kt)、[GoalLifecycleTools](../../../app/src/main/kotlin/com/helix/app/goal/GoalLifecycleTools.kt)、[GoalReportTool](../../../app/src/main/kotlin/com/helix/app/goal/GoalReportTool.kt)。
-- 扩展：[SdkMcpClientSession](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/SdkMcpClientSession.kt)、[PluginDiagnostic](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginDiagnostic.kt)、[PortablePluginComponents](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PortablePluginComponents.kt)、[Chat Reply 边界](../../../extensions/chat-reply/README.md)。
+- 文件：[当前 GlobTool](../../../tools/files/src/main/kotlin/com/hilex/tools/files/GlobTool.kt)（原 FilesSearchTool 已在 HXA-289 删除）、[EditTool](../../../tools/files/src/main/kotlin/com/hilex/tools/files/EditTool.kt)。已有精确编辑和内容 hash 校验，不能因竞品有 `apply_patch` 就断言 Helix 缺少安全编辑。
+- 网络和浏览器：[HttpFetchTool](../../../tools/android/src/main/kotlin/com/hilex/tools/android/HttpFetchTool.kt)、[BrowserTools](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserTools.kt)、[BrowserInteractionTools](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserInteractionTools.kt)。
+- 手机：[AutomationTools](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/tools/AutomationTools.kt)、[AutomationDeviceTools](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/tools/AutomationDeviceTools.kt)。
+- 文档与帮助：[DocumentTools](../../../extensions/documents/src/main/kotlin/com/hilex/extensions/documents/DocumentTools.kt)、[文档插件方案](../../product/document-processing-plugin.md)、[helix-docs 实现边界](helix-docs-design-2026-10-14.md)。
+- 执行与 Goal：[LinuxRunTool](../../../app/src/developer/kotlin/com/hilex/app/proot/LinuxRunTool.kt)、[DetachedJobTools](../../../app/src/developer/kotlin/com/hilex/app/proot/DetachedJobTools.kt)、[GoalLifecycleTools](../../../app/src/main/kotlin/com/hilex/app/goal/GoalLifecycleTools.kt)、[GoalReportTool](../../../app/src/main/kotlin/com/hilex/app/goal/GoalReportTool.kt)。
+- 扩展：[SdkMcpClientSession](../../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/SdkMcpClientSession.kt)、[PluginDiagnostic](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginDiagnostic.kt)、[PortablePluginComponents](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PortablePluginComponents.kt)、[Chat Reply 边界](../../../extensions/chat-reply/README.md)。
 
 ## 4. 工具名与描述：优先收敛语义
 
@@ -165,11 +165,11 @@ Android 代理 Operit（固定提交 `7a39941b`）把 `delete_file`、`make_dire
 
 ### 5.1 已有能力不重复建设
 
-当前 [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt) 已支持跨来源搜索、精确名称优先、部分关键词匹配与排序、来源／类别过滤、中文别名、有效旧工具保留和零命中不清空。工具 Schema 从下一次请求可用，搜索结果不是本次响应中直接调用未知参数的授权。
+当前 [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) 已支持跨来源搜索、精确名称优先、部分关键词匹配与排序、来源／类别过滤、中文别名、有效旧工具保留和零命中不清空。工具 Schema 从下一次请求可用，搜索结果不是本次响应中直接调用未知参数的授权。
 
-[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/helix/app/mcp/ToolDiscoveryWorkset.kt) 已按 Schema 字节成本保留近期工具，并按来源组选择小型 MCP 集合。当前的近期保留预算为 64 KiB、MCP 预曝光预算为 16 KiB；新发现组会保持完整，64 KiB 不是所有 Schema 的硬上限。这些是实现快照，不是新的固定门禁。
+[ToolDiscoveryWorkset](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) 已按 Schema 字节成本保留近期工具，并按来源组选择小型 MCP 集合。当前的近期保留预算为 64 KiB、MCP 预曝光预算为 16 KiB；新发现组会保持完整，64 KiB 不是所有 Schema 的硬上限。这些是实现快照，不是新的固定门禁。
 
-[ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt) 当前装配路径没有旧的“统一最多 64 个工具”截断。单次搜索结果窗口最多 16 项，与注册总量、模型后端限制、请求上下文预算是不同概念。不能用旧研究中的数量描述当前实现。
+[ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) 当前装配路径没有旧的“统一最多 64 个工具”截断。单次搜索结果窗口最多 16 项，与注册总量、模型后端限制、请求上下文预算是不同概念。不能用旧研究中的数量描述当前实现。
 
 ### 5.2 值得继续优化的部分
 
@@ -180,7 +180,7 @@ Android 代理 Operit（固定提交 `7a39941b`）把 `delete_file`、`make_dire
 
 ### 5.3 Mobile Use 的具体前置依赖缺口
 
-[MobileUsePlugin.preferredTools](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) 在初次评审时包含 `ui_screenshot` 与 `ui_gesture`，遗漏了截图所需的 `ui_device/frame`；Workset 也只对 `ui_gesture` 补齐视觉前置工具。Owner 随后要求结合竞品继续收尾，已在现有入口补入默认 `ui_device`，单独发现 `ui_screenshot` 时配套同来源 `ui_device`。具体主机结果与设备边界见[追加收尾](../../evidence/development/pre-refactor-finish-2026-10-15.md#竞品对照追加收尾)。
+[MobileUsePlugin.preferredTools](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/MobileUsePlugin.kt) 在初次评审时包含 `ui_screenshot` 与 `ui_gesture`，遗漏了截图所需的 `ui_device/frame`；Workset 也只对 `ui_gesture` 补齐视觉前置工具。Owner 随后要求结合竞品继续收尾，已在现有入口补入默认 `ui_device`，单独发现 `ui_screenshot` 时配套同来源 `ui_device`。具体主机结果与设备边界见[追加收尾](../../evidence/development/pre-refactor-finish-2026-10-15.md#竞品对照追加收尾)。
 
 本次只修具体配套缺口，仍由原会话可用性、当前请求快照和完整插件来源绑定过滤；发现不授予权限。声明式依赖及删除插件 ID／工具名分支继续归 HXA-286，没有提前实施整个重构。没有把单元测试收益量化为真实模型完成率。
 
@@ -262,7 +262,7 @@ MCP 下一项实用补充是**资源消费闭环**：列举／分页、模板发
 
 参考取舍：[Claude Code](https://code.claude.com/docs/en/discover-plugins)将市场、安装范围、组件和配置状态分开，[Gemini CLI](https://geminicli.com/docs/extensions/)将指导、MCP 和其他扩展组件统一打包；Helix 可借鉴组织方式，不能继承其桌面进程能力。[Android 官方](https://developer.android.com/privacy-and-security/risks/dynamic-code-loading)建议优先随应用提供功能并说明远程动态代码风险，因此“插件化”不要求原生代码离开 APK。[GitLab 官方认证要求](https://docs.gitlab.com/user/model_context_protocol/mcp_server/#authentication)是本轮目录修正的直接依据。[Cloudflare 官方目录](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/)确认 Docs 服务的专用范围。
 
-源码定位：[composition root](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt)、[Developer 装配](../../../app/src/developer/kotlin/com/helix/app/automation/AutomationModule.kt)、[市场条目](../../../app/src/main/kotlin/com/helix/app/marketplace/MarketplaceCatalog.kt)、[内置 Skills](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/BuiltInSkills.kt)、[Chat Reply](../../../extensions/chat-reply/src/main/kotlin/com/helix/extensions/chatreply/ChatReplyPlugin.kt)。后续迁移优先 Chat Reply 和重复文件整理入口，再评估专业 Skills；不阻塞本轮收尾，也不在重构前添加第二套安装兼容层。
+源码定位：[composition root](../../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt)、[Developer 装配](../../../app/src/developer/kotlin/com/hilex/app/automation/AutomationModule.kt)、[市场条目](../../../app/src/main/kotlin/com/hilex/app/marketplace/MarketplaceCatalog.kt)、[内置 Skills](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/BuiltInSkills.kt)、[Chat Reply](../../../extensions/chat-reply/src/main/kotlin/com/hilex/extensions/chatreply/ChatReplyPlugin.kt)。后续迁移优先 Chat Reply 和重复文件整理入口，再评估专业 Skills；不阻塞本轮收尾，也不在重构前添加第二套安装兼容层。
 
 ## 7. 评审后的任务承接
 
@@ -341,7 +341,7 @@ Owner 要求在 ARM64 预览本地收尾后，按竞品与当前实现更新既�
 | 终端/执行 | Job 与手动 PTY 已存在；302 的最终 R8 输入、页面重连、停止及身份读取修复已验 | 模型交互 PTY 未开放；进程死亡不能恢复 shell 内存；288 迁契约而不重做终端 UI |
 | Mobile Use | 插件、会话持久授权、应用范围、浮窗、后端重建、截图来源/返回已有实现及分项实测 | 尚未覆盖的系统/OEM/任务组合属于验证边界；特定 Qwen 数字误读已由 Owner 归属模型，不另列客户端待修 |
 
-源码入口：[应用适配](../../../app/src/main/kotlin/com/helix/app/application/agent/AppAgentRuntime.kt)、[TurnEngine](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/engine/TurnEngine.kt)、[会话工具](../../../app/src/main/kotlin/com/helix/app/chat/SessionToolDescriptors.kt)、[引用物化](../../../app/src/main/kotlin/com/helix/app/agent/ContextHistoryContent.kt)、[Memory 当前策略](../../../core/workspace/src/main/kotlin/com/helix/core/workspace/memory/MemoryContext.kt)、[MCP facade](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpClientFacade.kt)、[stdio Job](../../../app/src/developer/kotlin/com/helix/app/mcp/McpStdioJobBridge.kt)、[包导入](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginPackage.kt)、[组件审计](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginComponentAudit.kt)。运行边界以实际构建和 ADR-RUNTIME-001 为准，旧源码注释中的独立签名说法不改变当前同 UID 私有进程事实。
+源码入口：[应用适配](../../../app/src/main/kotlin/com/hilex/app/application/agent/AppAgentRuntime.kt)、[TurnEngine](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/engine/TurnEngine.kt)、[会话工具](../../../app/src/main/kotlin/com/hilex/app/chat/SessionToolDescriptors.kt)、[引用物化](../../../app/src/main/kotlin/com/hilex/app/agent/ContextHistoryContent.kt)、[Memory 当前策略](../../../core/workspace/src/main/kotlin/com/hilex/core/workspace/memory/MemoryContext.kt)、[MCP facade](../../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/McpClientFacade.kt)、[stdio Job](../../../app/src/developer/kotlin/com/hilex/app/mcp/McpStdioJobBridge.kt)、[包导入](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginPackage.kt)、[组件审计](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginComponentAudit.kt)。运行边界以实际构建和 ADR-RUNTIME-001 为准，旧源码注释中的独立签名说法不改变当前同 UID 私有进程事实。
 
 ### 10.3 本次裁决
 
@@ -381,7 +381,7 @@ Owner 追加要求：充分参考支持云端/远端执行的 Agent，给出当�
 | Linux Job | 输入经有界复制/归档进入 Job 独立 workspace，再挂载 `/workspace` | 是 snapshot，非聊天目录 live mount。输入被压平成 basename，第二项起每项都追加序号，即使不重名；cwd 只接受单层目录名。输出收取/产物发布不等于回写源文件 |
 | Room 与模型历史 | WorkspaceEntity 保存资源身份，SessionWorkspaceEntity 保存绑定及 revision，ModelCallWorkspaceEntity 保存原请求目录快照 | 这组职责有价值，应扩展原契约而非废弃重写；显示名/相对路径不能代替持久身份 |
 
-核对入口：[文件参数](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/helix/app/chat/FileToolArguments.kt)、[Workspace 持久身份](../../../infrastructure/storage/src/main/kotlin/com/helix/core/storage/entity/WorkspaceEntity.kt)、[会话目录服务](../../../app/src/main/kotlin/com/helix/app/chat/SessionWorkspaceService.kt)、[当时的输入快照](https://github.com/dollarser/helix-agent/blob/8efceb7f6f8756fc154fc7cdfc426f0e8f1a32b2/app/src/developer/kotlin/com/helix/app/proot/LinuxInputSnapshot.kt)、[Job 参数](../../../app/src/developer/kotlin/com/helix/app/proot/LinuxRunTool.kt)、[Job 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt)、[PTY 挂载](../../../runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotTerminalLaunch.kt)、[抽屉终端装配](../../../app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt)、[文件来源展示](../../../app/src/main/kotlin/com/helix/app/files/WorkspaceFileSources.kt)。RootFS 提供程序运行环境，工作目录提供任务文件，产物库保存已发布结果；三个位置不能互相替代。
+核对入口：[文件参数](https://github.com/dollarser/helix-agent/blob/9965d2dff694441458b4036942c4b8b9749f0f8e/app/src/main/kotlin/com/hilex/app/chat/FileToolArguments.kt)、[Workspace 持久身份](../../../infrastructure/storage/src/main/kotlin/com/hilex/core/storage/entity/WorkspaceEntity.kt)、[会话目录服务](../../../app/src/main/kotlin/com/hilex/app/chat/SessionWorkspaceService.kt)、[当时的输入快照](https://github.com/dollarser/helix-agent/blob/8efceb7f6f8756fc154fc7cdfc426f0e8f1a32b2/app/src/developer/kotlin/com/hilex/app/proot/LinuxInputSnapshot.kt)、[Job 参数](../../../app/src/developer/kotlin/com/hilex/app/proot/LinuxRunTool.kt)、[Job 挂载](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt)、[PTY 挂载](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotTerminalLaunch.kt)、[抽屉终端装配](../../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt)、[文件来源展示](../../../app/src/main/kotlin/com/hilex/app/files/WorkspaceFileSources.kt)。RootFS 提供程序运行环境，工作目录提供任务文件，产物库保存已发布结果；三个位置不能互相替代。
 
 ### 11.3 设计结论与分工
 
@@ -409,7 +409,7 @@ Owner 追加要求：充分参考支持云端/远端执行的 Agent，给出当�
 
 2026-10-17 追加核对官方文档：[Codex worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees)将聊天关联到工作树，Local/Worktree 之间通过明确的 Git handoff 交接；[Claude Code worktrees](https://code.claude.com/docs/en/worktrees)在独立 checkout 持续工作，恢复时核验目录，清理不跟随符号链接；[VS Code review](https://code.visualstudio.com/docs/agents/run/review-code-edits)区分 harness，但本地编辑均已落盘，pending 的 Keep 是确认、Undo 是撤销，不是首次写入。以上是产品文档声明，不是对其实现完整审计。
 
-当前 Helix 已有 [GitWorkspaceReader](../../../app/src/main/kotlin/com/helix/app/git/GitWorkspaceReader.kt)与 [GitStatusScreen](../../../app/src/main/kotlin/com/helix/app/ui/GitStatusScreen.kt)，提供 JGit 的 staged/unstaged 只读状态和差异；不能写成“完全没有 diff”。缺口是按原调用关联的有界变更记录、非 Git 文件差异，以及明确区分写前审批预览和写后效果的工具卡片。Git 累积差异不能自动归因给某次工具调用，也不能证明所有写入均可撤销。
+当前 Helix 已有 [GitWorkspaceReader](../../../app/src/main/kotlin/com/hilex/app/git/GitWorkspaceReader.kt)与 [GitStatusScreen](../../../app/src/main/kotlin/com/hilex/app/ui/GitStatusScreen.kt)，提供 JGit 的 staged/unstaged 只读状态和差异；不能写成“完全没有 diff”。缺口是按原调用关联的有界变更记录、非 Git 文件差异，以及明确区分写前审批预览和写后效果的工具卡片。Git 累积差异不能自动归因给某次工具调用，也不能证明所有写入均可撤销。
 
 目标取舍：交互式任务持续使用同一 binding 的工作区，文件/exec/终端共享实际文件面；批处理或受限后端保留显式快照及目录/版本映射。Git 并行任务可选择 worktree，普通非 Git 目录不必复制或 Git 化。产物发布与源文件写回分开，源变更冲突保留结果，SAF 如实声明条件写能力。变更记录/卡片 diff 列入原 286/288 接缝验收，本次收尾不实现该功能或整体执行重构。
 

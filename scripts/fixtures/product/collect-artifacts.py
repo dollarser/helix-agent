@@ -7,12 +7,16 @@ from pathlib import Path
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from candidate_identity import APPLICATION_IDS
+
 serial, directory = sys.argv[1:]
 output = Path(directory)
 owner = json.loads((output / "owner.json").read_text())
 assert owner["serial"] == serial and not (output / "closed.json").exists()
 package = os.environ["HELIX_FIXTURE_PACKAGE"]
-assert package in ("com.helix.agent", "com.helix.agent.developer")
+if package not in APPLICATION_IDS.values():
+    raise ValueError("Expected a current candidate package")
 group = os.environ["HELIX_FIXTURE_GROUP"]
 if group in ("theme-light", "theme-dark"):
     mode = "night" if group == "theme-dark" else "day"

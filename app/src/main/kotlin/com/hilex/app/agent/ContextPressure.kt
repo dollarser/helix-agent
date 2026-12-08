@@ -1,0 +1,41 @@
+package com.hilex.app.agent
+
+import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.transportIdentity
+
+/** Last real input is a conservative floor when local estimates miss provider/image overhead. */
+internal object ContextPressure {
+    @Suppress("ReturnCount") // Each missing or superseded measurement has no usable floor.
+    fun inputFloor(
+        storage: HelixStorage,
+        sessionId: String,
+        currentTurnId: String?,
+        model: String,
+    ): Long {
+        val turns = storage.turns.listBySession(sessionId)
+        val currentIndex = turns.indexOfFirst { it.id == currentTurnId }
+        val calls =
+            turns
+                .take(if (currentIndex >= 0) currentIndex + 1 else turns.size)
+                .flatMap { storage.modelCalls.listByTurn(it.id) }
+        val checkpoint = ContextHistory.checkpoint(storage, sessionId)
+        val boundary = calls.indexOfFirst { it.id == checkpoint?.sourceCallId }
+        val eligible = if (boundary >= 0) calls.drop(boundary + 1) else calls
+        val providerId = storage.sessions.resolve(sessionId).providerId ?: return 0
+        val config = storage.providerConfigs.resolve(providerId)
+        return lastMeasuredInput(eligible, config.transportIdentity, model) ?: 0
+    }
+
+    internal fun lastMeasuredInput(
+        calls: List<com.hilex.core.storage.entity.ModelCallEntity>,
+        endpoint: String,
+        model: String,
+    ): Long? =
+        calls.asReversed().firstNotNullOfOrNull {
+            if (it.state == "COMPLETED" && !it.summaryRequest) {
+                ChatContextProjection.inputFor(it.providerSnapshot, it.usage, endpoint, model)
+            } else {
+                null
+            }
+        }
+}

@@ -44,7 +44,7 @@
     <string name="nav_expanded">已展开</string>
     <string name="nav_collapsed">已收起</string>
     <string name="chat_details_close">关闭</string>
-    <string name="builtin_model_title">Helix 内置模型</string>
+    <string name="builtin_model_title">Hilex 内置模型</string>
     <string name="local_model_title">本地模型</string>
     <string name="provider_group_api">API</string>
     <string name="provider_group_account">订阅</string>

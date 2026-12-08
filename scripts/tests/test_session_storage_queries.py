@@ -9,8 +9,8 @@ import sqlite3
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-STORAGE = ROOT / "infrastructure/storage/src/main/kotlin/com/helix/core/storage"
-SCHEMA = ROOT / "infrastructure/storage/src/androidTest/assets/com.helix.core.storage.HelixDatabase/1.json"
+STORAGE = ROOT / "infrastructure/storage/src/main/kotlin/com/hilex/core/storage"
+SCHEMA = ROOT / "infrastructure/storage/src/androidTest/assets/com.hilex.core.storage.HelixDatabase/1.json"
 
 
 def query(dao, method):
@@ -18,7 +18,12 @@ def query(dao, method):
     end = re.search(r"\bfun\s+" + method + r"\s*\(", source).start()
     start = source.rfind("@Query(", 0, end)
     assert start >= 0
-    return "".join(json.loads(value) for value in re.findall(r'"(?:[^"\\]|\\.)*"', source[start:end]))
+    literal = r'"(?:[^"\\]|\\.)*"'
+    tokens = re.findall(literal + r'|\b[A-Z][A-Z_0-9]+\b', source[start:end])
+    dao_source = (STORAGE / 'dao' / 'MessageDao.kt').read_text()
+    fragments = dict(re.findall(r'const val (\w+)\s*=\s*((?:' + literal + r'\s*\+\s*)*' + literal + ')', dao_source))
+    return ''.join(json.loads(token) if token.startswith('"') else
+                   ''.join(json.loads(part) for part in re.findall(literal, fragments[token])) for token in tokens)
 
 
 class SessionStorageQueriesTest(unittest.TestCase):

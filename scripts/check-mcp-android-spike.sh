@@ -40,7 +40,7 @@ fi
 for required_coordinate in \
     'io.modelcontextprotocol:kotlin-sdk-client:0.15.0' \
     'io.ktor:ktor-client-okhttp:3.5.2' \
-    'com.squareup.okhttp3:okhttp:5.5.0'; do
+    'com.squareup.okhttp3:okhttp:5.5.1'; do
     if ! grep -Fxq "$required_coordinate" <<<"$mcp_runtime_coordinates"; then
         printf 'Pinned MCP runtime coordinate is missing: %s\n' "$required_coordinate" >&2
         exit 1

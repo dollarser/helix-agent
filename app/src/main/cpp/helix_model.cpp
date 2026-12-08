@@ -135,7 +135,7 @@ std::string generate(const common_json & request) {
 }
 }
 extern "C" JNIEXPORT jint JNICALL
-Java_com_helix_app_localmodel_LlamaNative_load(JNIEnv *, jobject, jint fd, jint window, jint threads, jlong memory_budget) {
+Java_com_hilex_app_localmodel_LlamaNative_load(JNIEnv *, jobject, jint fd, jint window, jint threads, jlong memory_budget) {
     try {
     // Template exceptions can include input content. Only closed Kotlin error codes may escape.
     common_log_set_verbosity_thold(-1);
@@ -181,14 +181,14 @@ Java_com_helix_app_localmodel_LlamaNative_load(JNIEnv *, jobject, jint fd, jint 
       catch (const std::exception &) { release(); return -1; }
 }
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_helix_app_localmodel_LlamaNative_generate(JNIEnv * env, jobject, jbyteArray request) {
+Java_com_hilex_app_localmodel_LlamaNative_generate(JNIEnv * env, jobject, jbyteArray request) {
     try { return bytes(env, generate(common_json::parse(read_bytes(env, request)))); }
     catch (const std::bad_alloc &) { return bytes(env, "{\"error\":\"LOCAL_RUNTIME_OOM\"}"); }
     catch (const std::exception &) { return bytes(env, "{\"error\":\"LOCAL_GENERATION_FAILED\"}"); }
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_helix_app_localmodel_LlamaNative_cancel(JNIEnv *, jobject) { cancelled.store(true); }
+Java_com_hilex_app_localmodel_LlamaNative_cancel(JNIEnv *, jobject) { cancelled.store(true); }
 extern "C" JNIEXPORT void JNICALL
-Java_com_helix_app_localmodel_LlamaNative_prepare(JNIEnv *, jobject) { cancelled.store(false); }
+Java_com_hilex_app_localmodel_LlamaNative_prepare(JNIEnv *, jobject) { cancelled.store(false); }
 extern "C" JNIEXPORT void JNICALL
-Java_com_helix_app_localmodel_LlamaNative_unload(JNIEnv *, jobject) { release(); }
+Java_com_hilex_app_localmodel_LlamaNative_unload(JNIEnv *, jobject) { release(); }

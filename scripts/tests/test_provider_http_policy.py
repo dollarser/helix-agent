@@ -56,11 +56,11 @@ class ProviderHttpPolicyTest(unittest.TestCase):
                 GUARD.verify_http_network_config(app, config, wrong)
 
     def test_retired_http_gates_are_absent_from_provider_and_send_paths(self):
-        paths = ('app/src/main/kotlin/com/helix/app/provider/ProviderService.kt',
-                 'app/src/main/kotlin/com/helix/app/provider/ProviderDraftDiscovery.kt',
-                 'feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/ChatService.kt',
-                 'feature/conversation/src/main/kotlin/com/helix/feature/conversation/application/input/SessionInputDeliveryCoordinator.kt',
-                 'app/src/main/kotlin/com/helix/app/provider/ui/ProviderFormDialog.kt')
+        paths = ('app/src/main/kotlin/com/hilex/app/provider/ProviderService.kt',
+                 'app/src/main/kotlin/com/hilex/app/provider/ProviderDraftDiscovery.kt',
+                 'feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt',
+                 'feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/input/SessionInputDeliveryCoordinator.kt',
+                 'app/src/main/kotlin/com/hilex/app/provider/ui/ProviderFormDialog.kt')
         for path in paths:
             text = (ROOT / path).read_text()
             for gate in ('isCleartextPermitted', 'cleartextConfirmed', 'CleartextBindingStore'):
@@ -74,9 +74,9 @@ class ProviderHttpPolicyTest(unittest.TestCase):
             self.assertNotIn('chat_cleartext_warning', strings)
             self.assertTrue(strings.get('provider_cleartext_warning'))
             self.assertNotIn('provider_cleartext_confirm_required', strings)
-        chat = (ROOT / 'feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatScreen.kt').read_text()
+        chat = (ROOT / 'feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatScreen.kt').read_text()
         self.assertNotIn('chat-cleartext-warning', chat)
-        transport = (ROOT / 'provider/api/src/main/kotlin/com/helix/provider/api/wire/OkHttpWireClient.kt').read_text()
+        transport = (ROOT / 'provider/api/src/main/kotlin/com/hilex/provider/api/wire/OkHttpWireClient.kt').read_text()
         self.assertIn('.followSslRedirects(false)', transport)
 
 

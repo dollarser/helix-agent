@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise a real Goal with lost initial output and explicit original-result UI recovery."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import http.server
@@ -25,11 +26,13 @@ def main():
     fixture.delivery_failure = True
     fixture.normal_completion = args.normal_completion
     args.output.mkdir(parents=True, exist_ok=False)
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     hashes = {}
     for package, path in [
-        ('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk'),
+        (ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk'),
     ]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', package], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
@@ -41,9 +44,9 @@ def main():
     thread.start()
     try:
         command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(server.server_port),
+            'com.hilex.app.eval.ProotGoalProcessKillDeviceTest', '-e', 'proot.goal.kill.port', str(server.server_port),
             '-e', 'proot.goal.kill.phase', 'normal-result' if args.normal_completion else 'delivery-failure', '-e', 'proot.goal.kill.successful', 'true',
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            instrumentation_runner(ADVANCED)]
         with (args.output / 'instrumentation.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=100, check=True)
         output = (args.output / 'instrumentation.log').read_text()

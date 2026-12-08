@@ -1,0 +1,31 @@
+--- Context.cpp
++++ Context.cpp
+@@ -171,7 +171,27 @@
+   env->ReleaseStringUTFChars(source, sourceCode);
+
+   if (JS_IsException(compiled)) {
+-    // TODO: figure out how to get the failing line number into the exception.
++    // Zipline's Java stack parser drops QuickJS parser frames without a function.
++    // Preserve the compiler's own location before handing the exception to JNI.
++    auto ctx = jsContextForCompiling;
++    auto error = JS_GetException(ctx);
++    if (JS_IsError(ctx, error)) {
++      auto file = JS_GetPropertyStr(ctx, error, "fileName");
++      auto line = JS_GetPropertyStr(ctx, error, "lineNumber");
++      auto message = JS_GetPropertyStr(ctx, error, "message");
++      if (JS_IsString(file) && JS_IsNumber(line) && JS_VALUE_GET_INT(line) > 0 && JS_IsString(message)) {
++        const char* name = JS_ToCString(ctx, file);
++        const char* text = JS_ToCString(ctx, message);
++        if (name && text) JS_SetPropertyStr(ctx, error, "message",
++            JS_NewString(ctx, (std::string(name) + ":" + std::to_string(JS_VALUE_GET_INT(line)) + ": " + text).c_str()));
++        JS_FreeCString(ctx, name);
++        JS_FreeCString(ctx, text);
++      }
++      JS_FreeValue(ctx, file);
++      JS_FreeValue(ctx, line);
++      JS_FreeValue(ctx, message);
++    }
++    JS_Throw(ctx, error);
+     throwJsException(env, compiled);
+     JS_FreeValue(jsContextForCompiling, compiled);
+     return nullptr;

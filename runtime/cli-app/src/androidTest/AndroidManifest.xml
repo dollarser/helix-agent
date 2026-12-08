@@ -6,7 +6,7 @@
     <application>
         <!-- The clipboard unit scenario needs a local Activity callback. Cross-process
              production pages are verified by IntegratedRuntimeUiDeviceTest in :app. -->
-        <activity android:name="com.helix.runtime.cli.app.CodexLoginActivity"
+        <activity android:name="com.hilex.runtime.cli.app.CodexLoginActivity"
             android:process="${applicationId}" tools:replace="android:process" />
     </application>
 </manifest>

@@ -40,7 +40,7 @@ thinking 后端可能被错误标记连接失败；冷启动容器访问存在�
 
 - `./scripts/check-all.sh --all` exit 0：source、Spotless、Detekt、全模块主机测试、Debug/Release lint与构建、35份依赖锁及APK/Runtime边界检查均通过。日志 `build/provider-startup-check-all.log`。
 - `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --console=plain` 通过。两个 flavor 的 ProviderConnectionCheckTest 各 9/9，BackgroundInitializationTest 各 2/2，全量 app 主机单测同时通过。日志 `build/provider-startup-host.log`。
-- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.helix.app.StartupAndThinkingDeviceTest` 通过：API29/36 × consumer/developer 各 2/2，共 8 次用例通过，0 失败、0 跳过。每个 API 使用新建独占模拟器进程，finally 关闭，最终 adb 列表为空。证据 `build/pre-hxa-device-20260916-104320/summary.json` 与同目录原始 instrumentation/logcat。
+- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.hilex.app.StartupAndThinkingDeviceTest` 通过：API29/36 × consumer/developer 各 2/2，共 8 次用例通过，0 失败、0 跳过。每个 API 使用新建独占模拟器进程，finally 关闭，最终 adb 列表为空。证据 `build/pre-hxa-device-20260916-104320/summary.json` 与同目录原始 instrumentation/logcat。
 - 本轮不重跑全部设备套件，不声称真实服务或长稳验收。
 
 ## Residual risk

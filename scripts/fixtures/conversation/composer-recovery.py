@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file())
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from android_process_control import kill_emulator_app
 from fixtures.conversation.history import find_session
 
@@ -20,9 +21,9 @@ owner = json.loads((output / "owner.json").read_text())
 assert owner["serial"] == serial
 os.kill(owner["pid"], 0)
 package = os.environ["HXA214_PACKAGE"]
-assert package in ("com.helix.agent", "com.helix.agent.developer")
+assert package in APPLICATION_IDS.values()
 base = [str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb"), "-s", serial]
-runner = package + ".test/com.helix.app.HelixAndroidJUnitRunner"
+runner = instrumentation_runner(package)
 
 
 def adb(*args):
@@ -64,7 +65,7 @@ def wait_text(text, label):
 
 
 def open_session(title):
-    adb("shell", "am", "start", "-n", package + "/com.helix.app.MainActivity")
+    adb("shell", "am", "start", "-n", package + "/com.hilex.app.MainActivity")
     time.sleep(1)
     select_session(title)
 
@@ -145,7 +146,7 @@ result = adb(
     "-w",
     "-e",
     "class",
-    "com.helix.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
+    "com.hilex.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
     runner,
 )
 (output / "verify-instrumentation.txt").write_text(result)

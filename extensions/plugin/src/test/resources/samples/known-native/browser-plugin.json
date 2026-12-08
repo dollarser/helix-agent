@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Browse authorized webpages with Helix's in-app browser.",
   "extensions": {
-    "com.helix.agent": {
+    "com.hilex.agent": {
       "runtime": "browser"
     }
   }

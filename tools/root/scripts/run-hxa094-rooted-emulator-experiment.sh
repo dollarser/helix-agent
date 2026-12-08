@@ -31,7 +31,7 @@ readonly manager_version="$(adb -s "$device_serial" shell dumpsys package com.to
 printf 'EVIDENCE serial=%s avd=%s api=%s abi=%s pageSize=%s buildType=%s fingerprint=%s manager=%s installedManagerVersion=%s\n' \
     "$device_serial" "$(adb -s "$device_serial" emu avd name | tr -d '\r' | head -n 1)" "$api" "$abi" "$page_size" \
     "$build_type" "$fingerprint" "$manager_evidence" "$manager_version"
-printf 'Set the Magisk manager policy for com.helix.tools.root.test to phase=%s now. Do not use adb shell su to inject policy.\n' "$expected_root"
+printf 'Set the Magisk manager policy for com.hilex.tools.root.test to phase=%s now. Do not use adb shell su to inject policy.\n' "$expected_root"
 
 cd "$project_root"
 ./gradlew --no-daemon --max-workers=2 :tools:root:assembleDebugAndroidTest --no-configuration-cache
@@ -40,8 +40,8 @@ readonly output_file="$(mktemp "${TMPDIR:-/tmp}/hxa094-emulator.XXXXXX")"
 trap 'rm -f "$output_file"' EXIT
 adb -s "$device_serial" shell am instrument -w -r \
     -e hxa094ExpectedRoot "$expected_root" \
-    -e class com.helix.tools.root.LibsuRootAccessDeviceTest \
-    com.helix.tools.root.test/androidx.test.runner.AndroidJUnitRunner | tee "$output_file"
+    -e class com.hilex.tools.root.LibsuRootAccessDeviceTest \
+    com.hilex.tools.root.test/androidx.test.runner.AndroidJUnitRunner | tee "$output_file"
 
 grep -Eq '^OK \([0-9]+ tests?\)$' "$output_file" || { printf 'JUnit OK marker missing.\n' >&2; exit 1; }
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_STATUS_CODE: -2' "$output_file" || { printf 'JUnit failure marker found.\n' >&2; exit 1; }

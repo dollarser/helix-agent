@@ -4,7 +4,7 @@
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
     <application>
-        <activity android:name="com.helix.tools.deviceaccess.ShizukuPermissionActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name="com.hilex.tools.deviceaccess.ShizukuPermissionActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

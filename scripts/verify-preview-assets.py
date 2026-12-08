@@ -37,9 +37,16 @@ def verify_svg(root: Path) -> None:
     assets = root / "ui/shared/src/main/assets/svg"
     if {p.name for p in assets.iterdir() if p.is_file()} != {"purify.min.js", "sanitize.js"}:
         raise ValueError("SVG asset inventory differs from the reviewed sources")
+    sanitizer = assets / "purify.min.js"
+    license_file = assets.parent / "licenses/DOMPurify-LICENSE.txt"
+    if set(lock["files"]) != {p.relative_to(root).as_posix() for p in (sanitizer, license_file)}:
+        raise ValueError("SVG sanitizer/license lock inventory differs from the reviewed sources")
+    banner = f"/*! @license DOMPurify {lock['version']} |".encode()
     for name, digest in lock["files"].items():
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
             raise ValueError("SVG asset/license hash mismatch: " + name)
+    if not sanitizer.read_bytes().startswith(banner):
+        raise ValueError("SVG DOMPurify version differs from the lock")
 
 
 def verify(root: Path) -> None:

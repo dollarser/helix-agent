@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bundled_runtime_title">Built-in runtimes</string>
-    <string name="bundled_runtime_note">Developer includes Subscriptions and PRoot; no separate install is needed. Sign in again for legacy accounts, then initialize and verify PRoot. Old jobs are never replayed. PRoot shares Helix data and network permissions; run only trusted commands.</string>
+    <string name="bundled_runtime_note">Developer includes Subscriptions and PRoot; no separate install is needed. Sign in again for legacy accounts, then initialize and verify PRoot. Old jobs are never replayed. PRoot shares Hilex data and network permissions; run only trusted commands.</string>
     <string name="bundled_subscriptions">Subscription accounts and network</string>
     <string name="bundled_proot">Initialize or repair PRoot</string>
 </resources>

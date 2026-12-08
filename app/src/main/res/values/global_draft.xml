@@ -1,3 +1,3 @@
 <resources>
-    <string name="global_draft_failed">未能新建会话。请检查上次项目的目录，或从未归入项目的会话区域新建。</string>
+    <string name="global_draft_failed">未能新建会话。请在项目设置中检查上次使用的项目目录，然后重试。</string>
 </resources>

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator's CLI client owner; reconcile only its original synthetic Runtime Job."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import json
@@ -22,12 +23,14 @@ def main():
     args = parser.parse_args()
     if not args.adb:
         parser.error('adb required')
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for pkg, path in [('com.helix.agent.developer', 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
-        ('com.helix.agent.developer.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
+    for pkg, path in [(ADVANCED, 'app/build/outputs/apk/developer/debug/app-developer-debug.apk'),
+        (f'{ADVANCED}.test', 'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk')]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', pkg], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest(), pkg
@@ -37,9 +40,9 @@ def main():
     for phase in ['prepare', 'recover', 'recover-final']:
         log = args.output / f'cli-owner-{phase}.log'
         cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.provider.CliGoalProcessKillDeviceTest', '-e', 'cli.owner.phase', phase,
+            'com.hilex.app.provider.CliGoalProcessKillDeviceTest', '-e', 'cli.owner.phase', phase,
             '-e', 'cli.owner.provider', args.provider, '-e', 'cli.owner.successful', str(args.successful).lower(),
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            instrumentation_runner(ADVANCED)]
         with log.open('w') as output:
             proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
             if phase == 'prepare':
@@ -53,8 +56,8 @@ def main():
                 if not match:
                     raise RuntimeError(f'No ready Job boundary: {log}; inspect owned fixture before continuing')
                 pid, job = match.groups()
-                runtime = subprocess.check_output(base + ['shell', 'pidof', 'com.helix.agent.developer:subscriptions'], text=True).split()
-                kill_emulator_app(base, 'com.helix.agent.developer', pid)
+                runtime = subprocess.check_output(base + ['shell', 'pidof', f'{ADVANCED}:subscriptions'], text=True).split()
+                kill_emulator_app(base, ADVANCED, pid)
                 proc.wait(timeout=10)
                 assert 'shortMsg=Process crashed.' in log.read_text()
                 records.append(dict(phase=phase, job=job, mainPid=int(pid), runtimePids=runtime,

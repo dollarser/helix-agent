@@ -18,6 +18,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import instrumentation_runner, verified_debug_package
 from owned_acceptance import collect_owned, test_records
 
 spec = importlib.util.spec_from_file_location(
@@ -29,78 +30,78 @@ spec.loader.exec_module(matrix)
 
 SCOPE_CLASSES = {
     "214": [
-        "com.helix.app.chat.ChatSubmissionReceiptDeviceTest",
-        "com.helix.app.ui.ConversationReceiptRaceDeviceTest",
-        "com.helix.app.chat.ConversationStopConsistencyDeviceTest",
-        "com.helix.app.chat.TurnCancellationRaceDeviceTest",
-        "com.helix.app.chat.ConversationDraftRecoveryDeviceTest",
-        "com.helix.app.chat.ChatServiceAttachmentRetryDeviceTest",
-        "com.helix.app.chat.AttachmentE2eDeviceTest",
-        "com.helix.app.ui.ChatStopProgressDeviceTest",
-        "com.helix.app.ui.ConversationComposerDeviceTest",
-        "com.helix.app.ui.TasksDashboardDeviceTest",
-        "com.helix.app.application.agent.GoalRunCoordinatorDeviceTest",
-        "com.helix.app.chat.GoalUsageReservationsDeviceTest",
-        "com.helix.app.chat.GoalTurnBindingDeviceTest",
-        "com.helix.app.ApprovalFlowDeviceTest",
+        "com.hilex.app.chat.ChatSubmissionReceiptDeviceTest",
+        "com.hilex.app.ui.ConversationReceiptRaceDeviceTest",
+        "com.hilex.app.chat.ConversationStopConsistencyDeviceTest",
+        "com.hilex.app.chat.TurnCancellationRaceDeviceTest",
+        "com.hilex.app.chat.ConversationDraftRecoveryDeviceTest",
+        "com.hilex.app.chat.ChatServiceAttachmentRetryDeviceTest",
+        "com.hilex.app.chat.AttachmentE2eDeviceTest",
+        "com.hilex.app.ui.ChatStopProgressDeviceTest",
+        "com.hilex.app.ui.ConversationComposerDeviceTest",
+        "com.hilex.app.ui.TasksDashboardDeviceTest",
+        "com.hilex.app.application.agent.GoalRunCoordinatorDeviceTest",
+        "com.hilex.app.chat.GoalUsageReservationsDeviceTest",
+        "com.hilex.app.chat.GoalTurnBindingDeviceTest",
+        "com.hilex.app.ApprovalFlowDeviceTest",
     ],
     "215": [
-        "com.helix.app.chat.MessageRevisionDeviceTest",
-        "com.helix.app.ui.MessageEditFlowDeviceTest",
-        "com.helix.app.chat.ChatServiceAttachmentRetryDeviceTest",
-        "com.helix.app.chat.ConversationDraftRecoveryDeviceTest",
-        "com.helix.app.chat.SessionForkDeviceTest",
-        "com.helix.app.ui.SessionForkFlowDeviceTest",
-        "com.helix.app.chat.ContextHistoryDeviceTest",
-        "com.helix.app.chat.ContextCompactionDeviceTest",
-        "com.helix.app.chat.LongTurnCompactionDeviceTest",
-        "com.helix.app.ui.ChatCompactionFlowDeviceTest",
-        "com.helix.app.ui.ChatStopProgressDeviceTest",
-        "com.helix.app.application.agent.GoalRunCoordinatorDeviceTest",
-        "com.helix.app.chat.GoalUsageReservationsDeviceTest",
-        "com.helix.app.chat.GoalTurnBindingDeviceTest",
+        "com.hilex.app.chat.MessageRevisionDeviceTest",
+        "com.hilex.app.ui.MessageEditFlowDeviceTest",
+        "com.hilex.app.chat.ChatServiceAttachmentRetryDeviceTest",
+        "com.hilex.app.chat.ConversationDraftRecoveryDeviceTest",
+        "com.hilex.app.chat.SessionForkDeviceTest",
+        "com.hilex.app.ui.SessionForkFlowDeviceTest",
+        "com.hilex.app.chat.ContextHistoryDeviceTest",
+        "com.hilex.app.chat.ContextCompactionDeviceTest",
+        "com.hilex.app.chat.LongTurnCompactionDeviceTest",
+        "com.hilex.app.ui.ChatCompactionFlowDeviceTest",
+        "com.hilex.app.ui.ChatStopProgressDeviceTest",
+        "com.hilex.app.application.agent.GoalRunCoordinatorDeviceTest",
+        "com.hilex.app.chat.GoalUsageReservationsDeviceTest",
+        "com.hilex.app.chat.GoalTurnBindingDeviceTest",
     ],
     "216": [
-        "com.helix.app.chat.GoalInputSchedulingDeviceTest",
-        "com.helix.app.chat.SessionInputAdmissionFailureDeviceTest",
-        "com.helix.app.chat.SessionInputApprovalDeviceTest",
-        "com.helix.app.chat.SessionInputProtocolDeviceTest",
-        "com.helix.app.chat.SessionInputQueueDeviceTest",
-        "com.helix.app.chat.SessionInputRecoveryDeviceTest",
-        "com.helix.app.chat.TurnSteeringBoundaryDeviceTest",
-        "com.helix.app.ui.SessionInputDeliveryDeviceTest",
-        "com.helix.app.ui.ConversationComposerDeviceTest",
-        "com.helix.app.chat.GoalContinuationDeviceTest",
-        "com.helix.app.application.agent.GoalRunCoordinatorDeviceTest",
-        "com.helix.app.chat.GoalUsageReservationsDeviceTest",
-        "com.helix.app.chat.GoalTurnBindingDeviceTest",
-        "com.helix.app.chat.ContextCompactionDeviceTest",
-        "com.helix.app.chat.LongTurnCompactionDeviceTest",
-        "com.helix.app.ui.ChatCompactionFlowDeviceTest",
-        "com.helix.app.chat.ConversationStopConsistencyDeviceTest",
-        "com.helix.app.chat.TurnCancellationRaceDeviceTest",
-        "com.helix.app.ui.ChatStopProgressDeviceTest",
-        "com.helix.app.ApprovalFlowDeviceTest",
+        "com.hilex.app.chat.GoalInputSchedulingDeviceTest",
+        "com.hilex.app.chat.SessionInputAdmissionFailureDeviceTest",
+        "com.hilex.app.chat.SessionInputApprovalDeviceTest",
+        "com.hilex.app.chat.SessionInputProtocolDeviceTest",
+        "com.hilex.app.chat.SessionInputQueueDeviceTest",
+        "com.hilex.app.chat.SessionInputRecoveryDeviceTest",
+        "com.hilex.app.chat.TurnSteeringBoundaryDeviceTest",
+        "com.hilex.app.ui.SessionInputDeliveryDeviceTest",
+        "com.hilex.app.ui.ConversationComposerDeviceTest",
+        "com.hilex.app.chat.GoalContinuationDeviceTest",
+        "com.hilex.app.application.agent.GoalRunCoordinatorDeviceTest",
+        "com.hilex.app.chat.GoalUsageReservationsDeviceTest",
+        "com.hilex.app.chat.GoalTurnBindingDeviceTest",
+        "com.hilex.app.chat.ContextCompactionDeviceTest",
+        "com.hilex.app.chat.LongTurnCompactionDeviceTest",
+        "com.hilex.app.ui.ChatCompactionFlowDeviceTest",
+        "com.hilex.app.chat.ConversationStopConsistencyDeviceTest",
+        "com.hilex.app.chat.TurnCancellationRaceDeviceTest",
+        "com.hilex.app.ui.ChatStopProgressDeviceTest",
+        "com.hilex.app.ApprovalFlowDeviceTest",
     ],
 }
 SCOPE_CLASSES["both"] = list(
     dict.fromkeys(
         SCOPE_CLASSES["214"]
         + SCOPE_CLASSES["215"]
-        + ["com.helix.app.ui.MarketplaceSectionUiTest"]
+        + ["com.hilex.app.ui.MarketplaceSectionUiTest"]
     )
 )
 
 RECOVERY = {
     "214": {
-        "seed": "com.helix.app.chat.ComposerProcessRecoveryDeviceTest#seedComposerRecovery",
-        "verify": "com.helix.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
+        "seed": "com.hilex.app.chat.ComposerProcessRecoveryDeviceTest#seedComposerRecovery",
+        "verify": "com.hilex.app.chat.ComposerProcessRecoveryDeviceTest#verifyComposerRecovery",
         "after": "scripts/fixtures/conversation/composer-recovery.py",
         "package_env": "HXA214_PACKAGE",
     },
     "215": {
-        "seed": "com.helix.app.ui.MessageEditRecoveryDeviceTest#seedRevisionRecovery",
-        "verify": "com.helix.app.ui.MessageEditRecoveryDeviceTest#verifyRevisionRecovery",
+        "seed": "com.hilex.app.ui.MessageEditRecoveryDeviceTest#seedRevisionRecovery",
+        "verify": "com.hilex.app.ui.MessageEditRecoveryDeviceTest#verifyRevisionRecovery",
         "after": "scripts/fixtures/conversation/revision-recovery.py",
         "package_env": "HXA215_PACKAGE",
     },
@@ -118,8 +119,8 @@ PROCESS_RECOVERY_SCENARIOS = {
 }
 for recovery_scope, (scenario, seed_method, verify_method) in PROCESS_RECOVERY_SCENARIOS.items():
     RECOVERY[recovery_scope] = {
-        "seed": "com.helix.app.chat.SessionInputProcessRecoveryDeviceTest#" + seed_method,
-        "verify": "com.helix.app.chat.SessionInputProcessRecoveryDeviceTest#" + verify_method,
+        "seed": "com.hilex.app.chat.SessionInputProcessRecoveryDeviceTest#" + seed_method,
+        "verify": "com.hilex.app.chat.SessionInputProcessRecoveryDeviceTest#" + verify_method,
         "after": "scripts/fixtures/conversation/input-recovery.py",
         "package_env": "HXA216_PACKAGE",
         "scenario": scenario,
@@ -129,9 +130,9 @@ PROCESS_RECOVERY_SCOPE_BY_SCENARIO = {
 }
 
 STORAGE_216 = [
-    "com.helix.core.storage.SessionInputStorageDeviceTest",
-    "com.helix.core.storage.FreshSchemaDeviceTest",
-    "com.helix.core.storage.PreviewDatabaseGateDeviceTest",
+    "com.hilex.core.storage.SessionInputStorageDeviceTest",
+    "com.hilex.core.storage.FreshSchemaDeviceTest",
+    "com.hilex.core.storage.PreviewDatabaseGateDeviceTest",
 ]
 
 
@@ -254,8 +255,7 @@ def main():
                     json.dumps({"methods": expected, "sources": sources}, indent=2)
                 )
                 target = args.output / label
-                suffix = ".developer" if flavor == "developer" else ""
-                package = f"com.helix.agent{suffix}"
+                package = verified_debug_package(flavor, Path(os.environ["ANDROID_HOME"]), ROOT / "app/build/outputs/apk")
                 command = [
                     sys.executable,
                     "scripts/run-owned-acceptance-emulator.py",
@@ -272,7 +272,7 @@ def main():
                     "--test-apk",
                     f"app/build/outputs/apk/androidTest/{flavor}/debug/app-{flavor}-debug-androidTest.apk",
                     "--runner",
-                    f"{package}.test/com.helix.app.HelixAndroidJUnitRunner",
+                    instrumentation_runner(package),
                     "--classes",
                     ",".join(selected),
                     "--clear-app-data",
@@ -408,7 +408,7 @@ def main():
                 "--test-apk",
                 storage_apk,
                 "--runner",
-                "com.helix.core.storage.test/androidx.test.runner.AndroidJUnitRunner",
+                "com.hilex.core.storage.test/androidx.test.runner.AndroidJUnitRunner",
                 "--classes",
                 ",".join(STORAGE_216),
                 "--output",

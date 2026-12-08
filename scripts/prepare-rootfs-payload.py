@@ -35,7 +35,8 @@ def prepare(assets, destination, native_loader):
         digest = hashlib.sha256()
         count = 0
         with os.fdopen(descriptor, "wb") as output, raw.open("rb") as source:
-            with lzma.LZMAFile(output, "wb", format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC64, preset=6) as encoded:
+            # Android accelerates java.util.zip.CRC32. The installer also authenticates every decoded byte with SHA-256.
+            with lzma.LZMAFile(output, "wb", format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32, preset=6) as encoded:
                 while chunk := source.read(64 * 1024):
                     count += len(chunk)
                     if count > component["size"]:

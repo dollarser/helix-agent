@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <service android:name="com.helix.runtime.proot.app.PtyNativeProbeService"
+        <service android:name="com.hilex.runtime.proot.app.PtyNativeProbeService"
             android:process=":proot" android:exported="false" />
     </application>
 </manifest>

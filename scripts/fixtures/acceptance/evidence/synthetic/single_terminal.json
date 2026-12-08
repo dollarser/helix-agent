@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.proot.TerminalHostJourneyDeviceTest",
+  "test_class": "com.hilex.app.proot.TerminalHostJourneyDeviceTest",
   "test_method": "prepareOrdinaryProcessJourney",
   "status": "passed",
   "metrics": {

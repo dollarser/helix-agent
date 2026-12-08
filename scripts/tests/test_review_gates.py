@@ -148,9 +148,9 @@ class ReviewGatesTest(unittest.TestCase):
             checker = (Path(__file__).resolve().parents[1] / "check-i18n.sh").read_text()
             (scripts / "check-i18n.sh").write_text(checker)
             for display in (
-                "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolPresentation.kt",
-                "feature/conversation/src/main/kotlin/com/helix/feature/conversation/presentation/ChatToolTimeline.kt",
-                "app/src/main/kotlin/com/helix/app/infrastructure/conversation/ConversationToolDisplay.kt",
+                "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolPresentation.kt",
+                "feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ChatToolTimeline.kt",
+                "app/src/main/kotlin/com/hilex/app/infrastructure/conversation/ConversationToolDisplay.kt",
             ):
                 path = root / display
                 path.parent.mkdir(parents=True, exist_ok=True)

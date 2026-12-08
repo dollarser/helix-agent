@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise real atomic file publication SIGKILL boundaries on a dedicated emulator."""
+from candidate_identity import ADVANCED, instrumentation_runner, sdk_for_adb, verified_debug_package
 import argparse
 import hashlib
 import json
@@ -11,15 +12,15 @@ import time
 
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 
-PACKAGE = 'com.helix.agent.developer'
+PACKAGE = ADVANCED
 
 
 def phase(base, boundary, name, output):
     path = output / f'{boundary}-{name}.log'
     cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                  'com.helix.app.chat.FilePublishProcessKillDeviceTest',
+                  'com.hilex.app.chat.FilePublishProcessKillDeviceTest',
                   '-e', 'file.kill.phase', name, '-e', 'file.kill.boundary', boundary,
-                  PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner']
+                  instrumentation_runner(PACKAGE)]
     with path.open('w') as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         if name == 'prepare':
@@ -49,6 +50,8 @@ def main():
     args = parser.parse_args()
     if not args.adb:
         parser.error('adb is required')
+    sdk = sdk_for_adb(args.adb)
+    verified_debug_package('developer', sdk, pathlib.Path('app/build/outputs/apk'))
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)

@@ -1,0 +1,54 @@
+package com.hilex.app.documents
+
+import com.hilex.extensions.documents.DocumentException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** One native parser. A cancelled host never frees a still-running parser's slot. */
+internal class DocumentParseCapacity {
+    private val slot get() = sharedSlot
+
+    fun acquire(work: DocumentParseWork): Lease {
+        work.checkActive()
+        while (!slot.tryAcquire(25, TimeUnit.MILLISECONDS)) work.checkActive()
+        return Lease(slot::release)
+    }
+
+    companion object {
+        private val sharedSlot = Semaphore(1, true)
+    }
+
+    class Lease(
+        private val release: () -> Unit,
+    ) {
+        private val started = AtomicBoolean(false)
+        private val released = AtomicBoolean(false)
+        private val exited = CountDownLatch(1)
+        val awaitingExit: Boolean get() = started.get() && !released.get()
+
+        fun beginNative() {
+            if (released.get()) throw DocumentException("PARSER_DIED")
+            started.set(true)
+        }
+
+        fun nativeExited() {
+            releaseOnce()
+            exited.countDown()
+        }
+
+        fun awaitExit(
+            timeout: Long,
+            unit: TimeUnit,
+        ): Boolean = exited.await(timeout, unit)
+
+        fun finishHost() {
+            if (!started.get()) releaseOnce()
+        }
+
+        private fun releaseOnce() {
+            if (released.compareAndSet(false, true)) release()
+        }
+    }
+}

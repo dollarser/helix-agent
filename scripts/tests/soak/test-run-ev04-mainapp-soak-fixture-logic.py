@@ -3,7 +3,7 @@
 
 Companion to scripts/tests/soak/test-run-ev04-mainapp-soak-logic.py (which tests the RUNNER's judgment).
 This one tests the pure, device-independent logic that the Kotlin fixture
-(app/src/androidTest/kotlin/com/helix/app/MainAppCombinedSoakDeviceTest.kt) MUST implement,
+(app/src/androidTest/kotlin/com/hilex/app/MainAppCombinedSoakDeviceTest.kt) MUST implement,
 by encoding that logic as a reference here and asserting it is CONSISTENT with the runner's
 contract (expected_slots / check_classes / classify) plus the on-device file format
 (progress.json / soak-done.json) the runner reads.

@@ -8,11 +8,12 @@ import subprocess
 import sys
 
 sys.path.insert(0, str((next(parent for parent in Path(__file__).resolve().parents if (parent / "settings.gradle.kts").is_file() and (parent / "gradlew").is_file()) / "scripts")))
+from candidate_identity import APPLICATION_IDS
 from instrumentation_junit import parse as parse_instrumentation
 
 CASES = ('gui', 'files', 'recovery', 'combined', 'keyboard')
-APP = 'com.helix.agent.developer'
-RUNNER = APP + '.test/com.helix.app.HelixAndroidJUnitRunner'
+APP = APPLICATION_IDS["developer"]
+RUNNER = APP + '.test/com.hilex.app.HelixAndroidJUnitRunner'
 PREFS = 'shared_prefs/helix-mobile-use.xml'
 CONFIG = re.compile(r'\s*<string name="mobile-use-global-configuration">.*?</string>', re.S)
 
@@ -33,7 +34,7 @@ def validate_result(text, log, trial, case):
     if data.get('trial') != trial or data.get('case') != case or not data.get('session'):
         raise ValueError('Result identity does not match this run')
     records = parse_instrumentation(log)
-    expected = ('com.helix.app.eval.CurrentModelCapabilityDeviceTest', 'solveOwnedTask')
+    expected = ('com.hilex.app.eval.CurrentModelCapabilityDeviceTest', 'solveOwnedTask')
     if set(records) != {expected} or records[expected][0] != 0:
         raise ValueError('Instrumentation did not pass the requested test')
     if data.get('passed') is not True or data.get('turnState') != 'COMPLETED' or data.get('failure') is not None:
@@ -86,7 +87,7 @@ def evaluate(args):
             if original['accessibility_enabled'] not in ('0', 'null'):
                 raise ValueError('Disable Accessibility before this bounded run')
         else:
-            service = APP + '/com.helix.extensions.mobileuse.automation.HelixAccessibilityService'
+            service = APP + '/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService'
             services = [s for s in original['enabled_accessibility_services'].split(':') if s not in ('', 'null')]
             run('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', ':'.join(dict.fromkeys(services + [service])))
             run('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1')
@@ -96,7 +97,7 @@ def evaluate(args):
             # Remove only this test artifact: a crash must never reuse a prior remote success.
             run('shell', 'run-as', APP, 'rm', '-f', remote)
             command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                              'com.helix.app.eval.CurrentModelCapabilityDeviceTest#solveOwnedTask',
+                              'com.hilex.app.eval.CurrentModelCapabilityDeviceTest#solveOwnedTask',
                               '-e', 'helixRealModel', 'true', '-e', 'helixProvider', provider,
                               '-e', 'helixModel', model, '-e', 'helixTrial', args.trial,
                               '-e', 'helixCase', case, RUNNER]

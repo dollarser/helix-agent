@@ -6,4 +6,7 @@
     <string name="background_preview_waiting">等待画面</string>
     <string name="background_preview_expand">展开后台屏</string>
     <string name="background_preview_collapse">收起后台屏</string>
+    <string name="background_preview_float">跨应用悬浮预览</string>
+    <string name="background_preview_float_permission">允许 Hilex 显示在其他应用上层，即可在离开 Hilex 后继续观看当前预览。</string>
+    <string name="background_preview_float_failed">未能打开悬浮预览</string>
 </resources>

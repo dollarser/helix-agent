@@ -4,7 +4,7 @@
     <string name="terminal_licenses">Component licenses</string>
     <string name="terminal_keyboard">Keyboard</string>
     <string name="terminal_shared_workspace">Terminals use a directory independent of conversations by default. A directory selected in Files applies only to a new terminal. Shares the app UID. The default lease is two hours; detached terminals are reclaimed after 30 minutes of inactivity.</string>
-    <string name="terminal_failed">Terminal could not open. Try Repair and open.</string>
+    <string name="terminal_failed">Terminal could not open.</string>
     <string name="terminal_start">Start terminal</string>
     <string name="terminal_connect">Reconnect</string>
     <string name="terminal_stop">Stop terminal</string>
@@ -25,7 +25,7 @@
     <string name="terminal_initial_help">Open a terminal to use the bundled Linux environment.</string>
     <string name="terminal_execution_busy_help">Terminals and Agent tasks can run together. An open terminal or uncollected result does not block other tasks. Shared files can change concurrently; verify the final result. Only environment maintenance, engine capacity and input to the same terminal require coordination. Leaving detaches without stopping commands.</string>
     <string name="terminal_menu">Terminal options</string>
-    <string name="terminal_repair_open">Repair and open terminal</string>
+    <string name="terminal_retry_open">Retry opening terminal</string>
     <string name="terminal_shell_failed">The shell could not start. Open Execution environments to repair it.</string>
     <string name="terminal_shell_timeout">The shell did not become ready. Try opening a new terminal.</string>
     <string name="terminal_old_connection_failed">The old connection did not confirm detachment. The new terminal is open.</string>

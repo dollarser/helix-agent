@@ -1,0 +1,18 @@
+<resources>
+    <string name="event_model_attempt_started">Model request started</string>
+    <string name="event_model_attempt_finished">Model request finished</string>
+    <string name="event_model_retry_scheduled">Model retry scheduled</string>
+    <string name="event_model_exchange_started">Provider HTTP request started</string>
+    <string name="event_model_exchange_finished">Provider HTTP request finished</string>
+    <string name="event_model_exchange_retry_scheduled">Provider HTTP retry scheduled</string>
+    <string name="event_tool_queued">Tool call queued</string>
+    <string name="event_tool_dispatch_started">Tool dispatch started</string>
+    <string name="event_tool_policy_decided">Policy decision recorded</string>
+    <string name="event_tool_authorization_waiting">Waiting for authorization</string>
+    <string name="event_tool_authorization_decided">Authorization decision recorded</string>
+    <string name="event_tool_execution_started">Tool execution started</string>
+    <string name="event_tool_dispatch_finished">Tool dispatch finished</string>
+    <string name="event_tool_execution_finished">Tool execution finished</string>
+    <string name="event_model_call_id">Model call · %1$s</string>
+    <string name="event_tool_call_id">Tool call · %1$s</string>
+</resources>

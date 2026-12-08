@@ -12,7 +12,7 @@ if owner['serial'] != serial:
 os.kill(owner['pid'], 0)
 adb = str(Path(os.environ['ANDROID_HOME']) / 'platform-tools/adb')
 runner = os.environ['HXA129_RUNNER']
-cls = 'com.helix.app.connector.ConnectorInstallRecoveryDeviceTest'
+cls = 'com.hilex.app.connector.ConnectorInstallRecoveryDeviceTest'
 for boundary in ['preparing', 'before-commit', 'after-commit']:
     def instrument(method):
         os.kill(owner['pid'], 0)

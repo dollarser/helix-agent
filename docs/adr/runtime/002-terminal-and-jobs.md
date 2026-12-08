@@ -35,7 +35,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 组件要求 compileSdk 37；本次明确升级 compileSdk 至 37、Compose BOM 至 2026.09.00，保持 targetSdk 36 和 minSdk 29。CI 同时保留用于既有兼容探针的 API36 SDK。原生 ABI 为 arm64-v8a/x86_64；16 KiB ELF/ZIP 静态检查和真实 16 KiB 设备运行分别记账。OSC 自动剪贴板、图片及链接自动打开不启用，模型不获得终端输入能力。生产页面验收以 197 任务和证据为准，构建接线不代表验收完成。
 
-当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器显式传入 scope 路径时仍使用该目录。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，Advanced、物理容量和运行环境维护约束仍适用，不再全局排斥 Agent 任务。
+当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器传入所选本地目录的规范绝对路径，终端在该目录原位启动。系统文档树经现有共享存储权限和目录描述符校验定位到同一本地目录时，提供相同入口；仅有文档 URI 时继续使用原生文档操作。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，Advanced、物理容量和运行环境维护约束仍适用，不再全局排斥 Agent 任务。
 
 人工“关闭终端”一次操作终止所选 PTY 及其进程树，内部等待退出证明后按原 identity/generation ACK 并释放名额；不要求用户先停止再结算，不影响其他终端/Job，不删除工作区或重发命令。租期、停止意图、缺失 PID、版本号或安装时间本身均不是退出证明。关闭未能确认进程结束时报告未完成，保留原身份以供重试。
 
@@ -69,7 +69,7 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 
 ### 工作目录、输入与产物（2026-10-17 目标契约）
 
-同步 `bash` 和后台 `code_linux_job_start` 在已授权、支持直接挂载的真实工作区执行。调用前冻结工作区引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。手动 PTY 的目录独立于聊天。进程死亡后的原 Job 恢复继续按持久事实处理。
+`bash` 的前台和后台执行均在已授权、支持直接挂载的真实工作区执行。调用前冻结工作区引用，Runtime 复核目录身份；单次命令的嵌套 cwd 不修改会话目录。手动 PTY 的目录独立于聊天。进程死亡后的原 Job 恢复继续按持久事实处理。
 
 文件、命令和终端在支持的工作区共享真实目录。URI-native 消费者直接使用 Provider。PRoot 传输有界日志与显式 `artifacts` 的登记信息，核验后登记原路径。进程取消时已经发生的文件修改保留。
 
@@ -106,6 +106,15 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 - [主题入口](README.md)
 
 ## Decision history
+
+- 2026-12-06：手动终端直接接收本地目录的规范绝对路径。宿主按当前 Android 权限和允许根检查目录，PRoot 进程启动前再次校验；显式目录缺失或不可用时返回 `WORKSPACE_UNAVAILABLE`。抽屉省略目录，首次需要启动时才创建默认目录。
+
+- 2026-12-06：文件管理器的“打开终端”在这次选中的目录新建 shell，保留其他窗口。页面重建或回到前台时按原窗口身份重连；普通抽屉入口仍可恢复已有终端。容量已满时沿用现有容量提示。VS Code 文件资源管理器也支持从选中文件夹打开集成终端。[VS Code Integrated Terminal](https://code.visualstudio.com/docs/terminal/basics#_terminal-basics)
+
+- 2026-12-05：手动 `su` 和 `rish` 的 Android 目录提示符统一加 `host:`，以便在同一 PTY 中辨认宿主环境；退出后恢复 Alpine 提示符。API 36 Pro Debug 实测 Shizuku UID 2000 下的 `host:/ $`、切换目录后的 `host:…/etc/security $` 和退出后的 `/workspace/nested $`；缺少可用 `su` 或 Shizuku 时也返回原终端。API 34 模拟器使用 MagiskSU 30.7 授权 Hilex Pro 后，同一往返测试实测 Android UID 0、真实 TTY 及上述三个提示符；`exit 0` 返回后原 Alpine 进程、目录和导出变量均保留。
+- 2026-12-04：人工终端提示符显示当前 shell 工作目录的最后两层，较深路径前加 `…/`，目录后显示 ` $ `。根目录优先于家目录 `~`。新 PTY 须观察到启动目录的实际提示符才就绪。`su` 使用原有前台授权路径；`rish` 使用远端系统环境，仅为交互 shell 指定提示符。依据见 [Bash PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)、[MagiskSU 的环境设置](https://github.com/topjohnwu/Magisk/blob/v30.7/native/src/core/su/su.cpp#L427-L444) 和 [rish 的参数与环境](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/README.md)。
+
+- 2026-12-03：Advanced 人工终端从普通 PRoot 开始。用户可输入 `su` 调用设备的 Root 管理器，或输入 `rish` 进入 Shizuku 系统 shell，`exit` 或 Ctrl-D 返回原 shell 和工作目录。系统授权归 Helix 应用，其他进程保持各自当前身份，QuickJS 沿用 isolated UID。子 shell 使用 Android 环境与实际 UID，授权拒绝、工具缺失或服务断开时显示实际错误，原命令不会自动重试。既有工具调用审批、单写者和终端恢复规则继续适用。Termux 在 PTY 中运行设备提供的 `su`，Shizuku 的 rish 支持 PTY 和窗口变化；其公开接口没有用旧会话 ID 重连已失联远端 shell 的保证，部分信号退出映射为 0。外层 `$?` 记录本地加载器状态：API 36 上的官方 Shizuku 13.6.0 加载器在子 shell 主动 `exit 37` 后也返回 0。需要命令状态时应在 Android 子 shell 内读取，操作效果须另行核对。[Termux PTY](https://github.com/termux/termux-app/blob/8629e632fcb95da272221be327db653fb24befe9/terminal-emulator/src/main/jni/termux.c) · [rish 环境与终端](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/README.md) · [rish 退出处理](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/src/main/cpp/rikka_rish_RishHost.cpp#L255-L279)
 
 - 2026-10-27：PLC110 覆盖安装后实测，运行制品字节未变，仅 URL/来源元数据更新却触发 `UPDATE_REQUIRED`。安装可用性按 schema、ABI、组件集合、版本、大小、哈希及包清单判定；来源与许可仍保留在原安装凭据及当前随包说明中，不改写旧凭据，不因来源说明变化重装环境。实际文件检查和制品变化更新要求保留。旧内部格式残留用经验证的一次性外部转换处理，不添加 App 兼容读取链；后续所有者批准统一旧状态重置：启动只检测，明确确认后处理主库与不兼容插件/终端控制文件；确认前再次核实运行进程与文件身份，无法证明旧执行退出时保留记录并要求重启核查，不删除 Linux 环境或共享内容。实现与设备验收分别记录，不以检测页出现代替实际重置验证。
 
@@ -273,3 +282,47 @@ OpenCode v1.2.0 用 `Tool.define("bash", …)` 定义内置工具，将 `BashToo
 [Claude Code Bash](https://code.claude.com/docs/en/tools-reference#bash-tool) 按命令及其退出码解释结果，并可在后台继续运行；公开文档未规定启动失败的结构化字段。[Hermes terminal](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/terminal_tool.py#L3218-L3225) 单独返回后台启动错误，而[进程观察器](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/tools/process_registry.py#L1426-L1435) 读取实际子进程的 returncode。Helix 采用这一区分，不沿用异常文字或 `-1` 哨兵。
 
 运行器在产生 `FAILED` 的分支将已知事实作为闭集 `failureReason` 与终态一起原子写入 journal 并纳入 `terminalCommit`：执行器拒绝、loader 不可用、启动进程失败、不能确认子进程 PID、其余生命周期异常。最后一类仅说明运行器异常，不说明命令是否已启动。AUTO start 完成时复用 collect 的同一结果；观察到已知终态的后台提交也引用原记录。没有实测退出码就保留 `exitCode: null`；无原因的记录不推断，不把取消、超时或 ORPHANED 改写成启动失败，不向模型返回异常正文、路径或堆栈。
+
+## Decision history — 2026-12-04：Advanced Android 系统 shell
+
+同步 `bash`、后台 Job 与人工终端在启动 PRoot 时独立绑定 `/system`、`/apex`。在设备上可访问时加入 `/vendor`、`/product`、`/system_ext`、`/odm` 与 `/linkerconfig/ld.config.txt`。两项必需目录缺失会使启动失败。媒体组件仅提供自己的库和命令目录。保留 guest PATH 和原位 `/workspace`，单个 Android 命令可用绝对路径，多条命令可用 `PATH=/system/bin /system/bin/sh -c 'getprop ro.product.model'`。子进程使用应用 UID，Android 的权限和 SELinux 继续决定每项命令的结果。人工 `su`、`rish` 的单独授权仍见上文。
+
+Termux PRoot-Distro 默认按设备路径可访问性绑定 Android 系统目录，isolated/minimal 模式收窄绑定。Helix 采用其中系统分区和 linker 配置的做法，用户文件继续经当前工作区映射，无需绑定整个 `/data` 或外部存储。Android 为每个应用分配 UID，运行原生可执行文件也受应用沙箱约束。[Termux PRoot-Distro 固定版本](https://github.com/termux/proot-distro/blob/97fca3bf73e4ffcb96ee7b4e25dc6560d95bdf72/README.md#L802-L844) · [Android 应用沙箱](https://source.android.com/docs/security/app-sandbox)
+
+设备验收通过 Advanced Debug 的 `LinuxRunToolE2eDeviceTest.anApprovedLinuxCallEditsTheOriginalAndRegistersTheVerifiedResult`。API 29 与 API 36 均通过同步 `bash` 启动系统 shell，核对工作目录、应用 UID 和 Android API 报告的型号。API 36 在单独移除 `libhelix_ffmpeg.so` 并重新签名的测试包上通过同一用例。API 36 Advanced Debug 另通过 `ProotMediaJobDeviceTest` 和 `ProotMediaTerminalDeviceTest`，分别从后台 Job 和人工 PTY 核对同一工作目录、应用 UID 和型号。后台 Job 将 PCM 转为 FLAC 并解码比对，连续两次收集均得到三个已注册产物；人工终端将 `输入.wav` 转为 `输出.flac`，通过 ffprobe 检查编码和采样率。
+
+## Decision history — 2026-12-04：终端运行环境单页维护
+
+Owner 决定从终端菜单及能力页直接进入同一 Hilex 风格的私有维护页。打开页面读取安装事实；健康时隐藏次要操作。更新和修复复用现有安装机制，用户可从更多菜单移除环境以释放空间。恢复安装标记需复验目标身份并持有维护与安装锁；无法确认可用安装时才提供破坏性重置。重置、移除分别说明立即重建与延后准备的后果。终端历史记录不触发安装维护。
+
+## Decision history — 2026-12-05：Linux 命令与手动终端共用手机路径
+
+手动 PTY、同步 `bash` 和后台 Linux Job 保留各自启动时绑定的 `/workspace`。对于已获 Android 访问权且实际挂载的主共享存储，使用 `/sdcard` 和系统报告的当前用户卷路径指向同一原件，不写死用户编号，不限于 Download，不导入或自动回写副本。其他卷没有 `/sdcard` 别名；URI-only 资源仍使用原生文档操作。重连不改变旧执行身份或目录。普通终端不为访问共享文件启动 `su` 或 Shizuku。
+
+路径命名参考 [Operit 的同卷双路径绑定](https://github.com/AAswordman/OperitTerminalCore/blob/e4646680663789002b43bbfffa6e69e65c35e614/src/main/java/com/ai/assistance/operit/terminal/provider/filesystem/FileSystemProvider.kt#L24-L42)；[Mika](https://github.com/wangzan101/Mika/blob/15f863d306d2f897bb3c451539b2ccaeb2e74553/app/src/main/java/com/wangzan101/mika/cap/sandbox/ProcRunner.kt#L35-L70) 则绑定工作区，不默认暴露整卷。Hilex 选择兼顾原位编辑与可粘贴路径，但不将 PRoot 映射当作权限隔离：复用现有 Android 共享存储授权；Agent 调用仍经现有 Dispatcher、Policy 与审批，不可可靠执行限制时拒绝。不新增存储批准、包安装专用工具、自动提权或第二套软件源。安装依赖属于有持久副作用的普通 Linux 命令，成功与否应通过命令结果及后续实际使用核验。
+
+内置 Alpine 的 `/etc/resolv.conf` 在可复现归档中为空，musl 不会自动使用 Android 解析器。新 shell/Job 在普通活动网络上按 Android 报告的 DNS 地址生成当次绑定，不写入 RootFS 或覆盖用户配置。网络配置在启动时取样，切换网络后新执行重新读取。活动 Private DNS 或 VPN 不自动投射明文 DNS，不声称支持该条件下的透明解析。仓库继续使用发行版签名与 HTTPS 验证。
+
+设备验收使用 Pro Debug。API 29 和 36 的手动终端重连、同步 `bash` 与后台 Job 均通过两个名称原位修改同一文件的检查。撤销权限后两个系统均拒绝新 shell 读取，API 29 还验证仅授读权时可读且写入失败。API 36 普通网络中，真实 Agent 确认 `figlet` 缺失后使用默认 Alpine 官方仓库安装；首次同步命令拉索引超时，重新检查包状态后安装 `figlet-2.2.5-r3` 返回 0，独立执行和下一轮复用均返回 0。`apk` 报告两项目录权限更新错误，验收仅覆盖此包实际使用。
+
+## Decision history — 2026-12-05：Alpine 默认模拟 root 身份
+
+手动终端、同步 `bash` 和后台 Linux Job 在启动 Alpine 时统一传 `-0`。Alpine 安装脚本据此可以创建 guest 用户并处理发行包的目录元数据。通过 PRoot 启动的 `id -u`（包括 Android 的 `id`）可显示 0；宿主内核仍以应用 UID 执行，Android 文件授权和 Agent 会话策略仍决定访问边界。人工终端的 `su`、`rish` 继续走原生桥和各自授权。模拟的 guest 账号和所有者不构成用户间隔离，也不保证每个发行包的服务管理或权限语义。
+
+Mika 的 [ProcRunner](https://github.com/wangzan101/Mika/blob/15f863d306d2f897bb3c451539b2ccaeb2e74553/app/src/main/java/com/wangzan101/mika/cap/sandbox/ProcRunner.kt#L45-L60) 和 Operit 的 [TerminalManager](https://github.com/AAswordman/OperitTerminalCore/blob/e4646680663789002b43bbfffa6e69e65c35e614/src/main/java/com/ai/assistance/operit/terminal/TerminalManager.kt#L1232-L1262) 均在 PRoot 启动入口使用此参数。[Termux proot-distro](https://github.com/termux/proot-distro/blob/97fca3bf73e4ffcb96ee7b4e25dc6560d95bdf72/README.md#L1792-L1807) 也说明模拟身份的内核和服务管理限制。API 36 同包对照中，`figlet` 两项所有者告警消失且能读取字体，Redis 安装脚本创建了 guest 账号，独立进程的 Unix socket 读写成功；目录仍显示为 0:0。包可用性按实际需要的功能验证。
+
+接入 `-0` 时，原手动桥使用 `getuid()` 构造套接字名，导致 guest 与宿主算出不同的地址。改为用同一终端的会话 ID 和命令名定位；宿主仍用内核提供的对端 UID、会话 ID 和前台进程组确认请求来自当前人工终端。
+
+最终 Pro Debug 在 API 29 和 36 各通过手动终端、`bash` 和后台 Job 的 guest UID 0、内核应用 UID 及独立 Android 进程身份检查；共享存储授权、撤权、API 29 只读、Agent 拒绝策略以及缺少 `su` / Shizuku 后返回原 shell 均通过。API 36 另通过真实 Shizuku 拒绝与授权测试，进入 Android UID 2000 的终端后能返回原 guest。此次没有已授权的 Android root 设备，未复测成功取得真实 UID 0。API 36 真实 Agent 经独立对话轮次确认 `figlet` 缺失，校验并离线安装 Alpine 签名包（退出 0、stderr 为空），后续核对包归属并成功渲染字体。完整 Debug 门禁通过，日用 API 36 已覆盖安装同一生产候选。
+
+## Decision history — 2026-12-06：统一命令启动入口与默认 guest shell
+
+模型用 `bash` 提交一条 `script`。省略 `run_in_background` 或传 `false` 时在原调用内等待；显式传 `true` 才请求可独立存续的后台 Job。前台 `timeoutSeconds` 与后台 `leaseSeconds` 分别约束执行。后台 `waitMode: AUTO` 的 `waitMillis` 只限制本次观察时长。返回原句柄后，查询、等待、取消和收取仍绑定原调用。同步执行授权不能隐式批准后台存续，超时或进程恢复均不自动改为后台或重放。
+
+Claude Code 的 `Bash` 和 Gemini CLI 的 `run_shell_command` 在同一工具上提供后台参数；Codex 的可续跑命令在有界等待后返回进程会话。Helix 保留显式后台授权，以适应 Android 进程死亡、执行 owner 和租期约束。[Claude Code](https://code.claude.com/docs/en/interactive-mode#background-bash-commands) · [Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/8ba1fdb293b6647f5f66a0a2fe91cb590d16b6/docs/tools/shell.md) · [Codex](https://github.com/openai/codex/blob/a4f5ee362b77f5d11d0ddd4a82d408f2d8fe08dc/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs#L363)
+
+OpenCode 的 `bash` 使用所选系统 shell，说明工具名本身不能证明解释器。在 Helix 的锁定 Alpine 镜像中 `/bin/sh` 指向 BusyBox，GNU Bash 已随包提供。聊天命令执行 `/bin/bash -c`，新建手动终端执行 `/bin/bash --norc -i`，让用户在终端复现聊天命令时获得相同的语法，并保留既有工作目录提示符。终端的交互环境和进程与聊天独立。脚本的显式解释器、原生 argv、Android 的 `su` 和 `rish` 仍由各自环境决定。[OpenCode v1.2.0](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/opencode/src/tool/bash.ts#L55) · [GNU Bash 启动参数](https://www.gnu.org/software/bash/manual/html_node/Invoking-Bash.html)
+
+## Decision history — 2026-12-06：同一本地目录共用终端入口
+
+从文件页打开终端时沿用既有目录描述符校验，将系统文档树中已证实可直接访问的目录交给同一个终端入口。切换浏览来源不会改变启动目录，终端在启动时仍独立复核访问范围。

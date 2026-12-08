@@ -67,7 +67,7 @@
 
 **改进建议**：
 1. 立即建立**可重复的设备测试入口**，哪怕不进每个 PR：新增 `scripts/check-all.sh --device` 分档（对应现有 `--artifacts` 的设计），或接入 Gradle Managed Devices（`managedDevices { localDevices { create("pixel2Api34") { ... } } }`）使其可在 CI runner 上无头执行。
-2. 按**风险而非全量**排序首次纳管：`app/src/androidTest/.../recovery/`（恢复）、审批/审计、Room 迁移（`assets/com.helix.core.storage.HelixDatabase` 已备好 v1 fixture）、CLI/PRoot 跨进程。
+2. 按**风险而非全量**排序首次纳管：`app/src/androidTest/.../recovery/`（恢复）、审批/审计、Room 迁移（`assets/com.hilex.core.storage.HelixDatabase` 已备好 v1 fixture）、CLI/PRoot 跨进程。
 3. 在 `status.md` 明确区分「已验证（一次性证据）」与「受门禁保护（回归）」两类状态——目前二者混同。
 
 ---
@@ -232,7 +232,7 @@ versionName = "0.1.0"
 
 ### 3.3 Room 索引：**核对一致，无问题**
 
-`core/storage/src/main/kotlin/com/helix/core/storage/entity/` 下 17 个 entity 文件，其中 10 个显式声明 `indices`（`ConversationEntities.kt` 最多，10 处；`A2aEntities.kt`/`ConfigEntities.kt`/`GoalEntities.kt`/`McpSkillEntities.kt` 各 2 处）。索引覆盖看起来是有意设计的，未发现明显缺失。此项**核对一致**。
+`core/storage/src/main/kotlin/com/hilex/core/storage/entity/` 下 17 个 entity 文件，其中 10 个显式声明 `indices`（`ConversationEntities.kt` 最多，10 处；`A2aEntities.kt`/`ConfigEntities.kt`/`GoalEntities.kt`/`McpSkillEntities.kt` 各 2 处）。索引覆盖看起来是有意设计的，未发现明显缺失。此项**核对一致**。
 
 ---
 

@@ -199,12 +199,12 @@ flowchart LR
 | 不变量 | 静态结论与证据 | 违规/限制 |
 | --- | --- | --- |
 | 1 core 不依赖 Android UI/其他基础设施模块 | `build.gradle.kts:167–170` 仅 core→model/policy；model/agent/policy/workspace 在 JVM 集合 `:146–163`。storage 是明确的 Android 数据适配层 `:98、262–292`，Room 是其实现依赖。 | 未发现项目依赖违规。不能扩大成“core/storage 不得用任何 Android API”；若要所有 core 纯 JVM，需要另立 storage-port/adapter 迁移决定。 |
-| 2 UI 经应用服务访问持久化/执行 | 全部生产 Composable 与 ui 目录扫描未见直接 Room DAO、OkHttp、QuickJS 或 PRoot client 调用。**但** `MainActivity.kt:407` 传 `container.storage.highSensitivityRules` → `ui/SettingsScreen.kt:64` → `egress/EgressRuleSection.kt:59、72、107、124` 直接 all/save/revoke。 | **A05：1 条完整边界违规链**。不是“直接拿 DAO”而是 UI 绕过应用服务使用具体仓储。仓储再到 DAO 的证据为 `core/storage/src/main/kotlin/com/helix/core/storage/repository/EgressRuleRepositories.kt:37–57`。其余 SessionInput/Plan 的存储 DTO import 属泄漏/耦合，不算 DAO 调用。 |
+| 2 UI 经应用服务访问持久化/执行 | 全部生产 Composable 与 ui 目录扫描未见直接 Room DAO、OkHttp、QuickJS 或 PRoot client 调用。**但** `MainActivity.kt:407` 传 `container.storage.highSensitivityRules` → `ui/SettingsScreen.kt:64` → `egress/EgressRuleSection.kt:59、72、107、124` 直接 all/save/revoke。 | **A05：1 条完整边界违规链**。不是“直接拿 DAO”而是 UI 绕过应用服务使用具体仓储。仓储再到 DAO 的证据为 `core/storage/src/main/kotlin/com/hilex/core/storage/repository/EgressRuleRepositories.kt:37–57`。其余 SessionInput/Plan 的存储 DTO import 属泄漏/耦合，不算 DAO 调用。 |
 | 5 QuickJS isolated；PRoot/CLI 私有进程；consumer 排除 | `runtime/quickjs/src/main/AndroidManifest.xml:9–14`：`:helix_js`、isolated=true、exported=false；`JsExecutionService.kt:343` 创建 QuickJs。`runtime/proot-app/src/main/AndroidManifest.xml:8–25` 全部执行入口在 `:proot` 且不导出；`runtime/cli-app/src/main/AndroidManifest.xml:7–27` 在 `:subscriptions` 且不导出；`HelixApplication.kt:64` 拦截非主/isolated 进程的主容器初始化。 | 静态配置未发现违规；不替代 merged manifest/APK/device 验收。本轮没有构建制品，不能声称实测隔离通过。 |
 | consumer 排除的传递闭包 | `app/build.gradle.kts:76、129–141` 仅 developer 引入 renderer、PRoot core/ipc/client/app、CLI client/app、root、automation；共享依赖没有回流上述 runtime。`app/src/consumer/kotlin/com/helix/app/proot/ProotToolModule.kt:23、60–69` false/no-op，`app/src/consumer/kotlin/com/helix/app/root/RootModule.kt:14–33` 无 libsu。 | 未发现 consumer 将 PRoot/CLI 执行模块打入的静态路径；共享 proot 包是数据投影/接口，不等于运行时执行代码。 |
 | 3 工具统一管线 | `ChatToolCalls.kt:245–262` → scheduler；`ToolDispatcher.kt:332–348` 校验/政策/执行；`:733–787` 限额/结果；`:1019` 审计结束。`DefaultAppContainer.kt:501–550` 统一装配。 | 抽查内建、MCP/A2A 注册链未见第二生产 dispatcher；手动文件 UI 不属于模型 ToolCall，不能据此报绕行。 |
 | 4 用户授权，模型不授予 | `DefaultAppContainer.kt:479–528` 同一 SessionPermissionService 同时供给权限配置和工具可用性；`ToolDispatcher.kt:803–825` 执行前重读并消费 proof。 | 已见正确接线；没有把模型/扩展注解视为授权。不是全路径安全认证。 |
-| 6 冷绑定 | `app/src/developer/kotlin/com/helix/app/proot/ProotToolModule.kt:68–89` 仅构造 supervisor/client；`runtime/proot-client/src/main/kotlin/com/helix/runtime/proot/client/ProotRuntimeSupervisor.kt:71–118` openConnection 才 bind；`ProotJobClient.kt:125–156` 提交时调用；显式 verify 位于 module `:345`。 | 抽查未见注册/切 profile 自动绑定；仍需设备生命周期验证。 |
+| 6 冷绑定 | `app/src/developer/kotlin/com/helix/app/proot/ProotToolModule.kt:68–89` 仅构造 supervisor/client；`runtime/proot-client/src/main/kotlin/com/hilex/runtime/proot/client/ProotRuntimeSupervisor.kt:71–118` openConnection 才 bind；`ProotJobClient.kt:125–156` 提交时调用；显式 verify 位于 module `:345`。 | 抽查未见注册/切 profile 自动绑定；仍需设备生命周期验证。 |
 | 7 A2A 客户端 | `app/src/main/kotlin/com/helix/app/a2a/A2aAppService.kt:72–98` 注销、reconcile/cancel、工具调用事实；项目边仅 extensions:a2a→model/policy/framework。 | 没有发现 Server/递归子 Agent 接入；外部 Task 对账不是本地 child agent。 |
 | 8 手工 DI / 9 渠道 | `DefaultAppContainer.kt:90–96`、`app/build.gradle.kts:23–31、118`；consumer 保留 QuickJS。 | 无 Hilt；STANDARD 不能按模块名称误判为减配。Root Agent 与手动文件后端仍应分别论证渠道差异。 |
 
@@ -285,15 +285,15 @@ flowchart LR
 | 文件（后文短名均指此路径） | 行数 | 直接公开函数 / 属性 | 补充 |
 | --- | ---: | ---: | --- |
 | `app/src/main/kotlin/com/helix/app/chat/ChatService.kt` | 4047 | 86 / 7 | 86 = 81 普通函数 + 5 override；另有 27 个 internal 函数、9 个 internal 属性。构造器实际 16 个参数。 |
-| `tools/framework/src/main/kotlin/com/helix/tools/framework/ToolDispatcher.kt` | 1174 | 2 / 0 | dispatch、endTurn；另有 internal 测试接缝；文件包含请求/结果类型。 |
-| `runtime/proot-app/src/main/kotlin/com/helix/runtime/proot/app/ProotJobRunner.kt` | 942 | 9 / 0 | 另 6 internal 函数；companion get 和 2 常量另计。 |
-| `feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt` | 877 | 59 / 14 | 公开属性包含 storage、adBlock、userScripts。 |
-| `core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt` | 779 | 19 / 0 | `:62 fun interface ArtifactSink` 是嵌套类型，不是第 20 个函数。 |
+| `tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolDispatcher.kt` | 1174 | 2 / 0 | dispatch、endTurn；另有 internal 测试接缝；文件包含请求/结果类型。 |
+| `runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt` | 942 | 9 / 0 | 另 6 internal 函数；companion get 和 2 常量另计。 |
+| `feature/browser/src/main/kotlin/com/hilex/feature/browser/BrowserController.kt` | 877 | 59 / 14 | 公开属性包含 storage、adBlock、userScripts。 |
+| `core/workspace/src/main/kotlin/com/hilex/core/workspace/WorkspaceArtifactStore.kt` | 779 | 19 / 0 | `:62 fun interface ArtifactSink` 是嵌套类型，不是第 20 个函数。 |
 | `app/src/main/kotlin/com/helix/app/DefaultAppContainer.kt` | 766 | 0 / 31 | 类型自身 internal；31 个覆写属性，不是 31 构造参数，构造器仅 Context。 |
-| `feature/browser/src/main/kotlin/com/helix/feature/browser/ui/BrowserScreen.kt` | 765 | 1 / 0 | 顶层 public BrowserScreen；另 6 个 private helper。 |
+| `feature/browser/src/main/kotlin/com/hilex/feature/browser/ui/BrowserScreen.kt` | 765 | 1 / 0 | 顶层 public BrowserScreen；另 6 个 private helper。 |
 | `app/src/main/kotlin/com/helix/app/connector/ConnectorSection.kt` | 743 | 1 / 0 | 顶层 public ConnectorSection；另 5 个 private helper（含 suspend 轮询）。 |
 | `app/src/main/kotlin/com/helix/app/files/FileManagerService.kt` | 705 | 25 / 2 | 另 1 internal moveOrCopy；不是 35 个构造依赖。 |
-| `core/agent/src/main/kotlin/com/helix/core/agent/TurnReducer.kt` | 694 | 2 / 0 | reduce、afterProcessDeath。 |
+| `core/agent/src/main/kotlin/com/hilex/core/agent/TurnReducer.kt` | 694 | 2 / 0 | reduce、afterProcessDeath。 |
 | `app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt` | 681 | 15 / 1 | 类 internal；companion start、常量另计；同文件另含 BatchTurnRuntime。 |
 
 拆分行预算是设计目标（不含测试），不是精确搬迁承诺；保留单一生命周期/事务 owner，避免把长方法切成可随意排序的步骤。
@@ -434,12 +434,12 @@ A03 指的是所有权与测试约束分散，**不把所有缓存都称为重�
 
 | 扩展任务 | 当前需新增/修改的位置 | 接缝与可无 app 测试能力 |
 | --- | --- | --- |
-| 同一域新增 Tool | 新 descriptor/executor；所在域注册器（例如 `DefaultAppContainer.kt:393–429`）；必要时 `SessionToolEffectClassifier` 对新的效果语义增加可信映射。若新增模块再改 settings/root map/app 依赖。 | `tools/framework/src/main/kotlin/com/helix/tools/framework/ToolSource.kt:35`、`ToolRegistry.kt:30–52`、ToolImplementationRegistry 和 Dispatcher 是稳定 JVM 接缝。普通 Tool 不需改 Dispatcher；效果/并发必须由平台判定，不能让新 Tool 自称只读取得权限。可在 tools JVM 模块 fake capability/broker/audit 独测；Android bridge 仍需相应平台测试。 |
-| 新 Provider，沿用现有协议 | `provider/catalog/src/main/kotlin/com/helix/provider/catalog/ProviderTemplateCatalog.kt:61` 类似 generic 模板/目录条目；端点/模型配置及 catalog 测试 | 通常不需新模块或改核心枚举。历史“一律 6+ 文件”不成立。 |
-| 新 Provider 协议 | 新适配器模块（codec/stream/model catalog），settings/root JVM/dependency map、app/build 依赖、`core/model/src/main/kotlin/com/helix/core/model/ProviderProtocol.kt`、`ProviderFactory.kt:43–68` 分支/图像桥、catalog | ModelProvider 的 list/stream 与 WireClient 可 fake，协议/传输测试无需 app；app 只承担持久配置和装配。枚举扩展需要再检查序列化与 exhaustive when。建议 `ProtocolProviderFactory` registry 显式注册工厂；不需要自动扫描插件或统一三家协议 payload。 |
+| 同一域新增 Tool | 新 descriptor/executor；所在域注册器（例如 `DefaultAppContainer.kt:393–429`）；必要时 `SessionToolEffectClassifier` 对新的效果语义增加可信映射。若新增模块再改 settings/root map/app 依赖。 | `tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolSource.kt:35`、`ToolRegistry.kt:30–52`、ToolImplementationRegistry 和 Dispatcher 是稳定 JVM 接缝。普通 Tool 不需改 Dispatcher；效果/并发必须由平台判定，不能让新 Tool 自称只读取得权限。可在 tools JVM 模块 fake capability/broker/audit 独测；Android bridge 仍需相应平台测试。 |
+| 新 Provider，沿用现有协议 | `provider/catalog/src/main/kotlin/com/hilex/provider/catalog/ProviderTemplateCatalog.kt:61` 类似 generic 模板/目录条目；端点/模型配置及 catalog 测试 | 通常不需新模块或改核心枚举。历史“一律 6+ 文件”不成立。 |
+| 新 Provider 协议 | 新适配器模块（codec/stream/model catalog），settings/root JVM/dependency map、app/build 依赖、`core/model/src/main/kotlin/com/hilex/core/model/ProviderProtocol.kt`、`ProviderFactory.kt:43–68` 分支/图像桥、catalog | ModelProvider 的 list/stream 与 WireClient 可 fake，协议/传输测试无需 app；app 只承担持久配置和装配。枚举扩展需要再检查序列化与 exhaustive when。建议 `ProtocolProviderFactory` registry 显式注册工厂；不需要自动扫描插件或统一三家协议 payload。 |
 | 新 Runtime 后端 | 独立 private service/manifest、IPC 协议/DTO/client、host tool executor/availability/recovery adapter、developer 装配及 consumer unavailable 实现；如新增执行目标要核对 core model 和平台并发/效果策略 | 当前无通用 `RuntimeBackend` SPI。`ProotJobClient.kt:112–156、214–218` 是具体 PRoot/PFD API；`CliModelJobWire.kt:18–38` 是具体 Binder 协议。core schema/awaiter 可不依赖 app 测试，真实 IPC 必须设备；host 集成仍落 app。建议仅抽窄 `CommandJobPort`、`RuntimeReadinessPort`，保留 QuickJS isolated 与同 UID 后端的不同信任/生命周期。 |
 | 新 MCP 服务/现有 HTTP transport | 用户配置/Connector 数据即可，通常零源码修改；新增 transport 改 façade adapter 与对应 wiring，`SdkMcpClientFacade.kt:22–34` 目前固定 StreamableHttp；developer stdio 是另一桥 | `extensions:mcp` 为 JVM，可独立 fixture 测试；OAuth/Room/source enablement 仍 app。扩展 transport 先增加 `McpTransportFactory`，不要让 SDK 类型进入 UI。 |
-| 新 Skill | 用户导入或 `extensions/skills/src/main/kotlin/com/helix/extensions/skills/BuiltInSkills.kt:4–10` 的内建内容；安装复用 `SkillInstallationService.kt:16–34` | repository/importer/loader 在 extensions:skills JVM；不为每个 Skill 写 app service。Skill 内容不能改变工具授权。 |
+| 新 Skill | 用户导入或 `extensions/skills/src/main/kotlin/com/hilex/extensions/skills/BuiltInSkills.kt:4–10` 的内建内容；安装复用 `SkillInstallationService.kt:16–34` | repository/importer/loader 在 extensions:skills JVM；不为每个 Skill 写 app service。Skill 内容不能改变工具授权。 |
 | 新 A2A Agent | 配置/Card/用户选 Skill，经 `A2aAppService.kt:72–98` 的 registry/Task bridge；新协议特性才改 extensions:a2a 与持久桥 | 现有为 Android library（根脚本 `:106`），纯 codec 可 JVM 测，网络/Room Task 集成需要平台 fixture。不需也不允许为接入新外部 Agent 增加递归调度 owner。 |
 
 ToolSource 注释说 sources 是唯一 descriptor 来源，但 `ToolRegistry.kt:49` 另有公开 register，生产 built-in 注册器使用该路径。这里是“来源可信性由装配端保证”，并非 Kotlin 类型层强制只有 ToolSource 能注册；未发现模型获得 registry 写入权，不将这一措辞差异认定授权漏洞。
@@ -500,7 +500,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 **A01 — 并发执行与启动恢复仍使用不同基数契约。**
 
 - 问题/机制：生产 BatchTurnRuntime 支持多 call，同一批可并发；恢复 DTO 仍 require RUNNING≤1，scan 在恢复事务前构造 DTO，失败后下次启动仍读取同一数据。
-- 文件:行号：`core/agent/src/main/kotlin/com/helix/core/agent/RecoveryCoordinator.kt:34`；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:91–97`；`tools/framework/src/main/kotlin/com/helix/tools/framework/ToolScheduler.kt:52–63`；`app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75、135–147`；`app/src/main/kotlin/com/helix/app/HelixApplication.kt:80–81`。
+- 文件:行号：`core/agent/src/main/kotlin/com/hilex/core/agent/RecoveryCoordinator.kt:34`；`app/src/main/kotlin/com/helix/app/agent/TurnCoordinator.kt:91–97`；`tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolScheduler.kt:52–63`；`app/src/main/kotlin/com/helix/app/recovery/RecoveryCoordinatorApp.kt:75、135–147`；`app/src/main/kotlin/com/helix/app/HelixApplication.kt:80–81`。
 - 影响范围：两个 RUNNING 工具的非终态 Turn 在进程死亡后会阻断该轮启动的整个恢复计划，Goal/输入停车及后置 UI 通知也不会执行；属于静态可达机制，未声称本轮设备复现。
 - 严重度及理由：**P0**，不是纯审美债；新增并发能力已与恢复契约冲突，存在当前功能/架构阻断。
 - 建议：`PersistedBatchTurn` + `uncertainToolCallIds: Set`，RecoveryPlan 逐 call 表达；映射生产批次与参考串行测试，再增加 2+ RUNNING、混合 pending/approval、重复恢复和终态父场景，不删除旧测试。
@@ -518,7 +518,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 **A03 — 持久状态转移与 UI 状态写权限分散。**
 
 - 问题/机制：coordinator 自称 single persistence owner，但 live cancel 和恢复直接更新 turn；UI state 同时被运行、工具卡片、恢复动作写入，原子 update 无法表达跨来源语义顺序。
-- 文件:行号：`TurnCoordinator.kt:150–152、537`；`ChatService.kt:2696、2718、3903、3979`；`ChatRecoveryActions.kt:93–101`；`TurnRecoveryActions.kt:130`（两者均在 app/chat）；`core/storage/src/main/kotlin/com/helix/core/storage/repository/TurnRepository.kt:78–85`。
+- 文件:行号：`TurnCoordinator.kt:150–152、537`；`ChatService.kt:2696、2718、3903、3979`；`ChatRecoveryActions.kt:93–101`；`TurnRecoveryActions.kt:130`（两者均在 app/chat）；`core/storage/src/main/kotlin/com/hilex/core/storage/repository/TurnRepository.kt:78–85`。
 - 影响范围：停止/终态竞争、恢复展示、流式 overlay、批次结果；现有事务和取消检查有效，但新写入口的正确性依赖人工复制约定。
 - 严重度及理由：**P1**，已明确双写/多写结构；未把未复现的竞态升级成确定数据损坏。
 - 建议：窄 `TurnLifecycleStore` 统一转移契约；`ChatPresentationStore` 唯一写屏幕，typed events/按 turnId 的 overlay 替代共享 MutableStateFlow。
@@ -534,7 +534,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 **A05 — egress UI 直接操作具体持久仓储。**
 
 - 问题/机制：Compose 自建规则、时间与 IO 调度，直接 save/revoke/all，没有应用用例边界。
-- 文件:行号：`app/src/main/kotlin/com/helix/app/egress/EgressRuleSection.kt:59、72、97–107、124`；`app/src/main/kotlin/com/helix/app/MainActivity.kt:407`；`core/storage/src/main/kotlin/com/helix/core/storage/repository/EgressRuleRepositories.kt:37–57`。
+- 文件:行号：`app/src/main/kotlin/com/helix/app/egress/EgressRuleSection.kt:59、72、97–107、124`；`app/src/main/kotlin/com/helix/app/MainActivity.kt:407`；`core/storage/src/main/kotlin/com/hilex/core/storage/repository/EgressRuleRepositories.kt:37–57`。
 - 影响范围：Advanced 出网规则设置、用户操作审计/时钟测试和配置 UI；不是已证明权限绕过，领域构造仍校验规则。
 - 严重度及理由：**P1**，明确违背“UI 经应用服务间接访问”的边界，业务时序难以无 UI 验证。
 - 建议：`EgressRuleService` 100–160 行，注入 Clock/Repository，提供 list/create/revoke typed outcome；UI 仅编辑 draft 与展示结果，不新增无授权的审批要求。
@@ -589,7 +589,7 @@ runtime 八模块的理由：QuickJS 的 isolated 执行域；terminal-renderer 
 
 **A14 — flavor 同名 object 接缝缺少共同类型，且混合 UI 与装配。** RootModule 的注册/全局 access/Section 混放，PRoot 有 lateinit/static 测试装配；证据 `app/src/developer/kotlin/com/helix/app/root/RootModule.kt:44–60、87–89`、consumer 对应 `:15–33`、developer `proot/ProotToolModule.kt:45–89`。影响渠道接口同步及测试隔离。**P2**：编译期排除本身正确，RootFileOperations 已是改善例。建议 RootFeatureFactory/RootSettingsSection、ProotFeaturePort；consumer 返回 typed unavailable 实现，不将 libsu/PRoot 依赖移入 main。
 
-**A15 — 新协议 Provider 仍需修改中心枚举/工厂。** `ProviderFactory.kt:43–68` 以协议 when 与三套 image adapter 装配；`core/model/src/main/kotlin/com/helix/core/model/ProviderProtocol.kt:9–12` 定义闭合协议集，catalog 独立。影响真正新增协议的接入，不影响普通兼容端点。**P2**：三个稳定协议的穷尽分支有价值，未构成当前严重障碍。建议出现第四协议时抽显式 ProtocolProviderFactory registry 并增加序列化穷尽检查；不为开放性引入动态代码加载。
+**A15 — 新协议 Provider 仍需修改中心枚举/工厂。** `ProviderFactory.kt:43–68` 以协议 when 与三套 image adapter 装配；`core/model/src/main/kotlin/com/hilex/core/model/ProviderProtocol.kt:9–12` 定义闭合协议集，catalog 独立。影响真正新增协议的接入，不影响普通兼容端点。**P2**：三个稳定协议的穷尽分支有价值，未构成当前严重障碍。建议出现第四协议时抽显式 ProtocolProviderFactory registry 并增加序列化穷尽检查；不为开放性引入动态代码加载。
 
 ## 历史审查"维度二"发现的状态复核
 

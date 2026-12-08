@@ -86,7 +86,7 @@ static void child_exec(int master, int slave, long max_fd, char **argv, char **e
 }
 
 JNIEXPORT jintArray JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_spawn(
+Java_com_hilex_runtime_proot_app_ProotPtyNative_spawn(
     JNIEnv *env, jobject self, jobjectArray args, jobjectArray environment, jint rows, jint columns) {
     (void)self;
     if (rows < 1 || rows > 512 || columns < 1 || columns > 512) {
@@ -131,7 +131,7 @@ failed: {
 }
 
 JNIEXPORT jint JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_read(JNIEnv *env, jobject self, jint fd, jbyteArray target) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_read(JNIEnv *env, jobject self, jint fd, jbyteArray target) {
     (void)self;
     jsize capacity = (*env)->GetArrayLength(env, target);
     if (capacity < 1 || capacity > CHUNK_BYTES) {
@@ -152,7 +152,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_read(JNIEnv *env, jobject self, 
 }
 
 JNIEXPORT jint JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_write(
+Java_com_hilex_runtime_proot_app_ProotPtyNative_write(
     JNIEnv *env, jobject self, jint fd, jbyteArray source, jint offset, jint length) {
     (void)self;
     jsize size = (*env)->GetArrayLength(env, source);
@@ -169,7 +169,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_write(
 }
 
 JNIEXPORT void JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_resize(
+Java_com_hilex_runtime_proot_app_ProotPtyNative_resize(
     JNIEnv *env, jobject self, jint fd, jint rows, jint columns) {
     (void)self;
     if (rows < 1 || rows > 512 || columns < 1 || columns > 512) {
@@ -180,7 +180,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_resize(
 }
 
 JNIEXPORT jint JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_waitExit(JNIEnv *env, jobject self, jint pid) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_waitExit(JNIEnv *env, jobject self, jint pid) {
     (void)self;
     if (pid <= 1) { fail(env, "java/lang/IllegalArgumentException", "Invalid PTY pid"); return -1; }
     siginfo_t info = {0};
@@ -191,7 +191,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_waitExit(JNIEnv *env, jobject se
 }
 
 JNIEXPORT void JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_killInitialGroup(JNIEnv *env, jobject self, jint pid) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_killInitialGroup(JNIEnv *env, jobject self, jint pid) {
     (void)self;
     if (pid <= 1) { fail(env, "java/lang/IllegalArgumentException", "Invalid PTY pid"); return; }
     /* Caller owns an UNREAPED child. This is NOT proof that all interactive jobs stopped. */
@@ -200,7 +200,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_killInitialGroup(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_closeMaster(JNIEnv *env, jobject self, jint fd) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_closeMaster(JNIEnv *env, jobject self, jint fd) {
     (void)env;
     (void)self;
     /* Never retry close(EINTR): the descriptor may already have been released. */
@@ -208,7 +208,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_closeMaster(JNIEnv *env, jobject
 }
 
 JNIEXPORT jint JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_foregroundGroup(JNIEnv *env, jobject self, jint fd) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_foregroundGroup(JNIEnv *env, jobject self, jint fd) {
     (void)self;
     pid_t group = tcgetpgrp(fd);
     if (group < 0) { io_error(env, errno); return -1; }
@@ -216,7 +216,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_foregroundGroup(JNIEnv *env, job
 }
 
 JNIEXPORT jint JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_reap(JNIEnv *env, jobject self, jint pid) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_reap(JNIEnv *env, jobject self, jint pid) {
     (void)self;
     if (pid <= 1) { fail(env, "java/lang/IllegalArgumentException", "Invalid PTY pid"); return -1; }
     int status;
@@ -227,7 +227,7 @@ Java_com_helix_runtime_proot_app_ProotPtyNative_reap(JNIEnv *env, jobject self, 
 }
 
 JNIEXPORT void JNICALL
-Java_com_helix_runtime_proot_app_ProotPtyNative_requestProotExit(JNIEnv *env, jobject self, jint pid) {
+Java_com_hilex_runtime_proot_app_ProotPtyNative_requestProotExit(JNIEnv *env, jobject self, jint pid) {
     (void)self;
     if (pid <= 1) { fail(env, "java/lang/IllegalArgumentException", "Invalid PTY pid"); return; }
     /* The wrapper retains this child PID. This is a request, never a stopped-tree receipt. */

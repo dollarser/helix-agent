@@ -332,12 +332,12 @@ CUA 的 JS REPL / Code Mode 是另一项设计选择。若 Helix 以后提供脚
 
 | 本轮确认的事实 | 具体入口 | 任务处理 |
 | --- | --- | --- |
-| 原生 Skill 仍要求 published tools，并由 descriptor 反查拼接正文 | [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/helix/app/chat/ChatRequestAssembler.kt) | HXA-272 统一内容贡献；HXA-278 再改变长正文装载策略 |
-| Skill 元数据未类型化调用资格，read 主要核对启停/来源 | [SkillDocument](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillDocument.kt)、[SkillLoader](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt)、[SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) | HXA-273 统一用户/模型资格和真实激活入口 |
-| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt)、[HXA-271](../../completion-records/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
-| 包读取已有格式分支、局部诊断、stdio/host app/未知组件提示 | [PluginPackageReader](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginPackage.kt)、[PluginInstallationService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginInstallationService.kt) | HXA-275 完整化组件矩阵与样例；保持现有安装 owner |
-| Browser 仍直接注册12工具；内部已有 tab/owner 生命周期，没有模型标签列表或条件等待工具 | [BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt)、[BrowserController](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) | HXA-276 收敛贡献；HXA-277 明确资源；HXA-279 增加有界交互 |
-| HelixPlugin 未统一资源释放接口，但领域生命周期已有；Mobile Use 仍为原生 ToolBinding | [HelixPlugin](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt)、[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) | HXA-277 提取实际资源 owner/句柄，复用 Turn/调度/Runtime 各自权威，不新建 server、执行引擎或状态注册表 |
+| 原生 Skill 仍要求 published tools，并由 descriptor 反查拼接正文 | [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginRegistry.kt)、[PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginExecutionContext.kt)、[ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) | HXA-272 统一内容贡献；HXA-278 再改变长正文装载策略 |
+| Skill 元数据未类型化调用资格，read 主要核对启停/来源 | [SkillDocument](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillDocument.kt)、[SkillLoader](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillLoader.kt)、[SkillRepository](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillRepository.kt) | HXA-273 统一用户/模型资格和真实激活入口 |
+| 组件布尔/诊断计数已有；Mobile Use 配置检查与原因说明已有增量 | [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginReadinessSnapshot.kt)、[PluginService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginService.kt)、[HXA-271](../../completion-records/HXA-271.md) | HXA-274 补跨组件同源状态、生效时点及恢复目标数据化，替换服务持有页面导航回调；保留原授权/设置行为 |
+| 包读取已有格式分支、局部诊断、stdio/host app/未知组件提示 | [PluginPackageReader](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginPackage.kt)、[PluginInstallationService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginInstallationService.kt) | HXA-275 完整化组件矩阵与样例；保持现有安装 owner |
+| Browser 仍直接注册12工具；内部已有 tab/owner 生命周期，没有模型标签列表或条件等待工具 | [BrowserTools](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserTools.kt)、[BrowserController](../../../feature/browser/src/main/kotlin/com/hilex/feature/browser/BrowserController.kt) | HXA-276 收敛贡献；HXA-277 明确资源；HXA-279 增加有界交互 |
+| HelixPlugin 未统一资源释放接口，但领域生命周期已有；Mobile Use 仍为原生 ToolBinding | [HelixPlugin](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginRegistry.kt)、[MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/MobileUsePlugin.kt) | HXA-277 提取实际资源 owner/句柄，复用 Turn/调度/Runtime 各自权威，不新建 server、执行引擎或状态注册表 |
 
 ### 7.2 研究建议与任务映射
 
@@ -390,19 +390,19 @@ HXA-276 开始时结合 HXA-277 列出资源 owner 和 port，贡献接线与资
 
 | 证据 | 对应结论 |
 | --- | --- |
-| [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginRegistry.kt) | 原生贡献、工具发布、selectedRuntimes 与 native readiness |
-| [PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/helix/extensions/plugin/PluginExecutionContext.kt) | scope、图像范围与 bundled Skill 注入逻辑 |
-| [SkillDocument](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillDocument.kt) / [SkillLoader](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillLoader.kt) | 当前元数据及附加字段，尚未类型化用户/模型调用资格；allowed-tools 不授予权限 |
-| [SkillRepository](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillRepository.kt) / [SkillTools](../../../extensions/skills/src/main/kotlin/com/helix/extensions/skills/SkillTools.kt) | 现有 source/name/snapshotHash 身份、会话/全局启停和资源读取 |
-| [PluginService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginService.kt) / [PluginInstallationService](../../../app/src/main/kotlin/com/helix/app/plugin/PluginInstallationService.kt) | 已有安装、选择、启停、修复及连接配置 |
-| [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/helix/app/plugin/PluginReadinessSnapshot.kt) / [CapabilityReadiness](../../../app/src/main/kotlin/com/helix/app/readiness/Readiness.kt) | 现有就绪投影，不能等同具体请求的执行批准 |
-| [BrowserTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserTools.kt) / [BrowserOutputTools](../../../tools/browser/src/main/kotlin/com/helix/tools/browser/BrowserOutputTools.kt) | 12 工具与 built-in 来源；截图 VisualArtifact |
-| [ToolVisionServices](../../../app/src/main/kotlin/com/helix/app/vision/ToolVisionServices.kt) / [ToolVisualFeedback](../../../app/src/main/kotlin/com/helix/app/chat/ToolVisualFeedback.kt) | 生产浏览器视觉注册及请求历史图像恢复 |
-| [BrowserController](../../../feature/browser/src/main/kotlin/com/helix/feature/browser/BrowserController.kt) / [Browser 生命周期 ADR](../../adr/platform/002-browser-lifecycle.md) | Activity-owned WebView 与逻辑 tab 的分工 |
-| [MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/helix/extensions/mobileuse/MobileUsePlugin.kt) / [android-ui-task](../../../extensions/mobile-use/src/main/assets/plugins/mobile-use/skills/android-ui-task/SKILL.md) | Android 工具、截图/手势指导、接管与收尾 |
-| [McpToolDiscovery](../../../app/src/main/kotlin/com/helix/app/mcp/McpToolDiscovery.kt) | 跨来源检索、精确名称优先、零命中与窗口行为 |
-| [ToolBindingStore](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolBindingStore.kt) / [McpToolSource](../../../tools/framework/src/main/kotlin/com/helix/tools/framework/ToolSource.kt) | 精确绑定冲突拒绝和 MCP 来源命名空间；不等于语义去重 |
-| [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/helix/extensions/mcp/McpDynamicToolBridge.kt) | MCP 执行进入 Dispatcher 后调用；endpoint/schema 变化、取消和期限保留原事实 |
+| [PluginRegistry](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginRegistry.kt) | 原生贡献、工具发布、selectedRuntimes 与 native readiness |
+| [PluginExecutionContext](../../../extensions/plugin/src/main/kotlin/com/hilex/extensions/plugin/PluginExecutionContext.kt) | scope、图像范围与 bundled Skill 注入逻辑 |
+| [SkillDocument](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillDocument.kt) / [SkillLoader](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillLoader.kt) | 当前元数据及附加字段，尚未类型化用户/模型调用资格；allowed-tools 不授予权限 |
+| [SkillRepository](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillRepository.kt) / [SkillTools](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillTools.kt) | 现有 source/name/snapshotHash 身份、会话/全局启停和资源读取 |
+| [PluginService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginService.kt) / [PluginInstallationService](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginInstallationService.kt) | 已有安装、选择、启停、修复及连接配置 |
+| [PluginReadinessSnapshot](../../../app/src/main/kotlin/com/hilex/app/plugin/PluginReadinessSnapshot.kt) / [CapabilityReadiness](../../../app/src/main/kotlin/com/hilex/app/readiness/Readiness.kt) | 现有就绪投影，不能等同具体请求的执行批准 |
+| [BrowserTools](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserTools.kt) / [BrowserOutputTools](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserOutputTools.kt) | 12 工具与 built-in 来源；截图 VisualArtifact |
+| [ToolVisionServices](../../../app/src/main/kotlin/com/hilex/app/vision/ToolVisionServices.kt) / [ToolVisualFeedback](../../../app/src/main/kotlin/com/hilex/app/chat/ToolVisualFeedback.kt) | 生产浏览器视觉注册及请求历史图像恢复 |
+| [BrowserController](../../../feature/browser/src/main/kotlin/com/hilex/feature/browser/BrowserController.kt) / [Browser 生命周期 ADR](../../adr/platform/002-browser-lifecycle.md) | Activity-owned WebView 与逻辑 tab 的分工 |
+| [MobileUsePlugin](../../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/MobileUsePlugin.kt) / [android-ui-task](../../../extensions/mobile-use/src/main/assets/plugins/mobile-use/skills/android-ui-task/SKILL.md) | Android 工具、截图/手势指导、接管与收尾 |
+| [McpToolDiscovery](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolDiscovery.kt) | 跨来源检索、精确名称优先、零命中与窗口行为 |
+| [ToolBindingStore](../../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolBindingStore.kt) / [McpToolSource](../../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolSource.kt) | 精确绑定冲突拒绝和 MCP 来源命名空间；不等于语义去重 |
+| [McpDynamicToolBridge](../../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/McpDynamicToolBridge.kt) | MCP 执行进入 Dispatcher 后调用；endpoint/schema 变化、取消和期限保留原事实 |
 | [HXA-252](../../completion-records/HXA-252.md) | 通用发现提示已交付；有限模型对照不代表其他任务或模型的普遍收益 |
 | [HXA-235](../../completion-records/HXA-235.md) / [HXA-251](../../completion-records/HXA-251.md) / [status](../../development/status.md) | 插件生命周期已交付与尚未关闭的验证范围 |
 | [Harness 方案](../../architecture/harness-refactor-plan.md) / [候选索引](../../development/candidate-decisions.md) | Job、Code Mode、远程与文档等能力的既有承接边界 |

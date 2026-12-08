@@ -1,3 +1,3 @@
 <resources>
-    <string name="global_draft_failed">Could not start a chat. Check the last project’s folder, or start a chat outside a project.</string>
+    <string name="global_draft_failed">Could not start a chat. Check the last project’s folder in project settings and try again.</string>
 </resources>

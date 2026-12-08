@@ -1,0 +1,28 @@
+package com.hilex.core.agent
+
+import com.hilex.core.agent.CallTokenAccount
+import com.hilex.core.model.ModelCallId
+import com.hilex.core.model.ModelRequest
+
+/** Shared accounting for the Turn and its optional Goal; the same call must have the same charge. */
+object ModelCallUsage {
+    fun account(
+        callId: String,
+        request: ModelRequest,
+        stream: ModelStreamState,
+    ): CallTokenAccount =
+        CallTokenAccount(
+            callId = ModelCallId(callId),
+            requestBytes = TurnBudgetTracker.requestSizeBytes(request),
+            responseBytes = stream.outputSizeBytes,
+            inputTokens = stream.inputTokens ?: ModelInputEstimate.of(request).total,
+            outputTokens = stream.outputTokens,
+        )
+
+    fun total(account: CallTokenAccount): Long =
+        if (account.effectiveInput > Long.MAX_VALUE - account.effectiveOutput) {
+            Long.MAX_VALUE
+        } else {
+            account.effectiveInput + account.effectiveOutput
+        }
+}

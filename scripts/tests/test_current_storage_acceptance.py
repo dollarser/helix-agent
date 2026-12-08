@@ -1,4 +1,4 @@
-"""Current acceptance runners must not depend on retired database migration fixtures."""
+"""Storage acceptance runners reference existing tests and exercise the current baseline."""
 import ast
 from pathlib import Path
 import re
@@ -15,10 +15,10 @@ class CurrentStorageAcceptanceTest(unittest.TestCase):
             classes = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                    classes.update(re.findall(r'com\.helix\.[A-Za-z0-9_.]+Test\b', node.value))
+                    classes.update(re.findall(r'com\.hilex\.[A-Za-z0-9_.]+Test\b', node.value))
             self.assertTrue(classes, runner)
             for name in classes:
-                module = 'infrastructure/storage' if name.startswith('com.helix.core.storage.') else 'app'
+                module = 'infrastructure/storage' if name.startswith('com.hilex.core.storage.') else 'app'
                 source = ROOT / module / 'src/androidTest/kotlin' / (name.replace('.', '/') + '.kt')
                 self.assertTrue(source.is_file(), f'{runner}: {name}')
                 self.assertRegex(source.read_text(), r'\bclass\s+' + name.rsplit('.', 1)[1] + r'\b')
@@ -26,10 +26,8 @@ class CurrentStorageAcceptanceTest(unittest.TestCase):
     def test_storage_phases_keep_current_reset_boundaries(self):
         for runner in RUNNERS:
             source = (ROOT / 'scripts' / runner).read_text()
-            self.assertIn('com.helix.core.storage.FreshSchemaDeviceTest', source)
-            self.assertIn('com.helix.core.storage.PreviewDatabaseGateDeviceTest', source)
-            self.assertNotIn('MigrationDeviceTest', source)
-            self.assertNotIn('RoomMigrationFixtureTest', source)
+            self.assertIn('com.hilex.core.storage.FreshSchemaDeviceTest', source)
+            self.assertIn('com.hilex.core.storage.PreviewDatabaseGateDeviceTest', source)
 
 
 if __name__ == '__main__':

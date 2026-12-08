@@ -16,7 +16,7 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 | 系统权限查询 | `device_permission_status` | 只读查询指定权限，用户返回后可直接复核。共享存储在两渠道均可查询，API 29 分读写，API 30+ 查询所有文件访问 |
 | 工具发现与结果 | `tools_search`, `tools_read_result` | 结果读取与发现归组；读取不重执行原工具 |
 | 用户澄清 | `ask_user` | 保留独立短名，立即返回待答；回答不替代审批 |
-| 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 同步 Linux 命令以 `bash` 注册并提供给模型，后台命令使用 `code_linux_job_start`。`read` 读文件内容或列目录直接子项，按[工具 ADR](../adr/tools/001-descriptor-contract.md)区分字节和条目偏移。单处 `edit` 精确匹配当前唯一旧文本；批量替换和覆盖写严格绑定整文件版本。参见[工作区 ADR](../adr/workspace/002-manual-files-and-recovery.md) |
+| 文件和命令短名 | `read`、`write`、`edit`、`bash`、`view_image` | 同步 Linux 命令以 `bash` 注册并提供给模型，后台命令用同一工具传 `run_in_background: true`。`read` 读文件内容或列目录直接子项，按[工具 ADR](../adr/tools/001-descriptor-contract.md)区分字节和条目偏移。单处 `edit` 精确匹配当前唯一旧文本；批量替换和覆盖写严格绑定整文件版本。参见[工作区 ADR](../adr/workspace/002-manual-files-and-recovery.md) |
 | 浏览器、会话、技能、记忆 | `browser_*`, `session_*`, `skills_*`, `memory_*` | 保持已有清晰分组；记忆契约按操作细化 |
 | 本机、界面自动化与 Root | `device_*`, `ui_*`, `root_*` | 保持能力及来源边界，不混并为一个权限域 |
 | 外部 MCP/A2A | 各自安装来源命名空间 | 不因内置工具整理改写外部工具名称或授予权限 |

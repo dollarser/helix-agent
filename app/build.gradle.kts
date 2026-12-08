@@ -16,7 +16,7 @@ require(distributionAbi == null || distributionAbi in setOf("arm64-v8a", "x86_64
 }
 
 android {
-    namespace = "com.helix.app"
+    namespace = "com.hilex.app"
     compileSdk = 37
     ndkVersion = "28.2.13676358"
     externalNativeBuild.cmake {
@@ -26,19 +26,19 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.helix.agent"
+        applicationId = "com.hilex.agent"
         manifestPlaceholders["helixApplicationLabel"] = "@string/app_name"
         minSdk = 29
         ndk { abiFilters += distributionAbi?.let(::listOf) ?: listOf("arm64-v8a", "x86_64") }
         externalNativeBuild.cmake { abiFilters("arm64-v8a", "x86_64") }
         targetSdk = 36
         versionCode = 1
-        versionName = "0.0.16"
+        versionName = "0.1.0"
         testInstrumentationRunner =
             if (isolatedRoomValidation) {
-                "com.helix.app.HelixIsolatedRoomTestRunner"
+                "com.hilex.app.HelixIsolatedRoomTestRunner"
             } else {
-                "com.helix.app.HelixAndroidJUnitRunner"
+                "com.hilex.app.HelixAndroidJUnitRunner"
             }
     }
 
@@ -49,7 +49,7 @@ android {
         }
         create("developer") {
             dimension = "distribution"
-            applicationIdSuffix = ".developer"
+            applicationIdSuffix = ".pro"
         }
     }
 
@@ -58,7 +58,7 @@ android {
         debug {
             if (providers.gradleProperty("helix.asrValidation").orNull == "true") {
                 applicationIdSuffix = ".asrvalidation"
-                manifestPlaceholders["helixApplicationLabel"] = "Helix 验证"
+                manifestPlaceholders["helixApplicationLabel"] = "Hilex 验证"
             }
         }
         release {
@@ -74,6 +74,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
         aidl = true
     }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the installed GoalProcessKillDeviceTest with two host SIGKILL boundaries."""
+from candidate_identity import APPLICATION_IDS, STANDARD, instrumentation_runner
 import argparse
 from android_process_control import kill_emulator_app, verify_emulator_signal_control
 import subprocess, pathlib, re, time, json, shutil
@@ -8,7 +9,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--serial", required=True, help="Dedicated emulator serial; the app process will be killed")
 parser.add_argument("--adb", default=shutil.which("adb"))
 parser.add_argument("--output", type=pathlib.Path, help="Evidence directory; use a new directory to preserve prior runs")
-parser.add_argument("--package", choices=["com.helix.agent", "com.helix.agent.developer"], default="com.helix.agent")
+parser.add_argument("--package", choices=APPLICATION_IDS.values(), default=STANDARD)
 args = parser.parse_args()
 if not args.adb:
     parser.error("adb is not on PATH; pass --adb")
@@ -20,8 +21,8 @@ adb=args.adb
 base=[adb,'-s',args.serial]
 verify_emulator_signal_control(base)
 api=int(subprocess.check_output(base+['shell','getprop','ro.build.version.sdk'], text=True).strip())
-cls='com.helix.app.chat.GoalProcessKillDeviceTest'
-runner=args.package+'.test/com.helix.app.HelixAndroidJUnitRunner'
+cls='com.hilex.app.chat.GoalProcessKillDeviceTest'
+runner=instrumentation_runner(args.package)
 records=[]
 for phase in ['control','prepare','recover-prepare','recover-final']:
     cmd=base+['shell','am','instrument','-w','-r','-e','class',cls,'-e','goal.kill.phase',phase,runner]

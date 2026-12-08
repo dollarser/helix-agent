@@ -11,7 +11,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Decision
 
-- 订阅模型是 ModelProvider，不是 Dispatcher 下的普通工具执行目标。链路为 Provider → 订阅 client → 私有 Binder/PFD → developer 的 :subscriptions → 服务端。
+- 订阅模型是 ModelProvider，不是 Dispatcher 下的普通工具执行目标。链路为 Provider → 订阅 client → 私有 Binder/PFD → developer 的 `:subscriptions` → 服务端。私有组件绑定和逐事务调用方身份校验遵循 [ADR-RUNTIME-001](../runtime/001-execution-domains.md)。
 - 使用明确标注的第三方协议适配器，通过自身登录流程交换/刷新 OAuth；不导入浏览器 Cookie、其他 App/CLI 的凭据。正常主进程 API 仅接收公开目录与模型结果，token 留在订阅模块；共享 UID 不构成 token 隔离保证。
 - consumer 不包含订阅实现，developer 包含完整模块。发行资格和第三方服务条款需要真实渠道证据，不能把技术可用当发布许可。
 - 账号订阅的固定展示顺序为 **Codex、Claude、Google Antigravity、GitHub Copilot、Grok (X Premium)**，不依赖数据库顺序或本地化名称。API Key 型套餐不进入此清单，仍属于普通 API 来源。

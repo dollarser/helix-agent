@@ -17,7 +17,7 @@
     <string name="skill_support_no_user">此技能未开放手动调用。</string>
     <string name="skill_support_once_hint">仅加入本次消息，发送后执行。</string>
     <string name="skill_support_loading">正在检查技能…</string>
-    <string name="skill_support_parameters_literal">检测到其他客户端的占位符或命令语法；Helix 不会自动替换或执行它们。</string>
+    <string name="skill_support_parameters_literal">检测到其他客户端的占位符或命令语法；Hilex 不会自动替换或执行它们。</string>
     <string name="skill_support_apply_failed">未能完成操作。请重新检查技能状态后再试。</string>
     <string name="skill_support_script_runner">已提供技能脚本执行入口（Python／JavaScript／Shell）。</string>
     <string name="skill_support_script_no_runner">当前未提供专用技能脚本执行入口。</string>

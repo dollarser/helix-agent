@@ -89,7 +89,7 @@
             </intent-filter>
         </receiver>
         <activity android:name=".knowledge.KnowledgeCaptureActivity" android:exported="true"
-            android:label="@string/knowledge_share_target">
+            android:taskAffinity="" android:label="@string/knowledge_share_target">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 

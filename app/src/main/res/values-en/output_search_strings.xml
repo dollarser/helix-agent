@@ -6,8 +6,9 @@
     <string name="command_output_scanned">Checked %1$d commands; %2$d matches on this page.</string>
     <string name="command_output_limited">Some output is truncated, unavailable or not verified; no match does not cover the original full log.</string>
     <string name="command_output_more">Continue older history</string>
-    <string name="app_log_search">Search app logs</string>
-    <string name="app_log_scope">Recent logcat for this Helix process only, with known credential patterns masked. Other apps and older processes are excluded.</string>
-    <string name="app_log_limit">Snapshot: at most 500 lines / 256 KiB; first 100 matches shown. Android may already have evicted logs.</string>
-    <string name="app_log_refresh">Refresh snapshot</string>
+    <string name="app_log_search">Live app logs</string>
+    <string name="app_log_scope">Live logcat for this Hilex process. Known credential patterns are masked. Closing this view or leaving the app clears its buffer.</string>
+    <string name="app_log_limit">Up to 500 lines and 256 KiB. Showing the newest 100 matches first.</string>
+    <string name="app_log_failed">Could not read live app logs.</string>
+    <string name="app_log_retry">Retry</string>
 </resources>

@@ -21,12 +21,22 @@
     <string name="knowledge_retry">重试本机提取 / 公开链接</string>
     <string name="knowledge_reference">将选中资料引用加入聊天草稿</string>
     <string name="knowledge_no_viewer">没有可打开此原件的应用。</string>
-    <string name="knowledge_share_target">收集到 Helix</string>
+    <string name="knowledge_share_target">收集到 Hilex</string>
     <string name="knowledge_visual_reading_hint">在会话中添加图片，或用文档工具查看扫描 PDF，即可让视觉模型识别。核对后再保存为知识。</string>
     <string name="knowledge_pending_title">未完成的保存</string>
-    <string name="knowledge_pending_message">原文件已保留。将未保存的文字另存为笔记？</string>
+    <string name="knowledge_pending_missing">找不到 %1$s 记录的待保存文档。可以移除此提醒。</string>
+    <string name="knowledge_pending_changed">文档与 %1$s 的保存记录不符。请恢复原始内容后重新检查。</string>
+    <string name="knowledge_pending_acknowledge">移除提醒</string>
+    <string name="knowledge_pending_recheck">重新检查</string>
     <string name="knowledge_pending_recover">另存文字为笔记</string>
     <string name="knowledge_pending_close">暂不处理</string>
     <string name="knowledge_note_save_failed">暂时无法确认保存结果，或文件已发生变化。编辑内容仍在，请重新打开资料核对后再操作。</string>
     <string name="knowledge_original_unavailable">资料无法打开，请重新打开或导入文件。</string>
+    <string name="knowledge_share_stay">留在 Helix</string>
+    <string name="knowledge_share_return">返回原应用</string>
+    <string name="knowledge_capture_saved">资料已保存</string>
+    <string name="knowledge_capture_duplicate">资料已保存过</string>
+    <string name="knowledge_view_original">查看原件</string>
+    <string name="knowledge_post_unavailable">未能核实这条公开帖子的完整正文。原始分享仍可查看。</string>
+    <string name="knowledge_post_unverified">X 公开显示了下方文字，但未确认它是完整正文。</string>
 </resources>

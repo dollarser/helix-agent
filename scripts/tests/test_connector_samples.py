@@ -62,7 +62,7 @@ class ConnectorSamplesTest(unittest.TestCase):
     def test_absent_empty_skipped_failed_and_wrong_method_reports_fail(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            path = root / 'TEST-com.helix.app.connector.Example.xml'
+            path = root / 'TEST-com.hilex.app.connector.Example.xml'
             with self.assertRaises(FileNotFoundError):
                 samples.inspect_reports(root, {'Example': 'works'})
             for body in ('', '<testcase name="other"/>', '<testcase name="works"><skipped/></testcase>',
@@ -86,7 +86,7 @@ class ConnectorSamplesTest(unittest.TestCase):
             env = run.call_args.kwargs['env']
             self.assertNotIn('HELIX_PUBLIC_MCP_ACCEPTANCE', env)
             self.assertIn('--rerun', command)
-            self.assertNotIn('com.helix.app.connector.ConnectorExternalAcceptanceTest.' +
+            self.assertNotIn('com.hilex.app.connector.ConnectorExternalAcceptanceTest.' +
                              samples.ONLINE['ConnectorExternalAcceptanceTest'], command)
 
     def test_network_mode_does_not_require_private_fixtures(self):

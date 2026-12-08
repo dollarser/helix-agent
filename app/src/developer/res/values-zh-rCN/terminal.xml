@@ -4,7 +4,7 @@
     <string name="terminal_licenses">组件许可证</string>
     <string name="terminal_keyboard">键盘</string>
     <string name="terminal_shared_workspace">终端默认使用独立于聊天的目录；文件管理器指定的目录仅用于新建终端。与应用共享 UID。默认租期两小时，断开连接后三十分钟空闲回收。</string>
-    <string name="terminal_failed">终端未能打开，请点“修复并打开终端”。</string>
+    <string name="terminal_failed">终端未能打开。</string>
     <string name="terminal_start">启动终端</string>
     <string name="terminal_connect">重新连接</string>
     <string name="terminal_stop">停止终端</string>
@@ -25,7 +25,7 @@
     <string name="terminal_initial_help">打开终端即可使用内置 Linux 环境。</string>
     <string name="terminal_execution_busy_help">终端与 Agent 任务可以同时运行，不会因终端未关闭或结果未收取而阻挡其他任务。共享文件可能被同时修改，请核对最终结果。仅运行环境维护、引擎容量及同一终端的输入连接需要协调。关闭页面只断开查看，不停止命令。</string>
     <string name="terminal_menu">终端选项</string>
-    <string name="terminal_repair_open">修复并打开终端</string>
+    <string name="terminal_retry_open">重试打开终端</string>
     <string name="terminal_shell_failed">Shell 启动失败，请在运行环境中修复。</string>
     <string name="terminal_shell_timeout">Shell 尚未就绪，可重新打开新终端。</string>
     <string name="terminal_old_connection_failed">旧连接未确认断开，新终端已打开。</string>

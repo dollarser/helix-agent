@@ -14,10 +14,10 @@ with patch('subprocess.check_output', side_effect=AssertionError('Import must no
     spec.loader.exec_module(runner)
 
 
-SUCCESS = """INSTRUMENTATION_STATUS: class=com.helix.app.eval.CurrentModelCapabilityDeviceTest
+SUCCESS = """INSTRUMENTATION_STATUS: class=com.hilex.app.eval.CurrentModelCapabilityDeviceTest
 INSTRUMENTATION_STATUS: test=solveOwnedTask
 INSTRUMENTATION_STATUS_CODE: 1
-INSTRUMENTATION_STATUS: class=com.helix.app.eval.CurrentModelCapabilityDeviceTest
+INSTRUMENTATION_STATUS: class=com.hilex.app.eval.CurrentModelCapabilityDeviceTest
 INSTRUMENTATION_STATUS: test=solveOwnedTask
 INSTRUMENTATION_STATUS_CODE: 0
 INSTRUMENTATION_CODE: -1

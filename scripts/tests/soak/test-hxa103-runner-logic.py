@@ -93,7 +93,7 @@ contract = [
     ("GATES threads +16", m.GATES.get("thread") == 16),
     ("GATES PSS +96MiB", m.GATES.get("PSS") == 96 * 1024),
     ("app workload test class", "ContinuousAppResourceDeviceTest" in m.WORKLOADS["app"]["test"]),
-    ("app workload runner", "com.helix.app.HelixAndroidJUnitRunner" in m.WORKLOADS["app"]["component"]),
+    ("app workload runner", "com.hilex.app.HelixAndroidJUnitRunner" in m.WORKLOADS["app"]["component"]),
 ]
 for label, ok in contract:
     if not ok:

@@ -1,5 +1,5 @@
 {
-  "test_class": "com.helix.app.RecoveryJourneyDeviceTest",
+  "test_class": "com.hilex.app.RecoveryJourneyDeviceTest",
   "test_method": "recoveryFactsSurviveProcessDeathWithoutReexecution",
   "status": "passed",
   "metrics": {

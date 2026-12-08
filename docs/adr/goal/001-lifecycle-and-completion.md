@@ -127,7 +127,7 @@ Owner 授权统一成组工具命名，采用 `goal_create/get/update/report`，
 
 ## Decision history — 2026-10-30：定时结果通知
 
-定时 Worker 在原 occurrence/attempt 持久结算后，可投影一条无任务正文的本地结果通知；点击仅打开既有审阅页，不重放执行或扩大授权。通知权限关闭、渠道禁用或发送失败不改变任务结算、不触发自动重试。通知不提供准点或永久后台承诺；记录始终以任务账本为准，UNKNOWN 仅提示需要关注。
+定时 Worker 在原 occurrence/attempt 持久结算后，可投影一条无任务正文的本地结果通知；查看结果时按该次执行的持久身份导航。通知权限关闭、渠道禁用或发送失败不改变任务结算、不触发自动重试。通知不提供准点或永久后台承诺；记录始终以任务账本为准，UNKNOWN 仅提示需要关注。
 
 ## Decision history — 2026-11-20：按会话状态提供 Goal 工具
 
@@ -135,7 +135,7 @@ Owner 授权统一成组工具命名，采用 `goal_create/get/update/report`，
 
 每次组装请求读取当前会话的持久状态。PLAN、只读恢复、禁用选择和调用时的真实用户请求、修订及结算检查继续生效。普通任务提到“目标”不会自动创建持久记录。
 
-验证：Developer Debug / API 36 的真实模型从普通 ACT 发现工具，随后读取并创建指定的一轮 Goal。另一次确定性生命周期测试中，模拟服务曾把 `goal_get` 结果后的 `Delivery facts` 说明当作 JSON 解析，导致后继轮失败；修正测试对业务载荷的读取后，[设备回归](../../../app/src/androidTest/kotlin/com/helix/app/ui/GoalLifecycleFlowDeviceTest.kt)验证了绑定后继轮可将 Goal 结算为 `COMPLETED`。这是测试夹具修复，不是生产授权或结算逻辑变更。
+验证：Developer Debug / API 36 的真实模型从普通 ACT 发现工具，随后读取并创建指定的一轮 Goal。另一次确定性生命周期测试中，模拟服务曾把 `goal_get` 结果后的 `Delivery facts` 说明当作 JSON 解析，导致后继轮失败；修正测试对业务载荷的读取后，[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/ui/GoalLifecycleFlowDeviceTest.kt)验证了绑定后继轮可将 Goal 结算为 `COMPLETED`。这是测试夹具修复，不是生产授权或结算逻辑变更。
 
 ## Decision history — 2026-11-26：由宿主绑定请求可见的 Goal 读取
 
@@ -172,3 +172,17 @@ API 36 Advanced Debug 上使用同一测试 APK、`gpt-6-luna` 和原业务判�
 ## Decision history — 2026-12-02：当前内部格式边界
 
 单个 Goal 的提醒发布与撤销共用 goalId 标签和整数通知 ID。撤销仅作用于这对标识，同整数 ID 的无标签通知或其他 Goal 的提醒保留。
+
+## Decision history — 2026-12-03：复核 Goal 更新的修订参数
+
+工具参数精简时重新核对了 [DeepSeek Harness 的 `update_goal`](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L267) 和 [Codex 的目标更新输入](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs#L62-L90)。Codex 此入口只修改目标状态，Helix 还允许修改目标文字与轮数。沿用 DSH 的精确读取引用：即使目标 ID 相同，编辑后旧轮次也不能把新目标标为完成。冲突返回后重新读取当前目标。
+
+## Decision history — 2026-12-07：定时规则确认与单次结果导航
+
+确认时展示频率、固定时区、启用状态和预计下次执行时间；列表采用持久规则当前的下次执行时间。WorkManager 近似唤醒，界面显示日历计划时间。结果通知和历史记录打开对应执行，沿持久记录核对绑定会话和 Turn。没有 Turn 的发生项显示该次状态；查看记录本身不触发任务、重试或审批。原有外部规则审阅链接继续打开规则。Codex Automations 提供运行结果审阅入口；Claude Desktop 的 History 可打开选中运行。Helix 多次执行可共享一个会话，因此定位粒度需要到会话中的具体 Turn。[Codex App](https://openai.com/index/introducing-the-codex-app/) · [Claude Desktop 运行历史](https://code.claude.com/docs/en/desktop-scheduled-tasks#find-a-runs-session)
+
+## Decision history — 2026-12-07：会话入口与立即运行
+
+会话内创建默认选中发起会话，仍由用户在同一个表单核对任务、日历与授权范围；全局入口保留会话选择。手机上用日期/时间选择器和互斥的频率选项，预算与日历细节可展开。运行历史按规则查看；审批、失败和范围变化应分别引导到原审批、该次详情和范围确认，而不是一律打开聊天。
+
+“立即运行一次”是用户对当前已确认范围发起的一次新执行，不是重试历史结果，也不推进日历或恢复已暂停的周期。范围不匹配仍须重新确认。界面观察持久状态，不因为停留在空列表或编辑器就每秒查库；状态观察不能替代进程恢复时的核对。参照 [Codex 会话内自动化，第 16 页](https://cdn.openai.com/pdf/8a9f00cf-d379-4e20-b06f-dd7ba5196a11/OAI_WhitePaper_Codex-maxxing26.pdf#page=16) 及 [Claude Desktop 任务管理和 Run now](https://code.claude.com/docs/en/desktop-scheduled-tasks#manage-scheduled-tasks)。

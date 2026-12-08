@@ -29,7 +29,7 @@ if args.scenario and args.navigate:
     parser.error("--scenario and --navigate are independent controls")
 root = Path(__file__).resolve().parents[2]
 adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
-package = "com.helix.feature.browser.test"
+package = "com.hilex.feature.browser.test"
 agent = f"/data/data/{package}/code_cache/helix-jni-trace.so"
 output = root / "build/reference-trace" / f"{args.serial}-{args.scenario or ('host-evaluate' if args.evaluate_host else 'host-unused' if args.host_only else 'navigate' if args.navigate else 'bare')}-{args.count}"
 output.mkdir(parents=True, exist_ok=True)
@@ -46,9 +46,9 @@ run("shell", "am", "force-stop", package)
 run("install", "-r", str(installed_apk))
 run("push", str(root / "build/reference-trace/libjni-reference-trace.so"), "/data/local/tmp/helix-jni-trace.so")
 run("shell", "run-as", package, "cp", "/data/local/tmp/helix-jni-trace.so", "code_cache/helix-jni-trace.so")
-start = ["shell", "am", "start", "-W", "-n", f"{package}/com.helix.feature.browser.webview.RawWebViewControlActivity", "--ei", "iterations", str(args.count), "--el", "startDelayMs", "10000", "--el", "holdMs", "30000"]
+start = ["shell", "am", "start", "-W", "-n", f"{package}/com.hilex.feature.browser.webview.RawWebViewControlActivity", "--ei", "iterations", str(args.count), "--el", "startDelayMs", "10000", "--el", "holdMs", "30000"]
 if args.scenario:
-    start[5] = f"{package}/com.helix.feature.browser.webview.ControllerReferenceControlActivity"
+    start[5] = f"{package}/com.hilex.feature.browser.webview.ControllerReferenceControlActivity"
     start += ["--es", "scenario", args.scenario]
 requests_seen = []
 if args.scenario and args.scenario.startswith("network-"):
@@ -97,7 +97,7 @@ for _ in range(4000 if args.scenario and args.scenario.startswith("network-") el
             iteration = request.split("iteration=")[-1]
             if iteration.isdecimal() and iteration not in acknowledged:
                 acknowledged.add(iteration)
-                run("shell", "am", "broadcast", "-a", "com.helix.feature.browser.test.REQUEST_RECEIVED", "-p", package, "--ei", "iteration", iteration)
+                run("shell", "am", "broadcast", "-a", "com.hilex.feature.browser.test.REQUEST_RECEIVED", "-p", package, "--ei", "iteration", iteration)
     if args.scenario == "network-background":
         markers = re.findall(r"BACKGROUND iteration=(\d+)", text)
         if markers and markers[-1] not in resumed:

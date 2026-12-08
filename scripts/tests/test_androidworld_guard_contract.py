@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-EVAL = ROOT / 'app/src/androidTestDeveloper/kotlin/com/helix/app/eval'
+EVAL = ROOT / 'app/src/androidTestDeveloper/kotlin/com/hilex/app/eval'
 
 
 class AndroidWorldGuardContract(unittest.TestCase):

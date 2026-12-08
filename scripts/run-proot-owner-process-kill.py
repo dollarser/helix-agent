@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Kill a dedicated emulator's PRoot client owner; reconcile only its original synthetic Runtime Job."""
+from candidate_identity import ADVANCED, instrumentation_runner, require_candidate_package, sdk_for_adb, verify_apk_target
 import argparse
 import hashlib
 import json
@@ -23,11 +24,14 @@ def main():
     args = parser.parse_args()
     if not args.adb:
         parser.error('adb required')
+    sdk = sdk_for_adb(args.adb)
+    actual = verify_apk_target(sdk, args.apk, args.test_apk, instrumentation_runner(ADVANCED))
+    require_candidate_package('developer', actual)
     base = [args.adb, '-s', args.serial]
     verify_emulator_signal_control(base)
     args.output.mkdir(parents=True, exist_ok=False)
     hashes = {}
-    for pkg, path in [('com.helix.agent.developer', args.apk), ('com.helix.agent.developer.test', args.test_apk)]:
+    for pkg, path in [(ADVANCED, args.apk), (f'{ADVANCED}.test', args.test_apk)]:
         remote = subprocess.check_output(base + ['shell', 'pm', 'path', pkg], text=True).strip().removeprefix('package:')
         actual = subprocess.check_output(base + ['shell', 'sha256sum', remote], text=True).split()[0]
         assert actual == hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest(), pkg
@@ -39,8 +43,8 @@ def main():
     for phase in ['prepare', *(['dual-recover', 'dual-final'] if args.kill_runtime else ['recover', 'recover-final'])]:
         log = args.output / f'proot-owner-{phase}.log'
         cmd = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-            'com.helix.app.proot.ProotOwnerProcessKillDeviceTest', '-e', 'proot.owner.phase', phase,
-            'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner']
+            'com.hilex.app.proot.ProotOwnerProcessKillDeviceTest', '-e', 'proot.owner.phase', phase,
+            instrumentation_runner(ADVANCED)]
         with log.open('w') as output:
             proc = subprocess.Popen(cmd, stdout=output, stderr=subprocess.STDOUT)
             if phase == 'prepare':
@@ -58,20 +62,20 @@ def main():
                 started = None
                 until = time.monotonic() + 5
                 while time.monotonic() < until:
-                    started = subprocess.run(base + ['shell', 'run-as', 'com.helix.agent.developer', 'cat', started_path], capture_output=True, text=True)
+                    started = subprocess.run(base + ['shell', 'run-as', ADVANCED, 'cat', started_path], capture_output=True, text=True)
                     if started.returncode == 0 and started.stdout.strip() == 'PROOT_OWNER_STARTED':
                         break
                     time.sleep(.05)
                 assert started and started.returncode == 0 and started.stdout.strip() == 'PROOT_OWNER_STARTED', 'Guest shell did not write its start marker'
-                runtime = subprocess.check_output(base + ['shell', 'pidof', 'com.helix.agent.developer:proot'], text=True).split()
+                runtime = subprocess.check_output(base + ['shell', 'pidof', f'{ADVANCED}:proot'], text=True).split()
                 if args.kill_runtime:
-                    app = 'com.helix.agent.developer'
+                    app = ADVANCED
                     assert len(runtime) == 1 and runtime[0].isdigit() and int(runtime[0]) > 1
                     assert pid.isdigit() and int(pid) > 1 and pid != runtime[0]
                     assert subprocess.check_output(base + ['shell', 'pidof', app], text=True).split() == [pid]
                     subprocess.run(base + ['shell', 'su', '0', 'kill', '-9', pid, runtime[0]], check=True, timeout=5)
                 else:
-                    kill_emulator_app(base, 'com.helix.agent.developer', pid)
+                    kill_emulator_app(base, ADVANCED, pid)
                 proc.wait(timeout=10)
                 assert 'shortMsg=Process crashed.' in log.read_text()
                 if args.kill_runtime:

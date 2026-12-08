@@ -42,25 +42,26 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from instrumentation_junit import require_passed
 
 # Per-workload identity: the app process to sample independently, the instrumentation component, and
 # the single test method that runs the soak. `test_pkg` is derived from the component's package part.
 WORKLOADS = {
     "app": {
-        "measure_pkg": "com.helix.agent",
-        "component": "com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner",
-        "test": "com.helix.app.diagnostics.ContinuousAppResourceDeviceTest#continuousAppResourceSoak",
+        "measure_pkg": APPLICATION_IDS["consumer"],
+        "component": instrumentation_runner(APPLICATION_IDS["consumer"]),
+        "test": "com.hilex.app.diagnostics.ContinuousAppResourceDeviceTest#continuousAppResourceSoak",
     },
     "browser": {
-        "measure_pkg": "com.helix.feature.browser.test",
-        "component": "com.helix.feature.browser.test/androidx.test.runner.AndroidJUnitRunner",
-        "test": "com.helix.feature.browser.webview.WebViewResourceLifecycleDeviceTest#continuousResourceSoak",
+        "measure_pkg": "com.hilex.feature.browser.test",
+        "component": "com.hilex.feature.browser.test/androidx.test.runner.AndroidJUnitRunner",
+        "test": "com.hilex.feature.browser.webview.WebViewResourceLifecycleDeviceTest#continuousResourceSoak",
     },
     "mobile-model": {
-        "measure_pkg": "com.helix.agent.developer",
-        "component": "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner",
-        "test": "com.helix.app.diagnostics.ContinuousMobileModelResourceDeviceTest#continuousMobileModelResourceSoak",
+        "measure_pkg": APPLICATION_IDS["developer"],
+        "component": instrumentation_runner(APPLICATION_IDS["developer"]),
+        "test": "com.hilex.app.diagnostics.ContinuousMobileModelResourceDeviceTest#continuousMobileModelResourceSoak",
     },
 }
 
@@ -87,8 +88,8 @@ def workload_identity(workload, flavor="consumer"):
         raise ValueError("mobile-model is an explicit live Developer fixture")
     identity = dict(WORKLOADS[workload])
     if workload == "app" and flavor == "developer":
-        identity["measure_pkg"] = "com.helix.agent.developer"
-        identity["component"] = "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
+        identity["measure_pkg"] = APPLICATION_IDS["developer"]
+        identity["component"] = instrumentation_runner(APPLICATION_IDS["developer"])
     return identity
 
 

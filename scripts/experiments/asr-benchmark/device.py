@@ -11,7 +11,7 @@ import tarfile
 
 from verify_inputs import verify_inputs
 
-PACKAGE = 'com.helix.agent.asrvalidation'
+PACKAGE = 'com.hilex.agent.asrvalidation'
 
 
 def main():
@@ -74,10 +74,10 @@ def main():
             adb('install', '-r', '-t', str(apk))
             current_apk = apk
         command = ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
-                   'com.helix.app.voice.SpeechBenchmarkDeviceTest', '-e', 'model', model,
+                   'com.hilex.app.voice.SpeechBenchmarkDeviceTest', '-e', 'model', model,
                    '-e', 'paced', str(args.paced).lower()]
         if args.limit is not None: command += ['-e', 'limit', str(args.limit)]
-        command += [PACKAGE + '.test/com.helix.app.HelixAndroidJUnitRunner']
+        command += [PACKAGE + '.test/com.hilex.app.HelixAndroidJUnitRunner']
         with (destination / (model + '.log')).open('w') as output:
             process = adb(*command, stdout=output, stderr=subprocess.STDOUT)
         log = (destination / (model + '.log')).read_text()

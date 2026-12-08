@@ -1,5 +1,6 @@
 <resources>
-    <string name="history_manage_projects">管理项目</string>
-    <string name="history_create">新建</string>
-    <string name="history_new_unassigned">新建无项目会话</string>
+    <string name="history_new_in_project">在%1$s中新建会话</string>
+    <string name="history_expanded">已展开</string>
+    <string name="history_collapsed">已收起</string>
+    <string name="history_project_settings">%1$s的项目设置</string>
 </resources>

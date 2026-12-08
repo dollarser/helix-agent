@@ -44,7 +44,7 @@ printf 'Use the Root manager UI to grant the explicit Helix prompt when it appea
 cd "$project_root"
 ANDROID_SERIAL="$device_serial" ./gradlew --no-daemon --max-workers=2 \
     -Pandroid.testInstrumentationRunnerArguments.hxa095ExpectedRoot=granted \
-    -Pandroid.testInstrumentationRunnerArguments.class=com.helix.tools.root.RootHighLevelToolsDeviceTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=com.hilex.tools.root.RootHighLevelToolsDeviceTest \
     :tools:root:connectedDebugAndroidTest
 
 printf 'HXA-095 rooted high-level tool matrix passed on %s (%s).\n' \
