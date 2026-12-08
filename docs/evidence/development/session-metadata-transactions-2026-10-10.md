@@ -18,7 +18,7 @@ Provider 夹具按真实接口补齐 imageSource、testStatus 和 ID，普通回
 
 ## 自有API36设备及失败溯源
 
-各次均由稳定`run-owned-emulator.py`启动自有Helix_Main_Verify_API36 arm64只读、无保存快照实例，4GiB、实际拼音候选/中文提交；APK/Test冻结并记录SHA，日常5554不借用。产物在ignored `build/maintenance-followup-20261010/`。
+各次均由稳定`run-owned-emulator.py`启动自有Helix_Main_Verify_API36 arm64只读、无保存快照实例，4GiB、实际拼音候选/中文提交；APK/Test冻结并记录SHA，日常5554不借用。
 
 | 尝试 | 结果 | 意义 |
 | --- | --- | --- |

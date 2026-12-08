@@ -14,7 +14,6 @@
 
 ## 验证
 
-主机日志 `build/combo-navigation-final.log`：
 
 - `:app:testDeveloperDebugUnitTest`：通过，覆盖新建来源模型输入校验、已有显示名称与候选管理以及菜单路由唯一性等。
 - `:app:assembleDeveloperDebug`、`:app:assembleConsumerDebug`：通过。
@@ -25,18 +24,18 @@
 
 ## 随后授权的模拟器回归与提交收尾
 
-所有者随后明确要求安装、测试、修复并提交到 GitHub。本次仅使用已运行的日常 `emulator-5554`（API36、Developer、`com.helix.agent.developer`），没有启动第二台模拟器。覆盖安装前备份 databases/shared_prefs 到本地忽略目录 `build/ui-final-device/before-config.tar`；测试未清空数据库、删除来源或修改系统授权。
+所有者随后明确要求安装、测试、修复并提交到 GitHub。本次仅使用已运行的日常 `emulator-5554`（API36、Developer、`com.helix.agent.developer`），没有启动第二台模拟器。测试未清空数据库、删除来源或修改系统授权。
 
 ### 发现与修正
 
-- 实际权限页的默认模式单选行高度仅约 24dp，选项拥挤；改为每行至少 48dp，并增加按钮与文字间距。最终 UI 层级中四行均为 126px（420dpi，即 48dp），见 `build/ui-final-device/touch-targets.log` 和 `final-permissions.png`。
+- 实际权限页的默认模式单选行高度仅约 24dp，选项拥挤；改为每行至少 48dp，并增加按钮与文字间距。最终 UI 层级中四行均为 126px（420dpi，即 48dp）。
 - 移除“Mobile Use 在会话设置中管理”的旧提示，改为本会话操作规则可独立调整，避免混淆插件全局设置与会话选择。
 
 ### 最终结果
 
-- `:app:testDeveloperDebugUnitTest`、`:runtime:cli-app:testDebugUnitTest`、`:app:assembleDeveloperDebug`、`:app:assembleConsumerDebug`、`:app:assembleDeveloperDebugAndroidTest`、`detekt`、`spotlessCheck` 全部通过，日志 `build/ui-final-corrected-host.log`。
+- `:app:testDeveloperDebugUnitTest`、`:runtime:cli-app:testDebugUnitTest`、`:app:assembleDeveloperDebug`、`:app:assembleConsumerDebug`、`:app:assembleDeveloperDebugAndroidTest`、`detekt`、`spotlessCheck` 全部通过。
 - 使用 `adb -s emulator-5554 install -r` 更新应用和测试包。最终 APK SHA-256 为 `86fcea992168d90d1b2e5cde7a810ac6bf5dabca6ceda6b29f08da66efdf890a`；设备 base.apk 与本地产物一致。
-- 运行 `adb -s emulator-5554 shell am instrument -w -r -e class com.helix.app.ui.ProviderSettingsFormDeviceTest,com.helix.app.ui.GroupedNavigationDeviceTest,com.helix.app.ui.ToolAvailabilityGroupsDeviceTest,com.helix.app.ui.ProviderModelPickerDeviceTest com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner`：最终 **16/16 通过**，日志 `build/ui-final-device/final-tests.log`。首轮 10 项及补充 6 项也通过；修正布局后在最终包上完整重跑。
+- 运行 `adb -s emulator-5554 shell am instrument -w -r -e class com.helix.app.ui.ProviderSettingsFormDeviceTest,com.helix.app.ui.GroupedNavigationDeviceTest,com.helix.app.ui.ToolAvailabilityGroupsDeviceTest,com.helix.app.ui.ProviderModelPickerDeviceTest com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner`：最终 **16/16 通过**。首轮 10 项及补充 6 项也通过；修正布局后在最终包上完整重跑。
 - 覆盖模型手输/下拉选择、协议切换、可选 Key、错误定位、未登录订阅隐藏、模型身份选择、短屏大字体导航、权限二级折叠。均为本地 Compose 夹具，不使用真实服务。
 - 实际应用人工操作核对工具顺序、工作下的应用存储/审计、设置目录、授权管理入口、任务清单空状态；最终权限页复核行距和文案。没有改变真实授权或发送消息。
 - 文档、多语言及 `git diff --check` 通过。提交包含本轮之前尚未提交的会话更多、Provider 显示名称/表单、订阅登录提示及此次菜单/权限优化；临时脚本、设备备份与截图不提交。
@@ -47,7 +46,7 @@
 
 所有者随后要求权限与安全只保留全局设置和新会话默认设置。删除当前会话设置按钮、相关提示及无会话空状态；移除页面的 ChatService 和会话跳转回调参数，全局设置组件使用无会话的控制器，不读取当前会话配置。会话页面的设置入口与授权逻辑不变，三语言未使用提示同步删除。
 
-主机 `:app:testDeveloperDebugUnitTest`、双渠道 APK、`detekt`、`spotlessCheck` 与 `:app:compileDeveloperDebugAndroidTestKotlin` 通过，日志 `build/global-permissions-only-host.log`、`build/global-permissions-only-followup.log`。现有页面归属回归新增默认权限和全局工具仍存在、当前会话入口不存在的断言，仅编译。本次设备验证 `not requested`，未更新模拟器、提交或推送；前述设备通过不覆盖这次追加调整。
+主机 `:app:testDeveloperDebugUnitTest`、双渠道 APK、`detekt`、`spotlessCheck` 与 `:app:compileDeveloperDebugAndroidTestKotlin` 通过。现有页面归属回归新增默认权限和全局工具仍存在、当前会话入口不存在的断言，仅编译。本次设备验证 `not requested`，未更新模拟器、提交或推送；前述设备通过不覆盖这次追加调整。
 
 ## 追加调整：授权分类与可申请权限覆盖
 
@@ -68,4 +67,4 @@ Android 依据：[权限类型](https://developer.android.com/guide/topics/permi
 
 回归增加文件子页返回、可选能力空入口隐藏、自动权限折叠清单和无自动授权断言；敏感内容规则展开后标题仅出现一次。设备测试仅编译，本次设备、真实服务 `not requested`，旧 API36 结果不覆盖这次改动。
 
-最终主机日志 `build/permission-management-verified-host.log`：`:app:testDeveloperDebugUnitTest`、`:app:assembleDeveloperDebug`、`:app:assembleConsumerDebug`、`:app:compileDeveloperDebugAndroidTestKotlin`、`detekt` 和 `spotlessCheck` 全部通过。首次整套检查仅静态复杂度未通过，提取文件授权卡片组合并简化条件后完整重跑通过；格式检查的行长问题已修正。文档、多语言与差异检查通过，不外推为设备交互验收。
+最终主机：`:app:testDeveloperDebugUnitTest`、`:app:assembleDeveloperDebug`、`:app:assembleConsumerDebug`、`:app:compileDeveloperDebugAndroidTestKotlin`、`detekt` 和 `spotlessCheck` 全部通过。首次整套检查仅静态复杂度未通过，提取文件授权卡片组合并简化条件后完整重跑通过；格式检查的行长问题已修正。文档、多语言与差异检查通过，不外推为设备交互验收。

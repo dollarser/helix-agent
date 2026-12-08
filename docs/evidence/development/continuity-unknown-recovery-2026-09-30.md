@@ -8,8 +8,8 @@
 
 ## 验证
 
-- `build/continuity-host-r2.log`：Developer 单元测试 1084 项、0 failure/error、4 项既有 skip；APK/Test APK、lint、detekt 通过；Spotless 格式已修正。首次格式门禁失败保留在 `build/continuity-host.log`。
-- `build/continuity-source.log`：源码门禁通过。
+Developer 单元测试 1084 项、0 failure/error、4 项既有 skip；APK/Test APK、lint、detekt 通过；Spotless 格式已修正。首次格式门禁曾失败。
+- 源码门禁通过。
 - `build/continuity-api36-r1`：独占 API36 arm64，4 GiB/4 核，真实 SGLang `Qwen3.8-27B`，262144 上下文；完整用例 1/1 PASS（69.097 秒），第二次独立会话 1/1 PASS（56.003 秒）。两轮均未出现 UNKNOWN，分别见 instrumentation.txt 与 repeat-instrumentation.txt。每次包含首次压缩、两轮再压缩和后续验证码/不删除/待验证三项问答。
 
 ## 手动账号验收

@@ -19,7 +19,7 @@
 - `ReasoningRealProviderDeviceTest#detectFromPickerUsingConfiguredModel`：真实 ProviderService 检测，通过生产 UI 回调展开 OFF/LOW/MEDIUM/HIGH 并选中 HIGH，约 7.4 秒（instrumentation 总时长）。检测不是只查连接，可能包含多次能力请求并消耗额度。
 - `ReasoningRealProviderDeviceTest#configuredModelAcceptsHighReasoning`：一次额外真实生成，经过当前 Provider 的 HIGH 解析，正确回答 17×19=323，约 4.1 秒。现有 ChatCompletionsRequestEncoder 对 Qwen3.8 的 HIGH 映射为线上的 xhigh；不宣称已验证所有档位的推理效果差异。
 - 主机 9 项 SupportedReasoning/ProviderProbePublication/ProviderModelEvidence 测试通过，Developer APK 与 AndroidTest APK 构建、detekt、spotlessCheck 通过。新增 AndroidTest 已实际运行，不只编译。
-- 最新 APK 已覆盖安装，并打开真实会话选模页，确认当前模型右侧入口可展开默认/低/中/高且均可点击；原会话未改选模型或思考强度；能力检测结果按正常产品逻辑持久保存。日志及设备截图在忽略目录 `build/reasoning-picker-device/`。
+- 最新 APK 已覆盖安装，并打开真实会话选模页，确认当前模型右侧入口可展开默认/低/中/高且均可点击；原会话未改选模型或思考强度；能力检测结果按正常产品逻辑持久保存。
 
 ## 两项相关调查
 

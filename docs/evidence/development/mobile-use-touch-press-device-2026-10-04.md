@@ -35,7 +35,7 @@ bash scripts/check-docs.sh
 git diff --check
 ```
 
-主机日志、失败日志、页面诊断和本轮正式通过记录保存在忽略目录 `build/mobile-use-touch-device-2026-10-04/`。正式通过文件为 `shizuku-1791097816.txt`、`root-1791097816.txt`。
+主机及设备诊断分别记录了早期失败和最终 Shizuku、Root 两组通过结果。
 
 | 制品 | SHA-256 |
 | --- | --- |

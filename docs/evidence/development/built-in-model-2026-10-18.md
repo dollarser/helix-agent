@@ -16,7 +16,7 @@
 
 ## 验证结果
 
-以下结果来自本轮提交前冻结的同一生产与测试输入；后续本地提交固定这些已验证源码与文档，不把 APK 内原基线元数据当作新提交的干净构建。输入清单、校验结果、原始日志、失败 XML 和汇总保存在忽略的 `build/hxa307/`；未将旧发布 APK 的验收转作本次证据。
+以下结果来自本轮提交前冻结的同一生产与测试输入；后续本地提交固定这些已验证源码与文档，不把 APK 内原基线元数据当作新提交的干净构建。输入清单、校验结果、原始日志、失败 XML 和汇总按本轮输入核对；未将旧发布 APK 的验收转作本次证据。
 
 | 检查 | 本轮结果 | 边界 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@
 
 应用每渠道 4 条件跳过分别是公开配置、公开 MCP 只读查询、QwenWork 包、WorkBuddy 包；本次没有启用其外部输入变量，未修改或删除用例，不借用先前通过记录补算本轮结果。使用现有 JUnit 汇总脚本读取当前模块报告，含跳过的应用汇总如实标为 `INCOMPLETE`；它不表示主机必选检查失败。
 
-完整门禁日志为 `build/hxa307/host-all-verified.log`，双渠道测试 APK 编译日志为 `build/hxa307/android-test-final.log`。成功构建的双渠道 Debug、未签名 Release 及本轮 Debug AndroidTest APK 身份保存在 `build/hxa307/artifacts.sha256`；源码输入复核一致，未把目录中旧 Release AndroidTest APK 纳入本轮编译证据。
+成功构建的双渠道 Debug、未签名 Release 及本轮 Debug AndroidTest APK 身份均按本轮构建核对；源码输入复核一致，未把目录中旧 Release AndroidTest APK 纳入本轮编译证据。
 
 ## 日常模拟器追加验收
 
@@ -42,7 +42,7 @@ Room 夹具只创建/删除独立临时库；界面夹具没有真实服务请�
 
 按 `PluginRegistry.register/publish` 的注册行为核对两次 revision 增量后，表摘要与原值一致。保数据检查仅允许既有原生插件 revision 递增，两渠道完整批次（共 10 项）及 4 次启动通过。
 
-最终原始 instrumentation、JUnit、截图、安装摘要及选择核验位于 `build/hxa307/device-final/`；初次检查和修正依据保存在 `build/hxa307/device/`。设备全程没有发送模型任务，`model_calls` 表未变化；这里不把已有会话中的历史 Qwen 输出计作本轮模型调用。
+最终核对了 instrumentation、JUnit、截图、安装摘要及选择结果。设备全程没有发送模型任务，`model_calls` 表未变化；这里不把已有会话中的历史 Qwen 输出计作本轮模型调用。
 
 ## 交付与剩余边界
 
@@ -60,7 +60,7 @@ Room 夹具只创建/删除独立临时库；界面夹具没有真实服务请�
 
 追加主机验证已通过。主机环境已核实为 Owner 的真实 Mac 工作区，现有 Gradle 9.5.0 和 Java 17 可用；先前 wrapper 锁和 native 库错误来自执行沙箱访问限制，解除该命令的沙箱限制后正常启动，没有改 DNS 或重装 Gradle。新目录测试使用与 OkHttp 同版本锁定并校验的 MockWebServer 5.5.0；仅 JVM 测试依赖。
 
-Mobile Use 夹具限定在 Developer，目录和未许可 GET 按当前行为断言。4 GiB Gradle daemon 堆空间不足，完整 JVM/Release 门禁使用独立 6 GiB daemon、2 workers 并关闭项目并行。两渠道 UnitTest lint classpath 补齐 MockWebServer 锁定项。最终命令与输入摘要见 `build/hxa307-catalog-revision/`。
+Mobile Use 夹具限定在 Developer，目录和未许可 GET 按当前行为断言。4 GiB Gradle daemon 堆空间不足，完整 JVM/Release 门禁使用独立 6 GiB daemon、2 workers 并关闭项目并行。两渠道 UnitTest lint classpath 补齐 MockWebServer 锁定项。
 
 ### 追加主机结果与候选来源
 
@@ -113,7 +113,7 @@ Owner 随后明确回答“是，保留当前设置继续验收”，确认上�
 
 ### 追加设备最终结果
 
-最终本地 runner 退出 0，证据目录 `build/hxa307-catalog-revision/device-194912/`，命令日志 `device-final.log`。目标为日常 `emulator-5554` / `Helix_API_36` / API36 / `arm64-v8a`。使用成功主机门禁的 Debug、两渠道 AndroidTest 与同源 R8 制品；安装前验证相同签名/Room schema、无活动 Turn，安装后读回精确 APK。3116 份源码/资源/构建输入在主机构建、设备验收及最终来源核查间一致；没有用中止或失败构建遗留制品作为当前证据。
+最终本地 runner 退出 0。目标为日常 `emulator-5554` / `Helix_API_36` / API36 / `arm64-v8a`。使用成功主机门禁的 Debug、两渠道 AndroidTest 与同源 R8 制品；安装前验证相同签名/Room schema、无活动 Turn，安装后读回精确 APK。3116 份源码/资源/构建输入在主机构建、设备验收及最终来源核查间一致；没有用中止或失败构建遗留制品作为当前证据。
 
 | 渠道 | 竖屏 1080×2400 | 横屏 2400×1080 / 1.8 倍字体 | R8 冷启动/进程重启 | 失败/跳过 |
 | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ Owner 允许按最新开源 SGLang 检查，部署不支持时由 Owner 升级�
 
 [官方 Qwen3.8-27B 模板](https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/chat_template.jinja)的固定版本接受 `low/medium/xhigh`；默认 `xhigh`，直接 `high` 拒绝。精确内置 ID 因此提供默认/低/中/高，高沿用现有编码映射 `xhigh`，默认省略参数；未知动态 ID 不继承这些档位。界面说明默认不是关闭思考，实际部署效果尚待验证，不把模板提示等同于严格 token 预算。
 
-在忽略的构建目录使用隔离 Jinja2 3.1.6 环境，直接获取固定版本官方模板并纯 CPU 渲染，6 项通过：低/中/xhigh 模板输入不同、默认等同 xhigh、raw high 拒绝、显式关闭模板产生空 think 前缀。结果 `build/hxa307-picker-reasoning/template/result.json` 与本地 helper `scripts/local/debug/2026-10-18/verify-qwen38-template.py` 保存来源和断言；未运行模型、未访问项目网关，测试依赖未进入应用或项目依赖。
+在忽略的构建目录使用隔离 Jinja2 3.1.6 环境，直接获取固定版本官方模板并纯 CPU 渲染，6 项通过：低/中/xhigh 模板输入不同、默认等同 xhigh、raw high 拒绝、显式关闭模板产生空 think 前缀。未运行模型、未访问项目网关，测试依赖未进入应用或项目依赖。
 
 [Codex model/list](https://learn.chatgpt.com/docs/app-server#models)有专有 supportedReasoningEfforts/defaultReasoningEffort；[OpenRouter Models](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens#discovering-per-model-reasoning-options)也有实际 per-model reasoning.supported_efforts/default_effort 等扩展；[OpenCode variants](https://opencode.ai/docs/models/#variants)体现 Provider 适配。这些不能当作 SGLang `/v1/models` 的通用标准。采用已有可信模型元数据优先，加精确官方模板契约，不引入启动/打开弹窗推理探测或新网关 API。
 
@@ -164,7 +164,7 @@ R8 冷启动会把 android_metadata 的 locale 从 zh_CN 规范化为系统的 z
 
 执行命令为 `./scripts/check-all.sh --all`、`:app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，以及本地保数据 runner `hxa307-catalog-closeout.py --picker`。完整必选门禁退出 0，含格式/Detekt/lint、JVM、Debug/Release/R8、依赖锁和制品边界。应用 JVM Standard **1315 通过/4 条件跳过**，Advanced **1440 通过/4 条件跳过**，失败/错误均为 0；新增 6 项 JVM 方法均执行通过，含 3 项草稿物化交错、2 项编辑状态和请求四档编码。Registry 89、框架 263、存储 242、Mobile Use 311、Provider API 119、Core Model 163、文件 130、Browser 45、QuickJS 103 的相关 JVM 结果均通过。未变模块可复用 Gradle 相同输入缓存；新增用例本轮实际执行。应用汇总器因既有外部输入条件跳过标为 INCOMPLETE，不能称为零跳过；必选门禁自身成功。
 
-最终设备 runner 退出 0，结果目录 `build/hxa307-picker-reasoning/device-213658/`，对应 `device-final.log`、`host-all-final.log`、`android-test-final.log`、`final-jvm-complete/` 和 `candidate-source-inputs.json`。设备为日常 `Helix_API_36` / `emulator-5554` / API36 / ARM64。
+最终设备 runner 退出 0。设备为日常 `Helix_API_36` / `emulator-5554` / API36 / ARM64。
 
 | 渠道 | 竖屏 1080×2400 | 真实横屏 2400×1080 / 1.8 倍字体 | R8 冷启动/进程重启 | 最终失败/跳过 |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ Owner 随后明确要求在日常模拟器实际测试内置服务；本轮据�
 
 应用没有保存这轮请求的准确 HTTP 状态码，持久 requestId 均为空，不能补写成已捕获 HTTP 200 或服务端 request-id。成功证据来自真实回复、SSE 完成/用量、冻结目标、工具结果与独立文件核验。另一次主机 urllib 只读 `GET /models` 得到 **403**，没有捕获响应体/request-id，没有重试；它不是模拟器 UI 请求，拒绝原因未定位，不能覆盖日常 App 已成功的结果。
 
-原始证据在忽略目录 `build/hxa307-builtin-live-2026-10-18/`：`catalog-ui-result.json`、`live-durable-result.json`、`synthetic-messages-and-manifests.json`、`file-verified.json`、`file-consumption-verified.json`、`reasoning-live-results.json` 和 `developer/`。仅保存合成会话内容；已有数据库行仅保留摘要。首次 ADB 键盘输入被拼音改写，精确校验在发送前拦截；改用独立 SDK UiAutomation 的 ACTION_SET_TEXT，未修改中文输入法。图片输入夹具首次遇到 root 短暂为空、发送前失败，补有界等待后通过；没有重复发送那条失败输入。
+仅保存合成会话内容；已有数据库行仅保留摘要。首次 ADB 键盘输入被拼音改写，精确校验在发送前拦截；改用独立 SDK UiAutomation 的 ACTION_SET_TEXT，未修改中文输入法。图片输入夹具首次遇到 root 短暂为空、发送前失败，补有界等待后通过；没有重复发送那条失败输入。
 
 ### 提醒移除的候选与验收
 

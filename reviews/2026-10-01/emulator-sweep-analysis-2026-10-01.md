@@ -1,6 +1,6 @@
 # Helix 模拟器全量设备测试问题记录（2026-10-01）
 
-> 仓库归档说明（2026-10-02）：仅将宿主用户名/安装目录替换为环境变量占位符，未改动历史测试数字、断言或结论。字节一致的原件保留在 ignored `build/hxa241/emulator-sweep-original-2026-10-01.md`，原件 SHA-256：`af56b9785a26f4e37e955329e70f96eed9e8acb7b3fa1cc01ca8d50e896b786e`。`HELIX_SWEEP_WORKTREE` 需指向独立测试工作树，不能指向主 checkout。
+> 仓库归档说明（2026-10-02）：仅将宿主用户名/安装目录替换为环境变量占位符，未改动历史测试数字、断言或结论。`HELIX_SWEEP_WORKTREE` 需指向独立测试工作树，不能指向主 checkout。
 
 > 历史个人分析笔记，现由 [reviews 索引](../README.md)留存；不是当前规范或验收结论。
 > 测试环境：隔离 worktree `${HELIX_SWEEP_WORKTREE}`（detached @ `05e91003` / tag `v0.0.4`），主 checkout 未受影响。

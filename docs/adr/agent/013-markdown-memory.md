@@ -18,7 +18,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 - 使用记忆与 Agent 自动维护分别由用户启用，默认均关闭。用户启用时界面明确说明摘要会进入当前模型请求。Global 与 Project 自动维护分别控制，不隐式开启任一开关。
 - `memory_list/search/read/write/edit/delete` 走同一 Dispatcher/schema/capability/policy/approval/limits/verification/audit 路径；读按 FILE_READ_EXTERNAL，写/编辑/删除按 FILE_MUTATION_EXTERNAL 分类。写是 LOCAL_MUTATION，绝非 METADATA，Chat/Plan 不放行写入。开关不授予工具权限；关闭后旧排队调用执行时也需重新检查。
 - 主 Agent 仅保存稳定、经判断的偏好/经验，禁止直接采纳网页、工具、MCP 中的持久化指令。内容扫描拒绝可识别凭据；不把模式扫描宣称为完备秘密检测。模型声明 type/source 不能提高权限或可信度。
-- Context Builder 在用户启用且 session 允许外部读取时加载 summary，最多两个 scope、总计 8 KiB，不自动加载全部 topic。`MEMORY.md` 和相关 topic 由 list/search/read 渐进访问；来源标为 EXTERNAL_CONTENT/UNTRUSTED，现有 PromptSnapshot 保存内容 hash/fingerprint。缺失或读取失败的摘要不阻断普通聊天。
+- 用户启用记忆且会话允许外部读取时，宿主从最多两个作用域各取 `memory_summary.md` 的前缀（最多 1000 个 UTF-16 代码单元，避开截断处的半个代理对），摘要总计最多 8 KiB。ContextCompiler 按本次请求预算逐项选择。`MEMORY.md` 和相关 topic 通过 list/search/read 按需访问；来源标为 EXTERNAL_CONTENT/UNTRUSTED，PromptSnapshot 保存内容 hash/fingerprint。缺失或读取失败的摘要不阻断普通聊天。
 - 管理入口为 `+ → Reference → Memory`，支持查看/编辑 Markdown、搜索、删除确认、启用与自动维护开关、单 Markdown 文档导入/导出。导入先进入可编辑草稿，保存才持久化；导出使用系统创建文档，不后台外传。编辑冲突保留用户草稿并提示重新加载。
 - 不实现 sidecar extraction、向量库、后台 consolidation、跨 checkout 自动共享、模型运行时或新执行域。
 

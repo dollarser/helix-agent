@@ -544,7 +544,7 @@ synchronized(turnGate) {
 | `docs/` 历史快照 | 524 个 md / **11M**：`completion-records/` 195 个(2.2M)、`bug-fixes/` 121 个(592K)、`evidence/` 104 个(1.6M)、`adr/` 49 个 | docs 减 ~50% | 低（只读历史，不影响构建） |
 | 根 `build.gradle.kts` 中央 if/else | 611 行；模块路径三重声明 | 见 F7 | 中 |
 | 重复的 SSE 契约注释 | "Contract (WHATWG SSE...)" ~25 行在 3 个 reader 中逐字重复 | 随 SSE 抽取一并删 ~75 行 | 低 |
-| 本地 `build/` 磁盘膨胀 | `du -sh build` = **57G**，其中 `build/worktree-archives/` 3.0G（含两份全仓源码快照） | 释放 ~57G（**不影响 git**） | 无 |
+| 本地 `build/` 磁盘膨胀 | `du -sh build` = **57G**，其中两份全仓源码快照所占的归档目录为 3.0G | 释放 ~57G（**不影响 git**） | 无 |
 
 ### 可重构：提取公共 SSE 解析器（本次最高价值重构）
 

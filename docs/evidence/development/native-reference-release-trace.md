@@ -75,7 +75,7 @@ python3 scripts/diagnostics/trace-binder-release.py emulator-5598
 
 设备序号只对应本次专用实例，复跑必须改成实际专用模拟器。NDK 编译启用 `-Wall -Wextra -Werror`；agent 不链接进 APK。复跑会覆盖同名忽略目录，保留旧证据时先复制输出。
 
-本次原始日志和结果保存在忽略目录 `build/reference-trace/`，四组 `emulator-*-bare-400` / `emulator-*-navigate-400` 含 `logcat.log`、`summary.log`；两组 `emulator-*-binder-release` 含阶段性 meminfo、系统代理快照和结果 JSON。实际安装测试 APK SHA-256 为 `07e8c7984346e565cec7328a1f7f7227b984490e65887b67962774b6bfe90390`；两台实际加载 agent SHA-256 均为 `af4d249ec70d45c39039bbea3a7cd545de0d8f08620a8ed4d24072064a5f6452`。同源构建脚本随后以绝对源路径编译，含调试路径的产物 SHA-256 为 `79d0a64df8e646c008ef8989ae9b3b80715238c45b5cba1492baefaf4cf27b80`；不能把后者冒充实测加载二进制。
+四组裸页面或导航压力测试采集了日志与汇总，两组 Binder 释放测试另采集了分阶段 meminfo 和系统代理快照。实际安装的测试 APK 已核对，两台加载的 agent 哈希相同。随后以绝对源路径重新编译时，调试路径使产物哈希变化，实测结果只对应先前加载的二进制。
 
 ### 无效观测单独保留
 

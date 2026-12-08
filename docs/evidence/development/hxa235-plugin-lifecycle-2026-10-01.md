@@ -19,7 +19,7 @@
 1. 定向命令误选不存在的 `:extensions:mobile-use:testReleaseUnitTest`，任务选择失败，未执行测试；删除错误选择后重跑，不修改产品能力或跳过已有测试。
 2. 全仓构建发现 `mobile-use` 的 `debugRuntimeClasspath` 依赖锁缺失。包解析迁移后只锁定了单测运行配置；用 `:extensions:mobile-use:dependencies --write-locks` 生成实际配置锁，保留既有固定依赖版本，不关闭锁校验。
 3. 完整主机命令在 900 秒处超时，并已报告 `ConnectorSessionPanel` 圈复杂度超标。抽出只呈现组件就绪事实的 `PluginSessionState`，不改变操作、选择、审批、测试标记或状态优先级；未放宽或抑制复杂度门槛。线程快照显示当时在执行 Kotlin/UAST lint，不能把超时说成 lint 通过。
-4. 重跑使用同一组门禁、最多两个 Gradle worker，并将完整输出写到 `build/hxa235-host-verified.log`，避免仅在任务结束后才能定位中途失败。
+4. 重跑使用同一组门禁、最多两个 Gradle worker，避免仅在任务结束后才能定位中途失败。
 
 ## 已实际执行的验证
 
@@ -40,7 +40,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 
 ## 最终门禁状态
 
-完整重跑已通过（exit 0，989 个 Gradle tasks，其中 51 executed、938 up-to-date）。执行入口为 `scripts/debug/2026-10-01/validate-r3-host.sh`，包含 test、detekt、spotlessCheck、双渠道 lint、Debug APK 与 AndroidTest APK；输出及退出码保存在 `build/hxa235-host-verified.log` / `.exit`。随后 `check-all.sh --artifacts` 通过双渠道制品和订阅排除检查；`check-all.sh --source` 通过 682 Markdown、218 HXA、35 ADR、1938 多语言键和秘密扫描，`git diff --check` 通过。该结论只覆盖本次 R3 源码候选，不自动覆盖之后 J1 的修改。
+完整重跑已通过（exit 0，989 个 Gradle tasks，其中 51 executed、938 up-to-date）。执行入口为 `scripts/debug/2026-10-01/validate-r3-host.sh`，包含 test、detekt、spotlessCheck、双渠道 lint、Debug APK 与 AndroidTest APK。随后 `check-all.sh --artifacts` 通过双渠道制品和订阅排除检查；`check-all.sh --source` 通过 682 Markdown、218 HXA、35 ADR、1938 多语言键和秘密扫描，`git diff --check` 通过。该结论只覆盖本次 R3 源码候选，不自动覆盖之后 J1 的修改。
 
 设备/真实模型：not requested。当前任务未提交、未推送、未发布；R3 的本地收口不等于 R2-A/回放/自主恢复的设备与真实轨迹验收，更不等于 J1/J2、Project Memory 或发行完成。
 

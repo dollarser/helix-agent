@@ -11,14 +11,14 @@
 
 ## 验证记录
 
-初次 `check-all.sh --all` 的 source、分析及构建阶段通过，随后在锁文件检查失败，日志 `build/non-refactor-closeout-20260929-all.log`；第二轮确认 plugin 锁仍缺失，保留 `build/non-refactor-closeout-20260929-all-r2.log`。失败不记为完整 gate 通过。
+初次 `check-all.sh --all` 的 source、分析及构建阶段通过，随后在锁文件检查失败。失败不记为完整 gate 通过。
 
-最终 `./scripts/check-all.sh --all` exit 0，见 `build/non-refactor-closeout-20260929-all-r3.log`：source、全部主机测试、debug/release lint 与构建、Spotless/detekt、38 份依赖锁、双渠道 debug/release 制品边界和订阅 Runtime 边界均通过。未新增依赖版本；缺锁由 Gradle 生成，不是手写或跳过校验。release APK 编译及制品边界检查只证明本机工程范围，不等于正式签名、同 ID 升级、真机验收或商店通过。本轮未启动模拟器、真机或模型服务；前轮 API36 的 10/10 SAF 与 3/3 Goal 仍是前轮证据。
+最终 `./scripts/check-all.sh --all` exit 0，source、全部主机测试、debug/release lint 与构建、Spotless/detekt、38 份依赖锁、双渠道 debug/release 制品边界和订阅 Runtime 边界均通过。未新增依赖版本；缺锁由 Gradle 生成，不是手写或跳过校验。release APK 编译及制品边界检查只证明本机工程范围，不等于正式签名、同 ID 升级、真机验收或商店通过。本轮未启动模拟器、真机或模型服务；前轮 API36 的 10/10 SAF 与 3/3 Goal 仍是前轮证据。
 
-文档最终更新后再次执行源码门禁：`build/non-refactor-closeout-20260929-source-final.log` exit 0，619 Markdown / 213 HXA / 35 ADR；国际化与敏感信息检查通过，`git diff --check` 通过。
+文档更新后再次运行源码门禁，退出 0。覆盖 619 Markdown / 213 HXA / 35 ADR；国际化与敏感信息检查通过，`git diff --check` 通过。
 
 ## 归属与剩余边界
 
-开始时架构重构方案已有并行未提交扩写，随后架构索引也发生并行修改；本轮未修改两份文件的方案内容；仅在 diff 检查发现重构方案末尾多余空行时移除该空行，正文逐字保持。旧 isolate-public-eval-work.py 未执行、未删除。初始 WIP 已保存到 `build/non-refactor-closeout-20260929-snapshot/`，含原始文件、patch 和 SHA。工作树整体仍包含他人改动，不声称 clean。
+开始时架构重构方案已有并行未提交扩写，随后架构索引也发生并行修改；本轮未修改两份文件的方案内容；仅在 diff 检查发现重构方案末尾多余空行时移除该空行，正文逐字保持。旧 isolate-public-eval-work.py 未执行、未删除。本轮开始时已保存原始文件、补丁及其摘要。工作树整体仍包含他人改动，不声称 clean。
 
 本轮不提交、推送或发布。HXA-231 的 R1 尚未实现，125/126/190 真实服务与 120/122/121/123 发行任务保持开放。历史截断、探测偶发失败和额外调用没有被文档整理关闭。真机资源、Memory 实际收益、真实用户试用和正式候选完整 P5 需对应输入及当前执行授权。

@@ -15,7 +15,7 @@ A protocol identifier supplied by an external Provider acted as the global datab
 
 ## Root cause
 
-ChatService used the buffered Provider tool ID directly for the local scheduler, ToolCall row primary key, approval binding and audit. Provider streaming validation rejected duplicates within one response but could not establish global uniqueness across responses or sessions. Reproduction evidence is `build/main-verification/mcp-live-kill-api29-fixed/system.log` and the owned synthetic fixture snapshot in that directory.
+ChatService used the buffered Provider tool ID directly for the local scheduler, ToolCall row primary key, approval binding and audit. Provider streaming validation rejected duplicates within one response but could not establish global uniqueness across responses or sessions. The API 29 system log and a snapshot of the synthetic fixture captured the collision.
 
 ## Fix and invariants
 
@@ -29,15 +29,15 @@ A new random database primary key alone would leave approvals, results and audit
 
 ## Regression verification
 
-The app consumer/developer JVM suites declare 295/307 tests, with 292/304 passes, no failures and three existing assumptions each. New identity/history cases pass in both variants. Developer main/test APK build, developer lint, Spotless and Detekt pass (`local-tool-id-build.log`, `local-tool-id-gates.log`). The current JVM run does not count its existing skipped sample-dependent tests as passed.
+The app consumer/developer JVM suites declare 295/307 tests, with 292/304 passes, no failures and three existing assumptions each. New identity/history cases pass in both variants. Developer main/test APK build, developer lint, Spotless and Detekt pass. The current JVM run does not count its existing skipped sample-dependent tests as passed.
 
-With the original colliding `fixture-call` preserved in the API 29 database, two successive new host MCP kill runs using that same Provider ID pass independently: `mcp-duplicate-id-api29-first/` and `mcp-duplicate-id-api29-second/` under `build/main-verification/`. Each requires actual execution, consumed approval, SIGKILL/socket EOF and two startup recoveries with no request replay. API 36 uses the same installed APK hashes in the additional recorded run. These are scripted Provider/remote fixtures, not real-service acceptance.
+With the original colliding `fixture-call` preserved in the API 29 database, two successive new host MCP kill runs using that same Provider ID pass independently. Each requires actual execution, consumed approval, SIGKILL/socket EOF and two startup recoveries with no request replay. API 36 uses the same installed APK hashes in the additional recorded run. These are scripted Provider/remote fixtures, not real-service acceptance.
 
 The broader core device matrix additionally exposed an old budget-test lookup that assumed wire IDs `one`/`two` were local primary keys. The test now resolves the persisted `id` to `localId` mapping before asserting the first call completed, the second was budget-rejected, both results are durable and exactly one tool was charged.
 
 ## Residual risk
 
-The full JVM/root lint verification has now been refreshed: 2610/2610 tests, zero skips or failures across 34 actual XML-producing tasks, with root lintDebug, Spotless and Detekt passing (`local-tool-id-full-host.log`, `local-tool-id-full-host-result.json`). XML evidence is archived in `local-tool-id-full-host-xml/`. Remaining fixed-evaluation and device snapshots need refresh after this production change. Normal completion/backfill, valid unknown-tool rejection and same-Turn repeated-round cases now pass 16/16 across API 29/36 and both variants (`repeated-tool-round-device-final/`). Malformed names/arguments intentionally fail earlier in protocol/history validation and are not represented as multi-round rejection passes. Physical and long-duration gates remain excluded from this stage.
+The full JVM/root lint verification has now been refreshed: 2610/2610 tests, zero skips or failures across 34 actual XML-producing tasks, with root lintDebug, Spotless and Detekt passing. Remaining fixed-evaluation and device snapshots need refresh after this production change. Normal completion/backfill, valid unknown-tool rejection and same-Turn repeated-round cases now pass 16/16 across API 29/36 and both variants. Malformed names/arguments intentionally fail earlier in protocol/history validation and are not represented as multi-round rejection passes. Physical and long-duration gates remain excluded from this stage.
 
 ## Related records
 

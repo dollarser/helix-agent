@@ -23,7 +23,7 @@ Owner 本轮允许模拟器和既有真实模型测试，要求日常更新保�
 - 2 个会话、5 个 Turn、144 条消息、6 条 Provider 配置保留；新增输入字段均为空数组/false；`PRAGMA integrity_check=ok`。
 - 从设备重新读取的 APK 哈希与上述验收包一致；MainActivity 已恢复前台，定向 AndroidRuntime 日志未出现崩溃。
 
-原 APK、数据库副本、逐表摘要及验证结果仅在 ignored `build/closeout-2026-10-12/`，不入库。一次性转换脚本仅在 ignored 当日本地调试目录；它不是生产升级入口。
+原 APK、数据库副本、逐表摘要和验证结果仅存本机，不入库。一次性转换脚本仅在 ignored 当日本地调试目录；它不是生产升级入口。
 
 ## 完整文件任务
 
@@ -31,7 +31,7 @@ Owner 本轮允许模拟器和既有真实模型测试，要求日常更新保�
 
 固定任务：发现/读取区域汇总 Skill；先读取不存在的主订单文件，按用户提供的 fallback 恢复；读取订单与退货 CSV；写入 JSON 汇总；读回输出，最后由夹具独立解析数字。
 
-冻结应用仍为上述 HXA-275 APK；自有 `Helix_HXA271_API36` / API36 Developer，既有 loopback `Qwen3.8-27B`，服务提供的窗口为 262144。使用 `run-owned-emulator.py`、仅转发指定服务端口、仪器参数明确指定模型；不启用生产双策略。通过轮输出 `build/closeout-2026-10-12/file-workflow-model-3/`，测试 APK SHA-256 `1b5f900f5cfa3b59b01d1553ee16f1159cdb9a4cc11b30ad6957f31b9543a5d1`。
+冻结应用仍为上述 HXA-275 APK；自有 `Helix_HXA271_API36` / API36 Developer，既有 loopback `Qwen3.8-27B`，服务提供的窗口为 262144。使用 `run-owned-emulator.py`、仅转发指定服务端口、仪器参数明确指定模型；不启用生产双策略。通过轮使用冻结的测试 APK。
 
 结果：**1/1 passed，0 skipped**，28.792 秒。持久工具轨迹为 search 成功、主文件 read 失败、skills.list 成功、fallback read 成功、skills.read 成功、returns read 成功、write 成功、输出 read 成功，共 8 次。独立验收 `East=140, West=100, total=240`。最后的输出读取位于成功写入之后；没有以模型的完成文字代替文件验证。自有模拟器进程退出已记录（PID 33176，exit 0）。
 

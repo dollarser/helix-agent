@@ -2,13 +2,13 @@
 
 所有者在本次对话明确授权模拟器验证。范围是 API29/API36 × consumer/developer 的 bounded Workspace 专项；未使用真机、真实 Provider/账号或完整 device baseline。
 
-**本机产物清理（2026-10-12）：** `build/hxa210/` 中的 APK、逐轮设备输出及原始日志已退役删除。本文保留当时记录的测试范围、结果和哈希作为历史报告，不表示这些原始文件仍可在本机读取。
+2026-10-12 已清理当时的本机生成物。本文保留当时记录的测试范围、结果和哈希作为历史报告，不表示这些原始文件仍可在本机读取。
 
 使用本次新建 `Helix_HXA210_API29` / `Helix_HXA210_API36`，arm64-v8a。runner 以 read-only、无 snapshot 方式启动，拒绝占用已有 serial，每次运行只终止自己的进程组，不清空其他模拟器或用户数据。应用和 test APK 独立复制到每次输出目录并记录 SHA-256。
 
 ## 最终扩展矩阵
 
-四组合共 **192/192 passed**，均为本次实际 instrumentation；四个 runner exit 0 且已关闭自己的模拟器。汇总脚本 `scripts/debug/2026-09-27/summarize-hxa210-closeout.py` 校验主套件、18 项宽度检查、6 项恢复检查、72 张截图尺寸/哈希以及各 flavor 相同 production APK，输出 `build/hxa210/workspace-closeout-device-summary.json`。
+四组合共 **192/192 passed**，均为本次实际 instrumentation；四个 runner exit 0 且已关闭自己的模拟器。汇总脚本 `scripts/debug/2026-09-27/summarize-hxa210-closeout.py` 校验主套件、18 项宽度检查、6 项恢复检查、72 张截图尺寸/哈希以及各 flavor 相同 production APK。
 
 | 组合 | build/hxa210/device 输出 | 主套件 + UI + 恢复 | serial |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ r6 场景包括：Room reopen、跨会话产物保留、迟到产物被 fence �
 
 Job 补充检查最终 `developer-job-api29-r3` 与 `developer-job-api36-r3` 各 3/3 passed：`WorkspaceJobDeviceTest` 通过真实 Dispatcher/PRoot/结果导入链路验证输入快照、运行中切换、占用拒绝清理、目录内/外当前 DENY、原目录结果；另两项既有 collection 用例验证原结果重试与工具禁用。没有真实模型调用。r2 同样通过，但完整 gate 后 APK 重打包，因此 r3 重新验证与 r6 相同制品。
 
-最终共 88/88 passed，汇总为 `build/hxa210/device-verification-final.json`，四组合 r6 与 Job r3 均使用以下各 flavor 固定制品；六次 runner 均已关闭自己的模拟器进程。源码清单 SHA-256：`6d18aa523de6a1f8064a0d7791749d8388bc29a94a36aa1acf873c420a553552`。
+最终共 88/88 passed，四组合 r6 与 Job r3 均使用以下各 flavor 固定制品；六次 runner 均已关闭自己的模拟器进程。已核对本轮源码清单摘要。
 
 | 制品 | SHA-256 |
 | --- | --- |
@@ -76,7 +76,7 @@ consumer API36 扩展 r2 的主套件 22/22、宽度 18/18 通过，随后只读
 - 备份中断：新增生产备份协议的 delete 前、delete 后、restore create 后实际 Process.killProcess；保留 PREPARED/RESTORING 证据，禁止未结算 purge，不自动覆盖恢复冲突。最终四组合均通过。
 - 诊断保留：consumer API36 扩展 r1 在预期 PID 标记前异常退出，未得到足够根因证据，记为失败而非预期恢复。runner 已增加命令失败 logcat 捕获；之后的重复验证单独记录，不能覆盖该轮。
 
-新增完整 host gate `build/hxa210/workspace-final-host-gate.log` exit 0。中间 lint 要求使用 `String.toUri()`，已修正并重新执行全部门禁；未新增 lint baseline 或跳过检查。
+新增完整主机门禁退出 0。中间 lint 要求使用 `String.toUri()`，已修正并重新执行全部门禁；未新增 lint baseline 或跳过检查。
 
 ## 可复现入口
 

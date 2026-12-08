@@ -1,6 +1,6 @@
 # 网页、Resources 与有界客户端验收
 
-2026-11-08。以下原轮记录对应基线 `4a451f4e` 上当时未提交的工作区；各批次源码输入、候选与安装身份以 ignored `build/validation/continue-delivery/` 对应清单为准，HEAD 不替代工作区身份。原轮未提交、推送、发布或修改版本；后续独立 Debug 收尾见文末，不将其结果追溯归入旧候选。
+2026-11-08。以下原轮记录对应基线 `4a451f4e` 上当时未提交的工作区，HEAD 不替代工作区身份。原轮未提交、推送、发布或修改版本；后续独立 Debug 收尾见文末，不将其结果追溯归入旧候选。
 
 ## 主机与候选
 
@@ -38,7 +38,7 @@
 
 ## 2026-11-08 独立 Debug 收尾
 
-本节证据位于 ignored `build/validation/closeout-2026-11-08/`，与上文原候选分别绑定；以下文档回填不改变已验生产/测试源码。代码已按日志 `fa2e574e`、网页 `bdf0b9a4`、MCP `9b4b06ca`、缓存 `dd8d6181`、客户端 `5baca271` 分批本地提交，未推送或发布。
+本轮验证所用候选与上文原候选分别记录；以下文档回填不改变已验生产/测试源码。代码已按日志 `fa2e574e`、网页 `bdf0b9a4`、MCP `9b4b06ca`、缓存 `dd8d6181`、客户端 `5baca271` 分批本地提交，未推送或发布。
 
 - **日志语义与实际效果：** `tools.read_result` 明确分页仅覆盖结果正文，区分日志流的 inline preview、正文缺失和未知；正文读完或 `logTruncated=false` 不代表 stderr 已读。模型按原 logRef 补读独立日志，不重执行原命令。`natural-live-1` 的真实诊断 5 次、修复 8 次模型请求均获 JUnit 和任务效果通过：stderr 被实际读取并进入后续请求，原执行一次、绑定不变、未重跑，修复文件的保留内容和 readback 精确核验。账号/会话及测试清理通过；历史 `natural-live-7` 失败保持失败，不据有限样本保证一般可靠性。
 - **主机及客户端：** 最终 `debug-host-7` 完整 Debug 门禁通过且输入未变；App XML Consumer 1,649、Developer 1,847，各零 failure/error、5 项既有 skip。生产 APK 与 `debug-host-2` 相同，未把复用结果说成全部重新执行。`isolated-device-1` API36 预览 17 项和私有 SAF 12 项通过；预览新增取消、焦点、可用高度和横屏关闭热区四项边界。此轮不重跑或继承旧系统 SAF、Release 与真机验收。
@@ -51,7 +51,7 @@ Search、登录/JS 页面完整正文、通用提取质量、第三方生产 Res
 
 ## 2026-11-08 非语音补验
 
-Owner 排除语音识别质量后，本轮仅补模拟器可执行的剩余验证与验收器缺口；不操作真机、不重新登录、不推送或发布。证据在 ignored `build/validation/remaining-2026-11-08/`。基线为 `87df1928`；工作区新增/修改仅为测试与本节说明，未提交。生产源码没有改动，不能把测试加强称为修复了未知生产问题。
+Owner 排除语音识别质量后，本轮仅补模拟器可执行的剩余验证与验收器缺口；不操作真机、不重新登录、不推送或发布。基线为 `87df1928`；工作区新增/修改仅为测试与本节说明，未提交。生产源码没有改动，不能把测试加强称为修复了未知生产问题。
 
 - **主机与 Release：** `full-host-2` 完整 `--all` 通过，期间输入未变，双渠道 Debug/Release R8 候选单独冻结。`release-smoke-1` 对同生产源码的隔离测试签名 Release 在 API36 两渠道各 3 项基础入口通过，日常包未变；不是正式签名、完整 Release 产品、配置保留升级或真机验收。随后测试改动由 `final-debug-host-3` 完整 Debug 门禁通过，App XML Consumer 1,649、Developer 1,847，各零 failure/error、5 项既有 skip；UP-TO-DATE 项不记为新执行。生产输入与完整 Release 基线一致，差异只涉及 AndroidTest。`full-host-1` 的 Gradle 本机 socket 执行限制、`final-debug-host-2` 新测试复杂度门禁失败均保留，未放宽检查。
 - **真实 SAF 进程恢复：** `system-saf-process-1` 在实际 DocumentsUI/ExternalStorageProvider 的本轮新建空目录中，完成初始同步后于生产 rename 发布点真实终止隔离应用进程，再用不同 PID 验证。持久 journal 为 PUBLISHING，规则从 RUNNING/启用转为 REVIEW/禁用并发出停止调度决定；自动 run 不重放，源/新目标/旧备份字节保留。只有显式恢复清理匹配备份，随后同步 copied=0。只覆盖这一发布切点；调度器为记录决定的夹具，不证明真实 WorkManager/Doze 调度。准确目录授权、自建 Provider 内容、空目录及私有夹具均清理，日常包未改变。

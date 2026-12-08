@@ -34,7 +34,7 @@ Turn 准入依据会话模式选择 Goal，没有区分手动维护指令；重�
 - 所有者授权 API36 arm64 独占模拟器 `Helix_HXA229_Closeout_API36`（4 GiB）：consumer **27/27**、developer **27/27**。运行 `GoalInputSchedulingDeviceTest`、`ContextCompactionDeviceTest`、`LongTurnCompactionDeviceTest`；完成后自动关闭设备。
 - 新增四类真实 ChatService/Room 场景：无 Goal、已有暂停 Goal、运行中取消、无可压缩历史后重试。断言摘要无工具、无 Goal 绑定/新建/续跑，既有 Goal 及用量和所选 GOAL 模式保持不变；同时覆盖既有队列与自动压缩回归。
 - 夹具提供三轮历史，使最新历史保护规则生效后仍有可压缩内容。重试等待 `retryTargetTurnId` 指向目标轮次。双渠道通过。
-- 可复跑入口：`scripts/debug/2026-09-29/run-compact-goal-checks.py`，通过 `scripts/with-host-slot.py` 串行执行；再次运行须使用新的输出目录。当前源码基于 `7480141b` 加本轮未提交修改。原始本机日志与 APK 摘要位于忽略目录 `build/compact-goal-api36-r3-{consumer,developer}/`（`artifacts.json`），主机日志 `build/compact-goal-host-final.log`、测试编译日志 `build/compact-goal-test-r7.log`。
+- 可复跑入口：`scripts/debug/2026-09-29/run-compact-goal-checks.py`，通过 `scripts/with-host-slot.py` 串行执行；再次运行须使用新的输出目录。当前源码基于 `7480141b` 加本轮未提交修改。
 
 ## Residual risk
 

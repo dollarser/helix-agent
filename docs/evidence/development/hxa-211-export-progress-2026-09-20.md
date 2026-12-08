@@ -13,8 +13,8 @@
 
 ## 当前验证
 
-- `./gradlew :app:testConsumerDebugUnitTest --tests 'com.helix.app.export.*' :app:assembleConsumerDebug :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt` 通过，日志 `build/hxa211-projection-build-v6.log`。新增 storage 导出单测 12 项、应用凭据处理单测 3 项通过。
-- API29/36 的独占模拟器运行 `SessionExportSnapshotDeviceTest` 各 5/5：单会话隔离、旧字段缺失、取消与缺失会话清理、并发修改一致性、引用去重、压缩前后历史与最终投影。记录在 `build/hxa211-projection-v1-api29/` 和 `build/hxa211-projection-v1-api36/`；两个自有模拟器均退出 0，不冒充应用 UI/SAF 设备验收。
+- `./gradlew :app:testConsumerDebugUnitTest --tests 'com.helix.app.export.*' :app:assembleConsumerDebug :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt` 通过。新增 storage 导出单测 12 项、应用凭据处理单测 3 项通过。
+- API29/36 的独占模拟器运行 `SessionExportSnapshotDeviceTest` 各 5/5：单会话隔离、旧字段缺失、取消与缺失会话清理、并发修改一致性、引用去重、压缩前后历史与最终投影。两个自有模拟器均退出 0，不冒充应用 UI/SAF 设备验收。
 - 更早的正文/快照版本 API29/36 各 4/4 通过；这些旧结果不覆盖之后新增的完整投影。
 
 ## 继续实施与验收
@@ -39,16 +39,16 @@
 
 Android 行为参考：[ParcelFileDescriptor](https://developer.android.com/reference/android/os/ParcelFileDescriptor)、[DocumentsProvider](https://developer.android.com/reference/android/provider/DocumentsProvider)。实际可用性以上述设备证据为准。
 
-构建命令：`./gradlew :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest :app:testConsumerDebugUnitTest --tests 'com.helix.app.export.*' detekt`，最终日志 `build/hxa211-journey-build-v7.log`，通过。
+构建命令：`./gradlew :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest :app:testConsumerDebugUnitTest --tests 'com.helix.app.export.*' detekt`，通过。
 
 设备入口为 `scripts/debug/2026-09-20/run-session-export-matrix.py`，在 `with-host-slot.py` 下串行执行。每象限独占全新模拟器，先 setup/verify，再运行 5 项输出/UI 测试；总计恢复 4/4、输出/UI 20/20，另有 4 次预期进程中断。四个自有模拟器均正常退出 0。
 
-| 象限 | 恢复 | 输出/UI | 证据目录 |
-| --- | --- | --- | --- |
-| consumer API29 | 1/1 | 5/5 | `build/hxa211-journey-matrix-v7/consumer-api29/` |
-| consumer API36 | 1/1 | 5/5 | `build/hxa211-journey-matrix-v7/consumer-api36/` |
-| developer API29 | 1/1 | 5/5 | `build/hxa211-journey-matrix-v7/developer-api29/` |
-| developer API36 | 1/1 | 5/5 | `build/hxa211-journey-matrix-v7b/developer-api36/` |
+| 象限 | 恢复 | 输出/UI |
+| --- | --- | --- |
+| consumer API29 | 1/1 | 5/5 |
+| consumer API36 | 1/1 | 5/5 |
+| developer API29 | 1/1 | 5/5 |
+| developer API36 | 1/1 | 5/5 |
 
 v7 的最后象限在启动前被端口绑定检查拒绝，未执行测试；改用每象限独立端口后，仅补跑 developer/API36。v7b 使用同一批 APK，未把启动失败记成测试通过。
 
@@ -65,10 +65,10 @@ v7 的最后象限在启动前被端口绑定检查拒绝，未执行测试；�
 
 新增只针对固定快照的临时 SQLite 身份索引，与关系快照共用 128 MiB 暂存限额，不扫描其他会话，不建立执行事实源。关系保留目标 ID，并区分 included、not_in_selected_snapshot、not_recorded、omitted_limit。新增跨会话 Turn 引用、已删除压缩模型来源的真实 Room 检验；不输出其目标对象，也不猜测删除原因。缺失工具到模型的历史关联继续明确为空。
 
-- `./gradlew :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt` 通过，`build/hxa211-references-build-v3.log`。新增引用单测 3/3；存储导出 JVM 单测累计 15 项。首次静态检查的嵌套/行长问题已修复后重跑。
-- API29/36 `SessionExportSnapshotDeviceTest` 各 6/6，分别在 `build/hxa211-references-api29-v2/`、`build/hxa211-references-api36-v1/`。测试 APK SHA-256 同为 `ab22b929be80b05d5864191a2c257fcf56e434ac956448a5d65b7d0ea2fc7611`，自有 PID 93621/91253 均退出 0。API29 v1 在安装阶段 120 秒超时，未进入测试，不计通过；其自有 PID 90662 退出 0。
-- 仅增加合成导出制品留存后，`./gradlew :core:storage:assembleDebugAndroidTest detekt` 再次通过，`build/hxa211-consumer-build-v1.log`。这里的 consumer 指独立文件消费者，实际为无 flavor 的 storage 测试 APK，不是 consumer 应用验收。
-- API36 实际导出并交给独立 Python 解析器，`build/hxa211-independent-api36-v1/`：存储 6/6、解析及消息/调用重建成功。APK SHA-256 `86b66cbd9bc6853d3b9c8100d9282f4d7cf35c7d931817727d447ce5b1a548a2`，自有 PID 94140 退出 0。14 条记录，原消息和 checkpoint 各 1 条；报告 2 项未记录关联、2 项脱敏、1 项省略，材料完整度为 false，不伪称完整评测数据。
+- `./gradlew :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt` 通过。新增引用单测 3/3；存储导出 JVM 单测累计 15 项。首次静态检查的嵌套/行长问题已修复后重跑。
+- API29/36 `SessionExportSnapshotDeviceTest` 各 6/6。测试 APK 哈希相同，自有 PID 93621/91253 均退出 0。API29 v1 在安装阶段 120 秒超时，未进入测试，不计通过；其自有 PID 90662 退出 0。
+- 仅增加合成导出制品留存后，`./gradlew :core:storage:assembleDebugAndroidTest detekt` 再次通过。这里的 consumer 指独立文件消费者，实际为无 flavor 的 storage 测试 APK，不是 consumer 应用验收。
+- API36 实际导出并交给独立 Python 解析器，存储 6/6、解析及消息/调用重建成功。本轮已核对 APK 哈希，自有 PID 94140 退出 0。14 条记录，原消息和 checkpoint 各 1 条；报告 2 项未记录关联、2 项脱敏、1 项省略，材料完整度为 false，不伪称完整评测数据。
 
 [格式规范](../../architecture/session-export.md)、[合成样例](../../../scripts/fixtures/session-export-v1.jsonl)、[独立校验器](../../../scripts/validate-session-export.py) 已加入。校验器使用标准库临时 SQLite，退出关闭并删除，仅读取选定 JSONL。反例测试涵盖主版本、混合身份、序号、缺尾/假统计、引用缺失与错配、正文篡改、重复 JSON 键、BOM、末行 LF；新增真实缺失引用的有效但不完整分支。测试已接入 `check-all.sh --source/--all`。
 
@@ -78,7 +78,7 @@ v7 的最后象限在启动前被端口绑定检查拒绝，未执行测试；�
 
 新增 `SessionExportPickerDeviceTest`，不拦截 Activity result：在实际 DocumentsUI 中修改合成文件名并点击保存，导出到新建 Downloads 文件；通过测试 shell 独立回读，仅删除本次 UUID 文件。回读 JSONL 再由独立解析器校验。原应用的数据访问权限未扩张。
 
-导出弹窗正文增加滚动，按钮保持可见。consumer/API36 普通屏与 320dp 宽、150% 字体各 1/1 通过，`build/hxa211-picker-narrow-api36-v1/` 及其 `narrow/` 保存三阶段截图、配置、回读和校验结果。已人工查看普通/窄屏成功截图，说明与按钮未被裁切；不是其他 OEM 或语言布局的全覆盖。主 APK SHA-256 `809b9fe2919d656857c3d45b6cb675cc76e79f10d96a3de40ec63005bfb4e53e`，测试 APK `bae52721b37949e7ae89486d38183cd92be761cf043b3c3a3d7317332c46e16c`，自有 PID 98302 退出 0。之后存储查询发生优化，最终应用回归仍待运行。
+导出弹窗正文增加滚动，按钮保持可见。consumer/API36 普通屏与 320dp 宽、150% 字体各 1/1 通过。已人工查看普通/窄屏成功截图，说明与按钮未被裁切；不是其他 OEM 或语言布局的全覆盖。主 APK 与测试 APK 均已核对，自有 PID 98302 退出 0。之后存储查询发生优化，最终应用回归仍待运行。
 
 ## 大数据压力与查询内存修正
 
@@ -92,7 +92,7 @@ v7 的最后象限在启动前被端口绑定检查拒绝，未执行测试；�
 | 仅移除 DISTINCT | 164194 | 26157 | 278468 | 5913 |
 | 128 键分页后逐条正文 | 79941 | 25929 | 37196 | 2849 |
 
-最终源构建：`./gradlew :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt`，`build/hxa211-resource-build-v4.log` 通过；导出相关存储 JVM 测试累计 16 项。
+最终源构建：`./gradlew :core:storage:testDebugUnitTest :core:storage:assembleDebugAndroidTest detekt`，通过；导出相关存储 JVM 测试累计 16 项。
 
 最终双 API 都运行 `SessionExportResourceDeviceTest,SessionExportSnapshotDeviceTest` 各 8/8。统一测试 APK SHA-256 `c1939b6b9123c1e9b30f43f56f6264ce32f7230b96910ec1804bb06ca03d92c2`：
 
@@ -105,7 +105,7 @@ v7 的最后象限在启动前被端口绑定检查拒绝，未执行测试；�
 | 超限失败 PSS 基线 / 峰值 KiB | 28365 / 35497 | 34000 / 37196 |
 | 超限失败耗时 ms | 1930 | 2849 |
 
-API29 证据 `build/hxa211-resource-api29-v2/`，自有 PID 239 退出 0；API36 为 `build/hxa211-resource-api36-v3/`，自有 PID 99926 退出 0。采样间隔 100 ms，峰值是观测值，不是数学上界；PSS 包含存储测试进程、数据库及运行时，不是完整产品 PSS。暂存不含原数据库或用户目标文件。API29 旧整批版本大导出 18964 ms，新版 51576 ms，不能宣称所有设备全面提速；保留内存收益和逐行查询开销的取舍。所有数据均为合成，未覆盖真实低端机/OEM/热压。
+API29 的自有 PID 239 退出 0，API36 的自有 PID 99926 退出 0。采样间隔 100 ms，峰值是观测值，不是数学上界；PSS 包含存储测试进程、数据库及运行时，不是完整产品 PSS。暂存不含原数据库或用户目标文件。API29 旧整批版本大导出 18964 ms，新版 51576 ms，不能宣称所有设备全面提速；保留内存收益和逐行查询开销的取舍。所有数据均为合成，未覆盖真实低端机/OEM/热压。
 
 设备入口仍为 `run-owned-emulator-207.py`，经 `with-host-slot.py` 串行；资源报告由 `capture-session-export-resource.py` 仅从其拥有的设备取回。当前剩余：最终应用四象限/实际选择器覆盖、普通正文与打开目标期间取消边界复查、完整主机门禁及正式交付记录。
 
@@ -113,7 +113,7 @@ API29 证据 `build/hxa211-resource-api29-v2/`，自有 PID 239 退出 0；API36
 
 最终边界复查修正两处行为：自由文本以方括号/花括号开头但不是 JSON 时，保留普通业务说明；严格结构字段仍按结构规则处理。打开目标期间主动取消时，将 Android OperationCanceledException 按已记录取消原因结算；未主动取消的异常仍为失败。新增 slow-open Provider 旅程真实复现前者的取消路径，不跳过失败测试。
 
-`python3 scripts/debug/2026-09-18/with-host-slot.py -- ./scripts/check-all.sh --all` 完成，`build/hxa211-final-host-v2.log` exit 0；包含存储导出 16 项、应用凭据 3 项、Python 7 项，以及全部主机门禁和 36 份锁。首次 lint 指出英文数量文案和 SharedPreferences KTX 建议：修正文案，并为必须检查 Boolean commit 结果的调用保留有说明的局部 lint 例外。
+`python3 scripts/debug/2026-09-18/with-host-slot.py -- ./scripts/check-all.sh --all` 完成；包含存储导出 16 项、应用凭据 3 项、Python 7 项，以及全部主机门禁和 36 份锁。首次 lint 指出英文数量文案和 SharedPreferences KTX 建议：修正文案，并为必须检查 Boolean commit 结果的调用保留有说明的局部 lint 例外。
 
 显式重建双 flavor 测试 APK（`build/hxa211-final-test-apks.log`，exit 0），再执行 `run-session-export-matrix.py --output build/hxa211-final-matrix-v3`，共享 host slot，exit 0。每象限恢复 1 项、旅程/返回边界/实际选择器 7 项、320dp/150% 字体实际选择器 1 项，共 36 项；另有 4 次预期进程死亡准备，不算通过测试。v1 新增打开阶段取消失败，修正后 v2/v3 通过；最终以 v3 制品为准。
 
@@ -124,7 +124,7 @@ API29 证据 `build/hxa211-resource-api29-v2/`，自有 PID 239 退出 0；API36
 | developer 主 APK | `8aed9716dcae5025d41e2dc86aad3bd139684a817fd579d255f097431c5e83e3` |
 | developer 测试 APK | `3844a67bff71537f764b90647d235d9ad692b8df8b2d4b51f3e542bdff909c1f` |
 
-证据根目录 `build/hxa211-final-matrix-v3/`：consumer API29/36 自有 PID 10411/10526、developer API29/36 自有 PID 10715/10832 均退出 0。各象限保存 owner/closed、制品哈希、恢复与旅程 instrumentation、普通/窄屏三阶段截图、实际回读 JSONL 和独立解析报告。上述存储资源双 API 各 8/8 为独立专项，不能与应用旅程重复计数。
+最终矩阵中，consumer API29/36 自有 PID 10411/10526、developer API29/36 自有 PID 10715/10832 均退出 0。各象限保存 owner/closed、制品哈希、恢复与旅程 instrumentation、普通/窄屏三阶段截图、实际回读 JSONL 和独立解析报告。上述存储资源双 API 各 8/8 为独立专项，不能与应用旅程重复计数。
 
 HXA-211 本地交付完成，未推送或合并 main；不代表真实云盘、OEM、全产品验收。196 真机待验不因此关闭；后续仅生成 198／199／206 计划。
 

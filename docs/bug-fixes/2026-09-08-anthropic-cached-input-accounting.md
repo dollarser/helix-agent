@@ -33,7 +33,6 @@ JDK 17，`./gradlew :provider:anthropic:test :core:agent:test :app:testConsumerD
 
 Developer App/test APK、Spotless、Detekt 通过。API 29/36 的 GoalRealCompletionUiTest 使用本地 SGLang Qwen3.8-27B、Anthropic Messages，真实 UI 创建/绑定/Continue/审批写入/完成各 1 项通过；仍为两次模型调用/一次工具调用，token 变为 19,067/19,107。
 
-证据：`build/main-verification/anthropic-cache-usage-build-fixed.log`、`anthropic-cache-usage-host.log`、`goal-real-completion/cache-fixed.json`、`goal-real-completion/anthropic-tools-usage-controlled.json`。
 
 ## Residual risk
 

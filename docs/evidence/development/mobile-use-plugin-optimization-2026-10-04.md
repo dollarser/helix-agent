@@ -12,7 +12,7 @@
 
 运行任务：`:extensions:plugin:test`、`:extensions:mobile-use:testDebugUnitTest`、`:extensions:skills:test`、`:tools:automation:testDebugUnitTest`，以及两个 flavor 的 `:app:test*DebugUnitTest --tests com.helix.app.connector.ConnectorInstallationServiceTest`。consumer/developer debug APK 构建和 developer AndroidTest Kotlin 编译通过；`spotlessCheck detekt` 通过。`python3 -m unittest scripts.tests.test_mobile_use_contract` 的 10 项渠道契约测试通过。
 
-`python3 scripts/verify-integrated-runtime-apks.py` 对新构建的双渠道 debug APK 检查通过，涵盖组件、进程/UID 声明、渠道隔离及载荷；它是制品静态检查，不是设备执行。`bash scripts/check-docs.sh` 通过（714 Markdown、228 HXA）；`git diff --check` 通过。日志位于 `build/mobile-use-plugin-optimization-2026-10-04/`：`verification.log` 保留首次静态检查失败及其余测试/构建结果，修复后的成功结果为 `static-final.log`、`build-final.log`、`contract.log`、`apk-contract.log` 与 `docs-final.log`。
+`python3 scripts/verify-integrated-runtime-apks.py` 对新构建的双渠道 debug APK 检查通过，涵盖组件、进程/UID 声明、渠道隔离及载荷；它是制品静态检查，不是设备执行。`bash scripts/check-docs.sh` 通过（714 Markdown、228 HXA）；`git diff --check` 通过。首次静态检查失败，其他测试和构建结果单列。修复后分别核对了静态分析、构建、契约、制品及文档检查。
 
 首次主机运行的目录符号链接用例已正确被 Workspace 拒绝，但测试预期使用了错误的异常类型；调整为精确 `SymlinkInPath` 后重跑，不放宽拒绝边界。格式检查发现新测试长行，静态分析发现读取嵌套和描述长行，均已整理并通过复查。
 

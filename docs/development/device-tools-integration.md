@@ -57,4 +57,4 @@ Owner 授权参考 WorkBuddy 移动版迁移工具名、描述和常见操作方
 - `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1 -Dorg.gradle.parallel=false`：通过，仅编译测试 APK，没有运行 instrumentation。
 - 相关 JVM 结果：Consumer Debug 1417 项、Developer Debug 1552 项，各有 5 项既有条件跳过，均零失败/错误；Android 工具模块 63 项、存储模块 243 项，均零失败/错误/跳过。新增 24 个测试方法，应用层方法在两个渠道分别执行；不把渠道重复执行算作不同测试。
 - 原先错误使用 JVM 模块的 `testDebugUnitTest` 命令已改为其真实 `test` 任务；新增代码的格式/静态检查问题已修复后重跑。没有删除、跳过或放宽边界测试。
-- 详细原始日志与构建/源码绑定保存在本地忽略的 `build/device-tools-*` 证据文件中。该验收批次结束时源码尚未提交，没有推送或发布；本记录仅覆盖此工具迁移，不代表设备效果或第三方服务通过。
+- 验收记录将构建产物与对应源码绑定。该验收批次结束时源码尚未提交，没有推送或发布；本记录仅覆盖此工具迁移，不代表设备效果或第三方服务通过。

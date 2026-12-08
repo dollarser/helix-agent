@@ -91,7 +91,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 
 本次新增 **17 个独立主机回归用例**，全部执行通过，不将两渠道重复运行加倍计数。新增 **5 个 AndroidTest 用例**（Room/service 3、Compose picker 2）已在两渠道编译，未执行设备测试，不能记录为通过。可选 Spike 集合未启用，也未执行 release 或真实账号验收。
 
-精确报告时间、源文件 SHA-256 和统计记录保存在 `build/provider-model-management-2026-09-30/host-summary.json`，由 `scripts/debug/2026-09-30/summarize-provider-model-management.py` 读取明确的当前测试目录，不扫描历史归档。中途编译标点、Compose/测试格式和方法复杂度问题均已修正并通过最终检查；没有删除失败用例、增加跳过或放宽全局门禁。
+由 `scripts/debug/2026-09-30/summarize-provider-model-management.py` 读取明确的当前测试目录，不扫描历史归档。中途编译标点、Compose/测试格式和方法复杂度问题均已修正并通过最终检查；没有删除失败用例、增加跳过或放宽全局门禁。
 
 联合构建后执行 `./scripts/check-all.sh --source`，退出码 0：655 Markdown、215 HXA、35 当前 ADR；839 个生产源码扫描通过，base/en/zh-rCN 共 1879 个资源键一致，秘密扫描通过。`git diff --check` 用于最终差异格式核验。新增 29 个界面资源键均有中英文，不复用硬编码的提示文本。
 

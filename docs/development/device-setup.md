@@ -33,11 +33,11 @@ Android 设备是共享的外部状态，不受 Git worktree 隔离。开始 ins
 权限/locale/网络转发或重启；无法确认空闲时，选择无人使用的设备或新建独立 AVD，不抢占
 未知所有者的会话。需要长期占用时在任务记录中声明设备/API/ABI/用途，不记录真实序列号。
 
-同一设备上的 consumer/developer、主 App/test APK/Runtime companion 安装默认串行。测试
+同一设备上的安装默认串行。按被测渠道配对主 APK 与测试 APK：`consumer` 对应 Hilex（`com.hilex.agent`），`developer` 对应 Hilex Pro（`com.hilex.agent.pro`）。PRoot 和订阅 Runtime 内置于 `developer` 主 APK。测试
 Provider authority 必须由 `${applicationId}` 派生或显式保证变体唯一；固定 authority、端口、
 applicationId、系统 locale、持久 grant 和已安装旧 APK 都可能跨 worktree 冲突。出现
 `INSTALL_FAILED_CONFLICTING_PROVIDER`、`ClassNotFoundException`、找不到测试类或行为与当前
-源码不符时，先核对实际安装的主包、test package、version/commit 对应产物和 companion，
+源码不符时，先核对实际安装的主包、test package、version/commit 对应产物，
 再重装正确的 app/test 配对；不得把被其他分支覆盖的 APK 当作当前实现或平台证据。
 
 设备资源不足或占用冲突属于测试调度问题，不授权降低产品要求、删除断言、跳过安全路径或
@@ -87,7 +87,7 @@ adb -s EMULATOR_SERIAL shell getprop ro.product.cpu.abi
 
 ### 5. 真机安装、启动与日志闭环
 
-先确认目标设备、目标渠道与实际系统边界，再构建当前 developer 测试主包；它尚不等于最终商店/官网 artifact。下列占位符不得替换后提交到仓库：
+先确认目标设备与渠道。下例安装 Hilex Pro 的 Debug 主包；验证 Hilex 标准版时，使用 `:app:assembleConsumerDebug`、`app/build/outputs/apk/consumer/debug/app-consumer-debug.apk`，并将本节 ADB 命令中的目标包名换为 `com.hilex.agent`。Debug 安装只覆盖所测候选。下列占位符不得替换后提交到仓库：
 
 ```bash
 export ANDROID_SERIAL="<adb-device-serial>"
@@ -123,7 +123,7 @@ adb shell dumpsys package com.hilex.agent.pro | \
 
 ### 6. 真机访问本机或远程自建模型
 
-以下用 `8080` 举例，按实际服务端口替换。先分清两个“本机”：手机中的 `127.0.0.1` 是手机自己，开发机中的 `127.0.0.1` 是开发机自己。`ssh -L 8080:127.0.0.1:8080 <ssh-host>` 默认只在开发机的 loopback 上监听，手机不能通过开发机的局域网 IP 访问它。
+以下用 `8080` 举例，按实际服务端口替换；将 `EMULATOR_OR_DEVICE_SERIAL` 替换为已核实的目标序列号。先分清两个“本机”：手机中的 `127.0.0.1` 是手机自己，开发机中的 `127.0.0.1` 是开发机自己。`ssh -L 8080:127.0.0.1:8080 <ssh-host>` 默认只在开发机的 loopback 上监听，手机不能通过开发机的局域网 IP 访问它。
 
 USB 连接调试时优先使用 `adb reverse`，无需向局域网开放模型端口：
 
@@ -133,14 +133,14 @@ ssh -N -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:8080:127.0.0.1:8080 <ssh-host>
 
 # 终端 B：将手机 127.0.0.1:8080 反向到开发机 127.0.0.1:8080
-adb reverse tcp:8080 tcp:8080
-adb reverse --list
+adb -s EMULATOR_OR_DEVICE_SERIAL reverse tcp:8080 tcp:8080
+adb -s EMULATOR_OR_DEVICE_SERIAL reverse --list
 ```
 
 此时 App 或 instrumentation 使用 `http://127.0.0.1:8080/v1`。远程模型服务可以继续只监听远程主机的 `127.0.0.1:8080`；SSH 进程是远程目标的访问者。调试结束后移除 reverse，并在终端 A 按 `Ctrl-C` 停止 SSH：
 
 ```bash
-adb reverse --remove tcp:8080
+adb -s EMULATOR_OR_DEVICE_SERIAL reverse --remove tcp:8080
 ```
 
 只有在验证 Wi-Fi/实际 LAN 路径时，才把 SSH 本地转发绑定到开发机的具体局域网地址：
@@ -160,7 +160,7 @@ lsof -nP -iTCP:8080 -sTCP:LISTEN
 curl --fail --max-time 5 "http://${helix_host_ip}:8080/v1/models"
 
 # 手机：验证 TCP 可达，随后可在 Helix 自定义服务中检查连接
-adb shell nc -zvw 3 "${helix_host_ip}" 8080
+adb -s EMULATOR_OR_DEVICE_SERIAL shell nc -zvw 3 "${helix_host_ip}" 8080
 ```
 
 Ollama 专项使用 `11434`，未提供服务时显式记为跳过。自配 Provider 按当前 HTTP 提示契约保存。无认证模型端口只在可信网络中临时开放；实际模型外发、工具和账号操作仍遵循各自的授权。

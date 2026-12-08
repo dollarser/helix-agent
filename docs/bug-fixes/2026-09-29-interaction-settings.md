@@ -40,8 +40,8 @@ Affected modules: app
 ### 主机验证
 
 - 双渠道 app unit：consumer 921 项（4 条件跳过），developer 969 项（4 条件跳过），共 1,882 通过、0 失败、8 跳过。跳过不计通过。
-- 双渠道 debug APK、AndroidTest APK、lint、detekt 通过。交付日志：`build/interaction-delivery-build.log`；最后测试夹具构建：`build/interaction-draft-oracle-build.log`。
-- 最终格式/静态检查、source gate 与差异检查的运行日志分别为 `build/interaction-final-format.log`、`build/interaction-final-source-gate-r2.log`；差异检查命令为 `git diff --check`。
+- 双渠道 debug APK、AndroidTest APK、lint、detekt 通过。最后一次夹具修正后重新构建。
+- 最终运行格式、静态分析、源码门禁及 `git diff --check`。
 - 本轮没有修改 Dispatcher、effect classifier 或授权执行逻辑；权限、Provider、终端 ADR 在原主题文件更新。
 
 ### API36 定向验证
@@ -50,13 +50,13 @@ Affected modules: app
 
 共同完整集合：`ConversationComposerDeviceTest`、`GroupedNavigationDeviceTest`、`HierarchicalNavigationDeviceTest`、`ProviderSettingsFormDeviceTest`、`ProviderOptionalKeyDeviceTest`、`ChatSubmissionReceiptDeviceTest`、`MessageRegenerateDeviceTest`、`SessionSearchDeviceTest`、`ChatSessionLifecycleDeviceTest`。developer 额外运行 `ProotTerminalSessionDeviceTest`，从独立终端 Activity 验证无会话启动、连接/结算及长命令租约到期。
 
-| 运行目录（均在 `build/` 下） | 原始结果 | 解释 |
+| 渠道与验证阶段 | 原始结果 | 解释 |
 | --- | --- | --- |
-| `interaction-api36-consumer-r4/` | 37/37 通过 | 包含历史列表搜索；不是进程重启阶段 |
-| `interaction-api36-developer-closure/` | 45/45 通过 | 包含草稿竞争修复后的生命周期和真实终端 |
-| `interaction-api36-consumer-closure/` | 41/42 通过 | 此轮未全数通过；最终 APK 的定向结果单列 |
-| `interaction-api36-developer-delivery/` | 12/12 通过 | 最终 APK：生命周期 5、导航 5、重新生成 1、设置确认 1 |
-| `interaction-api36-consumer-delivery/` | 12/12 通过 | 同上；确认修正后的草稿夹具及配置卡可读连接名称 |
+| consumer 第四轮 | 37/37 通过 | 包含历史列表搜索；不是进程重启阶段 |
+| developer 收尾回归 | 45/45 通过 | 包含草稿竞争修复后的生命周期和真实终端 |
+| consumer 收尾回归 | 41/42 通过 | 此轮未全数通过；最终 APK 的定向结果单列 |
+| developer 最终定向验证 | 12/12 通过 | 最终 APK：生命周期 5、导航 5、重新生成 1、设置确认 1 |
+| consumer 最终定向验证 | 12/12 通过 | 同上；确认修正后的草稿夹具及配置卡可读连接名称 |
 
 最终 12 项使用本轮最后的 app/test APK：压力夹具先通过应用服务确认投影确实指向当前临时草稿，再断言身份稳定且没有数据库行；没有降低身份、不入库、发送/停止或权限边界断言。设置验收包含工具超时不生成建议、建议不自动生效、原会话确认、错误会话/模型拒绝、OFF 思考强度与安全 profile 不变。重新生成通过 UI 点击，验证保留一条用户消息、产生新 Turn、旧回答被 supersede。
 

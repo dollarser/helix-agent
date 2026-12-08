@@ -24,7 +24,7 @@
 
 ## 验证记录
 
-验证日志、复制APK、源码摘要、测试清单、模拟器owner与清理凭据位于忽略目录 `build/conversation-convergence/`。重型命令使用 `scripts/debug/2026-09-18/with-host-slot.py`，JDK17、workers=2、parallel=false，每次设备运行使用新建独占模拟器。
+各轮记录了源码摘要、APK、测试清单及模拟器归属与清理结果。重型命令使用 `scripts/debug/2026-09-18/with-host-slot.py`，JDK17、workers=2、parallel=false，每次设备运行使用新建独占模拟器。
 
 - `host-all-final.log`：`./scripts/check-all.sh --all` exit0；全模块JVM、格式/detekt、多变体Lint、debug/release构建、36份锁和两flavor的debug/release APK边界全部通过。
 - `receipt-restore-final.log`：4项回执竞态UI测试通过（已接收附件恢复、确认中旋转、附件修订回执归属、保存后关闭重开）。

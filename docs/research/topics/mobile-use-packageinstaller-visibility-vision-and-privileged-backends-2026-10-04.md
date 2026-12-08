@@ -564,7 +564,7 @@ Mobile Use ADB Bridge
 | APK flags 契约 | `scripts/verify-integrated-runtime-apks.py`、`scripts/tests/test_mobile_use_contract.py` |
 | 设备实验 | 第 9 节 fixture 及其他 MobileUse pilot；未执行不记 passed |
 
-本轮起始 diff 保存在忽略目录 `build/mobile-use-2026-10-04/baseline.patch`，关键未跟踪文件和改前提示词另有副本。并行新增的 Shizuku 依赖、Activity/Service 不得随本轮研究结果被一并视为已审查/可发布。
+并行新增的 Shizuku 依赖、Activity/Service 不得随本轮研究结果被一并视为已审查/可发布。
 
 ---
 
@@ -719,7 +719,7 @@ Model responsibilities:
   --console=plain --max-workers=2 --continue
 ~~~
 
-303 项 JVM tests 是上述范围总数，不是全仓单测数。日志及原始 JUnit 副本位于忽略目录 `build/mobile-use-2026-10-04/`：`isolated-host-passed.log`、`source.log`、`test-summary.json`、`junit/`。`verified-source-sha256.json` 核对本轮 7 个主要 Kotlin/提示词文件与被测候选字节一致；Developer manifest 只验证视觉 Service 的增量保护，不覆盖并行 Shizuku 注册。
+303 项 JVM tests 是上述范围总数，不是全仓单测数。`verified-source-sha256.json` 核对本轮 7 个主要 Kotlin/提示词文件与被测候选字节一致；Developer manifest 只验证视觉 Service 的增量保护，不覆盖并行 Shizuku 注册。
 
 本记录只接受该隔离视觉候选的主机结果，不声称当前整个脏工作树、Shizuku、设备或发布渠道通过。后续修改需要重新验证对应范围。
 
@@ -808,7 +808,7 @@ Mobile Use 不能保证无法检测。Android 可提供控制、屏幕捕获、�
 2. `PluginInstallationService.preview` 明确要求 regular file，生产导入链为 ZIP/JSON；本轮未找到从目录加载插件的入口。标准 第 11.1 节 要求该能力；若产品不实现，应明确定位为标准包的有界导入器，避免宣称完整客户端兼容。
 3. 标准组件解析会验证 stdio/sse，但 endpoint 安装会明确跳过；实际是 Skills + 可支持的 HTTP MCP 子集。应在预览中按组件展示支持/需配置/不支持，不能仅凭包导入成功就声称业务可运行。
 
-分析阶段执行 `./gradlew :extensions:plugin:test --max-workers=2`，**44 项通过**（含 17 项 PortablePluginContractTest）。最初误用 Android 模块任务 `testDebugUnitTest`，任务不存在，改为该纯 JVM 模块的 `test` 后通过。这次通过结果不覆盖当时新指出的全部符合性缺口；日志在 `build/mobile-use-root-2026-10-04/plugin-analysis-test.log`。该阶段只追加分析；随后所有者授权的生产优化见第 28 节。
+分析阶段执行 `./gradlew :extensions:plugin:test --max-workers=2`，**44 项通过**（含 17 项 PortablePluginContractTest）。最初误用 Android 模块任务 `testDebugUnitTest`，任务不存在，改为该纯 JVM 模块的 `test` 后通过。这次通过结果不覆盖当时新指出的全部符合性缺口。该阶段只追加分析；随后所有者授权的生产优化见第 28 节。
 
 ## 27. 建议优化顺序
 
@@ -839,7 +839,7 @@ Mobile Use 不能保证无法检测。Android 可提供控制、屏幕捕获、�
 
 实际采样坐标送入既有 live guard，再用同一坐标注入；拒绝时不重新采样、不回中心、不换后端重放。两次观察间的节点或旋转变化仍直接拒绝，注入后失败仍返回 UNKNOWN。无障碍语义点击使用控件 ACTION_CLICK，没有可添加偏移的坐标；视觉 `ui_gesture` 保留已校验的原始坐标，额外扰动为零。没有加入随机等待或行为伪装，也不据此宣称不可检测。
 
-本次主机执行 `:app:testDeveloperDebugUnitTest --tests com.helix.app.automation.shizuku.*`：19 项通过，含新增 4 项扰动边界测试；Automation 的 125 项报告按未变输入增量复用。developer debug APK 构建、developer AndroidTest Kotlin 编译、`spotlessCheck detekt` 通过。日志位于 `build/mobile-use-click-jitter-2026-10-04/`。设备验证 **not requested**，未验证微信/抖音实际命中率或风控效果，未提交/推送。
+本次主机执行 `:app:testDeveloperDebugUnitTest --tests com.helix.app.automation.shizuku.*`：19 项通过，含新增 4 项扰动边界测试；Automation 的 125 项报告按未变输入增量复用。developer debug APK 构建、developer AndroidTest Kotlin 编译、`spotlessCheck detekt` 通过。设备验证 **not requested**，未验证微信/抖音实际命中率或风控效果，未提交/推送。
 
 ## 30. 开源自动化与应用检测：公开证据及适用边界
 
@@ -892,6 +892,6 @@ Android 提供读取已启用无障碍服务的 API；接收输入的应用可�
 
 环境伪造尚未实现：仍需明确是哪个环境信号、出现什么提示及适用设备。修改 Helix 自身的环境值不能证明其他应用观察到相同变化；不在信息不足时加入全局系统属性改写或第三方 Hook 依赖。当前短按改动不等于完成“防检测”，没有微信/抖音/小红书规避效果证据。
 
-主机验证：`:app:testDeveloperDebugUnitTest --tests com.helix.app.automation.shizuku.*` 的 22 项测试通过（新增 3 项覆盖短按范围、固定显示/同点和非法坐标）；`:app:assembleDeveloperDebug`、`:app:compileDeveloperDebugAndroidTestKotlin`、`spotlessCheck detekt` 及 APK 静态边界检查通过。APK 检查中的 consumer 使用既有制品，本轮只重建 developer。日志位于 `build/mobile-use-touch-press-2026-10-04/`。本增量设备验证 **not requested**，未安装或操作账号，未提交/推送。
+主机验证：`:app:testDeveloperDebugUnitTest --tests com.helix.app.automation.shizuku.*` 的 22 项测试通过（新增 3 项覆盖短按范围、固定显示/同点和非法坐标）；`:app:assembleDeveloperDebug`、`:app:compileDeveloperDebugAndroidTestKotlin`、`spotlessCheck detekt` 及 APK 静态边界检查通过。APK 检查中的 consumer 使用既有制品，本轮只重建 developer。本增量设备验证 **not requested**，未安装或操作账号，未提交/推送。
 
 随后所有者明确要求模拟器验证，状态更新为本次限定范围 **passed**：API36 Shizuku 和 API34 应用 Root 各完成 3 次生产路径短按，DOWN/UP/click 计数一致，实测分别为 98/73/101 ms 和 125/122/111 ms；预取消、只读及授权边界检查通过。实际时长可能超过请求的 120 ms 上限，不能称为严格实时保证。测试夹具的独立进程、API36 遮挡与状态等待问题已修复；最终结果见[模拟器验证记录](../../evidence/development/mobile-use-touch-press-device-2026-10-04.md)。这不证明检测规避、真实账号兼容或完整取消时序矩阵。

@@ -4,7 +4,7 @@
 
 所有者最后明确选择“复用高级版已有的 Bash／Linux Job”。本轮在 `5cfc9e2399d28f2131843ab9961a329cb5b0b59d` 工作区完成接线和主机验证；本记录末节维护实际验证结果，不从历史 Ready/Plus 测试推导当前桥接通过。实现轮次保留其他代理修改，未提交或推送；设备和真实账号未请求。随后所有者于 2026-10-02 追加本地提交授权：固定候选及复建材料与 Bash/Job 接入按依赖分开提交，不推送，不把提交视为设备验收。
 
-此决定替代 HXA-240 最初的独立媒体 Service / 五操作模板。`runtime/media`、新 Service/JNI、`media.capabilities/inspect/process` 注册、共用 App 依赖及无调用方的 workspace 发布草稿已退出生产源码；字节和清单保存在 ignored `build/hxa240/retired-media-runtime/`，不是新的组件或发行包。原 Ready/Plus 文档继续作为编译实验历史。
+此决定替代 HXA-240 最初的独立媒体 Service / 五操作模板。`runtime/media`、新 Service/JNI、`media.capabilities/inspect/process` 注册、共用 App 依赖及无调用方的 workspace 发布草稿已退出生产源码，不是新的组件或发行包。原 Ready/Plus 文档继续作为编译实验历史。
 
 ## 生产接线
 
@@ -60,9 +60,9 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 
 当前验证命令及结果文件：
 
-- `bash scripts/debug/2026-10-02/validate-hxa240-host.sh`：联合单测、detekt/Spotless、双渠道 lint/APK/AndroidTest；原始日志 `build/hxa240/host.log`。
+- `bash scripts/debug/2026-10-02/validate-hxa240-host.sh`：联合单测、detekt/Spotless、双渠道 lint/APK/AndroidTest。
 - `python3 -O scripts/debug/2026-10-02/test-ffmpeg-proot-package.py`：候选身份、完整闭包、重复提取、损坏拒绝与旧输出保留。
-- `python3 scripts/debug/2026-10-02/verify-hxa240-apks.py`：实际两渠道 APK、原生字节/16 KiB 静态检查、移除旧 Service、Standard 排除和同基线包体增量；结果 `build/hxa240/apk-media-verification.json`。
+- `python3 scripts/debug/2026-10-02/verify-hxa240-apks.py`：实际两渠道 APK、原生字节/16 KiB 静态检查、移除旧 Service、Standard 排除和同基线包体增量。
 - 原 `scripts/check-all.sh --source` 和 `--artifacts` 继续适用。所有设备状态为 **not requested**。
 
 ### 最终主机与制品结果
@@ -89,7 +89,7 @@ H.264/HEVC 的 MediaCodec 路径继续依赖设备，历史异步参数只是候
 
 以上对照是保留的接入前 APK，不是新建两个 worktree 强制构建的对照实验；净变化含当前接线/打包差异，不应当作 FFmpeg 原生文件展开大小。完整 FFmpeg 原生载荷仍为 10,080,568 bytes；这两个指标均低于 25 MB 门槛。当前 Consumer SHA 为 `c52b837f3915a831c3ee7958841b7d7d068b37e8533bbf3f6e86e93596c2ce59`，Developer SHA 为 `20733ac4f165038bec3256c5b2ab93ad2028e4e82c9578ee535f049048e70d20`。
 
-精确 XML 汇总、命令统计、APK/对照哈希与对照来源保存在 `build/hxa240/host-summary.json`，原 APK 分析位于 `apk-media-verification.json`。最终 `scripts/check-all.sh --source` 已通过（exit 0）：695 个 Markdown、223 个 HXA、35 个当前 ADR、多语言 1941 个资源键一致，秘密扫描通过；`git diff --check` 通过。该结果只覆盖实际执行的源码/文档与制品门禁，不包含设备或真实账号验收。
+另行分析了原 APK。最终 `scripts/check-all.sh --source` 已通过（exit 0）：695 个 Markdown、223 个 HXA、35 个当前 ADR、多语言 1941 个资源键一致，秘密扫描通过；`git diff --check` 通过。该结果只覆盖实际执行的源码/文档与制品门禁，不包含设备或真实账号验收。
 
 AGP 配置采用原模块的 DSL，Job 测试分别验证合法身份和非法 ID 拒绝。表中结果对应加入发布前权限复查后的最终源码。
 
@@ -130,7 +130,7 @@ AGP 配置采用原模块的 DSL，Job 测试分别验证合法身份和非法 I
 
 最终覆盖安装 Developer Debug SHA-256 `4c732c9b42088f48225743747d756ff05ce86a9804552432cf77f453dd73cac4`，AndroidTest SHA-256 `f571265ede346432f1c47ca86471e03b684c04571f79a78d47ec23e79f6434ef`；ADB 已分别核对安装字节。未清空日常模拟器数据；测试终端均 stop/settle，直接 app-UID 对照的临时文件已清理。旧终端须重新打开才使用更新后的 guest 映射。初次 Gradle socket 沙箱失败、格式门禁失败、字体无变化失败和未加单模式 deadline 的 HEVC timeout 保留为前置失败，不计入最终绿色结果。
 
-原始日志、对照探测、源码/安装制品身份保存在 ignored `build/hxa240-media-2026-11-12/`。此次不包含真机/OEM、API29、完整编码器/色彩空间或真实模型选择命令的用户旅程，也不将 synthetic fixture 当成真实用户媒体。没有提交或推送。
+此次不包含真机/OEM、API29、完整编码器/色彩空间或真实模型选择命令的用户旅程，也不将 synthetic fixture 当成真实用户媒体。没有提交或推送。
 
 ## 2026-11-12 后续：修复同步 MediaCodec，而非绕到异步模式
 
@@ -140,7 +140,7 @@ AGP 配置采用原模块的 DSL，Job 测试分别验证合法身份和非法 I
 
 补丁已进入 `ffmpeg-ready/recipe.json`，固定 patch SHA 与目标文件修改前/后 SHA。`source_patches.py` 验证原始来源不变，单独生成并校验补丁源码树；非目标路径、源码漂移、patch 漂移和输出 SHA 不符均拒绝。分发 ZIP 含 patch、helper、recipe 与 LGPL说明；应用准备器和独立 APK verifier 的精确身份锁均显式更新，未放宽字节/ABI/组件断言。原生载荷 10,080,568 → 10,080,024 bytes（减少544），仍低于25,000,000 bytes；ZIP 4,737,982 → 4,740,668 bytes，增加部分为可复建材料。
 
-重建的 arm64 与 macOS companion 均来自同一固定来源/补丁。原40项host媒体回归、11项补丁与制品检查通过。新的固定ZIP SHA-256：`e438d5fdfcb427586d1040d0f70c948dc982923ac0e61f32b19a9355c8be0640`。原始对照、重建、完整门禁与设备结果在 ignored `build/hxa240-sync-2026-11-12/`；前一节的同步限制属于修复前观察，不代表新候选结论。
+重建的 arm64 与 macOS companion 均来自同一固定来源/补丁。原40项host媒体回归、11项补丁与制品检查通过。新的固定ZIP SHA-256：`e438d5fdfcb427586d1040d0f70c948dc982923ac0e61f32b19a9355c8be0640`。前一节的同步限制属于修复前观察，不代表新候选结论。
 
 后续最终结算：完整 `scripts/check-all.sh --debug` exit0，398项主机脚本检查通过，Debug单测/静态检查/双渠道lint/APK/AndroidTest编译与独立制品边界通过。第一轮独立APK verifier因旧artifact identity拒绝新载荷，显式更新为新精确身份后整门重跑通过，未移除该校验。
 
@@ -161,7 +161,7 @@ AGP 配置采用原模块的 DSL，Job 测试分别验证合法身份和非法 I
 - `ProotMediaTerminalDeviceTest`：实际 FFmpeg/ffprobe 版本与中文路径音频转换，无 linker 错误。
 - `ProotMediaJobDeviceTest`：正式 Dispatcher → detached Job，1,200,000 bytes snapshot、多份媒体产物、原任务重复收取不重放且保持字节。
 
-此结果替代上一节 API33 完整旅程 blocked 的当前结论，历史失败保留。仍仅为模拟器软件 MediaCodec 组件路径，不代表真实硬件/OEM/API29、真实模型媒体旅程或最终 Release/R8 验收。没有修改产品源码、提交或推送。原始日志、JUnit、安装字节与可恢复状态位置记录在 ignored `build/hxa240-api33-clean-2026-11-12/`；复用候选的完整门禁来源为 `build/goal-gateway-refactor-2026-11-12/summary.json`，没有把复用门禁描述为本次重跑。
+此结果替代上一节 API33 完整旅程 blocked 的当前结论，历史失败保留。仍仅为模拟器软件 MediaCodec 组件路径，不代表真实硬件/OEM/API29、真实模型媒体旅程或最终 Release/R8 验收。没有修改产品源码、提交或推送。没有把复用门禁描述为本次重跑。
 
 ## 2026-11-13：0.0.11 OnePlus 真机接续
 

@@ -220,7 +220,7 @@ Files by Google 把“从回收站恢复”和“永久删除选中项并确认�
 
 API 29 的 `untrusted_app` 在恢复普通文件时收到 SELinux `{ link }` 拒绝，界面未报告恢复成功，磁盘保留原回收站条目。采用独占文件创建保证目标被抢先占用时停止恢复。文件大小超出可用空间、读取/写入或校验失败时保留原件，供用户检查目标后重试。[Android StandardOpenOption.CREATE_NEW](https://developer.android.com/reference/java/nio/file/StandardOpenOption#CREATE_NEW)
 
-API 29、36 的最终 Developer Debug 隔离候选均通过真实文件移入、恢复后正文核对与永久删除；清空确认之后新增的条目保留，跨页清空部分失败后只重试已确认的失败项。三项各在两台模拟器实际执行，无跳过。回执在 `build/lifecycle-optimization/final/api29.log` 和 `api36.log`。
+API 29、36 的最终 Developer Debug 隔离候选均通过真实文件移入、恢复后正文核对与永久删除；清空确认之后新增的条目保留，跨页清空部分失败后只重试已确认的失败项。三项各在两台模拟器实际执行，无跳过。
 
 ## Decision history — 2026-12-06：文件浏览与会话工作目录
 

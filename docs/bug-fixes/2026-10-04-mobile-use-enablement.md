@@ -40,7 +40,7 @@ bash scripts/check-docs.sh
 git diff --check
 ```
 
-当前验证日志：ignored `build/mobile-use-partial-host.log`。保留其他未提交工作。
+保留其他未提交工作。
 
 ## Residual risk
 

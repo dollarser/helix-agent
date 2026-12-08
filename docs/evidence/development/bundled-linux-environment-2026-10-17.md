@@ -34,7 +34,7 @@ Owner 随后追加独立 ARM64 模拟器、真实 Qwen、最终 R8 和本地候�
 
 ## 当前验证
 
-原始命令日志位于忽略目录 `build/hxa305/`，临时复现/统计脚本位于忽略的本轮 debug 目录。所有文件与链接测试均用合成临时数据。
+临时复现/统计脚本位于忽略的本轮 debug 目录。所有文件与链接测试均用合成临时数据。
 
 - `:runtime:proot-app:testDebugUnitTest --tests '*ProotRuntimeRemovalTest'` 修复前 5 项中 3 项失败，准确覆盖目录链接、根链接与悬空链接；失败保存在 `removal-regression-before.log`。修复后该套件新增作业 payload 反例，共 6 项通过。
 - `./gradlew :runtime:proot-core:test :runtime:proot-app:testDebugUnitTest :runtime:proot-client:testDebugUnitTest :app:testDeveloperDebugUnitTest :app:testConsumerDebugUnitTest :app:compileDeveloperDebugAndroidTestKotlin :app:compileConsumerDebugAndroidTestKotlin` 退出 0，见 `targeted-final.log`。安装套件 29 项、删除套件 6 项、日志套件 11 项均通过。新增共 14 项 JVM 回归（9 项安装事实/并发/失败、4 项删除、1 项日志链接清理），并加强原有两个更新/孤立目录清理测试。旧人工验证存储及其 9 项测试随旧机制删除，边界由实际安装事实回归替代，未跳过失败测试。

@@ -22,7 +22,7 @@
 - TurnReviewResolutionDeviceTest
 - ChatScreenProjectionDeviceTest
 
-结果：19/19 passed / 0 failed / 0 skipped。最终日志：`build/hxa229-closeout/api36-app-final/instrumentation.txt`、`test-logcat.txt`；TestRunner 同时报告 `19 tests, 0 failed, 0 ignored`。
+结果：19/19 passed / 0 failed / 0 skipped。TestRunner 同时报告 `19 tests, 0 failed, 0 ignored`。
 
 ### Provider-neutral presentation boundary
 
@@ -61,7 +61,7 @@ TurnReviewResolutionDeviceTest 给 NEEDS_REVIEW ToolCall 持久化 modelIntent�
 
 结果：9/9 passed / 0 failed / 0 skipped。
 
-最终日志：`build/hxa229-closeout/api36-storage/instrumentation.txt`、`test-logcat.txt`。真实关闭并重新打开 Room 后，COMPLETED / AWAITING_APPROVAL / DENIED / FAILED / NEEDS_REVIEW 的 intent、args、state 保持一致；同一业务 args 的 hash 不随 intent/state 变化。此项是 database reopen，不是额外 OS kill/relaunch。Export 包含 durable intent 并经过 SessionExportSanitizer；synthetic secret 被标记为 redacted，输出只含 sanitizer 结果。
+真实关闭并重新打开 Room 后，COMPLETED / AWAITING_APPROVAL / DENIED / FAILED / NEEDS_REVIEW 的 intent、args、state 保持一致；同一业务 args 的 hash 不随 intent/state 变化。此项是 database reopen，不是额外 OS kill/relaunch。Export 包含 durable intent 并经过 SessionExportSanitizer；synthetic secret 被标记为 redacted，输出只含 sanitizer 结果。
 
 ## 制品与可复跑入口
 
@@ -76,7 +76,7 @@ TurnReviewResolutionDeviceTest 给 NEEDS_REVIEW ToolCall 持久化 modelIntent�
 ## 本轮失败与修正
 
 - 并发 host unit 输出目录导致 `EOFException`，停止并发写入后完整 gate 重跑通过；不将旧报告算本次结果。
-- AVD 占用、启动退出、错误的默认 instrumentation runner、启动前 all-buffer logcat 退出 255、已用端口等失败均发生于测试前，日志保留在 `build/hxa229-closeout/` 各轮目录，不计通过。
+- AVD 占用、启动退出、错误的默认 instrumentation runner、启动前 all-buffer logcat 退出 255、已用端口等失败均发生于测试前，不计通过。
 - 首次实际 App suite 为 18 项 / 4 失败：3 项新增 Compose 断言误把 Surface 容器当作 Text；1 项把合法 Enqueued 回执强转 Accepted。修正节点选择与 durable batch settlement 等待，保留失败/审批断言，并加入 projection 用例后最终 19/19 通过。
 - 库级 lint 的 Root alias `SdCardPath` 既有误报及局部标注详见完成记录；没有改变权限或 Root 行为。
 

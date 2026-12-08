@@ -7,7 +7,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Context
 
-HXA-228 重新校正会话权限名称与实际 ALLOW/ASK/DENY 语义。旧 `READ_ONLY` 实际允许用户逐次批准写入，与“只读”名称冲突；旧 `WORKSPACE` 又自动放行远端业务写，与“只信任工作区”心智不一致。项目尚未发布，因此直接采用当前 clean-slate 契约（内部 configVersion 固定为 1），不保留旧枚举名、旧字符串解析或迁移别名。工具可用性与操作授权继续分开，统一 resolver 负责判定。
+HXA-228 重新校正会话权限名称与实际 ALLOW/ASK/DENY 语义。旧 `READ_ONLY` 实际允许用户逐次批准写入，与“只读”名称冲突；旧 `WORKSPACE` 又自动放行远端业务写，与“只信任工作区”心智不一致。当前授权配置使用 HXA-228 定义的预设（内部 configVersion 固定为 1），不保留旧枚举名、旧字符串解析或迁移别名。工具可用性与操作授权继续分开，统一 resolver 负责判定。
 ## Decision
 
 ### 1. 四个会话预设与一个自定义模式
@@ -97,9 +97,11 @@ Workspace 绑定使用稳定 ID、规范根及版本；路径包含性必须处�
 
 只有用户 UI 动作可选择模式；模型、网页、MCP、Skill、脚本不得修改模式、根目录绑定或自身审批规则。模式可作为只读运行上下文告知模型。
 
+首次启动展示可跳过的系统权限页，点「继续」即可完成引导，之后仍可在设置中授权。此页不设置 Agent 的会话权限。
+
 App 全局「新会话默认模式」优先使用用户已保存的预设；仅在确认没有保存过该偏好时使用 `FULL_ACCESS`（完全访问）。读取失败、记录损坏或已有会话缺少授权快照，不等于没有全局偏好，不得据此提升权限。新建会话按当时有效的默认值保存独立权限快照；复制、分叉、导入为新会话时也使用该默认值，不继承来源授权或审批。更改全局默认、升级或重启均不改写已有会话的预设或 CUSTOM 规则。
 
-正式上线前采用当前完整规则的内部版本 1：旧 `WORKSPACE`、旧 `READ_ONLY=ASK` 及旧规则快照不提供运行时兼容、别名解析或数据库迁移。所有当前 fixtures、默认行和审计断言使用当前枚举及 `configVersion=1`；相同历史版本数字不代表规则兼容，旧测试数据按外部处理或明确目标后干净安装处理。
+当前完整规则使用内部版本 1：旧 `WORKSPACE`、旧 `READ_ONLY=ASK` 及旧规则快照不提供运行时兼容、别名解析或数据库迁移。所有当前 fixtures、默认行和审计断言使用当前枚举及 `configVersion=1`；相同历史版本数字不代表规则兼容，旧测试数据按外部处理或明确目标后干净安装处理。
 
 CUSTOM 保存版本、来源预设及各范围规则；切换到预设后自定义草案不生效，重新选择 CUSTOM 才恢复。工具启用状态独立于模式，切换模式不重新启用工具。持久化的是设置，不是可复用的逐调用 proof。
 
@@ -121,7 +123,7 @@ CUSTOM 保存版本、来源预设及各范围规则；切换到预设后自定�
 下方带日期的 Decision history 保留演进理由与原候选证据，不能将当时“首版/当前/未实现”当作今日规范。现行会话预设见上方 Decision 第 1～5 节；Mobile Use 当前采用以下已接受契约：
 
 - 全局插件配置保存应用范围、截图共享和显示设置，会话只保存插件选择。无范围记录默认全手机，损坏/读取失败不回落；有效范围身份由原会话选择和全局配置派生。无额外 TTL/动作数；锁屏/断连仅停止物理资格，不撤销用户配置。
-- 按能力与就绪选择 Root → 已连接电脑 ADB helper → Shizuku → Accessibility；原节点/frame/显示固定实际后端实例，失败或 UNKNOWN 不跨后端重放。电脑 helper 当前在 Advanced Debug/Release、API31+ 提供，不仅限早期 Debug 原型。
+- 按能力与就绪选择 Root → 已连接电脑 ADB helper → Shizuku → Accessibility；原节点/frame/显示固定实际后端实例，失败或 UNKNOWN 不跨后端重放。电脑 helper 当前在 Hilex Pro（developer）的 Debug/Release、API31+ 提供，不仅限早期 Debug 原型。
 - 坐标采用真实观察、单次凭据、窗口/显示/范围/几何检查与动作后核验，不比较全树或局部像素静止。语义令牌保留目标路径/fingerprint及有界交互上下文重验。完整采集与模型投影分别限额，详见 2026-11-09 决定。
 - 后台显示跨 Turn 复用；helper 死亡与宿主死亡分开，存活宿主持有的原屏可按原身份接管，不能复活旧输入凭据或重放动作。正常释放保留 Android task 的限定行为与焦点清理不等于全 OEM 保证。
 - 原生截图共享覆盖本会话当前及以后用户选择的模型；普通附件/其他来源不借用该许可。每次采集核验有效操作范围及截图共享选择。成功的 `ui_screenshot` 直接结果按活动原会话、原 Turn 的工具消息和附件绑定回填；投影及字节读取核验实际内容与接收方，无需重查截图来源或原采集范围。
@@ -134,7 +136,7 @@ CUSTOM 保存版本、来源预设及各范围规则；切换到预设后自定�
 - 不询问时一律拒绝：适合 CI 的 DSH never/dontAsk，不是此处免确认语义，可将来独立增加。
 - 关闭所有 Policy 与审计：不必要；显式模式是授权来源，工具仍经统一执行管线。
 - 用命令匹配保证工作目录/禁止写入边界：不能成立；rm -rf dir 匹配只承担有限删除提醒，不作为其他效果约束的证据。
-- 保留旧 `WORKSPACE` / 旧 `READ_ONLY` 枚举、字符串别名或迁移适配：产品未发布且所有者明确不要求兼容，拒绝双轨授权；直接按当前契约重构，内部版本保持 1。
+- 保留旧 `WORKSPACE` / 旧 `READ_ONLY` 枚举、字符串别名或迁移适配：HXA-228 选择统一使用当前预设，内部版本保持 1。
 - 仅凭 seccomp socket 过滤宣称共享 UID PRoot 完整禁网：探针已发现继承 FD 与进程委托缺口，不能作为保证；同 APK isolated UID 又不直接支持现有 RootFS/工作目录路径。本轮按所有者决定保留现状，不新增独立 Runtime APK 或文件代理。
 - 自动分类器决定放行：不是四个预设与自定义规则的必要条件，本次不引入。
 ## Consequences
@@ -813,7 +815,7 @@ VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同�
 
 2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
 
-另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。本地验收回执保存在 `build/floating-journey/` 下的 `accepted-fixed-api36/instrumentation.txt`、`asr-cold-api36/instrumentation.txt` 和 `daily-install.json`。
+另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。
 
 ### Decision history — 2026-11-29：缩小常驻手机控制条，保留失败后的会话入口
 
@@ -823,7 +825,7 @@ VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同�
 
 API 36 上曾实测到控件节点已消失、无障碍全屏截图首帧仍含旧按钮；不能把 View 移除或等待两帧当作旧缓冲区一定消失。控制窗现先提交透明帧，再移除窗口并确认物理操作可继续；未收到帧提交确认时沿原有超时拒绝操作，不派发坐标输入。此保证针对 Helix 自己的主屏操作和截图，不替其他应用或系统截图过滤窗口。[Android 帧提交回调](https://developer.android.com/reference/android/view/ViewTreeObserver#registerFrameCommitCallback(java.lang.Runnable))
 
-本次最终完整 Debug 门禁通过。API 36 独立模拟器窗口回归连续两轮各 16/16（含实际无障碍整屏首图、原接管按钮位置下层点击与读屏节点过滤），应用浮窗旅程 3/3（含启动失败提示、手动重试与恢复原会话）。日用 Helix_API_36 已保留数据安装同一 Developer Debug APK，核验摘要并启动主页面。证据：`build/compact-bar-20261129/windows-10-{1,2}.log`、`build/compact-chat-20261129/debug-stable.log`、`journey-stable/instrumentation.txt` 和 `daily.json`（后两项位于同一验收目录）。
+本次最终完整 Debug 门禁通过。API 36 独立模拟器窗口回归连续两轮各 16/16（含实际无障碍整屏首图、原接管按钮位置下层点击与读屏节点过滤），应用浮窗旅程 3/3（含启动失败提示、手动重试与恢复原会话）。日用 Helix_API_36 已保留数据安装同一 Developer Debug APK，核验摘要并启动主页面。
 
 ### Decision history — 2026-11-29：在浮窗核对当前审批，区分接管和关闭入口
 
@@ -831,11 +833,11 @@ API 36 上曾实测到控件节点已消失、无障碍全屏截图首帧仍含�
 
 “接管”向原任务提交停止请求，申请停止期间显示“正在停止”。任务结束后的“关闭入口”仅撤去返回控件，原会话仍可从历史打开。
 
-原生窗口模块在 API 29 通过 15 项窗口、手势与恢复测试，并另验真实强停后恢复；API 36 通过 16 项，包含无障碍截图。两端覆盖中英文、常规及两倍字号、长目标滚动和排队请求换项。设备回执位于 `build/mobile-overlay-review-5626/accepted-5626.log`、`accepted-5628.log` 和 `accepted-force-stop.log`。
+原生窗口模块在 API 29 通过 15 项窗口、手势与恢复测试，并另验真实强停后恢复；API 36 通过 16 项，包含无障碍截图。两端覆盖中英文、常规及两倍字号、长目标滚动和排队请求换项。
 
-浮窗聊天仍使用原会话页面。输入法出现时按系统报告的可用高度调整窗口；短窗口可滚动到编辑区。API 36 在 1.5 倍字号下复现过固定高度使键盘遮住编辑器。修复后窄竖屏 4/4（含宿主审批摘要映射）、横屏 3/3，均使用 Gboard 拼音选中“你好”，并经过多行草稿收起重开及选择题流程。回执为 `build/chat-panel-5610/port12.log` 与 `land12.log`。[Android 窗口与输入法 Insets](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
+浮窗聊天仍使用原会话页面。输入法出现时按系统报告的可用高度调整窗口；短窗口可滚动到编辑区。API 36 在 1.5 倍字号下复现过固定高度使键盘遮住编辑器。修复后窄竖屏 4/4（含宿主审批摘要映射）、横屏 3/3，均使用 Gboard 拼音选中“你好”，并经过多行草稿收起重开及选择题流程。[Android 窗口与输入法 Insets](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
 
-2026-11-30，完整 `scripts/check-all.sh --debug` 通过。日用 `Helix_API_36` 保留数据覆盖安装通过上述聊天旅程的普通 Developer Debug APK，已比对设备端摘要并启动主页面。完整门禁与安装记录位于 `build/floating-review-20261129/debug-accepted.log` 和 `daily.json`。
+2026-11-30，完整 `scripts/check-all.sh --debug` 通过。日用 `Helix_API_36` 保留数据覆盖安装通过上述聊天旅程的普通 Developer Debug APK，已比对设备端摘要并启动主页面。
 
 ### Decision history — 2026-11-30：审批首屏与读屏审阅
 

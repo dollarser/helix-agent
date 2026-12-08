@@ -1,6 +1,8 @@
 # 当前实施状态
 
-更新：2026-12-01。本页只维护当前能力、事实来源与开放边界；当前对话决定工作范围，操作范围遵循当前任务与 AGENTS 的有效授权。历史命令、统计和安装流水留在原任务/证据，不在这里重复。
+更新：2026-12-08。Hilex 0.1.0 已通过 GitHub 和 ModelScope 直接分发，Standard 和 Pro 均提供 Android 10 及以上使用的 ARM64 APK。[下载、校验与预览版过渡说明](../product/releases/v0.1.0.md)
+
+本页只维护当前能力、事实来源与开放边界；当前对话决定工作范围，操作范围遵循当前任务与 AGENTS 的有效授权。历史命令、统计和安装流水留在原任务/证据，不在这里重复。
 
 ## 当前能力与唯一说明入口
 
@@ -30,37 +32,37 @@
 | 语音与模型 | 本机 Melo 朗读仍待在指定耳机上核对播放、停止与断开。云端语音的服务容量和指定声学场景分别验收。真实 token 偏差与物理内存峰值尚缺测量。[云端服务](tasks/HXA-307.md) · [本机朗读](tasks/HXA-310.md) |
 | 单设备功能与恢复 | 按受影响路径核实明确的取消、恢复及资源故障。Owner 已关闭多设备／OEM／API 扩展与长期稳定性补测，未实测的组合保留为未覆盖。[资源复核](../evidence/development/resource-gate-review-2026-10-12.md) |
 | 未启动的扩展 | 生产子 Agent、远程、hooks/LSP、模型 PTY 等仍需独立需求与决策。[候选索引](candidate-decisions.md) |
-| 正式发行 | 选定渠道、正式签名与升级身份后，再做候选包验收及提交准备。OAuth 自有 HTTPS/App Link 也依赖发行身份。[发行与外部条件](roadmap.md#发行与外部条件) |
+| 正式发行 | 0.1.0 已直接分发。后续商店渠道、材料提交以及 OAuth 自有 HTTPS/App Link 的配置仍按各自条件决定。见[发行与外部条件](release-readiness.md)。 |
 
 ## 最新验收及未通过项
 
 **12-01 开发预览候选**　0.0.13 随包帮助修订后的冻结候选已完成本轮本地验收。完整主机门禁通过，API 36 双渠道 Debug Room 核心各 36/36、隔离 Release 基础旅程各 4/4，Developer Debug 登录账号模型 15/15。Standard 专用夹具的 Office 原件 MIME 与重试两项均通过，清理效果已核对。日用模拟器已覆盖安装新版 Developer Debug，设备回读摘要与冻结包一致。[本地候选、专项与发版边界](../evidence/development/v0.0.13-candidate.md)
 
-**11-29 静态预览编码复用**　最终候选在 API 36 Developer Debug 同机对照中，480 px 静态预览三个 8 秒窗口共读取 80→84 次，JPEG 编码由 80 次降至 3 次。读取中位耗时为 28.36→21.00 ms，P95 为 125.30→123.10 ms。动画窗口的 79 次读取对应 79 次编码，各窗采到 5 种画面。隐藏预览时两版均为零读取、零编码。无探针候选通过 8 项缓存、1 项实际后台显示和 17 项预览 UI 测试，日用 `Helix_API_36` 已覆盖安装并核对 APK 摘要。性能数据见 `build/preview-final-ab/summary.json`，设备和安装回执见 `build/static-preview-release/recheck/{verified-device,daily-install}.json`。
+**11-29 静态预览编码复用**　最终候选在 API 36 Developer Debug 同机对照中，480 px 静态预览三个 8 秒窗口共读取 80→84 次，JPEG 编码由 80 次降至 3 次。读取中位耗时为 28.36→21.00 ms，P95 为 125.30→123.10 ms。动画窗口的 79 次读取对应 79 次编码，各窗采到 5 种画面。隐藏预览时两版均为零读取、零编码。无探针候选通过 8 项缓存、1 项实际后台显示和 17 项预览 UI 测试，日用 `Helix_API_36` 已覆盖安装并核对 APK 摘要。
 
-**11-29 双渠道发版验收**　修正缓存函数的 Detekt `ReturnCount` 后，冻结候选通过 `scripts/check-all.sh --all`。首次设备验收中，两套夹具按旧描述查找 `tools_search`，在返回脚本化工具调用前中断。改为按请求中唯一的规范工具名匹配后，使用与失败轮逐字节相同的应用 APK 在 API 36 模拟器复验：Standard 和 Developer 的隔离签名 Release/R8 会话流程各 1/1 通过，覆盖工具结果回填、进程重启与取消；Debug Room 核心组各 36/36 通过，零跳过、零未完成。夹具回归 2/2 通过。完整门禁回执为 `build/static-preview-release/recheck/release-all.exit`，设备复验与首次失败记录索引见 `build/static-preview-release/recheck/fixture-repair/device-handoff.json`。本轮设备范围为模拟器。
+**11-29 双渠道发版验收**　修正缓存函数的 Detekt `ReturnCount` 后，冻结候选通过 `scripts/check-all.sh --all`。首次设备验收中，两套夹具按旧描述查找 `tools_search`，在返回脚本化工具调用前中断。改为按请求中唯一的规范工具名匹配后，使用与失败轮逐字节相同的应用 APK 在 API 36 模拟器复验：Standard 和 Developer 的隔离签名 Release/R8 会话流程各 1/1 通过，覆盖工具结果回填、进程重启与取消；Debug Room 核心组各 36/36 通过，零跳过、零未完成。夹具回归 2/2 通过。本轮设备范围为模拟器。
 
-**11-29 后台预览清晰度**　API 36 Developer Debug 在 1080 × 2400、420 dpi 下，294 px 宽的聊天小窗由 240 px 升至 480 px 档。按后台原图等比缩小并对齐，固定信息文字区域的灰度均方根误差由 14.94 降至 10.02（0–255）。同一静态图在 API 36 上交替测量两档，各预热 10 次、计时 40 次，缩放加 JPEG 编码中位数由 1.28 ms 增至 3.87 ms。无探针候选的预览界面回归 17/17 通过。双方截图和回执在 `build/preview-clarity/`；本次未使用物理设备。
+**11-29 后台预览清晰度**　API 36 Developer Debug 在 1080 × 2400、420 dpi 下，294 px 宽的聊天小窗由 240 px 升至 480 px 档。按后台原图等比缩小并对齐，固定信息文字区域的灰度均方根误差由 14.94 降至 10.02（0–255）。同一静态图在 API 36 上交替测量两档，各预热 10 次、计时 40 次，缩放加 JPEG 编码中位数由 1.28 ms 增至 3.87 ms。无探针候选的预览界面回归 17/17 通过。本次未使用物理设备。
 
-**11-29 Mobile Use 后台帧缓存**　Helper 在显示生命周期内复用 RGBA 位图，带行填充时复用紧凑缓冲区。API 36 arm64 Developer Debug 在同一次启动中先测基线、再测候选，两版使用同一聊天页测试 APK，各完成 12 个窗口、60 次工具截图。动画下缓存位图分配速率从约 69.4 MiB/s 降至稳态 0，更新率保持约 10 帧/s。预览关闭和开启时 Helper CPU 分别从 12.2% 降至 5.6%、13.4% 降至 6.0%（单核为 100%）。截图延迟随窗口波动。双渠道 Debug 门禁通过。无探针像素与边界回归 6/6，生产后台显示场景 1/1，覆盖实际截图、跨轮复用及撤权释放。日用模拟器已覆盖安装并核对无探针候选摘要。同机数据和原始回执位于 `build/preview-cache-opt/device-ab-20261129-063554/`。
+**11-29 Mobile Use 后台帧缓存**　Helper 在显示生命周期内复用 RGBA 位图，带行填充时复用紧凑缓冲区。API 36 arm64 Developer Debug 在同一次启动中先测基线、再测候选，两版使用同一聊天页测试 APK，各完成 12 个窗口、60 次工具截图。动画下缓存位图分配速率从约 69.4 MiB/s 降至稳态 0，更新率保持约 10 帧/s。预览关闭和开启时 Helper CPU 分别从 12.2% 降至 5.6%、13.4% 降至 6.0%（单核为 100%）。截图延迟随窗口波动。双渠道 Debug 门禁通过。无探针像素与边界回归 6/6，生产后台显示场景 1/1，覆盖实际截图、跨轮复用及撤权释放。日用模拟器已覆盖安装并核对无探针候选摘要。
 
 **11-29 长聊天搜索、历史定位与流式跟随**　展示、搜索与历史定位共用时间线行索引。相同查询在同一窗口投影上复用匹配结果，窗口或流式内容变化后重新匹配。流式跟随按实际布局滚动。双渠道 Debug 主机门禁通过。API 36 arm64 Developer Debug 的时间线和消息交互设备回归 13/13 通过，覆盖连续增长、上滑后保持阅读位置及显式回到最新。[Compose 性能实践](https://developer.android.com/develop/ui/compose/performance/bestpractices)
 
 每轮使用同一份 2,000 Turn 夹具，按基线、候选、候选、基线交替安装。每版每项交互测 6 次。首轮搜索输入至旧消息可见的中位数从 833 增至 1,017 ms；消除重复扫描后，复测同轮基线与最终候选分别为 1,125 和 930 ms。复测历史跳转为 504 和 440 ms，抽屉为 114 和 116 ms，输入法为 143 和 40 ms。端到端计时含测试同步，两轮基线有波动。
 
-独立启动 Activity 后每版执行两轮固定手势，四轮均确认可见消息位置改变。复测两版合并各自有效帧的 P95 为 35.25 和 33.84 ms，超过实际截止时间的比例分别为 60/906（6.62%）和 60/920（6.52%）。单轮 P95 范围重叠。两版交互计时共用 `probe2-test.apk`。构建来源见 `build/ui-interaction-20261129/retest/provenance.json`，两轮原值见同级 `perf/paired-results.json` 与 `perf-retest/paired-results.json`，逐方法回执见 `perf-retest/library-01/methods.json`。已关闭专用只读副本，日用 `Helix_API_36` 已覆盖安装，实装摘要与最终候选一致，见 `retest/install-daily.log`。
+独立启动 Activity 后每版执行两轮固定手势，四轮均确认可见消息位置改变。复测两版合并各自有效帧的 P95 为 35.25 和 33.84 ms，超过实际截止时间的比例分别为 60/906（6.62%）和 60/920（6.52%）。单轮 P95 范围重叠。两版交互计时共用同一测试 APK。已关闭专用只读副本，日用 `Helix_API_36` 已覆盖安装，实装摘要与最终候选一致。
 
 **11-29 启动、资源与工具卡定位**　双渠道 Debug 主机门禁通过。API 36 arm64 Developer Debug 的聊天工具卡、Provider 账号与目录、本地模型发布恢复和存储回归共 19/19 通过，包括进程中断后从新进程点查已发布资产、删除后查空。宿主 SQLite 的 16,384 条消息夹具中，实时工具卡定位从读取 257 行、4,142 个虚拟机步减少至 1 行、56 步，省去最近消息窗口的正文解码。
 
-同一 4 核模拟器上交替安装基线和最终候选，逐次核对实装摘要。两包各在空闲及两个 CPU worker 竞争下冷启动 3 次，共 12 次。容器初始化在六组配对中均缩短，空闲中位数从 1,483 降至 1,058 ms，受压从 2,688 降至 2,019 ms。空闲主进程 PSS 中位数从 134,637 降至 124,478 KiB，受压从 123,415 变为 124,935 KiB。首屏、输入框和键盘耗时有反向样本。输入框和键盘观测含 ADB 及自动化开销，内存取自键盘关闭后的单点。日用 `Helix_API_36` 已覆盖安装，实装摘要与回归候选一致。构建来源、逐方法回执、配对原值和安装记录见 `build/ux-speed-20261129/final/` 下的 `provenance.json`、`device.json`、`paired.json` 和 `install-daily.log`。
+同一 4 核模拟器上交替安装基线和最终候选，逐次核对实装摘要。两包各在空闲及两个 CPU worker 竞争下冷启动 3 次，共 12 次。容器初始化在六组配对中均缩短，空闲中位数从 1,483 降至 1,058 ms，受压从 2,688 降至 2,019 ms。空闲主进程 PSS 中位数从 134,637 降至 124,478 KiB，受压从 123,415 变为 124,935 KiB。首屏、输入框和键盘耗时有反向样本。输入框和键盘观测含 ADB 及自动化开销，内存取自键盘关闭后的单点。日用 `Helix_API_36` 已覆盖安装，实装摘要与回归候选一致。
 
-**11-29 全仓审查修复**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 单独组包。API 36 arm64 上，同一对 APK 的长会话工具卡分页与顺序、知识库检索与引用、模型绑定共 5/5 通过；PRoot 集成安装、缺服务、冷绑定、Binder 死亡及原作业恢复共 6/6 通过。运行中八次采样均未发现目标 UID 持有活动唤醒锁；进程死亡后原作业为 `ORPHANED`、无退出码，启动标记只有一条。该轮 PRoot 验收使用 4 核、4 GiB。早期运行请求 2 核、2048 MiB，模拟器将分配内存提高至 2560 MiB。Android 在 instrumentation 主进程启动时开始抓取 ANR 栈，约 3.15 秒后才进入 JUnit 的 `newApplication`，当时尚无测试方法开始。随后在独立 API 36 arm64 模拟器上用相同资源请求分别复测旧失败包和最终包，两轮均通过 7 个 PRoot 方法及 2 个死亡恢复阶段。最终包来宾实测在线 CPU 为 `0-1`，`MemTotal` 为 2,532,116 KiB。两轮采样中 Helix ANR 均为零，旧包同轮另有 5 次系统进程 ANR。低配回执分别见 `anr-low-baseline/` 和 `anr-low-accepted/`。三个设备脚本的成功、混入崩溃和选错类回放共 9/9 符合预期。日用 `Helix_API_36` 覆盖安装后的主包摘要与测试候选一致。构建、逐方法回执、回放及安装记录见 `build/global-review-20261129/` 中的 `accepted-debug.log`、`device-accepted/`、`proot-verified/`、`intermittent-receipts/` 和 `install-daily.log`。
+**11-29 全仓审查修复**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 单独组包。API 36 arm64 上，同一对 APK 的长会话工具卡分页与顺序、知识库检索与引用、模型绑定共 5/5 通过；PRoot 集成安装、缺服务、冷绑定、Binder 死亡及原作业恢复共 6/6 通过。运行中八次采样均未发现目标 UID 持有活动唤醒锁；进程死亡后原作业为 `ORPHANED`、无退出码，启动标记只有一条。该轮 PRoot 验收使用 4 核、4 GiB。早期运行请求 2 核、2048 MiB，模拟器将分配内存提高至 2560 MiB。Android 在 instrumentation 主进程启动时开始抓取 ANR 栈，约 3.15 秒后才进入 JUnit 的 `newApplication`，当时尚无测试方法开始。随后在独立 API 36 arm64 模拟器上用相同资源请求分别复测旧失败包和最终包，两轮均通过 7 个 PRoot 方法及 2 个死亡恢复阶段。最终包来宾实测在线 CPU 为 `0-1`，`MemTotal` 为 2,532,116 KiB。两轮采样中 Helix ANR 均为零，旧包同轮另有 5 次系统进程 ANR。三个设备脚本的成功、混入崩溃和选错类回放共 9/9 符合预期。日用 `Helix_API_36` 覆盖安装后的主包摘要与测试候选一致。
 
-**11-29 公共实现与测试夹具整理**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 已单独编译。设备运行器和 PRoot 恢复宿主脚本的 Python 测试共 25/25 通过。API 36 Developer Debug 代表用例 7/7 通过，覆盖审批、MCP、模型回环请求、取消断连、失败重试和私有进程初始化。PRoot 两阶段另有 2/2 通过：运行中终止 `:proot` 后按原 Job ID 查询，状态为 `ORPHANED`、无退出码，命令启动标记仍只有一条。日用 `Helix_API_36` 已覆盖安装，实装 APK 的 SHA-256 与设备回归候选一致。本轮构建、逐方法回执和安装记录位于 `build/cleanup-20261129/joint/`。SGLang 已完成多轮实验，服务器已关闭。Owner 已永久退役 SGLang 专项冒烟，本轮及后续验收均已移除此项。
+**11-29 公共实现与测试夹具整理**　双渠道 Debug 主机门禁通过，Developer Debug AndroidTest APK 已单独编译。设备运行器和 PRoot 恢复宿主脚本的 Python 测试共 25/25 通过。API 36 Developer Debug 代表用例 7/7 通过，覆盖审批、MCP、模型回环请求、取消断连、失败重试和私有进程初始化。PRoot 两阶段另有 2/2 通过：运行中终止 `:proot` 后按原 Job ID 查询，状态为 `ORPHANED`、无退出码，命令启动标记仍只有一条。日用 `Helix_API_36` 已覆盖安装，实装 APK 的 SHA-256 与设备回归候选一致。SGLang 已完成多轮实验，服务器已关闭。Owner 已永久退役 SGLang 专项冒烟，本轮及后续验收均已移除此项。
 
-**11-29 模块职责重构**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 集成回归 28/28，覆盖 Goal 容量复查与实际发送的搜索配置边界、会话切换、回答后重开草稿与附件，以及文件服务授权。独立 SAF 9/9，包含空游标与零行结果的区分；共享存储授权和撤权各 1/1。日用 `Helix_API_36` 已覆盖安装，实装摘要与设备回归 APK 一致。最终构建、逐项设备回执和安装记录位于 `build/modularity-20261129/receipt-checked/`。
+**11-29 模块职责重构**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 集成回归 28/28，覆盖 Goal 容量复查与实际发送的搜索配置边界、会话切换、回答后重开草稿与附件，以及文件服务授权。独立 SAF 9/9，包含空游标与零行结果的区分；共享存储授权和撤权各 1/1。日用 `Helix_API_36` 已覆盖安装，实装摘要与设备回归 APK 一致。
 
-**11-28 工具链**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 干净基线 5/5，覆盖完整脚本[审批](../adr/permissions/003-dispatch-and-audit.md)、[MCP 发现](../adr/mcp/001-client-and-discovery.md)与禁用、[后台命令](../adr/runtime/002-terminal-and-jobs.md)注册与收取、等待不续租、运行时死亡后保留未知结果。旧模拟器两条夹具在安装前已为零字节，原因未明；重建后重启校验一致。该轮使用受控夹具。构建、实装摘要与设备证据在 `build/contract-review-20261128/` 下的 `verified-debug.log`、`accepted.sha256` 和 `device-accepted/clean-baseline/`。
+**11-28 工具链**　双渠道 Debug 主机门禁通过。API 36 Developer Debug 干净基线 5/5，覆盖完整脚本[审批](../adr/permissions/003-dispatch-and-audit.md)、[MCP 发现](../adr/mcp/001-client-and-discovery.md)与禁用、[后台命令](../adr/runtime/002-terminal-and-jobs.md)注册与收取、等待不续租、运行时死亡后保留未知结果。旧模拟器两条夹具在安装前已为零字节，原因未明；重建后重启校验一致。该轮使用受控夹具。
 
 | 领域 | 已验范围与边界 | 证据 |
 | --- | --- | --- |

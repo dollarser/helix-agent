@@ -50,7 +50,6 @@
 
 ## 保留功能与明确删除范围
 
-实际配置与启用宏列表分别记录在 `build/ffmpeg-lite-size-2026-10-01/obj/arm64-v8a/configure-argv.json` 与 `size-arm64-v8a.json`。
 
 - 软件解码：H.264、HEVC、MPEG-4、VP8/VP9、AAC、MP3、FLAC、Opus、Vorbis、常用 PCM、JPEG、PNG、BMP、GIF、WebP、rawvideo。
 - 编码：AAC、FLAC、PCM、JPEG、PNG、BMP、GIF、MPEG-4、rawvideo；H.264/HEVC 通过 MediaCodec 包装层，不包含 libx264/libx265 软件编码器。
@@ -84,7 +83,6 @@ H.264/HEVC 样例由机器上原有完整 FFmpeg 生成；**解码使用本次�
 
 ## 产物与复现
 
-产物目录：`build/ffmpeg-lite-size-2026-10-01/`（ignored）。
 
 候选 ZIP：`packages/ffmpeg-9.0.2-lite-arm64-v8a.zip`。其中包括六个 Android .so、两个 Android CLI、许可证、配置和源码来源记录；它不是 Android App，也不是已接线的 Helix 插件。
 

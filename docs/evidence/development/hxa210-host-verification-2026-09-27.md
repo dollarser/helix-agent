@@ -2,11 +2,11 @@
 
 日期：2026-09-27。基准 HEAD `7a2f47290f6f995f64847be6a203a0f83c6d5a3b`；dirty=true，包含前一阶段尚未提交的 HXA-227 工作。本记录仅证明 host 范围，完整本地验收见 HXA-210 完成记录。下文早期设备 not requested 是历史状态；所有者随后授权的本次运行见[模拟器证据](hxa210-emulator-verification-2026-09-27.md)。真实 Provider 仍 not requested。
 
-**本机产物清理（2026-10-12）：** `build/hxa210/` 与 `build/hxa227/` 中的旧 APK、运行目录及原始日志已退役删除。本文保留当时记录的命令、摘要结果和边界，不表示这些原始文件仍可在本机读取。
+2026-10-12 已清理当时的本机生成物。本文保留当时记录的命令、摘要结果和边界，不表示这些原始文件仍可在本机读取。
 
 ## 模拟器修复后的最终 host gate
 
-完成记录/status/roadmap/index 收口后的 `build/hxa210/final-source-gate.log` exit 0，文档、ADR、i18n 与 secret scan 通过；`git diff --check` exit 0。工作树保留未提交的 HXA-210/HXA-227 变更，不称为 clean checkout 或远端 CI。
+文档收口后再次运行源码门禁，退出 0。文档、ADR、i18n 与 secret scan 通过；`git diff --check` exit 0。工作树保留未提交的 HXA-210/HXA-227 变更，不称为 clean checkout 或远端 CI。
 
 最终 `host-candidate-final` exitCode=0、sourceUnchanged=true；`baseline-comparison-final.json` comparable=true，8 组 PASS→PASS。源码清单为 `9f40734c0c3c6e8fb5d58af76320854d7097ab697592f500adbe0dc896d53b99`。最终诊断 fixture 的 `final-diagnostic-fixture-gate.log` exit 0，覆盖两渠道 AndroidTest 编译、lint、spotlessCheck 与 detekt。下文较早 candidate 为历史记录。
 
@@ -14,9 +14,9 @@
 
 最新已执行 candidate 为 `host-candidate-workspace-closeout`，`run.json` exitCode=0 / sourceUnchanged=true，源码清单 `09cf00175274656e90831f73ddc020164535e7aaf44b50d2663817ad37fd8b96`；`baseline-comparison-workspace-closeout.json` comparable=true，8 组 PASS→PASS。后续仅设备诊断 fixture 修改时仍需另记源码身份，不将本清单当作更晚源码的证明。
 
-`./scripts/check-all.sh --all` 在 `build/hxa210/emulator-closeout-host-gate.log` exit 0；包含原生目录 allocation identity 与 Job 输出权限分类修复。consumer/developer AndroidTest APK 编译通过，见 `job-boundary-build.log` 与 `job-boundary-final-fixture.log`。未替换基线、删除断言或跳过失败项。
+`./scripts/check-all.sh --all` 退出 0，包含原生目录 allocation identity 与 Job 输出权限分类修复。consumer/developer AndroidTest APK 编译通过。未替换基线、删除断言或跳过失败项。
 
-完整 JVM 计数已在 filtered eval 执行前保存于 `build/hxa210/verification-emulator-final.json`：model 148、agent 204、workspace 97、storage 199、consumer 821（4 skipped）、developer 866（4 skipped），failure/error 均为 0。保留既有条件跳过，不计为通过；文件同时记录六种 APK SHA-256。设备源码/制品与结果以每轮独立证据为准。
+运行过滤评测前，全量 JVM 计数如下。model 148、agent 204、workspace 97、storage 199、consumer 821（4 skipped）、developer 866（4 skipped），failure/error 均为 0。保留既有条件跳过，不计为通过；本轮同时核对了六种 APK 的 SHA-256。设备源码/制品与结果以每轮独立证据为准。
 
 最终 `host-candidate-emulator-final` 8/8 PASS、`run.json` exitCode=0 / sourceUnchanged=true；`baseline-comparison-emulator-final.json` comparable=true、八组 PASS→PASS。源码清单 SHA-256 为 `6d18aa523de6a1f8064a0d7791749d8388bc29a94a36aa1acf873c420a553552`。不将此对比解释为设备效率收益。
 
@@ -39,9 +39,9 @@
 git diff --check
 ```
 
-全量 gate：`build/hxa210/host-gate-final2.log`，exit 0。包括 source/doc/ADR/i18n/secret、spotless、detekt、debug/release 和 consumer/developer lint、全工程 JVM tests、debug/release APK、36 个依赖锁文件检查，以及集成 Runtime APK/process/UID/channel boundary 检查。
+完整门禁 exit 0。包括 source/doc/ADR/i18n/secret、spotless、detekt、debug/release 和 consumer/developer lint、全工程 JVM tests、debug/release APK、36 个依赖锁文件检查，以及集成 Runtime APK/process/UID/channel boundary 检查。
 
-补充 AndroidTest 编译：`build/hxa210/android-test-final.log`，BUILD SUCCESSFUL。包含 Workspace Room 关闭重开 fixture、可控 DocumentsContract Provider 的 delete-only 反例与 Workspace 备份恢复 fixture。仅编译，不是设备通过。
+补充 AndroidTest 编译结果为 BUILD SUCCESSFUL。包含 Workspace Room 关闭重开 fixture、可控 DocumentsContract Provider 的 delete-only 反例与 Workspace 备份恢复 fixture。仅编译，不是设备通过。
 
 | 测试任务 | tests | failures/errors | skipped |
 | --- | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ git diff --check
 | app:testConsumerDebugUnitTest | 816 | 0 | 4 |
 | app:testDeveloperDebugUnitTest | 861 | 0 | 4 |
 
-计数在执行 HXA-227 选定类 candidate 之前保存，避免把后续过滤运行的 XML 误当作全量结果。4 skip 是既有可选外部 profile/输入条件，不计通过。完整汇总与六个 APK SHA-256：`build/hxa210/verification-summary.json`。
+计数在执行 HXA-227 选定类 candidate 之前保存，避免把后续过滤运行的 XML 误当作全量结果。4 skip 是既有可选外部 profile/输入条件，不计通过。
 
 ## HXA-227 baseline / candidate
 
@@ -89,7 +89,7 @@ HXA-210 保持实施中，不生成整项完成记录。仍需完成私有目录
 
 在上述固定 candidate 之后，补充 `WorkspaceReferences` 及 DAO 单次查询，分别统计拥有者会话、当前绑定、历史模型请求和跨会话产物。返回值明确是保留事实，不是删除许可；清理执行者仍须取得准入并在持久资源 fence 的事务内复检。历史请求在切换后保留旧资源的 JVM 反例已加入；真实 Room fixture 增加跨会话产物在原会话删除后仍保留资源的断言。
 
-本增量 `:core:storage:testDebugUnitTest`、detekt 通过（`build/hxa210/retention-gate.log`）；consumer/developer AndroidTest APK 编译通过（`build/hxa210/retention-fixture.log`）；`git diff --check` 通过。设备仍 not requested。此前 sourceManifest/APK 身份仅对应此前记录，不代表本增量；完整最终 gate 与 candidate 将在生命周期实现收口后刷新。清理准入、状态转换及执行尚未完成，HXA-210 和持续 Goal 保持 active。
+本增量 `:core:storage:testDebugUnitTest`、detekt 通过；consumer/developer AndroidTest APK 编译通过；`git diff --check` 通过。设备仍 not requested。此前 sourceManifest/APK 身份仅对应此前记录，不代表本增量；完整最终 gate 与 candidate 将在生命周期实现收口后刷新。清理准入、状态转换及执行尚未完成，HXA-210 和持续 Goal 保持 active。
 
 ## 持续 Goal：显式清理与 UI 增量
 
@@ -97,7 +97,7 @@ HXA-210 保持实施中，不生成整项完成记录。仍需完成私有目录
 
 Files 增加三语言永久删除确认，确认目标固定为当时的资源，完成后移除来源；清理阶段允许显式重试。来源读取移到 IO，避免 Compose 初始化触发 Room 主线程查询。晚到的读取失败只允许将 READY 标记为 UNAVAILABLE，不能覆盖清理阶段。
 
-`build/hxa210/cleanup-ui-final.log` 记录 storage、consumer/developer 单测、两种 AndroidTest APK 编译、spotlessApply 和 detekt 全部通过；`git diff --check` 通过。新增 JVM 反例覆盖引用/备份拒绝、fence 后禁止绑定/请求、符号链接目标保留、rename 后中断、隔离目录身份变化、缺失源不能伪报完成、purge 中断显式恢复、目录删除后的状态恢复，以及晚到的失败不覆盖阶段。UI 初始化测试确认不读取 live sources。
+主机验证中，storage、consumer/developer 单测、两种 AndroidTest APK 编译、spotlessApply 和 detekt 全部通过；`git diff --check` 通过。新增 JVM 反例覆盖引用/备份拒绝、fence 后禁止绑定/请求、符号链接目标保留、rename 后中断、隔离目录身份变化、缺失源不能伪报完成、purge 中断显式恢复、目录删除后的状态恢复，以及晚到的失败不覆盖阶段。UI 初始化测试确认不读取 live sources。
 
 这些是增量 host 证据，不替代最终全量 gate、稳定 candidate 或设备验收；设备仍为 not requested。完整生命周期的集成边界审查继续进行，HXA-210 保持实施中。
 
@@ -105,32 +105,32 @@ Files 增加三语言永久删除确认，确认目标固定为当时的资源�
 
 集成审查补上两个入口：重新选择来源仅允许重建 UNAVAILABLE 身份，不能 retire 清理中的资源；产物新增、刷新和引用复制通过 Room 事务检查注册 Workspace 仍为 READY，再写入引用，和清理 fence 使用同一数据库串行边界。
 
-`build/hxa210/reference-fence-gate.log` 的 storage 单测、spotlessApply、detekt 通过。新增“显式选择不能覆盖 fence”的 JVM 反例；真实 Room fixture 增加清理 fence 后 close/reopen，迟到的产物注册被拒绝且文件仍保留。该 fixture 只编译，consumer/developer AndroidTest APK 与 detekt 通过见 `build/hxa210/reference-fence-fixture.log`，不宣称设备执行通过。
+storage 单测、spotlessApply、detekt 通过。新增“显式选择不能覆盖 fence”的 JVM 反例；真实 Room fixture 增加清理 fence 后 close/reopen，迟到的产物注册被拒绝且文件仍保留。该 fixture 只编译，consumer/developer AndroidTest APK 与 detekt 通过，不宣称设备执行通过。
 
 ## 持续 Goal：完整 host gate 与请求切换 fixture
 
-`build/hxa210/cleanup-full-host-gate.log`：`./scripts/check-all.sh --all` exit 0，包含完整 host 测试、静态检查、两渠道 debug/release lint/APK、36 个依赖锁文件和 Runtime/process/UID/channel 制品检查。六组全量计数为 model 148、agent 204、workspace 97、storage 198、consumer 817（skip 4）、developer 862（skip 4），failures/errors 全为 0。汇总保存于 `build/hxa210/verification-summary.json`，此前版本保存在 `verification-summary-before-cleanup.json`；这些计数在新的过滤 candidate 运行前归档。
+`./scripts/check-all.sh --all` 退出 0，包含完整 host 测试、静态检查、两渠道 debug/release lint/APK、36 个依赖锁文件和 Runtime/process/UID/channel 制品检查。六组全量计数为 model 148、agent 204、workspace 97、storage 198、consumer 817（skip 4）、developer 862（skip 4），failures/errors 全为 0。保留了清理前的对照统计；这些计数在新的过滤 candidate 运行前归档。
 
-随后增加 `WorkspaceRequestBindingDeviceTest`，通过真实 loopback provider、Dispatcher 和 Room 准备“请求挂起时切换、原路径进入审批、当前 DENY 阻止旧审批写入、成功产物仍定位旧来源”两条端到端反例。`build/hxa210/request-binding-fixture-final.log` 记录 consumer/developer AndroidTest APK 编译、spotlessApply 和 detekt 通过；测试未在设备执行。实际进程重启、Job、系统 SAF 和窄屏大字体的边界列入 [设备验收计划](hxa210-device-acceptance-plan.md)。
+随后增加 `WorkspaceRequestBindingDeviceTest`，通过真实 loopback provider、Dispatcher 和 Room 准备“请求挂起时切换、原路径进入审批、当前 DENY 阻止旧审批写入、成功产物仍定位旧来源”两条端到端反例。记录 consumer/developer AndroidTest APK 编译、spotlessApply 和 detekt 通过；测试未在设备执行。实际进程重启、Job、系统 SAF 和窄屏大字体的边界列入 [设备验收计划](hxa210-device-acceptance-plan.md)。
 
 ## 持续 Goal：baseline 比较与 Runtime 准入测试
 
-`build/hxa210/host-candidate-cleanup/run.json` 记录 exitCode 0、sourceUnchanged=true；和固定 `build/hxa227/host-baseline-final` 比较的 `build/hxa210/baseline-comparison-cleanup.json` 为 comparable=true，8 组均 PASS→PASS。无 token/turn/model-call 等指标配对，不能据此声称效率收益。
+执行退出码为 0，源码未变。与固定基线比较，8 组均可配对，8 组均 PASS→PASS。无 token/turn/model-call 等指标配对，不能据此声称效率收益。
 
-随后将应用清理入口的既有 owner 准入提取为 `WorkspaceCleanupAdmission`，不修改 Dispatcher、ExecutionOwnership 或 Runtime 状态机。直接测试运行中调用拒绝清理、retained Job 在调用结束及 host 对象重建后继续阻止清理、settle 后才允许、清理期间拒绝新启动、清理异常释放临时 permit。`build/hxa210/cleanup-admission-gate.log` 中 consumer/developer 全部单测、spotlessApply、detekt 通过。这个增量晚于上述 candidate；最终源码冻结时仍需刷新制品/candidate 身份。
+随后将应用清理入口的既有 owner 准入提取为 `WorkspaceCleanupAdmission`，不修改 Dispatcher、ExecutionOwnership 或 Runtime 状态机。直接测试运行中调用拒绝清理、retained Job 在调用结束及 host 对象重建后继续阻止清理、settle 后才允许、清理期间拒绝新启动、清理异常释放临时 permit。consumer/developer 全部单测、spotlessApply、detekt 通过。这个增量晚于上述 candidate；最终源码冻结时仍需刷新制品/candidate 身份。
 
 ## 持续 Goal：UI 边界与手动文件互斥
 
 来源不可用时 Files 首页显示不可用，不把它仅描述成只读；即使旧 capability 为可写，UI 也不启用 mutation。会话设置加载来源失败显示不可用，取消继续传播；长清理说明可滚动。
 
-`WorkspaceLayoutDeviceTest` 准备 320/360/412dp、中文/英文 fontScale 2，以及默认字号的长目录、不可用状态和选择按钮可达断言。`build/hxa210/workspace-ui-boundary-final.log` 记录 consumer/developer 单测、两种 AndroidTest APK、spotlessApply、detekt 通过；设备没有执行。
+`WorkspaceLayoutDeviceTest` 准备 320/360/412dp、中文/英文 fontScale 2，以及默认字号的长目录、不可用状态和选择按钮可达断言。记录 consumer/developer 单测、两种 AndroidTest APK、spotlessApply、detekt 通过；设备没有执行。
 
-之后增加清理与手动读取的并发反例：清理持有 facade monitor 时读取不能完成，释放后两者均正常结束。`build/hxa210/manual-cleanup-exclusion.log` 中两渠道单测、spotlessApply、detekt 通过，`git diff --check` 通过。最终完整 gate/candidate 仍需覆盖这些新增代码。
+之后增加清理与手动读取的并发反例：清理持有 facade monitor 时读取不能完成，释放后两者均正常结束。两渠道单测、spotlessApply、detekt 通过，`git diff --check` 通过。最终完整 gate/candidate 仍需覆盖这些新增代码。
 
 ## 最新 host 收口 gate
 
-`build/hxa210/host-gate-closeout.log`：完整 `check-all.sh --all` exit 0。期间审查修正 managedDirectory 失效更新，使它复用 READY→UNAVAILABLE 条件更新，避免覆盖并发 fence；新增确定性交错测试已包含在成功的 storage XML 中。随后 `build/hxa210/final-race-fixture-gate.log` 的 spotlessCheck、detekt、storage 单测、两渠道 AndroidTest APK 编译再次通过。
+完整 `check-all.sh --all` exit 0。期间审查修正 managedDirectory 失效更新，使它复用 READY→UNAVAILABLE 条件更新，避免覆盖并发 fence；新增确定性交错测试已包含在成功的 storage XML 中。随后 spotlessCheck、detekt、storage 单测、两渠道 AndroidTest APK 编译再次通过。
 
-过滤 candidate 前保存 `build/hxa210/verification-closeout.json`：model 148、agent 204、workspace 97、storage 199、consumer 821（skip 4）、developer 866（skip 4），failures/errors 全为 0。该文件保存六个 APK SHA-256，与此前 verification-summary 分开，不覆盖历史制品身份。设备和真实 Provider 仍为 not requested；完整完成记录尚不能签发。
+运行过滤候选前，全量 JVM 计数如下。model 148、agent 204、workspace 97、storage 199、consumer 821（skip 4）、developer 866（skip 4），failures/errors 全为 0。该文件保存六个 APK SHA-256，与此前 verification-summary 分开，不覆盖历史制品身份。设备和真实 Provider 仍为 not requested；完整完成记录尚不能签发。
 
-最终 `build/hxa210/host-candidate-closeout`：exitCode 0、sourceUnchanged=true，sourceManifestSha `8f4328fd2b47ffdd4ad7210141567fdfb8165b8bcd60a335629fa28fd917d1f2`。`build/hxa210/baseline-comparison-closeout.json` 与固定 HXA-227 baseline 比较为 comparable=true、8 组 PASS→PASS；fixture/environment 身份与固定 baseline 相同。无可支持效率提升的 token/turn 等配对，不报告效率收益。
+最终主机候选退出码为 0，源码未变。与固定 HXA-227 基线的比较结果为 comparable=true，8 组均为 PASS→PASS，夹具及环境身份相同。无可支持效率提升的 token/turn 等配对，不报告效率收益。

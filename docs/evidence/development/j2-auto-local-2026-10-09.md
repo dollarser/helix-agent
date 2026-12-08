@@ -14,12 +14,12 @@
 
 ## 当前执行
 
-- `build/hxa248-20261009/api36-initial/`：4 通过、2 失败。异步会话 UI 夹具未等待更新；快速收取最初缺少 control admission。分别补同步点及共享同宿主 deadline runner，没有删除断言。
-- `build/hxa248-20261009/api36-r2/`：6/6，通过 Connector 两项、原 J1 两项、AUTO 快/慢两项。
-- `build/hxa248-20261009/lease-boundary/`：5/5。原 J1 两项及 AUTO 快任务、观察超时、原执行租期到期；15 秒等待未延长 2 秒 lease，结果 TIMED_OUT、无产物、resultAvailable=false、原身份结算。主 APK SHA `5ff2d67847cb9fc710e93cda84a896f37062cf9575153b8a82e6f212d00581c7`。
-- `build/hxa248-20261009/background-project-ui/`：J2 的 Runtime 六项与按钮两项实际通过 8/8，包含 USER 释放同一原等待、重复释放 NOT_WAITING 后仍可等待/收取原 Job。整套另有一个 Project 测试初始化失败，不能称整套 9/9；该失败不属于 J2，通过范围按每项 instrumentation 状态核对。
+- 4 通过、2 失败。异步会话 UI 夹具未等待更新；快速收取最初缺少 control admission。分别补同步点及共享同宿主 deadline runner，没有删除断言。
+- 6/6，通过 Connector 两项、原 J1 两项、AUTO 快/慢两项。
+- 租期边界：5/5。原 J1 两项及 AUTO 快任务、观察超时、原执行租期到期；15 秒等待未延长 2 秒 lease，结果 TIMED_OUT、无产物、resultAvailable=false、原身份结算。
+- J2 的 Runtime 六项与按钮两项实际通过 8/8，包含 USER 释放同一原等待、重复释放 NOT_WAITING 后仍可等待/收取原 Job。整套另有一个 Project 测试初始化失败，不能称整套 9/9；该失败不属于 J2，通过范围按每项 instrumentation 状态核对。
 - JVM 补充默认模式、取消不收取、收取失败副作用事实、唯一启动/审计、等待释放 worker、未知提交不观察/重放、最终 Binding 变化、同宿主控制与过期准入。早期夹具非法组合 `sideEffectFree=true/requiresReview=true` 被构造器拒绝，改为合法失败契约并保留断言。
-- `build/hxa248-project-final-host-r2.log`：最终全仓 test/detekt、双渠道 Debug lint、APK 与 AndroidTest 编译通过（990 tasks，59 executed）；包含后台入口和项目旅程。此前新测试编译/静态规则失败均保留原日志，未跳过测试。`build/hxa248-final-source-r2.log`：源码、文档 765/任务 231、ADR36、i18n、密钥扫描通过；最终文档与资源更新仍需刷新源码门禁。`build/hxa248-final-format.log` spotlessCheck 通过；追加测试签名后再次检查。
+- 最终全仓 test/detekt、双渠道 Debug lint、APK 与 AndroidTest 编译通过（990 tasks，59 executed）；包含后台入口和项目旅程。此前新测试编译/静态规则失败均保留原日志，未跳过测试。源码、文档 765/任务 231、ADR36、i18n、密钥扫描通过；最终文档与资源更新仍需刷新源码门禁。spotlessCheck 通过；追加测试签名后再次检查。
 
 ## 真实模型失败边界
 

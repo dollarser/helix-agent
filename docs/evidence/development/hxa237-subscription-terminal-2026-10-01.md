@@ -35,12 +35,12 @@ Consumer 不包含订阅 Runtime 或手动终端字体/实现；关于入口和�
 
 ## 最终验证
 
-完整主机已退出 0：最后一次 989 Gradle tasks，25 executed / 964 up-to-date。包含全仓 test、detekt、spotlessCheck、双渠道 lint/Debug APK/AndroidTest APK。日志及退出码为 `build/hxa237/host.log` / `host.exit`，属于增量整合，不声称所有测试最后一次强制重跑。此前 49 executed / 940 up-to-date 的成功记录保存在 `host-before-license-format.log`。
+完整主机已退出 0：最后一次 989 Gradle tasks，25 executed / 964 up-to-date。包含全仓 test、detekt、spotlessCheck、双渠道 lint/Debug APK/AndroidTest APK。属于增量整合，不声称所有测试最后一次强制重跑。此前 49 executed / 940 up-to-date 的较早批次也通过。
 
 `check-all.sh --source`、`--artifacts`、`git diff --check` 均通过。源码检查记录 687 Markdown、220 HXA、35 ADR 和秘密扫描；既有 i18n 检查报告 1941 strings.xml 键。此次额外执行 `check-hxa237-artifacts.py` 核验 31 个新增 XML 多语言键/格式占位符，以及 developer 字体/随包许可证的 APK 内 SHA；consumer APK 不含该字体或许可证。定向报告均无失败/错误/跳过，共享渠道测试不重复计作独立场景。
 
 最终暂存检查发现上游 OFL.txt 的一处行尾空白。只规范该空白、保留全部许可证文字与原始上游摘要，并在 NOTICE 中说明；字体文件没有修改。随包许可证 SHA-256 为 `11527366bb615a5246481b961bcc1f4e51cf5d44294a0bea01f59b61f400e299`。此后重新执行完整主机及制品验证，不用规范前的 APK 指纹冒充最终制品。
 
-代码来源由既有 provenance 入口冻结于 `source-before-host.json` / `source-after-host.json`，主机验证前后逐字相同；后续只同步文档。最终制品摘要保存在 `build/hxa237/artifact-summary.json`：Consumer Debug SHA-256 `6a10dd0155a4ea45ed28b806e9c4e13304892e8c5644a315911911e27bfc44be`，Developer Debug SHA-256 `2d38a3eecdf78f6793c18a80fb16335eaba32ce5b4e046ce61c6ed078d4de638`。
+使用既有 provenance 入口冻结的源码清单，主机验证前后逐字相同；后续只同步文档。本轮分别核对了两渠道 Debug 制品。
 
 19 项新增 JVM 用例已通过，8 项新增 UI/字体用例及扩展的原 PRoot/IME 旅程仅编译；设备与真实服务 not requested。代码作为 HXA-237 独立提交保存，不推送/发布；原 J1 上下文/可信类型进展判定、J2、Project Memory 及设备/真实服务/发行仍按原任务开放。

@@ -29,7 +29,7 @@ git diff --check
 
 新增 FileConversationHandoffDeviceTest 三项准备当前/新会话附件（含中文显示名与不发送）、切换会话的陈旧目标拒绝、目录失败保留原会话；两渠道 Kotlin 编译通过，实际执行 not requested。
 
-格式、detekt、文档与 diff 检查通过。原始本机日志在 ignored `build/file-workflow-final.log`、`build/file-workflow-docs.log`；测试报告在 `app/build/test-results/testDeveloperDebugUnitTest/`。
+格式、detekt、文档与 diff 检查通过。测试报告在 `app/build/test-results/testDeveloperDebugUnitTest/`。
 
 | Debug APK | SHA-256 |
 | --- | --- |

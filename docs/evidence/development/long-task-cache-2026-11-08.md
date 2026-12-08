@@ -31,11 +31,11 @@
 - 隔离账号退出、加密会话 absent、测试阶段日常包不变均通过，cleanupErrors 为空。随后 `daily-install-1` 将完整门禁的 Developer Debug 保数据覆盖到 `Helix_API_36`，安装字节核验和 firstInstallTime 保留通过；没有卸载、清数据或真机操作。隔离测试包保留且已登出。
 - 最初定向测试的缺失 import、受限 loopback 运行失败、无效测试请求/MCP origin/旧目录断言，以及 `full-host-1` 的两项静态错误均保留原日志；修复后复验，不将失败改写为通过。最终源码未再变动，之后仅补录文档事实并重跑 source 门禁。Release APK 构建/边界通过不代替 Release 设备行为验收。
 
-保留的本地输入清单、失败日志、候选哈希和完整回执位于 ignored `build/validation/long-context-cache/`。不把 JSON 前缀字节数当 token 命中率，不外推未测试的官方付费模型、其他部署、OEM 或真机。
+保留的本地输入清单、失败日志、候选哈希和完整回执已按批次记录。不把 JSON 前缀字节数当 token 命中率，不外推未测试的官方付费模型、其他部署、OEM 或真机。
 
 ## 2026-11-08 真实 ChatService 连续任务观测
 
-后续 `build/validation/closeout-2026-11-08/live-resources-5-trace/` 使用 Qwen3.8-27B 完成四轮 ChatService 网页/MCP 文本任务，六次真实 HTTP 200，正文、来源、下一请求消费与答案等严格断言整轮通过。它补充了上文直接 Provider 合成序列之外的工具循环证据；六份已交付 SSE 均保留，终止原因为两次 tool_calls、四次 stop。
+Qwen3.8-27B 完成四轮 ChatService 网页/MCP 文本任务，共收到六次真实 HTTP 200，正文、来源、下一请求消费与答案等严格断言整轮通过。它补充了上文直接 Provider 合成序列之外的工具循环证据；六份已交付 SSE 均保留，终止原因为两次 tool_calls、四次 stop。
 
 后续三轮服务端报告输入 token 为 12,417 / 12,537 / 12,657，缓存读取为 12,096 / 12,416 / 12,480，分别约占 97.41% / 99.03% / 98.60%。缓存写入均未知，不当零；这些是该服务报告的计量，不是独立账单，也不是所有请求的汇总命中率。
 

@@ -11,11 +11,11 @@
 | Chat Reply 原型与接线 | 16 | 11 个模块文件，加 Gradle 接线、Developer 注册和 ChatDispatchRequests 数据来源兜底。作为原型检查点提交；补 README 明确未完成部分，不登记自动回复交付 |
 | 历史调试、改写和验收辅助脚本 | 130 | 2026-09-30～10-09 的本地未跟踪脚本。遵守既有[留存规则](../../development/README.md#git-跟踪与留存)，保留原路径和恢复副本，不整体晋升为当前受支持入口或纳入本次源码提交 |
 
-本轮新增的 README 状态说明及本记录不计入上述初始数量。未执行旧脚本、重写历史、删除用户改动或修改设备/账号；原工作区内容已先保存逐文件恢复副本及工作区/index patch，位置为 ignored `build/workspace-commit-audit/20261011T150916Z/`，manifest 保存路径、大小和 SHA-256。本地副本不等于远端备份。
+本轮新增的 README 状态说明及本记录不计入上述初始数量。未执行旧脚本、重写历史、删除用户改动或修改设备/账号；原工作区内容已先保存逐文件恢复副本及工作区/index patch，manifest 保存路径、大小和 SHA-256。本地副本不等于远端备份。
 
 ## 无障碍修复证据
 
-比对 `build/physical-model-fix-20261010/summary.json` 中的 sourceSha256，三个文件均匹配：
+按来源清单中的 `sourceSha256` 比对，三个文件均匹配：
 
 匹配文件为 `AccessibilityTargetObserver.kt`、`HelixAccessibilityService.kt` 和 `AccessibilityTargetObserverTest.kt`；逐文件完整性值保留在上述本地验收摘要，不在本页镜像。
 

@@ -18,7 +18,7 @@
 
 日常 `Helix_API_36` / emulator-5554 / API36 / developer debug；独立 `Helix_MobileUse_Root_API34_20261004` / emulator-5572 / API34 / developer debug。Root AVD 使用已有官方 Magisk 30.7 临时 emulator setup，没有修改共享 SDK system image。设备配置、原会话和第三方应用数据保留；测试创建的对话用于追踪真实模型，临时插件全局范围在 finally 恢复。
 
-原始日志置于忽略的 `build/mobile-refactor-2026-10-05`，不提交含会话数据的数据库副本。
+不提交含会话数据的数据库副本。
 
 ## 当前验证记录
 

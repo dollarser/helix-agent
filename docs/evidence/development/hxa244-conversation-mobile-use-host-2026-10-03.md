@@ -33,7 +33,7 @@
 
 ## 本轮收尾验证
 
-重新执行 `bash scripts/debug/2026-10-03/validate-hxa244-host.sh`，最终目录为 `build/hxa244/host-20261003-024440-8727/`：
+重新执行 `bash scripts/debug/2026-10-03/validate-hxa244-host.sh`。
 
 ```text
 BUILD SUCCESSFUL
@@ -50,7 +50,7 @@ App 完整报告：Consumer 1,081 项（1,077 通过、4 跳过），Developer 1
 
 ## 验收记录校正与复核入口
 
-此前 `host-acceptance.json` 仍指向 02:30 构建，且 Scope 标签错误写成单个 lint task；当时 `EvaluationMetadata.kt` 与高级版 AndroidTest APK 已更新。旧 JSON 保留为 `build/hxa244/host-acceptance-before-closeout.json`，不把过时文件当成最终通过证明。
+此前主机验收汇总仍指向 02:30 构建，且 Scope 标签错误写成单个 lint task；当时 `EvaluationMetadata.kt` 与高级版 AndroidTest APK 已更新。不把过时文件当成最终通过证明。
 
 当前使用修正后的汇总入口，将最终主机日志、文档回填后的源码检查、制品检查、测试 XML、当前变化源码和五份 APK 重新绑定：
 

@@ -12,8 +12,8 @@
 
 | 项目 | 结果与边界 |
 | --- | --- |
-| 跨 scope ASK、审批后执行开始重验 | 已由 `397608fc` 修复。复用同源码设备证据 `build/hxa200-closeout-20260915-173545/`：API29/36 × consumer/developer 各22，共88通过；本次没有重复跑这88项。 |
-| Room 迁移及证明生命周期 | 本次补跑 `RoomMigrationFixtureTest` 和 `ApprovalProofLifecycleTest`，API29/36 各38，共76通过，零失败/跳过；`build/hxa200-closeout-20260915-174702/`。独占模拟器 finally 关闭。 |
+| 跨 scope ASK、审批后执行开始重验 | 已由 `397608fc` 修复。复用同源码设备：API29/36 × consumer/developer 各22，共88通过；本次没有重复跑这88项。 |
+| Room 迁移及证明生命周期 | 本次补跑 `RoomMigrationFixtureTest` 和 `ApprovalProofLifecycleTest`，API29/36 各38，共76通过，零失败/跳过。独占模拟器 finally 关闭。 |
 | Policy 与偏好组合 | 新增 `ToolPreferencePolicyMatrixTest` 1024/1024通过。实际 PolicyEngine × 四模式 × 四风险 × 两profile × 两操作类别 × 能力有无 × Chat工具开关 × 四偏好。仅代表这个有界组合，不代表全部外部来源、egress、Runtime或UI场景。 |
 | 生效偏好审计 | **实现未达标**，见下节。测试通过不能替代此契约。 |
 | 停止、迟到批准和恢复 | 已有 dispatcher/scheduler 停止与持久结算证据。审批记录保留PENDING本身不能判为错误；完整生产停止→迟到批准→重启恢复路径仍须补充验收，不能仅从审计终态推导UI和恢复全部通过。 |
@@ -31,7 +31,7 @@ ADR-PERMISSIONS-003第8条要求记录生效偏好、来源、规则/修订及�
 
 需要独立处理，不能把“只使用status/diff”直接当豁免。锁定依赖 `org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r` 的jar SHA256为 `43f92f3adb681a5f3006b979e8d341c12a8cfd8029f287c42bcf0a80377565ae`。本次本地javap确认 `NoCheckX509TrustManager.checkClientTrusted/checkServerTrusted` 方法直接返回；TransportHttp包含 `disableSslVerify` 分支。当前debug APK的DEX仍检出该类名。
 
-这些证据说明不能宣称危险代码已消除；并不证明Helix当前执行路径触发了不安全TLS。旧release制品未重新构建，不作为当前release结论。证据保存在 `build/hxa200-acceptance-jgit/`。
+这些证据说明不能宣称危险代码已消除；并不证明Helix当前执行路径触发了不安全TLS。旧release制品未重新构建，不作为当前release结论。
 
 历史 R1 后续由 [HXA-206](../../completion-records/HXA-206.md) 完成现有只读 Git 边界验收，不属于 HXA-192 Plan 闭环。本记录的原缺口由其恶意配置、filter/transport 与 debug/release 证据补齐；具体局部修复见[Git filter 修复](../../bug-fixes/2026-09-21-readonly-git-filter.md)。未使用全局 TrustAll suppression 或未经验证的依赖升级替代修复。
 

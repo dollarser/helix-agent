@@ -8,13 +8,13 @@
 - `codex/ui-interaction-refactor`：218会话工作台与219产物预览；基线 `0fb77a2d`。合并提交 `3838d478` 保留持久草稿/Queue状态和产物预览两个插槽，合并三语言资源及fork状态等待，不用一侧覆盖另一侧。
 - `codex/conversation-convergence`：`240e6cce`的代码修复已等价cherry-pick为`a99416b5`，`6d0c8b43`已整合为`7742a8f8`。核对恢复脚本字节完全一致，差异仅216后续决策/任务进度；`1e255708`只补齐已整合历史的祖先关系，不恢复旧状态文案。
 
-main原有文档整理单独保全：最初29个路径的内容/删除状态、HEAD、原始patch和SHA放在忽略目录 `build/branch-convergence-20260922/main-wip/`。其中本轮生成的归档脚本随后移入集成分支提交；其余28路径逐字未变，第二份快照为 `main-wip-r2/`。原有stash不清理，未提交内容不被当作无用文件删除。
+整合前已记录 main 原有 29 个路径的内容、删除状态、HEAD、补丁及哈希。其中本轮生成的归档脚本随后移入集成分支提交；其余28路径逐字未变，已再次核对快照。原有stash不清理，未提交内容不被当作无用文件删除。
 
 ## 验证与修正
 
 联合runner为 `scripts/debug/2026-09-22/accept-branch-convergence.py`：复用既有独占模拟器、动态方法发现和报告核验，合并214/215/216及218/219覆盖并去重，每象限212项功能，另跑214 composer、215 revision及216四类普通主进程恢复，存储仍独立验证。新增wrapper不修改生产执行逻辑。
 
-合并后双flavor应用/设备测试APK、Spotless及detekt通过。`build/branch-convergence-20260922/host-all-r2.log`为完整主机门禁exit0，含Debug/Release Lint、全模块测试、构建和APK边界。首轮源码门禁发现UI研究仍链接已关闭的214任务，改为完成记录后重跑通过。
+合并后双flavor应用/设备测试APK、Spotless及detekt通过。含Debug/Release Lint、全模块测试、构建和APK边界。首轮源码门禁发现UI研究仍链接已关闭的214任务，改为完成记录后重跑通过。
 
 HXA-216 将忙时附件改为持久 Queue。附件测试据此核验持久归属、重复确认复用输入身份，以及当前 Turn 完成后恰好交付一次。
 
@@ -30,9 +30,9 @@ python3 scripts/debug/2026-09-22/summarize-branch-convergence.py build/branch-co
 ./scripts/check-all.sh --source
 ```
 
-对应通过日志为 `host-all-r2.log`、`compile-r3.log`、`matrix-r2.log`、`final-summary.json`、`source-integration.log`，均位于忽略目录 `build/branch-convergence-20260922/`。这不是物理设备或完整产品206重新验收，也未使用真实外部账号。
+本轮核对了主机门禁、编译、设备矩阵及源码整合结果。验证范围不含物理设备、完整产品 206 复验或真实外部账号。
 
-main独立文档WIP通过快照和额外安全stash保全，快进后恢复28路径并逐项核验；README、状态、工作计划采用审阅后的三方文档合并，深度复审仅修复已关闭任务链接并注明历史基线，UI研究保留已实施版本。原始内容仍在快照/stash，未混入本轮提交。恢复后 `./scripts/check-all.sh --source` exit0，日志为main的 `build/branch-convergence-20260922/source-main.log`。
+main独立文档WIP通过快照和额外安全stash保全，快进后恢复28路径并逐项核验；README、状态、工作计划采用审阅后的三方文档合并，深度复审仅修复已关闭任务链接并注明历史基线，UI研究保留已实施版本。原始内容仍在快照/stash，未混入本轮提交。恢复后 `./scripts/check-all.sh --source` exit0。
 
 ## 保留的独立分支
 
@@ -52,9 +52,9 @@ main独立文档WIP通过快照和额外安全stash保全，快进后恢复28路
 
 ## 清理与证据保全
 
-旧归档3391个文件逐一复核，源/目标缺失及SHA错配均为0。新增convergence归档1320文件、4,635,836,692字节，UI归档647文件、2,095,427,803字节；均验证文件集合与SHA。位置为main忽略目录 `build/worktree-evidence/` 和 `build/branch-convergence-20260922/`。connector-install-design无build，按祖先关系和干净状态清理，不伪造归档证据。
+旧归档3391个文件逐一复核，源/目标缺失及SHA错配均为0。新增convergence归档1320文件、4,635,836,692字节，UI归档647文件、2,095,427,803字节；均验证文件集合与SHA。connector-install-design无build，按祖先关系和干净状态清理，不伪造归档证据。
 
-当前集成树另归档2,461文件、6,604,965,596字节，文件集合及SHA全部一致；位置为main的 `build/branch-convergence-20260922/final-active-tree/Helix-hxa-216/build/`，manifest与summary位于 `final-active-tree/`。机器配置另存忽略目录，生成缓存可重建。
+当前集成树另归档2,461文件、6,604,965,596字节，文件集合及SHA全部一致。机器配置另存忽略目录，生成缓存可重建。
 
 所有删除均先核实main祖先关系、工作树无未提交文件与证据归档，使用普通 `git worktree remove` / `git branch -d`，未强制删除。共清理11个worktree、15个本地分支（含本轮临时收敛分支）：
 

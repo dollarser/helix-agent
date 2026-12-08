@@ -16,7 +16,7 @@
 
 191 已按[完成记录](../../completion-records/HXA-191.md)收口，197 成为唯一开发 checkpoint；196 真机待验独立保留。进入前最新完整主机门禁通过，主题最终四象限 60 项、搜索 UI/恢复 32 项与 Room 16 项通过。此前 Runtime 专项证据按原范围保存，未冒充在主题修正后又重跑整套 Runtime。
 
-执行 `python3 scripts/debug/2026-09-20/inspect-termlib.py`，从 Maven Central 下载固定 0.2.1 POM、module、AAR、sources 到忽略的 `build/hxa197-termlib-0.2.1/`，保存 URL、字节数、SHA-256 与 ELF 报告。没有修改生产依赖、锁文件或验证 metadata；没有复制候选源码进应用。
+执行 `python3 scripts/debug/2026-09-20/inspect-termlib.py`，从 Maven Central 取得固定的 0.2.1 POM、module、AAR 和 sources，记录 URL、字节数、SHA-256 与 ELF 报告。没有修改生产依赖、锁文件或验证 metadata；没有复制候选源码进应用。
 
 - AAR SHA-256：`01a7dcb57aebdb5492abc9c505963de9d638eee8065ab074bd67b9882f7690d5`；sources SHA-256：`fe728b29a2c0f4612de88af2126ae61fc793a3203ca7564fafcd842754a0ab03`。
 - AAR metadata 明确 **minCompileSdk=37**，manifest minSdk=24；当前工程 compileSdk=36，现场只安装 android-36。兼容性缺口不只是 BOM。POM 还声明 Kotlin 2.3.21、core-ktx 1.18.0、appcompat 1.7.1、material 1.14.0、Compose ui/foundation 1.11.2 与 runtime 1.11.4。不得绕过 metadata 或强压传递依赖来宣称可接线。
@@ -42,9 +42,9 @@
 
 2026-09-20 从 SDK Manager 默认仓库安装 `platforms;android-37.0` revision 2；现场 `source.properties` 的 `PreviewSdkInt=0`、CodeName/BetaVersion 为空。只增加本机构建平台，不修改生产 compileSdk/targetSdk 或现有 SDK。官方 [SDK 配置说明](https://developer.android.com/about/versions/17/setup-sdk)区分 compileSdk 与 targetSdk；后者变化不包含在本次组件探针中。
 
-执行 `python3 scripts/debug/2026-09-20/prepare-termlib-build-spike.py`，在忽略的 `build/hxa197-termlib-build-spike` 生成独立 Android 应用工程；使用现有 Gradle 9.5.0、AGP 9.3.2、compileSdk 37、minSdk 29、targetSdk 36、termlib 0.2.1 与 Compose BOM 2026.09.00。Java 编译探针调用真实 `TerminalEmulator.writeInput/resize`，没有实例化组件或伪造运行证据。
+执行 `python3 scripts/debug/2026-09-20/prepare-termlib-build-spike.py`；使用现有 Gradle 9.5.0、AGP 9.3.2、compileSdk 37、minSdk 29、targetSdk 36、termlib 0.2.1 与 Compose BOM 2026.09.00。Java 编译探针调用真实 `TerminalEmulator.writeInput/resize`，没有实例化组件或伪造运行证据。
 
-验证命令：`python3 scripts/debug/2026-09-18/with-host-slot.py -- ./gradlew --project-dir build/hxa197-termlib-build-spike assembleDebug --write-locks --write-verification-metadata sha256`。结果 exit 0，35 个任务，`BUILD SUCCESSFUL in 2m 11s`；日志 `build/hxa197-termlib-build-spike.log`。锁与校验 metadata 只在独立探针内生成，尚未作为生产依赖采纳。解析结果 Compose ui/runtime Android 均为 **1.12.1**，core-ktx 为 1.18.0；POM 直接版本不等于最终 BOM 解析版本，生产迁移必须按锁文件检查。
+验证命令：`python3 scripts/debug/2026-09-18/with-host-slot.py -- ./gradlew --project-dir build/hxa197-termlib-build-spike assembleDebug --write-locks --write-verification-metadata sha256`。结果 exit 0，35 个任务，`BUILD SUCCESSFUL in 2m 11s`。锁与校验 metadata 只在独立探针内生成，尚未作为生产依赖采纳。解析结果 Compose ui/runtime Android 均为 **1.12.1**，core-ktx 为 1.18.0；POM 直接版本不等于最终 BOM 解析版本，生产迁移必须按锁文件检查。
 
 探针 APK SHA-256：`c59b8e646c9182f5c23916bca274b4edab651358923e1f471769690fd19bed34`。已用 Build Tools 36.0.0 的 `zipalign -c -P 16 4` 检查该 APK，exit 0。这证明该构建产物的 ZIP 对齐，不证明 16 KiB 设备运行；本轮也没有 Compose 画面、IME、PTY、全工程升级或 API29/36 功能验收。下一步进入私有 Runtime PTY 与组件设备 spike，之后才确定生产升级及目录映射/租期接线。
 
@@ -52,13 +52,13 @@
 
 2026-09-20 新增[探针源码及复现命令](../../../scripts/debug/2026-09-20/pty-spike/README.md)，只复制到忽略的独立构建目录，生产 Runtime 未接线。普通应用 UID 的非导出 `:pty` Service 内实际创建 PTY 并启动 `/system/bin/sh -i`；instrumentation 验证执行 PID 与主进程不同。通过真实 TTY、中文 UTF-8、跨命令 cwd/env、resize、EOF 与 waitpid 回收。
 
-最终构建 `hxa197-pty-probe-build-v5.log` exit 0；独占 API29/API36 各 **1/1**，证据分别为 `build/hxa197-pty-api29-v5`、`build/hxa197-pty-api36-v5`，两个 owned emulator 正常退出。主 APK SHA-256 `80300a1a6cf7820e844df4086af3ecee7fcf016a0772bd727ea32369ffb0add7`，测试 APK `9f5729d57318fe828a82709556e0e37374ac6a2e969ab7a4ca1d56be2190703c`。
+最终构建退出 0；独占 API29/API36 各 **1/1**，两个 owned emulator 正常退出。主 APK 和测试 APK 分别核对了身份。
 
 早期 EOF 超时与提示符等待失败已保留；现场输出证明系统 shell 覆盖启动环境的 PS1，`stty -echo` 也失败。最终探针显式设置提示符、关闭 shell 行编辑，以规范模式验证 PTY 基础语义，不以此替代真实交互编辑验收。此次不是 root/shell UID 的 adb 命令测试，但也不是 PRoot、生产所有权/租期或 termlib 渲染证明。下一切片补实际 PRoot shell、Ctrl-C/后台子进程回收及组件设备行为，再决定生产适配。
 
 ### Ctrl-C 与继承信号状态
 
-探针 v8 新增真实终端输入 `0x03`：先确认前台进程组切换，再验证命令退出码 130、命令 PID 消失、原 shell/env 保留及最后 EOF 回收。API29/36 各 **1/1**，构建、运行和关闭均 exit 0，证据 `build/hxa197-pty-api29-v8`、`build/hxa197-pty-api36-v8`；固定 APK 哈希和完整过程见上述探针 README。这次重新覆盖原基础项，不将两个版本相加冒充更多测试。
+探针 v8 新增真实终端输入 `0x03`：先确认前台进程组切换，再验证命令退出码 130、命令 PID 消失、原 shell/env 保留及最后 EOF 回收。API29/36 各 **1/1**，构建、运行和关闭均 exit 0；固定 APK 哈希和完整过程见上述探针 README。这次重新覆盖原基础项，不将两个版本相加冒充更多测试。
 
 v6 修复读取次数被错误用作超时；v7 真实 Ctrl-C 只回显但不中断。v8 在子进程 fork/exec 之间重置信号处理与 mask 后通过，父 JVM 不变；生产适配必须处理宿主信号继承，不能仅凭 setsid/controlling TTY 判定交互成立。该对照未分别隔离 handler/mask；仍不证明 PRoot shell、后台子进程清理或产品 UI 已验收。
 

@@ -78,4 +78,4 @@ Owner明确回复“实施修复并真机回归”。保持同一OnePlus/API35 D
 
 从修复阶段开始连续过滤的新日志中Helix ANR及FATAL EXCEPTION均为0；仍有2次系统Window Session Crash，签名为`IWindow.asBinder null → windowForClientLocked → updateTapExcludeRegion`，与原包诊断阶段线索相同。没有同时观察到黑屏，不证明该OEM系统异常无影响，也不将其认定为本次根因。已有慢帧累计数据仍不是公平前后对照，不宣称整体流畅度提升比例。
 
-收尾已恢复原始`accessibility_enabled=0`、enabled/Bound services空，自有日志采集器停止，ADB reverse为空；最终APK、原会话/测试模型配置保留，无清数据/卸载/模拟器操作/提交/推送。去敏汇总、代码/APK哈希、领域结果、滚动及主机日志保存在ignored `build/physical-model-fix-20261010/`；含用户通知、设置节点、数据库的原始私有临时资料在汇总后删除，Owner指定.env继续按要求忽略且0600。已修复确认的主线程阻塞路径并完成有界真机回归；原始视觉黑屏未复现、长后台/休眠/进程回收、Root/Shizuku和其他OEM仍开放。
+收尾已恢复原始`accessibility_enabled=0`、enabled/Bound services空，自有日志采集器停止，ADB reverse为空；最终APK、原会话/测试模型配置保留，无清数据/卸载/模拟器操作/提交/推送。含用户通知、设置节点、数据库的原始私有临时资料在汇总后删除，Owner指定.env继续按要求忽略且0600。已修复确认的主线程阻塞路径并完成有界真机回归；原始视觉黑屏未复现、长后台/休眠/进程回收、Root/Shizuku和其他OEM仍开放。

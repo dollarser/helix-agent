@@ -27,7 +27,7 @@ Skill不支持的context/agent/hooks字段明确标为元数据，当前执行�
 ./scripts/check-all.sh --source
 ```
 
-完整Gradle最终执行exit0，45秒；日志`build/hxa275-host-final.log`。组件诊断6项、精确作者样例3项通过（无skip），其余既有安全/归属/取消/安装测试保留并运行。source初次及最终文档更新后的执行均exit0，206个host工具夹具、文档/ADR/国际化/secret检查通过；最终日志`build/hxa275-source-final.log`。
+完整Gradle最终执行exit0，45秒。组件诊断6项、精确作者样例3项通过（无skip），其余既有安全/归属/取消/安装测试保留并运行。source初次及最终文档更新后的执行均exit0，206个host工具夹具、文档/ADR/国际化/secret检查通过。
 
 ## 当前设备与模型验证
 
@@ -35,8 +35,8 @@ Skill不支持的context/agent/hooks字段明确标为元数据，当前执行�
 
 | 渠道/设备 | 当前检查 | 结果与证据 |
 | --- | --- | --- |
-| Developer / API36 arm64 / 自有实例5600 | 作者3项、部分可用/原生/纯内容3项、安装hash/Plan/取消1项、真实Qwen可信输入1项 | passed，8/8，0skip，22.184秒；`build/hxa275-device-final/`，owner进程96789已关闭 |
-| Standard(Consumer) / API36 / 640dpi、font1.5 | 支持范围披露2项、配置解释3项、会话选择5项、readiness3项 | passed，13/13，0skip，29.32秒；`build/hxa275-consumer-final/`，owner进程98108已关闭 |
+| Developer / API36 arm64 / 自有实例5600 | 作者3项、部分可用/原生/纯内容3项、安装hash/Plan/取消1项、真实Qwen可信输入1项 | passed，8/8，0skip，22.184秒，owner进程96789已关闭 |
+| Standard(Consumer) / API36 / 640dpi、font1.5 | 支持范围披露2项、配置解释3项、会话选择5项、readiness3项 | passed，13/13，0skip，29.32秒，owner进程98108已关闭 |
 
 Qwen使用Owner既有keyless本机30008服务和Qwen3.8-27B，当前models探测成功，原有真实模型旅程输出`USER_SKILL_MODEL=PASS`。没有调用其他账户、隧道凭据或发送真实第三方消息。
 
@@ -48,7 +48,7 @@ Standard最终应用SHA256：`81f407d129128daa48357d2e8f7efb8f4e75df2e555814a252
 
 - 初次编译失败：输出schema常量在引用常量后声明；移到使用之前，编译通过。格式器发现长行，多次修正至通过，不跳过格式检查。
 - 初次完整主机检查失败：UI导航回调拆分后参数静态门槛、组件审计复合条件。仅该UI函数注明参数原因并局部豁免；审计条件拆成命名事实。完整重跑通过，无全局门槛调整。
-- 初次Developer8项中7项通过，MCP样例漏了真实fixture schema要求的case字段，被INVALID_ARGUMENTS正常拒绝。补正确case并在停用后复用同样参数；最终8/8通过，网络调用计数保持不变。保留`build/hxa275-device1/`失败轨迹和关闭事实，不修改生产校验或服务schema。
+- 初次Developer8项中7项通过，MCP样例漏了真实fixture schema要求的case字段，被INVALID_ARGUMENTS正常拒绝。补正确case并在停用后复用同样参数；最终8/8通过，网络调用计数保持不变。保留失败轨迹和关闭事实，不修改生产校验或服务schema。
 - source工具回归含故意失败的嵌套instrumentation样本，输出FAIL_FUNCTIONAL用于测试失败识别；其206项JUnit及最终source命令exit0，不把该负例当作真实设备失败或成功。
 
 ## 验证边界

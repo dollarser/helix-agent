@@ -20,7 +20,7 @@ Chat Completions 解码已有 stop/tool_calls/length 区分、未结束流拒绝
 
 ## 验证
 
-验证日志保存在忽略目录 `build/mobile-contracts-2026-10-05/`。最初误用了 JVM 模块不存在的 `testDebugUnitTest`，改用 `test`；新增代码的行长、方法长度与类大小检查随后暴露，分别通过断行、提取注册方法和独立工具描述对象修正，未放宽检查规则。
+最初误用了 JVM 模块不存在的 `testDebugUnitTest`，改用 `test`；新增代码的行长、方法长度与类大小检查随后暴露，分别通过断行、提取注册方法和独立工具描述对象修正，未放宽检查规则。
 
 最终 `host-final-2.log`：BUILD SUCCESSFUL。automation 146 项、core-agent 299 项、两个 OpenAI 协议模块共 138 项全部通过；App Developer 单测、双渠道 APK、双渠道 Lint、Detekt 与 spotlessCheck 通过。Mobile Use Python 合同 10 项通过。新增测试涵盖条件化指导、Plan 边界、等待超时输出和无副作用、默认工具预算、模型结束信号与取消及日志脱敏。记录属于增量验证证据，不将残留的模型行为标成已修复缺陷。
 

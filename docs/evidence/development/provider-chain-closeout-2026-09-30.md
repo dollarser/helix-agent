@@ -55,7 +55,7 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   --continue --configure-on-demand --no-configuration-cache --console=plain
 ```
 
-当前报告目录计数和 APK SHA-256 由 `scripts/debug/2026-09-30/summarize-subscription-closeout.py provider-chain-closeout` 保存到 `build/provider-chain-closeout-2026-09-30/host-summary.json`。此前 Runtime F1～F6、模型管理与本轮链路共同组成收尾候选；只提交相关源码/测试/文档和证据统计脚本，一次性调试脚本不纳入。后续订阅扩展是另一提交，不追溯扩大本记录验收范围。
+当时使用 `scripts/debug/2026-09-30/summarize-subscription-closeout.py provider-chain-closeout` 汇总了本轮报告计数和 APK 摘要。此前 Runtime F1～F6、模型管理与本轮链路共同组成收尾候选；只提交相关源码/测试/文档和证据统计脚本，一次性调试脚本不纳入。后续订阅扩展是另一提交，不追溯扩大本记录验收范围。
 
 ## 手动验收与任务效果基线
 

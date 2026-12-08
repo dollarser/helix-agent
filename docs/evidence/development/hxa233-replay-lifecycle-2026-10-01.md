@@ -40,7 +40,7 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
 
 新增独立单测：ReplayCalls 2、ReplayMaintenance wire/codec 4、Runtime ReplayMaintenance 7、Quiescence 2、宿主 Retention 9，共 **24/24，零跳过**。双渠道共享用例不重复统计独立场景；既有 4 个外部条件跳过不算通过。
 
-汇总脚本 `scripts/debug/2026-10-01/summarize-hxa233-host.py` 只读取显式当前 Gradle 报告，输出 `build/hxa233-host-summary.json`，包括四个 APK 的 SHA-256。Developer APK `b3c1024b630b30aa549045ee0f198094590db94f214a7534e7b72ceb5236f2cf`，Consumer APK `337c2741080c950f611f83d1482975ddcabbac1f761a5a0fa54a408c8f5da936`；这些是未提交候选，不是 clean 正式 P5 或签名发行包。
+汇总脚本 `scripts/debug/2026-10-01/summarize-hxa233-host.py` 只读取显式当前 Gradle 报告，包括四个 APK 的 SHA-256。两渠道 APK 分别核对了身份；这些是未提交候选，不是 clean 正式 P5 或签名发行包。
 
 ## 设备与外部条件
 

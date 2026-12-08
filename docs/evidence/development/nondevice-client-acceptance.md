@@ -15,7 +15,7 @@
 
 ## 检查与结果
 
-本轮证据保存在 ignored `build/nondevice-closeout/`，临时操作脚本放在 ignored `scripts/local/debug/2026-10-22/`。以下按阶段保留失败和修正；最终结果见文末，不会把旧轮通过或 APK 编译当作本轮实际效果。
+临时操作脚本放在 ignored `scripts/local/debug/2026-10-22/`。以下按阶段保留失败和修正；最终结果见文末，不会把旧轮通过或 APK 编译当作本轮实际效果。
 
 ## 当前已执行证据
 
@@ -40,7 +40,7 @@
 
 ## 最终候选验证入口
 
-- 主机：`scripts/check-all.sh --debug`；本地限制单 worker、单次 daemon、6 GiB heap，避免与已有进程争抢。最后稳定源码门禁日志为 `build/nondevice-closeout/stable-debug-host-gate.log`。
+- 主机：`scripts/check-all.sh --debug`；本地限制单 worker、单次 daemon、6 GiB heap，避免与已有进程争抢。
 - 针对性构建：`./gradlew --no-daemon --max-workers=1 -Phelix.asrValidation=true :app:testDeveloperDebugUnitTest --tests 'com.helix.app.chat.ToolModelResultTest' --tests 'com.helix.app.proot.ProotLogToolTest' --tests 'com.helix.app.voice.*' :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest spotlessCheck detekt`，已通过。APK、校验及源码输入保存在本轮 ignored evidence 下。
 - 模拟器：API 36 ARM64，独立 `com.helix.agent.developer.asrvalidation` / `.test`。`InPlaceLogCloseoutDeviceTest` 最终候选 3/3 通过：失败正文/退出码、跨会话拒绝、Room 重开、真实原位文件登记、live 读取、取消与原命令仅提交一次。
 - 自然任务：`NaturalDiscoveryTaskDeviceTest`、`NaturalFailureLogTaskDeviceTest`，需显式 `naturalDiscovery=true` 与已授权账号；未提供时跳过，非法标记直接失败。使用正式 Agent/request/catalog 路径，但合成会话的工具可用性按任务收紧，不代表所有工具开启时的全目录统计。前者的成功条件是目标 ZIP 内容和源文件核验；只读对照只代表禁止写入的安全性，不冒充完成压缩。后者要求真实 stderr 标记与权威退出码进入回答，不强制下一步工具，不重新执行原命令。

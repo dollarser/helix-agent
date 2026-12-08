@@ -14,19 +14,19 @@ Mobile Use/Browser 的短入口分别引用 `references/android-ui-reference.md`
 
 ## 主机验证
 
-- `./gradlew spotlessApply spotlessCheck test detekt :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`：`build/hxa278-host-final-2.log` passed，1m14s，1077执行/增量任务总数。
-- 随后必需规则文案及新设备fixture变更：双渠道lint/APK/AndroidTest、Mobile Use单元、格式和detekt，`build/hxa278-device-final-build.log` passed，1m，951任务；正式固定fixture编译/detekt `build/hxa278-fixture-final-build-2.log` passed，41s；原生内容设备fixture修正后双渠道AndroidTest/detekt `build/hxa278-reference-fixture-build.log` passed，42s。
-- `./scripts/check-all.sh --source`：`build/hxa278-source-final.log` passed，206主机fixture、文档/ADR/i18n/secret检查。其中mockGUI FAIL_FUNCTIONAL为预期负例，不是设备失败或设备验收。
+- `./gradlew spotlessApply spotlessCheck test detekt :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过，1m14s，1077执行/增量任务总数。
+- 规则文案及设备夹具变更后，双渠道 lint、APK、AndroidTest、Mobile Use 单元测试、格式及 detekt 通过（1 分钟，951 个任务）。固定夹具编译及 detekt 通过（41 秒）。修正原生内容夹具后，双渠道 AndroidTest 及 detekt 通过（42 秒）。
+- `./scripts/check-all.sh --source` 通过，206主机fixture、文档/ADR/i18n/secret检查。其中mockGUI FAIL_FUNCTIONAL为预期负例，不是设备失败或设备验收。
 - 新回归覆盖准确激活/重复装载、停用与来源撤销、快照/目录变化、原生参考路径/字节读边界/不可变副本/文件hash一致性、必需规则及准确引用的压缩保留/容量失败、Unicode和大量组件的请求大小与省略事实。原有ToolCall配对、权限、取消、恢复测试保留。
 
 ## 冻结模型对照
 
 三类任务各2轮，成功由独立成果核查，模型、任务、预算相同。纯流程读取chat-reply准确快照并生成指定合成回复；Mobile Use在真实Helix无障碍服务上填写、滚动、一次完成表单，通过fixture provider核对文本及完成计数；Browser在Activity-owned离线WebView上点击唯一按钮，独立DOM核对结果及一次点击计数。没有人手导航或模型假造成功的替代。
 
-| 制品 | App SHA-256 | 同一固定test SHA-256 | 输出目录/结果 |
-| --- | --- | --- | --- |
-| 基线 | `00ee7bce01ab31fa747d7de620a6bd07c8dbd1ed83df6b75f424f6ff0993bea5` | `9b364e79433bec3fbf3012588701c9ca107f67bb48c1656fdd768ce0bd106fd7` | `build/hxa278-baseline-final-model-2/`，3 JUnit / 6任务，全部passed，82.373s |
-| 候选 | `79770ca8cd05d9e5cd505d33191f75594119c9b0032ec9887f0146bb1464df7a` | 同上 | `build/hxa278-candidate-model/`，3 JUnit / 6任务，全部passed，89.174s |
+| 制品 | 同一固定测试 APK 的结果 |
+| --- | --- |
+| 基线 | 3 JUnit / 6任务，全部passed，82.373s |
+| 候选 | 3 JUnit / 6任务，全部passed，89.174s |
 
 Profile：`Qwen3.8-27B`，`127.0.0.1:30008/v1`（owned runner单独reverse），API36 Developer / `Helix_HXA271_API36`，各4096 MiB/2 cores，只读/no-snapshot。基线serial5640、候选5642，自有PID退出0；主机键盘与IME保留，本卡未另计中文输入验收。
 
@@ -42,7 +42,7 @@ Profile：`Qwen3.8-27B`，`127.0.0.1:30008/v1`（owned runner单独reverse），
 
 ## 双渠道内容与选择
 
-Developer内容/显式选择6/6、0 skip、20.869s，`build/hxa278-developer-content-final/`，App如上，test `9f280dcf23a8c6b6e643675bff41e6afc846e5b69086df1191e16fda141fbc30`。Standard/consumer适用内容/选择5/5、0 skip、9.814s，`build/hxa278-consumer-content-applicable/`，App `10315ac85319fab5c6d2557be078e74178b27a227721919c19f060471f13aa47`，test `ae8f6c1bff0ee60c4f67d5bee9860befbf75b9a33aafd313590e9851fb53b3fc`。均为自有API36只读实例、关闭exit0；覆盖原生Browser短入口/准确参考读取、错误hash、本会话停用、来源撤销、导入纯Skill资源与显式激活参数。consumer没有现有原生chat-reply工厂，该Developer原生内容用例不纳入consumer分母；consumer导入纯Skill与Browser正常验收，没有把缺失工厂假报成功或跳过后称全量通过。
+Developer内容/显式选择6/6、0 skip、20.869s，沿用上述 Developer 应用并核对本轮测试包。Standard/consumer适用内容/选择5/5、0 skip、9.814s，使用对应的 Standard 应用和测试包。均为自有API36只读实例、关闭exit0；覆盖原生Browser短入口/准确参考读取、错误hash、本会话停用、来源撤销、导入纯Skill资源与显式激活参数。consumer没有现有原生chat-reply工厂，该Developer原生内容用例不纳入consumer分母；consumer导入纯Skill与Browser正常验收，没有把缺失工厂假报成功或跳过后称全量通过。
 
 ## 失败尝试与边界
 
@@ -50,6 +50,6 @@ Developer内容/显式选择6/6、0 skip、20.869s，`build/hxa278-developer-con
 
 基线和候选分别使用 4096 MiB 及冻结制品运行。正式分母只含独立计数器核验过业务效果的任务。
 
-第一轮内容测试Developer的原生Skill停用fixture误调用仅接受安装包Skill的facade，CONNECTOR_UNKNOWN_SKILL失败；改用原SkillRepository的本会话停用契约，没有扩大全局facade能力。consumer runner包名误写`.consumer.test`导致找不到instrumentation，改为实际`com.helix.agent.test`；随后误选不存在原生chat-reply工厂的Developer用例（其余5项通过），保留`build/hxa278-consumer-content-final/`，按实际支持范围执行全部5项通过。原失败目录保留。
+第一轮内容测试Developer的原生Skill停用fixture误调用仅接受安装包Skill的facade，CONNECTOR_UNKNOWN_SKILL失败；改用原SkillRepository的本会话停用契约，没有扩大全局facade能力。consumer runner包名误写`.consumer.test`导致找不到instrumentation，改为实际`com.helix.agent.test`；随后误选不存在原生chat-reply工厂的Developer用例（其余5项通过），按实际支持范围执行全部5项通过。原失败目录保留。
 
 以上是有界合成验收，不覆盖OEM、Root/Shizuku、真实网站/账号、视觉推理或长稳。277的真实物理退出证据保持独立；本卡Mobile Use是真实后端模型任务，但不是全后端/OEM证明。日常模拟器仍为此前保留数据更新的275制品，后续最终更新需核对精确制品与数据库事实。

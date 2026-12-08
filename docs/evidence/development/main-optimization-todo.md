@@ -63,29 +63,29 @@
 - [x] **额外App完整回归矩阵**：20个实际测试类，每API/发行包59项，API29/36 × consumer/developer共236/236、零跳过。首次误用文件名作RunControl类名导致各组57通过加1个初始化失败，原记录保留；修正选择器后整组复验通过，非产品代码修复。证据 `current-additional-app-fixed-result.json`。
 
 - [x] **额外模块本地回归**：API29/36各22/22（Root未授权5、Accessibility完整服务1、CLI Runtime本地契约16）；零跳过，合成凭据，非真实账号。
-- [x] **Accessibility 宿主强停**：API29/36 各通过完整服务 1/1、运行中强停后恢复 1/1。setup 有意中断，单列。证据 `build/main-verification/current-automation-live-force-stop/`。
+- [x] **Accessibility 宿主强停**：API29/36 各通过完整服务 1/1、运行中强停后恢复 1/1。setup 有意中断，单列。
 
 - [x] **QuickJS修复后全仓主机复验**：34个实际Test任务强制执行，2,602/2,602、零跳过；18模块Debug Lint、Spotless、Detekt通过。证据 `post-json-full-host-result.json`、独立XML与1,057项源码/配置hash快照；18个聚合test任务不重复计入用例。
 
-- [x] **PRoot冷绑定与包状态宿主验收**：HXA-083脚本在API29/36各八阶段通过，包含卸载、强停、实际进程死亡与重连。证据 `build/main-verification/proot-host-lifecycle/083-results.json`。
-- [x] **PRoot 生命周期与 forced idle**：API29/36 完整脚本均通过，独立 forced idle 作业各 1/1 且恢复原配置。真实内存压力和自然 Doze 未验。证据 `build/main-verification/proot-host-lifecycle/086-results.json`。
+- [x] **PRoot冷绑定与包状态宿主验收**：HXA-083脚本在API29/36各八阶段通过，包含卸载、强停、实际进程死亡与重连。
+- [x] **PRoot 生命周期与 forced idle**：API29/36 完整脚本均通过，独立 forced idle 作业各 1/1 且恢复原配置。真实内存压力和自然 Doze 未验。
 
-- [x] **PRoot模块当前两API复验**：API29/36各56/56，无跳过，包含内置资产安装与执行；专用通知权限条件已满足。证据 `build/main-verification/current-proot-api*/`。宿主分阶段生命周期仍另验。
+- [x] **PRoot模块当前两API复验**：API29/36各56/56，无跳过，包含内置资产安装与执行；专用通知权限条件已满足。宿主分阶段生命周期仍另验。
 
-- [x] **当前核心整组回归复验**：API29/36 × 两发行包各87/87，共348/348，无跳过；Provider fixture修正已进入整组。证据 `build/main-verification/current-core-fixed-api*/`。API29浏览器短时27/27、文件38/38、Android工具30/30另有独立模块证据。
-- [x] **Provider phase4波动核查**：源码要求完整工具调用，模型此次返回stop被正确判失败；无生产代码修复结论。同配置同APK一次复验browser4/4通过，原count0 FAIL保留。此次未改探测门禁、请求或模型配置。证据 `build/main-verification/fixed45-current-snapshot-api34/browser-probe-retry/`。
+- [x] **当前核心整组回归复验**：API29/36 × 两发行包各87/87，共348/348，无跳过；Provider fixture修正已进入整组。API29浏览器短时27/27、文件38/38、Android工具30/30另有独立模块证据。
+- [x] **Provider phase4波动核查**：源码要求完整工具调用，模型此次返回stop被正确判失败；无生产代码修复结论。同配置同APK一次复验browser4/4通过，原count0 FAIL保留。此次未改探测门禁、请求或模型配置。
 
-- [x] **Provider UI 与 M11 管理行**：API29/36 × 两发行包各 5/5，合计 20/20，无跳过；随后核心矩阵四组各 87/87。证据 `build/main-verification/current-provider-ui-final-api*/`。
+- [x] **Provider UI 与 M11 管理行**：API29/36 × 两发行包各 5/5，合计 20/20，无跳过；随后核心矩阵四组各 87/87。
 
 - [x] **QuickJS Android 深层 JSON 栈溢出**：共享校验器改为显式容器栈，保留 512 层上限和原深层往返测试；JVM 85/85、API 29/34/36 各75/75，无跳过，静态检查及四 App APK 构建通过。原失败保留，见 [修复记录](../../bug-fixes/2026-09-07-quickjs-json-validator-stack-overflow.md)。后续当前核心矩阵与同包固定45项已安装并验证包含该修复的主 App APK。
-- [x] **Accessibility 当前快照**：API34 真实模型 3/3，覆盖精确点击、前台变化后暂停及敏感界面拒绝。证据 `build/main-verification/fixed45-current-snapshot-api34/accessibility/`。
+- [x] **Accessibility 当前快照**：API34 真实模型 3/3，覆盖精确点击、前台变化后暂停及敏感界面拒绝。
 
 - [x] **Goal 组件/UI**：API29/36 × 两发行包各 44/44，合计 176/176，无跳过。API29 developer 另曾观察到一次未复现的 Worker 启动超时，根因未定。
-- [x] **固定评测 MCP 取消**：API34 四项通过，宿主执行次数依次为 0/1/1/1。证据 `build/main-verification/fixed45-final-api34/mcp/result.json`。
+- [x] **固定评测 MCP 取消**：API34 四项通过，宿主执行次数依次为 0/1/1/1。
 
 - [x] **当前 APK API 29/36 模块与 CLI 矩阵**：每台 77/77（显式入口 1、IPC 16、存储 47、恢复 9、Provider fixture 契约 4），无跳过；新装 Runtime FORCE_STOPPED 的首轮失败及显式打开前置记录在全量验证报告。完整 App 矩阵和真实网络验收仍独立待完成。
 
-- [x] **当前 APK API 34 模块与 CLI 恢复复验**：CLI client 16/16、storage 47/47、跨 UID fixture 恢复 9/9，无跳过；五个安装 APK 的设备 hash 与构建文件一致。证据 `build/main-verification/current-api34-modules/`。其他 API、真实模型与主 App 死亡矩阵仍待完成。
+- [x] **当前 APK API 34 模块与 CLI 恢复复验**：CLI client 16/16、storage 47/47、跨 UID fixture 恢复 9/9，无跳过；五个安装 APK 的设备 hash 与构建文件一致。其他 API、真实模型与主 App 死亡矩阵仍待完成。
 
 - [x] **M11 合并后的首组 JVM 回归已执行**：91 suites / 672 tests，666 通过、6 assumption skip、0 failure/error。6 项均为 Connector 外部验收开关/本地样本条件未提供，未计为通过。日志与结果见下文。
 - [x] **HXA-102 本轮 Goal 生产接线**：Goal/run/Turn、显式 Continue、预算持久化、取消/暂停、恢复与副作用不重放已完成本轮非真机验收；ADR-GOAL-001 完成证据、真实模型 write/edit/PRoot、复核 UI 与读取中断均有独立证据，见 HXA-102 和边界核对表。
@@ -176,7 +176,7 @@
 - [x] **PRoot 实际资产复核**：tar 锁 hash/大小、53 包版本/许可证元数据、两 APK 各 11 项资产一致；三个上游 deb 对应四二进制一致，179 常规 ELF 的 arm64/16 KiB 字节检查通过。符号链接别名不重复计数，不作设备或法律分发结论。
 - [x] **Goal 剩余生产收口**：本轮范围收口：所有列明后端中断/取消/对账、完成证据来源与生命周期、真实模型关键流程已补齐对应证据；不扩写为自然 LMK、真机或长稳验收。
 - [x] **HXA-100 Goal 三项固定评测**：当前 developer APK + SGLang，Responses/Chat/Anthropic 三项 3/3 通过。审批场景是实际 write 调用等待审批、零写入；当时 Goal 为 RUNNING，不称为持久 PAUSED。日志 `fixed-goal-cleanup-verified-api34`。
-- [x] **当前合并构建的固定45项统一复验**：同一当前 developer 主包/测试包的45个精确case ID均通过，安装hash与构建文件一致；browser连接探测首次FAIL，未开始业务用例，同配置一次复验4/4，保留失败，不称首轮全过。证据 `build/main-verification/fixed45-current-snapshot-api34/aggregate-result.json`（firstAttemptAllPassed=false）。后续生产变化仍需按影响复验。
+- [x] **当前合并构建的固定45项统一复验**：同一当前 developer 主包/测试包的45个精确case ID均通过，安装hash与构建文件一致；browser连接探测首次FAIL，未开始业务用例，同配置一次复验4/4，保留失败，不称首轮全过。后续生产变化仍需按影响复验。
 - [x] **M0～M11 完整 JVM 回归**：最新 edit/PRoot/读取取消修改后，34 个实际测试任务强制执行，2,710/2,710、零失败/错误/跳过；1,159 项源码/配置指纹前后一致。根 lintDebug、Spotless、Detekt 和两种 Debug 主包/测试包构建通过。证据 `post-archive-host-result.json`，完整命令/原日志 `post-archive-host-command.json` / `post-archive-host.log`；Release 和设备矩阵独立推进。
 - [x] **静态与构建门禁**：最新 edit/PRoot/读取取消修改后的根 Debug/Release lint、Spotless、Detekt、App/Runtime 八个 Debug/Release 主 APK 及两个 App 测试 APK 已刷新通过；见 `post-archive-host.log`、`post-archive-release.log` 与八产物指纹 `post-archive-release-result.json`。Release 为 unsigned，不代表发布签名或设备验收。独立依赖/资产/许可证检查按各自记录判断。
 - [x] **API 29/36 设备回归**：完整 App 十二组946/946保留原快照；后续生产变化按影响以30/30和完整订阅Chat8/8复验，M11与模块专项另列。源码差异与安装hash均已保存，未将不同快照混称同一次全量执行。
@@ -193,7 +193,7 @@
 
 - [x] **非长稳生命周期/资源回归**：本轮定义矩阵收口：API29/36已有前后台/FGS18、旋转与流断开、后端强杀恢复、PRoot冷绑定/显式forced idle和普通模块资源测试；当前API35 App14+WebView2、双API真实低内存降额及分配器退出后恢复2/2补齐。自然LMK杀App/自然Doze/OEM热限与长稳仍归独立发布矩阵。
 - [x] **Connector 条件测试补跑**：使用现存样本与交接 ZIP，两变体共 6 个原跳过实例全部通过，含公开文档 MCP 只读查询；仅记录来源解析/样本导入/公共服务结果，受保护账号与完整业务兼容性不据此验收。
-- [x] **汇总与收口**：状态、缺陷与HXA-147完成记录已更新；566个交付文件逐路径审核并完整暂存，索引与工作树一致，无剩余未暂存/未跟踪交付文件。20个Python缓存仅本地保留并忽略。原始XML2713项、34个Test任务、8个生产APK指纹及最终门禁核对通过，见 [收尾审计](main-closure-audit.md) 和 `build/main-verification/main-closure-final-audit.json`。未创建本地提交或推送；并行HXA-125外部验收不标完成。
+- [x] **汇总与收口**：状态、缺陷与HXA-147完成记录已更新；566个交付文件逐路径审核并完整暂存，索引与工作树一致，无剩余未暂存/未跟踪交付文件。20个Python缓存仅本地保留并忽略。原始XML2713项、34个Test任务、8个生产APK指纹及最终门禁核对通过，见 [收尾审计](main-closure-audit.md)。未创建本地提交或推送；并行HXA-125外部验收不标完成。
 
 - [x] **私有产物删除修复后的合并门禁刷新**：完整 JVM 2,713/2,713、零失败/错误/跳过，1,162 项源码配置指纹不变；根 Debug/Release Lint、Spotless、Detekt、App/Runtime Debug/Release 构建通过。受影响的双 API 双发行包 Goal 删除/产物/PRoot 结果与复核 UI 共 30/30；完整订阅 Chat 另有 8/8。证据 `post-private-delete-host-result.json`、`post-private-delete-release-result.json`、`post-private-delete-device-result.json`。原 946 项是此前完整 App 快照，本轮按生产变化影响复验，没有重称全量 946 新跑。
 
@@ -236,7 +236,7 @@
 
 `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :runtime:cli-client:test :runtime:cli-app:testDebugUnitTest --rerun-tasks --no-configuration-cache --no-daemon --max-workers=2`：exit 0，305 tasks 全部执行。cli-client 为 Android 模块，结果位于 `testDebugUnitTest`，不能按聚合 `test` 目录漏计。
 
-本地证据：`build/main-verification/m11-merged-unit-tests.log` 与 `m11-merged-unit-tests-result.json`，后者记录逐组计数与所有跳过原因。该组不等于全仓 JVM 或设备验收。
+本轮统计记录逐组计数与所有跳过原因。该组不等于全仓 JVM 或设备验收。
 
 ## PRoot 阶段证据索引
 

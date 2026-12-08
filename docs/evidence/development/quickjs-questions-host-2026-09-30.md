@@ -17,13 +17,13 @@
 
 默认工具面须留出预留窗口，超出容量的工具改为按需加载。工具注册从容器中抽出，测试复用现有协程设施。
 
-最终应用批次 `build/quickjs-questions-gates-r7.log` 成功：consumer 934 项通过/4 项跳过，developer 982 项通过/4 项跳过，零失败；跳过仍为既有 Connector 外部材料/账号条件。双渠道 lint、debug APK、AndroidTest APK、detekt 通过。QuickJS 88 项及 model/agent/storage/automation 在 r5 全量批次通过；该批次只有后续已修正的反问 UI ReturnCount 静态检查失败。追加 `spotlessCheck`、源码/文档检查与 `git diff --check` 分别记录于 `build/quickjs-questions-spotless.log`、`build/quickjs-questions-source-final.log` 及最终差异检查；所有日志为忽略的本机产物。
+最终应用批次成功：consumer 934 项通过/4 项跳过，developer 982 项通过/4 项跳过，零失败；跳过仍为既有 Connector 外部材料/账号条件。双渠道 lint、debug APK、AndroidTest APK、detekt 通过。QuickJS 88 项及 model/agent/storage/automation 在 r5 全量批次通过；该批次只有后续已修正的反问 UI ReturnCount 静态检查失败。另行执行了 `spotlessCheck`、源码及文档检查和 `git diff --check`。
 
 ## 后续收口检查
 
 新增生产 descriptor 注册测试发现并修复 `ask_user` 使用不支持的 `uniqueItems`：重复选项仍由持久化前校验拒绝，未放宽该语义。新增设置工具同样通过 schema 注册及 effect/mode 边界测试。自动观察增加慢任务、持续运行上限、会话切换及取消测试。失效设置执行身份的设备夹具只编译。
 
-自动收集组件共享准入检查，并按注册的 schema 校验。完整应用主机批次 `build/closeout-host-r7.log` 成功：consumer 940 通过/4 跳过，developer 988 通过/4 跳过，零失败；双渠道 lint、debug APK、AndroidTest APK、detekt、spotlessCheck 通过。model/agent/storage/QuickJS/automation 结果位于 `build/closeout-host-r5.log`（该批次应用静态检查失败，不作整批通过）。最终源码检查日志为 `build/closeout-source-final.log`；设备 not requested，未提交或推送。
+自动收集组件共享准入检查，并按注册的 schema 校验。完整应用主机批次成功：consumer 940 通过/4 跳过，developer 988 通过/4 跳过，零失败；双渠道 lint、debug APK、AndroidTest APK、detekt、spotlessCheck 通过。model/agent/storage/QuickJS/automation 结果来自较早批次，该批次应用静态检查失败，不能计为整批通过。最终另行执行了源码检查。本轮未请求设备验证，也未提交或推送。
 
 ## 本轮一次性收口
 
@@ -44,7 +44,7 @@
 | spotlessCheck / detekt | 通过 |
 | 源码检查 | 647 Markdown、215 HXA、35 ADR；806 production sources、1847 字符串键三语言一致；secret scan 通过 |
 
-最终完整主机 gate：`build/all-closeout-host-final4.log`，BUILD SUCCESSFUL，2m27s；896 tasks（57 executed、839 up-to-date）。源码日志：`build/all-closeout-source-stop-final.log`。XML 汇总脚本：`scripts/debug/2026-09-30/summarize-closeout-tests.py`。这些统计只证明主机范围；没有真实模型恢复成功率、设备重复副作用率或实机性能测量。
+最终完整主机门禁结果为 BUILD SUCCESSFUL，2m27s；896 tasks（57 executed、839 up-to-date）。XML 汇总脚本：`scripts/debug/2026-09-30/summarize-closeout-tests.py`。这些统计只证明主机范围；没有真实模型恢复成功率、设备重复副作用率或实机性能测量。
 
 ## 未完成边界
 

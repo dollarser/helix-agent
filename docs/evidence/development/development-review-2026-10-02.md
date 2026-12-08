@@ -22,8 +22,8 @@
 
 本机默认 Java 未配置，显式使用已有 JDK 17。首次沙箱运行被 Gradle 用户缓存锁写入限制阻挡；经执行环境批准后使用既有缓存完成主机命令，没有下载或安装新工具。
 
-- 修复前：`./gradlew :core:model:test --tests com.helix.core.model.ProviderHeadersTest`，exit 1，新测试 `headerNamesFollowHttpTokenCharacterSet` 失败，日志 `build/review-2026-10-02/header-baseline.log`。
-- 修复后：`./gradlew :core:model:test :core:policy:test :core:agent:test :tools:framework:test :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest spotlessCheck detekt`，exit 0，37 秒，364 tasks（14 executed / 350 up-to-date）。七个选定测试任务均实际执行；依赖编译/静态任务允许 Gradle 增量复用。日志 `build/review-2026-10-02/host.log`。
+- 修复前：`./gradlew :core:model:test --tests com.helix.core.model.ProviderHeadersTest`，exit 1，新测试 `headerNamesFollowHttpTokenCharacterSet` 失败。
+- 修复后：`./gradlew :core:model:test :core:policy:test :core:agent:test :tools:framework:test :provider:api:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest spotlessCheck detekt`，exit 0，37 秒，364 tasks（14 executed / 350 up-to-date）。七个选定测试任务均实际执行；依赖编译/静态任务允许 Gradle 增量复用。
 
 | JVM task | 报告用例数 | 失败/错误 | 跳过 |
 | --- | ---: | ---: | ---: |
@@ -43,7 +43,7 @@
 
 这些测试及 assumption 条件均已存在于本轮 HEAD，相关文件与 HEAD 无差异，最近修改提交为 `aca92e11`；本轮没有新增跳过条件。这里证明的是既有条件导致本轮跳过，不声称核对了此前每次测试的跳过结果。
 
-最终复核发现已有 `scripts/summarize-android-tests.py` 可以逐任务校验 JUnit XML；已删除本轮重复的临时汇总脚本，复用现有工具分别处理七个任务目录，输出 `build/review-2026-10-02/recheck-*.json`，数量与上表一致。该工具校验 testcase 身份和声明计数；两个 App 报告因各 4 项 skipped 正确返回 `INCOMPLETE` / exit 1，其余五项为 `PASS` / exit 0，不能把 Gradle 成功误写为外部验收通过。示例：`python3 scripts/summarize-android-tests.py core/model/build/test-results/test/TEST-*.xml --output build/review-2026-10-02/recheck-core-model.json`（输出已存在，重跑需新文件名）。
+最终复核发现已有 `scripts/summarize-android-tests.py` 可以逐任务校验 JUnit XML；已删除本轮重复的临时汇总脚本，复用现有工具分别处理七个任务目录，数量与上表一致。该工具校验 testcase 身份和声明计数；两个 App 报告因各 4 项 skipped 正确返回 `INCOMPLETE` / exit 1，其余五项为 `PASS` / exit 0，不能把 Gradle 成功误写为外部验收通过。示例：`python3 scripts/summarize-android-tests.py core/model/build/test-results/test/TEST-*.xml --output build/review-2026-10-02/recheck-core-model.json`（输出已存在，重跑需新文件名）。
 
 - `./scripts/check-all.sh --source`：基线及修复后均 exit 0；最终通过 704 篇 Markdown、227 个 HXA 任务、35 份 ADR、907 个生产源文件 / 1962 个资源键的对应门禁及脚本回归、Secret 扫描，见同目录 `source-final.log`。
 - `git diff --check`：exit 0。

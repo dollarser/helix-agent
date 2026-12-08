@@ -19,7 +19,6 @@
 
 ## 验证状态
 
-原始输出与候选位于忽略目录 `build/hxa305/closeout/`。
 
 - `device-debug-final`：维护回执措辞追加前的 Advanced 四个测试类共 **13/13**，覆盖真实首用与并发、维护/删除、离线许可/布局、损坏/版本及返回刷新；Standard `RuntimeSetupDeviceTest` **1/1**。零失败/跳过，自有实例正常关闭。Advanced 的逐方法 TestRunner 日志和 JUnit 汇总保留，Standard 另有 raw instrumentation/XML；不伪造缺失的 raw 状态包。追加措辞由最终 R8 场景独立验证。
 - `./scripts/check-all.sh --all` 完整通过，见 `all-gates-final.log`：Python **275** 通过；JVM **6,089**，零失败/错误，**8** 项 opt-in 跳过；格式、detekt、双渠道 lint、Debug/Release/R8 构建、独立测试驱动编译、42 份锁及渠道/运行时制品边界通过。跳过项仍为两渠道的外部包/配置/公开 MCP 输入，不冒领 HXA-303 的历史补验。
@@ -35,7 +34,7 @@
 
 本地提交 `9868605a` 明确区分历史维护结果与当前安装状态。新增本地 UI 驱动被全仓 detekt 一并扫描，首次追加门禁因驱动方法复杂度与行长失败；拆分测试步骤分派并换行，所有动作与断言保留。随后 `./scripts/check-all.sh --all` 完整通过（`all-gates-receipt-final.log`）：Python 275，JVM 6,081 通过、8 opt-in 跳过、零失败/错误，格式/静态/lint/构建与渠道边界全部通过。双渠道 AndroidTest 及独立 R8 UI 驱动另外编译通过。
 
-干净提交 `9868605a` 重新成功构建并冻结双渠道 ARM64 候选到 `build/hxa305/closeout/candidate-final/`，保留原 `candidate/` 及每次失败证据。最终包仍为 0.0.6 / code 1、non-debuggable、既有本机开发证书；来源、哈希、签名和混淆 mapping 按候选保存，不将旧候选的设备结果自动转移给新包。
+干净提交 `9868605a` 重新成功构建并冻结双渠道 ARM64 候选，保留原候选 及每次失败证据。最终包仍为 0.0.6 / code 1、non-debuggable、既有本机开发证书；来源、哈希、签名和混淆 mapping 按候选保存，不将旧候选的设备结果自动转移给新包。
 
 ## 最终 R8 采用范围与清理
 

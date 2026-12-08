@@ -14,7 +14,7 @@
 
 DisclosureDialog 的 text slot 现在仅有一个带间距的可滚动 Column，明细和单次确认说明顺序布局，确认/取消按钮保持独立。新 DisclosureReadableUiTest 使用八个长文件名，验证最后附件和说明可滚动读取，说明完整位于可见容器内且不与确认按钮重叠，再能返回 Provider 明细。
 
-`./gradlew spotlessApply detekt :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1` 构建通过（`build/main-verification/hxa147-notice-build.log`）；新增测试最终构建见 `hxa147-disclosure-verified-build.log`。首次截图测试引用未安装的 UiAutomator 导致编译失败，改用平台 UiAutomation 截图，没有增加依赖。i18n 907 keys 通过。
+`./gradlew spotlessApply detekt :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1` 构建通过；新增测试也完成了最终构建。首次截图测试引用未安装的 UiAutomator 导致编译失败，改用平台 UiAutomation 截图，没有增加依赖。i18n 907 keys 通过。
 
 API29/36 Consumer/Developer 各4/4，总16/16、无失败/跳过，精确命令、类列表、安装hash和截图在 `hxa147-notice-result.json` 与四个 `hxa147-notice-api*-*/`。覆盖 FirstLaunchNoticeTest、DisclosureDialogTest、DisclosureReadableUiTest、发行包各自的 ProfileConsumerFixedTest/AdvancedSwitchTest。人工核对 API29 Consumer 和 API36 Developer 的 disclosure.png：说明和按钮不重叠，长内容可滚动。测试使用固定中文环境；本轮不是完整中英文/大字体/可访问性验收。
 
@@ -188,7 +188,7 @@ API29两组主机汇总直接通过；API36两组因截图拉取不完整保留�
 
 ## 最终受影响操作与宿主门禁
 
-文件操作在独立临时API29/36模拟器、Consumer/Developer各10项，共40/40通过，包括列表、预览、重命名冲突、回收站、目录、分享与导入/导出入口。旧模拟器工作区未清空；测试后停止并删除仅本轮创建的临时AVD，环境记录保留。证据 `build/main-verification/hxa147-file-actions-result.json` 与各 `hxa147-file-actions-api*/environment.json`。M11完整订阅聊天边界API29/36各4项，共8/8通过，证据 `hxa147-subscription-chat-boundary-result.json`；这是隔离Runtime fixture，不冒充新增付费账号验收。
+文件操作在独立临时API29/36模拟器、Consumer/Developer各10项，共40/40通过，包括列表、预览、重命名冲突、回收站、目录、分享与导入/导出入口。旧模拟器工作区未清空；测试后停止并删除仅本轮创建的临时AVD，环境记录保留。M11完整订阅聊天边界API29/36各4项，共8/8通过；这是隔离Runtime fixture，不冒充新增付费账号验收。
 
 最终宿主执行34个JVM测试任务，2713项零失败/错误/跳过，1185项源码配置指纹在该运行期间不变；根Debug/Release Lint、Spotless、Detekt以及App双发行包和两个Runtime的Debug/Release构建通过。`hxa147-final-host-command.json` 保存完整命令，`hxa147-final-host-result.json` 保存各任务计数，`hxa147-final-host-audit.json`核对每个测试任务实际执行及8个生产APK SHA-256。Release产物未据此声称签名分发或真机安装验收。
 

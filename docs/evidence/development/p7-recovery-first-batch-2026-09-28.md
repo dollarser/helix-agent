@@ -12,11 +12,11 @@
 - WorkspaceProcessRecoveryDeviceTest 三切点：before-rename / purging / purged。先 seed cleanup 持久状态，再实际杀进程，重开核查；不把 seed 声称为生产执行过程中真实击中切点。
 - WorkspaceBackupRecoveryDeviceTest 三切点：prepared / deleted / restoring，在实际备份协议边界进程死亡。保留备份和收据，冲突由显式 fixture 用户解决，恢复内容完整；启动不自动删除冲突目标或重放。
 
-原始证据：`build/p7-recovery-phased-20260928/`，包括 instrumentation、export setup/verify、六组 cut/verify、APK hash、设备属性与 `closed.json`；runner exit 0，模拟器已关闭。复用 `scripts/run-owned-emulator.py`，普通批次的 after-script 为 `scripts/debug/2026-09-28/verify-p7-export-recovery.py`，后者再调用现有 Workspace cuts runner。
+本轮设备记录包括 instrumentation、export setup/verify、六组 cut/verify、APK hash、设备属性与 `closed.json`；runner exit 0，模拟器已关闭。复用 `scripts/run-owned-emulator.py`，普通批次的 after-script 为 `scripts/debug/2026-09-28/verify-p7-export-recovery.py`，后者再调用现有 Workspace cuts runner。
 
 ## 保留的失败与修正
 
-首次 `build/p7-recovery-targeted-20260928/` 把两个专用恢复类误放入普通批次：28 项中 26 通过，导出提示 `Use the two-phase owned runner`，备份缺少 `recovery-device-pid`。属于本轮启动方式错误，原日志保留；后续按已有 setup/verify 协议执行，没有削弱断言、跳过失败分支或修改生产代码。
+首次把两个专用恢复类误放入普通批次：28 项中 26 通过，导出提示 `Use the two-phase owned runner`，备份缺少 `recovery-device-pid`。属于本轮启动方式错误，原日志保留；后续按已有 setup/verify 协议执行，没有削弱断言、跳过失败分支或修改生产代码。
 
 新增脚本及文档通过 source gate、secret scan 与 `git diff --check`。最终源码仍在本地分支，不推送。
 

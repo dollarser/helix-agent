@@ -20,7 +20,7 @@ HXA-256，起点 `045be56e`。所有者要求继续完成架构/测试维护审�
 
 最后夹具投影修正后 `fixture-projection-host.log` exit=0，834 tasks/33 executed，45s，覆盖编译、静态、双渠道 lint 与两 AndroidTest APK。临时 Kotlin 草稿曾被 detekt 扫描，改为 `.kt.txt`；LongMethod 通过提取有意义的等待/诊断辅助解决，没有 suppress 或跳过门禁。source gates 的 `fixture-source-r2.log`：153 host tests、文档、ADR、国际化及秘密检查通过。
 
-制品隔离检查实际读取两渠道 APK 的 dex：五个 fixture 类型/方法标记均不在主 APK、均在测试 APK。最终检查 JSON 在 `build/maintenance-followup-20261010/fixture-apk-isolation.json`；仅证明所列标记隔离，不称为全 APK 安全审计。
+制品隔离检查实际读取两渠道 APK 的 dex：五个 fixture 类型/方法标记均不在主 APK、均在测试 APK。仅证明所列标记隔离，不称为全 APK 安全审计。
 
 | 制品 | SHA256 |
 | --- | --- |

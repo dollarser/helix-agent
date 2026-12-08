@@ -18,7 +18,7 @@
 
 Core 最终 JVM 354 项、工具框架 261 项通过；App Standard 1467、Advanced 1629 项零失败，各 5 项既有跳过，两个 AndroidTest 编译通过。新增生命周期 13 项、停止 7 项及其他迁移/边界测试均保留。独立 Standard 首个候选真实 Room/模拟器 93 项通过、零跳过，实例关闭。随后为静态规则拆分准入 helper，并将既有恢复测试转入 Core Engine→真实 Room 入口，最终重新构建的 Standard/Advanced 各 102 项通过、零跳过。两次自建实例均关闭，日常模拟器未改动。最终完整 Debug（含 spikes）4 分 49 秒通过，锁、渠道与 CLI Runtime 边界通过；最终包含 spikes 的完整 Debug/Release 主机组成一次通过，6 分 48 秒；独立 Release smoke 测试 APK 编译与 Lint 通过，未在本轮设备执行。不以已编译、内存 fixture 或前一阶段候选替代本轮功能验收。
 
-生成日志、候选身份与原始测试结果保存在忽略的 `build/refactor-stage1-2026-10-24/`。原有指南修改和未采纳知识库前端提案继续排除；无真机、真实账号或外部分享操作。
+原有指南修改和未采纳知识库前端提案继续排除；无真机、真实账号或外部分享操作。
 
 ### 首轮失败与修正
 
@@ -58,4 +58,4 @@ Release 产物来自成功构建的 output-metadata 指向的未签名 APK，不
 
 后续效果实验准备发现 Goal continuation 资格查询会间接调用持久 budget blocking，故本文关于终态 hook 仅本地交接的表述过强；不是由既有测试数字证明不存在该路径。本轮按同一生命周期目标实际修正，范围、回归与结果见[后续记录](memory-log-effect-experiment.md)。Core 无 App/Room 依赖、当次真实测试通过与旧包删除仍是有效事实，不扩大为整个应用命令均纯中立。
 
-后续修正验收：Goal 资格查询与 Room 结算相关的独立 Advanced/API 36 模拟器共 33 项通过、无跳过；本地证据为 `build/memory-log-experiment-2026-10-24/goal-device/`。两渠道单元检查、AndroidTest 编译与静态检查通过。此结果只覆盖该补丁，不将此前 Release 候选的通过结果转记为补丁的发行验收。
+后续修正验收：Goal 资格查询与 Room 结算相关的独立 Advanced/API 36 模拟器共 33 项通过、无跳过。两渠道单元检查、AndroidTest 编译与静态检查通过。此结果只覆盖该补丁，不将此前 Release 候选的通过结果转记为补丁的发行验收。

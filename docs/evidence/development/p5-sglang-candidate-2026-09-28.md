@@ -32,7 +32,7 @@ API36 / arm64-v8a / developer debug，AVD `Helix_HXA210_API36`，独占 `emulato
 | AndroidTest APK | `e9ad95124d6ae0994a6732c06033982f89188906f70869bfa18cad9a00f76124` |
 | 验证时源码补丁 | `23aa94b54e7743aad31e79ea2ed5968793ee5099d8cc4cb25ab6eb76b50b433c` |
 
-完整摘要与每项原始 record 已归档：[summary.json](p5-sglang-candidate-2026-09-28/summary.json)、[cases.json](p5-sglang-candidate-2026-09-28/cases.json)。完整 APK、日志、source manifest 与补丁在本 checkout 的 `build/p5-full-candidate/`、`build/p5-candidate-source.patch`。
+完整摘要与每项原始 record 已归档：[summary.json](p5-sglang-candidate-2026-09-28/summary.json)、[cases.json](p5-sglang-candidate-2026-09-28/cases.json)。
 
 ## 结果
 

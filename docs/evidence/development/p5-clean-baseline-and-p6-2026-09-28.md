@@ -4,7 +4,7 @@
 
 2026-09-28，在 clean `b436247f`、API36 developer arm64、4 GiB/4 cores、4 KiB page 的独占模拟器执行一次完整 P5，Provider smoke 1/1；**14 PASS / 1 FAIL / 0 fixture ERROR**。runner 非零退出，关闭自己启动的模拟器；不重跑直至通过。
 
-Files 4/4、JavaScript 4/4、Skills 3/4、Goal 3/3。原始记录 `build/p5-clean-baseline-20260928/`。source manifest `277539e78fc80cdadadab46aa2c240aeb0c07e98bf2f051cfa011e0ef0725d82`；app APK `fa089fefd7d269d0d7a085cdcab1c77dc58c349edbf4907abc0a99d2d4eaf88d`；test APK `bd0ea1993945118610a7ef223561164bef8f0c844b9c00d49ec59324a831ff3d`。
+Files 4/4、JavaScript 4/4、Skills 3/4、Goal 3/3。源码清单、应用和测试 APK 均按该轮固定。
 
 性能覆盖有 elapsed 的 12 项，mean 11,300.8 ms、median 4,929 ms、p95/max 50,552 ms。三个 Goal 没有同口径 elapsed，不混入平均，也不把这个数字称为模型推理速度。
 
@@ -32,4 +32,4 @@ clean `99b7bee7` 的完整对照 **15 PASS / 0 FAIL / 0 fixture ERROR**，Provid
 
 Goal 三项通过：goal-001 PAUSED、无工具调用；goal-002 累计真实调用 1→2 后 BLOCKED；goal-003 write AWAITING_APPROVAL、无写入。历史 goal-001 截断未再现但根因仍未确定，不删除旧失败记录。P5 基线与这一轮 P6 有界对照完成，不代表全产品稳定性验收。
 
-最终提示装配测试、双渠道 app 单测/lint/debug APK/test APK、spotlessCheck、detekt、source gate 通过；日志 `build/p6-prompt-host.log`、`build/p6-final-host.log`、`build/p6-prompt-source.log`。没有修改 Dispatcher、权限/effect owner、MAX_TOOLS、业务 schema 或固定评测预算。未推送、未运行真机或真实账号验收。
+最终提示装配测试、双渠道 app 单测/lint/debug APK/test APK、spotlessCheck、detekt、source gate 通过。没有修改 Dispatcher、权限/effect owner、MAX_TOOLS、业务 schema 或固定评测预算。未推送、未运行真机或真实账号验收。

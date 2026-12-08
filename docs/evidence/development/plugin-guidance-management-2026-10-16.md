@@ -22,7 +22,7 @@
 
 ## 验证记录
 
-原始命令、日志、JUnit、失败截图及基线位于忽略的 `build/hxa298/`，临时设备入口位于忽略的 `scripts/local/debug/2026-10-16/hxa298-device.py`，复用维护中的 instrumentation 解析器。最终结果如下，初轮失败不覆盖、不改写。
+原始命令、日志、JUnit、失败截图及基线按批次保存在本机，临时设备入口位于忽略的 `scripts/local/debug/2026-10-16/hxa298-device.py`，复用维护中的 instrumentation 解析器。最终结果如下，初轮失败不覆盖、不改写。
 
 | 检查 | 实际结果 |
 | --- | --- |

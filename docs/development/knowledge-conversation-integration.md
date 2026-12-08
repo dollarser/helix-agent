@@ -29,7 +29,7 @@
 - 首次新版设备 49 项中 43 通过/6 失败已保留：固定底部按钮仍用旧滚动方式定位，以及外部文件选择仍用 Espresso 返回；修正实际可见性与系统返回后复验通过，数据和无副作用断言未削弱。主机首次资源合并、格式与 Lint 失败也保留；新增保存提示已改为配置感知资源读取。
 - 设备全部为受管只读临时 AVD/独立包与合成资料，已清理自建运行进程；没有使用真机或日常应用数据。会话投递是本机回环模型夹具，证明原准入/确认/实际请求/持久化及 UI 消费，不是云端真实模型理解或引用正确性验收。未运行真实账号/模型、Release/R8 或正式升级验收。
 
-本地证据根目录为 `build/knowledge-conversation-2026-10-25/`：`prototype-device-final/` 为 49/12 项及截图，`prototype-history-final/` 为最后 5 项，`representative/` 为已查看的六张合成代表图。临时脚本遵循仓库本地忽略目录规范。旧布局的通过记录仅作为历史过程，不作为新版验收。
+手机和大屏两组验证均留有截图，已逐张查看六张合成代表图。最后五项历史回归单独记录。临时脚本遵循仓库本地忽略目录规范。旧布局的通过记录仅作为历史过程，不作为新版验收。
 
 ## 尚未支持
 
@@ -102,11 +102,11 @@ Owner 授权完善知识库与分享已有闭环。沿用本机 Room、Compose�
 
 ### 验证记录
 
-最终 `scripts/check-all.sh --all` 通过：283 项脚本主机测试、文档/ADR/国际化/秘密扫描、Spotless、Detekt、全部 debug/release lint、全量 JVM 测试、两渠道 debug/release 与独立 runtime APK、release-smoke 测试 APK 编译及 lint、依赖锁和渠道/runtime 边界。最终日志 `build/knowledge-closeout-all-final.log`；静态阶段 3m02s、测试/打包 2m39s，smoke 阶段 778ms。
+最终 `scripts/check-all.sh --all` 通过：283 项脚本主机测试、文档/ADR/国际化/秘密扫描、Spotless、Detekt、全部 debug/release lint、全量 JVM 测试、两渠道 debug/release 与独立 runtime APK、release-smoke 测试 APK 编译及 lint、依赖锁和渠道/runtime 边界。静态阶段 3m02s、测试/打包 2m39s，smoke 阶段 778ms。
 
-`./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过，日志 `build/knowledge-closeout-regression.log`。两渠道 app JVM 分别 1449/1597 项、零失败/错误，各有五项既有条件跳过；新增十五项 JVM 行为测试与四项 Room 用例编译。之前完整 lint 因 `UseKtx` 失败：KTX 不返回 Boolean 提交结果，采用已有精确标注模式保留同步授权持久化检查，最终完整 lint 已重跑通过。
+`./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过。两渠道 app JVM 分别 1449/1597 项、零失败/错误，各有五项既有条件跳过；新增十五项 JVM 行为测试与四项 Room 用例编译。之前完整 lint 因 `UseKtx` 失败：KTX 不返回 Boolean 提交结果，采用已有精确标注模式保留同步授权持久化检查，最终完整 lint 已重跑通过。
 
-日志和中间产物保留在 ignored `build/knowledge-closeout-*`，构建输入及 APK hash 记录在本地 evidence JSON，不存入跟踪文档。设备验证 **not requested**；测试 APK 编译不能证明跨应用接收或临时 URI 的设备效果。未使用真实模型/账号，未安装、提交或推送。
+构建输入及 APK hash 记录在本地 evidence JSON，不存入跟踪文档。设备验证 **not requested**；测试 APK 编译不能证明跨应用接收或临时 URI 的设备效果。未使用真实模型/账号，未安装、提交或推送。
 
 ### 明确边界
 

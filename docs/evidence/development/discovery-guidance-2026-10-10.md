@@ -11,13 +11,13 @@
 新增跨模式装配/权限边界断言和真实组合搜索/分别替换/跨会话回归。新增 opt-in 文件归档模型旅程，独立核查一次归档、最终 Turn、ZIP 成员和原始内容，cleanup 不吞掉主失败。原手动/AUTO Job 旅程及其严格一次 start、原句柄、产物/结算断言保留。
 
 - `:app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest` 通过；发现类各 24、提示类各 9，均无失败/skip。
-- 全仓 `test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 最终通过，990 tasks/27 executed。日志 `build/discovery-guidance-20261010/final-host-r2.log`。
+- 全仓 `test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 最终通过，990 tasks/27 executed。
 - `scripts/check-all.sh --source` 在最终文档增补后通过；日志 `source-gates-final.log`，776 Markdown、235 HXA、36 ADR、国际化和秘密扫描通过；`git diff --check` 通过。
 - 初次命令误用了不存在的 `:app:spotlessApply`，改用根任务；首次全仓 detekt 指出新增单次旅程的长度与 Throwable/finally 处理，补充与已有 live journey 一致、说明保留主失败与清理失败的局部 suppression 后重跑通过，没有删断言或吞异常。
 
 ## API36 模型对照准备及环境边界
 
-冻结基线、候选 App 和同一 AndroidTest APK 到 `build/discovery-guidance-20261010/`，身份在 `variants.json`。比较计划是三类任务（手动 Job、AUTO Job、归档）各组各两轮，共 12 轮，交替顺序；普通用户任务不增加实验检索提示。脚本为 `scripts/debug/2026-10-10/discovery-guidance-comparison.py`，仅作为 stable owned runner 的 follow-up，检查进程/serial/API/Room 身份和唯一既有 Qwen 配置，不使用备用账号。成功/失败分别保留，基础设施失败不能算产品成功。
+比较开始前已冻结基线与候选 App，两组共用同一 AndroidTest APK。比较计划是三类任务（手动 Job、AUTO Job、归档）各组各两轮，共 12 轮，交替顺序；普通用户任务不增加实验检索提示。脚本为 `scripts/debug/2026-10-10/discovery-guidance-comparison.py`，仅作为 stable owned runner 的 follow-up，检查进程/serial/API/Room 身份和唯一既有 Qwen 配置，不使用备用账号。成功/失败分别保留，基础设施失败不能算产品成功。
 
 模型请求前的历史环境尝试：
 
@@ -33,7 +33,7 @@
 
 恢复脚本沿用原启动参数 `-no-snapshot-save`，未先保存停机前 live checkpoint，因而加载旧 default_boot 状态。恢复校验及时发现日常 APK 哈希不等于停机前 `710694153ed29a362bb76858828201ee99f0f7cc4ca534fbf38c5014eeb93802`。冷启动也未恢复较新状态；旧测试 APK 不含 inventory 类，直接 SQLite 只读查询得到 Room identity=`6e44f782ee05c9919fbc756c6354cf68`，10 sessions/19 turns，Qwen 配置仍存在。这是恢复流程失误，不是工具发现策略失败，不宣称原用户数据未受影响或日常实例已恢复。
 
-已停止原 AVD 继续写入，在忽略的 `build/discovery-guidance-20261010/avd-recovery/` 保留 userdata/key 镜像的本地 COW 副本和日志；没有导出会话正文或凭据到版本库/外部服务。原 APK 已从既有 `refactor-closeout-20261010/api36/app.apk` 找到，SHA256 与停机前相同，但没有直接重装：当前旧 DB 与它的 Room schema 不同，启动可能触发开发期重建，不能用重装 APK 代替数据恢复。
+已停止原 AVD 继续写入；没有导出会话正文或凭据到版本库/外部服务。原 APK 已从既有 `refactor-closeout-20261010/api36/app.apk` 找到，SHA256 与停机前相同，但没有直接重装：当前旧 DB 与它的 Room schema 不同，启动可能触发开发期重建，不能用重装 APK 代替数据恢复。
 
 参考 [QEMU qcow2 格式](https://www.qemu.org/docs/master/interop/qcow2.html) 在本地副本上只读检查映射。既有 default_boot 磁盘映射转换后的隔离副本仍是旧状态；另一残留 metadata 表只修改了本地候选副本，未通过启动验证。两类候选均未写回原 AVD，自有试验进程已关闭。没有发现本机 Time Machine local snapshot；尚未找回停机前的较新数据，不能保证完整恢复。
 

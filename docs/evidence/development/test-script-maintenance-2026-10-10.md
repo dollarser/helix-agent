@@ -8,7 +8,7 @@
 
 实际删除390个脚本/入口/本地草稿：219 tracked、171未提交或ignored（含本次清理完成后自身18个辅助/草稿）。逐路径用途、SHA256、字节数、Git来源及替代见当时的 `scripts/debug/archive/2026-10-10-retired-scripts.json` 清单（历史路径；后续本地归档布局见[脚本整理记录](test-script-maintenance-2026-10-10.md#接续2026-10-15-调试脚本整理)，不作为当前可点击仓库文件）。仅选择确认已完成的源码/文档编辑器、硬编码历史结果汇总、冗余兼容入口及HXA-261～266完成后的本地临时辅助；有实际调用者的领域验证先保留或更新调用。
 
-所有删除前内容保存到ignored `build/maintenance-cleanup-20261010/removed-scripts.tar.gz` 并逐文件校验；未提交文件不能仅从Git恢复。tracked原实现可从清单baseCommit读取，少数本轮调整后删去的编辑器另有校验后的本地副本。不删除build中的真实日志、APK、数据库或失败轨迹，不操作设备或账号。
+删除前已在本地保存内容并逐文件校验。未提交文件不能仅从Git恢复。tracked原实现可从清单baseCommit读取，少数本轮调整后删去的编辑器另有校验后的本地副本。不删除build中的真实日志、APK、数据库或失败轨迹，不操作设备或账号。
 
 六类原host覆盖迁入scripts/tests：门禁自测、模拟器防误借/假绿、WebView当前选中包解析、模型评测runner失败与超时清理、锁定FFmpeg闭包/原子提取、历史矩阵非零退出传播。四组原手动host故障/账本自测以隔离子进程进入自动发现，避免其signal handler污染主测试进程，原实现不复制。原断言保留；FFmpeg套件总文件数/固定字节快照改为与实际锁定闭包和manifest比对，SHA/大小上限及拒绝损坏/符号链接保持。独有FFmpeg完整编解码实验与termLib/PTY根因诊断保留，不因没有普通调用方删测试。
 
@@ -28,7 +28,7 @@
 
 ## 前序：2026-09-22 稳定入口与 Spike 构建
 
-基于 `8bf2a829`，四个入口迁到 `run-owned-emulator.py`、`run-owned-acceptance-emulator.py`、`with-host-slot.py`、`run-acceptance-matrix.py`；当时暂留的四个 shim 后由本记录删除，不恢复兼容层。普通 Gradle 默认不加载三个 Spike，显式 `-PincludeSpikes=true` 保留实验测试与锁覆盖；`:testing` 四项数据校验不移除。默认/显式项目树、格式、三个 Spike 加 testing 的四任务强制重跑、runner help 与 source/diff 通过；旧测试漏 `reboot_after_setup` 参数仅修输入，未放宽已有设备拒绝。无设备运行或性能改善测量。历史日志为 ignored `build/repository-hygiene/`。
+基于 `8bf2a829`，四个入口迁到 `run-owned-emulator.py`、`run-owned-acceptance-emulator.py`、`with-host-slot.py`、`run-acceptance-matrix.py`；当时暂留的四个 shim 后由本记录删除，不恢复兼容层。普通 Gradle 默认不加载三个 Spike，显式 `-PincludeSpikes=true` 保留实验测试与锁覆盖；`:testing` 四项数据校验不移除。默认/显式项目树、格式、三个 Spike 加 testing 的四任务强制重跑、runner help 与 source/diff 通过；旧测试漏 `reboot_after_setup` 参数仅修输入，未放宽已有设备拒绝。无设备运行或性能改善测量。
 
 ## 接续：2026-10-15 调试脚本整理
 

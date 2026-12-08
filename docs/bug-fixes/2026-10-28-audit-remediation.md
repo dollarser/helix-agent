@@ -56,7 +56,7 @@ Affected modules: app, core/storage, core/workspace, tools/android, tools/files
 
 最终共享工作树 `ANDROID_HOME=… ./scripts/check-all.sh --debug` **通过，exit 0**。包括 300 项宿主脚本测试、文档/ADR/i18n/secret 检查、Spotless、Detekt、Debug Lint、全量 JVM 测试、双渠道 Debug APK 构建、AndroidTest 源码编译、42 份依赖锁以及渠道/Runtime 边界检查。HTTP 模块 75 项（桥接专项 12 项）、提醒专项 18 项、Knowledge 专项 32 项的最终 JUnit 报告均为零失败、零错误、零跳过；workspace/files/目录回归也包含在通过的 JVM 门禁中。
 
-主日志位于忽略的 `build/audit-fixes-debug-acceptance.log`。本地 `build/audit-acceptance-source-inputs.json` 记录 3462 个构建源码输入；最终核对无变化。`build/audit-acceptance-artifacts.json` 记录此次成功门禁产出的 consumer/developer APK 身份；未安装到设备。记录补齐后的文档检查另行重跑，不把较早专项日志代替最终结果。
+最终核对了 3462 个构建源码输入，均无变化。已记录此次成功门禁产出的 consumer/developer APK 身份，两者均未安装到设备。记录补齐后的文档检查另行重跑，不把较早专项日志代替最终结果。
 
 第一次集成 Debug 门禁在 Detekt 失败，涉及本轮代码的行长、wildcard import、复杂条件与目标发布后异常处理；采用局部格式化、显式 import、条件拆分和有理由的异常边界标注修复，没有降低门禁阈值或删除测试。后续结果以最终追加记录为准。
 
@@ -73,13 +73,13 @@ Affected modules: app, core/storage, core/workspace, tools/android, tools/files
 
 新增宿主回归覆盖写入返回前取消、投影中取消、投影完成返回前取消、取消发生在提交前、失败写入无回执、保存恢复重试、两种终态恢复、并发修订拒绝及明确重新打开。新增 3 项 Compose fixture 覆盖保存/完成/取消后重建、草稿保留和按钮禁用，双渠道 AndroidTest 编译通过，未执行设备测试。
 
-补充修复后的完整 `scripts/check-all.sh --debug` **通过，exit 0**；最终日志为忽略的 `build/reminder-cancellation-debug-acceptance.log`。包含 300 项宿主脚本测试、文档/ADR/i18n/secret、Spotless、Detekt、Debug Lint、全量 JVM 测试、双渠道 Debug APK 与 AndroidTest 编译、42 份依赖锁及渠道/Runtime 边界检查。最终提醒 JUnit 报告共 24 项（服务 14 项、工具 10 项），零失败、零错误、零跳过。
+补充修复后的完整 `scripts/check-all.sh --debug` **通过，exit 0**。包含 300 项宿主脚本测试、文档/ADR/i18n/secret、Spotless、Detekt、Debug Lint、全量 JVM 测试、双渠道 Debug APK 与 AndroidTest 编译、42 份依赖锁及渠道/Runtime 边界检查。最终提醒 JUnit 报告共 24 项（服务 14 项、工具 10 项），零失败、零错误、零跳过。
 
-`build/reminder-cancellation-source-inputs.json` 记录的 4029 个仓库源码/配置输入在最终门禁完成后核对无变化；该核对不涵盖所有忽略文件或本机环境。`build/reminder-cancellation-artifacts.json` 记录本次成功构建的双渠道 APK 身份，未安装。补齐记录后另行执行文档/ADR 与 diff 空白检查。Device：**not requested**；未使用设备、未执行 Release/R8、未提交或推送。
+最终门禁完成后，核对了 4029 个仓库源码及配置输入，均无变化。该核对不涵盖所有忽略文件或本机环境。记录本次成功构建的双渠道 APK 身份，未安装。补齐记录后另行执行文档/ADR 与 diff 空白检查。Device：**not requested**；未使用设备、未执行 Release/R8、未提交或推送。
 
 ## Residual risk
 
-提交前整体复核（2026-10-28）：当前合并工作树重新执行 `ANDROID_HOME=… ./scripts/check-all.sh --debug`，exit 0；日志为忽略的 `build/closeout-2026-10-28/debug-approved.log`。302 项主机脚本测试、源码检查、格式/静态分析、Debug Lint/JVM、双渠道 Debug APK、AndroidTest 源码编译、42 份依赖锁及最终渠道/Runtime 边界均通过。首次复验因沙箱不能打开用户 Gradle 缓存锁文件而未进入构建，保留为独立失败记录；获准缓存访问后的成功运行才是本次构建证据。核对前轮 4029 个输入，Android 源码未变，差异限于开发指引收敛的四个主机脚本/测试文件；新门禁已执行这些测试。提交前另核对工作树指纹并补验文档，不将其他工作线历史设备结果归为本次执行。本轮未使用设备、真实账号或 Release/R8。
+提交前整体复核（2026-10-28）：当前合并工作树重新执行 `ANDROID_HOME=… ./scripts/check-all.sh --debug`，exit 0。302 项主机脚本测试、源码检查、格式/静态分析、Debug Lint/JVM、双渠道 Debug APK、AndroidTest 源码编译、42 份依赖锁及最终渠道/Runtime 边界均通过。首次复验因沙箱不能打开用户 Gradle 缓存锁文件而未进入构建，保留为独立失败记录；获准缓存访问后的成功运行才是本次构建证据。核对前轮 4029 个输入，Android 源码未变，差异限于开发指引收敛的四个主机脚本/测试文件；新门禁已执行这些测试。提交前另核对工作树指纹并补验文档，不将其他工作线历史设备结果归为本次执行。本轮未使用设备、真实账号或 Release/R8。
 
 源码与宿主测试不证明设备 TLS 实现、提醒平台投影、Compose 操作和实际性能均通过。设备未请求；真实模型评测、竞品横评和产品成功率没有本轮结果。进度历史大量损坏候选时仍可能逐页查找，不承诺常数成本。
 

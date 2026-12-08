@@ -51,7 +51,7 @@ git diff --check
 
 补充 lint 揭示两处已有文件工作流问题：FileConversationActions 在 composition 直接读取 StateFlow.value，改为订阅状态；FileLibrary 的同步 commit 被 UseKtx 建议替换，但 KTX 不返回提交成功与否，故抽成窄 helper 并保留 Boolean 失败检查及有理由的局部 lint 标注。没有删除测试、建立新 lint baseline 或清理其他工作树改动。高权限桥已有反射按 shell/root-only 边界作局部 PrivateApi 标注，并增加 UID 守卫；不能将静态通过当作系统版本兼容性证明。
 
-原始日志在 ignored `build/mobile-use-screen/`。本轮未安装、提交、推送或发布。
+本轮未安装、提交、推送或发布。
 
 ## Residual risk
 

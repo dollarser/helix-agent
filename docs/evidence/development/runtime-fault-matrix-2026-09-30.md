@@ -97,7 +97,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 
 相对本轮起点增加 **20 个独立主机用例**（8 个新测试类中 17 个，加 CliModelJobAwaiterTest 的 3 个），已通过。App 两渠道共享用例，不把共享测试相加当作独立场景。新增 **5 个 AndroidTest 用例**（两个新类共 4 个，加 CLI wire 1 个）仅编译。保留并增强既有 CodexPayloadJobTest 的取消/编码/确认断言。
 
-统计脚本：`scripts/debug/2026-09-30/summarize-runtime-fault-matrix.py`。只读取显式模块的 `build/test-results/<task>`，不递归历史归档。精确报告时间、APK 大小及 SHA-256 保存在忽略目录 `build/runtime-fault-matrix-2026-09-30/host-summary.json`。
+统计脚本：`scripts/debug/2026-09-30/summarize-runtime-fault-matrix.py`。只读取显式模块的 `build/test-results/<task>`，不递归历史归档。
 
 已构建但未安装的制品：
 

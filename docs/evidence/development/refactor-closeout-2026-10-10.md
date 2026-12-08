@@ -6,7 +6,7 @@
 
 ## 主机与设备
 
-`build/refactor-closeout-20261010-host.log`：全仓 test/detekt/spotlessCheck、双渠道 debug lint、APK/AndroidTest 编译通过，990 tasks。CLI wire APK另由 `build/refactor-closeout-20261010-cli-build.log` 编译。新增真实 Room 取消更新回归后的编译/静态检查见 `build/refactor-closeout-20261010-plugin-build.log`。
+全仓 test/detekt/spotlessCheck、双渠道 debug lint、APK/AndroidTest 编译通过，990 tasks。
 
 最终源码的同一完整门禁再次通过：build/refactor-closeout-20261010-acceptance-host.log，57s，990 tasks；包含新增IME/插件/Memory夹具的detekt、spotless和双渠道编译。最终默认Provider五项各5/5（api29-provider-final、api36-provider-final），保留原key可见断言及新增save可见断言；不是只有窄屏路径通过。
 
@@ -54,7 +54,7 @@ baseline 严格验收1/3、candidate 3/3。成功 candidate 均5 model/5 tool；
 
 ## 真实 Memory 读取与隔离
 
-新增 `LiveMemoryRecallDeviceTest` 在独立临时 Room/Markdown 中建立两个显式 Project、各自摘要和 Global 摘要，使用生产 SystemPromptContext 与正常 Provider；不写日常实际记忆。两个允许读取的请求分别得到本项目及 Global 的唯一合成代码，两个无读取授权请求为 UNKNOWN，且均无另一项目代码。`build/refactor-closeout-20261010-live-memory-r3.txt` JUnit 1/1、四请求全部通过，输入/输出分别868/311、867/214、706/309、705/114。不是自动写入质量或长对话压缩保真率验收。
+新增 `LiveMemoryRecallDeviceTest` 在独立临时 Room/Markdown 中建立两个显式 Project、各自摘要和 Global 摘要，使用生产 SystemPromptContext 与正常 Provider；不写日常实际记忆。两个允许读取的请求分别得到本项目及 Global 的唯一合成代码，两个无读取授权请求为 UNKNOWN，且均无另一项目代码。JUnit 1/1、四请求全部通过，输入/输出分别868/311、867/214、706/309、705/114。不是自动写入质量或长对话压缩保真率验收。
 
 首次和诊断复测失败：夹具 maxOutputTokens=128，实际输出 token=128 而正文为空；请求前记忆可见性/隔离断言通过。提高到2048后同一事实/权限断言通过，不删除断言、不将截断当额度或接线故障。仅更新测试 APK，没有更新日常主 APK。编译中行长/格式/诊断复杂度失败与修正日志保留，最终门禁另记。
 

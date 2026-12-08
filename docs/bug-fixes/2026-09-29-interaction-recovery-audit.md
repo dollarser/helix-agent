@@ -32,15 +32,15 @@ Affected modules: app, runtime/proot-app
 
 ## Regression verification
 
-主机 `build/review-fixes-host-r6.log`：consumer JVM 918 pass / 4 skipped，developer 966 pass / 4 skipped，0 failures；runtime 单元测试、双渠道 lint、Debug APK 与 AndroidTest APK、detekt 通过。最终测试编译与格式化见 `build/review-fixes-test-final.log`。初次设备运行 consumer 20/20、developer 22/22；初次截图拍到桌面，保留原证据，不作为视觉验收通过。
+主机验证中，consumer JVM 918 pass / 4 skipped，developer 966 pass / 4 skipped，0 failures；runtime 单元测试、双渠道 lint、Debug APK 与 AndroidTest APK、detekt 通过。最终测试代码另行编译并检查格式。初次设备运行 consumer 20/20、developer 22/22；初次截图拍到桌面，保留原证据，不作为视觉验收通过。
 
 追加附件服务修复后的 API36 arm64 / 4 GiB 独占验证：
 
-- `build/review-fixes-api36-r2-consumer/`：21/21，通过会话命令、缺失附件、本地命令、saved-state 恢复、语音/文件/照片/相机结果归属、会话模式、Runtime 入口与旧会话附件拒绝。
-- `build/review-fixes-api36-r2-developer/`：同样的 21 项通过；2 项 Runtime 私有页面测试失败（页面不持续前台）。未记作整轮通过。
-- Runtime 测试补用已有 `ForegroundDeviceTestHost`，确保从前台应用发起页面，与真实用户入口一致；等待退出动作完成并在截图前重新确认标题。`build/review-fixes-api36-r3-developer/` 定向 2/2 通过。已实际查看 `proot-repair-layout.png`，内容可读、顶部未遮挡、删除结果在重开后仍可见。该轮没有重新运行其他 21 项。
-- 所有 owned emulator 的 `closed.json` 均记录退出 0。真实手机、真实录音转写和外部服务 not requested。
-- 最终运行时测试编译与 detekt：`build/review-fixes-runtime-test-build.log`；格式：`build/review-fixes-format-final.log`；源码/文档/翻译/密钥检查：`build/review-fixes-source.log`。`git diff --check` 通过。
+- consumer：21/21，通过会话命令、缺失附件、本地命令、saved-state 恢复、语音/文件/照片/相机结果归属、会话模式、Runtime 入口与旧会话附件拒绝。
+- developer：同样的 21 项通过；2 项 Runtime 私有页面测试失败（页面不持续前台）。未记作整轮通过。
+- Runtime 测试补用已有 `ForegroundDeviceTestHost`，确保从前台应用发起页面，与真实用户入口一致；等待退出动作完成并在截图前重新确认标题。developer 定向 2/2 通过。已核对维护页截图，内容可读、顶部未遮挡、删除结果在重开后仍可见。该轮没有重新运行其他 21 项。
+- 所有自有模拟器均以 0 退出。真实手机、真实录音转写和外部服务 not requested。
+- 最终检查覆盖 Runtime 测试编译、detekt、格式、源码、文档、翻译和密钥检查。`git diff --check` 通过。
 - 生产 APK SHA-256：consumer `94497617fdba0f9e18b62663635b836aca87e5d07a618450928cfbacc5ad5740`；developer `3991608bd4d18daa48b4fc17cbdd29f6e66ad65f66645dbe0935fd7c75f1dfc5`。证据目录包含实际安装制品摘要，测试 APK 的后续修改未改变生产 APK。
 
 源码基线为 main `5c192d96` 加前轮及本轮未提交修改。当前文档另有并行整理，本轮保留其内容；未提交、未推送。

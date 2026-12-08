@@ -30,7 +30,7 @@ Scope: [HXA-295 A](../../completion-records/HXA-295.md)；B/C 为后续重构计
 
 工具描述、查询和执行职责已拆分。主机门禁使用 `scripts/tests/` 的设备命令 mocks 验证失败与恢复路径。
 
-日志保存于忽略目录 `build/session-management-2026-10-16/`，定向成功为 `targeted-refined-2.log`，完整成功为 `host-all-final.log`。设备、真实 Provider、长稳：not requested；没有启动模拟器、连接真机或消费真实模型账号。实际 SQL/重开用例随 `SessionHistoryStorageDeviceTest` 准备，编译不记为运行。未提交、推送或发布。
+定向检查及完整主机门禁均通过。设备、真实 Provider、长稳：not requested；没有启动模拟器、连接真机或消费真实模型账号。实际 SQL/重开用例随 `SessionHistoryStorageDeviceTest` 准备，编译不记为运行。未提交、推送或发布。
 
 ## 改动定位
 

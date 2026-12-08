@@ -44,6 +44,6 @@ CANNOT LINK EXECUTABLE "/opt/helix-media/lib/libhelix_ffmpeg.so": library "libic
 
 修复版已覆盖安装到日常 `emulator-5554` 并确认启动，安装前备份 APK；未清空应用数据。安装后 APK SHA-256：`e6ecdd70e7451a8d64f335e6e684d0808d85b46d39f6e5d06acaad501117c3e0`。新开终端会生成修正后的媒体入口；旧终端需结束后重开。
 
-原始构建、对照探测、中文输入截图、设备测试与 APK 身份保存在 ignored `build/ffmpeg-input-2026-10-04/`。当前工作区还有其他未提交工作，未提交/推送此次修改。
+当前工作区还有其他未提交工作，未提交/推送此次修改。
 
 边界：本轮没有验证 API29、真机、全部编码器、视频 MediaCodec、字幕字体或生产发布。中文输入的实际拼音验收在日常 API36；独立回归实例验证的是终端 InputConnection 与 UTF-8 链路，不能替代输入法组词验收。

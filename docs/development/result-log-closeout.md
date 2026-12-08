@@ -24,7 +24,7 @@ Developer 的 `code_linux_job_read_log` 接收同会话 `logRef`（turn/call）�
 
 ## 本次实际验收
 
-Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连接的 API 36 ARM64 模拟器、Developer Debug 临时应用 ID `com.helix.agent.developer.asrvalidation`；日常安装及其数据不替换、不清除。APK 与测试 APK 的实际安装 hash、源码清单和原始报告保存在 ignored `build/log-closeout/`，不在本文复制变化的 hash。
+Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连接的 API 36 ARM64 模拟器、Developer Debug 临时应用 ID `com.helix.agent.developer.asrvalidation`；日常安装及其数据不替换、不清除。本轮核对了实际安装的主包、测试 APK 摘要和对应源码清单。
 
 - 核心 instrumentation 45 项通过：原位写文件、Binder 输出、Room 原文件引用登记、失败归档/受控补读、取消、长 Unicode 诊断正文、跨会话拒绝、持久化失败不伪造完成，以及知识库和历史 Provider 绑定回归。
 - 补充 instrumentation 22 项通过，含与核心重叠的 3 项原位测试；覆盖终端真实容量、原连接重连、租期结束及长命令退出、ViewModel 恢复、字体/只读按键，以及跨测试 APK UID 的合成文件/文字读取、无写权限与分享面板取消。
@@ -40,9 +40,9 @@ Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连�
 
 ## 主机证据与范围
 
-完整门禁原始日志：ignored `build/log-closeout/final-release-host-verified.log`。核心与补充设备报告分别为 `device-core-final.log`、`device-sharing-terminal-final.log`，进程重建为 `device-restart-prepare.log` / `device-restart-read.log`，真实模型为 `live-models.log`，账号生命周期为 `live-account-verify.log`。均位于同一 ignored 证据目录。账号 setup 的预期进程退出单独保留，不冒充测试通过。
+设备验收分别核对核心回归、分享与终端、跨进程重建的准备和读取、真实模型及账号生命周期。账号夹具 setup 阶段按预期退出进程，通过数只计入完成验证的用例。
 
-失败详情投影新增 JVM 回归，验证旧摘要未携带退出码时从结构化正文读取 exitCode；保留旧摘要明确退出码的既有优先级。最终补充命令包含 `spotlessCheck detekt`、双渠道 Debug 单元测试、双渠道 Debug/Release lint 和 APK 构建，已退出 0，原始日志为 ignored `build/log-closeout/final-exitcode-regression-verified.log`。
+失败详情投影新增 JVM 回归，验证旧摘要未携带退出码时从结构化正文读取 exitCode；保留旧摘要明确退出码的既有优先级。最终补充命令包含 `spotlessCheck detekt`、双渠道 Debug 单元测试、双渠道 Debug/Release lint 和 APK 构建，已退出 0。
 
 以上是组合工作区的验证，包含保留的其他 UI 改动；分组提交构成依赖序列，不宣称每个中间提交都单独完成设备验收。未提交的视觉/原型工作不在本轮提交范围。未推送。
 
@@ -61,7 +61,7 @@ Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连�
 
 保留工作区中的账号/抽屉视觉与 HTML 原型等其他任务修改；没有提交测试凭据、生成证据、运行时文件或用户数据。此列表记录功能提交，后续仅更新验证记录的提交可通过本文 Git history 追溯。
 
-最终源码冻结后再次运行同一显式完整命令 `scripts/check-all.sh --all`（上述单次 daemon / 单 worker 配置），退出 0；日志为 ignored `build/log-closeout/final-stable-host-all.log`。复用末轮已成功构建的双渠道 Debug/Release/R8 缓存，重新完成全局主机门禁、release-smoke 编译检查、锁文件及 Debug/Release APK 组件/进程/UID/载荷/网络配置边界。最终主机 APK 与源码清单保存在 `final-host-candidate.json`；它不宣称安装或设备验证，模拟器实际候选仍单独保存在 `candidate/`。正式 Release 只做主机验收，未将其冒充 Release 设备验收。
+最终源码冻结后再次运行同一显式完整命令 `scripts/check-all.sh --all`（上述单次 daemon / 单 worker 配置），退出 0。复用末轮已成功构建的双渠道 Debug/Release/R8 缓存，重新完成全局主机门禁、release-smoke 编译检查、锁文件及 Debug/Release APK 组件/进程/UID/载荷/网络配置边界。最终主机 APK 与冻结源码清单对应。设备结果按模拟器实际安装的候选单独核对。正式 Release 的验收范围限于主机。
 
 <a id="history-technical-recovery-closeout"></a>
 
@@ -99,13 +99,13 @@ MCP/HTTP 的 one-shot 防护通过真实本机 socket 的丢回复、503/Retry-A
 
 ### 验证
 
-最终 `scripts/check-all.sh --all` 通过，日志 `build/technical-recovery-all.log`：283 项主机脚本测试、文档/ADR/国际化/秘密扫描、Spotless、Detekt、全部 debug/release lint、全量 JVM 测试、两渠道及独立 runtime debug/release 打包、release-smoke APK 编译/lint、依赖锁和 debug/release 渠道/runtime 边界。静态阶段 2m49s、测试/打包 1m26s、smoke 519ms。
+最终 `scripts/check-all.sh --all` 通过，283 项主机脚本测试、文档/ADR/国际化/秘密扫描、Spotless、Detekt、全部 debug/release lint、全量 JVM 测试、两渠道及独立 runtime debug/release 打包、release-smoke APK 编译/lint、依赖锁和 debug/release 渠道/runtime 边界。静态阶段 2m49s、测试/打包 1m26s、smoke 519ms。
 
-针对性命令 `./gradlew :core:model:test :core:policy:test :core:agent:test :provider:api:test :extensions:mcp:test :tools:framework:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过，日志 `build/technical-recovery-regression-final.log`。app 两渠道分别 1452/1600 项，零失败/错误，各五项既有条件跳过；MCP 83、framework 259、core agent 301、provider API 121 项均零失败/错误/跳过。两渠道 AndroidTest 编译通过。
+针对性命令 `./gradlew :core:model:test :core:policy:test :core:agent:test :provider:api:test :extensions:mcp:test :tools:framework:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过。app 两渠道分别 1452/1600 项，零失败/错误，各五项既有条件跳过；MCP 83、framework 259、core agent 301、provider API 121 项均零失败/错误/跳过。两渠道 AndroidTest 编译通过。
 
 本轮新增或替换二十八项针对性 JVM 用例：共用时序/网络分类四项，模型策略/真实循环六项，HTTP 四项，MCP 连接/未知结果/截止时间/取消/清理与交付九项，应用 Provider 包装及模型事实三项，单次执行/审批消费替换两项。具体网络故障使用真实本机 HTTP sockets 与受控延时/失败注入，不访问真实服务或账号。旧通用自动重试行为测试按新契约替换，原权限、UNKNOWN、取消、排队、原调用身份和并发断言保留。
 
-中间/最终证据位于 ignored `build/technical-recovery-*`；源输入摘要与六个 APK 摘要存本地 evidence JSON。设备 **not requested**；AndroidTest 编译不代表设备执行。未安装、提交或推送。
+源输入摘要与六个 APK 摘要存本地 evidence JSON。设备 **not requested**；AndroidTest 编译不代表设备执行。未安装、提交或推送。
 
 ### 日志调研边界
 

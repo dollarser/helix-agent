@@ -24,7 +24,7 @@
 - Developer，Helix_API_36，API36/arm64-v8a：最终同一主候选 **49项设备测试通过，0失败、0跳过**；另 **7次预期进程终止**，后续通过不同 PID 与持久事实验证，不将预期 crash 单算通过测试。
 - 明细：PRoot 实际取消/清理与历史容量2项，MCP发送/取消/卸载3项，Room观察日志3项，会话撤权真进程恢复1项，自动恢复8项，结算恢复10项，J1/AUTO6项，插件三切点×选择/撤销6项，原控制2项，原结果收取8项。最后两组包括未 prepared 的失败 START、随机不存在/跨会话句柄、导入失败重试、当前撤权、原工具停用、缺失结果与预算结算失败；原 owner 不提前释放。
 - 主 APK、App 测试 APK 和 Runtime 测试 APK 均已安装，实际安装字节 hash 与成功构建产物一致。收取日志oracle校正后，同一主APK补跑收取8项；其他41项的生产代码及测试源码保持不变，旧/新测试APK和源码映射均留存，并在验收结束复核。日常 Developer 主 APK 已覆盖更新；未清空应用数据，未使用真机，未提交、推送或发布。
-- 最终原始命令日志、JUnit、输入和安装身份在本地 `build/recovery-combinations-final/`，生产修复与最终测试修正的完整门禁日志分别为 `build/recovery-combinations-verified-gate.log`、`build/recovery-combinations-log-oracle-gate.log`；首跑失败和中间校正仍留在 `build/recovery-combinations*`，没有覆盖成成功。设备运行使用仓库共享 host/device slot。
+- 本轮分别核对了生产修复及最终测试修正的完整门禁，保留首跑失败和中间校正的结果。设备运行使用仓库共享 host/device slot，安装身份与各轮输入分别核对。
 
 ## 明确边界
 
@@ -35,4 +35,4 @@
 
 新增独立 Developer Debug 验证包上的 `InPlaceRuntimeDeathDeviceTest`：managed 原目录单次写入后切换会话目录，真实终止原 Runtime Binder，再核对原 job/execution/hash 的 ORPHANED、无 exitCode；Room 重开后三次读取保持原绑定，外会话及伪造 Turn 仍拒绝，不重放、不写入新目录、不制造成功收据。API36 上1项通过，未重跑旧49项/7次死亡矩阵。
 
-首次夹具将独立 Room 的 managed 目录放在 no_backup 下，Runtime 正确拒绝；仅为本用例把独立状态移入其唯一 files/workspaces/app 子树，默认旧 Fixture 路径与生产权限均未改。失败与最终通过及 APK/源输入映射保存在 ignored `build/task-efficiency-20261115/`。此证据不扩展为主 App 死亡、真实分支 UI、Binder 阻塞或物理低内存验证。
+首次夹具将独立 Room 的 managed 目录放在 no_backup 下，Runtime 正确拒绝；仅为本用例把独立状态移入其唯一 files/workspaces/app 子树，默认旧 Fixture 路径与生产权限均未改。失败与最终通过及 APK/源输入映射已按轮次分别记录。此证据不扩展为主 App 死亡、真实分支 UI、Binder 阻塞或物理低内存验证。

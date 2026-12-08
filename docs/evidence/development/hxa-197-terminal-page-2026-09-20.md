@@ -16,9 +16,9 @@
 
 | 检查 | 命令与证据 | 结果 |
 | --- | --- | --- |
-| 完整主机 | `./scripts/check-all.sh --all`；`build/hxa197-ui-all-v4.log` | exit 0；源检查、Spotless、Detekt、双 flavor debug/release lint/单测/构建、36 锁及 debug APK 边界通过 |
+| 完整主机 | `./scripts/check-all.sh --all` | exit 0；源检查、Spotless、Detekt、双 flavor debug/release lint/单测/构建、36 锁及 debug APK 边界通过 |
 | 测试 APK | `./gradlew :app:assembleDeveloperDebugAndroidTest :app:assembleConsumerDebugAndroidTest`；设备脚本日志 | 两个测试 APK 构建成功；不把主机 --all 当作 instrumentation 编译证明 |
-| release 边界 | `python3 scripts/verify-integrated-runtime-apks.py --build-type release`；`build/hxa197-ui-device-final-v3.log` | consumer/developer 通过；包含新 Activity 的非导出/主进程、组件 dex/native/许可证排除 |
+| release 边界 | `python3 scripts/verify-integrated-runtime-apks.py --build-type release` | consumer/developer 通过；包含新 Activity 的非导出/主进程、组件 dex/native/许可证排除 |
 | 模块 lint | `runtime/terminal-renderer/build/reports/lint-results-debug.txt` | 严格 warnings-as-errors 下 No issues found |
 
 最终生产 developer debug APK SHA-256：`fd2353a42df0106b9cea37b369f9e581a1d2392c145074c906512203899ddd5a`。
@@ -33,15 +33,15 @@ python3 scripts/debug/2026-09-18/with-host-slot.py -- python3 scripts/debug/2026
 
 脚本构建测试 APK，使用全新独占 API29/API36 模拟器，关闭只针对本次进程；拒绝借用既有 serial。默认不带 `--runtime-only` 时也运行主题四象限。`--ui-only` 用于只重跑实际页面与截图，不宣称整套 Runtime 被重跑。
 
-最终 Runtime/页面批次：`build/hxa197-ui-final-v3-api29`、`build/hxa197-ui-final-v3-api36`，各 **47/47**，分别 45.579 s / 60.815 s，owned emulator exit 0；两个 API 的 app/test 哈希一致。测试 APK SHA-256：`87bf2781b54dfc3706b3f1a18e5279cf5390a2817ef713ba883b5291c8587316`。
+最终 Runtime 和页面测试在 API29、API36 上各 **47/47**，分别 45.579 s / 60.815 s，owned emulator exit 0；两个 API 的 app/test 哈希一致。
 
 新增的是每 API **一项** `ProotTerminalUiDeviceTest`，其余 46 项为已有 Runtime/PTY/产品会话回归。新旅程通过生产页面的 InputConnection 输入中文，核对真实 Workspace 文件；进入真实 Python REPL，跨次输入得到 42；重建 Activity 后核对原 shell 环境保留；检测绿色终端字形像素；实际打开软键盘；页面自动更新 RUNNING/STOPPED，最后经页面结算。API29 为中文界面，API36 为英文界面。
 
-后续仅将截图采集改成连续三帧稳定后保存；该测试辅助修改不改变生产 APK。补验与最终截图采用 `build/hxa197-ui-capture-v4-api29`、`build/hxa197-ui-capture-v4-api36`，与完整批次分开记账：各 1/1，7.589 s / 12.906 s，owned exit 0；app SHA 与完整批次一致，test SHA 为 `9b7d0b02034b948878d400a886d42a0fd4b914e27376760ad13a3e8e66885d3d`。已人工核对两种语言的稳定键盘截图。截图文件为 `terminal-shell.png`、`terminal-keyboard.png`、`terminal-rotated.png`，由拥有模拟器的 runner 在 teardown 前采集。
+后续仅将截图采集改成连续三帧稳定后保存；该测试辅助修改不改变生产 APK。API29/36 的稳定截图补验与完整批次分开记账：各 1/1，7.589 s / 12.906 s，owned exit 0；app SHA 与完整批次一致，补验使用单独重编的测试 APK。已人工核对两种语言的稳定键盘截图。独占模拟器的 runner 在 teardown 前分别采集了 shell、键盘和旋转后的画面。
 
 ## SDK/Compose 升级回归
 
-`build/hxa197-ui-final-v1-theme-*`：developer API29/36 明暗模式合计 **32 项**，consumer 合计 **28 项**，共 **60 项**，真实系统夜间模式、较大字体、主题进程恢复和 owned teardown 均经 runner 验证。
+developer API29/36 明暗模式合计 **32 项**，consumer 合计 **28 项**，共 **60 项**，真实系统夜间模式、较大字体、主题进程恢复和 owned teardown 均经 runner 验证。
 
 这一主题批次发生在最后的终端状态观察/相对目录显示修正之前；SDK/Compose、公共页面、主题实现和 consumer 代码没有随后变化。其 developer APK SHA 为 `c40378ef4aab31cd5e046cbaa99ab17ad999622966e2a1480643923dd1776526`，不是上述最终生产 APK。该证据覆盖原有主题页面，不声称已逐一验收新增终端页面的所有深色/大字体组合。
 

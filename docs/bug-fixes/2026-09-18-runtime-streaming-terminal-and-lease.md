@@ -37,10 +37,10 @@ Affected modules: runtime/cli-app, runtime/cli-client, runtime/proot-core, runti
 
 验证命令与结果（均通过共享主机锁执行）：
 
-- `./scripts/check-all.sh --all`：最终完整运行 exit 0，主机测试、静态检查、构建及 APK/订阅边界通过；日志 `build/runtime-final-gates.log`。首次运行发现边界脚本仍要求旧的整块读取标记，更新为流式校验契约后重新完整运行通过。
+- `./scripts/check-all.sh --all`：最终完整运行 exit 0，主机测试、静态检查、构建及 APK/订阅边界通过。首次运行发现边界脚本仍要求旧的整块读取标记，更新为流式校验契约后重新完整运行通过。
 - `./gradlew :app:assembleDeveloperDebugAndroidTest`：通过。
 - `bash scripts/debug/2026-09-18/run-runtime-stream-lease-regression.sh runtime-stream-lease-v1`：API29/36 各 35 项 Runtime 回归和 13 项结果取回/后台 Job 回归，共 96 项 instrumentation（包含 2 项进程死亡探针准备），另有 2 项独立主进程死亡检查通过。四个独占模拟器运行均正常关闭，exit 0。
-- `python3 scripts/debug/2026-09-18/summarize-runtime-stream-lease.py runtime-stream-lease-v1`：汇总校验通过，证据 `build/runtime-stream-lease-v1-summary.json`。
+- `python3 scripts/debug/2026-09-18/summarize-runtime-stream-lease.py runtime-stream-lease-v1`：汇总校验通过。
 
 设备复现入口：[run-runtime-stream-lease-regression.sh](../../scripts/debug/2026-09-18/run-runtime-stream-lease-regression.sh)。四轮使用同一 developer APK，SHA-256 `04239c02bad35c337ef967ee5a063e3ec13a98da6ff6a18aede7120ffe2bcabd`；测试 APK 为 `f4af6ca505d35aed7a66037dc3055b0b4188a583e4bed2e3725b8682bbcfaaf8`。这是定向模拟器验证，不替代全产品、真实账号或 OEM 验收。
 

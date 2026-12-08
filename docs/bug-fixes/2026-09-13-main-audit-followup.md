@@ -51,7 +51,7 @@ Related HXA: HXA-190
 
 ## Regression verification
 
-脚本：`scripts/debug/2026-09-13/verify-main-review.py`（main 分支检查、指定路径格式、主机测试、双 flavor 编译、设备测试编译和 lint）、`summarize-main-review.py`（限定结果目录统计）、`check-a2a-cas.py`（实际 DAO SQL 的 SQLite 过期写入对照）。日志：忽略目录 `build/debug/2026-09-13/main-review/`。
+脚本：`scripts/debug/2026-09-13/verify-main-review.py`（main 分支检查、指定路径格式、主机测试、双 flavor 编译、设备测试编译和 lint）、`summarize-main-review.py`（限定结果目录统计）、`check-a2a-cas.py`（实际 DAO SQL 的 SQLite 过期写入对照）。
 
 最终主机测试 367 项，0 failure/error/skip：app 26、storage 89、provider API 95、browser tools 38、PRoot capture 2、browser feature 117。双 flavor 编译、app Developer 与 CLI instrumented 测试编译、app 双 flavor lint 和 CLI/PRoot client/app lint 通过；SQLite CAS、i18n 与 diff 检查通过。不是全仓测试或设备验收。
 

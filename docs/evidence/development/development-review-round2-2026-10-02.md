@@ -16,7 +16,7 @@ Chat Completions、Responses、Anthropic 三个独立 SSE reader 都在整个 ch
 - 多条短行共处一个大 chunk 时，累计 chunk 内容错误触发单行 1 MiB 限制。现在每行及时处理，单行及每事件的原容量限制保留；补充双 UTF-16 单元码点的行长计数。
 - UTF-8 surrogate 编码被接受，EOF 的不完整 UTF-8 被忽略，甚至仍分派待处理事件。现在拒绝 surrogate 与不完整 EOF，由既有 decoder 返回不可重试 PROTOCOL，不改变协议选择或增加请求重试。
 
-每个 reader 新增四项测试：遍历所有单个分块切点的 CRLF 多行事件、surrogate 拒绝、不完整 EOF、多个短行大 chunk。这 **12 项先在原实现实际失败**，日志 `build/review-round2-2026-10-02/baseline.log`；三个模块原有测试未失败。另加三项 decoder 回归，确认畸形 UTF-8 / EOF 最终只产生一个不可重试 Error，重复 finish 不重复终态。共 15 项新增 JVM 方法，分块和字节案例在方法内部循环。
+每个 reader 新增四项测试：遍历所有单个分块切点的 CRLF 多行事件、surrogate 拒绝、不完整 EOF、多个短行大 chunk。这 **12 项先在原实现实际失败**；三个模块原有测试未失败。另加三项 decoder 回归，确认畸形 UTF-8 / EOF 最终只产生一个不可重试 Error，重复 finish 不重复终态。共 15 项新增 JVM 方法，分块和字节案例在方法内部循环。
 
 ### 重启恢复与终结事务
 

@@ -8,7 +8,6 @@
 
 ## 可复查产物
 
-隔离模拟器的合成会话位于 ignored `build/hxa222-closeout/qwen17-8g-api36/`：
 
 - `session-replay.md`：按轮次展开的请求/工具事实/模型输出/最终文件，由 `scripts/debug/2026-09-28/render-local-session.py` 生成。
 - `requests.txt`：实际 `ModelRequest`，包含 system/user/history/tools、reasoning 与输出预算。
@@ -78,4 +77,4 @@ JUnit 还暴露出夹具重复删除 Provider 的异常，覆盖了原始失败�
 
 这进一步支持“1.7B 模型/配置任务质量不足”的判断，但模型权重与模板都随资产变化，并非严格隔离单一变量的实验。也不能说扩大测试时限必然修复了性能：两轮 host 负载及生成轨迹存在差异，本轮实际低于原 900 秒任务时限。运行时边界、模型业务质量与测试夹具缺陷必须分别记录。
 
-最终回放位于 `build/hxa222-closeout/qwen4-final-api36/session-replay.md`；8 份 JNI JSON 和 Room 轨迹均已取回。完整资源与验收边界见[收口证据](hxa222-closeout-2026-09-28.md)。
+最终回放中，8 份 JNI JSON 和 Room 轨迹均已取回。完整资源与验收边界见[收口证据](hxa222-closeout-2026-09-28.md)。

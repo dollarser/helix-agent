@@ -17,7 +17,7 @@
 
 ## 主机门禁
 
-JDK17，沿用当前锁定依赖，无真实账号或外部服务调用参数。以下 Gradle 命令 exit0（`build/hxa201-closeout/final-host3.log`）；缓存命中按日志保留，不声称每项强制重执行。
+JDK17，沿用当前锁定依赖，无真实账号或外部服务调用参数。以下 Gradle 命令 exit0；缓存命中按日志保留，不声称每项强制重执行。
 
 ```sh
 ./gradlew spotlessApply spotlessCheck detekt \
@@ -31,7 +31,7 @@ JDK17，沿用当前锁定依赖，无真实账号或外部服务调用参数。
 python3 scripts/debug/2026-09-16/summarize-hxa201-host.py
 ```
 
-核心 model142/policy1177/agent271/framework164/storage89，共1843通过；app consumer529/developer555通过，各4项既有外部材料条件跳过。合计2927通过/8跳过/0失败。新增保存反馈2项、设置模型12项均见本次 XML。补充停止断言后，`spotlessCheck detekt` 和双flavor测试APK重新构建通过（`final-static4.log`），并用于上述最终设备矩阵。双 flavor Debug lint各0错误/0警告；构建含主APK及测试APK。汇总及APK SHA256：`build/hxa201-closeout/host-summary.json`。
+核心 model142/policy1177/agent271/framework164/storage89，共1843通过；app consumer529/developer555通过，各4项既有外部材料条件跳过。合计2927通过/8跳过/0失败。新增保存反馈2项、设置模型12项均见本次 XML。补充停止断言后，`spotlessCheck detekt` 和双flavor测试APK重新构建通过，并用于上述最终设备矩阵。双 flavor Debug lint各0错误/0警告；构建含主APK及测试APK。
 
 ## 四象限模拟器实跑
 
@@ -39,7 +39,7 @@ python3 scripts/debug/2026-09-16/summarize-hxa201-host.py
 python3 scripts/debug/2026-09-15/run-hxa201-acceptance.py
 ```
 
-最终归档：`build/hxa201-device-20260916-002808/`，runner exit0。包括缺失会话边界和停止后未决定/未消费的直接断言。
+runner exit0。包括缺失会话边界和停止后未决定/未消费的直接断言。
 
 | API / flavor | 普通阶段 | 同一安装跨进程重启阶段 |
 | --- | --- | --- |
@@ -54,18 +54,18 @@ python3 scripts/debug/2026-09-15/run-hxa201-acceptance.py
 
 ## 全套回归归因
 
-匹配前置基线为 `git archive aefc9789` 加任务开始时的已跟踪补丁和未跟踪文件，独立生成 `build/hxa201-matching-baseline/`，不stash、不切换工作树。已逐文件确认：除本任务明确编辑的共享文件外，原158项并行改动保持捕获内容。本次测试与当前都使用 API29 consumer、直接 instrumentation、无外部服务参数。
+匹配前置基线为 `git archive aefc9789` 加任务开始时的已跟踪补丁和未跟踪文件，不stash、不切换工作树。已逐文件确认：除本任务明确编辑的共享文件外，原158项并行改动保持捕获内容。本次测试与当前都使用 API29 consumer、直接 instrumentation、无外部服务参数。
 
-捕获文件SHA256：`initial.patch` = `e31e075e3472156615a57ba06ff57f88fc71f1fbed37c5ea01d2a1d5d90113c5`；`initial-status.txt` = `5b50dbbedf4ea7a6fce0bec6246a09a06e6e1f82e21d1b352b31063aa8b58190`，位于 `build/hxa201-closeout/`。
+已核对起始工作树状态和补丁的摘要。
 
 | 完整运行 | 通过 | 条件跳过 | 失败 | 总用例 |
 | --- | --- | --- | --- | --- |
-| 匹配前置基线 `build/hxa201-matching-baseline/build/hxa201-device-20260916-004030/` | 347 | 26 | 19 | 392 |
-| 当前 `build/hxa201-device-20260916-001915/` | 355 | 26 | 18 | 399 |
+| 匹配前置基线 | 347 | 26 | 19 | 392 |
+| 当前候选 | 355 | 26 | 18 | 399 |
 
 两次runner均因真实失败正确返回非零；完整套件仍红。18项当前失败全部在匹配基线复现，首个异常相同（JGit忽略随机安装路径），无新增失败用例。停止用例为唯一消除的基线失败；另有7个新增测试通过。Connector重建在这两次匹配运行均通过，但此前诊断有波动，不声称已作针对性修复。
 
-原始对照：`build/hxa201-closeout/matching-full-comparison.json`。命令：
+命令：
 
 ```sh
 python3 scripts/debug/2026-09-15/prepare-hxa201-baseline.py hxa201-matching-baseline
@@ -98,9 +98,9 @@ python3 scripts/debug/2026-09-15/compare-hxa201-device-results.py \
 | `ui.TasksDashboardDeviceTest#planCancelThroughTheServiceUpdatesTheOpenDashboard` | java.lang.AssertionError: Failed: assertExists. | HXA-202 / 任务入口 |
 
 
-证据纠正：最初的基线脚本从嵌套子目录运行git apply，导致已跟踪补丁被跳过；旧 `build/hxa201-baseline/` 实际是HEAD已跟踪文件加捕获的未跟踪文件，不能当匹配工作树。旧完整运行346/26/20和ProviderFlow隔离复现仅为诊断材料，不用于上述最终归因。脚本已改为从仓库根使用显式 `--directory`，重新生成、核对并运行匹配基线；不追认前次“22个失败类”的无原始证据数字。
+证据纠正：最初的基线脚本从嵌套子目录运行git apply，导致已跟踪补丁被跳过。旧基线实际由 HEAD 的已跟踪文件和捕获的未跟踪文件组成，不能当作匹配工作树。旧完整运行346/26/20和ProviderFlow隔离复现仅为诊断材料，不用于上述最终归因。脚本已改为从仓库根使用显式 `--directory`，重新生成、核对并运行匹配基线；不追认前次“22个失败类”的无原始证据数字。
 
-第一次当前全套 `build/hxa201-device-20260916-001359/` 在发现缺失会话查询回归后被显式中止，不作完整套件证据；修复后完整重跑恢复相关用例，未删除或跳过。所有运行均使用自建独占模拟器并清理，原始status/logcat/退出记录留在对应目录。
+首次全套测试发现缺失会话查询回归后主动中止，不作完整套件证据；修复后完整重跑恢复相关用例，未删除或跳过。所有运行均使用自建独占模拟器并清理，原始status/logcat/退出记录留在对应目录。
 
 ## 验收边界
 

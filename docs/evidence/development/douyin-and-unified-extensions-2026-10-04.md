@@ -43,7 +43,7 @@ Affected modules: app, tools/files, tools/automation
 
 ## 验证记录
 
-原始日志与截图位于忽略的 `build/douyin-diagnosis/`；含私人会话数据的数据库不归档到仓库。
+含私人会话数据的数据库不归档到仓库。
 
 最终主机命令通过（`closeout-host.log`）：
 

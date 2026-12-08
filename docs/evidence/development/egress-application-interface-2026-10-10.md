@@ -12,7 +12,7 @@ EgressRuleService 在 IO 校验 Provider/MCP 精确ID、规范端点、APP scope
 
 ## 主机
 
-`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit=0，日志 `build/maintenance-followup-20261010/egress-host-r2.log`。默认构建全仓JVM、静态检查、两渠道Debug lint/App/AndroidTest通过，993 tasks/53 executed，1m38s；不将此称为发行或opt-in spike全验收。
+`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit=0。默认构建全仓JVM、静态检查、两渠道Debug lint/App/AndroidTest通过，993 tasks/53 executed，1m38s；不将此称为发行或opt-in spike全验收。
 
 新增应用接口5项每渠道passed、skip=0：创建/读投影/撤销、非法target/端点无写入、读/写/撤销失败、已提交后重读失败不重放、全部动作取消/致命错误传播。既有可选真实Connector输入每渠道4项仍skip，不计外部验收通过。
 

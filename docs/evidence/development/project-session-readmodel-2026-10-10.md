@@ -12,7 +12,7 @@ Owner request：提交既有工作、参考当前状态继续优化；本轮明�
 
 ## 主机验证
 
-`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit=0。默认构建全仓 JVM 测试、静态检查、双渠道 Debug lint/App/AndroidTest 编译通过；项目实现及最终拼音夹具修正后分别记录 `build/maintenance-20261010/project-host-full-r3.log`、`project-host-final.log`。最终 993 tasks、33 executed，41s；不将此 Debug 验证称为发行门禁或 opt-in spike 全验收。
+`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit=0。默认构建全仓 JVM 测试、静态检查、双渠道 Debug lint/App/AndroidTest 编译通过。最终 993 tasks、33 executed，41s；不将此 Debug 验证称为发行门禁或 opt-in spike 全验收。
 
 新增读模型 JVM 用例每渠道四项通过，覆盖顺序/空/归档、失败与重订阅、重复显示状态去重、取消/致命错误传播。协程 stacktrace recovery 可复制异常，断言保留类型、消息及原异常 cause 身份；不依赖顶层引用相等。原仓储测试保留，fake 的固定快照不冒充 Room invalidation 验证。
 
@@ -48,6 +48,6 @@ SHA256 来自最终 runner 的 `artifacts.json`：
 
 ## 留存与边界
 
-磁盘接近满时仅删除本轮先前恢复调查生成、无人占用且可从保留 qcow2 重建的两份 raw 转换副本；原 userdata、encryption key、qcow2 与失败日志保留。删除前检查记录在忽略的 `build/maintenance-20261010/derived-image-cleanup.json`，没有清理原 AVD 或唯一用户数据。
+磁盘接近满时仅删除本轮先前恢复调查生成、无人占用且可从保留 qcow2 重建的两份 raw 转换副本；原 userdata、encryption key、qcow2 与失败日志保留。没有清理原 AVD 或唯一用户数据。
 
 本项不改推理路径，未调用真实模型或消费 Qwen 用量。模拟器局部通过不证明真机/OEM、后台长稳或大规模列表性能；所有者原报卡顿/黑屏仍需实体设备复现、主线程/窗口/生命周期证据，不能由本次架构整理关闭。

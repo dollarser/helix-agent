@@ -18,12 +18,12 @@
 
 ## 命令与结果
 
-- `build/hxa246-20261009/memory-ui/`：既有 Memory UI/权限 3/3；`memory-process/`：原 Global 进程死亡恢复 1/1。
-- `build/hxa248-20261009/background-project-ui-r2/`：J2 八项与基本项目生命周期 UI 合计 9/9。后来新增四视图旅程以各自新运行结果为准。
-- `build/hxa246-20261009/project-memory-r2/`：Memory 五项通过、项目 UI 异步投影失败；`project-ui-r3/`：实际 FilesScreen 来源查找崩溃，原始堆栈保留。
-- `build/hxa246-20261009/project-memory-r4/`：Developer 六项 6/6（ProjectLifecycleUiDeviceTest 一项、MemoryDialog 三项、MemoryPrompt 两项），主 APK SHA `5f24adb27034fffd116ae95a085c3cdfb6527556fc2c92d28a07c8cdfd82b0e3`。其后仅将返回 Boolean 的 composable 改为小写名以满足 Compose lint，行为不变。
-- `build/hxa246-20261009/project-memory-process/`：扩展的 Global/Project 真正进程死亡恢复 1/1；主 APK SHA `ab295143d3566222215de4949095b1aa04f2537b5b116b9b316646e040e39db9`。PID 与 setup-crash、恢复输出在同目录，不把 graceful reopen 当进程死亡。
-- `build/hxa246-20261009/consumer-project-memory/`：Consumer 同组六项 6/6，主 APK SHA `e43dadf091477704b821a8e4642e7fdb131f616471929722212ef37a156f876d`。Standard 与 Advanced 共享项目/Memory 产品行为，不由 developer Runtime 能力决定是否提供。
-- `build/hxa249-files-final-host-r2.log`：全仓 test/detekt、双渠道 Debug lint、APK/AndroidTest 编译通过（990 tasks，57 executed）。此前 FilesSourcePending 返回 Boolean 的命名 lint 失败已修正，不跳过检查。最终格式/源码门禁另记录。
+- 既有 Memory UI/权限 3/3；进程恢复专项中，原 Global 进程死亡恢复 1/1。
+- J2 八项与基本项目生命周期 UI 合计 9/9。后来新增四视图旅程以各自新运行结果为准。
+- Memory 五项通过、项目 UI 异步投影失败；后续项目 UI 复验中，实际 FilesScreen 来源查找崩溃，原始堆栈保留。
+- Developer 六项 6/6（ProjectLifecycleUiDeviceTest 一项、MemoryDialog 三项、MemoryPrompt 两项）。其后仅将返回 Boolean 的 composable 改为小写名以满足 Compose lint，行为不变。
+- 扩展的 Global/Project 真正进程死亡恢复 1/1；PID 与 setup-crash、恢复输出在同目录，不把 graceful reopen 当进程死亡。
+- Consumer 同组六项 6/6。Standard 与 Advanced 共享项目/Memory 产品行为，不由 developer Runtime 能力决定是否提供。
+- 全仓 test/detekt、双渠道 Debug lint、APK/AndroidTest 编译通过（990 tasks，57 executed）。此前 FilesSourcePending 返回 Boolean 的命名 lint 失败已修正，不跳过检查。最终格式/源码门禁另记录。
 
-`build/hxa249-final-static.log` 最终 spotlessCheck/detekt 通过；源码/文档/ADR/i18n/密钥门禁在本轮最终收尾刷新。API29 完整界面/OEM/大字体/完整中文 IME、真实模型 Memory 摘要质量、P5 clean 候选及用户内测没有由本轮关闭。模型协议兼容另由 HXA-249 跟踪，不把 UI 或 scripted 测试当真实模型成功。
+最终 spotlessCheck/detekt 通过；源码/文档/ADR/i18n/密钥门禁在本轮最终收尾刷新。API29 完整界面/OEM/大字体/完整中文 IME、真实模型 Memory 摘要质量、P5 clean 候选及用户内测没有由本轮关闭。模型协议兼容另由 HXA-249 跟踪，不把 UI 或 scripted 测试当真实模型成功。

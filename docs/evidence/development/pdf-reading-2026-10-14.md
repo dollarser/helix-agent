@@ -13,7 +13,7 @@
 
 ## 实际验证
 
-所有Gradle/全仓检查持有既有`with-host-slot.py`。忽略日志在`build/hxa283/`；较早失败尝试保留在`build/hxa282/mobile-observation-optimization/pdf-*`。
+所有Gradle/全仓检查持有既有`with-host-slot.py`。早期尝试失败，单独记录。
 
 | 检查 | 当前结果 |
 | --- | --- |

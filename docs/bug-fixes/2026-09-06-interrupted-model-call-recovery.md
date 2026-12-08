@@ -33,11 +33,10 @@ ModelCallRecoveryDeviceTest 修复前 1/1 失败，修复后与 ProcessRecoveryT
 
 `./gradlew :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:lintConsumerDebug spotlessCheck detekt --continue`：storage JVM 73 全通过，consumer JVM 288 通过/3 项既有跳过，consumer Lint、APK、Spotless 通过；Detekt 仍既有 53 项，联合命令 exit 1。
 
-证据：`build/main-verification/model-call-recovery-before-api34.log`、`model-call-recovery-fix-api34.log`、`model-call-recovery-fix-gates.log`、`model-call-recovery-result.json`；真实 kill 的阶段日志/PID/计数/APK hash 在 `build/main-verification/model-stream-kill-fixed-api34/model-kill-result.json`。
 
 ## Residual risk
 
-设备请求经过真实 HTTP/OkHttp/SSE 与生产 App 启动恢复，但模型输出由宿主脚本生成，不是真实模型服务验收。首组仅 OpenAI Chat。后续在同一 APK 补齐 Chat/Responses/Anthropic × 等待响应头/部分正文，六组真实 SIGKILL 均通过，矩阵见 `build/main-verification/model-kill-matrix-api34/matrix-result.json`。仍只覆盖 API 34；工具后端、其他网络阶段及完整主分支矩阵继续。测试需要配套 host runner，无参数的通用 instrumentation 会按明确外部 fixture 条件跳过，不能据此算通过。真机与长稳未运行。
+设备请求经过真实 HTTP/OkHttp/SSE 与生产 App 启动恢复，但模型输出由宿主脚本生成，不是真实模型服务验收。首组仅 OpenAI Chat。后续在同一 APK 补齐 Chat/Responses/Anthropic × 等待响应头/部分正文，六组真实 SIGKILL 均通过。仍只覆盖 API 34；工具后端、其他网络阶段及完整主分支矩阵继续。测试需要配套 host runner，无参数的通用 instrumentation 会按明确外部 fixture 条件跳过，不能据此算通过。真机与长稳未运行。
 
 ## Related records
 

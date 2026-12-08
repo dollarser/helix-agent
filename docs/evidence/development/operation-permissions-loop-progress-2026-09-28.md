@@ -29,9 +29,9 @@
 git diff --check
 ```
 
-- Gradle 主机门禁通过：全工程 JVM/unit、两个通道 lint、debug APK、AndroidTest APK、spotlessCheck、detekt。最终日志 `build/operation-final-validation.log`。
+- Gradle 主机门禁通过：全工程 JVM/unit、两个通道 lint、debug APK、AndroidTest APK、spotlessCheck、detekt。
 - 新增三个专门测试类每通道 11 项：序列检测 4、持久记录重建/变化/不确定状态/观察豁免 5、Goal 结算 2；另补历史警告回填与恢复 UI 测试。既有权限、授权竞态、contractHash、审计、凭据和网络边界测试继续运行。
-- `check-all.sh --source` 与 diff 检查通过，日志 `build/operation-source-final.log`。
+- `check-all.sh --source` 与 diff 检查通过。
 - 中间发现并修复旧等级断言、审批卡重复分类输入不一致和格式问题；一次 detekt Kotlin parser 异常在后续完整运行未复现。未删除或跳过门禁来接受结果。
 
 ## 验收边界

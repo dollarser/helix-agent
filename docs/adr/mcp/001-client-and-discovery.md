@@ -25,7 +25,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 全局检索是默认路径。模型可用用途、动作或注册名作 `query`，可选 `source`、`category` 精确筛选和 `limit`（默认 8，最大 16）。外部限定名 `mcp__<server>__<action>` 必须同时匹配已安装端点的别名或 ID 和完整动作。不同完整命名空间的插件共享端点简称时，先按当前会话准入、实时可用性和显式筛选排除不可用项，再按注册名稳定排序并应用 `limit`。所有命中使用同一 `matched/tools` 列表，每项包含执行注册名及来源。`limit=1` 仅限定返回数量，不证明唯一性。下一次模型请求按既有工作集预算暴露 schema；实际调用沿用原绑定、策略与审批。当前会话零命中返回 `no_matches` 和重试提示，保留仍有效的工作集。重试保留用户指定的服务；用途或动作词可以改写，可省略仅用于检索的类别。
 
-近期成员采用64KiB估计schema预算，本次匹配和前置契约不因该软预算丢弃，超出实际上下文或manifest字节容量仍明确失败。MCP按来源组在16KiB估计schema预算内提前提供，超过成本的来源继续可搜索；不再有合计16/17个工具的数量突变。成本使用与请求相同的最终路径说明、展示元数据及规范化schema投影，加现有每工具32-token包络估算，不再按未增强的descriptor计费；MCP组先以含名称的原始字节下界跳过已超预算目录，避免为未选中契约提前触发模型投影验证。不改变模型输入估算总口径。近期预算包含本次匹配成本，超过64KiB的单工具或能力组可能在下一次搜索后需要重新发现；该静态缓存不随256K上下文扩大，不应称作大窗口自适应优化。以上是当前有界启发式，不是模型精确token容量、权限规则或普遍最优值；基于真实任务对照和当前上下文约束继续评估。Byte估计与最终Provider/token口径区别保留，动态缓存不是Room恢复事实。进程重开重新发现；搜索和加载从不授予执行许可。
+近期成员采用64KiB估计schema预算，本次匹配和前置契约不因该软预算丢弃，超出实际上下文或manifest字节容量仍明确失败。MCP按来源组在16KiB估计schema预算内提前提供，超过成本的来源继续可搜索；不再有合计16/17个工具的数量突变。成本使用与请求相同的最终路径说明、展示元数据及规范化schema投影，加现有每工具32-token包络估算，不再按未增强的descriptor计费；MCP组先以含名称的原始字节下界跳过已超预算目录，避免为未选中契约提前触发模型投影验证。这些预算只决定哪些工具提前曝光。请求的输入占用、自动压缩触发条件和回复空间预留遵循[上下文压缩契约](../agent/002-context-compaction.md)。近期预算包含本次匹配成本，超过64KiB的单工具或能力组可能在下一次搜索后需要重新发现；该静态缓存不随256K上下文扩大，不应称作大窗口自适应优化。以上是当前有界启发式，不是模型精确token容量、权限规则或普遍最优值；基于真实任务对照和当前上下文约束继续评估。Byte估计与最终Provider/token口径区别保留，动态缓存不是Room恢复事实。进程重开重新发现；搜索和加载从不授予执行许可。
 
 依赖排除 ktor-server-websockets 必须由 Client fixture 和 Android/R8 检查证明可行；升级后若依赖链变化重新评估。仅对明确的可选 JVM TLS provider/日志 adapter 做定点 missing-class 处理，其他错误保持门禁。
 
@@ -39,7 +39,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 ### 本地 stdio 的现状与候选边界
 
-当前存在有界 JSONL 帧和 Developer `McpStdioJobBridge` 基础，不是导入插件可用的常驻 MCP 会话；包内 command/stdio 仍明确诊断为需要 Runtime。HXA-291 只补 Resources，不由此启用本地进程。
+Standard 与 Pro 均包含远端 MCP 客户端。Pro 的 `developer` 源集另有使用有界 JSONL 帧的 `McpStdioJobBridge`；包内 command/stdio 仍明确诊断为需要 Runtime。HXA-291 只补 Resources，不由此启用本地进程。
 
 未来常驻接入需先确定真实目标 server、安装依赖、隔离/凭据 owner 和资源期限；复用原 Registry/Dispatcher 与 Runtime，不按每请求重启 Job 代替双向流。原安装 revision/command identity、实例 generation、连接/requestId 及取消/超时/真实退出分别绑定；stdout 协议、stderr 诊断、背压和有界关闭须按实际协议验证。只协商已实现能力；HTTP OAuth 凭据不会自动导入进程 env，外部服务请求和消息不能获得本地权限。具体进入条件归 [Harness 第 23.12 节](../../architecture/harness-refactor-plan.md#2312-插件管理与提示审查接续)，本节不授权新增 Runtime 产品。
 
@@ -73,7 +73,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 - 2026-12-04：当用途搜索返回的工具不能完成任务时，基础提示引导模型按实现方式查找。Android 公共 API 对应 `code_javascript_run`，Linux 环境的命令对应 `bash`。模型沿用精确名称搜索，再按当前请求提供的 schema、执行环境和权限行动。依据是 Gemini CLI 在系统提示中点名通用 shell 的适用环境，以及 Claude Code 分别提供通用命令执行和延迟工具发现。两个运行环境的映射是 Helix 本地选择。此前两次真实会话连续搜索专用设备工具共七次，均未发现可用的原生脚本入口。[Gemini CLI 系统提示](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/core/prompts.ts) · [Claude Code 工具参考](https://code.claude.com/docs/en/tools-reference)
 
-  API 36 Developer Debug 覆盖安装后，在两个全新完全访问会话中逐字重放原问题。型号和 Android 版本用例搜索三次，硬件平台用例搜索两次；两者最后一次搜索都包含脚本工具名，随后模型请求曝光其 schema，各执行一段原生脚本。回执与最终回答分别为 `sdk_gphone64_arm64` / `16` 和 `ranchu`，与 `getprop` 一致。完整 Debug 门禁通过。此次实测限于这两个问题及该模拟器，原始搜索、请求工具表和回执见 `build/discovery-runtime-live-{0,1}.json`。
+  API 36 Developer Debug 覆盖安装后，在两个全新完全访问会话中逐字重放原问题。型号和 Android 版本用例搜索三次，硬件平台用例搜索两次；两者最后一次搜索都包含脚本工具名，随后模型请求曝光其 schema，各执行一段原生脚本。回执与最终回答分别为 `sdk_gphone64_arm64` / `16` 和 `ranchu`，与 `getprop` 一致。完整 Debug 门禁通过。此次实测限于这两个问题及该模拟器。
 
 - 2026-12-03：`tools_search` 的匹配项返回名称、描述、来源和类别。模型按下一次请求中提供的名称调用，版本选择、快照校验与审计由宿主完成。[Anthropic Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) 以 `tool_reference.tool_name` 引用发现项，未命中时返回空引用；[OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search) 按名称空间加载延迟提供的工具定义。Helix 保留来源与下一请求可用的提示，使同名远端动作和曝光时机可辨。
 

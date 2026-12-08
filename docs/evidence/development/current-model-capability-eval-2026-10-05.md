@@ -93,11 +93,11 @@ HELIX_EVAL_PROVIDER='<local-provider-id>' HELIX_EVAL_MODEL='<model-name>' \
   :app:assembleDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebugAndroidTest
 ```
 
-`build/model-capability-eval/verified-host.log`：通过。Mobile Use 196、Files 121、会话文件参数 10 项单测，共 327 项；双渠道 APK、设备测试 APK 和静态检查通过。增加屏幕外节点不能借父节点点击的断言后再次运行 Mobile Use 与静态检查，结果见 `last-host.log`。设备仅安装 Developer，Consumer 是构建验证。
+主机回归通过。Mobile Use 196、Files 121、会话文件参数 10 项单测，共 327 项；双渠道 APK、设备测试 APK 和静态检查通过。增加屏幕外节点不能借父节点点击的断言后再次运行 Mobile Use 与静态检查，结果单独记录。设备仅安装 Developer，Consumer 是构建验证。
 
 最终日常模拟器已覆盖安装并冷启动，进程存活；本地与设备 APK SHA-256 一致：`940d5ad85c45ce8ca70a53e754958f4f5068ff154b0f3e19e0c9f5282053306a`。中文键盘保留，`show_ime_with_hard_keyboard=1`；未启动第二台模拟器。文档门禁通过（`docs-check.log`），清理测试新增后的编译及静态检查分别见 `cleanup-build.log`、`final-static.log`。
 
-忽略目录中的原始证据：`build/model-capability-eval/{trial}-{case}.json`、instrumentation 日志、`summary.json`、`keyboard-windows.txt`。JSON 包含工具参数、结果、durable 调用统计及 usage；不提交设备数据库、配置备份或完整模型日志。
+JSON 包含工具参数、结果、durable 调用统计及 usage；不提交设备数据库、配置备份或完整模型日志。
 
 下一轮最有价值的是增加真实 App 的可重复无账号任务、页面/数据变体与更多随机重复；分别验证视觉路径、普通无障碍、Root 和 OEM，并单独测量上下文/缓存成本及不可用工具的恢复提示。当前 15/15 只证明本页列出的有界样本，不能作为发布或排行榜验收。
 
@@ -109,4 +109,4 @@ HELIX_EVAL_PROVIDER='<local-provider-id>' HELIX_EVAL_MODEL='<model-name>' \
 
 本次仅作主机验证，设备验证为 `not requested`，真实模型未调用。上述 15 份历史结果不验证本次优化的速度、token 或成功率收益。
 
-主机验证：`build/discovery-final-host.log` 记录工具发现/暴露 29 项、Mobile Use 199 项、QuickJS 103 项单测通过（共 331 项，无失败或跳过），`detekt`、`spotlessCheck` 通过。首次检查发现默认工具新增会超出预留窗口预算，改为替换默认项后保留原预算断言并通过；未放宽测试。源码门禁见 `build/discovery-source.log`，含文档、ADR、多语言和密钥扫描；`git diff --check` 通过。
+主机验证中，工具发现/暴露 29 项、Mobile Use 199 项、QuickJS 103 项单测通过（共 331 项，无失败或跳过），`detekt`、`spotlessCheck` 通过。首次检查发现默认工具新增会超出预留窗口预算，改为替换默认项后保留原预算断言并通过；未放宽测试。含文档、ADR、多语言和密钥扫描；`git diff --check` 通过。

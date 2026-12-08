@@ -22,12 +22,12 @@
 
 | 命令/场景 | 实际结果 | 证据 |
 | --- | --- | --- |
-| `./gradlew spotlessApply`，之后 `./scripts/check-all.sh --all` 与 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；源码、格式、detekt、全主机测试/lint/debug/release 构建、锁与变体/Runtime 边界通过 | `build/hxa197-buffers-format-v4.log`、`build/hxa197-buffers-all-v4.log` |
+| `./gradlew spotlessApply`，之后 `./scripts/check-all.sh --all` 与 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；源码、格式、detekt、全主机测试/lint/debug/release 构建、锁与变体/Runtime 边界通过 | — |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API29 --port 5560 --output build/hxa197-buffers-runtime-api29-v1` | 37/37，owned emulator exit 0 | 同名目录的 instrumentation、制品与退出记录 |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API36 --port 5562 --output build/hxa197-buffers-runtime-api36-v1` | 37/37，owned emulator exit 0 | 同名目录 |
-| 重新执行两个 termlib 准备脚本与独立工程 `assembleDebug assembleDebugAndroidTest` | exit 0 | `build/hxa197-buffers-spike-build-v1.log` |
-| 独立 probe 的视图、释放、解析、PTY 四类（见[复现命令](../../../scripts/debug/2026-09-20/pty-spike/README.md)） | API29 5/5（5564）、API36 5/5（5566），owned emulator exit 0 | `build/hxa197-buffers-probe-api29-v1`、`build/hxa197-buffers-probe-api36-v1` |
+| 重新执行两个 termlib 准备脚本与独立工程 `assembleDebug assembleDebugAndroidTest` | exit 0 | — |
+| 独立 probe 的视图、释放、解析、PTY 四类（见[复现命令](../../../scripts/debug/2026-09-20/pty-spike/README.md)） | API29 5/5（5564）、API36 5/5（5566），owned emulator exit 0 | — |
 
 生产 Runtime 两 API 的 APK SHA-256 相同：主 APK `ef11d2fca9c343570059d35961519a96cf9b7fb86078b84689c3801c4ffb55d6`，测试 APK `e393cad475242df316d8a2e5fd7e66a5996dfd9821684786cbb67b86fe2e8431`。独立探针两 API 同制品：主 APK `c9b24a7bf2cb63e245e4b1b7fe12f474ca1d6b2f5b1c289de020e16e16a66c0c`，测试 APK `bedb1d08dbcc4bf3d1f78fc01bfd89216288463d617c734910c94ec8170f79f6`。
 
-完整门禁前的失败保留在 `build/hxa197-buffers-all-v1.log`、`build/hxa197-buffers-all-v2.log` 与 `build/hxa197-buffers-analysis-v3.log`；最终以 v4 为准。Runtime 74 项是现有产品回归，探针 10 项是隔离组件/PTY 检查；它们不代替新增缓冲的生产接线、实际终端长输出/粘贴压力、Activity 重建、租期/目录及关闭/进程死亡验收。真实账号、OEM/Doze 和 16 KiB 设备边界不扩大。
+前三轮存在失败，第四轮完整主机门禁通过。Runtime 74 项是现有产品回归，探针 10 项是隔离组件/PTY 检查；它们不代替新增缓冲的生产接线、实际终端长输出/粘贴压力、Activity 重建、租期/目录及关闭/进程死亡验收。真实账号、OEM/Doze 和 16 KiB 设备边界不扩大。

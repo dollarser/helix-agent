@@ -31,7 +31,7 @@
 | AndroidTest APK | `:app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest :runtime:proot-app:assembleDebugAndroidTest` 三包编译通过；没有运行设备 |
 | `./scripts/build-release-apks.sh all` | arm64-v8a/x86_64 × consumer/developer 四个 unsigned Release 构建及逐包边界通过；默认双 ABI 输出随后恢复 |
 
-压缩率、条目分布、SHA-256、原始日志和工作区快照保存在本机忽略目录 `build/apk-optimization-2026-10-15/`。实际 APK 的完整压缩资产另用生产 JVM 解码器在受限堆中读取，并核对原始锁定身份；Java 8 基础实现路径与 Java 9+ 多版本 JAR 路径均通过。这验证有界读取和字节一致性，不代表设备安装耗时或内存峰值。
+主机分析记录了压缩率、条目分布和 SHA-256。实际 APK 的完整压缩资产另用生产 JVM 解码器在受限堆中读取，并核对原始锁定身份；Java 8 基础实现路径与 Java 9+ 多版本 JAR 路径均通过。这验证有界读取和字节一致性，不代表设备安装耗时或内存峰值。
 
 默认与 ARM64 Release 的体积均明显下降。可复核数据见该目录的 `size-comparison.json`，各 ABI 分发候选与 mapping 在 `build/distributions/<abi>/`；这些都是本轮未签名候选，不是已发布版本。主机通过不要求回退优化；若用于 v0.0.6，仍应对选定的签名候选补做实际 Release 启动、JNI、本地模型、文档解析、Mobile Use 各后端、首次 RootFS 安装及升级/修复验证，不能继承旧 Debug 的设备结果。
 

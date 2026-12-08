@@ -15,7 +15,6 @@
 - **执行脚本与测试**：
   - 当时的测试套件：[`RequestContextManifestBenchmarkTest.kt`](https://github.com/dollarser/helix-agent/blob/832020703108d6fad79fc1ccf55fc24bb1d554db/core/model/src/test/kotlin/com/helix/core/model/RequestContextManifestBenchmarkTest.kt)；重复基准在后续 CI 精简中移除，当前边界回归为 `RequestContextManifestTest`。
   - 测量脚本：[`measure-hxa217-kotlin-room-cost.py`](../../../scripts/debug/2026-09-23/measure-hxa217-kotlin-room-cost.py)
-  - 原始产物：`build/hxa217-preparation/kotlin-room-cost-report.json`
 
 ---
 

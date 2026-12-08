@@ -9,7 +9,7 @@
 | 负载 | 最后取得的证据 | 未解决事项 |
 | --- | --- | --- |
 | API 29 WebView | 约 13,376 秒、1,826 轮后因 JNI weak global reference table overflow（51,200）崩溃。无 Helix host/client 的原生对照在 WebView 91、113、133 均复现；去掉 instrumentation 的独立 Activity 也在约 25,500 次后复现。改用 Activity Context 后，系统以 `Too many Binders sent to SYSTEM` 终止进程。 | 已隔离出可独立复现的平台路径，具体 native 泄漏点与连续长稳仍未验证。[原生对照调查](webview-native-reference-investigation.md) |
-| API 36 Room/FGS/resource | 完整 `meminfo` 采样伴随图形 FD 从 131 增至 140；改用 `--local` 后 900 秒对照通过。完整轮因 adb 采样失败终止，最终记录为 `build/main-verification/soak-24h-app-current-api36/result.json`。 | 模拟器离线原因未确定，完整时长需绑定新候选重新执行。 |
+| API 36 Room/FGS/resource | 完整 `meminfo` 采样伴随图形 FD 从 131 增至 140；改用 `--local` 后 900 秒对照通过。完整轮因 adb 采样失败终止 | 模拟器离线原因未确定，完整时长需绑定新候选重新执行。 |
 
 ## 真实 crash/ANR
 
@@ -37,7 +37,7 @@ ADR 已接受架构约束，依据和阶段划分详见 [ADR-AGENT-004](../../ad
 
 ## 固定评测与工具回填
 
-API 34 上使用真实本地 SGLang，通过 Android 的 Chat Completions、Responses 和 Messages 适配器进入生产调度路径。Provider 调用标识与本地执行标识分开后，11 组在同一主包、测试包和固定数据集上首轮 **45/45**，无重试。明细见 `build/main-verification/local-id-fixed45-summary.json`。
+API 34 上使用真实本地 SGLang，通过 Android 的 Chat Completions、Responses 和 Messages 适配器进入生产调度路径。Provider 调用标识与本地执行标识分开后，11 组在同一主包、测试包和固定数据集上首轮 **45/45**，无重试。
 
 | 范围 | 用例 | 修复与核验 |
 | --- | ---: | --- |
@@ -68,6 +68,6 @@ GoalTimeBudget 以单调时钟预留至多 5 秒的窗口，续约前检查剩�
 
 ## 2026-09-07 PRoot 非破坏性结果取回原语
 
-`TX_JOB_FETCH_RESULT` 对成功、未过期、未确认且归档存在的原 Job 返回只读 PFD 和终态记录。客户端核对记录及长度，取回本身不导入、不执行、不确认。API 29/36 各 2/2 验证重复读取、过期、已确认、缺失归档和仍运行的拒绝条件。证据为 `build/main-verification/proot-result-fetch-summary.json`。
+`TX_JOB_FETCH_RESULT` 对成功、未过期、未确认且归档存在的原 Job 返回只读 PFD 和终态记录。客户端核对记录及长度，取回本身不导入、不执行、不确认。API 29/36 各 2/2 验证重复读取、过期、已确认、缺失归档和仍运行的拒绝条件。
 
 随后接入私有保存、回读、精确 ACK 和完整 ChatScreen。双 API 在 ACK 交接前后共完成 8 次 SIGKILL 与 8 次页面恢复，原 Job、输入及预算保持一致。PRoot 成功结果恢复的四项要求已在该阶段关闭；完成证据契约及后续验收见[合并验证报告](main-merged-verification.md)与[HXA-102 完成记录](../../completion-records/HXA-102.md)。

@@ -29,7 +29,7 @@
   4. **脚本内容**：rm 命令规则是有限提醒规则（[ADR-PERMISSIONS-001 第 3 节](../../adr/permissions/001-session-authorization.md)），不是沙箱；等价删除不承诺拦截。
 - **rm 命令规则切片（本轮实现）**：`core/policy` 新增 `RmCommandRule`（argv/script 两形态），`RmCommandRuleTest` 45/45——含 ADR 要求的路径引号、空白、多个目标、复合命令子命令，以及 echo/注释/heredoc 字符串不误报；括号子 shell 与命令替换被检查（其命令确实执行）。命中结果为至少精确一次性审批，任何模式不得豁免。
 - **对 Phase B 的含义**：Shell lane 的 CUSTOM 文件修改 DENY 在当前执行域不能技术保证写隔离，按 ADR fail-closed 契约：效果无法完整判定为不触犯 DENY 的调用直接拒绝并给出“当前执行环境无法保证所选限制”的具体原因，不转 ASK 放行；仅效果可完整判定的调用（可明确判定的只读命令类）放行。rm 规则是独立提醒层，不替代该判定。
-- **设备证据（本地产物，2026-09-16 生成，gitignored）**：`build/hxa209-poc/`（proot-verification.log、owned-verification.log、proot-hardened-api29/36.log、app-and-proot-api29/36.log、netprobe/filterprobe/guard/diag/delegation-probe/fdprobe）、`build/hxa209-network-verification/app-observations-*.txt`。复现入口：[isolated-proot-spike](../../../scripts/debug/2026-09-16/isolated-proot-spike/README.md)。
+- **设备验证（2026-09-16）** 核对了 PRoot 与独占进程、API29/36 的加固与应用集成结果，并检查了网络、过滤、守卫、诊断、委派和文件描述符探针及应用侧观测。[isolated-proot-spike](../../../scripts/debug/2026-09-16/isolated-proot-spike/README.md)
 
 ## 3. QuickJS（code.javascript.run）
 

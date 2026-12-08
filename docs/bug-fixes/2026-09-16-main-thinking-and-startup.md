@@ -38,16 +38,16 @@ thinking 后端可能被错误标记连接失败；冷启动容器访问存在�
 
 实际执行：
 
-- `./scripts/check-all.sh --all` exit 0：source、Spotless、Detekt、全模块主机测试、Debug/Release lint与构建、35份依赖锁及APK/Runtime边界检查均通过。日志 `build/provider-startup-check-all.log`。
-- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --console=plain` 通过。两个 flavor 的 ProviderConnectionCheckTest 各 9/9，BackgroundInitializationTest 各 2/2，全量 app 主机单测同时通过。日志 `build/provider-startup-host.log`。
-- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.hilex.app.StartupAndThinkingDeviceTest` 通过：API29/36 × consumer/developer 各 2/2，共 8 次用例通过，0 失败、0 跳过。每个 API 使用新建独占模拟器进程，finally 关闭，最终 adb 列表为空。证据 `build/pre-hxa-device-20260916-104320/summary.json` 与同目录原始 instrumentation/logcat。
+- `./scripts/check-all.sh --all` exit 0：source、Spotless、Detekt、全模块主机测试、Debug/Release lint与构建、35份依赖锁及APK/Runtime边界检查均通过。
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --console=plain` 通过。两个 flavor 的 ProviderConnectionCheckTest 各 9/9，BackgroundInitializationTest 各 2/2，全量 app 主机单测同时通过。
+- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.hilex.app.StartupAndThinkingDeviceTest` 通过：API29/36 × consumer/developer 各 2/2，共 8 次用例通过，0 失败、0 跳过。每个 API 使用新建独占模拟器进程，finally 关闭，最终 adb 列表为空。
 - 本轮不重跑全部设备套件，不声称真实服务或长稳验收。
 
 ## Residual risk
 
 保留同步 getter：首次读取仍可能等待初始化，此修复不是异步启动界面或启动耗时优化，也不宣称消除了所有 ANR 风险。
 
-后续 Developer 在 API 29/36 分别使用同一套 APK 验证本地 SGLang（Qwen3.8-27B）。每个 API 的 Provider 模型发现 4/4、真实端点 1/1，另各有 1 项默认 profile 跳过。两端能力快照均为 PROBED，streaming、toolCalls、vision、reasoning 为 true，parallelToolCalls、jsonSchemaOutput 为 false，maxContextTokens 未知。限于该端点和短时探测。原始命令、APK 哈希、instrumentation 与 logcat 见 `build/sglang-closeout-20260916-153617-36/` 和 `build/sglang-closeout-20260916-153910-29/`。
+后续 Developer 在 API 29/36 分别使用同一套 APK 验证本地 SGLang（Qwen3.8-27B）。每个 API 的 Provider 模型发现 4/4、真实端点 1/1，另各有 1 项默认 profile 跳过。两端能力快照均为 PROBED，streaming、toolCalls、vision、reasoning 为 true，parallelToolCalls、jsonSchemaOutput 为 false，maxContextTokens 未知。限于该端点和短时探测。
 
 ## Related records
 

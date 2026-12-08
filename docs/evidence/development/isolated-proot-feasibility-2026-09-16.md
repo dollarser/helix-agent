@@ -50,7 +50,7 @@ POC_AVD=Helix_API_29 python3 scripts/debug/2026-09-16/isolated-proot-spike/run.p
 POC_AVD=Helix_API_36 python3 scripts/debug/2026-09-16/isolated-proot-spike/run.py
 ```
 
-完整报告与 logcat 保存在忽略的 `build/isolated-proot-spike/`。runner 拒绝既有 serial，以自己启动的 emulator PID 在 finally 中结束。两个最终实例已关闭，既有 emulator-5554 未使用、未停止。
+runner 拒绝既有 serial，以自己启动的 emulator PID 在 finally 中结束。两个最终实例已关闭，既有 emulator-5554 未使用、未停止。
 
 生效决定已收敛到 ADR-PERMISSIONS-001、ADR-RUNTIME-001 与 HXA-209；不把研究探针接入生产，不修改已有网络策略，也不把撤销需求写成测试通过。
 

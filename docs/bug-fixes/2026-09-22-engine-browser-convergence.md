@@ -44,7 +44,7 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 
 浏览器JVM测试、Detekt通过。`BrowserRedesignDeviceTest`、`BrowserOwnerDeviceTest`、`BrowserSecurityDeviceTest`在自建API29/36模拟器各18项通过；包含满额准入、延迟创建/替换宿主设置、超限保存失败与原内容保留，以及原有宿主/安全回归。原子提交失败另有JVM故障注入。API29后仅移除误导性的Tampermonkey标题文字，API36使用更新后的APK；各批APK身份分别保留，不声称两批制品字节相同。
 
-浏览器分支原始日志在其ignored `build/browser-convergence/`；整合后的完整门禁与设备验证另外记账，不用分支历史数字冒充整合结果。
+整合后的完整门禁与设备验证另外记账，不用分支历史数字冒充整合结果。
 
 ## Alternatives considered
 
@@ -54,7 +54,7 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 
 ### 基线与构建整理
 
-基线 `03e4d59e` 的完整门禁发现4份审查探针以普通`.kt`文件存放在脚本目录，被全仓Detekt扫描，触发20项规范错误。`abc61596`将其明确为`.kt.txt`诊断模板，专用prepare仍按原字节复制为build内测试源码，没有删除测试或放宽生产扫描。随后 `./scripts/check-all.sh --all`完整通过，包括36份依赖锁、Debug/Release构建与APK边界。日志：ignored `build/local-engine-convergence/baseline-r2.log`。
+基线 `03e4d59e` 的完整门禁发现4份审查探针以普通`.kt`文件存放在脚本目录，被全仓Detekt扫描，触发20项规范错误。`abc61596`将其明确为`.kt.txt`诊断模板，专用prepare仍按原字节复制为build内测试源码，没有删除测试或放宽生产扫描。随后 `./scripts/check-all.sh --all`完整通过，包括36份依赖锁、Debug/Release构建与APK边界。
 
 整合设备命令：
 
@@ -62,7 +62,7 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 python3 scripts/with-host-slot.py -- env ANDROID_HOME="$ANDROID_HOME" python3 scripts/debug/2026-09-22/accept-engine-browser-convergence.py --output build/local-engine-convergence/device-integration-r4
 ```
 
-API29/36 × consumer/developer各20项，共80/80通过，runner退出0；每批独占模拟器均已关闭。覆盖ToolSettlementRecovery、BrowserActivityLifecycle、BrowserRedesignUi、GoalUsageReservations、ParkedTurnCancelSettlement及ConversationStopConsistency。每批APK哈希及设备所有权记录随日志保存在ignored `build/local-engine-convergence/device-integration-r4/`。这是本轮定向回归，不替代全产品设备套件。
+API29/36 × consumer/developer各20项，共80/80通过，runner退出0；每批独占模拟器均已关闭。覆盖ToolSettlementRecovery、BrowserActivityLifecycle、BrowserRedesignUi、GoalUsageReservations、ParkedTurnCancelSettlement及ConversationStopConsistency。这是本轮定向回归，不替代全产品设备套件。
 
 前一轮72项通过后增加页面两项与未执行调用取消断言。扩展矩阵首批曾19/20通过：按钮带图标前缀导致精确文本查找失败；改用稳定testTag验证禁用，并保留substring文案可见断言后重跑四象限80项全部通过，未删除或跳过失败测试。随后修正完整Lint检出的浏览器问题，对最终提交重新执行r4四象限，仍为80/80通过。
 
@@ -72,7 +72,7 @@ API29/36 × consumer/developer各20项，共80/80通过，runner退出0；每批
 python3 scripts/with-host-slot.py -- env JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ./scripts/check-all.sh --all
 ```
 
-日志`build/local-engine-convergence/integrated-all-r5.log`，exit 0；源码/文档检查、Spotless、Detekt、JVM测试、Debug/Release Lint与组装、36份依赖锁及四种APK变体边界、订阅/Runtime边界全部通过。
+上述命令以 0 退出。源码/文档检查、Spotless、Detekt、JVM测试、Debug/Release Lint与组装、36份依赖锁及四种APK变体边界、订阅/Runtime边界全部通过。
 
 本轮已将浏览器与引擎修复收敛到本地main；按所有者要求未push、未触发或核验远端CI。浏览器原工作树保留其分支验收日志，BioHelix工作树未改动。
 

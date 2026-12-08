@@ -16,7 +16,7 @@
 
 - `:core:storage:test` 通过；SessionBindProviderTest 6/6，其中新增两项验证显式共享目录不分配默认目录、仍快照权限，以及普通创建仍分配默认目录。
 - `SessionForkDeviceTest` 增补共享文件修改、删除原会话后的引用保留、主动切回独立目录、Path/SAF 子目录绑定、来源后续切换、不可用拒绝，并强化取消回滚、嵌套 fork 与数据库重开绑定断言。Path/SAF 用例验证存储绑定，不能解释为真实外部 Provider I/O 已通过。
-- 两渠道 AndroidTest APK 编译与 detekt 通过，日志 `build/fork-workspace/build-r2.log`。首次 detekt 的 LongMethod 已拆 helper，未放宽规则或断言。
-- `./scripts/check-all.sh --all` exit 0，日志 `build/fork-workspace/host-gate.log`：source、spotlessCheck、detekt、双渠道 lint、unit、debug/release APK、36 项依赖锁及 Runtime/variant 边界通过。storage 201/201；consumer unit 821 total / 4 skip，developer unit 866 total / 4 skip，均 0 failure/error。正常增量 gate，不宣称全部未变 task 强制重跑。
+- 两渠道 AndroidTest APK 编译与 detekt 通过。首次 detekt 的 LongMethod 已拆 helper，未放宽规则或断言。
+- `./scripts/check-all.sh --all` exit 0，source、spotlessCheck、detekt、双渠道 lint、unit、debug/release APK、36 项依赖锁及 Runtime/variant 边界通过。storage 201/201；consumer unit 821 total / 4 skip，developer unit 866 total / 4 skip，均 0 failure/error。正常增量 gate，不宣称全部未变 task 强制重跑。
 
 设备状态：`not requested`。本次功能变更未重新请求设备执行，不启动/使用模拟器或真机；此前 HXA-227 的设备授权与结果不替代本次验收。未使用真实账号、提交、推送或发布。

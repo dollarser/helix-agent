@@ -15,9 +15,9 @@ Advanced 的“设置 → 权限与安全 → Accessibility 自动化”增加�
 ## 主机验证
 
 - `:tools:automation:testDebugUnitTest`：48/48 通过；新增默认关闭、明确授权、白名单、密码/敏感节点、危险点击、停止/到期/新 manager 不继承测试。
-- 双渠道 app unit、lint、debug APK、AndroidTest APK 与 detekt：通过，`build/settings-auth-gates.log`。
-- 授权控件补上可访问名称后 developer lint/APK/test APK 与 detekt 再通过，`build/settings-auth-final-build.log`。
-- source gate：通过，`build/settings-auth-source.log`。
+- 双渠道 app unit、lint、debug APK、AndroidTest APK 与 detekt：通过。
+- 授权控件补上可访问名称后 developer lint/APK/test APK 与 detekt 再通过。
+- source gate：通过。
 
 新增 snapshot 正向测试最初用无任何文本的空节点，得到合法 `UNSUPPORTED_UI`；夹具补成有 Display 语义的节点后通过，未改变空树拒绝行为。
 
@@ -38,7 +38,7 @@ Advanced 的“设置 → 权限与安全 → Accessibility 自动化”增加�
 
 `closed.json` 确认本次独占模拟器已退出，runner 退出0只表示准备/脚本正常执行，任务FAIL以oracle为准。
 
-原始证据：`build/public-eval/androidworld-settings-authorized-20260928/`。本次为 API36/Helix Accessibility 动作空间适配试跑，不能作为官方榜单分数；历史未授权试跑 0/2 仍保留。
+本次为 API36/Helix Accessibility 动作空间适配试跑，不能作为官方榜单分数；历史未授权试跑 0/2 仍保留。
 
 
 ## 制品与边界

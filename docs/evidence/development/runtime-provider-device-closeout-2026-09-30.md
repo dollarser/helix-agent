@@ -16,7 +16,7 @@
 
 ## 设备结果与历史失败
 
-设备为所有者授权的 API36 / arm64 独占模拟器，4096 MiB、4 核；每次由 `scripts/run-owned-emulator.py` 创建并关闭，原始日志保留在忽略的 `build/remaining-closeout-*`。这些是定向回归，不是全量设备基线、OEM、真实用户内测或订阅账号通过。
+设备为所有者授权的 API36 / arm64 独占模拟器，4096 MiB、4 核；每次由 `scripts/run-owned-emulator.py` 创建并关闭。这些是定向回归，不是全量设备基线、OEM、真实用户内测或订阅账号通过。
 
 | 轮次 | 结果与用途 |
 | --- | --- |
@@ -63,7 +63,7 @@ runtime-r9 的六组通过结果：
 
 模型为本地 SGLang `Qwen3.8-27B`，实际协议 `OPENAI_CHAT_COMPLETIONS`，服务窗口 262144。12 项同口径 Harness 端到端耗时 mean **7702.9 ms**、median **4114.5 ms**、p95/max **18760 ms**；Goal 三项没有混入该 elapsed 统计。不是模型纯推理速度、TTFT 或跨版本因果优化结论。
 
-完整原始 evidence 与两个 APK 已保存到主目录忽略路径 `build/remaining-closeout-clean-p5-evidence/`；核心汇总为 `p5-sglang-summary.json`，各 case 保留 source manifest、config、device record、envelope 和 verifier。正式 APK 与前述定向 APK 分开记账；后续文档提交不被追溯成另一次代码验证。
+P5 结果按用例汇总，各 case 保留 source manifest、config、device record、envelope 和 verifier。正式 APK 与前述定向 APK 分开记账；后续文档提交不被追溯成另一次代码验证。
 
 ## 尚未完成的边界
 

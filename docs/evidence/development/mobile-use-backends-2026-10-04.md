@@ -100,6 +100,6 @@ adb -s emulator-5554 shell am instrument -w -r \
 
 依赖锁再次完整解析通过，结果记录于 `lockfiles-final.log`。
 
-详细原始记录在忽略目录 `build/mobile-backends-2026-10-04/`：`accessibility-instrumentation.txt`、`host-shizuku-final.log`、两个 runId 目录、最终 UI 与 package/进程记录。调试脚本在 `scripts/debug/2026-10-04/`，不会自行卸载微信。
+调试脚本在 `scripts/debug/2026-10-04/`，不会自行卸载微信。
 
 当前桥仍位于 Developer `eval`，未注册成生产 Tool、未实现通用会话 target/frame/token 与 Dispatcher 接线。两次 XML 复核缩小变化窗口，不能保证观察到注入间 UI 永不变化；取消/进程死亡/权限撤销后的完整 UNKNOWN 恢复、任意多窗口和全新安装仍未验收。后续正式后端必须复用既有授权/作用域/审计，不能将该 DUMP 诊断入口直接暴露给模型。

@@ -69,7 +69,7 @@ CI（只读核对，`gh run view`）：
 
 | 命令 | 结果 |
 | --- | --- |
-| `HELIX_ROOTFS_ARCHIVE=<锁定原始 tar> scripts/build-proot-assets.sh` | PASS；归档 sha256 `674aa3ac68200bfe67b01964573fce2c6780c726fe23ca640e998337cf47f509`（137287680 B）与 lock 一致；Kotlin 资产门禁 360 ELF（aarch64，16 KiB PT_LOAD）通过；日志 `build/193-closeout/assets.log` |
+| `HELIX_ROOTFS_ARCHIVE=<锁定原始 tar> scripts/build-proot-assets.sh` | PASS；归档 sha256 `674aa3ac68200bfe67b01964573fce2c6780c726fe23ca640e998337cf47f509`（137287680 B）与 lock 一致；Kotlin 资产门禁 360 ELF（aarch64，16 KiB PT_LOAD）通过|
 | `scripts/build-proot-assets.sh`（默认 Docker 重建路径，现测复核） | exit 2：滚动镜像缺少锁定的 `xz-libs 5.8.3-r0` —— 复现已有边界，不作为通过证据 |
 
 ## 模拟器纪律

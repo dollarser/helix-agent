@@ -23,7 +23,7 @@ USB API35 真机，未操作 Claude 的 emulator-5584，也未改写其冻结 Br
 - 主应用完整会话：第一次连接在目录阶段得到 `TRANSPORT`，未计为通过。打开 Runtime 后一次通过；随后结束空闲 Runtime 进程、确认其 PID 不存在，再从主应用冷启动执行一次通过。两次均保存单次模型调用和 `HELIX_OK` 回复。首次瞬时失败的根因尚未确定，不能声称彻底解决所有连接故障。
 - 会话界面模型菜单实际显示六项，输入栏出现推理选择。账号目录中前五项视觉为 true、窗口为 272000；`gpt-5.3-codex-spark` 视觉为 false、窗口为 128000。目录信息不等于每个模型均完成真实图片或全档位验收。
 - HXA-189 权限入口、无 Provider 设置导航、系统栏避让及会话顶栏：独立 consumer 沙箱 7/7 通过，包含 Activity 重建。该套不覆盖真实权限允许/永久拒绝全部分支。
-- 先前本轮 PRoot PFD 真机回归 5/5 通过，证据位于 `build/debug/2026-09-10/hxa189-proot-pfd-phone`。
+- 先前本轮 PRoot PFD 真机回归 5/5 通过。
 
 测试结束清理自建 consumer 与两个 instrumentation 测试包，手机只剩 developer 和 CLI Runtime。真实会话测试仅新增合成 `real subscription smoke` 会话，没有删除个人会话。最后已启动主应用供用户继续操作。
 
@@ -51,7 +51,7 @@ USB API35 真机，未操作 Claude 的 emulator-5584，也未改写其冻结 Br
 
 五页在 API35 真机逐页打开并截图检查，Codex 保持登录。最新覆盖安装 SHA：developer `921de7ba7bb49dfc2afc0b5144c12ab8dea72f7e7a6a72fae7039580e73a79c9`，subscription `71539dc2deccef948369bfd3871a6ef7439806b75d939721239fb752b32b7608`；手机与构建一致，仍只有两个产品包及一个订阅启动入口。此后续 SHA 取代上方较早安装批次。
 
-验证：`:runtime:cli-app:assembleDebug :runtime:cli-app:lintDebug :runtime:cli-app:testDebugUnitTest`、`:app:assembleDeveloperDebug`、i18n 和 diff 通过；全仓 Detekt 曾因新 shell 的长方法及此前目录/协议文件的格式和返回数失败，shell 已按装配/顶栏/控件拆分，其他 HXA-190 项仍待收口，未宣称全仓门禁绿。屏幕证据在本机忽略目录 `build/debug/2026-09-10/subscription-pages`，日期脚本 `inspect-subscription-pages.py` 不点击登录/注销，也不读取凭据。
+验证：`:runtime:cli-app:assembleDebug :runtime:cli-app:lintDebug :runtime:cli-app:testDebugUnitTest`、`:app:assembleDeveloperDebug`、i18n 和 diff 通过；全仓 Detekt 曾因新 shell 的长方法及此前目录/协议文件的格式和返回数失败，shell 已按装配/顶栏/控件拆分，其他 HXA-190 项仍待收口，未宣称全仓门禁绿。日期脚本 `inspect-subscription-pages.py` 不点击登录/注销，也不读取凭据。
 
 ### 名称复核与桌面残留纠正
 

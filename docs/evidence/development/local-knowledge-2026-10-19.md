@@ -18,13 +18,13 @@
 
 | 检查 | 结果与证据 |
 | --- | --- |
-| `:app:assembleConsumerDebug :app:assembleDeveloperDebug`、两渠道 AndroidTest、两渠道 JVM、`:core:storage:testDebugUnitTest :core:agent:test`、两渠道 Debug lint | 成功；`build/knowledge-debug-final.log` |
-| `:app:assembleConsumerRelease :app:assembleDeveloperRelease` | 双渠道 R8/Release 成功；`build/knowledge-release-final.log` |
-| 最终测试 APK 重编、`spotlessCheck detekt` | 成功；`build/knowledge-test-final.log`；最后只修正测试的 JUnit 返回类型及冷启动等待预算，产品 APK 字节未变 |
-| `scripts/check-all.sh --source` | 主机脚本 279 项通过，文档/ADR/i18n/秘密扫描通过；`build/knowledge-source-final.log`。其中 FAIL/INCONCLUSIVE 日志来自验证门禁本身的负面夹具，非本轮设备失败 |
+| `:app:assembleConsumerDebug :app:assembleDeveloperDebug`、两渠道 AndroidTest、两渠道 JVM、`:core:storage:testDebugUnitTest :core:agent:test`、两渠道 Debug lint | 成功|
+| `:app:assembleConsumerRelease :app:assembleDeveloperRelease` | 双渠道 R8/Release 成功|
+| 最终测试 APK 重编、`spotlessCheck detekt` | 成功；最后只修正测试的 JUnit 返回类型及冷启动等待预算，产品 APK 字节未变 |
+| `scripts/check-all.sh --source` | 主机脚本 279 项通过，文档/ADR/i18n/秘密扫描通过。其中 FAIL/INCONCLUSIVE 日志来自验证门禁本身的负面夹具，非本轮设备失败 |
 | JVM XML 汇总 | Standard 1313 项、Advanced 1448 项（各 4 项外部 Connector/profile 既有条件跳过，未记通过）；Storage 242、Agent 293 项，无失败/错误 |
 
-最终 APK 和测试 APK 复制至 `build/knowledge/deliverables/Helix-{Standard,Advanced}-{debug,test,release-unsigned}.apk`。`build/knowledge/evidence/provenance.json` 记录产品/测试源码输入摘要、JVM 报告及产物完整性；各设备安装后读取实际包路径校验字节与候选一致。Release 是未签名构建产物，设备功能验收使用普通 Debug，不代表商店或 R8 运行验收。
+主机记录了产品和测试源码输入、JVM 报告及产物摘要。各设备安装后读取实际包路径校验字节与候选一致。Release 是未签名构建产物，设备功能验收使用普通 Debug，不代表商店或 R8 运行验收。
 
 ## 本次设备执行
 

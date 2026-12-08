@@ -65,7 +65,7 @@ UserService 的 Binder 操作只允许本包 UID；反向 guard 只接受 UID 0/
 - Consumer App SHA-256：`54d67eef65b192b8e9b8b0a7c52a6ea08439851173621592df68eb5b5bd77ea5`（仅 host 制品检查）。
 - 最新 AndroidTest APK SHA-256：`b0e2346e11d49ffe5e7a849d5ebc84b249f5d3836eb7a959afae7d7e2a5d95ac`；生产安装通过后仅追加设置组件用例并重编 test APK，安装用例源码未变。
 
-原始日志、各次失败/修复运行与 summary.json 在忽略目录 `build/shizuku-integration-2026-10-04/`；fixture 驱动在 `scripts/debug/2026-10-04/run-shizuku-production.py`。首轮诊断记录保留于[前阶段证据](mobile-use-backends-2026-10-04.md)，不能与本次正式接线混算。
+失败与修复后的运行分别统计；fixture 驱动在 `scripts/debug/2026-10-04/run-shizuku-production.py`。首轮诊断记录保留于[前阶段证据](mobile-use-backends-2026-10-04.md)，不能与本次正式接线混算。
 
 ## 边界
 

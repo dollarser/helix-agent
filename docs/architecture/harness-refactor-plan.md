@@ -1541,9 +1541,9 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 **2026-11-08 迁移及 SAF 发布边界收尾：**
 
 - `feature:conversation` 已承接会话 presentation/application、草稿和回执状态机，原 conversation-input 模块删除；会话通过窄端口连接 App 的 Room/附件/知识/模型适配，不依赖 App 或 storage。`ui:shared` 独立持有共享呈现和预览资源，不反向读取 feature/App/storage。Room/ContentStore 已迁为 `infrastructure:storage`；存储 Kotlin/JNI/schema 身份不改，不增第二数据库或历史兼容链。当前接线见[总体架构](overview.md#当前目录与单一权威)。
-- 迁移候选的 `scripts/check-all.sh --debug` 通过：JVM 共 7450 项，7440 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。`build/migration-final-host-receipt.json` 绑定源码输入与双渠道 Debug APK。API36 `Helix_API_36` 上 conversation 50、shared UI 24、storage 23、image 6，以及独立 App 测试包的真实 Room/输入/恢复 48 项，共 151 次方法执行通过；证据为 `build/migration-final-library-devices/*/receipt.json` 和 `build/conversation-isolated-room-device-run3/receipt.json`。它们属于迁移候选，不冒充后续 SAF 候选的整套重跑。
-- 后续 SAF 文档快照发布修复将 Provider 打开、读取、关闭及格式验证留在内容发布边界之外，只有成功暂存的内容才与 Room 引用一起发布；取消、I/O、关闭或事务失败不能发布半份引用，也不能删除其他引用持有的同内容对象。解析仍核对原会话和当前来源授权，缓存不是授权。最新 Debug 主机证据 `build/saf-publication/host-receipt.json`：JVM 共 7462 项，7452 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。API36 storage 33 项通过，覆盖受控 Provider、管道失败/取消、引用发布及恢复，见 `build/saf-publication/device/storage/receipt.json`；这是有界 Provider/Room 验收，不代表所有云 SAF Provider。
-- 两次对应 Developer Debug 候选均覆盖安装至日常 `com.helix.agent.developer`，安装字节与候选一致、原 app ID/首次安装时间保持，未卸载或清数据，启动确认正常。分别见 `build/migration-final-daily-install/receipt.json` 与 `build/saf-publication/daily-install/receipt.json`。这不承诺任意历史数据保留或覆盖升级兼容。
+- 迁移候选的 `scripts/check-all.sh --debug` 通过：JVM 共 7450 项，7440 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。API36 `Helix_API_36` 上 conversation 50、shared UI 24、storage 23、image 6，以及独立 App 测试包的真实 Room/输入/恢复 48 项，共 151 次方法执行通过。它们属于迁移候选，不冒充后续 SAF 候选的整套重跑。
+- 后续 SAF 文档快照发布修复将 Provider 打开、读取、关闭及格式验证留在内容发布边界之外，只有成功暂存的内容才与 Room 引用一起发布；取消、I/O、关闭或事务失败不能发布半份引用，也不能删除其他引用持有的同内容对象。解析仍核对原会话和当前来源授权，缓存不是授权。JVM 共 7462 项，7452 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。API36 storage 33 项通过，覆盖受控 Provider、管道失败/取消、引用发布及恢复；这是有界 Provider/Room 验收，不代表所有云 SAF Provider。
+- 两次对应 Developer Debug 候选均覆盖安装至日常 `com.helix.agent.developer`，安装字节与候选一致、原 app ID/首次安装时间保持，未卸载或清数据，启动确认正常。这不承诺任意历史数据保留或覆盖升级兼容。
 - 上述为绑定源码/制品的实际执行结果；本次回填读取既有 receipt，没有重跑 Gradle/设备。后续文档与脚本修正单独运行适用门禁，不追溯改变旧计数。本轮没有新 Release/R8、真机、外部账号、性能收益或自然模型用户目标验收，历史 Release 通过不继承给新候选；不以这些切片宣布总体蓝图或全部产品完成。下列 11-07 记录继续作为当时阶段基线保留。
 
 **2026-11-07 第一阶段实施与验证基线（Debug 主机门禁通过）：**
@@ -1557,7 +1557,7 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 - 当前源码已将 `AppAgentRuntime` 迁入 `application/agent`；`app/composition/ConversationComposition` 统一装配唯一 engine/runtime/host/gateway 和 submit/stop，再注入 `ChatService`。容器的 screen/foreground collectors 也移入一次性 `start()`，不在构造期启动。
 - 输入 delivery/config/spec/reference 值已归 `core:model/input`；Record、持久状态及正文引用保留 storage，`PendingSubmissionInput` 替代 Handler 对完整持久行的依赖，`PendingInputView` 使队列 UI 不再依赖 storage Record/State。设置、语音等 `ui/` 内的 `HelixApplication` 查询已改为显式依赖。
 - 11 月 7 日的 `feature:conversation-input` 承接了 DraftBuffer、Submission、回执状态机及原 30 项草稿/回执测试，并新增 3 项 PendingInputView 测试。当时 Room 和其余会话表现/应用代码仍在原模块。后续迁移将输入功能并入 `feature:conversation`，Room 移入 `infrastructure:storage`；现行模块与职责见[总体架构](overview.md#当前目录与单一权威)。
-- 第二阶段收尾验证：最终 `scripts/check-all.sh --debug` 完整退出 0，证据为 `build/structure-final-check-debug.log`。355 项 host 脚本测试通过；35 个单测任务共 7485 项，零失败/错误，10 项既有 opt-in 外部服务/本地样本未提供而跳过；两渠道 APK、AndroidTest 编译、Spotless、Detekt、Lint 与制品边界均通过。真实 Room、恢复及设备行为测试本轮仅编译、未执行，不把主机验收当设备验收，也不外推其余会话表现/应用层或 Room 模块迁移已完成。原设计退出条件继续有效。
+- 第二阶段收尾验证：最终 `scripts/check-all.sh --debug` 完整退出 0。355 项 host 脚本测试通过；35 个单测任务共 7485 项，零失败/错误，10 项既有 opt-in 外部服务/本地样本未提供而跳过；两渠道 APK、AndroidTest 编译、Spotless、Detekt、Lint 与制品边界均通过。真实 Room、恢复及设备行为测试本轮仅编译、未执行，不把主机验收当设备验收，也不外推其余会话表现/应用层或 Room 模块迁移已完成。原设计退出条件继续有效。
 
 历史措辞须结合当前源码理解：2026-11-06 发现 ADR-AGENT-001 第 1.2 节“完整 Turn 领域宿主中立化明确未完成”的旧进度句，与 HXA-287 和 Core 实现不一致；2026-11-07 已校正为其有界交付事实，不重开已完成迁移，也不改变 ADR 的有效规则。第 23.7 节 的 286→293-A→287 是已有交付的历史顺序，不是本轮待执行路线。网页、备份、知识等能力也以当前 status/源码为准，不沿用旧章节的“尚未提供”。
 

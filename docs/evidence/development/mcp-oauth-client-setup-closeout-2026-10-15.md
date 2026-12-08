@@ -22,6 +22,6 @@ Owner指定日常API36 Developer补验：同schema覆盖安装前停机备份，
 
 测试进程退出后，保留原Notion OAuth，重新经原生页面测试连接并只选回notion-search/fetch；终态实际为“OAuth 2.0 已授权”“工具已启用”（`notion-restored.xml`、`restore-notion-v2.log`）。首个恢复脚本因完成后的控件位于屏幕下方而等待，被停止后补充滚动定位再运行成功；没有改产品或跳过断言。设备临时XML已删除，无ADB临时转发；没有发起模型、业务tools/call、真实注册或撤销。文档/ADR/机密最终检查通过。
 
-冻结Developer主APK SHA-256：`16fd8e6fff73d685930aa39cc23111bafc387780254140faa8b1473c74f4ff0c`；测试APK：`76f5af002824481fcb723bd3575b6cac929012c58d9a4e12ea30f69b69f27447`。忽略的`build/oauth-closeout-2026-10-15/`保存日志/制品/私有备份；本机脚本在同日local目录。
+已冻结 Developer 主 APK 和测试 APK。本轮临时脚本仅用于当日验证。
 
 Owner当前未提供Notion测试页面及Linear测试议题，已发出询问；业务读取保持pending，不遍历个人工作区找样本。真实Token刷新需自然过期条件，不改写已有账号期限；厂商撤销/重连需Owner可完成浏览器操作后执行。本轮不重复注册已有真实客户端、不重置数据，不以主机fixture或确认对话框测试替代真实厂商注册/账号通过。

@@ -13,7 +13,7 @@
 - 基线：`main@05e910039e03095d98649d96a9e64a3a71bcb078`，不是单凭该 HEAD 就能复现的候选。
 - 入场 Git 完整文件口径：280 个受跟踪文件变化、254 个未跟踪文件，其中 113 个在 `scripts/debug/`；暂存区为空。数值是本轮修改前快照，包含迁移、新增测试、历史及并行工作，不是本任务独占改动数量。
 - sourceManifestSha：`d0cea91edaf5053011d0ad4d627d15a5372d90775a8ebbc409e789745bbd4ae8`。覆盖 App/Core/Provider/Runtime/Extensions/Tools/Feature/Prompts/Testing、Gradle/config/evals、根构建配置、AGENTS 与所列验证入口；精确范围见验证脚本 sources 数组，不包含本次文档或全部临时脚本。
-- 完整清单：`build/phase-closeout-2026-10-01/source-before.json`、`source-after.json`，比较一致。清单仅校验源码身份，不包含恢复源码所需的内容。
+运行前后的源码清单比较一致。清单仅校验源码身份，不包含恢复源码所需的内容。
 - 并行 FFmpeg 预集成及其他设备调查材料保留，不接入、不删除、不声称由本阶段验收。未批量暂存、清理、重置或覆盖他人 WIP。
 
 同候选双渠道 App/Test Debug 制品的精确校验值保留在上述 `source-before.json`、`source-after.json` 所属证据目录及构建记录；不在历史正文重复维护字节清单。
@@ -53,7 +53,7 @@ bash scripts/check-all.sh --artifacts
 git diff --check
 ```
 
-第一条已实际退出 0：989 个 Gradle tasks，19 executed / 970 up-to-date，包含 test、detekt、spotlessCheck、双渠道 lint/Debug APK/AndroidTest APK。日志与退出码在 `build/phase-closeout-2026-10-01/host.log`、`host.exit`。这是增量整合检查，不宣称所有测试强制重跑。文档同步后的实际检查结果见下节，不从旧日志继承。
+第一条已实际退出 0：989 个 Gradle tasks，19 executed / 970 up-to-date，包含 test、detekt、spotlessCheck、双渠道 lint/Debug APK/AndroidTest APK。这是增量整合检查，不宣称所有测试强制重跑。文档同步后的实际检查结果见下节，不从旧日志继承。
 
 ## 文档同步后的最终检查
 

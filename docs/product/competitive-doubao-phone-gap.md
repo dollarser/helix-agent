@@ -83,7 +83,7 @@ Helix 应优先让普通用户从“我想做什么”顺利走到“知道缺�
 - [S4 豆包隐私安全白皮书官方文件](https://lf3-o-website-sdk.doubaocdn.com/obj/o-website/public/assets/pdf/doubao_white_paper_v1.pdf)：公开检索可确认文档入口与安全主题，全文读取失败；本轮未逐条核验内部机制。
 - [Helix 当前实施状态](../development/status.md)、[历史安装证据](../evidence/development/douyin-coolapk-model-install-2026-10-05.md)、[现有横评计划](competitive-evaluation.md)。历史记录不能当作本轮重跑结果。
 
-本轮实现日志：忽略目录 `build/task-first-check.log` 及最终验证日志。仅主机测试/构建与界面测试编译；未进行设备、模型、真实账号或竞品实机验收。
+仅主机测试/构建与界面测试编译；未进行设备、模型、真实账号或竞品实机验收。
 
 ## 8. 所有者授权的模拟器回归（2026-10-05）
 
@@ -100,7 +100,7 @@ Helix 应优先让普通用户从“我想做什么”顺利走到“知道缺�
 | 草稿保留、系统语音帮助、修正后的插件导航 | 3 项通过 |
 | 首任务复测、停止/失败重试、会话分支（本地 loopback 模型） | 7 项通过 |
 
-去重后共 30 项用例均获得通过结果。日志：`build/emulator-ux-tests.log`、`build/emulator-ux-flow-tests.log`、`build/emulator-ux-lifecycle-tests.log`。主机 Developer 单测、Developer/Consumer APK、AndroidTest APK、Detekt 与格式检查通过；构建日志为 `build/emulator-ux-fix-build.log`、`build/emulator-ux-final-build.log`。本地截图位于 `build/emulator-ux-home.png`。
+去重后共 30 项用例均获得通过结果。主机 Developer 单测、Developer/Consumer APK、AndroidTest APK、Detekt 与格式检查通过。
 
 边界：没有使用真实模型/账号/付费额度，没有实际录音或验证 Google/OEM 中文识别质量，没有进行跨 App 自主任务、Root/Shizuku 操作、安装任务或真机验收。本次结果不代表完整产品或消费版设备验收。
 

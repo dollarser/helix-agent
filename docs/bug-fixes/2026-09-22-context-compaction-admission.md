@@ -43,7 +43,7 @@ Affected modules: app/agent, app/chat, app/provider, core/agent, core/storage
 
 ## Regression verification
 
-独立分支基于 `c36d556b`，未修改并行 marketplace 工作。主机执行 `./scripts/check-all.sh --all`，以及 `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，均 exit 0。覆盖格式、静态分析、全模块 JVM、debug/release Lint、APK 组装与变体/Runtime 边界。日志保留在忽略目录 `build/compaction/full-gate-8.log`；前序格式、复杂度及英文数量词 Lint 失败均修正后重新执行，不算通过。
+独立分支基于 `c36d556b`，未修改并行 marketplace 工作。主机执行 `./scripts/check-all.sh --all`，以及 `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，均 exit 0。覆盖格式、静态分析、全模块 JVM、debug/release Lint、APK 组装与变体/Runtime 边界。前序格式、复杂度及英文数量词 Lint 失败均修正后重新执行，不算通过。
 
 `ContextCapacityTest` 新增 4 项，consumer/developer debug 各 4/4：边界与溢出、摘要校准和软阈值回退、UTF-8 计数（含不配对代理字符）、窗口来源。
 
@@ -59,7 +59,7 @@ API29/36 × consumer/developer 各 49/49，共 **196 PASS、0 FAIL、0 SKIP**，
 
 覆盖 `LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`、`ContextHistoryDeviceTest`、`ChatCompactionFlowDeviceTest`、`GoalRunCoordinatorDeviceTest`、`GoalUsageReservationsDeviceTest`、`GoalTurnBindingDeviceTest`。新增设备回归 7 项验证：比例校准后选取更小摘要并在发布及缺失 usage 后保留比例、不可拆分工具批、发布前取消后新 Turn 重规划、发布后取消保留检查点、跨页保留消息、超大活跃正文拒绝、已覆盖大正文不计活跃预算。
 
-原始日志、每组预期方法、完整报告及复制的 APK 保留于 `build/compaction/devices-1/`；矩阵汇总为 `batches.json`。验收 APK SHA-256：
+验收 APK SHA-256：
 
 | Flavor | 主 APK | 测试 APK |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 关联：[HXA-193](../../completion-records/HXA-193.md)、[原恢复专项与审查修正](hxa-193-upgrade-recovery-2026-09-18.md)。
 
-**本机产物清理（2026-10-12）：** `build/apk-upgrade/` 中的旧 APK、模拟器输出和原始日志已退役删除。本文保留当时的升级步骤、结果和制品哈希作为历史报告，不表示原始文件仍可在本机读取。
+2026-10-12 已清理当时的本机生成物。本文保留当时的升级步骤、结果和制品哈希作为历史报告，不表示原始文件仍可在本机读取。
 
 ## 为什么此前未执行
 
@@ -53,7 +53,7 @@ bash scripts/check-all.sh --source
 git diff --check
 ```
 
-runner 复用 `run-owned-emulator.py`，拒绝现有 serial，自启独占进程，并在 finally 仅关闭自有进程组。原始日志和 APK 留在忽略的 `build/apk-upgrade/`，不提交二进制、真实用户数据或机器路径。
+runner 复用 `run-owned-emulator.py`，拒绝现有 serial，自启独占进程，并在 finally 仅关闭自有进程组。不提交二进制、真实用户数据或机器路径。
 
 ## 实际结果
 

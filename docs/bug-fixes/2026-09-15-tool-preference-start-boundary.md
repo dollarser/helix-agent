@@ -40,11 +40,11 @@ Related HXA: HXA-200
 
 首次设备运行 API29 consumer 的22项通过，但脚本XML归档路径错误；已改为实际AGP目录，不将脚本异常当产品失败或完整设备验收通过。
 
-最终源码（含纯函数提取）设备运行：`verify-apref-closeout.py` exit 0，API29/36 × consumer/developer各22/22（9偏好+13调度），合计88通过，零fail/error/skip。归档`build/hxa200-closeout-20260915-173545/`含每组XML、命令日志、summary.json、自有模拟器退出记录与空的最终adb设备列表。前一轮同矩阵也通过，但最终结论采用本轮归档，不累计成176个独立用例。
+最终源码（含纯函数提取）设备运行：`verify-apref-closeout.py` exit 0，API29/36 × consumer/developer各22/22（9偏好+13调度），合计88通过，零fail/error/skip。每组完成后关闭自有模拟器，最终 adb 设备列表为空。前一轮同矩阵也通过，但最终结论仅计本轮结果，不累计成176个独立用例。
 
-最终主机命令（JDK17）：`./gradlew spotlessApply spotlessCheck detekt :core:model:test :core:policy:test :core:agent:test :tools:framework:test :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，exit 0。核心819项通过；consumer 508通过/4条件skip，developer 534通过/4条件skip，零失败。关键Dispatcher 64项、service 18项通过。日志：`build/hxa200-fix-final-verification.log`；XML汇总：`build/hxa200-fix-host-summary.json`，生成脚本`scripts/debug/2026-09-15/summarize-apref-host.py`。
+最终主机命令（JDK17）：`./gradlew spotlessApply spotlessCheck detekt :core:model:test :core:policy:test :core:agent:test :tools:framework:test :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，exit 0。核心819项通过；consumer 508通过/4条件skip，developer 534通过/4条件skip，零失败。关键Dispatcher 64项、service 18项通过。主机测试计数由以下脚本汇总：`scripts/debug/2026-09-15/summarize-apref-host.py`。
 
-单独执行`./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug --continue --console=plain`，exit 1；两个flavor各报告同一锁定JGit jar的2项TrustAllX509TrustManager错误、0 warning、9 hint，没有本次改动新增错误。未suppress，未将P3记为全绿。日志`build/hxa200-fix-lint.log`。`./scripts/check-all.sh --source`与`git diff --check`通过。
+单独执行`./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug --continue --console=plain`，exit 1；两个flavor各报告同一锁定JGit jar的2项TrustAllX509TrustManager错误、0 warning、9 hint，没有本次改动新增错误。未suppress，未将P3记为全绿。`./scripts/check-all.sh --source`与`git diff --check`通过。
 
 ## Residual risk
 

@@ -65,7 +65,7 @@ python3 scripts/debug/2026-10-04/run-shizuku-production.py
 | Consumer Debug App | `d6c2f172279c6d047f20cc10ed0049b21a59fc2ddee3e64c5fe24bfdde10ad2b` |
 | 最终 Developer AndroidTest | `44edee7c75848a319d5ba30747558876755f7618e80cecaa007bee260159dcf4` |
 
-正式设备用例使用同一 Developer App。Root 生命周期通过后只修改安装器/设置 fixture 并重编 AndroidTest；最终 test APK 用于后三项。日志、失败运行及 summary.json 在忽略目录 `build/mobile-use-root-2026-10-04/`，包括 `root-production-1791058370.txt`、`root-ShizukuMobileUseDeviceTest-1791058558.txt`、`shizuku-auto-final.txt`、`settings-device.txt`；不归档旧 AVD 私有数据或下载 APK。
+正式设备用例使用同一 Developer App。Root 生命周期通过后只修改安装器/设置 fixture 并重编 AndroidTest；最终 test APK 用于后三项。Root 生产路径、Root 与 Shizuku 后端、自动选择及设置页面分别记录；不归档旧 AVD 私有数据或下载 APK。
 
 ## 插件分析与剩余边界
 

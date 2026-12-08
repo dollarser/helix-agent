@@ -1,6 +1,19 @@
-# Helix 总体架构
+# Hilex 总体架构
 
 本文说明当前职责与已接受的演进边界；2026-10-14 定向复核执行接口、Memory、插件资源与恢复导航。实际交付以[实施状态](../development/status.md)和[完成记录](../completion-records/index.md)为准。接受设计不代表对应功能已上线；当前源码证据与重新调研见[执行引擎研究 第 10 节](../research/modules/01-architecture-and-execution-engine.md#10-2026-10-14-执行边界与新目标设计复核)，2026-10-15 评审后的单一目标设计见[Harness 方案 第 23 节](harness-refactor-plan.md#23-2026-10-14-执行边界重构提案)，已登记 HXA-286～294；286/293-A 内容接缝及 287-A/B 已交付；287-C 中立生命周期代码已接入，当前验收边界见[生命周期记录](../evidence/development/harness-stage1-lifecycle-2026-10-24.md)。
+
+## 渠道、构建与首次启动
+
+Hilex 0.1.0 于 2026-12-08 正式发布，提供 Android 10 及以上 ARM64 设备使用的两个签名 APK。正式版与预览版独立安装，原对话和设置保存在预览版中。修订版 0.0.16 可发现同渠道正式版，原版 0.0.16 用户可从发布页直接下载安装。[正式发布说明与下载件](https://github.com/dollarser/helix-agent/releases/tag/v0.1.0)
+
+| 产品渠道 | Gradle flavor | 正式 applicationId |
+| --- | --- | --- |
+| Standard | `consumer` | `com.hilex.agent` |
+| Hilex Pro | `developer` | `com.hilex.agent.pro` |
+
+应用的 `minSdk` 为 29、`targetSdk` 为 36、`compileSdk` 为 37，`versionName` 为 `0.1.0`，`versionCode` 为 1。默认构建配置包含 ARM64 与 x86_64，可用 `helix.abi` 选择单一 ABI。Pro 单独引入 Mobile Use、PRoot、交互终端和订阅客户端模块。日常主机门禁 `scripts/check-all.sh` 默认走 Debug，`--all` 还检查 Release 制品。[应用构建配置](../../app/build.gradle.kts) · [主机门禁](../../scripts/check-all.sh)
+
+首次启动先检查加载、失败和数据库重置状态。可进入引导时，两个渠道均显示可跳过的系统权限页，列出适用的通知、电池优化和悬浮窗设置；点击“继续”即保存引导完成标记。主界面就绪后进入对话：有可恢复且未归档的目标会话时打开该会话，否则打开新草稿。[启动路由](../../app/src/main/kotlin/com/hilex/app/StartupExperience.kt) · [权限页](../../app/src/main/kotlin/com/hilex/app/ui/SystemPermissionsScreen.kt) · [首启存储](../../app/src/main/kotlin/com/hilex/app/FirstLaunchStore.kt) · [对话恢复](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt)
 
 ## 职责与调用路径
 
@@ -143,7 +156,9 @@ Prompt sections 固定顺序、来源与作用域；Skill 或项目文本不会�
 | 压缩边界与摘要 | 活跃 checkpoint 参与构建，保持最新完整调用/结果组 | 边界与原消息仍持久化，不把内部 checkpoint 显示为回复 |
 | 预算/用量/执行状态审计 | 不把全部审计 JSON 塞入上下文；模型仅通过其请求/工具协议获知必要结果 | 数值诊断关联 modelCallId，超限错误和估算构成可显示 |
 
-普通 Turn 设置仅提供单次输出上限，不设置累计 token、模型调用数、工具轮数或独立输入额度。上下文窗口与压缩由精确 Provider/model 设置管理，实际用量仍保留为统计；Goal 的自动续跑轮数与工具自身的时间、输出及物理容量限制分别生效，详见 ADR-AGENT-006。
+普通 Turn 设置仅提供单次输出上限，不设置累计 token、模型调用数、工具轮数或独立输入额度。上下文按端点和模型配置。手动窗口和服务端窗口同时存在时取较小值，仅有一项时用该项，两者均缺失时回退到 200,000 tokens。自动压缩默认开启，输入估算达到有效窗口的 80% 时触发压缩检查；消息数接近上限或请求超出容量也会触发检查。发送前另行校验估算输入与本次预留输出之和能否放入窗口。聊天输入区的上下文圆圈可查看输入占用。[窗口设置](../../provider/api/src/main/kotlin/com/hilex/provider/api/ProviderContextSettings.kt) · [请求容量检查](../../core/agent/src/main/kotlin/com/hilex/core/agent/ContextCapacity.kt) · [输入区指示器](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/presentation/ContextWindowIndicator.kt)
+
+实际用量保留为统计；Goal 的自动续跑轮数与工具自身的时间、输出及物理容量限制分别生效，详见 ADR-AGENT-006。
 
 遇到输出上限时可显式调整单次输出设置；上下文超限需要有效压缩，继续请求不会扩大窗口。Goal 轮数耗尽需要用户调整或停止，不能由模型自行扩额。操作成功只说明工具执行结算成功，仍需检查结果是否符合任务预期。
 
@@ -187,7 +202,7 @@ consumer 排除 PRoot/Subscriptions 的依赖、manifest、dex 和 assets/native
 
 ### 工作所有权
 
-应用服务持有 Job、会话、scope、授权和预算；Runtime 持有进程组、执行状态和退出事实。按用户维护/登录或获准执行冷绑定，不在启动、切换设置或被动发现时执行工作。Advanced 的缺失内置 Linux 环境在首次获准新 Job 或人工终端启动时自动准备；已有环境损坏/版本不匹配需明确维护，不保留手动验证或重定基线步骤。状态读取实际安装事实，不以进程存活或旧验证记录作为可用证明。
+应用服务持有 Job、会话、scope、授权和预算；Runtime 持有进程组、执行状态和退出事实。按用户维护/登录或获准执行冷绑定，不在启动、切换设置或被动发现时执行工作。Hilex Pro 的缺失内置 Linux 环境在首次获准新 Job 或人工终端启动时自动准备；已有环境损坏/版本不匹配需明确维护，不保留手动验证或重定基线步骤。状态读取实际安装事实，不以进程存活或旧验证记录作为可用证明。
 
 Binder/PFD 使用有界消息与快照，校验 Job ID、generation、owner、长度与完整性。安装与修复先验证来源和制品，再提交可用环境，失败保留可解释状态；不能因依赖升级后还能编译就认为环境可执行。
 

@@ -70,7 +70,7 @@ Affected modules: app, core/storage, tools/framework
 | app Consumer debug | 955 | 0 | 4 |
 | app Developer debug | 1003 | 0 | 4 |
 
-每渠道 4 项跳过是原有外部账号/本地归档 fixture 未提供，没有删除或弱化测试。新增/扩展的 Provider、Git、内容交错与执行容量用例均无跳过。核心定向套件本轮执行，最终重复门禁部分任务复用输出；原始日志位于忽略的 `build/historical-fixes-*.log`。
+每渠道 4 项跳过是原有外部账号/本地归档 fixture 未提供，没有删除或弱化测试。新增/扩展的 Provider、Git、内容交错与执行容量用例均无跳过。核心定向套件本轮执行，最终重复门禁部分任务复用输出。
 
 追加 `./gradlew -PincludeSpikes=true test spotlessCheck` 通过：508 tasks（4 executed / 504 up-to-date），保留实验模块而不冒充重新执行全部测试。`check-all.sh --source` 通过文档、ADR、国际化、秘密扫描及脚本测试；最终 `spotlessCheck`、tracked/staged `git diff --check` 均通过。未执行 release 构建、设备安装或仪器测试。
 

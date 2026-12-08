@@ -108,7 +108,7 @@ models remain on demand; this does not record audio or contact a speech service.
 
 ## 电脑 ADB helper 原型
 
-支持 Android 12+ 上当前安装的 **Advanced Debug / Release 单 APK**（`com.hilex.agent.pro`），电脑需要 Python 3 和已授权的 ADB。启动不依赖 `run-as`，不替用户选择手机操作插件、改变会话范围或申请系统权限。Standard 当前不装配手机操作宿主，故不提供此入口。已公开 v0.0.10 APK 不含该路径，详见[使用说明](../docs/development/computer-adb-helper.md)。
+支持 Android 12+ 上当前安装的 **Hilex Pro Debug / Release 单 APK**（`com.hilex.agent.pro`），电脑需要 Python 3 和已授权的 ADB。启动不依赖 `run-as`，不替用户选择手机操作插件、改变会话范围或申请系统权限。Standard 当前不装配手机操作宿主，故不提供此入口。安装与验证步骤见[使用说明](../docs/development/computer-adb-helper.md)。
 
 ```sh
 python3 scripts/start-adb-helper.py --serial emulator-5554

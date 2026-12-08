@@ -16,7 +16,7 @@ git diff --check
 ./scripts/check-all.sh --all
 ```
 
-`--source` 只验证主机脚本测试、文档/ADR、国际化与 Secret，不证明功能实现。`--all` 另含 Release 分析、构建与制品验证；实际范围以脚本为准，Debug 通过不代表 Release 通过。
+`--source` 执行主机脚本测试、文档/ADR、国际化、Secret、预览资源和 VAD 资源锁检查，不证明功能实现。`--all` 另含 Release 分析、构建与制品验证；实际范围以脚本为准，Debug 通过不代表 Release 通过。
 
 GitHub Actions 始终不启动模拟器、不连接真机、不执行 device instrumentation/matrix；CI 可做主机测试、静态分析、APK 与 AndroidTest APK 编译。项目模拟器的适用验证按 [AGENTS 预授权](../../AGENTS.md#verification-and-device-authorization)执行；真机仍须当前任务明确授权。是否需要设备验收由改动影响和任务范围决定，预授权本身不是已执行证据。状态统一为：未要求=`not requested`；已要求但尚未完成/条件缺失=`pending`；只有本轮实际执行才可记 `passed`/`failed`。真实账号与长稳另行执行。依赖下载允许联网，本机 fixture 服务合法；默认测试不访问真实业务服务、不依赖账号或付费配额。外部 smoke 须显式启用，条件不足记 skip，启用后失败必须记 fail，不能改成 skip。
 
@@ -56,7 +56,7 @@ P3（产品 UI/构建）：
 ./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug
 ```
 
-新增设备类放标准 app androidTest source set；涉及 Runtime 的 developer 专属子集分开。按 runner 实际参数准备适用的测试 APK 和脚本；项目模拟器使用 AGENTS 的现行预授权，真机另需当前任务明确授权。执行模拟器验证时使用明确归属的独占实例，不借未授权 serial；执行真机验证时只使用 owner 明确指定或明确授权的设备，并保留无关用户数据。测试名称不存在、零执行或跳过不能算通过；持久化与恢复用例同样遵守对应设备类型的授权规则，并记录命令、测试数、exit code 和日志路径。
+两渠道共用的设备测试放在 `app/src/androidTest`；渠道专属测试分别放在 `app/src/androidTestConsumer` 或 `app/src/androidTestDeveloper`。按 runner 实际参数准备适用的测试 APK 和脚本；项目模拟器使用 AGENTS 的现行预授权，真机另需当前任务明确授权。执行模拟器验证时使用明确归属的独占实例，不借未授权 serial；执行真机验证时只使用 owner 明确指定或明确授权的设备，并保留无关用户数据。测试名称不存在、零执行或跳过不能算通过；持久化与恢复用例同样遵守对应设备类型的授权规则，并记录命令、测试数、exit code 和日志路径。
 
 ## 终端公共命令 G1/G2/G3/G4
 
@@ -99,8 +99,7 @@ python3 scripts/run-owned-emulator.py --help
 
 ```bash
 ./gradlew :app:assembleConsumerRelease :app:assembleDeveloperRelease
-./scripts/check-all.sh --artifacts
-python3 scripts/verify-integrated-runtime-apks.py --build-type release
+./scripts/check-all.sh --release-artifacts
 ./scripts/check-all.sh --all
 ```
 
@@ -112,7 +111,7 @@ python3 scripts/verify-integrated-runtime-apks.py --build-type release
 
 日常设备完成测试后，移除本轮使用且已确认身份的 instrumentation/test APK；主应用和测试状态的处置遵循 AGENTS 的设备范围及当前任务限制。清理前记录包名和是否仍被其他任务使用。Helix 的测试包含语音识别 Activity 与文档 Provider 夹具，长期留在日常设备会出现在系统选择器中。遇到此类残留，应查询具体 Intent 的处理包，卸载已确认的测试包后复查，不按 `test` 字样批量删除未知应用。
 
-- 日常 `Helix_API_36` 在检查通过后例行覆盖安装 Debug 包；需要干净环境时，清除应用数据或重置实例也按 [AGENTS.md](../../AGENTS.md#verification-and-device-authorization)预授权执行；其他项目模拟器验证和清理另按同一 AGENTS 的范围与强制保障条件处理，不推导真机或外部服务权限。当前任务内有效设备授权随交接保留；仅范围变化或确实缺失时补问。
+- Helix 代码变更在检查通过后，向日常 `Helix_API_36` 例行覆盖安装 `developerDebug`（`com.hilex.agent.pro`）；需要干净环境时，清除应用数据或重置实例也按 [AGENTS.md](../../AGENTS.md#verification-and-device-authorization)预授权执行；其他项目模拟器验证和清理另按同一 AGENTS 的范围与强制保障条件处理，不推导真机或外部服务权限。当前任务内有效设备授权随交接保留；仅范围变化或确实缺失时补问。
 - 当前开发任务内的项目模拟器验收已预授权；真机仍须所有者对当前任务、目标与范围明确授权。默认使用自有独占模拟器，记录 PID/serial/AVD/API/ABI，只关闭自己启动的进程；所有者明确指定日常实例时按指定范围使用，数据处置遵循 AGENTS 与当前任务限制。对确实未获授权的设备，代理仅准备 APK、测试 APK、脚本、fixture、预期与记录模板；脚本放 `scripts/local/debug/YYYY-MM-DD/`，运行输出放忽略的 `build/`。
 - API29/36 × consumer/developer 是涉及产品/授权公共能力的参考矩阵，按任务适用范围及对应设备授权执行并记录；变体专属功能如实限定。真机/OEM/低内存/Doze/Root/系统 Binder 等证据不能由模拟器替代。未回填不得记设备通过；推送另按当前授权和已接受的交付条件判断，未要求的设备矩阵不自动成为所有主机切片的前置条件。
 - [Android 官方命令行实践](https://developer.android.com/studio/test/command-line#run-tests-with-adb)：安装同一候选的主 APK 和测试 APK，以测试 APK 包名/runner 指定组件。`-e class` 选择类或 `类#方法`，`-w -r` 等待结束并输出原始状态。按实际方法身份、终态和 runner 结束状态验收，不用历史 `OK (N tests)` 代替逐项结果。

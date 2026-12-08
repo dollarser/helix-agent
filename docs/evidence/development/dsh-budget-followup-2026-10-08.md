@@ -14,9 +14,9 @@
 
 ## 执行与证据
 
-主机命令：`./gradlew test detekt spotlessCheck :app:lintDeveloperDebug :app:lintConsumerDebug --offline`，结果成功；日志 `build/dsh-followup-host-final.log`。双渠道 APK/AndroidTest APK、Storage AndroidTest APK 构建成功；最终日志 `build/dsh-followup-build-r3.log`。文档/source 与 diff 检查另在收尾执行。
+主机命令：`./gradlew test detekt spotlessCheck :app:lintDeveloperDebug :app:lintConsumerDebug --offline`，结果成功。双渠道 APK/AndroidTest APK、Storage AndroidTest APK 构建成功。文档/source 与 diff 检查另在收尾执行。
 
-设备矩阵由 `scripts/debug/2026-10-08/dsh-followup-matrix.py` 调用已有 `scripts/run-owned-emulator.py`，每组在闲置验证 AVD 的临时只读实例执行；指定 class 及完整命令保存在 `build/dsh-followup-20261008-r2/matrix.json`。App 使用 `com.helix.app.HelixAndroidJUnitRunner`。后续脚本运行 3 项 Storage 项目持久化用例，再使用已有 `scripts/run-goal-process-kill.py` 的 control、prepare、recover-prepare、recover-final 四阶段协议。
+设备矩阵由 `scripts/debug/2026-10-08/dsh-followup-matrix.py` 调用已有 `scripts/run-owned-emulator.py`，每组在闲置验证 AVD 的临时只读实例执行。App 使用 `com.helix.app.HelixAndroidJUnitRunner`。后续脚本运行 3 项 Storage 项目持久化用例，再使用已有 `scripts/run-goal-process-kill.py` 的 control、prepare、recover-prepare、recover-final 四阶段协议。
 
 | API / 渠道 | App 定向测试 | 项目 Room 测试 | 真实进程死亡 |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ API 36 使用 `Helix_Main_Verify_API36`，API 29 使用 `Helix_Main_Verify_API29
 
 `scripts/debug/2026-10-08/dsh-install-daily.py` 只访问已确认的 `emulator-5554 / Helix_API_36`。安装前检查没有活动执行，验证 Room v1 identity hash `c34065205d0987bb3b495a2f4a663c43` 与当前 schema 相同；本地忽略目录保留数据库快照。`adb install -r` 更新 Developer debug 后启动并再次读取数据库，所有原有 session/message/turn/goal/project 身份均保留，79 个会话、1762 条消息、78 个 Turn 前后数量一致。未清数据、卸载、重置或调用真实模型。
 
-安装和验证元数据：`build/dsh-daily-install-20261008/`。截图确认实际会话首屏正常显示；原额度失败是保留的历史事实，未自动重放。新包仍标为开发预览 0.0.5；版本名不等于旧 APK。此次检查未复现模拟器启动黑屏，不关闭未连接实体手机上的卡顿/黑屏报告。
+截图确认实际会话首屏正常显示；原额度失败是保留的历史事实，未自动重放。新包仍标为开发预览 0.0.5；版本名不等于旧 APK。此次检查未复现模拟器启动黑屏，不关闭未连接实体手机上的卡顿/黑屏报告。
 
 日常安装应用 SHA-256：`5eabd1f3ddbabc1424963570f2894da29f9dcfa971c3c2f849d7b850ffd8516b`。安装成功后前后台状态及 AndroidRuntime 日志未发现当前启动崩溃；没有将一次首屏检查扩展为性能或长稳结论。
 
@@ -53,6 +53,6 @@ API 36 使用 `Helix_Main_Verify_API36`，API 29 使用 `Helix_Main_Verify_API29
 
 ## 2026-10-09 提交前复核
 
-所有者授权每完成一项任务提交一次。当前工作树复跑 `./gradlew test detekt spotlessCheck :app:lintDeveloperDebug :app:lintConsumerDebug :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest --offline`，49 秒成功，940 个任务（21 执行）；日志 `build/hxa-baseline-20261009-host.log`。预算 checkpoint 按生产/测试路径和共享资源键分组；Mobile Use、启动优化和其他历史调试脚本保留未暂存，不随此提交。历史设备矩阵仍按上文日期记录，未冒称本日重跑。
+所有者授权每完成一项任务提交一次。当前工作树复跑 `./gradlew test detekt spotlessCheck :app:lintDeveloperDebug :app:lintConsumerDebug :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest --offline`，49 秒成功，940 个任务（21 执行）。预算 checkpoint 按生产/测试路径和共享资源键分组；Mobile Use、启动优化和其他历史调试脚本保留未暂存，不随此提交。历史设备矩阵仍按上文日期记录，未冒称本日重跑。
 
 历史材料维护（2026-10-10）：本页提及的`dsh-install-daily.py`已退役；以上为当时执行记录，现行入口与删除来源见[整理摘要](historical-version-retirement-2026-10-10.md)。

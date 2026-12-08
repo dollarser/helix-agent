@@ -19,7 +19,7 @@ Standard包此前未安装；本轮安装独立com.helix.agent及其测试APK，
 | 新Standard普通后台返回 | 6次，背景2/2/4/4/8/8秒 | 每次0.3秒及随后2秒截图、焦点和PID；同PID10595、焦点正常；查看实际空会话界面，没有黑屏 |
 | 原Developer只读页面返回 | 2次，背景2/4秒 | 同PID11365、焦点正常；实际会话列表截图正常，没有进入用户正文/发送消息，不证明旧包含本次源码修复 |
 
-exit-info没有本轮ANR/FATAL退出；Standard有测试正常完成instrumentation导致的USER REQUESTED/FORCE STOP，不能归类ANR。命令TotalTime及含截图/等待的host耗时不是首帧指标，也不把同PID单独当作渲染通过。原始APK、日志及截图在`build/physical-followup-20261012/`，仅保留此去敏摘要。
+exit-info没有本轮ANR/FATAL退出；Standard有测试正常完成instrumentation导致的USER REQUESTED/FORCE STOP，不能归类ANR。命令TotalTime及含截图/等待的host耗时不是首帧指标，也不把同PID单独当作渲染通过。仅保留此去敏摘要。
 
 结果解析器首次拒绝PhysicalBackgroundRecoveryDeviceTest发出的code2、helix.physical.phase诊断。新增仅接受“一个实际方法正在运行、单独非空阶段字段”的处理，诊断不创建通过/不结算方法；缺方法结束、无活动/多活动、空值及部分身份仍失败。原20个方法的完整开始/终态及runner结束经原入口严格核实；新增host回归9/9通过，没有过滤失败日志或凭OK总数冒充逐项通过。
 

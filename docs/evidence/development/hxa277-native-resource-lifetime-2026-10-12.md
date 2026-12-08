@@ -19,19 +19,19 @@ Browser 贡献不创建 Activity/WebView，也不制造空 resource；手动页�
 
 ## 主机与设备验证
 
-全仓 test/detekt、双渠道 Debug lint、APK与AndroidTest APK、Mobile Use和Browser library测试 APK编译通过，日志 `build/closeout-2026-10-12/hxa277-host-final-1.log`（1m14s）。新增 Room 跨层 fixture 后双渠道测试 APK及detekt复验通过（`hxa277-turn-build-2.log`，42s）。最终完整主机复验 `hxa277-host-final-2.log` 成功（1m6s）；最终 source 检查 `hxa277-source-final.log` 通过（206 项主机夹具、832 篇文档、36 份 ADR、i18n/密钥检查）。source 日志中的 mock GUI FAIL_FUNCTIONAL 是主机负例，不是设备执行结果。
+全仓 test/detekt、双渠道 Debug lint、APK与AndroidTest APK、Mobile Use和Browser library测试 APK编译通过（1 分 14 秒）。新增 Room 跨层 fixture 后双渠道测试 APK及detekt复验通过（42s）。最终完整主机复验成功（1m6s）；最终 source 检查通过（206 项主机夹具、832 篇文档、36 份 ADR、i18n/密钥检查）。source 日志中的 mock GUI FAIL_FUNCTIONAL 是主机负例，不是设备执行结果。
 
 NativeResource、注册与物理槽位测试覆盖两个消费者、取消等待而原回调仍运行、并发最后释放、重复退休、替代实例、部分初始化失败、清理失败和错误传播。原 ExecutionOwnership/JobObservation/Scheduler 回归复用原 fixture，未删除/跳过或弱化原断言。
 
 API36均使用 owned runner 的自有只读 `Helix_HXA271_API36`，所有进程关闭 exit0；每轮启用主机键盘/保留 IME，未另计中文拼音验收。
 
-| 范围 | 当前执行 | 输出目录 | App / test SHA-256 |
-| --- | --- | --- | --- |
-| 真实无障碍服务/浮窗 | 8/8，0 skip，54.358s | `build/hxa277-mobile-physical/` | 两者均 `8d9ccf149e93d614e6b10da81af0c8d7f03a67e0893581484e6c4c7836b6779b` |
-| 共享 Browser 引擎/观察资源 | 32/32，0 skip，实际状态流完结 | `build/hxa277-browser-resources/` | 两者均 `18d5cee551d1c963b3b219df8efacbf3a5885a38a53e2a667d5bd0983ca548f5` |
-| Developer 应用组合 | 20/20，0 skip，45.124s | `build/hxa277-developer-cross-owner-final/` | `17ceae328212c630714e0e89c5fe41a351e59c2161836b7198d0ee299141539a` / `7a68eb2311bc27f7aa7a633ffb86778af7b7aa442f7567d6c0c639b302cb2f2f` |
-| Standard/consumer 应用组合 | 19/19，0 skip，44.396s | `build/hxa277-consumer-cross-owner-final/` | `9f069f3dcd6601c9fe7252cd4f1115b4a9076fc49132267caba177aa5ba11802` / `4892b4f1d17e1b90bc586f38073212bad6e45b11cff1288b8913eb51b5f7723c` |
-| 最终 Developer 制品复核 | 20/20，0 skip，26.803s | `build/hxa277-developer-current-artifact/` | `00ee7bce01ab31fa747d7de620a6bd07c8dbd1ed83df6b75f424f6ff0993bea5` / `7a68eb2311bc27f7aa7a633ffb86778af7b7aa442f7567d6c0c639b302cb2f2f` |
+| 范围 | 当前执行 | 制品关系 |
+| --- | --- | --- |
+| 真实无障碍服务/浮窗 | 8/8，0 skip，54.358s | 应用与测试共用制品 |
+| 共享 Browser 引擎/观察资源 | 32/32，0 skip，实际状态流完结 | 应用与测试共用制品 |
+| Developer 应用组合 | 20/20，0 skip，45.124s | Developer 应用及配套测试包 |
+| Standard/consumer 应用组合 | 19/19，0 skip，44.396s | Standard 应用及配套测试包 |
+| 最终 Developer 制品复核 | 20/20，0 skip，26.803s | 更新应用，沿用 Developer 测试包 |
 
 最终全仓构建后的 Developer APK 与先前制品有一个 `classes8.dex` 条目不同，差异原因未确认；因此对最终精确制品重新执行同一20项组合，全部通过，自有模拟器关闭 exit0。Consumer 和测试 APK 哈希未变。后续内容策略基线冻结最终 Developer 制品，不以此前通过推定新字节制品通过。
 

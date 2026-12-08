@@ -40,4 +40,4 @@ Owner 明确决定只移除与复制重叠的单条消息分享，同时检查�
 
 新增 JVM 回归确认文本分享 MIME、暂存扩展名、原文件内容及原位身份不变。Consumer 1322 项、Developer 1457 项，零失败/错误，各 4 项既有可选外部输入检查跳过；源码门禁 279 项通过。两渠道主机源码门禁、格式、detekt、lint、JVM 测试、普通 Debug/Release 与 AndroidTest 编译按本轮日志记录。第一次格式化与静态分析并行执行时，detekt 读到尚未格式化的长行；没有抑制规则，随后以 `spotlessCheck` 和 detekt 重跑最终源码。首轮设备 MIME 失败保留原日志及 APK，最终通过使用修复后的成功构建。
 
-本地原始证据在忽略的 `build/asr/sharing-closeout/`（每渠道 APK、安装记录、完整 instrumentation 流、设置/权限前后哈希、完整性记录），主机日志为 `build/asr/closeout/sharing-*.log`。临时运行器在忽略的 `scripts/local/debug/2026-10-19/sharing-closeout-device.py`。可安装普通 Debug 产物更新到 `build/asr/deliverables/Helix-Standard-debug.apk` 和 `Helix-Advanced-debug.apk`；不表示已签名发布、其他 OEM/ABI 或完整版本验收通过。
+本轮结果不表示已签名发布、其他 OEM/ABI 或完整版本验收通过。

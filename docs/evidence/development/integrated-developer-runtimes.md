@@ -31,7 +31,7 @@ CI 已接入 arm64 Linux 资产准备、同一 workflow 的 artifact 传输、ma
 
 ## 实际验证
 
-证据目录：`build/single-apk-refactor-2026-09-14/`（忽略制品；含日志、APK SHA、emulator owner/closed 记录）。所有设备运行创建独占模拟器进程，拒绝已有 serial，并在 finally 中只关闭自己启动的进程。未访问用户真实设备、登录账号或凭据。
+本机验证记录含日志、APK SHA、emulator owner/closed 记录。所有设备运行创建独占模拟器进程，拒绝已有 serial，并在 finally 中只关闭自己启动的进程。未访问用户真实设备、登录账号或凭据。
 
 | 检查 | 结果与范围 |
 | --- | --- |

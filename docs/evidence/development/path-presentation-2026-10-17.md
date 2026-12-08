@@ -49,7 +49,7 @@
 
 App 测试在最终全门禁实际执行；Workspace 112 项在本轮首个完整门禁执行通过，最终同源检查为 up-to-date。每渠道 4 项跳过均为既有可选外部输入测试：QwenWork 包、WorkBuddy 包、公开配置输入及公共服务读取，未在此轮提供对应 opt-in 参数；不是本轮路径回归跳过。新增 9 项回归（App 6 项路径/压缩 + 1 项标题，Workspace 2 项规范引用），覆盖当前目录往返、跨根同名/父级/前缀兄弟目录、Unicode/保留前缀、目录切换、调用配对、摘要保留完整来源、错误与用户文本不改写、未知工具/截断结果及长文件名显示。
 
-按职责提取路径投影函数后，完整门禁复验通过。`./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit 0，仅证明编译/打包。最终文档/ADR 门禁及 `git diff --check` 复核通过。原始日志、JUnit 汇总与源码校验留在忽略的 `build/path-presentation-2026-10-17/`。
+按职责提取路径投影函数后，完整门禁复验通过。`./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` exit 0，仅证明编译/打包。最终文档/ADR 门禁及 `git diff --check` 复核通过。
 
 首轮只执行主机验证；Owner 随后追加设备/真实模型验收，结果按下节单独记录。先前 `8ef710d3` 的 R8/真实 Qwen 证据仅覆盖原冻结包，不能证明本轮新源码设备通过。未推送、发布或改版本号。
 

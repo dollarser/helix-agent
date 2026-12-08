@@ -12,7 +12,7 @@
 
 ## 验证
 
-通过共享主机锁执行以下命令；完整输出保存在忽略的 `build/hxa196-ownership-final.log`：
+通过共享主机锁执行以下命令。
 
 ```sh
 ./gradlew spotlessApply
@@ -22,7 +22,7 @@
 
 以上全部通过。新增主机用例：框架占用 8 项、取消后执行线程占用 1 项、持久存储每个 flavor 3 项，失败数均为零。完整主机门禁包含格式、静态分析、lint、单元测试、双 flavor 构建及产物边界检查。
 
-设备 runner 执行 `ExecutionOwnershipDeviceTest` 1 项和 `PlanSubmitIntegrationDeviceTest` 4 项，覆盖 API29/36 × consumer/developer。第一轮 consumer/API29 的 5 项通过；第二组因 ADB 短暂残留刚关闭的设备编号而在启动前拒绝。改为四个不同端口后完整重跑 **20/20 通过**，四个独占模拟器均正常退出，同 flavor 的 APK/test APK 哈希在两种 API 间一致。仍拒绝任何已有设备，不清理或借用其他会话的模拟器。结果位于 `build/hxa196-ownership-v3-summary.json`，日志为 `build/hxa196-ownership-device-v3.log`。
+设备 runner 执行 `ExecutionOwnershipDeviceTest` 1 项和 `PlanSubmitIntegrationDeviceTest` 4 项，覆盖 API29/36 × consumer/developer。第一轮 consumer/API29 的 5 项通过；第二组因 ADB 短暂残留刚关闭的设备编号而在启动前拒绝。改为四个不同端口后完整重跑 **20/20 通过**，四个独占模拟器均正常退出，同 flavor 的 APK/test APK 哈希在两种 API 间一致。仍拒绝任何已有设备，不清理或借用其他会话的模拟器。
 
 ```sh
 python3 scripts/debug/2026-09-18/with-host-slot.py -- bash -c 'set -e

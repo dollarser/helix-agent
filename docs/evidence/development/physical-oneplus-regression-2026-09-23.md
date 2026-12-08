@@ -2,7 +2,6 @@
 
 日期：2026-09-23。
 执行脚本：[`run-physical-oneplus-regression.py`](../../../scripts/debug/2026-09-23/run-physical-oneplus-regression.py)。
-原始产物：`build/physical-oneplus-2026-09-23/`（属于 ignored 构建目录）。
 
 ## 1. 物理设备硬件与环境信息
 

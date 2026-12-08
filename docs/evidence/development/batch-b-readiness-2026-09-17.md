@@ -21,7 +21,7 @@
 
 设备覆盖六类：ToolResultReadDeviceTest、ChatScreenProjectionDeviceTest、ChatServiceAttachmentRetryDeviceTest、RunControlSettingsUiDeviceTest、LongTurnCompactionDeviceTest、ContextCompactionDeviceTest。验证同会话大结果读取及拒绝边界、工具协议不作为正文、预算继续保留历史及未知结果阻止继续、设置持久化、压缩配对与预算记账。制品哈希与进程归属保留在各象限日志中；不宣称真实模型语义保证或完整恢复旅程验收。
 
-本机原始日志为忽略目录 `build/development-closeout/` 中的 `all.log`、`test-apks.log`、`device.log` 及各象限的 `artifacts.json`、`owner.json`、`instrumentation.txt`、`closed.json`。测试使用离线夹具、自建数据库和独占模拟器，不读取用户业务会话。
+测试使用离线夹具、自建数据库和独占模拟器，不读取用户业务会话。
 
 ## 后续执行边界
 

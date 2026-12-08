@@ -21,15 +21,15 @@
 
 | 验证 | 实际结果与证据 |
 | --- | --- |
-| 全量本地主机 | `./scripts/check-all.sh --all`：source、spotless、detekt、test、Debug/Release lint/build、锁文件和制品边界通过；`build/goal-acceptance-final.log`。按日志实际 test task 对应 XML 汇总为 4412 通过/8 既有条件跳过/0 失败，未扫描归档 XML 充数 |
+| 全量本地主机 | `./scripts/check-all.sh --all`：source、spotless、detekt、test、Debug/Release lint/build、锁文件和制品边界通过。按日志实际 test task 对应 XML 汇总为 4412 通过/8 既有条件跳过/0 失败，未扫描归档 XML 充数 |
 | APK/存储测试编译 | 双 flavor AndroidTest 与 core/storage AndroidTest 通过 |
-| Goal 与服务四象限 | API29/36 × consumer/developer，每组合 45 通过/0 失败/0 跳过，`build/pre-hxa-device-20260916-122117/` |
+| Goal 与服务四象限 | API29/36 × consumer/developer，每组合 45 通过/0 失败/0 跳过|
 | 真实进程恢复 | 同四象限执行 control → prepare/SIGKILL → recover-prepare/SIGKILL → recover-final，8 次实际 SIGKILL；每组合两次成功断言阶段，PID/信号/原始 instrumentation 见上述目录各 `*-goal-kill/`。验证待编辑丢弃、累计消耗保留、重启未激活及预算耗尽不创建第三轮 |
-| Android 超时回调 | API36 × 双 flavor，各 1 通过/0 跳过，`build/pre-hxa-device-20260916-122427/`。调用真实服务回调，不伪称等满系统六小时 |
-| Room 迁移 | API29/36 各 32 通过/0 失败/0 跳过，`build/goal-storage-20260916-122513/`。覆盖18→19归属回填、无待编辑/无激活、当前schema drift以及完整历史迁移链 |
-| 最终 FGS 拒绝补充 | 启动调用与后续服务提升共用拒绝收口；主机异常断言通过，四象限各11通过/0失败/0跳过，`build/pre-hxa-device-20260916-122825/` |
-| 新输入与当前目标 | 用户新消息抢占、预算保留、多个目标按最近执行选取，连同创建/编辑/恢复专项四象限各10通过/0失败/0跳过，`build/pre-hxa-device-20260916-123958/`；新消息独立交互三场景四象限亦全过，`build/pre-hxa-device-20260916-123537/` |
-| 最终完整主机门禁 | `build/goal-current-check-all.log` 再次完整通过；4414通过/8既有条件跳过/0失败。其后仅修正新增设备夹具遗漏的 beginModelStream 状态进入，修正后四象限实际重跑通过 |
+| Android 超时回调 | API36 × 双 flavor，各 1 通过/0 跳过。调用真实服务回调，不伪称等满系统六小时 |
+| Room 迁移 | API29/36 各 32 通过/0 失败/0 跳过。覆盖18→19归属回填、无待编辑/无激活、当前schema drift以及完整历史迁移链 |
+| 最终 FGS 拒绝补充 | 启动调用与后续服务提升共用拒绝收口；主机异常断言通过，四象限各11通过/0失败/0跳过|
+| 新输入与当前目标 | 用户新消息抢占、预算保留、多个目标按最近执行选取，连同创建/编辑/恢复专项四象限各10通过/0失败/0跳过；新消息独立交互三场景四象限亦全过|
+| 最终完整主机门禁 |再次完整通过；4414通过/8既有条件跳过/0失败。其后仅修正新增设备夹具遗漏的 beginModelStream 状态进入，修正后四象限实际重跑通过 |
 
 所有模拟器由 runner 独占创建，拒绝已有 serial，在 finally 只关闭拥有的进程。环境中已有 `emulator-5554` 未使用或关闭。设备证据来自原始 instrumentation 状态，不合成“通过”XML。
 

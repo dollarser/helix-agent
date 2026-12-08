@@ -4,7 +4,7 @@
 
 文档状态：快照（review snapshot）
 
-**本机产物清理（2026-10-12）：** 本轮提及的 `build/emulator-verification/run-index.json` 随旧模拟器验证输出一并退役删除；本审查记录仍保留当时发现的问题及结论。
+2026-10-12 已清理当时的本机生成物。本审查记录仍保留当时发现的问题及结论。
 性质：在 [2026-09-06](improvement-review-2026-09-06.md) 与 [2026-09-07](improvement-review-2026-09-07.md) 两轮全仓审查之后，仓库经历 HXA-147～187 大波开发（会话/文件 UX、Goal ADR-GOAL-001、职责拆分 HXA-179/183/184、长稳取证 HXA-185、真机回归 HXA-186/187）后的第三轮全仓审查。本轮按四个维度并行扫描：**文档与流程 / 系统架构 / 产品设计与 UX / 工程最佳实践**，另对前两轮点名的文档治理项做了抽核。
 **范围声明**：本轮不是对 09-07 P0/P1 清单（S1～S8、U1～U8、C1～C11、G-H1 等）的逐条回归核对；这些代码级项本轮未重新验证，状态以各自文档为准。第 5 节 只列本轮证据直接覆盖到的前轮项。**不是当前状态源**，当前状态以 [status.md](../../development/status.md) 为准。
 
@@ -72,7 +72,7 @@
 
 - **D-M1 里程碑缺口**：roadmap 第 1 节 总览与 第 2 节 退出条件表无 M11A 与 M14；status.md 却以"M14"名义列 HXA-148～151；verification-matrix 无 M14 痕迹。
 - **D-M2 completion-records 无索引 + 膨胀**：`completion-records/README.md` 仅 12 行规则、无索引，但 status.md M1～M4 四处将其标为"[逐 HXA 索引]"权威证据——被指向的文件里根本没有索引。160 份记录/1.9 MB 只能靠 ls/grep；HXA-102.md 已 1642 行，违背同目录 README"不把大段后续修复史追加到旧交付快照"。
-- **D-M3 提交文档链接 gitignored 制品**：`verification-matrix.md` 第 329 行链 `../../build/emulator-verification/run-index.json`，`git check-ignore` 确认 IGNORED——本工作树可解析，fresh clone 即断链；check-docs.sh 只做本地解析发现不了。
+- **D-M3** 历史审查发现当时 `verification-matrix.md` 第 329 行引用了被 Git 忽略的运行索引。`git check-ignore` 确认 IGNORED——本工作树可解析，fresh clone 即断链；check-docs.sh 只做本地解析发现不了。
 - **D-M3b 未跟踪 bug-fix 文档链不存在的完成记录（落盘时新增，实测）**：`bug-fixes/2026-09-10-root-service-death-callback-reentrancy.md:49` 链 `completion-records/HXA-094.md`，该文件不存在（HXA-093 后直接是 HXA-096，HXA-094 未验证、无完成记录，见 status.md Blocked 表）。当前 `check-docs.sh` 因这条断链整体 FAIL——在 HXA-094 记录补齐或改链前，文档门禁无法通过。
 - **D-M4 孤儿文档**：`m9-rooted-emulator-experiment.md`、`hxa-146-progress.md`、`verification-gaps-progress.md` 全仓无入链；docs/README.md 无"进展/交接文档"登记小节，development/ 下约 20 份进展/交接/快照文档游离于文档中心（09-06 L3/L4、09-07 D-M5 连续两轮点名）。
 - **D-M5 编号治理缺失**：HXA 空号 017–019、029、089、098、106–109 无说明；m11-main-numbering.md 证明占号冲突已实际发生。

@@ -17,7 +17,7 @@ Affected modules: app, tools/automation
 
 设备 emulator-5554，API36 ARM64，Developer。先卸载 `com.ss.android.ugc.aweme`，保留此前官方来源 APK、微信和用户数据。新版应用及测试 APK 覆盖安装成功。
 
-- 关闭 Helix 普通无障碍后，通过正式 Dispatcher 调用 `ui.device → ui.snapshot`，返回 Shizuku、SUCCESS 和 Settings 控件。最终候选定向测试 1 项通过，日志 `build/douyin-diagnosis/semantic-compact-device.log`。
+- 关闭 Helix 普通无障碍后，通过正式 Dispatcher 调用 `ui.device → ui.snapshot`，返回 Shizuku、SUCCESS 和 Settings 控件。最终候选定向测试 1 项通过。
 - 第一轮 Qwen3.8-27B 使用 Shizuku 语义观察、点击和输入，在文件管理器中找到 APK，但反复读取界面并曾使用 1000 ms 长按进入多选，600 秒超时，测试收尾停止任务。
 - 精简快照及增加短按说明后第二轮任务仍失败：成功启动文件管理器、取得 Shizuku 快照后，模型以“文件管理器显示 Downloads 有 6 个文件但截断了，我截图确认文件名。”结束，没有调用后续截图或安装。Turn 的 COMPLETED 只代表回复结束；测试按包事实判定安装失败。
 - 两轮均未由测试者点击安装或通过 ADB 安装抖音。最终包查询为空，抖音仍未安装。不能宣称自主安装完成，也没有本轮安装确认页的语义识别通过证据。
@@ -28,7 +28,7 @@ Affected modules: app, tools/automation
 
 ## 主机门禁
 
-最终命令通过，日志 `build/douyin-diagnosis/semantic-final-host.log`：
+最终命令通过。
 
 ```bash
 ./gradlew :tools:automation:testDebugUnitTest :extensions:mobile-use:testDebugUnitTest \

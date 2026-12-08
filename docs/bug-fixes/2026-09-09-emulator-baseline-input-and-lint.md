@@ -34,7 +34,6 @@ Affected modules: app UI, browser androidTest, host test scripts
 - `JAVA_HOME=JDK17 ./gradlew :feature:browser:assembleDebugAndroidTest :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest --max-workers=1`：通过；两flavor各0 errors/0 warnings/5 hints。
 - `JAVA_HOME=JDK17 ./gradlew spotlessApply :feature:browser:assembleDebugAndroidTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt --max-workers=1`：通过；Consumer336项、Developer360项，各4项既有条件skip，零failure/error。
 
-原始验收证据位于隔离工作区的 `build/ev-repair/`。
 
 这两个脚本仅修短测结果归档/判断，不是完整长稳runner，不宣称实现APK安装身份校验、72设备小时或EV-00～12验收。正式长稳仍需先按计划补齐夹具、冻结产物和pilot。
 

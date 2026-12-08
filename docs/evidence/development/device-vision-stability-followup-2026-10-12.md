@@ -12,9 +12,9 @@
 
 原故障AVD及其数据保留，未在仅读授权下删除缓存。新建空白`Helix_Validation_API36_20261012`仅使用既有官方API36系统镜像，不涉及其他数据库；首次默认分区需要12 GiB而可用约8.7 GiB，启动失败，没有执行设备测试。只把尚未创建userdata的新AVD分区配置为4 GiB后启动。初次添加语言后，中文资源仍在下载，拼音夹具两次因候选缺失失败而非SIGSEGV；下载完成后以普通shell重启Gboard进程，夹具1/1 passed、30.268s。BasicTextField及真实ConversationComposer都经历拼音组合、你好候选点击和准确中文提交，发送次数为0；没有注入中文字符串替代拼音。
 
-随后新AVD冷启动复验拼音1/1 passed，详见`build/validation-2026-10-12-healthy-mobile-final/`。新环境保持host keyboard=yes、show_ime_with_hard_keyboard=1、简体拼音617035939。root诊断的fresh/fault/control三实例均记录恢复UID2000，全部自有进程最终关闭；没有启用持久root或修改日常输入法。授权准备参照[Google的Gboard语言设置](https://support.google.com/gboard/answer/7068494?co=GENIE.Platform%3DAndroid&hl=en)，实际候选/提交是就绪判据，不能由已勾选语言推导通过。
+随后新AVD冷启动复验拼音1/1 passed。新环境保持host keyboard=yes、show_ime_with_hard_keyboard=1、简体拼音617035939。root诊断的fresh/fault/control三实例均记录恢复UID2000，全部自有进程最终关闭；没有启用持久root或修改日常输入法。授权准备参照[Google的Gboard语言设置](https://support.google.com/gboard/answer/7068494?co=GENIE.Platform%3DAndroid&hl=en)，实际候选/提交是就绪判据，不能由已勾选语言推导通过。
 
-原始证据：`build/validation-2026-10-12-ime-owner/`（无Helix系统设置对照）、`ime-repair/`（保留失败）、`ime-control-older/`（健康实际组合/提交）、`ime-root-fault/`与`ime-root-control/`（公开包元数据）、`ime-fresh/`（启动失败）、`ime-fresh-r2/`（下载前失败、正常重启后通过）。它们均使用同一validation日期前缀；诊断脚本在ignored dated/local，原始图像和字典元数据未入库。
+诊断分别覆盖无 Helix 的系统设置对照、修复失败、健康环境中的实际组合与提交、故障与对照环境的公开包元数据，以及新环境的启动失败、下载前失败和正常重启后通过。原始图像与字典元数据仅存本机。
 
 ## 真实视觉：请求字节、识别、操作与核验
 
@@ -24,7 +24,7 @@
 
 `build/validation-2026-10-12-wire-left/`与`wire-right/`各1/1 passed，分别实际选择A/B；后者操作链为screenshot→snapshot→click→screenshot。临时本机127.0.0.1观察器只转发无密钥合成请求到原Qwen服务，记录图片字节大小/哈希/HTTP状态，不记录正文、头或凭据，不新增生产代理/服务。含模型能力probe的两组共35请求、13带图请求、4种像素哈希，全部HTTP200；这些计数包含probe，不能称为纯任务调用数。
 
-同提交`24096ba9`固定Developer组合14/14 passed、81.287s，`build/validation-2026-10-12-fixed-developer/`，测试APK `082cf675873761e0f4a7ba8fee7d857cd6b9e54b769407bcf59ae4178e133dc9`。其中真实视觉任务再次正确选择B，持久附件hash `d14afcfb63b8631136e062ec0ada8ebae5eeb89acf47bcf2060f1c0ec99d2ac5`与实际请求解码后的PNG逐字节hash相同（4936字节，匹配8个请求，均200）。本夹具点击只更新document.title，所以前后截图像素可相同；效果核验来自独立DOM事实，不声称截图显示了新业务结果。其余为9项原贡献/图像编码/Skill身份及4项真实socket停止、断流、旋转回归。单次布局结果不证明普遍视觉准确率；没有用文本/节点路径替代颜色识别，没有验证其他服务协议或整屏视觉手势。
+同提交`24096ba9`固定Developer组合14/14 passed、81.287s。其中真实视觉任务再次正确选择B，持久附件与实际请求中解码出的 PNG 哈希一致（4936字节，匹配8个请求，均200）。本夹具点击只更新document.title，所以前后截图像素可相同；效果核验来自独立DOM事实，不声称截图显示了新业务结果。其余为9项原贡献/图像编码/Skill身份及4项真实socket停止、断流、旋转回归。单次布局结果不证明普遍视觉准确率；没有用文本/节点路径替代颜色识别，没有验证其他服务协议或整屏视觉手势。
 
 早期请求manifest日志错误把i字段称作images；该字段实际是输入ID，已改为只记录modelCall ID/usage，图像传输证据来自实际请求和附件hash，不能使用旧标签作证明。模型/图片操作均在合成页面，无第三方账号。
 
@@ -36,13 +36,13 @@
 
 首次增加的HOME→Helix检查四次只得到首次使用须知图像，虽窗口非单色且会话内部状态保留，仍不是返回会话验收。检查截图后修正夹具：仅在隔离测试标记已完成首次使用，并要求实际可见原会话标题、原会话身份、连接状态和真实截图；该更强复验单独补记，不覆盖原不足。没有修改生产首次使用行为。
 
-最终更强复验`build/validation-2026-10-12-strong-mobile-return/`：API36 arm64 Developer，自有PID13756/serial5626，生产APK仍76aedcf6；测试APK `12cf6eaa65afc9f0c5c032db91053177e984a1b8c17fb08a6d9bbfea6be232da`。实际拼音1/1 passed、16.441s；Qwen Mobile Use两轮2/2业务通过，分别17.301/14.672s，所有工具调用完成。两轮各两次真实HOME→MainActivity，4/4可见精确原会话标题、原openSessionId和CONNECTED；保留四张PNG，人工查看第0轮首张及第1轮末张，实际会话正文/工具/编辑器均显示，无首次使用须知/黑屏。截图ROI采样7/10色只是辅证，实际标题与图像是更强判据。服务配置恢复null、悬浮窗许可恢复default，owned closed记录exit0。本次仅普通无障碍，合成App，无账号、发送或Root/Shizuku引擎操作。
+补充复验使用 API36 arm64 Developer，自有PID13756/serial5626，生产APK仍76aedcf6；本轮单独核对了测试 APK。实际拼音1/1 passed、16.441s；Qwen Mobile Use两轮2/2业务通过，分别17.301/14.672s，所有工具调用完成。两轮各两次真实HOME→MainActivity，4/4可见精确原会话标题、原openSessionId和CONNECTED；保留四张PNG，人工查看第0轮首张及第1轮末张，实际会话正文/工具/编辑器均显示，无首次使用须知/黑屏。截图ROI采样7/10色只是辅证，实际标题与图像是更强判据。服务配置恢复null、悬浮窗许可恢复default，owned closed记录exit0。本次仅普通无障碍，合成App，无账号、发送或Root/Shizuku引擎操作。
 
 当前Mobile SDK实际8/8 passed、22.329s，`build/validation-2026-10-12-mobile-sdk/`：取消等待后真实gesture引用直到Android回调退出、图像期间浮窗物理抑制与恢复、停止通知、接管、只导航返回、无Helix无障碍时应用浮窗/撤权、会话可见性及事件风暴/旧结果隔离。不是Root/Shizuku真机执行通过。只有模拟器ADB root元数据诊断，不代表App Root执行服务已具备；Shizuku也没有已准备服务或实体设备。
 
 ## 有界稳定性与发行条件
 
-Consumer固定`24096ba9`组合16/16 passed、42.637s：原共同9项、4项socket取消/断开/旋转及3项实际HOME、屏幕关闭/返回和Goal显式恢复。`build/validation-2026-10-12-fixed-consumer/`，测试APK `aade96413c4599d71490b9a5d173ebaaf34d10f88a6fa153a56184cfd153434b`。网络故障为真实loopback SSE socket断开，不是假设关闭Wi-Fi或Qwen远端网络已验。
+Consumer固定`24096ba9`组合16/16 passed、42.637s：原共同9项、4项socket取消/断开/旋转及3项实际HOME、屏幕关闭/返回和Goal显式恢复。本轮单独核对了测试 APK。网络故障为真实loopback SSE socket断开，不是假设关闭Wi-Fi或Qwen远端网络已验。
 
 复用原HXA-103/265资源pilot，900秒窗口与FD+8/线程+16/PSS+96 MiB峰值门禁保持，不强制GC。Developer PASS：37循环、含预热304嵌套用例，单PID2819，峰值FD131/线程43/PSS118290 KiB。Consumer PASS：34循环、含预热280嵌套用例，单PID3852，峰值FD133/线程44/PSS137646 KiB。两组各32次host采样中31次成功，结束后1次无可解析PSS已归因记录；fixture设备内门禁是判据，不把缺样当0。Developer原始源身份d3c383c5加当时夹具diff，Consumer为24096ba9；不把两个不同测试APK说成同一制品。两轮均完整结束并关闭自有实例，不代表2h/24h、全部Runtime/模型业务或物理OEM长稳。
 

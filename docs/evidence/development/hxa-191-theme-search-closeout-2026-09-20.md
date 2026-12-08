@@ -83,9 +83,9 @@
 
 新增 `SubscriptionThemeDeviceTest`，在真实 `:subscriptions` 页面等待标题可见，然后检查截图内容区匹配的背景/卡片与正文像素。依次覆盖订阅首页、Codex、Claude、Copilot、Grok 和网络设置；不开启 OAuth、账号验证或模型请求。此处只证明原生内容真实配色，不把主题属性读取冒充内容渲染，也不声称已经单独验收六个页面的系统栏图标。
 
-验证：共享 host slot 下分别执行 `./gradlew spotlessApply`、`./scripts/check-all.sh --all`、`./gradlew :app:assembleDeveloperDebugAndroidTest`，均通过（完整主机日志 `build/hxa191-subscription-host-v2.log`）。v1 静态检查指出新增测试嵌套过深，拆分辅助函数后重跑通过，未放宽规则。测试后仅修正 themes.xml 的过时注释，不改变资源值。
+验证：共享 host slot 下分别执行 `./gradlew spotlessApply`、`./scripts/check-all.sh --all`、`./gradlew :app:assembleDeveloperDebugAndroidTest`，均通过。v1 静态检查指出新增测试嵌套过深，拆分辅助函数后重跑通过，未放宽规则。测试后仅修正 themes.xml 的过时注释，不改变资源值。
 
-设备命令：`python3 scripts/debug/2026-09-18/with-host-slot.py -- bash scripts/debug/2026-09-20/run-subscription-theme.sh hxa191-subscription-v1 5618`。developer API29/36 × 实际浅色/深色，每模式原有主题 6 项 + 订阅内容 1 项，共 **28/28**；准备阶段的预期死亡不计通过。`python3 scripts/debug/2026-09-20/summarize-subscription-theme.py hxa191-subscription-v1 7` 验证两 API 同一 APK、真实 night no/yes、非零通过及自有模拟器关闭，汇总为 `build/hxa191-subscription-v1-summary.json`。主题现有用例包含新 PID 恢复、重建、三语言与深色大字体；未把它们扩大为订阅账号验收。
+设备命令：`python3 scripts/debug/2026-09-18/with-host-slot.py -- bash scripts/debug/2026-09-20/run-subscription-theme.sh hxa191-subscription-v1 5618`。developer API29/36 × 实际浅色/深色，每模式原有主题 6 项 + 订阅内容 1 项，共 **28/28**；准备阶段的预期死亡不计通过。`python3 scripts/debug/2026-09-20/summarize-subscription-theme.py hxa191-subscription-v1 7` 验证两 API 同一 APK、真实 night no/yes、非零通过及自有模拟器关闭。主题现有用例包含新 PID 恢复、重建、三语言与深色大字体；未把它们扩大为订阅账号验收。
 
 剩余：真实对话框与订阅系统栏的专项验证、consumer 主题及最终主题/搜索四象限回归。191 继续进行，不以此次 developer 矩阵关闭整项。
 
@@ -95,7 +95,7 @@
 
 首轮 v1 的新建文件夹测试遗漏进入工作目录及打开操作面板，属于测试导航错误；补齐真实操作后重跑，没有删测。人工复核归档截图又发现大字体下返回箭头被 Button 默认内边距裁切，修正为零内边距、居中且不附加字体 padding；未缩小触摸区域或字体。最终 API29 深色大字体截图中箭头完整、页面无过渡叠影。
 
-最终主机门禁和双 flavor 测试 APK 构建均通过，日志 `build/hxa191-final-host-v4.log`；此前 `spotlessApply` 单独通过。设备证据分为：
+最终主机门禁和双 flavor 测试 APK 构建均通过；此前 `spotlessApply` 单独通过。设备证据分为：
 
 - `run-final-theme-matrix.sh hxa191-final-theme-v2 5598`（共享 host slot）：API29/36 × consumer/developer × 深浅模式全部通过，共 **60/60**。其中 developer 每模式 8 项，consumer 每模式 7 项，准备阶段预期死亡不计入。
 - 返回箭头修正后，`run-subscription-theme.sh hxa191-final-developer-v3 5588` 重跑最终 developer 制品，两 API 深浅模式 **32/32**，`summarize-subscription-theme.py hxa191-final-developer-v3 8` 验证通过。

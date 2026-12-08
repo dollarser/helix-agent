@@ -6,7 +6,7 @@
 
 移除生产与评测组装的固定take、ModelRequest/ModelToolBindings/manifest的全局64计数校验。唯一名称、精确binding、schema校验、现有上下文预检和256KiB manifest字节边界保持；不改数据库或Provider能力快照，不假定任意服务有统一数量上限。
 
-新回归验证160个工具的请求和最后一个绑定、完整manifest及过大绑定清单明确拒绝；曝光排序测试改为完整集合和安全准入断言，不再维护默认工具数门禁。模式/禁用和发现失效断言保留。定向core:model及app曝光/发现JVM通过；首次格式命令误用了不存在的模块spotless任务，改用已有根spotlessKotlinApply后通过。全仓source/host220项、docs/ADR/i18n/secret通过。日志在ignored `build/tool-cap-host-final.txt`、`build/tool-cap-source-r2.txt`。
+新回归验证160个工具的请求和最后一个绑定、完整manifest及过大绑定清单明确拒绝；曝光排序测试改为完整集合和安全准入断言，不再维护默认工具数门禁。模式/禁用和发现失效断言保留。定向core:model及app曝光/发现JVM通过；首次格式命令误用了不存在的模块spotless任务，改用已有根spotlessKotlinApply后通过。全仓source/host220项、docs/ADR/i18n/secret通过。
 
 该切片当时未执行设备和模型；后续整合验收见下文，不把定向通过当整项完成。
 
@@ -14,7 +14,7 @@
 
 目录从本次已准入的descriptor快照投影，提供来源和类别，正文有字节预算并标记截断；不是全量工具正文或另一注册表。tools.search版本2增加source/category过滤、来源与类别输出；索引已有名称/描述、来源、参数字段和宿主维护的常见中文动作词。availability和精确版本过滤保持，未选择/禁用来源不借发现启用。
 
-新增中文截图/归档、字段查询、来源过滤、会话隔离和动态禁用目录回归；原取消测试与ownership测试改为当前注册版本，保留取消和资源身份断言。app MCP定向JVM、spotlessCheck和detekt通过。中途长行、复杂方法及测试写死版本导致失败，分别拆分只读元数据/相关性计算并修正当前契约引用，未放宽静态门禁。证据为ignored `build/tool-discovery-host-r5.txt`、`build/tool-discovery-static-r3.txt`。
+新增中文截图/归档、字段查询、来源过滤、会话隔离和动态禁用目录回归；原取消测试与ownership测试改为当前注册版本，保留取消和资源身份断言。app MCP定向JVM、spotlessCheck和detekt通过。中途长行、复杂方法及测试写死版本导致失败，分别拆分只读元数据/相关性计算并修正当前契约引用，未放宽静态门禁。
 
 已冻结原主APK/test APK，其hash与此前真机长稳制品一致。自有API36/Qwen流程与Browser各两轮业务4/4完成，其中Browser一轮先调用未曝光动作，被正常拒绝后发现恢复；记录全部调用与用量供候选对照，不以4/4推导零无效调用。Mobile Use基线和候选整合仍在后续切片，日常模拟器未操作。
 
@@ -24,7 +24,7 @@ tools.search版本3将匹配项与仍有效的近期发现合并，不再按16�
 
 MCP从按工具数16/17的二分阈值改为16KiB估算成本，按来源整组确定性选择；其余保持可搜索。这不是新的整个请求数量限制。Mobile Use默认仅延迟ui.device，手势发现会补齐设备和截图；没有移除截图、节点观察或动作常用组，也没有增加用户预算设置。
 
-新增超过16项近期保留、同数量不同schema成本、预算淘汰、无匹配保持、不可用前置工具排除及超过旧MCP阈值的小schema常驻回归。原窗口替换/提示断言更新为新契约，取消、撤销、UNKNOWN和权限断言保留。全仓JVM、spotlessCheck、detekt及两渠道Debug主/测试APK编译通过（`build/tool-workset-integration-r2.txt`）；后续完整门禁单独记录。
+新增超过16项近期保留、同数量不同schema成本、预算淘汰、无匹配保持、不可用前置工具排除及超过旧MCP阈值的小schema常驻回归。原窗口替换/提示断言更新为新契约，取消、撤销、UNKNOWN和权限断言保留。全仓JVM、spotlessCheck、detekt及两渠道Debug主/测试APK编译通过；后续完整门禁单独记录。
 
 ## 固定真实模型对照
 
@@ -39,7 +39,7 @@ MCP从按工具数16/17的二分阈值改为16KiB估算成本，按来源整组�
 | mobile/0 | 8 / 124031 / 753 / 16744 | 8 / 129688 / 846 / 47799 |
 | mobile/1 | 9 / 139093 / 1393 / 19116 | 8 / 129929 / 783 / 22126 |
 
-两组Browser第0轮均调用一次未曝光browser.click，Dispatcher明确拒绝，搜索后成功；没有证明此类误调用消失。Workflow和Browser请求/输入减少，Mobile输入和耗时为混合结果；不宣称统一成本或成功率提升。原始用量与所有调用见ignored `build/tool-optimization/baseline-model/`、`baseline-mobile-model/`、`candidate-model/`。
+两组Browser第0轮均调用一次未曝光browser.click，Dispatcher明确拒绝，搜索后成功；没有证明此类误调用消失。Workflow和Browser请求/输入减少，Mobile输入和耗时为混合结果；不宣称统一成本或成功率提升。
 
 ## 请求完整性与真机
 
@@ -49,7 +49,7 @@ MCP从按工具数16/17的二分阈值改为16KiB估算成本，按来源整组�
 
 同一OnePlus A6013/API34 Developer备份后保留数据更新候选APK；Room identity相同，无重建。完整性、发现、Workflow、Browser4方法及4业务轮通过，无Root/无障碍/浮窗权限变更，无真实账号操作。检查发现原发现夹具留下自有Catalog会话；修复finally清理，受显式单个fixture ID、标题/无Provider及仅CREATED/搜索记录校验的恢复入口清理本次残留，定向复测1方法通过。原8会话、10个Turn、5个Provider记录逐行一致，数据库integrity=ok，临时ADB reverse已撤回。外层临时汇总脚本首次将tuple键直接JSON编码失败，修正为class/method列表后从原逐方法日志重建汇总，不重新推断设备通过。
 
-ignored证据：`build/tool-optimization/physical-check/`、`physical-before/`、`physical-after/`；数据库和原始记录不进入仓库。
+数据库和原始记录不进入仓库。
 
 随后组合重跑6方法中5通过，业务仍6/6；70工具夹具在提交前遇到已删除的旧UI会话。这次定位到生产启动接缝：resolveTurnSession即使有显式目标也急切读取currentSession，旧UI引用可先抛异常。将UI解析改为惰性函数，仅无显式目标时读取；显式目标不存在仍拒绝，绝不回退其他会话。新增正常/缺失显式目标均不读取抛错UI引用的JVM回归，两渠道单测及主/测试APK重新通过。未将组合失败误算为模型拒绝70工具，也没有靠放宽断言隐藏该缺陷；修复后同顺序组合及同机定向重测另行结算。
 
@@ -61,7 +61,7 @@ ignored证据：`build/tool-optimization/physical-check/`、`physical-before/`�
 
 首次完整source/JVM/静态、双渠道Debug/Release lint和制品构建通过，但依赖锁验证发现既有chat-reply缺锁及Browser锁只含JVM配置。按现有Gradle入口补齐chat-reply锁和Browser Android配置锁；Browser原19个artifact版本全部保留，新增178个当前既有依赖的解析条目，无依赖版本/仓库变更。锁验证40文件通过，未放宽门禁。
 
-`./scripts/check-all.sh --all`最终exit0（ignored `build/tool-optimization/full-host-final.txt`）：220项host、docs/ADR/i18n/secret、全仓JVM/spotless/detekt、双渠道Debug/Release lint及主APK、private Runtime制品、40文件依赖锁、两个渠道Debug/Release打包边界和CLI边界全部通过；两渠道AndroidTest APK另行编译通过。不是远端GitHub CI或发布/商店验收。
+`./scripts/check-all.sh --all`最终exit0：220项host、docs/ADR/i18n/secret、全仓JVM/spotless/detekt、双渠道Debug/Release lint及主APK、private Runtime制品、40文件依赖锁、两个渠道Debug/Release打包边界和CLI边界全部通过；两渠道AndroidTest APK另行编译通过。不是远端GitHub CI或发布/商店验收。
 
 Standard初次发起额外设备检查遇旧端口占用，启动前拒绝，未执行测试；换新端口自有API36实例后发现1方法通过，拼音方法因系统无IME窗口失败。失败窗口XML实际显示“System UI isn't responding”，不是将它归为Helix或Gboard代码根因。保留`consumer-final-r2/`，主机重负载门禁结束后用新自有只读实例再验，不清除原AVD数据或关闭日常实例。最终Standard发现/实际拼音2方法通过，0失败/跳过，见`consumer-final-r3/`；没有修改断言或增加重试掩盖原失败。
 

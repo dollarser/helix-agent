@@ -1,4 +1,4 @@
-# Contributing to Helix / 参与贡献
+# Contributing to Hilex / 参与贡献
 
 欢迎提交问题、可复现的缺陷修复、文档改进与测试。中文或英文均可。
 Bug reports, reproducible fixes, documentation, and tests are welcome in Chinese or English.

@@ -6,7 +6,7 @@ Owner本轮明确要求在日常模拟器调试、修复并优化界面与配置
 
 日常Helix_API_36，API36 arm64，Developer/debug。直接使用Owner指定的日常实例做页面检查，不重启AVD、不加载/保存快照，不将其称为自有runner实例。检查时持久Turn仅有COMPLETED记录，没有在途任务；安装前备份当前APK与数据库到ignored build目录。新旧APK内的Room identity与实际数据库一致，覆盖更新使用install -r，未清数据或卸载。工作树中的其他六个已修改路径及未跟踪扩展保持原状，构建包含这些在途内容，不声称为纯clean HEAD候选。
 
-截图、UI层级、数据库副本与日志只保存在ignored `build/daily-ui-20261011/`，不提交用户会话、服务地址或凭据。临时只读检查辅助程序在ignored dated debug路径先保存后执行，不新增支持入口。
+不提交用户会话、服务地址或凭据。临时只读检查辅助程序在ignored dated debug路径先保存后执行，不新增支持入口。
 
 ## 实际发现与修复
 

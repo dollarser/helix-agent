@@ -13,7 +13,7 @@ HXA-272/273/278 接受统一内容贡献、调用资格和渐进装载的目标�
 
 ## Decision
 
-实现三个默认可发现的 Helix 内置 Skill：`skill-creator`、`skill-installer`、`mcp-installer`。知识层提供任务流程，原生工具负责校验、预览和安装；内置身份不授予工具权限。
+实现三个默认可发现的 Helix 内置 Skill：`skill-creator`、`skill-installer`、`mcp-installer`。知识层提供任务流程，原生工具负责校验、预览和安装；内置身份不授予工具权限。Standard 和 Pro 均包含 Skill 目录、正文和资源读取；执行包内 Linux 脚本的 `skills_run` 只随 Pro 的 `developer` 源集提供。[执行入口](../../../app/src/developer/kotlin/com/hilex/app/proot/SkillScriptRunTool.kt)
 
 ### 统一内容贡献与独立激活（HXA-272）
 

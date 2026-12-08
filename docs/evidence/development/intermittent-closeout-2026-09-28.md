@@ -10,13 +10,13 @@
 
 ## 历史归因
 
-归档 `build/worktree-cleanup-20260928/p5-evidence/root-build/p5-tool-discovery-diagnostic-20260928/sglang-goal-goal-001/device/goal-001.json` 记录两次模型调用、一次已完成 get_goal、Turn FAILED / OUTPUT_TOKEN_LIMIT、Goal PAUSED。累计 token 为 20872，不能拆出每次输出和推理消耗，不能据此认定唯一原因。旧能力探测只留下 CONNECTION_ONLY 与失败断言，缺少阶段明细。后续 15/15 不抹去这些失败。
+该轮发起两次模型调用，完成一次 `get_goal`，Turn 以 FAILED / OUTPUT_TOKEN_LIMIT 结束，Goal 转为 PAUSED。累计 token 为 20872，不能拆出每次输出和推理消耗，不能据此认定唯一原因。旧能力探测只留下 CONNECTION_ONLY 与失败断言，缺少阶段明细。后续 15/15 不抹去这些失败。
 
 偶发多余调用尚无新的复现证据；现有充分证据提示、工具暴露收敛和无进展检测保留，不凭推测增加禁止正常长程任务的限制。
 
 ## 验证
 
-全部 JVM tests、双渠道 app unit/lint/debug APK/AndroidTest APK、spotlessCheck 与 detekt 通过（`build/intermittent-final-host-r2.log`，992 tasks）；CapabilityProbe 24/24。源码/文档门禁通过（`build/intermittent-source.log`），`git diff --check` 通过。本轮 API36 与本机 SGLang 有界诊断已申请当前授权，尚未执行；不沿用前置发布/权限/取消/UNKNOWN 的通过结果。真实账号、真机未请求。主机检查未验证历史故障的设备根因。
+全部 JVM tests、双渠道 app unit/lint/debug APK/AndroidTest APK、spotlessCheck 与 detekt 通过（992 tasks）；CapabilityProbe 24/24。源码/文档门禁通过，`git diff --check` 通过。本轮 API36 与本机 SGLang 有界诊断已申请当前授权，尚未执行；不沿用前置发布/权限/取消/UNKNOWN 的通过结果。真实账号、真机未请求。主机检查未验证历史故障的设备根因。
 
 
 ## 2026-09-29 API36 追加验证与修复
@@ -32,11 +32,11 @@
 
 ### 当前通过结果
 
-- `build/intermittent-api36-20260929-final-r2/`：consumer SAF 5/5、developer SAF 5/5，共 10/10；覆盖此前两条失败路径。
+- consumer SAF 5/5、developer SAF 5/5，共 10/10；覆盖此前两条失败路径。
 - 同目录 `model-round-1..3`：goal-001 3/3，逐轮 Turn COMPLETED / Goal PAUSED，每轮 1 次模型调用、0 次工具调用；output tokens 分别 991、913、510。原 fixture、4096 单次输出上限与 4 次调用预算不变。最终运行期间冻结源码；每轮 source manifest、APK hash、原始结果均保留。
-- `build/intermittent-api36-20260929-diagnostic/`：能力探测 3/3；skill-003 三个 case 均 PASS，工具调用数 0/1/1，后两轮仍有 skills.list。它们使用修复前诊断 APK，不冒充最终 APK 的全量基线。
-- 最终源码全量主机门禁通过：`build/intermittent-20260929-final-host-r3.log`，992 tasks，包含全部 JVM tests、双渠道 unit/lint/debug APK/AndroidTest APK、spotlessCheck、detekt。
-- 源码/文档/ADR/国际化/敏感信息检查通过：`build/intermittent-20260929-source.log`；`git diff --check` 通过。
+- 能力探测 3/3；skill-003 三个 case 均 PASS，工具调用数 0/1/1，后两轮仍有 skills.list。它们使用修复前诊断 APK，不冒充最终 APK 的全量基线。
+- 最终源码全量主机门禁通过，992 tasks，包含全部 JVM tests、双渠道 unit/lint/debug APK/AndroidTest APK、spotlessCheck、detekt。
+- 源码/文档/ADR/国际化/敏感信息检查通过；`git diff --check` 通过。
 - 最终独占模拟器 `closed.json` 退出 0，结束后 ADB 无连接设备。未提交、未推送。
 
 ### 保留的失败与限制

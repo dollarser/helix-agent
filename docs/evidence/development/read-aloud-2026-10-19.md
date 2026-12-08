@@ -18,23 +18,23 @@ MeloTTS Chinese INT8 单音色，模型 53,517,430 字节，词表/分词/数字
 
 | 检查 | 本次结果与日志 |
 | --- | --- |
-| 双 ABI 专用 JNI、固定输入/产物完整性、动态符号排除 eSpeak/Piper | 通过，`build/tts-build.log`；`build/tts/manifest.json` |
-| 两渠道 JVM/Debug/AndroidTest/lint、Core Model/Storage、spotless/detekt | 通过，`build/tts-debug-final.log`；Standard 1313、Advanced 1448（各 4 项既有外部 profile 条件跳过），Model 171、Storage 242，无失败/错误 |
-| 两渠道 R8 Release | 通过，`build/tts-release-final.log`；mapping 检查 typed callback 名称和 `Integer invoke(float[])` 保留。未签名，不是 Release 运行验收 |
-| `scripts/check-all.sh --source` | 279 项与文档/ADR/i18n/秘密扫描通过，`build/tts-source-final.log`；负面夹具内的 FAIL/INCONCLUSIVE 不算设备结果 |
+| 双 ABI 专用 JNI、固定输入/产物完整性、动态符号排除 eSpeak/Piper | 通过 |
+| 两渠道 JVM/Debug/AndroidTest/lint、Core Model/Storage、spotless/detekt | 通过；Standard 1313、Advanced 1448（各 4 项既有外部 profile 条件跳过），Model 171、Storage 242，无失败/错误 |
+| 两渠道 R8 Release | 通过；mapping 检查 typed callback 名称和 `Integer invoke(float[])` 保留。未签名，不是 Release 运行验收 |
+| `scripts/check-all.sh --source` | 279 项与文档/ADR/i18n/秘密扫描通过；负面夹具内的 FAIL/INCONCLUSIVE 不算设备结果 |
 | API36 ARM64 日常模拟器 Standard Debug | 32/32 语音与导航（108.939 秒）+ 37/37 知识库/提醒（37.286 秒） |
 | 同一模拟器 Advanced Debug | 32/32（93.459 秒）+ 37/37（31.465 秒） |
-| 显式真实公开资源下载（Standard） | 1/1，124.058 秒；独立测试目录安装/逐文件校验/清理，不写用户模型目录。`build/tts/public-download.log` |
+| 显式真实公开资源下载（Standard） | 1/1，124.058 秒；独立测试目录安装/逐文件校验/清理，不写用户模型目录。 |
 
 32 项由 TTS 控制/真实合成 8、资源事务 5、朗读 UI 5、旧 ASR 公开 PCM/注入控制 10、导航 4 构成；37 项是知识库 Collection/UI/Notes 23 与提醒状态/UI 14。使用真实 JNI 生成文件、真实音频焦点竞争、0 音量独立 AudioTrack、注入引擎/PCM 分别验证相应边界，不将注入测试当实机录音。真实取消只在原生回调边界停止后续输出，底层单次推理并非可抢占；物理容量不因取消提前释放。
 
-普通 APK/测试 APK/未签名 Release 归档 `build/tts/deliverables/`。`build/tts/evidence/provenance.json` 记录实际源码输入、JVM 报告和产物；每次安装从实际包路径核对 SHA-256。APK 检查确认两 ABI JNI/许可存在、57.8 MiB 权重与测试模型不进入普通包；两 ABI JNI 未压缩合计增加 498192 字节，整个 APK 还受 DEX/对齐/打包影响，不将总 APK 差值等同于模型大小。
+每次安装均从设备实际包路径回读并核对候选 APK 的 SHA-256。APK 检查确认两 ABI JNI/许可存在、57.8 MiB 权重与测试模型不进入普通包；两 ABI JNI 未压缩合计增加 498192 字节，整个 APK 还受 DEX/对齐/打包影响，不将总 APK 差值等同于模型大小。
 
 本轮 runner 与归档工具在忽略目录 `scripts/local/debug/2026-10-19/`，设备日志 `build/tts/devices/`。两渠道偏好（排除进程诊断）、麦克风/通知授予、精确闹钟 app-op、时区/IME 与基线一致；没有清库或覆盖设置。旧 ASR UI 期间临时麦克风授权已恢复，实际输入为注入 PCM。仅删除本轮自有测试 APK、合成 WAV 缓存和首轮崩溃留下的已知 UUID 夹具；普通应用保留。
 
 ## 合成性能和主动试听边界
 
-以下为 Advanced 最终候选、CPU 双线程、API36 ARM64 模拟器单次文件生成，两个样本共用一个引擎。记录文件为 `build/tts/evidence/Advanced/{synthetic-0.wav,synthetic-1.wav,metrics.log}`；Standard 同名目录保留当次候选输出。WAV 为 44.1 kHz 单声道 16-bit，只检查有限非零 PCM 与文件格式，未评价发音准确或自然度。
+以下为 Advanced 最终候选、CPU 双线程、API36 ARM64 模拟器单次文件生成，两个样本共用一个引擎。WAV 为 44.1 kHz 单声道 16-bit，只检查有限非零 PCM 与文件格式，未评价发音准确或自然度。
 
 | 合成夹具 | 加载 | 首次 PCM（生成开始后） | 总生成 | 音频长度 | PSS 快照 |
 | --- | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ MeloTTS Chinese INT8 单音色，模型 53,517,430 字节，词表/分词/数字
 
 这不是点击到出声、峰值 PSS、手机性能或实时速度承诺；该模拟器约 2.8 倍音频时长的生成耗时，仍有明显等待。Standard 测量与 R8 主机负载重叠，中文首 PCM 16.762 秒/总 32.645 秒，不能隐去，也不拿来证明渠道差异。原生取消夹具只输出一次回调；总时长 Standard 14.106 秒、Advanced 18.050 秒，包含加载及取消前合成，不是停止音轨到安静的延迟测量。输出停止用音轨 pause/flush 与控制测试验证；原生 CPU 退出与音轨停止是不同边界。
 
-完整体积、许可与实现目标符合本阶段选择，真实手机速度、自然度、数字/多音字正确发音仍待 Owner 主动试听；没有将 PCM 非空或 upstream CPU realtime 描述当成质量通过。收尾移除了新构建脚本对 macOS NDK 工具路径的硬编码，双 ABI 重建及六个 APK 重新构建通过，六份产物与设备验收归档逐字节相同；见 `build/tts-recipe-closeout.log`。
+完整体积、许可与实现目标符合本阶段选择，真实手机速度、自然度、数字/多音字正确发音仍待 Owner 主动试听；没有将 PCM 非空或 upstream CPU realtime 描述当成质量通过。收尾移除了新构建脚本对 macOS NDK 工具路径的硬编码，双 ABI 重建及六个 APK 重新构建通过，六份产物与设备验收归档逐字节相同。
 
 ## 失败与修正
 

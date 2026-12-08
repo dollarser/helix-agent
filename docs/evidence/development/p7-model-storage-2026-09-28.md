@@ -12,18 +12,18 @@
 
 ## 主机验证
 
-双渠道 app unit、lint、debug APK、AndroidTest APK，`spotlessCheck`、`detekt` 已通过，记录：`build/p7-storage-gates.log`。`LocalModelDownloaderTest` 9/9，含新增四项：确认清理保留模型/未知文件/目录/软链接、过期确认保留新字节、下载中清理立即拒绝且取消释放锁、切换模型保留残片直到明确清理。
+双渠道 app unit、lint、debug APK、AndroidTest APK，`spotlessCheck`、`detekt` 已通过。`LocalModelDownloaderTest` 9/9，含新增四项：确认清理保留模型/未知文件/目录/软链接、过期确认保留新字节、下载中清理立即拒绝且取消释放锁、切换模型保留残片直到明确清理。
 
-首次格式检查曾因测试长行失败，静态检查因两个保持同一协调 owner 的类达到方法数门槛失败；修正格式并为这两个内聚类添加有说明的局部抑制，随后全量主机 gate 通过。未修改全局规则或弱化测试。`check-all.sh --source` 与 `git diff --check` 通过，源检查记录在 `build/p7-storage-source.log`。
+首次格式检查曾因测试长行失败，静态检查因两个保持同一协调 owner 的类达到方法数门槛失败；修正格式并为这两个内聚类添加有说明的局部抑制，随后全量主机 gate 通过。未修改全局规则或弱化测试。`check-all.sh --source` 与 `git diff --check` 通过。
 
 ## 设备验证
 
 API36 arm64-v8a、4 GiB / 4 cores、400 dpi，独占只读 AVD `Helix_HXA210_API36`：
 
-| 渠道 | 结果 | 本地证据目录 |
-| --- | --- | --- |
-| developer | 3/3，13.482 s | `build/p7-model-storage-developer-20260928/` |
-| consumer | 3/3，12.472 s | `build/p7-model-storage-consumer-20260928/` |
+| 渠道 | 结果 |
+| --- | --- |
+| developer | 3/3，13.482 s |
+| consumer | 3/3，12.472 s |
 
 `LocalModelStorageDeviceTest` 在 2 倍字体下操作真实合成残片：关闭确认保留文件且没有调用清理；确认后文件删除、未知文件保留。另有原有 `LocalModelDialogDeviceTest` 两项验证安装页和失败后保留输入/关闭能力。两台本轮模拟器的 `closed.json` 均记录进程正常退出。
 

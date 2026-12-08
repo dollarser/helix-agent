@@ -51,7 +51,7 @@
 | 保留 dated App runner 的 `sh -n` 和 `git diff --check` | passed |
 | 删除后 `runtime/*/build/outputs/apk` 残留与活动脚本独立 APK 引用 | 无残留 |
 
-主机日志在忽略目录 `build/hxa282/runtime-retirement/`；这里的结果只证明本次清理与输入保护，不关闭 HXA-282 的模型对照或连续长稳验收。
+这里的结果只证明本次清理与输入保护，不关闭 HXA-282 的模型对照或连续长稳验收。
 
 ## PRoot 与其他 Runtime 库补查
 

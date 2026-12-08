@@ -51,11 +51,10 @@ APK 校验首次失败是工具输出形态差异：编译 Manifest 返回 `@ref
 
 89 个方法包含既有和新增/修订测试，不是“新增 89 项”；136 是跨渠道执行结果，不是独立方法数量。最终构建是增量验证，不能称所有用例强制重跑。重点包括真实主机 loopback HTTP 凭据/请求体传送、HTTPS 握手失败不降级、目录发现、废弃偏好无影响、草稿/滚条反馈、自动化动作结果和 FFmpeg 脚本权限。
 
-最终 Gradle / 锁文件日志目录：`build/hxa242/host-20261002-202224-30973/`。
 
-其他记录：`build/hxa242/http-policy-final.log`、`build/hxa242/artifacts-verified.log`；文档回填后的源码与差异复核使用 `build/hxa242/source-closeout.log` 和 `build/hxa242/diff-closeout.log`。核心 host.log SHA-256 为 `b81eecde30d001716ab45d4ae40ea5390b45b50ecd4b6d193693bd651694d98f`。
+主机门禁之外还核对了 HTTP 策略及制品。文档回填后重新检查了源码与差异。
 
-机器汇总由 `scripts/debug/2026-10-02/summarize-hxa242-host.py` 生成到 `build/hxa242/host-acceptance.json`，记录日志、重点 XML、变化代码与四 APK 的哈希；不是设备报告。新增检查已接入 `scripts/check-all.sh --source` 和既有 APK 检查链路。
+`scripts/debug/2026-10-02/summarize-hxa242-host.py` 生成主机汇总，记录日志、重点 XML、变化代码与四 APK 的哈希；不是设备报告。新增检查已接入 `scripts/check-all.sh --source` 和既有 APK 检查链路。
 
 ### 四份最终 Debug 制品
 

@@ -29,7 +29,7 @@
 
 API 36 另通过一次性回环安全桥及应用登录流程建立会话，以完全访问模式运行 `gpt-6-luna`。三个独立 Turn 分别查询、申请、再次查询，工具回执依次为 `not-granted`、`request-launched`、`granted`。每个 Turn 的工具结果已持久化并校验，其后完成的模型调用引用了该结果。申请回复提示仍需系统确认，复查回复确认已开启。首次申请时测试 Activity 过早退出，复查仍为未授权；修正夹具以等待 Android 权限实际生效后，重新执行申请和独立复查通过。API 29 的验收范围为直接调用。
 
-本地证据目录为 `build/notification-acceptance/standard-5590/`。其中 `29-consumer-direct-*`、`36-consumer-direct-*` 记录断言和系统界面，`36-consumer-agent-*.proof.json` 记录工具与模型消费，`answers.json` 保存最终答复，`login/receipt.json` 保存脱敏登录结果。两次设备运行使用各自记录的应用候选，安装摘要见各 API 的 `*-app.sha256` 和 `*-test.sha256`。
+API29/36 上的 Consumer 直接操作核对了断言和系统界面。API36 上的 Agent 旅程另外核对了工具结果、模型消费、最终答复及脱敏登录结果。两次设备运行使用各自记录的应用候选，每个 API 分别核对应用与测试 APK 的安装摘要。
 
 ## 复验命令
 
@@ -42,4 +42,4 @@ bash scripts/check-docs.sh
 git diff --check
 ```
 
-主机日志位于忽略的 `build/permission-split-*.log`。新增 Root 授权展示测试覆盖缓存授权与连接分离、撤权覆盖旧连接状态、请求中禁止重复申请；页面测试只编译，未宣称设备通过。
+新增 Root 授权展示测试覆盖缓存授权与连接分离、撤权覆盖旧连接状态、请求中禁止重复申请；页面测试只编译，未宣称设备通过。

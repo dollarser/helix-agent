@@ -14,7 +14,7 @@
 
 ## 验证过程
 
-原始页面、Chrome、独立 WebView、DOM 几何和编译/执行日志保留在忽略的 `build/hxa306/`。视口回归初版夹具缺少 LifecycleOwner 导致进程失败；换为 ComponentActivity 后，旧生产代码得到真实 ratio=0 断言失败，修复后 1/1 通过。一次编译失败后误用旧测试 APK 出现 ClassNotFound，已标记为无效运行，不计产品或修复证据。后续安装由成功构建串联。
+视口回归初版夹具缺少 LifecycleOwner 导致进程失败；换为 ComponentActivity 后，旧生产代码得到真实 ratio=0 断言失败，修复后 1/1 通过。一次编译失败后误用旧测试 APK 出现 ClassNotFound，已标记为无效运行，不计产品或修复证据。后续安装由成功构建串联。
 
 第一轮主机文档门禁指出 HXA 缺少规定章节；后续静态检查指出临时诊断源码、命名与长行问题，均保留失败记录并修正。临时探针不进入生产或常规测试源集，正式视口回归独立保留；未弱化断言或跳过失败用例。AndroidTest 编译还指出平台 WebResourceError 构造器不可直接伪造和一个被替换的旧宿主缓存测试调用；改用实际资源失败、收紧真实主文档错误断言并在 JVM 验证停止语义，最终编译通过。
 
@@ -26,14 +26,14 @@
 
 | 层次 | 本轮结果与证据 |
 | --- | --- |
-| 完整主机 | `./scripts/check-all.sh --all` 退出 0；Python 276 项，当前任务图 JVM 6,088 通过、8 原条件跳过、0 失败；文档/ADR/i18n/敏感信息、Spotless/Detekt、双渠道 lint、Debug/Release/R8、依赖锁与制品边界通过。日志 `build/hxa306/host-all-complete.log`；不统计旧任务残留 XML。 |
+| 完整主机 | `./scripts/check-all.sh --all` 退出 0；Python 276 项，当前任务图 JVM 6,088 通过、8 原条件跳过、0 失败；文档/ADR/i18n/敏感信息、Spotless/Detekt、双渠道 lint、Debug/Release/R8、依赖锁与制品边界通过。不统计旧任务残留 XML。 |
 | AndroidTest 编译 | Browser、Storage 和双渠道 App 测试 APK 编译通过；人工终端门禁夹具和新增导航断言只编译，其实际行为另由下方 R8 手测覆盖。 |
 | API36 独立设备测试 | 浏览器 44 通过、2 专用诊断跳过；真实 Room 标题事务 3/3；会话 UI 接受集 36 项通过，由 `ui-device-accepted.log` 的 35 项及修正环境/夹具后的 `pinyin-final-pass.log` 1 项组成，保留此前失败，不描述为同一次无失败全量运行。 |
-| ARM64/R8 候选 | `./scripts/build-release-apks.sh arm64-v8a` 成功；两个包均为 0.0.6 / code 1、不可调试、沿用原开发签名。成功制品、源码状态、哈希和签名保存在 `build/hxa306/candidate-final/`。安装读回字节一致，两渠道各 56 张数据库表安装前后摘要完全一致，无重置。 |
+| ARM64/R8 候选 | `./scripts/build-release-apks.sh arm64-v8a` 成功；两个包均为 0.0.6 / code 1、不可调试、沿用原开发签名。核对了成功制品的源码状态、哈希和签名。安装读回字节一致，两渠道各 56 张数据库表安装前后摘要完全一致，无重置。 |
 | R8 可见交互 | 首阶段 `a7a52313` 的标准模式终端说明/取消/显式切换、实际终端输出、Consumer 无终端入口、浏览器清理说明及取消通过。最终候选再次确认抖音完整主体与下载按钮实际绘制、清理底栏已移除、两主题纯文字完全访问样式及紧凑同排输入；自动/手动标题在追加消息和重启后保留。 |
 | 真实 Qwen | 已配置的 Qwen3.8-27B / OpenAI Chat Completions：首阶段完成网页读取和创建后读回文件；最终候选重新执行浏览器及文件读取两个 Turn，均 COMPLETED，工具结果落盘、内容哈希和模型实际消费分别核实。文件独立读取为 11 字节 `HELIX306_OK`；浏览器返回实际标题与 5 个下载标签。 |
 
-最终真实模型浏览器 Turn 为 `cf688dbd882c37f4a65f757e64f3b42c`，文件 Turn 为 `b908364689cebc398cb6d042c7d7cb1e`。浏览器首次调用未发现工具，随后多次检索恢复；网页从加载中经等待转为可快照，不能将整轮成功改写为每次工具调用都成功。未点击下载或安装。最终截图为 `final-full-access-light.png`、`final-full-access-dark.png`、`final-conversation-spacing.png`、`final-douyin-visible.png`，均在 `build/hxa306/`；早期有背景的权限截图已被最终样式替代。
+分别按浏览器任务和文件任务的持久 Turn 核对真实模型结果。浏览器首次调用未发现工具，随后多次检索恢复；网页从加载中经等待转为可快照，不能将整轮成功改写为每次工具调用都成功。未点击下载或安装。最终截图记录了明暗权限页面、会话间距及抖音画面；早期有背景的权限截图已被最终样式替代。
 
 主要改动集中于 `app` 的 Composer/Message/Timeline/Thinking 展示、`ChatDraftStore`/`ChatService`/`SessionCatalog`、Developer 人工终端入口，`core/storage` 会话标题事务，以及 `feature/browser` 的宿主尺寸、导航错误和清理 UI。标题不新增表或兼容迁移；完整路径清单可从上述本地提交查看。竞品取舍及契约沿原 HXA、Agent/Browser ADR 更新，没有启动整体架构重构。
 
@@ -45,7 +45,7 @@
 
 ## 2026-10-18 追加收尾
 
-Owner 追加要求补齐收尾并更新文档，并明确允许卸载日常模拟器已有抖音及其数据；Helix 和其他应用数据保留。起点 `998bfc96`、工作区干净；两个已安装 R8 包仍与上文干净 `d3422488` 候选字节一致，后续文档不改变生产实现。新增证据保存在 `build/hxa306/closeout-2026-10-18/`，与前一轮的跳过、失败和通过分别记账。
+Owner 追加要求补齐收尾并更新文档，并明确允许卸载日常模拟器已有抖音及其数据；Helix 和其他应用数据保留。起点 `998bfc96`、工作区干净；两个已安装 R8 包仍与上文干净 `d3422488` 候选字节一致，后续文档不改变生产实现。本轮结果与前一轮的跳过、失败和通过分别记账。
 
 - `python3 scripts/connector-samples.py test offline --output .../connectors-offline`：已有本地来源/哈希核验样本，Consumer、Developer 各 3 项通过、0 跳过，覆盖 QwenWork、WorkBuddy 和固定公开配置；不执行包内脚本或迁移账号。
 - `python3 scripts/connector-samples.py test public-mcp --output .../connectors-public`：两渠道各 1 项通过、0 跳过，实际访问公开文档 MCP。此前 8 项跳过现已得到这次独立执行证据，不能将它们改写为原完整门禁当时已经执行。
@@ -66,7 +66,7 @@ Owner 反馈悬浮窗不可见：日常 Developer 没有系统“显示在其他
 
 独立采样确认安装前不存在、安装后存在、最终包及数据目录再次不存在。播放采用 `douyin-resume/samples.json` 中 114.06～180.07 秒的 7 次前台截图/音轨采样：66.01 秒内同一视频画面持续变化，目标进程有活动 AudioFlinger 音轨；模拟器启动带 `-no-audio`，不声称主机听到了声音。模型的两次 60 秒 `ui.wait` 实际返回 INCOMPLETE_SNAPSHOT，不作为计时或播放证据；状态栏分钟变化也不能单独证明经过 60 秒。播放结论依赖独立时间采样。
 
-三张成功工具截图均有持久 TOOL_OBSERVATION 绑定与后续已完成请求中的消息引用，模型描述与画面对应；另一次启动切换中的 TARGET_CHANGED 明确保留。独立拉取最后一张工具图片的哈希与回执一致，画面没有悬浮窗残留，而设备旁观截图中的悬浮窗仍可见，验证了截图隐藏与恢复。完整回执在 `build/hxa306/final-model-d268bb335f29019feef288c7d8894773/`，请求和附件关联在追加证据目录；没有抓取或归档 Provider 凭据。
+三张成功工具截图均有持久 TOOL_OBSERVATION 绑定与后续已完成请求中的消息引用，模型描述与画面对应；另一次启动切换中的 TARGET_CHANGED 明确保留。独立拉取最后一张工具图片的哈希与回执一致，画面没有悬浮窗残留，而设备旁观截图中的悬浮窗仍可见，验证了截图隐藏与恢复。追加验证核对了请求和附件的关联；没有抓取或归档 Provider 凭据。
 
 ### 追加清理与边界
 
@@ -92,11 +92,11 @@ Owner 追加要求实施修复，并明确手势本身通常会改变界面。�
 
 过程说明问题来自展示层按未经整理的 Provider 文本统计长度/换行：实际记录大量短进度含首尾空行，误触发折叠并占掉三行预览；纯空白也能产生展开后无正文的入口。`AssistantMessageBody` 只在显示时修剪首尾空白，以有效正文判断折叠；短进度直接显示、空正文没有展开入口，长内容仍保留完整展开与搜索。原消息存储、模型上下文、思考标签、同排输入布局和触控范围未改变。
 
-主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。Skill 入口保留预算内的说明，详细用法移入参考页。最终结果见 `build/hxa306/notification-fix/host-all-final.log` 与 `jvm-summary.json`。
+主机执行 `./scripts/check-all.sh --all` 最终退出 0：276 项脚本测试、6093 项 JVM 通过/8 项既有条件跳过，Mobile Use 311/311 包含 5 项新增手势回归；格式、Detekt、双渠道 Debug/Release lint、构建、依赖锁及 APK/运行边界通过。Skill 入口保留预算内的说明，详细用法移入参考页。
 
 日常 API36 / ARM64 的 Consumer Debug `MessagePresentationDeviceTest` 9/9 通过、零跳过，包含 3 项新增空白/短进度/长预览回归，以及原展开、搜索、流式思考和点击边界。使用签名/存储预检保数据临时安装，测试前后 56 张表摘要完全一致；测试 APK 随后移除。执行命令为 `adb -s emulator-5554 shell am instrument -w -r -e class com.helix.app.ui.MessagePresentationDeviceTest com.helix.agent.test/com.helix.app.HelixAndroidJUnitRunner`，原日志经 `scripts/instrumentation_junit.py` 校验。
 
-`./scripts/build-release-apks.sh arm64-v8a` 成功，双渠道 0.0.6 / code 1 / 非 debuggable / 既有开发签名的 R8 已保数据安装。构建来源、补丁、APK 身份和安装前后摘要保存在 `build/hxa306/notification-fix/candidate/`；这是新的候选，不能引用旧包的设备结果代替。本节后续文档整理不改变已安装代码。
+`./scripts/build-release-apks.sh arm64-v8a` 成功，双渠道 0.0.6 / code 1 / 非 debuggable / 既有开发签名的 R8 已保数据安装。这是新的候选，不能引用旧包的设备结果代替。本节后续文档整理不改变已安装代码。
 
 最终 Developer R8 / API36 / Shizuku / 指定 Qwen 的两个定向 Turn 均通过：`8252ac80cd9596f516413942857862d4` 用新 frame 执行完全相同的 600ms 下拉，7 次工具调用后完成；ui.gesture 返回 DISPATCHED，后续语义观察为 SystemUI、截图发布成功，绑定图片确实进入后续已完成模型请求。独立宿主采样持续看到 NotificationShade，终态截图可见完整通知栏，未用 Turn 完成或模型自述代替效果。`0a2ceddd8e5c0877e1f2d9f7631354e0` 经 tools.search 发现 `ui.system`，执行 notifications 后再观察，4 次调用完成，独立采样同样确认通知栏保持展开。两个检查均未下载安装或点击通知；通知栏按测试要求留在前台，结束后由测试人员关闭并返回 Helix。
 

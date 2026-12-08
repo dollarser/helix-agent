@@ -24,6 +24,6 @@ Scope: Owner 指定审查 `app/src/main/resources/prompts/files.md`；提示与�
 
 ## 验证
 
-执行 `./gradlew spotlessCheck :tools:files:test :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.PromptEnvironmentSectionsTest --tests com.helix.app.chat.FileToolArgumentsTest --tests com.helix.app.chat.ToolModelResultTest`，exit 0：文件模块 121/121、提示装配/参数路径/结果投影 26/26，共 147/147，0 skipped；格式检查通过。日志位于忽略目录 `build/file-prompt-review-2026-10-16/host-targeted.log`。
+执行 `./gradlew spotlessCheck :tools:files:test :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.PromptEnvironmentSectionsTest --tests com.helix.app.chat.FileToolArgumentsTest --tests com.helix.app.chat.ToolModelResultTest`，exit 0：文件模块 121/121、提示装配/参数路径/结果投影 26/26，共 147/147，0 skipped；格式检查通过。
 
 `./scripts/check-docs.sh`（896 Markdown / 278 HXA）、`./scripts/verify-adr.sh`（37 ADR）和 `git diff --check` 通过。本轮未重跑全仓构建，也未新增重复文案的测试；沿用相关行为/失败边界测试。提示词测试仅能验证装配与已有行为，不能代替真实模型 A/B；本轮设备/真实 Provider 为 not requested，未提交或推送。

@@ -66,7 +66,7 @@ archive does not replace the full application distribution checks below.
    artifacts, and model files require a separate source-and-license manifest
    before they can be bundled.
 
-The 0.1.0 companion attachment `helix-v0.1.0-third-party-notices.zip` contains
+The [0.1.0 notices archive](https://github.com/dollarser/helix-agent/releases/download/v0.1.0/helix-v0.1.0-third-party-notices.zip) contains
 channel-specific runtime BOMs, the JGit modification and original terms, separate
 desugaring inputs and corresponding source, and upstream and packaged notices.
 The BOMs describe pre-R8 build inputs, including dependency constraints. See the

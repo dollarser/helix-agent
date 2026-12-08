@@ -170,35 +170,31 @@ GoalDeletionCoordinator 与 GoalReminderReconciler 共用串行边界。在同�
 
 ### Goal 提醒共享点击目标且取消后仍显示通知
 
-API 34 的 GoalReminderTest 3/3 通过，包括实际 WorkManager 发布、替换/取消，以及两个具有相同 hash 的 Goal 同时显示、PendingIntent 不同、取消一个后另一个仍在。consumer JVM 288 项中 285 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。联合 Gradle 仍因既有 Detekt 53 项 exit 1。日志 `build/main-verification/goal-reminder-identity-gates.log`、`goal-reminder-identity-api34.log`，APK hash 见 `goal-reminder-identity-result.json`。
+API 34 的 GoalReminderTest 3/3 通过，包括实际 WorkManager 发布、替换/取消，以及两个具有相同 hash 的 Goal 同时显示、PendingIntent 不同、取消一个后另一个仍在。consumer JVM 288 项中 285 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。联合 Gradle 仍因既有 Detekt 53 项 exit 1。本轮记录了所测 APK 的哈希。
 
 ### Goal 提醒导航早于导航栈就绪及重建重复消费
 
-当前 consumer APK，API 34：GoalReminderNavigationDeviceTest、GoalDialogDeviceTest、GoalRunCoordinatorDeviceTest 合计 13/13，通过后导航用例再次 2/2 通过。覆盖实际 Activity 入口、持久绑定会话、Goal/run/Turn 不变、关闭后重建不再发布打开请求。consumer JVM 285 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。Detekt 仍有既有 53 项，未宣称全仓门禁完成。证据见 `build/main-verification/goal-reminder-navigation-result.json` 与 `goal-reminder-navigation-stable-api34.log`、`goal-reminder-navigation-repeat-api34.log`。
+当前 consumer APK，API 34：GoalReminderNavigationDeviceTest、GoalDialogDeviceTest、GoalRunCoordinatorDeviceTest 合计 13/13，通过后导航用例再次 2/2 通过。覆盖实际 Activity 入口、持久绑定会话、Goal/run/Turn 不变、关闭后重建不再发布打开请求。consumer JVM 285 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。Detekt 仍有既有 53 项，未宣称全仓门禁完成。
 
 ### 已打开应用未重新消费同一 Goal 提醒
 
 API 34，未修改实现的导航 2 项中 1 项失败；修复后 2/2，再与真实通知及提醒/预算 UI 组合 7/7。测试直接发送生产 PendingIntent，并检查重新打开和同一 Activity 实例。consumer/测试 APK、Spotless、consumer Lint 通过；Detekt 仍既有 53 项，联合门禁不是全绿。
 
-证据：`build/main-verification/goal-repeat-notification-result.json`、`goal-repeat-notification-before-api34.log`、`goal-repeat-notification-flags-api34.log`、`goal-repeat-notification-final-api34.log`。
 
 ### 取消或替换提醒后旧 Worker 仍可发布通知
 
 API 34：三项实际 WorkManager 状态/系统通知的并发用例，加三项真实 GoalReminderWorker 发布、替换、hash 身份回归，共 6/6。并发用例控制迟到 publisher 调用同一生产发布门，覆盖取消后发布、替换后旧发布、发布进入临界区后取消；最终系统通知不存在。consumer JVM 291 项中 288 通过、3 条既有条件跳过，包括失败/取消/超时不误报成功。consumer/测试 APK、consumer Lint、Spotless 通过；Detekt 仍有既有 53 项。
 
-命令、日志与 APK hash 见 `build/main-verification/goal-reminder-publication-result.json`、`goal-reminder-publication-gates.log`、`goal-reminder-publication-final-gates.log`、`goal-reminder-publication-api34.log`。
 
 ### Goal 恢复无条件替换同一检查点并重复提醒
 
 API 34：GoalCheckpointDeviceTest 与原提醒/删除/并发用例合计 11/11。覆盖 pending Work ID 保留、变更替换、成功消费与重复恢复不重建、旧成功不清除新检查点。consumer JVM 291 项中 288 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。Detekt 仍为既有 53 项。
 
-命令与产物：`build/main-verification/goal-checkpoint-gates.log`、`goal-checkpoint-api34.log`、`goal-checkpoint-result.json`。
 
 ### Goal 删除遗留提醒并可移除活动 run 状态
 
 API 34：GoalDeletionDeviceTest、GoalReminderPublicationDeviceTest、GoalRunCoordinatorDeviceTest 共 16/16。生产删除入口清理实际已发布/延迟提醒；隔离数据库覆盖活动 Goal 与未关闭 run 保留、关闭 run 后删除，以及取消异常保留 Goal。consumer JVM 291 项中 288 通过、3 条既有条件跳过；consumer/测试 APK、consumer Lint、Spotless 通过。Detekt 仍为既有 53 项，未声称全仓门禁通过。
 
-证据：`build/main-verification/goal-deletion-result.json`、`goal-deletion-gates.log`、`goal-deletion-api34.log`。
 
 ## Residual risk
 
@@ -212,7 +208,7 @@ API 34：GoalDeletionDeviceTest、GoalReminderPublicationDeviceTest、GoalRunCoo
 
 ### 已打开应用未重新消费同一 Goal 提醒
 
-后续补充 API 34 实际通知栏节点点击：真实通知打开后选定 Goal 可见，状态/run/Turn 不变，相关组合 7/7；证据见 `build/main-verification/goal-notification-shade-result.json`。这不是全部 API 版本或进程外启动验收；其他 API 设备矩阵仍在整体待办中。完整真实模型流程和 ADR-GOAL-001 完成证据契约未在本次解决。真机、长稳未运行。
+后续补充 API 34 实际通知栏节点点击：真实通知打开后选定 Goal 可见，状态/run/Turn 不变，相关组合 7/7。这不是全部 API 版本或进程外启动验收；其他 API 设备矩阵仍在整体待办中。完整真实模型流程和 ADR-GOAL-001 完成证据契约未在本次解决。真机、长稳未运行。
 
 ### 取消或替换提醒后旧 Worker 仍可发布通知
 

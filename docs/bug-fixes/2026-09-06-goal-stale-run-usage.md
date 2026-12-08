@@ -27,7 +27,7 @@ checkpointUsage 的 Kotlin 校验只比较调用参数和传入的 run 快照；
 
 ## Regression verification
 
-新增旧快照回归覆盖四项计数逐个回退、checkpoint/finish 两条写路径、拒绝后整行不变、允许相等用量结束，以及关闭后拒绝后续 checkpoint。API 34 的 GoalRunCoordinatorDeviceTest（8 项）与 ProcessRecoveryTest（9 项）共 17/17 通过、0 skipped。JDK 17 构建 consumer Debug/测试 APK、consumer JVM、storage Lint 和 Spotless 均通过。命令及结果见 `build/main-verification/goal-run-monotonic-gates.log`、`goal-run-monotonic-api34.log`；APK hash 见 `goal-run-monotonic-result.json`。
+新增旧快照回归覆盖四项计数逐个回退、checkpoint/finish 两条写路径、拒绝后整行不变、允许相等用量结束，以及关闭后拒绝后续 checkpoint。API 34 的 GoalRunCoordinatorDeviceTest（8 项）与 ProcessRecoveryTest（9 项）共 17/17 通过、0 skipped。JDK 17 构建 consumer Debug/测试 APK、consumer JVM、storage Lint 和 Spotless 均通过。本轮记录了所测 APK 的哈希。
 
 ## Residual risk
 

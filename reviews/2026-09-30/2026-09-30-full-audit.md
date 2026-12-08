@@ -66,7 +66,7 @@ git diff --check
 | App `testConsumerDebugUnitTest` | 983 | 0 / 0 | 4 |
 | App `testDeveloperDebugUnitTest` | 1031 | 0 / 0 | 4 |
 
-本增量新增 7 个原生生命周期 JVM 用例及 2 个上下文容量用例，均通过；后两项在 App 双渠道共享，不合计为独立功能场景。两渠道各 4 项既有跳过不计通过。统计脚本为 `scripts/debug/2026-09-30/summarize-optimization-followup.py`，有界统计输出在 `build/optimization-followup-2026-09-30/test-summary.json`。Device status: **not requested**；测试 APK 源码编译不等于设备运行或 Binder 故障注入通过。
+本增量新增 7 个原生生命周期 JVM 用例及 2 个上下文容量用例，均通过；后两项在 App 双渠道共享，不合计为独立功能场景。两渠道各 4 项既有跳过不计通过。统计脚本为 `scripts/debug/2026-09-30/summarize-optimization-followup.py`。Device status: **not requested**；测试 APK 源码编译不等于设备运行或 Binder 故障注入通过。
 
 新增 `JsNativeLifecycleTest` 使用真实 `ExecutionOwnership` 许可覆盖中断/终止失败不提前放行写操作、原异常不丢失、已观察死亡、只缩短期限和单次看门狗。`NativeJavascriptDeviceTest` 增加成功及阻塞调用返回前原 Binder 已死亡的两个用例，额外观察者仍持有连接，避免把单纯 unbind 当作退出；本轮只编译这些设备用例，不运行。
 

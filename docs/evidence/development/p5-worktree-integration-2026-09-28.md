@@ -8,8 +8,8 @@
 
 目标 HEAD 为 `541d7ba0`，隔离基点为 `4e634c67`。目标四个未提交文件中，三个与候选完全相同，Goal fixture 为此前的中间版本。写入前保存 HEAD、status、逐文件 SHA、完整文件、working/index patch，并重新校验未变化：
 
-- `build/p5-merge-20260928/main-before/`：目标四个文件。
-- `build/p5-merge-20260928/candidate-before/`：候选九个文件。
+目标四个文件。
+候选九个文件。
 
 候选提交 `384f23f1`（分支 `codex/p5-harness-closeout`）以非快进 merge 整合，保留双方祖先。无文本冲突；不删除或覆盖 `541d7ba0` 的既有实现，不推送。隔离 checkout 保留其旧制品与日志，本轮不归档。
 
@@ -24,7 +24,7 @@
 
 ## 合并后验证
 
-主机验证通过：framework 203、QuickJS 85、app 两渠道合计 1,741 项，其中 8 条件跳过，合计 **2,021 pass / 8 skip / 0 fail/error**。跳过不计通过。双渠道 lint、debug APK、AndroidTest APK 编译、spotless/detekt 与源码 gate 通过。日志在 `build/p5-merge-20260928/`。
+主机验证通过：framework 203、QuickJS 85、app 两渠道合计 1,741 项，其中 8 条件跳过，合计 **2,021 pass / 8 skip / 0 fail/error**。跳过不计通过。双渠道 lint、debug APK、AndroidTest APK 编译、spotless/detekt 与源码 gate 通过。
 
 ```bash
 ./gradlew :tools:framework:test :runtime:quickjs:testDebugUnitTest \

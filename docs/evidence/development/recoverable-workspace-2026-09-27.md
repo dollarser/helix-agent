@@ -31,10 +31,10 @@
 
 ## 验证
 
-- `./scripts/check-all.sh --all`：exit 0。包含全工程 JVM tests、debug/release lint、Spotless、detekt、两渠道 debug/release APK、依赖锁及制品边界检查。日志：`build/recoverable-workspace/check-all.log`。
+- `./scripts/check-all.sh --all`：exit 0。包含全工程 JVM tests、debug/release lint、Spotless、detekt、两渠道 debug/release APK、依赖锁及制品边界检查。
 - storage：203 tests / 0 failures / 0 errors / 0 skipped；consumer：824 / 0 / 0 / 4；developer：869 / 0 / 0 / 4。跳过不计为通过。
-- `:app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`：最终测试源码编译通过，日志 `build/recoverable-workspace/android-test-final.log`。
-- 最终 `spotlessCheck detekt`：exit 0，日志 `build/recoverable-workspace/final-analysis.log`。
+- `:app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`：最终测试源码编译通过。
+- 最终 `spotlessCheck detekt`：exit 0。
 - 主机新增覆盖：可恢复异常与取消/未知异常区分、同一动作恢复丢失的默认目录、新空目录不修改共享文件/冻结请求。
 - 设备用例已补并编译：fork 不可用回退、丢失子目录恢复、授权验证失败、取消不创建分支、空目录分配失败回滚、提示重开及手动选择消除、目录选择失败留在对话框并重试成功。当前增量设备状态：`not requested`，未执行这些新增用例，历史 HXA-227 模拟器结果不覆盖本轮代码。
 - ownership review：本轮修改位于会话目录准入、存储绑定、UI 恢复入口及测试/文档；没有改动 Dispatcher、policy/effect owner 或既有请求执行路径。保留此前 HXA-227 未提交工作；本轮未 commit/push。

@@ -43,4 +43,4 @@ Affected modules: app, tools/automation
 
 ## 验证文件
 
-忽略目录 `build/install-regression-2026-10-05/`：`douyin-1.log`、`douyin-2.log`、`douyin-continue.log` 保留失败；`douyin-continue-2.log` 与 `coolapk-1.log` 为成功安装 fixture。当前工作树含大量先前未提交工作，本记录仅覆盖上述增量，不代表提交、推送或发布。
+抖音安装的前两次尝试及首次继续操作失败；再次继续安装及酷安安装夹具成功。当前工作树含大量先前未提交工作，本记录仅覆盖上述增量，不代表提交、推送或发布。

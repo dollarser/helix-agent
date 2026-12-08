@@ -20,11 +20,11 @@
 
 ## 验证记录
 
-对候选 `dd40563d` 实际编译的 `McpOAuthAttemptStore` 执行隔离 Java 探针：只创建 `build/oauth-merge-review/` 下独占临时目录，将 `../unrelated` 传给 store。结果 `consumeReturnedNull=true`、`unrelatedJsonSurvived=false`，断言 exit 1，确认非 attempt JSON 在解析失败时仍被删除。未触碰设备或真实用户文件。探针以本地提交 `a80bf832` 保存于候选分支 `scripts/debug/2026-09-21/OAuthAttemptBoundaryProbe.java`；日志 `build/oauth-merge-review/path-probe.log`。
+对候选 `dd40563d` 实际编译的 `McpOAuthAttemptStore` 执行隔离 Java 探针：只创建 `build/oauth-merge-review/` 下独占临时目录，将 `../unrelated` 传给 store。结果 `consumeReturnedNull=true`、`unrelatedJsonSurvived=false`，断言 exit 1，确认非 attempt JSON 在解析失败时仍被删除。未触碰设备或真实用户文件。探针以本地提交 `a80bf832` 保存于候选分支 `scripts/debug/2026-09-21/OAuthAttemptBoundaryProbe.java`。
 
-在候选工作树、共享 host slot 内运行 `./scripts/check-all.sh --all`：source 前置脚本和 docs/ADR 通过，i18n 失败，完整门禁未通过。日志为候选工作树 `build/oauth-merge-review/check-all.log`。
+在候选工作树、共享 host slot 内运行 `./scripts/check-all.sh --all`：source 前置脚本和 docs/ADR 通过，i18n 失败，完整门禁未通过。
 
-定向执行 `./gradlew :extensions:mcp:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`：exit 0，Gradle 8 秒。MCP 50 项通过；consumer App 690 项通过、4 项跳过；developer App 735 项通过、4 项跳过。其中 OAuth 命名套件为 MCP 13 项、App 各 9 项，全通过；这些既有测试未覆盖上述阻塞。日志为候选工作树 `build/oauth-merge-review/targeted-tests.log`。绕过 source 仅为诊断，不替代完整门禁。
+定向执行 `./gradlew :extensions:mcp:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`：exit 0，Gradle 8 秒。MCP 50 项通过；consumer App 690 项通过、4 项跳过；developer App 735 项通过、4 项跳过。其中 OAuth 命名套件为 MCP 13 项、App 各 9 项，全通过；这些既有测试未覆盖上述阻塞。绕过 source 仅为诊断，不替代完整门禁。
 
 ## 合并前应完成
 

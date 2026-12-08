@@ -55,13 +55,13 @@ Owner 授权将旧主库及不兼容的 Mobile Use 操作范围、终端宿主�
 
 覆盖安装后，主库可用即进入应用。旧终端记录和 Mobile Use 范围保留在原处，读取失败由对应功能报告。终端按照窗口身份读取绑定，一个旧窗口的记录不妨碍其他窗口。共享执行登记的局部恢复见下节。启动不会重放旧命令，也不会扩大 Mobile Use 权限。主库确需重建时，继续执行精确快照复核、前台确认以及非空终端记录的停机证明，最后重置主库。
 
-API 36 独占模拟器使用 v0.0.13 Developer Debug，写入非空旧窗口记录后冷启动，复现要求重启手机的页面。覆盖安装修复包后回到原正常页面，系统开机计数相同，旧记录字节一致。普通 Debug 设备测试另验证不兼容主库仍需确认才重建。覆盖安装回执在 `build/explicit-repeat/device36/upgrade.json`。
+API 36 独占模拟器使用 v0.0.13 Developer Debug，写入非空旧窗口记录后冷启动，复现要求重启手机的页面。覆盖安装修复包后回到原正常页面，系统开机计数相同，旧记录字节一致。普通 Debug 设备测试另验证不兼容主库仍需确认才重建。
 
 ## Decision history — 2026-12-01 新操作与旧登记的恢复
 
 共享执行登记的普通文件可读但内容损坏时，下一次登记保留原件，从仍有效的独立窗口绑定恢复可识别身份，并记录仍有未知归属。查询本身不改写登记。用户新建终端使用新的执行身份，物理容量由运行时判断。旧命令的结果保持原样，恢复过程不提交命令。同一次系统启动中，整套配置替换仍须处理未知执行可能占用配置的情况。新原生脚本的实际占用由 [QuickJS 服务](../runtime/003-quickjs.md#decision-history--2026-12-01-共享登记损坏后的原生执行)在提交前判断。严格更晚的 Android 开机计数可以证明该本地进程已经退出，旧命令的外部效果继续标为未知。窗口编号仅供显示，编号损坏时按可连接的窗口重排。
 
-API 36 Developer Debug 专用包验证了两种历史状态：未知记录多于物理槽位，以及共享登记截断且两个旧窗口编号冲突。两项均打开真实 PTY，写入命令并读回 `FRESH_SHELL_OK`。损坏用例核对只有新窗口获得编号 1，旧记录仍是 `UNKNOWN`，绑定未变。本轮 Debug 门禁通过，日用 API 36 Developer 覆盖安装后已核对设备 APK 摘要。重新构建的专用包在独立 API 36 模拟器上两项复测通过。回执分别在 `build/fresh-operation/debug-verified.log`、`build/fresh-operation/daily.json` 和 `build/fresh-operation/pty-retest/device36/instrumentation.txt`。
+API 36 Developer Debug 专用包验证了两种历史状态：未知记录多于物理槽位，以及共享登记截断且两个旧窗口编号冲突。两项均打开真实 PTY，写入命令并读回 `FRESH_SHELL_OK`。损坏用例核对只有新窗口获得编号 1，旧记录仍是 `UNKNOWN`，绑定未变。本轮 Debug 门禁通过，日用 API 36 Developer 覆盖安装后已核对设备 APK 摘要。重新构建的专用包在独立 API 36 模拟器上两项复测通过。
 
 ## Decision history — 2026-12-01 同次开机清除应用数据
 
@@ -77,7 +77,7 @@ API 36 Developer Debug 专用包验证了两种历史状态：未知记录多于
 
 证据层次：核读 [OpenCode 会话 schema](https://github.com/anomalyco/opencode/blob/e2bdcaea9b80eb296dc709a8a02e9c96f8814a29/packages/core/src/session/sql.ts#L89-L126) 的归属外键、会话内序号及消息分段身份；[Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/76d832d38/hermes_state_schema.py#L712) 的会话子项也使用 SQLite 外键；[Codex 可见历史索引](https://github.com/openai/codex/blob/76d282ae2ee10d1f8bd297eb29ffb2a3809dd3b8/codex-rs/state/migrations/0036_threads_visible_sort_indexes.sql) 按查询条件和排序定义，而非把所有列索引化。这些证明的是关系与读取实现，不是移动端通知、后台动作或跨库 ACID 先例。Helix 本地选择是按影响区分删除规则，并为恢复中的状态查找、最近历史和发生身份建索引；不让清理一条会话撤销外部副作用。Android 应用的文件、系统权限及 OS 调度仍不是 SQLite 事务的一部分。
 
-API 29（SQLite 3.22.0）及 API 36（3.44.3）模拟器使用实际 Room schema，在提醒事件、定时发生项、定时尝试各 50,000 行的合成库上执行 DAO 查询。按提醒取最近 30 项、取最近 100 条发生项及 200 条尝试均命中对应索引，均无需临时排序。每组计 30 次，按上述顺序，两台设备的最大读数分别为 1/1/2 ms 和 1/1/10 ms。中位数均低于 shell 毫秒显示精度；测量范围限于 SQLite。原始计划与样本位于 `build/persistence-cleanup/Helix_API_{29,36}/queries.json`。
+API 29（SQLite 3.22.0）及 API 36（3.44.3）模拟器使用实际 Room schema，在提醒事件、定时发生项、定时尝试各 50,000 行的合成库上执行 DAO 查询。按提醒取最近 30 项、取最近 100 条发生项及 200 条尝试均命中对应索引，均无需临时排序。每组计 30 次，按上述顺序，两台设备的最大读数分别为 1/1/2 ms 和 1/1/10 ms。中位数均低于 shell 毫秒显示精度；测量范围限于 SQLite。
 
 ## Decision history — 2026-12-03 最近历史的同刻边界
 
@@ -89,7 +89,7 @@ API 29（SQLite 3.22.0）及 API 36（3.44.3）模拟器使用实际 Room schema
 
 本轮 SQL 回执：旧索引不能覆盖新增的同刻排序键，三条查询都需临时 B-tree，发生项还需全表扫描。将三个历史索引分别扩展到对应的完整排序键后，已逐条核对两份 Room `1.json` 的索引 DDL 和数据库身份与 Debug KSP 生成实现一致。用导出 schema 建库，提醒事件、定时发生项和定时尝试各 50,000 行；在自启动只读 Helix_API_29（5690，SQLite 3.22.0）及 Helix_API_36（5692，3.44.3）上执行实际 DAO SQL。两端均按 reminderId 索引查找返回 30 行；发生项和尝试均按复合索引顺序读取至 LIMIT，分别返回 100、200 行；发生项关联按尝试主键查找。六个查询计划均无临时 B-tree。
 
-各查询预热两次后采样 30 次，中位数均显示为 0 ms（shell 毫秒精度，不表示零耗时）。按提醒、发生项、尝试顺序，API 29 实测最大值为 1/10/1 ms，API 36 为 1/2/3 ms。原始计划与样本在 `build/lifecycle-optimization/sql/Helix_API_{29,36}/queries.json`。此回执仅覆盖系统 SQLite，不代表页面或 Room Flow 端到端耗时。
+各查询预热两次后采样 30 次，中位数均显示为 0 ms（shell 毫秒精度，不表示零耗时）。按提醒、发生项、尝试顺序，API 29 实测最大值为 1/10/1 ms，API 36 为 1/2/3 ms。这些测量仅覆盖系统 SQLite，不代表页面或 Room Flow 端到端耗时。
 
 ## References
 

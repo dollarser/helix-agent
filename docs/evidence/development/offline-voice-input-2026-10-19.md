@@ -12,7 +12,7 @@
 
 ## 初轮模型结果（公开 WAV，非真实麦克风）
 
-实际命令：`scripts/local/debug/2026-10-19/run-asr-device.sh`，仅调用 `OfflineAsrDeviceTest` 和 `AsrModelComparisonDeviceTest`；两台均通过 4 项。日志保存在忽略的 `build/asr/emulator-asr-first.log` / `oneplus-asr-first.log`。原生库为本轮 ASR-only 初轮构建；后续 MPL-only 构建和最终候选需另记复测结果，不把初轮结果直接移给最终产物。
+实际命令：`scripts/local/debug/2026-10-19/run-asr-device.sh`，仅调用 `OfflineAsrDeviceTest` 和 `AsrModelComparisonDeviceTest`；两台均通过 4 项。原生库为本轮 ASR-only 初轮构建；后续 MPL-only 构建和最终候选需另记复测结果，不把初轮结果直接移给最终产物。
 
 三段相同公开夹具分别为中文 5.611 秒、中文 5.153 秒、中英混合 10.053 秒。每 100 ms PCM 推送一次；以尽快处理模式喂入，不等待墙钟，所以吞吐/第一字对应音频位置并非真实麦克风端到端延迟。比较循环采样 `Debug.getPss()`，耗时包含该采样开销；PSS 是完整测试进程的近似观测，不是模型独立峰值内存。顺序运行及 allocator 缓存也影响该值。
 
@@ -31,16 +31,16 @@
 
 ## 最终主机与设备结果
 
-最终源码、构建参数、ASR-only 依赖与 APK 的操作性哈希保存在忽略的 `build/asr/evidence/provenance.json`；两台安装后的 `base.apk` 哈希均与 `build/asr/candidate/asr-validation.apk` 相符。对应成功构建是 `device-candidate-build.log`（4 秒），不是任何失败构建残留 APK。R8 只完成主机构建和归属/资源检查，未安装到设备。正常 Standard Debug 另存 `build/asr/deliverables/Helix-Standard-debug.apk`，Advanced Debug 和两渠道 unsigned R8 在正常 `app/build/outputs/apk/` 目录；不发布、不推送。
+两台设备回读的 `base.apk` 均与本次成功构建（4 秒）的 ASR 验证包一致。已核对源码、构建参数和 ASR-only 依赖。两渠道普通 Debug 另行保留，两渠道未签名 R8 仅完成主机构建及归属和资源检查，未安装到设备，也未发布或推送。
 
 | 检查 | 实际结果 |
 | --- | --- |
 | `./scripts/check-all.sh --source` | 279 项主机测试通过；935 份文档、38 个 ADR、三语言 2350 key 一致与 secret scan 通过。负面夹具日志中的 FAIL/INCONCLUSIVE 是被测试的输入，不是真实设备失败 |
-| `gradlew spotlessCheck detekt :app:lintConsumerDebug :app:lintDeveloperDebug :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerRelease :app:assembleDeveloperRelease --offline` | 最终冻结输入一轮完整成功，1 分 40 秒，见 `build/asr/frozen-host-gate.log`。Consumer 1321 项、Developer 1456 项，零失败/错误；各 4 项既有外部输入检查因未提供当前输入跳过 |
+| `gradlew spotlessCheck detekt :app:lintConsumerDebug :app:lintDeveloperDebug :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerRelease :app:assembleDeveloperRelease --offline` | 最终冻结输入一轮完整成功，1 分 40 秒。Consumer 1321 项、Developer 1456 项，零失败/错误；各 4 项既有外部输入检查因未提供当前输入跳过 |
 | `scripts/check-lockfiles.sh` / `verify-variant-boundaries.sh` | 42 份依赖锁未变化；两渠道边界通过 |
 | `scripts/build-asr-assets.py --verify` / 主机归属与 ELF 检查 | 固定输入、生成物、18 项许可/来源材料通过；两 ABI JNI 不含 TTS JNI/eSpeak 合成符号，JNI/ORT 装载段为 16 KiB 对齐；这不是 16 KiB 设备实测 |
-| API36 ARM64 最终候选 | 7 项公开音频/控制器 + 4 项注入 UI + 3 项实际权限/录音/焦点测试，共 14 项通过，见 `build/asr/emulator-closeout.log` |
-| OnePlus 6T API34 最终候选 | 7 项公开音频/控制器测试通过，见 `build/asr/oneplus-closeout.log`；麦克风权限仍为 denied，未执行该机 AudioRecord/真实口述 |
+| API36 ARM64 最终候选 | 7 项公开音频/控制器 + 4 项注入 UI + 3 项实际权限/录音/焦点测试，共 14 项通过 |
+| OnePlus 6T API34 最终候选 | 7 项公开音频/控制器测试通过；麦克风权限仍为 denied，未执行该机 AudioRecord/真实口述 |
 
 边界检查覆盖模型缺失不录音、加载中取消、迟到解码不能覆写终态、错误录音读取、120 秒 PCM 样本上限、取消/切会话保持两份草稿、后台停止、编辑后显式加入草稿、真实系统权限拒绝/允许、静音录音结束与真实系统焦点丢失释放。模拟器实际 AudioRecord 检查全程先关闭宿主麦克风路由，只检查静音、结束、拒绝、焦点和释放，不称作真实麦克风语音识别。最终 `RECORD_AUDIO` AppOp 有结束时长而无 running；仅本轮 instrumentation 包/临时 XML 已清理，独立验证应用留下用于 Owner 自主体验。两个设备最终前台分别回到原 Advanced 终端/主界面，原有任务未被关闭，原两渠道安装未覆盖。
 
@@ -77,4 +77,4 @@ Owner 在十模型比较后明确要求使用当前方案正式接入。核查�
 
 再次执行普通构建（不传上述属性）：`:app:verifyAsrAssets :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerRelease :app:assembleDeveloperRelease --offline --console=plain`，全部成功。检查两渠道普通 Debug APK 中四个必要模型文件、许可目录和实验原生库排除；Standard 包名为 `com.helix.agent`，版本仍为 0.0.6 / code 1。文档检查通过（936 Markdown / 290 HXA）。本次没有修改运行代码，不重复计入前轮设备检查，也没有覆盖设备原安装或清除数据。
 
-常规可安装 Debug 产物保存在 `build/asr/deliverables/Helix-Standard-debug.apk` 和 `Helix-Advanced-debug.apk`；本地构建日志、产物校验记录分别为 `build/asr/formal-integration-build.log`、`build/asr/formal-integration-artifacts.json`。Release 构建通过只证明打包/R8，本轮没有签名发布或新增 Release 设备验收。真实口述仍待 Owner 主动体验。
+Release 构建通过只证明打包/R8，本轮没有签名发布或新增 Release 设备验收。真实口述仍待 Owner 主动体验。

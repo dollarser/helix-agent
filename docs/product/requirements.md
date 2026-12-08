@@ -113,7 +113,7 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 产品优先级以能力和任务完成率为主，而不是以审批数量或安全功能数量为主。Advanced 用户负责选择 Provider、开启能力、限定 scope、备份重要数据并承担自己确认的操作后果；Helix 负责不伪造结果、不隐瞒执行目标与数据去向、不在用户关闭能力后继续执行，也不允许模型替用户开启权限或产生批准。
 
-分发遵循 [ADR-PLATFORM-001](../adr/platform/001-distribution.md)：用户获取的是同一个 Helix 产品，Consumer 直接使用完整 Standard，Developer 直接使用 Advanced，不再在同一安装内切换能力档位。当前 consumer/developer 只是工程打包机制；最终 channel/flavor/applicationId 由 HXA-122 结合签名和升级证据决定。
+分发遵循 [ADR-PLATFORM-001](../adr/platform/001-distribution.md)：用户获取的是同一个 Helix 产品，Consumer 直接使用完整 Standard，Developer 直接使用 Pro（Advanced 能力），不再在同一安装内切换能力档位。0.1.0 直接分发两个 ARM64 APK，consumer 对应 Standard，developer 对应 Hilex Pro。正式包名和预览版安装路径见[正式版说明](releases/v0.1.0.md)。
 
 ## 4. 核心用户旅程
 
@@ -320,13 +320,13 @@ Advanced 扩大的是可选能力和可配置范围，不是绕过安全内核�
 
 ### 5.11 商店、官网分发与能力降级
 
-- Google Play、选定国内 Android 应用商店和官网都是正式目标渠道；产品界面不向用户提供能力档位开关；Consumer 为 Standard，Developer 为 Advanced，能力由渠道固定。
+- 0.1.0 通过 GitHub Releases 和 ModelScope 直接分发，Google Play 与国内应用商店分发另行决定；产品界面不向用户提供能力档位开关；Consumer 为 Standard，Developer 为 Advanced，能力由渠道固定。
 - Standard 必须保留 Provider/BYOK、Goal、Workspace/SAF、文件工作台、Browser、QuickJS、MCP/A2A/Skills、Android 基础工具、模板、恢复和审计，不得退化为聊天壳。
 - All-files、Accessibility、解释脚本、Tasker 等能力优先通过核心用途声明、显著披露、用户同意和渠道审核保留；只有明确政策条款或真实审核结果要求时，才对受影响渠道做最小替换或移除。
 - Google Play 当前不允许使用 Accessibility 自主发起、规划并执行 UI 动作；Play artifact 只提供审核允许的确定性、用户可理解自动化。该限制不扩展为官网或其他合法渠道的永久 Standard 限制。
 - Google Play 若以文件/文档管理核心用途申报 All-files，产品首页、商店描述和真实功能必须一致；未获批准时回退 SAF/MediaStore，但保留完整文件工作台。
 - PRoot/Subscriptions 在 developer 单 APK 的私有进程内，consumer 排除组件制品；渠道限制只影响对应 Capability，不删除无关能力。
-- 当前 consumer/developer flavor 和 applicationId 保持工程事实；HXA-122 决定稳定主 ID、渠道命名与升级路径，不能仅靠文档宣称跨 ID 原地升级。
+- Standard 正式包名为 `com.hilex.agent`，Pro 为 `com.hilex.agent.pro`。两者分别与同渠道预览版独立安装，原对话和设置保留在预览版。
 - 未安装 Runtime、未 Root、未开启 Accessibility、未配置 MCP 或未连接并启用 A2A Agent 时，相关工具不进入模型工具表，其余能力正常运行。
 - “以上架为目标”不等于保证第三方审核通过；只有真实提交、审核通过和可下载证据才能标记为已上架。每个国内目标商店在提交时单独核验，不套用 Google Play 或其他商店结论。
 

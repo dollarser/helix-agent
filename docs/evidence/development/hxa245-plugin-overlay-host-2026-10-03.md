@@ -1,8 +1,8 @@
 # HXA-245 Mobile Use 插件悬浮首版：主机审查记录
 
-日期：2026-10-03。范围：[HXA-245](../../completion-records/HXA-245.md)。基线 `main / 0619409dd1d7`；原有 Provider/恢复审查及文档改动保留。本记录生成时未提交、未推送；后续提交状态见任务页和模拟器收尾记录。起始工作树与差异保存在本地忽略目录 `build/hxa245/baseline-status.txt`、`baseline.diff`，不能把整个 dirty checkout 都归为本次悬浮功能。
+日期：2026-10-03。范围：[HXA-245](../../completion-records/HXA-245.md)。基线 `main / 0619409dd1d7`；原有 Provider/恢复审查及文档改动保留。本记录生成时未提交、未推送；后续提交状态见任务页和模拟器收尾记录。不能把整个 dirty checkout 都归为本次悬浮功能。
 
-**本机产物清理（2026-10-12）：** `build/hxa245/` 中的旧 APK、原始 gate 日志和工作树快照已退役删除。本文保留当时记录的实现审查和摘要结果，不表示这些原始文件仍可在本机读取。
+2026-10-12 已清理当时的本机生成物。本文保留当时记录的实现审查和摘要结果，不表示这些原始文件仍可在本机读取。
 
 本文保留追加设备请求之前的主机交付结果；所有者随后要求全量模拟器测试，当前执行与修复见[后续模拟器记录](hxa245-emulator-validation-2026-10-03.md)。下文 `not requested` 仅指当时的验收边界。
 
@@ -17,7 +17,7 @@
 
 ## 主机验证
 
-最终命令、结果及报告汇总在本地 `build/hxa245/`。运行入口为项目 Gradle、`scripts/check-all.sh` 和已有 `scripts/summarize-android-tests.py`；设备与真实 Provider 没有运行。
+最终验证的运行入口为项目 Gradle、`scripts/check-all.sh` 和已有 `scripts/summarize-android-tests.py`；设备与真实 Provider 没有运行。
 
 联合调用的任务列表：
 
@@ -27,7 +27,7 @@ scripts/check-all.sh --source
 scripts/check-all.sh --artifacts
 ```
 
-五份最终 APK 的 SHA-256 位于 `build/hxa245/apk-sha256.txt`。JVM XML 使用已有汇总器按模块分别写入 `*-final.json`，未混合模块或设备结果。
+JVM XML 使用已有汇总器按模块分别写入 `*-final.json`，未混合模块或设备结果。
 
 | 范围 | 测试报告 |
 | --- | --- |

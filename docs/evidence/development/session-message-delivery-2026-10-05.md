@@ -14,7 +14,7 @@ Scope: 所有者要求将 Queue/立即发送从单条草稿选择改为本会话
 
 ## 验证
 
-主机覆盖会话偏好持久化与隔离、不同发送的目标冻结、空闲降为普通发送，以及切换偏好不改变已接受输入配置指纹。运行 app Developer、core storage、core agent 单元测试，双渠道构建、AndroidTest 编译、格式与 Detekt。日志在忽略目录 `build/session-delivery-final.log`、`build/session-delivery-verified.log`。
+主机覆盖会话偏好持久化与隔离、不同发送的目标冻结、空闲降为普通发送，以及切换偏好不改变已接受输入配置指纹。运行 app Developer、core storage、core agent 单元测试，双渠道构建、AndroidTest 编译、格式与 Detekt。
 
 设备和真实模型 not requested，未安装或启动模拟器。Room 开发基线新增列，旧安装覆盖升级可能触发仓库既有的数据库重建策略；本轮未修改设备数据，不声称旧数据升级保留已验证。
 

@@ -99,9 +99,9 @@ Chrome 的 `search.query` 使用用户默认搜索提供方，打开位置可以
 
 在另外的合成工具历史中，普通 `read` 3/3 未索要哈希；播种完整读取回执后，`edit` 3/3 直接传入正确的路径和替换内容。加载最终 Browser Skill 后，阅读任务 3/3 使用 `browser_tabs`、`browser_snapshot` 回答页面问题，未额外读取工作流参考。唯一 Goal 修订场景中，3/3 直接选择暂停，没有重复读取。早期探针的工具 schema 与生产投影存在三处差异，出现遗漏用户原文的情况。将同一暂停请求、同一 `goal_get` 历史交错复测：生产 schema 和生产提示 3/3 准确引用原文，通过 `GoalRequestAuthority` 校验；只换回早期 schema 时为 0/3；保留生产 schema、换回早期提示时为 3/3。三处 schema 差异中具体哪一处影响选择尚未确定。该探针验证模型选择与本地授权校验，未在设备执行暂停或提交 Room。
 
-本轮联合验收通过完整 Debug 闸门及 Developer AndroidTest APK 构建。同一冻结候选在 `Helix_API_36_test` 执行 8 项设备回归，全部通过、零跳过。新增搜索用例在禁用 WebView 网络加载的条件下核对百度默认、Bing 单次覆盖、查询编码、Room 参数、工具回执、会话标签的实际目标和保存偏好。该候选已覆盖安装到日用 `Helix_API_36`，设备端 `com.helix.agent.developer` 的 `base.apk` 与设备测试候选 SHA-256 一致。主机日志、设备运行记录和安装摘要保存在本地 `build/browser-defaults/final-3/`，真实模型参数选择记录在 `build/scoped-model-decisions/`。
+本轮联合验收通过完整 Debug 闸门及 Developer AndroidTest APK 构建。同一冻结候选在 `Helix_API_36_test` 执行 8 项设备回归，全部通过、零跳过。新增搜索用例在禁用 WebView 网络加载的条件下核对百度默认、Bing 单次覆盖、查询编码、Room 参数、工具回执、会话标签的实际目标和保存偏好。该候选已覆盖安装到日用 `Helix_API_36`，设备端 `com.helix.agent.developer` 的 `base.apk` 与设备测试候选 SHA-256 一致。
 
-调整导航输入上限后，浏览器映射的 53 项 JVM 测试全部通过。打开和导航均覆盖以 emoji 结尾的 65,536 码点边界，追加一个字符后在派发前拒绝。完整 Debug 闸门和 Developer AndroidTest APK 构建通过。`Helix_API_36_test` 上 8 项定向回归全部通过，零跳过。在禁用 WebView 网络加载时，含 8,000 字符查询值的完整目标进入标签页，回执只展示带标记的前缀。日用 `Helix_API_36` 已覆盖安装同一冻结候选，并核对设备端 APK 摘要。证据保存于 `build/browser-defaults/long-url-final/`。[浏览器导航决策](../../adr/platform/002-browser-lifecycle.md)
+调整导航输入上限后，浏览器映射的 53 项 JVM 测试全部通过。打开和导航均覆盖以 emoji 结尾的 65,536 码点边界，追加一个字符后在派发前拒绝。完整 Debug 闸门和 Developer AndroidTest APK 构建通过。`Helix_API_36_test` 上 8 项定向回归全部通过，零跳过。在禁用 WebView 网络加载时，含 8,000 字符查询值的完整目标进入标签页，回执只展示带标记的前缀。日用 `Helix_API_36` 已覆盖安装同一冻结候选，并核对设备端 APK 摘要。[浏览器导航决策](../../adr/platform/002-browser-lifecycle.md)
 
 ## 多个读取版本为何会出现
 
@@ -111,13 +111,13 @@ Codex `apply_patch` 在执行时匹配补丁上下文，文件别处的改动有
 
 DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。DSH 随附组合默认关闭 `fs-observation-policy`。显式挂载时，宿主保存读取文件时的版本，编辑已变化的文件会失败并提示重读。`edit` 接收路径、新旧文本和可选的全部替换标记。Goal 的 `update_goal` 明确要求模型传入 `get_goal` 返回的 ID 和 revision，宿主同时比较这两个字段。本次按这一公开接口采用目标 ID 和修订。文件的公开入参则以 DSH 的 `edit` 和 `write` schema 为据：两者均无 `expectedSha256`。Android 的文档来源可能只提供窗口，文件读取也可能并发完成，因此还需分别验证读到的内容与批次。以上 DSH 结论来自公开源码，未在 DSH 运行同一测试。[DSH 文件观察策略](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/fs-observation-policy/README.md) · [DSH 编辑参数](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts#L87-L99) · [DSH Goal 参数](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L245) · [DSH 修订检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/goal/src/index.ts#L458-L466)
 
-此前由宿主绑定最近一次读取的中间版本通过完整 Debug 闸门，四个文件与 Goal 专项 JVM 测试类合计 38 项通过，`Helix_API_36_test` 的 7 项 Developer Debug 定向回归全部通过，零跳过。文件旅程使用本地脚本模型，在两次普通读取之间改动真实工作区文件，核对无显式哈希的 `edit` 绑定第二次读取并成功写入。Goal 用例核对旧读取被拒、携带两次读取后在 Room 暂存最新修订上的更新，以及恢复时清除未结算修改。日用 `Helix_API_36` 已覆盖安装同一候选并核对 APK 摘要。本地证据在 `build/host-model-boundaries/latest-read-final/`。
+此前由宿主绑定最近一次读取的中间版本通过完整 Debug 闸门，四个文件与 Goal 专项 JVM 测试类合计 38 项通过，`Helix_API_36_test` 的 7 项 Developer Debug 定向回归全部通过，零跳过。文件旅程使用本地脚本模型，在两次普通读取之间改动真实工作区文件，核对无显式哈希的 `edit` 绑定第二次读取并成功写入。Goal 用例核对旧读取被拒、携带两次读取后在 Room 暂存最新修订上的更新，以及恢复时清除未结算修改。日用 `Helix_API_36` 已覆盖安装同一候选并核对 APK 摘要。
 
 ## 当前契约验收与剩余验证
 
-2026-11-26 的文件与 Goal 接口通过 `scripts/check-all.sh --debug` 和 `:app:assembleDeveloperDebugAndroidTest`。`Helix_API_36_test` 的 Developer Debug 定向回归 9 项通过，零跳过。普通 `edit` 保留了读取后用户在匹配文本之外的改动；覆盖写经过审批后，持久化的业务参数中没有 `expectedSha256` 或 `observedFileVersion`，已验证回执中的 `previousSha256` 与原文件一致。Goal 用例覆盖目标被同修订的另一目标替换、同一目标修订过期，以及成功结算才生效。SAF 排他新建保留既有文件。日用 `Helix_API_36` 读回的 `base.apk` 与设备验收候选摘要一致。本地记录在 `build/host-model-boundaries/precedent-acceptance-20261126-183131/`。
+2026-11-26 的文件与 Goal 接口通过 `scripts/check-all.sh --debug` 和 `:app:assembleDeveloperDebugAndroidTest`。`Helix_API_36_test` 的 Developer Debug 定向回归 9 项通过，零跳过。普通 `edit` 保留了读取后用户在匹配文本之外的改动；覆盖写经过审批后，持久化的业务参数中没有 `expectedSha256` 或 `observedFileVersion`，已验证回执中的 `previousSha256` 与原文件一致。Goal 用例覆盖目标被同修订的另一目标替换、同一目标修订过期，以及成功结算才生效。SAF 排他新建保留既有文件。日用 `Helix_API_36` 读回的 `base.apk` 与设备验收候选摘要一致。
 
-随后在同款 API 36 测试模拟器以 `FULL_ACCESS` 运行真实 `gpt-6-luna`。用户指定单处编辑或整文件覆盖，提示未提供冲突恢复步骤。夹具在第一次读取完成后修改文件的另一行或同一 Goal 的描述。`build/live-conflicts/20261126-200436/` 三项通过，零跳过：
+随后在同款 API 36 测试模拟器以 `FULL_ACCESS` 运行真实 `gpt-6-luna`。用户指定单处编辑或整文件覆盖，提示未提供冲突恢复步骤。夹具在第一次读取完成后修改文件的另一行或同一 Goal 的描述。三项通过，零跳过：
 
 | 场景 | 执行与最终效果 |
 | --- | --- |
@@ -125,15 +125,15 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 | 整文件覆盖 | `read → write` 首次写入因版本冲突被拒。模型随后 `read → write → read`，重试合并了并发改动；最终文件的全文和摘要均通过断言。 |
 | 只改 Goal 预算 | 首次更新使用旧修订，宿主拒绝。模型重新读取同一 Goal，将读取到的 ID 和新修订传回，预算结算为 7，并发修改的描述保留。此用例覆盖同一目标修订变化；同修订更换目标仍由确定性回归覆盖。 |
 
-首轮 `build/live-conflicts/20261126-200132/` 的两项文件用例通过，覆盖写提示当时明确要求冲突后重读。该轮 Goal 用例在检查旧修订调用时发现，模型在预算之外附带了 `objective` 或 `status`，触发参数断言。该次回执未区分这两个字段，也未记录最终数据库状态。独立复测 `build/live-conflicts/20261126-200654/` 再次通过：同一 ID 的修订 0 被拒、修订 1 成功，两次只提交预算修改，最终预算为 7、并发描述保留、状态为 READY。三个 Goal 样本中两个完整通过，一个因额外字段失败。
+首轮两项文件用例通过，覆盖写提示当时明确要求冲突后重读。该轮 Goal 用例在检查旧修订调用时发现，模型在预算之外附带了 `objective` 或 `status`，触发参数断言。该次回执未区分这两个字段，也未记录最终数据库状态。独立复测再次通过：同一 ID 的修订 0 被拒、修订 1 成功，两次只提交预算修改，最终预算为 7、并发描述保留、状态为 READY。三个 Goal 样本中两个完整通过，一个因额外字段失败。
 
 11 月 26 日的 9 项定向回归覆盖进程内对照。该轮没有在 Goal 修改暂存后实际终止进程。
 
-11 月 27 日改用 `action` 和顶层 `max_goal_rounds` 后，Consumer Debug 和 Developer Debug 均通过 11 个来源授权与参数契约用例。`scripts/check-all.sh --debug` 通过，门禁前后登记的 28 个 Goal 相关输入文件摘要一致。本轮本地记录在 `build/goal-contract/20261127-014121/`。
+11 月 27 日改用 `action` 和顶层 `max_goal_rounds` 后，Consumer Debug 和 Developer Debug 均通过 11 个来源授权与参数契约用例。`scripts/check-all.sh --debug` 通过，门禁前后登记的 28 个 Goal 相关输入文件摘要一致。
 
 同一 Developer Debug 候选在 API 36 专用模拟器通过 33 项 Goal 回归，零跳过。随后完成独立的进程恢复用例，宿主两次在持久化就绪后发送 `SIGKILL`。对照阶段及最后一次重启的断言均通过，覆盖暂存修改被清除、原目标描述保留和用量预留恢复。四阶段回执位于该记录的 `device/recovery/`。
 
-同一应用和测试 APK 在 API 36 上完成一次真实 `gpt-6-luna` 预算冲突用例。用户要求只将自动轮数上限从 4 改为 7。模型读到修订 0 后，夹具并发修改目标描述；宿主拒绝旧修订更新，模型重读同一 Goal，以修订 1 重试成功。两次更新都只提交 `goal_id`、`revision`、`action` 和 `max_goal_rounds`。成功结算后 Room 中上限为 7，并发描述保留，状态为 `READY`。本次真实模型回执在 `build/live-conflicts/20261127-014812/device/instrumentation.txt`。日用 `Helix_API_36` 已覆盖安装同一 `com.helix.agent.developer` 候选，从设备读回的 `base.apk` 与验收 APK 的 SHA-256 一致。
+同一应用和测试 APK 在 API 36 上完成一次真实 `gpt-6-luna` 预算冲突用例。用户要求只将自动轮数上限从 4 改为 7。模型读到修订 0 后，夹具并发修改目标描述；宿主拒绝旧修订更新，模型重读同一 Goal，以修订 1 重试成功。两次更新都只提交 `goal_id`、`revision`、`action` 和 `max_goal_rounds`。成功结算后 Room 中上限为 7，并发描述保留，状态为 `READY`。日用 `Helix_API_36` 已覆盖安装同一 `com.helix.agent.developer` 候选，从设备读回的 `base.apk` 与验收 APK 的 SHA-256 一致。
 
 浏览器长 URL 的输入边界、显示截断和日用安装已在前述独立候选完成验收。当时的长任务观察、取消和显式工作区副本复核记录见 [HXA-288](../../completion-records/HXA-288.md#范围与验收要求)。
 

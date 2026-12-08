@@ -27,7 +27,7 @@ PRoot script/argv 审批卡依据 `ExecutionTargetType.LOCAL_PROOT` 展示共享
 
 ## Regression verification
 
-共享 host slot 下执行 `./gradlew :app:testDeveloperDebugUnitTest --tests com.hilex.app.proot.DetachedJobToolsTest --tests com.hilex.app.proot.LinuxRunToolTest --tests com.hilex.app.approval.ApprovalCardUiMapperTest :app:testConsumerDebugUnitTest --tests com.hilex.app.approval.ApprovalCardUiMapperTest spotlessCheck detekt`，exit 0，日志 `build/approval-network-tests.log`。developer 4 + 7 + 22 项、consumer 22 项，共 55 项，零失败/错误/跳过。
+共享 host slot 下执行 `./gradlew :app:testDeveloperDebugUnitTest --tests com.hilex.app.proot.DetachedJobToolsTest --tests com.hilex.app.proot.LinuxRunToolTest --tests com.hilex.app.approval.ApprovalCardUiMapperTest :app:testConsumerDebugUnitTest --tests com.hilex.app.approval.ApprovalCardUiMapperTest spotlessCheck detekt`，exit 0。developer 4 + 7 + 22 项、consumer 22 项，共 55 项，零失败/错误/跳过。
 
 新增用例使用真实 `DetachedJobTools.start()` v1 descriptor，分别断言 script 与 argv 展示联网及原命令；旧判据会令该用例失败。同步 PRoot 与 QuickJS 离线回归同时通过。
 

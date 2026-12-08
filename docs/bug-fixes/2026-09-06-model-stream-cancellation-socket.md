@@ -31,8 +31,6 @@ OkHttpWireClient.open 使用阻塞 execute，正文直接阻塞 source.read。�
 
 `./gradlew :provider:api:test :provider:openai-chat:test :provider:openai-responses:test :provider:anthropic:test :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`：Provider API 89、Chat 56、Responses 58、Anthropic 73 全通过；consumer JVM 291 项中 288 通过/3 项既有跳过，consumer Lint、APK、Spotless 通过。Detekt 仍既有 53 项，联合命令 exit 1。
 
-证据：`build/main-verification/goal-model-cancel-order-api34.log`（修复前失败）、`goal-model-cancel-wire-api34.log`（修复后 2/2）、`goal-model-cancel-wire-gates.log` 和 `goal-model-cancel-result.json`。更早的 `goal-model-cancel-api34.log` 是 fixture 在探测前创建绑定会话的准备错误，不能用作生产缺陷证据。
-
 ## Residual risk
 
 本次设备取消使用真实 HTTP 连接与本地脚本模型回复，不是真实模型服务，也不是模型流中实际 SIGKILL。其他协议设备中断、进程恢复、具体工具后端中断、其他 API 和全量矩阵仍待验证；真机与长稳未运行。

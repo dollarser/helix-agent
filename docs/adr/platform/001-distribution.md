@@ -41,7 +41,7 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 
 两渠道在手机本地自然日首次进入前台主界面时异步读取 ModelScope 公开更新清单。检查不阻塞启动，只有发现匹配本包名和 ABI 的更高版本才显示提示。自动检查失败时当天仍可在「设置 → 关于 Hilex」手动重试；应用关闭时不定时唤醒。关于页「下载」直接打开清单中匹配当前包名和设备 ABI 的最新 APK，即使当前已安装同一版本也可下载。发现新版本后仍需用户另一次点击才交给浏览器下载；浏览器下载完成和 Android 安装器的确认、包名/签名校验属于独立步骤，Helix 不声称已经验证 APK 或完成升级。
 
-固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/releases/update-manifest.json`。`0.0.15` 固定读取根 `resolve/master/update-manifest.json`：迁移时该清单只列真实旧包名的 `0.0.16` APK。最初发布的 `0.0.16` 读取正式清单，以预览包名选择同渠道正式包（`com.helix.agent` → `com.hilex.agent`；`com.helix.agent.developer` → `com.hilex.agent.advanced`）。正式包是独立安装，不是覆盖升级。`0.1.0` 及以后仅按自身正式包名选择，不回退到根入口。入口与实际发布可用性须在每次发布时独立验证；404 记录清单未发布的诊断日志。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，连接、读取超时各为 10 秒，协程取消时调用当前 OkHttp `Call.cancel()`；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，清单未发布、没有匹配制品及当前无需更新均显示「暂无可用更新」。网络或清单格式错误保留失败提示和重试入口。
+固定仓库为 `https://modelscope.cn/datasets/dollars/Helix`，正式版清单入口为该仓库的 `resolve/master/releases/update-manifest.json`。`0.0.15` 固定读取根 `resolve/master/update-manifest.json`：迁移时该清单只列真实旧包名的 `0.0.16` APK。修订版 `0.0.16` 读取正式清单，以预览包名选择同渠道正式包（`com.helix.agent` → `com.hilex.agent`；`com.helix.agent.developer` → `com.hilex.agent.pro`）。最初发布的 `0.0.16` 遇到正式 Pro 包名会拒绝整份清单，两个渠道的用户均可手动安装修订预览版或直接下载正式版。正式版与预览版独立安装。`0.1.0` 及以后仅按自身正式包名选择，不回退到根入口。入口与实际发布可用性须在每次发布时独立验证；404 记录清单未发布的诊断日志。读取最多 64 KiB、5 次 HTTPS 请求，总请求预算 20 秒，连接、读取超时各为 10 秒，协程取消时调用当前 OkHttp `Call.cancel()`；重定向仅限 ModelScope 自有域名。取消/关闭或离开界面后旧请求不得重新打开对话框或覆盖新结果。手动检查时，清单未发布、没有匹配制品及当前无需更新均显示「暂无可用更新」。网络或清单格式错误保留失败提示和重试入口。
 
 清单格式固定 `schemaVersion: 1`，`releases` 为 1–32 项数组。每项包含：
 

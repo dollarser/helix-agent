@@ -25,4 +25,4 @@ Mobile Use 展示包装器按真实会话范围、取消、期限、锁屏与对
 
 最终全仓 JVM、spotless/detekt、双渠道 lint/APK、Developer AndroidTest APK编译全部通过（退出0，最后一次Gradle1m46s）。定向19/19，无skip：AccessibilityPresentation 4、RootGrantPresentation 5、MobileUseAdmission 4、MobileUsePresentedExecutor 6。覆盖授权但未绑定、部分授权、无服务、Root当前拒绝/旧缓存、宿主已连接但另一消费者可修复、准入取消/期限/锁屏/范围/后端、隐藏期间接管、执行器异常和租约释放。源码门禁退出0，206主机夹具通过，文档、ADR、2242键三语言一致和secret检查通过；文档专项检查退出0（813 Markdown、254 HXA）。源码门禁的负向夹具会打印 FAIL_FUNCTIONAL，按最终退出码及总汇判断，不当作设备执行。
 
-原始日志保留 ignored `build/mobile-use-authorization-*.log`。Consumer/Developer APK及Developer设备测试APK按既有构建路径生成。设备、真实模型：not requested；未启动、操作或安装到模拟器/手机，未修改系统权限。仍需后续当前授权的真实后端恢复及工具任务验证，主机通过不能替代该验收或关闭历史真机黑屏/ANR边界。
+Consumer/Developer APK及Developer设备测试APK按既有构建路径生成。设备、真实模型：not requested；未启动、操作或安装到模拟器/手机，未修改系统权限。仍需后续当前授权的真实后端恢复及工具任务验证，主机通过不能替代该验收或关闭历史真机黑屏/ANR边界。

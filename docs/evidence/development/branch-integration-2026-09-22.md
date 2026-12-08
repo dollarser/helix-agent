@@ -16,7 +16,7 @@
 
 入口：`scripts/debug/2026-09-22/accept-branch-integration.py`，复用 owned runner 和严格结果收集器，覆盖 Marketplace、Connector、fork、压缩及 Goal；只使用本轮独占模拟器。
 
-最终日志：忽略目录 `build/branch-integration-20260922/final-verification.log` 与 `devices-3/`。文档终检为 `final-source.log`，`git diff --check` 通过。持有 `scripts/debug/2026-09-18/with-host-slot.py` 的共享 host slot，使用 JDK17，Gradle workers=2、parallel=false、daemon=false。
+文档源码终检通过，`git diff --check` 通过。持有 `scripts/debug/2026-09-18/with-host-slot.py` 的共享 host slot，使用 JDK17，Gradle workers=2、parallel=false、daemon=false。
 
 ```sh
 ./scripts/check-all.sh --all

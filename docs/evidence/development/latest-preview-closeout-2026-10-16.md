@@ -73,4 +73,4 @@ Owner 报告语音入口出现 test 应用。只读 Intent 查询确认两个 He
 
 最终证据核对脚本首轮使用不含焦点的 `dumpsys window windows` 子输出而失败，改读完整 `dumpsys window` 后通过；没有修改应用或推测前台状态。最终源码/文档门禁与 `git diff --check` 通过，后续文档和测试宿主提交与候选生产源码的差异另有清单。
 
-原始日志、APK 与签名/哈希清单归忽略的 `build/release-closeout-2026-10-16/`，临时驱动归忽略的 `scripts/local/debug/2026-10-16/`。不覆盖旧发布候选。正式商店、长期发行身份、完整 SBOM 与真机/OEM 验收保持各自边界；本次沿用 GitHub 开发预览范围，不据本地主机通过宣称已发布。
+临时驱动归忽略的 `scripts/local/debug/2026-10-16/`。不覆盖旧发布候选。正式商店、长期发行身份、完整 SBOM 与真机/OEM 验收保持各自边界；本次沿用 GitHub 开发预览范围，不据本地主机通过宣称已发布。

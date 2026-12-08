@@ -20,7 +20,7 @@
 
 ## 验证记录
 
-初始定向 API29：`ProotTerminalSessionDeviceTest` 2/2，6.844 秒，owned emulator exit 0，目录 `build/hxa197-product-service-api29-v1`。这是前版定向证据，后续版本加入取消协程释放和启动前到期检查，以最终门禁为准。
+初始定向 API29：`ProotTerminalSessionDeviceTest` 2/2，6.844 秒，owned emulator exit 0。这是前版定向证据，后续版本加入取消协程释放和启动前到期检查，以最终门禁为准。
 
 新增产品用例经真实应用服务、私有 Binder、前台 Service 和 PRoot：
 
@@ -33,8 +33,8 @@
 
 | 命令 | 实际结果 | 证据 |
 | --- | --- | --- |
-| `./scripts/check-all.sh --all` 后 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；格式/静态分析、主机测试、lint、双 flavor 构建、依赖锁与变体边界通过 | `build/hxa197-service-all-v2.log` |
-| `python3 scripts/verify-integrated-runtime-apks.py --build-type release` | exit 0；两 flavor 的组件、私有进程、specialUse 声明与发行排除边界通过 | `build/hxa197-service-release-v2.log` |
+| `./scripts/check-all.sh --all` 后 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；格式/静态分析、主机测试、lint、双 flavor 构建、依赖锁与变体边界通过 | — |
+| `python3 scripts/verify-integrated-runtime-apks.py --build-type release` | exit 0；两 flavor 的组件、私有进程、specialUse 声明与发行排除边界通过 | — |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API29 --port 5584 --output build/hxa197-service-runtime-api29-v2` | 46/46，51.874 秒，owned exit 0 | 同名目录 |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API36 --port 5586 --output build/hxa197-service-runtime-api36-v2` | 46/46，77.856 秒，owned exit 0 | 同名目录 |
 

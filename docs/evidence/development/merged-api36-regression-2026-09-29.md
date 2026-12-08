@@ -18,7 +18,7 @@
 - 旧恢复脚本先因默认入口改变失败，再在实际进程恢复后因工具 `INTERRUPTED` 旧预期失败。当前测试要求 Turn `INTERRUPTED`、运行中工具 `NEEDS_REVIEW`、未启动调用 `CANCELLED`，并验证没有新执行/模型调用、重复恢复不变。
 - 一次 consumer 启动在上一实例退出后因 ADB 暂存 serial 被独占检查拒绝，未执行任何测试；后改用独立端口，不绕过所有权保护。一次测试编译因项目不生成 BuildConfig 失败，改为检查实际包名。
 
-失败原始日志保留在 `build/merged-api36-*`；不将失败覆盖或计为通过。
+原始失败单列；不将失败覆盖或计为通过。
 
 ## 最终设备结果
 
@@ -38,8 +38,8 @@ consumer：`build/merged-api36-r5-consumer-suite/` 38/38；`build/merged-api36-r
 | OpenAI Chat Completions | chat-002、provider-003、provider-004 | 3/3 PASS | 同上 |
 | Anthropic Messages | chat-003、provider-005、provider-006 | 3/3 PASS | 同上 |
 
-总计9/9，九项终态均为 `Completed(finishReason=stop)`，单项端到端1.983–3.543秒，不是纯模型 tokens/s。证据 `build/merged-api36-r5-developer-recovery/sglang-protocols/` 含逐项 JSON、安装包哈希、源码 manifest、instrumentation 与9项汇总。测试入口只有一个 JUnit method，不将其误写为9个 JUnit methods；也不是完整P5或公开榜单。未覆盖此服务的视觉、长上下文、多工具并行及所有错误响应。
+总计9/9，九项终态均为 `Completed(finishReason=stop)`，单项端到端1.983–3.543秒，不是纯模型 tokens/s。测试入口只有一个 JUnit method，不将其误写为9个 JUnit methods；也不是完整P5或公开榜单。未覆盖此服务的视觉、长上下文、多工具并行及所有错误响应。
 
 ## 主机验证
 
-双渠道 app unit、Debug APK、AndroidTest APK 编译通过；双渠道 debug lint、spotlessCheck、detekt 通过。相关日志 `build/merged-api36-binding-build.log`、`build/merged-api36-final-lint.log`、`build/merged-api36-recovery-oracle-build-r2.log`。最终源码门禁通过（631 Markdown、214 HXA、35 ADR、1811 三语言键及 secret scan），日志 `build/merged-api36-final-source-r2.log`；`git diff --check` 通过。首次新增 bug-fix 记录缺少规范章节导致文档检查失败，已补齐并完整重跑源码门禁。
+双渠道 app unit、Debug APK、AndroidTest APK 编译通过；双渠道 debug lint、spotlessCheck、detekt 通过。最终源码门禁通过（631 Markdown、214 HXA、35 ADR、1811 三语言键及 secret scan）；`git diff --check` 通过。首次新增 bug-fix 记录缺少规范章节导致文档检查失败，已补齐并完整重跑源码门禁。

@@ -16,13 +16,13 @@ SkillLoader严格读取`user-invocable`和`disable-model-invocation`布尔值，
 
 ## 验证
 
-全仓`spotlessCheck detekt test`、双渠道Debug lint/APK/AndroidTest APK及storage测试APK通过。最终主机日志`build/hxa273-lock-host.log`退出0；此前补齐存储测试的`build/hxa273-host-final.log`退出0。最终source检查`build/hxa273-lock-source.log`退出0，206主机runner fixture、文档/ADR/三语言/secret通过；其中负向解析fixture的FAIL_FUNCTIONAL文本不是设备执行。
+全仓`spotlessCheck detekt test`、双渠道Debug lint/APK/AndroidTest APK及storage测试APK通过。206主机runner fixture、文档/ADR/三语言/secret通过；其中负向解析fixture的FAIL_FUNCTIONAL文本不是设备执行。
 
-Developer自有API36 arm64实例：会话技能选择、参数绑定、纯Skill资源、原生零工具内容、真实Qwen3.8-27B仅用户Skill读取，共5/5通过、0skip，冻结最终候选证据`build/hxa273-final-device/`。调用前模型目录与实际读取入口拒绝该用户Skill；宿主实际接受一次输入后，Qwen通过正常`skills.read`成功。新独立turn仍不可发现该Skill。测试仅使用合成内容，没有账号发送、手机动作或用户文件写入。
+Developer自有API36 arm64实例：会话技能选择、参数绑定、纯Skill资源、原生零工具内容、真实Qwen3.8-27B仅用户Skill读取，共5/5通过、0skip。调用前模型目录与实际读取入口拒绝该用户Skill；宿主实际接受一次输入后，Qwen通过正常`skills.read`成功。新独立turn仍不可发现该Skill。测试仅使用合成内容，没有账号发送、手机动作或用户文件写入。
 
-Storage独立测试APK在自有API36上17/17通过、0skip，`build/hxa273-storage-device-recheck/`包含Goal连续身份、跨会话隔离、接受/取消竞态、Room重开与持久撤销。所有设备实例由owned runner启动、记录hash并关闭，不借用日常模拟器。
+Storage独立测试APK在自有API36上17/17通过、0skip。所有设备实例由owned runner启动、记录hash并关闭，不借用日常模拟器。
 
-Standard同一自有API36、640dpi（270dp宽）、1.5倍字体的选择与参数输入2/2通过、0skip，`build/hxa273-final-consumer-narrow/`记录实际字体、制品和退出事实；控件保持可达。中文参数使用Compose输入断言，未将其当作拼音IME验收。
+Standard同一自有API36、640dpi（270dp宽）、1.5倍字体的选择与参数输入2/2通过、0skip；控件保持可达。中文参数使用Compose输入断言，未将其当作拼音IME验收。
 
 失败尝试保留：首次Developer5项有2个fixture前置错误——旧选择测试误选未在会话中选择的原生内容，新增模型fixture在连接测试前创建会话。修正为独立内置Skill及先probe再创建，原隔离/启停断言保留，随后完整5项通过。一次storage启动因刚关闭实例的端口尚不可绑定而未执行测试，改用另一空闲端口后完整17项通过。窄屏启动首次CLI密度值未获runner支持，未启动设备；runner增加有界640dpi和1.5字体选项后完整2项通过。早期编译/静态失败逐项修正，未放宽全仓门禁或删除行为断言。
 

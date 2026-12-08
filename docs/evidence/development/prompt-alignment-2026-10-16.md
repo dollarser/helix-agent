@@ -37,7 +37,7 @@ Scope: [HXA-296](../../completion-records/HXA-296.md)，Owner 要求当前完成
 
 ## 验证
 
-最终 `./scripts/check-all.sh --all` 退出 0。日志保存在忽略目录 `build/prompt-alignment-2026-10-16/`：`targeted-4.log` 为最终定向 JVM/Detekt 检查，`host-all-final.log` 为冻结生产源码后的完整门禁，`test-counts.txt` 为最终 JUnit XML 计数。局部格式化通过本地 init script 严格列举本轮 Kotlin 路径，未批量格式化既有改动。
+最终 `./scripts/check-all.sh --all` 退出 0。`host-all-final.log` 为冻结生产源码后的完整门禁，`test-counts.txt` 为最终 JUnit XML 计数。局部格式化通过本地 init script 严格列举本轮 Kotlin 路径，未批量格式化既有改动。
 
 | 检查 | 实际结果 |
 | --- | --- |

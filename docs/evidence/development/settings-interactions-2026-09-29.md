@@ -12,7 +12,7 @@
 
 ## 主机验证
 
-最终侧栏修复后的双渠道 app unit、debug lint、debug APK、AndroidTest APK、spotlessCheck、detekt 通过，876 个 Gradle tasks，日志 `build/interaction-accepted-gates.log`。此前 source gate 通过（619 Markdown、35 ADR、1815 三语言资源键），最终记录复核日志为 `build/interaction-accepted-source.log`；`git diff --check` 通过。首次新增编辑器封装的命名与长行检查失败，修复后重跑；不把失败轮计作通过。
+最终侧栏修复后的双渠道 app unit、debug lint、debug APK、AndroidTest APK、spotlessCheck、detekt 通过，876 个 Gradle tasks。此前 source gate 通过（619 Markdown、35 ADR、1815 三语言资源键）；`git diff --check` 通过。首次新增编辑器封装的命名与长行检查失败，修复后重跑；不把失败轮计作通过。
 
 新增 `HierarchicalNavigationDeviceTest` 四项返回/弹窗用例，以及 `ProviderContextRecoveryDeviceTest` 三项内存故障注入用例。后者不读写真实 Provider 或调用服务，只验证实际 Compose 编辑器的读取、检测、保存失败及重复提交控制。
 
@@ -20,7 +20,7 @@
 
 所有者延续当前手机安装测试授权，设备 PLC110 / Android 15 API 35 / developer debug。仅覆盖安装，不卸载、不清空应用数据，不调用真实模型或订阅服务。标准测试 runner 的临时语言选择已在结束后还原。
 
-最终 **8/8 passed**：`HierarchicalNavigationDeviceTest` 4/4、`ProviderContextRecoveryDeviceTest` 3/3、`ProviderSettingsFormDeviceTest` 1/1。命令为指定这三个类的 `am instrument -w -r -e class … com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner`；运行记录 `build/interaction-phone-r3.log`，原始结果 `build/interaction-phone/instrumentation.txt`。应用覆盖安装及重新冷启动成功，未请求模型、账号或网络能力探测。
+最终 **8/8 passed**：`HierarchicalNavigationDeviceTest` 4/4、`ProviderContextRecoveryDeviceTest` 3/3、`ProviderSettingsFormDeviceTest` 1/1。命令为指定这三个类的 `am instrument -w -r -e class … com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner`。应用覆盖安装及重新冷启动成功，未请求模型、账号或网络能力探测。
 
 前两轮均 7/8，侧栏返回失败。首轮还遇到 OEM 的测试组件启动确认，放行后第二轮仍复现；因此没有把产品缺陷归咎于设备弹窗。根因是 NavHost 内页比 shell 晚注册返回处理器，常驻外层处理器即使启用仍不能抢占。改为侧栏打开时注册，并覆盖 current/target 打开状态，原失败用例不变、第三轮 8/8。
 

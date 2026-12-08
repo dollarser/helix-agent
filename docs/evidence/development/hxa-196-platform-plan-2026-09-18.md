@@ -41,7 +41,7 @@ Android 14+ 要求声明匹配的 FGS 类型；通用开发命令使用 `special
 
 基线源码 `3f5039e4` 的完整主机与交互矩阵见[合并验证](merged-193-195-204-205-2026-09-18.md)。独立 worktree 另执行 `./gradlew :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest`，exit 0。
 
-`bash scripts/debug/2026-09-18/run-196-baseline.sh` exit 0：API29 为 35/35（36.020 秒），API36 为 35/35（51.439 秒），两次独占进程均正常退出。日志及制品身份位于 `build/hxa196-baseline-api29/`、`build/hxa196-baseline-api36/`；这些是现有 Runtime 回归，不是 detached 新功能证据。
+`bash scripts/debug/2026-09-18/run-196-baseline.sh` exit 0：API29 为 35/35（36.020 秒），API36 为 35/35（51.439 秒），两次独占进程均正常退出。这些是现有 Runtime 回归，不是 detached 新功能证据。
 
 ## 修改后的设备证据
 
@@ -70,7 +70,7 @@ bash scripts/debug/2026-09-18/run-196-runtime-regression.sh
 
 局部单测、完整 lint、Debug/Release 构建、35 个依赖锁均已通过。新增租期/启动取消单测 5 项通过。最终 APK 检查修正了 SDK 解码差异：`apkanalyzer` 对 `specialUse` 输出 `0x40000000`，按同一精确位值校验，不放宽类型要求。Debug 与 Release 边界均通过，debug-only 探针未进入 consumer 或 developerRelease。
 
-最终 `./scripts/check-all.sh --all` exit 0（`build/hxa196-final-gates.log`）；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0。忽略目录另保留首次完整运行及 APK 枚举修正复验日志 `build/hxa196-full-gates.log`、`build/hxa196-artifact-gates.log`、`build/hxa196-release-boundaries.log`。未运行 196 新代码的远端 CI；前述 main 全绿只证明基线。
+最终 `./scripts/check-all.sh --all` exit 0；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0。未运行 196 新代码的远端 CI；前述 main 全绿只证明基线。
 
 ## 提交前取消的持久化补修
 
@@ -86,7 +86,7 @@ bash scripts/debug/2026-09-18/run-196-runtime-regression.sh hxa196-cancel-regres
 python3 scripts/verify-integrated-runtime-apks.py --build-type release
 ```
 
-全部 exit 0。API29/36 各 7 项行为 + 1 项探针准备通过（35.252 / 81.536 秒），宿主独立主进程死亡检查通过；旧 Runtime 各 35/35（73.391 / 92.524 秒）。四个独占模拟器正常退出。四组 app SHA-256 均为 `e339100b8653e0485efa6d5cd95ff152e2128a95281d1b7207028a7ab25ae0eb`，test 哈希与上轮相同。日志在 `build/hxa196-cancel-*`；这是最终核心实现证据，不将前述首轮制品冒充补修后的制品。
+全部 exit 0。API29/36 各 7 项行为 + 1 项探针准备通过（35.252 / 81.536 秒），宿主独立主进程死亡检查通过；旧 Runtime 各 35/35（73.391 / 92.524 秒）。四个独占模拟器正常退出。四组均使用同一 app APK，test 哈希与上轮相同。这是最终核心实现证据，不将前述首轮制品冒充补修后的制品。
 
 产品工具注册、会话授权/预算接线、任务投影以及真机 HOME/锁屏/Doze 仍未关闭。模拟器成功不证明 Android force-stop 后继续执行，也不改变 Runtime 死亡不重放的契约。
 

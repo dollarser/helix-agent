@@ -39,7 +39,6 @@ Chromium 当前 [AwContents 源码](https://chromium.googlesource.com/chromium/s
 
 ## 证据
 
-忽略目录 `build/main-verification/` 下保留：
 
 - `soak-24h-api29/`
 - `raw-webview-api29/`
@@ -77,7 +76,7 @@ adb -s "$serial" shell am start -n com.helix.feature.browser.test/com.helix.feat
 adb -s "$serial" logcat -d -v threadtime
 ```
 
-省略 `autofillOnly` 即原生 WebView 创建/销毁路径。`created` 是最近一次日志批次，不是精确崩溃轮数。原始日志、系统/WebView 版本、APK hash 与独立结果 JSON 位于忽略目录 `build/webview-diagnostic/`。
+省略 `autofillOnly` 即原生 WebView 创建/销毁路径。`created` 是最近一次日志批次，不是精确崩溃轮数。
 
 生产代码未因此禁用 Autofill、替换 Context、强制 GC、周期重启或放宽门限。JNI 槽位创建/删除的具体 native 所有者及系统代理回收路径仍需分别定位；原有长稳 FAIL 和后置安排保留。
 

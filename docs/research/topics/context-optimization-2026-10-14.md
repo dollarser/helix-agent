@@ -175,7 +175,7 @@ python3 scripts/with-host-slot.py -- ./gradlew --offline --no-daemon \
   --tests com.hilex.core.agent.ContextReferenceConsistencyProbeTest
 ```
 
-本地证据根为 `build/context-optimization-review-2026-10-14/`：`baseline-head.txt`、`baseline-status.txt`、`baseline.diff`、`source-sha256.txt`、`context-tests.log`、`junit/`。探针位于 `scripts/debug/2026-10-14/local/context-reference-probe/`；这些是忽略的本机产物，不作为受版本控制文档的必需依赖，最小复现输入／断言已保留在 第 2.2 节。
+第 2.2 节保留了最小复现输入和断言。
 
 `./scripts/check-all.sh --source` 实际执行 exit 0：228 项 Python 主机脚本测试、861 份 Markdown／267 项 HXA 导航、37 份当前 ADR、1105 份生产源码国际化扫描／2292 个资源键及 Secret scan 均通过；日志为同目录 `source-gate.log`。其中报告器测试打印的 FAIL／INCONCLUSIVE 是受控失败夹具的预期输出，没有运行设备。`git diff --check` 通过；12 份关键源码 SHA-256 结束复核一致。
 

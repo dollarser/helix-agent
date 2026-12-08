@@ -25,7 +25,7 @@ Mobile Use 保持插件边界；本轮未改变会话授权、运行时凭据、
 
 ## 验证与审查记录
 
-所有原始结果、失败尝试、测试包、mapping 和合成截图位于忽略目录 `build/device-ux-2026-10-15/`。临时驱动位于 `scripts/local/debug/2026-10-15/`。以下数量按实际测试方法统计，针对同一方法的重复运行不累计成新增覆盖。
+所有原始结果、失败尝试、测试包、mapping 和合成截图按轮次分别记录。临时驱动位于 `scripts/local/debug/2026-10-15/`。以下数量按实际测试方法统计，针对同一方法的重复运行不累计成新增覆盖。
 
 | 检查 | 当前结果与范围 |
 | --- | --- |
@@ -67,4 +67,4 @@ Mobile Use 保持插件边界；本轮未改变会话授权、运行时凭据、
 
 临时模型转发已停止、ADB reverse 已移除、凭据文件不存在；本轮文本日志/配置检查未发现该凭据格式。四个自有隔离应用/测试包已卸载，自有设备临时 UI 文件已清理；日常两渠道数据库 identity 和会话计数与基线一致，无障碍设置恢复原值。未提交、推送或发布。
 
-最终测试签名 APK 和对应 mapping 位于 `build/device-ux-2026-10-15/isolated-release/`；实际模型与 Runtime 旅程使用的文案修复前 Release 冻结在 `isolated-release-model-tested/`，最终版本另做启动与持久结果展示复验，不混写为重新调用模型。原始日志分别为 `approval-host-final.log`、`approval-release-final.log`、`artifacts-closeout.log`、`release-artifacts-closeout.log`、`source-gates-final.log` 及各设备目录；去重统计为 `final-summary.json`，清理断言为 `cleanup.json`。普通 `app/build/outputs/` 已恢复默认包名/双 ABI 输出。
+实际模型与 Runtime 旅程使用文案修复前冻结的 Release，最终版本另做启动与持久结果展示复验，不混写为重新调用模型。主机、Release 和各设备分别核对，结果已去重并检查清理状态。普通 `app/build/outputs/` 已恢复默认包名/双 ABI 输出。

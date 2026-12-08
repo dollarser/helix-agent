@@ -31,7 +31,6 @@ GoalEditor 与 GoalReminderControls 将 IllegalStateException 转为本地化错
 
 最终 GoalEditor、提醒/预算/删除 UI、删除协调器、实际 HTTP 模型取消组合 API 34 11/11。`./gradlew :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`：consumer/测试 APK、JVM 288 通过/3 项既有条件跳过、consumer Lint 与 Spotless 通过；Detekt 仍既有 53 项，联合命令 exit 1。
 
-证据：`build/main-verification/goal-editor-cancel-before-api34.log`、`goal-editor-cancel-final-api34.log`、`goal-editor-cancel-final-gates.log`、`goal-editor-cancel-result.json`。
 
 ## Residual risk
 

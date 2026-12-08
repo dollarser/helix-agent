@@ -4,7 +4,7 @@
 
 ## 授权与边界
 
-所有者要求补齐上轮推荐功能，复核并修复相关问题，可以准备接入 Helix，但**不得实际接入**；另有代理正在修复 Helix。本轮只新增 `scripts/debug/2026-10-01/ffmpeg-ready/` 与本记录，生成文件全部位于 ignored `build/ffmpeg-ready-2026-10-01/`。不修改 app/core/runtime/provider、Gradle、Manifest、ToolRegistry、ADR/HXA 当前实施顺序，不提交、不推送，不运行 ADB/模拟器/真机或真实账户。
+所有者要求补齐上轮推荐功能，复核并修复相关问题，可以准备接入 Helix，但**不得实际接入**；另有代理正在修复 Helix。本轮只新增 `scripts/debug/2026-10-01/ffmpeg-ready/` 与本记录。不修改 app/core/runtime/provider、Gradle、Manifest、ToolRegistry、ADR/HXA 当前实施顺序，不提交、不推送，不运行 ADB/模拟器/真机或真实账户。
 
 源码仓库开始基线：`05e910039e03095d98649d96a9e64a3a71bcb078`；并行工作区并不干净。以下结果绑定独立实验配方、源码归档、工具链和产物哈希，不代表该工作区的其他修改已验收。
 

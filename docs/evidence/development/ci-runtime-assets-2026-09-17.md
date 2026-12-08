@@ -20,8 +20,8 @@
 
 - `ruby scripts/debug/2026-09-17/validate-ci-yaml.rb`：workflow YAML 解析通过。
 - `./scripts/check-all.sh --source`、`git diff --check`：通过。
-- 默认资产重建如上失败，日志保存在忽略的 `build/ci-investigation/default-assets.log`；未删失败场景或放宽校验。
-- 使用 `HELIX_ROOTFS_ARCHIVE=<本地锁定raw-tar> ./scripts/build-proot-assets.sh`：exit 0；三个Termux包重新下载并校验、归档hash匹配、360个ELF全部通过aarch64/16 KiB门禁并完成资产放置。源文件位于现有主工作树的忽略资产目录，不入 Git；日志为 `build/ci-investigation/archived-assets.log`。这是已知归档的资产准备验证，不是从滚动镜像重建成功或干净远端下载证明。
+- 默认资产重建如上失败；未删失败场景或放宽校验。
+- 使用 `HELIX_ROOTFS_ARCHIVE=<本地锁定raw-tar> ./scripts/build-proot-assets.sh`：exit 0；三个Termux包重新下载并校验、归档hash匹配、360个ELF全部通过aarch64/16 KiB门禁并完成资产放置。源文件位于现有主工作树的忽略资产目录，不入 Git。这是已知归档的资产准备验证，不是从滚动镜像重建成功或干净远端下载证明。
 
 所有者随后授权推送验证。修复分支 `codex/ci-sdk-bootstrap` 已推送；[锁定资产预发布](https://github.com/dollarser/helix-agent/releases/tag/runtime-assets-20260917) 提供上述 raw tar、runtime-lock 与来源/许可证说明，不是应用发行。`HELIX_ROOTFS_ARCHIVE_URL` 配置为该版本固定资产地址，下载仍经过原有 hash 与 ELF 门禁。当前快照记录到远端准备完成，CI最终结果以修复分支的实际 Actions 为准，不预先声明通过；HXA-193 升级恢复和其他设备验收仍独立开放。
 
@@ -43,7 +43,7 @@
 
 原夹具用150ms/20ms sleep制造完成乱序，繁忙runner不保证线程在该窗口内启动/完成；RecordingSink又以非线程安全MutableList接收并发事件。修正仅限测试：首调用等待其余两次审计记录完成的CountDownLatch，记录器改用CopyOnWriteArrayList。保留并加强断言：实际结算顺序必须2→3→1，而返回结果仍1→2→3；有界等待防止回归造成挂死。不修改生产调度器、不删除测试或增加忽略规则。
 
-本地 `./gradlew :tools:framework:test spotlessCheck detekt --console=plain` 通过；原始报告保留在 `build/ci-investigation/framework-suite-xml`。独立JVM重复入口 `bash scripts/debug/2026-09-17/repeat-scheduler-order.sh` 已执行成功，10/10轮通过；逐轮强制执行同一测试任务，不以Gradle缓存命中算重复验证。
+本地 `./gradlew :tools:framework:test spotlessCheck detekt --console=plain` 通过。独立JVM重复入口 `bash scripts/debug/2026-09-17/repeat-scheduler-order.sh` 已执行成功，10/10轮通过；逐轮强制执行同一测试任务，不以Gradle缓存命中算重复验证。
 
 ## 最终验证与开发基线收口（2026-09-18）
 

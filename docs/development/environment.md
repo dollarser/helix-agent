@@ -27,7 +27,7 @@ CLI/SDK Android 打包路线已停止；当前第三方订阅协议适配器是 
 | JDK | 17 | AGP 9.3 默认/最低 JDK |
 | Android Gradle Plugin | 9.3.2 | 9.3 当前补丁版；修复 9.3 lint/JDK 17 问题 |
 | Gradle Wrapper | 9.5.0 | AGP 9.3 最低/默认 |
-| Kotlin Android plugin | 2.3.21 | Android 官方 AGP 9.3 示例组合 |
+| Kotlin JVM / Compose 插件 | 2.3.21 | Android 模块使用 AGP 内置 Kotlin |
 | compileSdk | 37 | HXA-197 termlib 0.2.1 要求；targetSdk 仍为 36 |
 | targetSdk | 36 | 与 compileSdk 分别维护，不从编译版本推断目标行为 |
 | minSdk | 29 | 统一 scoped storage 时代行为，降低兼容分支 |
@@ -62,7 +62,7 @@ M0 已按下表创建 `gradle/libs.versions.toml`。当前构建和 lockfile 是
 | 图片 EXIF | `androidx.exifinterface:exifinterface` | `1.4.2`（全量回归修复平台 EXIF Lint，保留 ADR-AGENT-003 边界） |
 | WebView compat | `androidx.webkit:webkit` | `1.17.0` |
 | MCP Client | `io.modelcontextprotocol:kotlin-sdk-client` | `0.15.0` |
-| MCP HTTP engine | `io.ktor:ktor-client-okhttp`, `ktor-client-sse` | `3.5.2` |
+| MCP HTTP engine | `io.ktor:ktor-client-okhttp`（SSE 传递依赖 `io.ktor:ktor-sse`） | `3.5.2` |
 | Root | `com.github.topjohnwu.libsu:core`, `service` | `6.0.0` |
 | Unit test | JUnit4 | `4.13.2` |
 | AndroidX test | core/runner `1.7.0`、ext JUnit `1.3.0`、Espresso `3.7.0` | version catalog 固定 |
@@ -106,12 +106,13 @@ export PATH="${JAVA_HOME}/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emu
 sdkmanager \
   "cmdline-tools;latest" \
   "platform-tools" \
-  "platforms;android-36" \
   "platforms;android-37.0" \
   "build-tools;36.0.0" \
   "ndk;28.2.13676358" \
   "cmake;3.31.6"
 ```
+
+运行使用 API 36 `android.jar` 的 MCP/A2A Android spike 时，另装 `sdkmanager "platforms;android-36"`。
 
 接受许可证：
 
@@ -140,7 +141,7 @@ sdkmanager --list_installed
 
 - `java -version` 与 `./gradlew --version` 的 Launcher/Daemon JVM 都必须是 17。
 - `./gradlew --version` 显示的 Gradle 自带 Kotlin 版本不是项目 Kotlin plugin 版本；项目版本只以 `gradle/libs.versions.toml` 为准。
-- `sdkmanager --list_installed` 必须至少包含 Platform 36 与编译用 Platform 37.0、Build Tools 36.0.0、Platform Tools、NDK 28.2.13676358 和 CMake 3.31.6。
+- `sdkmanager --list_installed` 必须至少包含编译用 Platform 37.0、Build Tools 36.0.0、Platform Tools、NDK 28.2.13676358 和 CMake 3.31.6。
 - 不依赖开发机的全局 Gradle，所有构建只使用 `./gradlew`。
 
 ## 5. 模拟器和真机矩阵
@@ -163,11 +164,13 @@ dependencyLocking {
 }
 ```
 
-首次生成：
+校验全仓依赖锁：
 
 ```bash
-./gradlew dependencies --write-locks
+./scripts/check-lockfiles.sh
 ```
+
+脚本启用 spike 和 Release smoke，逐项目解析 `dependencies --write-locks`。锁文件发生变化时，脚本保留差异并以失败退出，供审查。
 
 提交 `gradle.lockfile`/各模块 lock file。升级时禁止无关锁文件大面积漂移。
 
@@ -209,11 +212,11 @@ PRoot library：:runtime:proot-app:assembleDebug / assembleRelease
 CLI Runtime library：:runtime:cli-app:assembleDebug / assembleRelease
 ```
 
-developer APK 内置 PRoot/RootFS 与订阅 Runtime 模块，通过非导出的 `:proot`、`:subscriptions` 私有进程按需运行；这些进程共享主 App UID、数据访问和网络权限，不是独立 APK，也不提供离线或凭据隔离保证。consumer 排除这些模块，QuickJS 仍使用 isolated UID。CI 验证最终 APK 的组件、进程及制品边界，契约见 [ADR-RUNTIME-001](../adr/runtime/001-execution-domains.md)。
+developer APK 内置 PRoot/RootFS 与订阅 Runtime 模块，通过非导出的 `:proot`、`:subscriptions` 私有进程按需运行；这些进程共享主 App UID、数据访问和网络权限，不是独立 APK，也不提供离线或凭据隔离保证。consumer 排除这些模块。两个渠道的 QuickJS 均按原生访问设置和调用参数选择隔离 UID 或应用 UID 的私有进程，详见 [QuickJS 决策](../adr/runtime/003-quickjs.md)。CI 验证最终 APK 的组件、进程及制品边界，契约见 [ADR-RUNTIME-001](../adr/runtime/001-execution-domains.md)。
 
-发布角色与 Gradle 名称分开：Standard 是 Google Play、国内 Android 应用商店与官网的完整产品；Standard 和 Advanced 分别使用 `consumer` 和 `developer` flavor，构建任务与 APK 路径沿用这两个名称。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
+Standard 是面向商店的完整产品。0.1.0 的两个渠道均通过 GitHub 和 ModelScope 直接分发。Standard 和 Pro 分别使用 `consumer` 和 `developer` flavor，构建任务与 APK 路径沿用这两个名称。`proot-app` / `cli-app` 是现有模块名称，不表示需要用户另外安装 Runtime APK。
 
-正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.pro`（Advanced）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Advanced 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
+正式安装包的 applicationId 分别为 `com.hilex.agent`（Standard）和 `com.hilex.agent.pro`（Pro）；Runtime library 没有独立 applicationId。变体使用 `developerImplementation` + `src/developer` 隔离 Pro 模块，不仅依赖运行时 feature flag 隐藏 consumer 入口。
 
 Release 已启用 R8 代码与资源优化，Debug 保持可调试。默认 APK 含 arm64-v8a/x86_64；分别生成未签名分发候选并验证最终边界：
 
@@ -239,13 +242,7 @@ RootFS 以 XZ 存储，安装后内容不变；详见[本轮验证](../evidence/
 - 用户真实文件和通知
 - 下载后的 RootFS
 
-调试 Provider 推荐通过 App 设置 UI 输入。instrumentation 如需 secret，从本机环境注入只用于手工 smoke，不写入 BuildConfig 和 APK：
-
-```text
-HELIX_TEST_BASE_URL
-HELIX_TEST_MODEL_ID
-HELIX_TEST_API_KEY
-```
+调试 Provider 推荐通过 App 设置 UI 输入。Developer 的 `SelfHostedSmokeTest` 通过 instrumentation 参数 `-e realSelfHosted true` 启用本地 Ollama 测试。可用 `-e helix.smoke.host HOST` 指定主机（模拟器默认 `10.0.2.2`，端口固定为 `11434`），用 `-e helix.smoke.model MODEL` 指定模型；省略模型时使用服务返回的第一个模型。
 
 自动 CI 使用 FakeProvider/MockWebServer，不调用付费模型。
 
@@ -356,23 +353,24 @@ Android UI、持久化恢复、生命周期或平台能力变化时，按影响�
 
 构建 PRoot 资产时按现行脚本准备：
 
-- Python 3.11+，仅用于确定性下载/解包/生成 manifest。
+- Python 3.11+（含 `lzma`），用于资产准备和 RootFS 的 XZ 打包。
 - `curl`、`sha256sum` 或 `shasum -a 256`。
-- `readelf`/`llvm-readelf` 检查 ABI 和动态依赖。
-- 许可证清单生成器。
+- `bsdtar` 解包 Termux `.deb`（Ubuntu 的包名为 `libarchive-tools`）。
+- JDK 17 和仓库 Gradle Wrapper，用于运行 `:runtime:proot-core:assetGate` 检查 ELF 架构和段对齐。
+- `--rebuild-rootfs` 和 `--generate-lock` 需要 Docker；默认流程使用已锁定的 RootFS 归档。
 
 脚本必须：
 
 - 只接受固定 HTTPS URL。
 - 验证 size 和 SHA-256。
-- 输出 `runtime-lock.json`。
+- 默认读取 `runtime-lock.json` 核验资产；仅 `--generate-lock` 写入锁文件。
 - 不使用 `curl | sh`。
 - 不从 mutable branch 构建 release binary。
 - 保存上游 source archive hash。
 
 ## 11. 当前 CI 与后续扩展
 
-当前 [Android CI](../../.github/workflows/ci.yml) 按变更选择 source、debug、full，具体门禁、缓存、手动完整验证和证据见 [CI 分层](verification-matrix.md#history-ci)。Action 固定 commit SHA；当前制品是 consumer/developer 两个主 App Debug APK，PRoot/订阅 Runtime 内置于 developer，不再是额外 Runtime APK。
+当前 [Android CI](../../.github/workflows/ci.yml) 按变更选择 source、debug、full，具体门禁、缓存、手动完整验证和证据见 [CI 分层](verification-matrix.md#history-ci)。Action 固定 commit SHA。debug 档构建并检查两个 flavor 的 Debug APK，full 档还检查 Release APK。CI 上传运行时输入供同一工作流使用，并保存构建报告与诊断，不上传应用 APK。
 
 远端 CI 不运行模拟器、真机或付费模型；HXA 设备、真实账号和发行验收分别执行。CI 缓存不包含 secret、Runtime home 或真实 Provider/A2A 响应。不要用源码检查通过推断 Android 构建通过，也不要用 Debug 档代替 HXA 完整主机门禁。
 
@@ -393,15 +391,20 @@ Android UI、持久化恢复、生命周期或平台能力变化时，按影响�
 3. Clone 仓库；允许 Android Studio 生成本机 `local.properties`，但确认其被 Git 忽略。
 4. 执行工具链诊断和 Gradle Wrapper 验证。
 5. 只做主机构建时无需设备；当前已获授权的设备任务再准备/启动相应 AVD 或连接指定真机。
-6. 先构建双主 App 变体，再执行当前 HXA 在验收矩阵中的命令。
+6. 先按下列命令准备锁定的 PRoot 和语音资产，再构建双主 App 变体，再执行当前 HXA 在验收矩阵中的命令。
 7. 不配置真实 Provider secret 也必须能完成基础构建和自动测试；网络协议测试使用 fixture/FakeProvider/MockWebServer。
 
 新开发者或编码 Agent 在没有任何业务 secret 的情况下，最低必须能够：
 
 ```bash
-git clone <helix-repository>
+git clone <helix-repository> Helix
 cd Helix
 ./gradlew --version
+./scripts/build-proot-assets.sh
+python3 scripts/build-asr-assets.py
+python3 scripts/prepare-asr-download-assets.py
+python3 scripts/build-tts-assets.py
+python3 scripts/prepare-vad-assets.py
 ./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug
 ./gradlew :runtime:proot-app:assembleDebug :runtime:cli-app:assembleDebug
 ./gradlew test lintConsumerDebug lintDeveloperDebug
@@ -433,7 +436,7 @@ git diff --check
 | 缺少 Platform/Build Tools/NDK/CMake | 对照第 4.2 节重新运行 `sdkmanager`，再用 `--list_installed` 验证；不要随意把项目版本改成机器碰巧已有的版本。 |
 | `adb` 显示 `unauthorized`/`offline` | 解锁设备并确认调试指纹，重新插拔或冷启动 AVD；仍失败时先停止测试，不用 `pm grant` 或关闭安全检查规避。 |
 | 有多个设备，测试跑错目标 | 用 `adb devices -l` 确认目标，在当前终端临时设置 `ANDROID_SERIAL` 后再运行 connected test。 |
-| 共享模拟器上安装失败或测试类突然不存在 | 停止继续覆盖安装，确认设备是否被其他任务占用，并核对主包、test APK、companion、applicationId 和 provider authority；无法确认空闲时改用独立 AVD。 |
+| 共享模拟器上安装失败或测试类突然不存在 | 停止继续覆盖安装，确认设备是否被其他任务占用，并核对主包、test APK、applicationId 和 provider authority；无法确认空闲时改用独立 AVD。 |
 | AVD 无法启动或极慢 | 核对镜像 ABI 与主机架构，优先冷启动并检查可用磁盘/虚拟化；不要把 x86_64 结果记录成 arm64 证据。 |
 | 依赖突然要求 compileSdk 37 | 先检查 version catalog、lockfile 和依赖 diff；197 已显式升级 compileSdk 37，targetSdk 仍为 36；不得绕过依赖 metadata。 |
 | Gradle 输出 Kotlin 2.3.20，但 catalog 是 2.3.21 | 前者是 Gradle 自带 Kotlin，后者才是项目 Kotlin plugin；以 catalog 和 resolved dependency 为准。 |

@@ -18,7 +18,7 @@
 
 独立 API36 ARM64 Standard 与 Advanced 最终各 4/4，通过被动 UI 不打开维护、实际适配三次查询不启动 :proot 进程、入口失败显示／仅显式点击重试清除错误，以及 Standard 模式无 Linux 管理入口。实际维护 Activity 的启动／安装／修复未执行，原 E2E 用例只更新当前 API 调用并编译，不据此宣称真实维修通过。
 
-已查看浅色与暗色／1.3 字体组件截图，文案、错误、按钮可见；这是实际 Compose 组件的合成夹具，不是 Standard 新增 Linux 页面或全应用视觉矩阵。原始证据位于忽略的 `build/architecture-closeout-2026-10-26/`：`accepted-debug-gate.log`、最终 `consumer-accepted/`／`developer-accepted/`（实际 APK 哈希、JUnit、组件截图及进程退出）、`test-counts.json`。两实例均关闭，未发送真实模型请求。早期共享资源映射编译失败已保留，原因是四项状态文案此前仅在 Developer，已按共享 UI 所有权移入 main；不借此扩大 Standard 的运行能力。纯 JVM／实际 Compose／真实 Runtime 启动／模型效果分开报告。日常包未更新，本轮设备仅独立模拟器；不清日常数据、使用真机或发送真实模型请求。
+已查看浅色与暗色／1.3 字体组件截图，文案、错误、按钮可见；这是实际 Compose 组件的合成夹具，不是 Standard 新增 Linux 页面或全应用视觉矩阵。两实例均关闭，未发送真实模型请求。早期共享资源映射编译失败已保留，原因是四项状态文案此前仅在 Developer，已按共享 UI 所有权移入 main；不借此扩大 Standard 的运行能力。纯 JVM／实际 Compose／真实 Runtime 启动／模型效果分开报告。日常包未更新，本轮设备仅独立模拟器；不清日常数据、使用真机或发送真实模型请求。
 
 
 ## 最终候选与交付范围

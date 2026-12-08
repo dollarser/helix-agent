@@ -9,13 +9,13 @@
 - 模型必须正常完成、有至少一个有效所选来源 ID，拒绝伪造引用、无引用、拒答、截断、工具调用。引用身份有效不代表内容事实正确；用户可展开冻结片段核对。
 - RUNNING/READY/FAILED/INTERRUPTED 存入独立问答记录；取消/重启不自动重发。确认前来源版本和 Provider 配置变化使发送失效。
 - 显式保存原子创建 DRAFT 笔记和冻结引用并登记笔记 ID，重复保存幂等；后续来源删除不破坏已保存引用，不自动标已核对。
-- `library.db` schema 2 只新增问答表；已检查 Room 生成的 1→2 操作仅 CREATE TABLE，没有删表、重建或清数据；五份既有来源/笔记/FTS 表导出结构逐项相等（`build/knowledge-qa/evidence/schema-additive.json`）。此为保留当前已收集资料的加法变更，没有历史预览兼容层；既有会话数据库不改。
+- `library.db` schema 2 只新增问答表；已检查 Room 生成的 1→2 操作仅 CREATE TABLE，没有删表、重建或清数据；五份既有来源/笔记/FTS 表导出结构逐项相等。此为保留当前已收集资料的加法变更，没有历史预览兼容层；既有会话数据库不改。
 
 ## 主机验证
 
-冻结输入后 `build/knowledge-qa-host-final.log`：双渠道 Debug/AndroidTest、R8 Release、JVM、Debug lint 和 detekt 全部成功，4 分 4 秒；`build/knowledge-qa-static-final.log` 格式化与静态门禁通过。JVM Standard 1317、Advanced 1452，各四项既有外部 profile 条件跳过；Storage 242，无失败/错误。新增检索单测两渠道各四项。
+冻结输入后，双渠道 Debug/AndroidTest、R8 Release、JVM、Debug lint 和 detekt 全部成功，4 分 4 秒；格式化与静态门禁通过。JVM Standard 1317、Advanced 1452，各四项既有外部 profile 条件跳过；Storage 242，无失败/错误。新增检索单测两渠道各四项。
 
-`scripts/check-all.sh --source` exit 0，日志 `build/knowledge-qa-source-final.log`：279 主机脚本测试、950 文档/295 HXA、40 ADR、国际化 2365 键及秘密扫描通过。门禁自己的失败/恢复夹具输出不是设备故障。完整门禁包含重复确认的并发幂等修复。
+`scripts/check-all.sh --source` exit 0，279 主机脚本测试、950 文档/295 HXA、40 ADR、国际化 2365 键及秘密扫描通过。门禁自己的失败/恢复夹具输出不是设备故障。完整门禁包含重复确认的并发幂等修复。
 
 ## 设备与真实模型
 
@@ -32,7 +32,7 @@
 
 两渠道偏好字节（排除进程诊断）、麦克风/通知授予、精确闹钟 app-op、时区和 IME 均与本轮基线一致；测试 APK 移除，普通应用保留。所有问答 fixture 使用独立数据库并清理；不使用私人资料、麦克风、扬声器或真实通知。
 
-实际候选、源码/测试输入摘要及 JVM XML 汇总：`build/knowledge-qa/evidence/provenance.json`；双渠道 APK 归 `build/knowledge-qa/deliverables/Helix-{Standard,Advanced}-{debug,test,release-unsigned}.apk`。安装与 instrumentation 日志在 `build/knowledge-qa/devices/emulator-5554/`。Release 未签名，仅证明 R8 构建，设备功能验证使用普通 Debug。
+主机验证核对了候选、源码与测试输入及 JVM 报告，设备验证核对了安装包与 instrumentation 结果。Release 未签名，仅证明 R8 构建，设备功能验证使用普通 Debug。
 
 ## 保留限制与后续
 

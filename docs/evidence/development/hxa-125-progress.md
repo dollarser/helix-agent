@@ -206,7 +206,7 @@ bash scripts/accept-hxa-125-workbuddy.sh <dedicated-api36-serial> build/main-ver
 
 真实样本 JVM 测试覆盖四个 Skill staging/commit 后的全部文件字节一致性。Android 专项走真实 ContentResolver/ConnectorService/SkillRepository，校验 ZIP hash、默认禁用、显式启用/读取正文及全部 references、停用和移除；导入前后 MCP 注册列表不变，不连接真实服务。每个 API 的单个测试方法遍历两个包和全部四个 Skill，不能把方法数写成服务调用数。
 
-原始日志位于本地忽略目录 `build/main-verification/workbuddy-sample/`。真实样本测试在无输入环境下仍为显式 opt-in，不能把默认跳过当成功。
+真实样本测试在无输入环境下仍为显式 opt-in，不能把默认跳过当成功。
 
 剩余边界：这两个市场包的导入验收补齐 WorkBuddy 真实样本缺口；账号级配置中的其他端点仅作结构检查，没有证明其握手、认证或业务兼容。市场包没有认证字段，`needsCredential=false` 只说明配置未声明凭据，不能推断服务可匿名调用。Skill 中宿主名称/工具名仍原样保留，不承诺原文可在 Helix 自动完成 GitHub/可灵任务。独立 bearer 服务的无效凭据、拒绝、厂商撤销与重连仍待账号；HXA-125 保持 in progress，不提前启动 HXA-126。
 

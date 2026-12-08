@@ -15,7 +15,7 @@
 
 ## 命令与结果
 
-环境为 Java 17 和已配置的 Android SDK。重型工作通过共享 host slot 串行；日志和冻结 APK 保存在忽略的 `build/hxa129/`。
+环境为 Java 17 和已配置的 Android SDK。重型工作通过共享 host slot 串行。
 
 ```sh
 python3 scripts/with-host-slot.py -- ./scripts/check-all.sh --all
@@ -26,10 +26,10 @@ python3 scripts/with-host-slot.py -- python3 scripts/accept-hxa-129-connectors.p
   --output build/hxa129/matrix-r2
 ```
 
-- 开工基线：`build/hxa129/baseline.log`，完整主机门禁通过。
-- 最终主机门禁：`build/hxa129/full-host-r3.log`，exit 0；格式、Detekt、多变体 Lint、全模块 JVM 测试、debug/release 构建、36份依赖锁、APK flavor/进程边界及订阅 Runtime 边界通过。
-- 收口文档后的 `./scripts/check-all.sh --source`：`build/hxa129/final-source-r2.log`，exit 0；524份Markdown、202项HXA、36份ADR、1607组资源键及Secret扫描通过。
-- 设备矩阵：`build/hxa129/matrix-r2/summary.json`，六批 exit 0；四象限各46项应用回归、3项强杀恢复，双 API 各38项存储测试，合计272项通过。
+- 开工基线的完整主机门禁通过。
+- 最终主机门禁 exit 0；格式、Detekt、多变体 Lint、全模块 JVM 测试、debug/release 构建、36份依赖锁、APK flavor/进程边界及订阅 Runtime 边界通过。
+- 文档收口后，`./scripts/check-all.sh --source` exit 0；524份Markdown、202项HXA、36份ADR、1607组资源键及Secret扫描通过。
+- 设备矩阵六批 exit 0；四象限各46项应用回归、3项强杀恢复，双 API 各38项存储测试，合计272项通过。
 
 | 设备 | 应用回归 | 安装中强杀后的新进程验证 | 存储迁移/回归 |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ python3 scripts/with-host-slot.py -- python3 scripts/accept-hxa-129-connectors.p
 
 MCP 发送测试使用真实本地 HTTP/JSON-RPC 协议往返，但显式给测试服务注入 Advanced LAN permit；不表示 consumer 产品开放了 LAN。验证连接前关闭时零连接、连接后关闭时零 tools/call，以及发送后卸载仍能结算且延后清理 Secret。待审批测试走真实 Dispatcher、broker 和 Room，批准旧卡片后断言 TOOL_DISABLED、执行次数为零、历史保留；不依赖远端账号。
 
-前期失败已保留在 `build/hxa129/device-first`、`device-r3`、`device-r4`：分别发现 Skill 移除留下空 hash 目录导致重装失败、协议 fixture 使用了不支持的 HTTP 导入格式、端点 ID 超过64字符。生产问题已修正；协议 fixture 单独替换为显式 LAN 测试配置，不放宽导入规则。
+前三轮分别发现 Skill 移除留下空 hash 目录导致重装失败、协议 fixture 使用了不支持的 HTTP 导入格式、端点 ID 超过64字符。生产问题已修正；协议 fixture 单独替换为显式 LAN 测试配置，不放宽导入规则。
 
 此次不证明真实 OAuth 服务、OEM/Doze、断电耐久性或全产品设备套件。HXA-125/126 的账号边界继续单独记账；不 push、合并、发布，也不执行远端 CI。
 

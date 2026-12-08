@@ -2,7 +2,7 @@
 
 日期：2026-09-27。基准 HEAD `7a2f47290f6f995f64847be6a203a0f83c6d5a3b`，dirty=true（本次实现）。设备、真实 Provider：not requested。
 
-**本机产物清理（2026-10-12）：** `build/hxa227/` 中的旧 APK、评测运行目录及原始日志已退役删除。本文保留当时的摘要结果和边界，不表示这些原始文件仍可在本机读取。
+2026-10-12 已清理当时的本机生成物。本文保留当时的摘要结果和边界，不表示这些原始文件仍可在本机读取。
 
 ## 命令与结果
 
@@ -27,9 +27,9 @@ git diff --check
 
 以上最终命令 exit 0。Python 18 tests；fresh host baseline 8 groups PASS（9 个选定 test methods；所在测试类全量执行）。同源自比较只验证比较器接受一致控制条件，不证明 candidate 提升。
 
-完整 host gate 日志：`build/hxa227/host-gate-final.log`，BUILD SUCCESSFUL。model 148、storage 180、agent 204；consumer 812（4 skip）、developer 857（4 skip），均 0 failure/error。条件 skip 仍为已有外部 Connector profile/本地归档输入条件，不计为 PASS。
+完整主机门禁结果为 BUILD SUCCESSFUL。model 148、storage 180、agent 204；consumer 812（4 skip）、developer 857（4 skip），均 0 failure/error。条件 skip 仍为已有外部 Connector profile/本地归档输入条件，不计为 PASS。
 
-原始 host XML、源码 manifest、context、run、envelopes、summary 位于 `build/hxa227/host-baseline-final/`；汇总与 APK hash 位于 `build/hxa227/verification-summary.json`。这些是本地 ignored 输出；公开记录只保留范围和身份，不提交机器路径或原始运行环境 properties。
+原始主机 XML、源码清单、模型上下文、请求封装、运行汇总及 APK 摘要仅保存在本机。公开记录只保留范围和身份，不提交机器路径或原始运行环境 properties。
 
 ## 身份
 

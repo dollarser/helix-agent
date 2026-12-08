@@ -40,7 +40,6 @@ Mobile Use `0.2.0` 已在 Advanced/developer 接入全机/指定应用许可、�
 
 最终联合入口：`scripts/debug/2026-10-02/validate-hxa243-host.sh`。
 
-主机目录：`build/hxa243/host-20261003-005044-76259/`。
 
 ```text
 BUILD SUCCESSFUL
@@ -57,9 +56,9 @@ BUILD SUCCESSFUL
 
 ## 机器证据与复验
 
-- `build/hxa243/host-acceptance.json`：日志/代码/五份APK的SHA-256，重点逐用例报告及App跳过项。
-- `build/hxa243/source-closeout.log`：文档回填后的源码门禁。
-- `build/hxa243/artifacts-final.log`：实际两渠道APK检查。
+日志/代码/五份APK的SHA-256，重点逐用例报告及App跳过项。
+文档回填后的源码门禁。
+实际两渠道APK检查。
 - `scripts/debug/2026-10-03/summarize-hxa243-host.py`：汇总明确的主机、源码和制品日志；`--verify-inputs` 校验提交前后代码和五份APK身份，不触发设备。
 
 Git状态以实际提交为准；APK、原始日志及机密数据不提交。历史无关debug脚本不混入本轮提交。

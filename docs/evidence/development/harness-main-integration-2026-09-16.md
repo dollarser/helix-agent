@@ -23,6 +23,6 @@
 
 ## 验证与退役顺序
 
-在main执行`./scripts/check-all.sh --all`并通过，日志`build/harness-main-merge-check-all.log`；源码、主机、lint、Debug/Release构建、35个锁文件与最终制品边界全部通过。新增记录再次通过源码门禁，日志`build/harness-main-merge-source-final.log`。设备源码与已验证Harness一致，本次不重复设备矩阵；原结果可从上述归档追溯。
+在main执行`./scripts/check-all.sh --all`并通过；源码、主机、lint、Debug/Release构建、35个锁文件与最终制品边界全部通过。新增记录再次通过源码门禁。设备源码与已验证Harness一致，本次不重复设备矩阵，设备结果沿用此前已验的同一源码。
 
 合并提交后确认Harness HEAD是main祖先、源工作树仍干净且HEAD未变化、归档完整，然后使用`git worktree remove`移除原工作树。保留`worktree-harness-2.0`本地分支引用用于追溯，不删除其他工作树。最终结果以实际Git历史和交付回复为准。

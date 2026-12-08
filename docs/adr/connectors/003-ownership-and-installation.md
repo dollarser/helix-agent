@@ -27,7 +27,7 @@ Connector 安装同时涉及 Skill 快照、注册记录、端点配置和凭据
 
 端点不因 URL 相同而跨包共享账号。安装归属不是 Tool Approval，实际调用继续通过现有 Dispatcher、Capability、Policy 和授权解析。
 
-软件包版本、持久安装 revision、运行实例 incarnation 与用户授权分别表达。内容、启用状态不变的原生冷启动仅重建进程投影，不写库或递增安装 revision；健康 repair 不替换绑定、不写库。实际内容/启停变化或丢失投影的必要 repair 才经过原 CAS 发布。宿主 APK 更新由当前实例绑定识别，不单凭升级事件增加安装 revision。预发布阶段内置 package 及当前工具声明版本固定为 1；普通详情仅显示包版本，不显示内部安装 revision。两渠道拥有各自安装历史，计数可不同；历史审计版本和所有 CAS/选择计数不回退。
+软件包版本、持久安装 revision、运行实例 incarnation 与用户授权分别表达。内容、启用状态不变的原生冷启动仅重建进程投影，不写库或递增安装 revision；健康 repair 不替换绑定、不写库。实际内容/启停变化或丢失投影的必要 repair 才经过原 CAS 发布。宿主 APK 更新由当前实例绑定识别，不单凭升级事件增加安装 revision。0.1.0 内置插件的包版本及当前工具声明版本仍为 1；普通详情仅显示包版本，不显示内部安装 revision。两渠道拥有各自安装历史，计数可不同；历史审计版本和所有 CAS/选择计数不回退。
 
 原生工具的持久用户偏好以稳定 pluginId/runtimeId 和工具名识别，版本不构成权限变化。只读写当前稳定来源键，不保留旧带版本来源键的启动迁移或双轨读写；来源主体/runtime 变化不继承同名工具的偏好。Mobile Use 授权继续由用户配置和持久会话选择身份派生，安装 revision 或非权限配置变化不撤销它。单次调用证明与实际 execution binding 的边界见 [ADR-PERMISSIONS-003](../permissions/003-dispatch-and-audit.md)。
 
@@ -109,7 +109,9 @@ UI、模型目录和诊断使用同一只读投影，表达准确来源及原因
 
 ### 10. 原生贡献与 Browser 默认选择（HXA-276）
 
-插件是交付及能力贡献单元，传输按真实执行边界选择；原生、进程/IPC 适配和 MCP 均进入同一工具治理链。Mobile Use 保持 native，不为对齐参考产品增加 MCP 回环。宿主保有系统授权、连接服务与 Agent 执行所有权；插件不拥有第二个 ModelClient/AgentLoop。
+插件是交付及能力贡献单元，传输按真实执行边界选择；原生、进程/IPC 适配和 MCP 均进入同一工具治理链。Standard 和 Pro 均打包 Browser 与 Documents；Pro 另含 Mobile Use 和 Chat Reply。[渠道依赖](../../../app/build.gradle.kts)
+
+Mobile Use 保持 native，不为对齐参考产品增加 MCP 回环。宿主保有系统授权、连接服务与 Agent 执行所有权；插件不拥有第二个 ModelClient/AgentLoop。
 
 内置插件在 `plugin.json` 的 `extensions` 对象中使用 `com.hilex.agent` 键声明 `runtime`。宿主只从这个键读取原生绑定；外部导入包里的声明仅生成组件诊断。
 
@@ -404,7 +406,7 @@ YouTube 实际会话首次保存因缺少 `versionCode` 被拒，补 `unknown` �
 
 Claude Code 用按需读取的 Markdown 笔记积累经验，Codex 与 Agent Skills 将通用技能和按需参考分开。AppAgent 在手机探索后复用对控件的观察。Helix 把通用操作指导保留在 `android-ui-task`，由插件私有目录保存各应用的路线，以便在不同项目中按当前会话对该包的授权读取。正文作为不可信参考，每一步仍要在当前界面核验。跳过敏感路线，避免写入真实输入、账户信息、令牌和授权选择。[Claude Code memory](https://code.claude.com/docs/en/memory) · [Codex skills](https://learn.chatgpt.com/docs/build-skills) · [Agent Skills 规范](https://agentskills.io/specification) · [AppAgent](https://github.com/mnotgod96/AppAgent)
 
-验收：完整 Debug 门禁通过。Developer Debug 在 API 36 模拟器实跑 7 项，全部通过、无跳过：覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。日用模拟器覆盖安装了与验收包 SHA-256 相同的 APK，主页面启动成功；已有 YouTube 三步搜索路线经一次性外部转换并读回核对，旧快照保留。此次验证的是经验保存和复用，不是实时 YouTube 搜索或热度排序。证据：`build/youtube-markdown/debug-gate-3.log`、`build/youtube-markdown/device-accepted/`、`build/youtube-markdown/daily.json`。
+验收：完整 Debug 门禁通过。Developer Debug 在 API 36 模拟器实跑 7 项，全部通过、无跳过：覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。日用模拟器覆盖安装了与验收包 SHA-256 相同的 APK，主页面启动成功；已有 YouTube 三步搜索路线经一次性外部转换并读回核对，旧快照保留。此次验证的是经验保存和复用，不是实时 YouTube 搜索或热度排序。
 
 ## Decision history — 2026-12-03：创建操作经验时省略修订
 
@@ -424,7 +426,7 @@ Helix 的文件执行器按原会话授权包划定可访问范围。派发及�
 
 宿主在 Room 固定包目录及唯一工具 `write`。模型可为一个直接 `.md` 子文档命名，`overwrite` 和 `append` 必须省略或为 `false`。首次调用后，只有原调用的框架审计证明执行前因 `INVALID_ARGUMENTS` 拒绝时，才可更正一次，且仅限原调用选定的文件和工具。效果未知时沿原调用身份只读复核具体文件，不自动重放。
 
-API 36 Developer Debug 诊断候选的内置模型实测通过：首轮操作后用 `write` 新建经验，第二轮在新会话中用 `read` 读取；首次应用操作对应的模型请求包含原读取调用、文档路径及完整正文。两轮页面结果均与当轮输入一致。未选插件的对照请求未携带经验正文。逐轮证据见 `build/workflow-learning-G471jZ/evidence.json`。
+API 36 Developer Debug 诊断候选的内置模型实测通过：首轮操作后用 `write` 新建经验，第二轮在新会话中用 `read` 读取；首次应用操作对应的模型请求包含原读取调用、文档路径及完整正文。两轮页面结果均与当轮输入一致。未选插件的对照请求未携带经验正文。
 
 ## Decision history — 2026-12-04：插件私有命名空间更名
 

@@ -2,7 +2,7 @@
 
 日期：2026-09-30。分支 `main`，基点 `7480141bafc677115df63d09a6afa5c7c733d36a` 加现有未提交工作树。此次未提交、推送、安装或启动设备，也未调用真实模型服务/账号。不能把本结果写成 clean commit 或完整产品设备验收。
 
-源码指纹：Kotlin/Gradle Kotlin 与 src XML 的排序 SHA-256 清单摘要 `1085ba25af8d25d11cf660f7c8dfaf928b71234bcb85caaaff81812c9b7cd964`。本地清单位于 `build/r1-source-manifest.sha256`，含既有工作树改动；不是只对 R1 单独提交的验证。
+源码指纹：Kotlin/Gradle Kotlin 与 src XML 的排序 SHA-256 清单。含既有工作树改动；不是只对 R1 单独提交的验证。
 
 ## 最终门禁
 
@@ -16,9 +16,9 @@
   :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
 ```
 
-完整本地日志 `build/r1-acceptance.log`。`test` 包含工程/Spike JVM 测试；未受影响的任务可由 Gradle 判定 UP-TO-DATE，不声称所有 case 均强制重跑。AndroidTest APK 只编译，未执行 instrumentation。
+`test` 包含工程/Spike JVM 测试；未受影响的任务可由 Gradle 判定 UP-TO-DATE，不声称所有 case 均强制重跑。AndroidTest APK 只编译，未执行 instrumentation。
 
-`check-all.sh --source` 最终 exit 0，日志 `build/r1-source-acceptance.log`：文档/ADR、脚本测试、国际化与 secret scan 全部通过。`git diff --check` exit 0。源码 gate 不代表设备通过。
+`check-all.sh --source` 最终 exit 0，文档/ADR、脚本测试、国际化与 secret scan 全部通过。`git diff --check` exit 0。源码 gate 不代表设备通过。
 
 ## 关键报告
 

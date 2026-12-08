@@ -138,13 +138,13 @@ Material Files 和 Amaze File Manager 只作为路径、冲突、长任务和 Ro
 
 ### 5.1 定位与授权
 
-Mobile Use 是 Advanced/developer 的 host-native 插件，复用现有 Dispatcher、工具授权、视觉输入和会话产物，不拥有另一套规划或任务引擎。Standard/consumer 不打包其无障碍服务、手势或截图实现。
+Mobile Use 是 Hilex Pro（`developer`） 的 host-native 插件，复用现有 Dispatcher、工具授权、视觉输入和会话产物，不拥有另一套规划或任务引擎。Standard（`consumer`） 不打包其无障碍服务、手势或截图实现。
 
 用户在全局 Mobile Use 插件配置中选择全手机或指定应用，会话仅保存插件选择。无持久范围记录时采用稳定的全手机默认；损坏或读取失败不能回落全手机。指定应用必须非空。有效 Scope 由原 Conversation、持久选择标识、全局范围及显示/共享设置派生；范围或显示设置改变使旧凭据失效。重复开启不改身份，关闭再开启生成新身份。配置或查看系统授权不自动选择会话，也不启动模型任务。
 
 用户配置持续有效，直到显式关闭/修改；锁屏、系统服务中断、重启和调用失败只影响物理执行。运行节点/frame/后端实例仍是短期凭据，重新连接后重新观察，不重放旧动作。没有额外 TTL/动作数配额。全局配置写入失败时当前进程 fail closed。
 
-指定应用选择器支持名称/包名搜索和用户/系统/已选分类，包含无 launcher 或已停用组件并展示真实状态。Advanced 单独声明 QUERY_ALL_PACKAGES，Standard 不包含；范围受 Android 当前用户/资料夹可见性约束，不宣称查询其他用户。大集合完整存储，审计引用使用规范化全范围摘要，不截断实际许可。具体授权及配置返回选择契约见 [权限 ADR](../adr/permissions/001-session-authorization.md)。
+指定应用选择器支持名称/包名搜索和用户/系统/已选分类，包含无 launcher 或已停用组件并展示真实状态。仅 Pro 的 [AndroidManifest.xml](../../app/src/developer/AndroidManifest.xml) 声明 `QUERY_ALL_PACKAGES`；范围受 Android 当前用户/资料夹可见性约束，不宣称查询其他用户。大集合完整存储，审计引用使用规范化全范围摘要，不截断实际许可。具体授权及配置返回选择契约见 [权限 ADR](../adr/permissions/001-session-authorization.md)。
 
 ### 5.1.1 Android 无障碍底层与应用服务的区别
 
@@ -320,7 +320,7 @@ P2 高权限：ui.*, root.*
 | --- | --- | --- |
 | Tasker | 实现官方 Android automation plugin 的 action/event/state；允许 Tasker 调用 Helix 动作，或 Helix 触发用户命名 Task | 首阶段不导入完整 profile；插件输入仍经 schema/Policy/Approval，Tasker 不是授权主体 |
 | Auto.js/AutoJs6 | 独立 Runtime 应用/UID 提供特定版本的 JavaScript/Android API、Accessibility、屏幕捕获和可选 Root 适配，经 signature-protected IPC 返回有界结果 | 任意来源脚本可导入和诊断，但执行兼容按版本/API/权限/模块矩阵声明；不在主进程或 QuickJS 暴露 Java bridge，不复制许可证不兼容源码 |
-| Root / Shizuku（已实现路径对照） | Advanced 宿主显式授权，Mobile Use 按各操作实际就绪能力选择；不统一依赖 Helix 无障碍服务 | 原会话范围、显示/窗口、调用取消和执行限制仍有效；封闭特权协议，不开放模型 shell 参数；断连/结果不确定不重放 |
+| Root / Shizuku（已实现路径对照） | Pro 宿主显式授权，Mobile Use 按各操作实际就绪能力选择；不统一依赖 Helix 无障碍服务 | 原会话范围、显示/窗口、调用取消和执行限制仍有效；封闭特权协议，不开放模型 shell 参数；断连/结果不确定不重放 |
 | 无线 ADB | Android 11+ 由用户启用无线调试并通过配对码/二维码建立连接；本机 client 需要单独评估 native 依赖、密钥和前台生命周期 | 不自动打开开发者选项、不静默配对；按 Android 版本/OEM 实测，用户可撤销，配对不等于全局 Full Access |
 
 “兼容任意 Tasker/Auto.js 脚本”只能作为长期方向。可验收合同必须拆为导入、解析、API、权限、执行和行为六层；某脚本可导入不代表它能在当前 Runtime、ROM 与目标 App 上正确执行。授权边界遵循 [ADR-PERMISSIONS-003](../adr/permissions/003-dispatch-and-audit.md)。

@@ -129,7 +129,7 @@ Codex app-server 分开处理新建 Turn 与针对已有 Turn 的中断。Helix 
 
 Developer Debug 在 API 36 的设备回归直接读取示例以外的 `Build.HARDWARE`，返回值与同设备 Android API 一致。完整 Debug 门禁和 Developer AndroidTest 构建通过。[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/chat/NativeJavascriptDeviceTest.kt)
 
-同一候选在日常 API 36 上另开两个完全访问会话，发送前及入库后逐字核对英文问题。询问手机型号和 Android 版本时模型搜索三次，询问硬件平台时搜索四次，两轮均回答无法读取。七份搜索结果和两轮逐次模型请求的工具清单均未出现 `code_javascript_run`。这两个问题均停在工具发现阶段，无法据此判断新示例对模型编写脚本的效果。原始回执与答复在 `build/native-guidance-live-0.json` 和 `build/native-guidance-live-1.json`。
+同一候选在日常 API 36 上另开两个完全访问会话，发送前及入库后逐字核对英文问题。询问手机型号和 Android 版本时模型搜索三次，询问硬件平台时搜索四次，两轮均回答无法读取。七份搜索结果和两轮逐次模型请求的工具清单均未出现 `code_javascript_run`。这两个问题均停在工具发现阶段，无法据此判断新示例对模型编写脚本的效果。
 
 ## Decision history — 2026-12-04 脚本权限的设置入口
 

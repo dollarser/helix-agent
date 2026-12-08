@@ -58,7 +58,7 @@ python3 scripts/debug/2026-09-22/accept-hxa214-core.py --output build/hxa214/dev
 python3 scripts/debug/2026-09-22/accept-hxa214-storage.py --output build/hxa214/storage-devices-2
 ```
 
-统一日志 `build/hxa214/full-6.log`。设备 runner 每组新建独占实例，固定执行前的方法清单和测试源码 hash；保留 owner/closed、APK hash、逐方法 TestRunner 事件及收集结果，不复用他人的模拟器。存储模块本身不区分 flavor，独立执行 API29/36 两组，不将它计为四象限应用验收。
+设备 runner 每组新建独占实例，固定执行前的方法清单和测试源码 hash；保留 owner/closed、APK hash、逐方法 TestRunner 事件及收集结果，不复用他人的模拟器。存储模块本身不区分 flavor，独立执行 API29/36 两组，不将它计为四象限应用验收。
 
 ### 结果
 

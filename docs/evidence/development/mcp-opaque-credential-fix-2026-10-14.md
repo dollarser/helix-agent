@@ -24,13 +24,13 @@
 
 初次全仓门禁未通过：新增测试长行/格式，以及UI原有泛型异常边界命名后触发detekt；已整理格式，并在相同UI边界说明固定脱敏类别与保留取消语义，不修改门禁规则或删减断言。最终`python3 scripts/with-host-slot.py -- ./scripts/check-all.sh --all`退出0：源码/文档/i18n/机密检查、全部JVM、spotless/detekt、双渠道Debug/Release lint和制品、41份依赖锁及APK边界检查通过。随后双渠道AndroidTest APK重新编译退出0；没有执行设备夹具。
 
-修复Developer APK已冻结在忽略的`build/oauth-acceptance-2026-10-14/helix-mcp-opaque-developer-debug.apk`，SHA-256为`4a22f9299c10a2f5c9d801f92473fbd2d3ef9114889fee2697807688af90e31a`；签名证书摘要与日常安装包一致。完整门禁日志为`fix-all-verified.log`，最终测试APK日志为`fix-test-apks-final.log`。主机负向fixture打印的模拟失败/未知状态不是新设备长测结果。
+修复Developer APK已冻结；签名证书摘要与日常安装包一致。完整门禁和最终测试 APK 编译分别核查。主机负向fixture打印的模拟失败/未知状态不是新设备长测结果。
 
 日常数据库实测identity为`eb439f0c60ced11912eaac8b50dada5b`，当前源码为`6ebb5a2fc8c369092fa96dd6c53a1e90`：缺`document_snapshots`表和`artifacts.purpose`列。只在主机副本上增加新表/索引、按当前默认值OUTPUT增加列并更新identity；52张原表的所有原列数据逐行一致，完整性/外键检查通过，按Room列/默认值比较语义与目标schema一致。较早已获Owner批准的一次性Skill列转换默认值保留；当前entity未声明默认值，不把该未声明项误判为新的数据转换需求。此副本演练不代表设备已转换或产品增加旧库迁移。原设备未写回；实际更新需先停止写入、取新备份，并取得当次数据处理确认。
 
 10月14日主机交付时修后设备验证pending，未更新日常APK；10月15日Owner允许继续后，更新与定向复测结果见下方。Notion、Linear实际业务只读调用、真实刷新/厂商撤销仍未完成，不能宣布两家服务验收通过。
 
-本机原始截图、脱敏进度及构建日志在忽略的`build/oauth-acceptance-2026-10-14/`；不提交账号内容、注册响应或凭据。临时脚本仅存忽略的`scripts/debug/2026-10-14/local/`。
+不提交账号内容、注册响应或凭据。临时脚本仅存忽略的`scripts/debug/2026-10-14/local/`。
 
 ## 2026-10-15 日常API36修后复测
 
@@ -42,7 +42,7 @@ Owner在备份、一次性补齐缺表/列并保留数据更新的问询后回�
 - Linear原OAuth授权保留。原生UI点击测试连接后返回工具选择界面，展开后获得真实工具列表（如get_attachment/list_comments/get_issue），没有旧格式错误。此项验证了实际MCP连接与metadata发现；没有启用全部工具或执行账号业务读写，不推断真实刷新/撤销已经通过。
 - Notion市场条目安装成功，无自动登录或工具启用。官方公开元数据GET在urllib返回403、curl返回200；只执行一次注册POST，201、无client secret、精确包名回调。Client ID、default scope和redirect在UI核对一致后发起登录，已到官方Notion账号登录页，等待Owner在浏览器操作。default不声称只读授权；仍要求测试工作区，后续业务动作限制为只读。
 
-本轮设备结果：保留数据更新/启动、Linear已有授权恢复和MCP连接/工具发现passed；Notion登录、两家实际业务读取及拒绝/刷新/厂商撤销pending。当前没有新长稳/模型结果。忽略的`build/oauth-acceptance-2026-10-15/`保存更新日志、保护中止、数据库副本、脱敏数据保留结果与UI证据；临时脚本在同日local目录。
+本轮设备结果：保留数据更新/启动、Linear已有授权恢复和MCP连接/工具发现passed；Notion登录、两家实际业务读取及拒绝/刷新/厂商撤销pending。当前没有新长稳/模型结果。临时脚本在同日local目录。
 
 后续Owner报告“完成登录但是工具未激活”。现场核对Notion网页账号已登录并停在主页，Helix仍为“等待浏览器授权返回”，尚无Notion MCP授权成功证据；不能把网页登录当作OAuth完成。重新从原生配置发起新请求，核对Client ID/default scope/精确redirect后实际进入官方“连接Notion MCP”授权页，显示工作区选择、精确包名回调及“我认可并信任此URL”确认和继续按钮。留给Owner选择工作区并确认，尚未点击授权、启用工具或调用业务接口；最新边界为网页账号登录passed、MCP授权/工具激活pending。过期/未完成的旧尝试不回放，不重复注册客户端，不读取Cookie或账号凭据。
 
@@ -59,6 +59,6 @@ Owner在备份、一次性补齐缺表/列并保留数据更新的问询后回�
 - 最终Developer APK SHA-256为`6375a203a922fed2ab1dd5ec5b07ad96d76b593b37a15fb44e7ed0edb6e89679`。两次相同schema更新均先停机备份，六张核心用户表逐行一致、完整性通过，通知监听组件恢复DEFAULT；本阶段没有改库、清数据、卸载、重复注册或重做OAuth。
 - 同一日常API36最终原生页面实际显示“工具已启用”，仅选择notion-search与notion-fetch；其余工具未启用。此项证明真实OAuth保留、MCP连接、metadata及指定只读工具激活passed，不证明业务tools/call、刷新、权限拒绝或厂商撤销通过。无模型用量、真机或长稳结果。
 
-本阶段日志/备份/UI位于忽略的`build/oauth-acceptance-2026-10-15/`，终态UI为`notion-tools-enabled.xml`。最初命令误用了模块不存在的spotlessApply任务而失败，改用已有根任务；第一次完整门禁因异常声明与文件名不匹配触发detekt，已拆为同名文件，未放宽门禁。
+最终界面显示 Notion 工具已启用。最初命令误用了模块不存在的spotlessApply任务而失败，改用已有根任务；第一次完整门禁因异常声明与文件名不匹配触发detekt，已拆为同名文件，未放宽门禁。
 
 最终`python3 scripts/with-host-slot.py -- ./scripts/check-all.sh --all`退出0，日志`notion-schema-all-v2.log`；全部源码/JVM、格式/静态检查、双渠道Debug/Release lint/制品、41份依赖锁与制品边界通过。受影响定向类包含握手10项、每渠道错误分类5项/方言适配3项，共26项通过，旧测试保留并增加负向边界。随后同一host slot运行双渠道AndroidTest APK编译退出0（`notion-schema-test-apks.log`），不冒充设备夹具执行。最终文档检查864 Markdown/268 HXA通过。调试器退出、ADB转发及设备临时XML清理；既有授权保留，留在工具已启用页面。实际业务读取需要已知测试对象及正常Dispatcher调用，仍与本轮连接修复分开。

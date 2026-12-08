@@ -1,6 +1,6 @@
 # HXA-241：历史模拟器扫描与当前主线复核（2026-10-02）
 
-**本机产物清理（2026-10-12）：** `build/hxa241/` 中的 APK 编译结果已退役删除；文本报告、逐轮日志和摘要仍保留。本文记录的结论对应 2026-10-02 源码快照，不表示当前版本已重新验收。
+2026-10-12 已清理当时的 APK 编译产物，保留文本报告、逐轮日志和摘要。本文记录的结论对应 2026-10-02 源码快照，不表示当前版本已重新验收。
 
 > 本次 API36 / ARM64 模拟器专项验收 **passed**，覆盖历史报告 30 个失败类在该源码快照的适用场景。最终构建验收表列出各渠道、方法和专用断点。
 
@@ -8,7 +8,7 @@
 
 所有者要求复核此前模拟器扫描问题并修复当前分支。本轮开始 HEAD 为 `a94ccc212ac2c2fce656c8ea015fa96767956aa9`，main；保留前轮已提交的 FFmpeg 及其他代理工作，不提交、不推送、不调用真实服务或账号。
 
-用户指定 sibling worktree 中的 `docs/evidence/development/emulator-sweep-analysis-2026-10-01.md`。当前 Runner 无权读取该 worktree，因此使用主项目已有的[历史报告归档](../../../reviews/2026-10-01/emulator-sweep-analysis-2026-10-01.md)。接收时原件 SHA-256 为 `af56b9785a26f4e37e955329e70f96eed9e8acb7b3fa1cc01ca8d50e896b786e`；提交归档仅替换宿主用户名/安装路径，原始字节保存在 ignored `build/hxa241/emulator-sweep-original-2026-10-01.md`，该哈希不表示路径归一化后的归档哈希。不能保证 sibling 原文件此后没有变化；未越界读取，也未改写历史报告来使旧结果变绿。
+用户指定 sibling worktree 中的 `docs/evidence/development/emulator-sweep-analysis-2026-10-01.md`。当前 Runner 无权读取该 worktree，因此使用主项目已有的[历史报告归档](../../../reviews/2026-10-01/emulator-sweep-analysis-2026-10-01.md)。接收时核对了原件摘要。归档仅替换宿主用户名和安装路径，因此其摘要与原件不同。不能保证 sibling 原文件此后没有变化；未越界读取，也未改写历史报告来使旧结果变绿。
 
 原报告基线为 `05e91003`，记录 52 个失败用例；它不是当前 main 的测试结果。最初主机复核阶段设备、真实账号和真实模型均为 **not requested**；所有者后来明确要求“完成模拟器验收”，已在独立模拟器执行下述专项。外部真实账号/付费额度和真机仍未使用。下述测试范围记录静态复核与修改，当前设备结论以文末最终构建证据为准。
 
@@ -61,7 +61,7 @@
 
 | 验证 | 实际结果与证据 |
 | --- | --- |
-| 根 test、detekt、Spotless、双渠道 Android lint、Debug APK / AndroidTest APK | **BUILD SUCCESSFUL**；`build/hxa241/host-final.log`，990 个任务：31 实际执行、1 命中缓存、958 已是最新状态 |
+| 根 test、detekt、Spotless、双渠道 Android lint、Debug APK / AndroidTest APK | **BUILD SUCCESSFUL**，990 个任务：31 实际执行、1 命中缓存、958 已是最新状态 |
 | `python3 -O -m unittest discover -s scripts/tests -p test_device_baseline_runner.py` | **25 项通过，0 失败/跳过**；`runner-final.log`。相对任务起点新增 18 项，其中此次继续修复新增 16 项 |
 | `python3 -O -m unittest discover -s scripts/tests -p test_instrumentation_junit.py` | **3 项既有共用 parser 回归通过**；`instrumentation-final.log`，不计为新增用例 |
 | 新增状态映射 JVM | `PreDispatchDenialKindTest` 两个方法；consumer/developer XML 均为 2 项、0 失败/错误/跳过 |
@@ -70,11 +70,11 @@
 | `scripts/check-all.sh --artifacts` | **通过**；`artifacts-final.log`，实际两渠道 APK 组件/UID/订阅排除/固定 FFmpeg 载荷与渠道边界检查通过 |
 | 差异格式 | `git diff --check` 通过 |
 
-所有 `*-final.log` 相对 `build/hxa241/`。全 HXA-241 相对起点的新增主机回归为 **18 项 Python + 3 项 JVM = 21 项独立方法**，不是将两渠道重复方法或多个断言/子场景相加。最后一轮 App JVM 测试复用了本轮较早、源码一致的 XML 结果，状态映射与发现报告时间为 2026-10-02T05:51Z；最后一轮新执行内容包括受改动的 AndroidTest 编译及静态门禁。增量通过不写成全量强制重跑。
+全 HXA-241 相对起点的新增主机回归为 **18 项 Python + 3 项 JVM = 21 项独立方法**，不是将两渠道重复方法或多个断言/子场景相加。最后一轮 App JVM 测试复用了本轮较早、源码一致的 XML 结果，状态映射与发现报告时间为 2026-10-02T05:51Z；最后一轮新执行内容包括受改动的 AndroidTest 编译及静态门禁。增量通过不写成全量强制重跑。
 
 FFmpeg 的 Bionic-in-PRoot/MediaCodec 设备验收由其所属任务单独记录。
 
-设备验收使用 owned-emulator 驱动、只读 AVD 和串行宿主槽。证据位于 `build/hxa241/emulator-20261002/`。
+设备验收使用 owned-emulator 驱动、只读 AVD 和串行宿主槽。
 ## 设备阶段追加修订
 
 本地模型首次成功样例的旧失败发生在 setup 杀进程之前：一次写入成功、第一次读取报告文件不存在、第二次读取成功，不能把它归因为进程恢复重放。为明确模型实际批次，保留并补强一次写入/一次读取及持久结果断言；基础提示补充“同一回复的工具可以并发、有依赖的调用须分轮等待前置成功”。最新 `first-success-dependency-guidance` 在最终 APK 上记录 `[[write], [read]]`，两工具均 COMPLETED；真实进程死亡后同 session/turn/workspace/artifact 保持，`duplicateSideEffect=false`。没有恢复全局文件锁、重排或伪造模型输出。`PromptEnvironmentSectionsTest` 增加一项覆盖各模式的打包提示回归，因此相对任务起点累计新增主机回归为 **18 项 Python + 4 项 JVM = 22 项独立方法**；上一节的 21 项是增加提示前的历史口径。
@@ -85,18 +85,18 @@ FFmpeg 的 Bionic-in-PRoot/MediaCodec 设备验收由其所属任务单独记录
 
 最终构建普通矩阵已完成：consumer / developer 各 **18 类、86 个方法，0 失败、0 跳过**；同一方法跨渠道的执行不能计成 172 个独立方法。`final-matrix` 的两渠道各 13 个 setup/kill/verify 断点及 developer 四阶段共享存储检查均已通过，owned emulator 已正常关闭。`composer-final` 两渠道和 `first-success-dependency-guidance` 本地模型旅程也匹配最终 APK。
 
-版本复核发现 `input-recovery-current` 与 `revision-admission-final` 使用了提示更新前的 APK，故保留为历史并通过 `hxa241-final-recoveries.sh` 重新跑最终构建，输出分别为 `input-recovery-final-build` 与 `revision-final-build`。两组已全部通过，执行 exit 0，执行前后冻结校验一致，不借用旧版本绿色。最终 `python3 -O scripts/debug/2026-10-02/verify-hxa241-final-evidence.py` **exit 0**：复用既有逐用例/owned-runner 解析器，核对当前 29 个变化的代码文件及四 APK、原始日志、适用断点集合、正常进程死亡/重开和历史 30 个失败类覆盖，已生成 `build/hxa241/emulator-20261002/final-acceptance.json`。
+版本复核发现 `input-recovery-current` 与 `revision-admission-final` 使用了提示更新前的 APK，故保留为历史并通过 `hxa241-final-recoveries.sh` 重新跑最终构建，输出分别为 `input-recovery-final-build` 与 `revision-final-build`。两组已全部通过，执行 exit 0，执行前后冻结校验一致，不借用旧版本绿色。最终 `python3 -O scripts/debug/2026-10-02/verify-hxa241-final-evidence.py` **exit 0**：复用既有逐用例/owned-runner 解析器，核对当前 29 个变化的代码文件及四 APK、原始日志、适用断点集合、正常进程死亡/重开和历史 30 个失败类覆盖。
 
-| 本次最终验收范围 | 结果 | 当前构建证据目录（相对 `build/hxa241/emulator-20261002/`） |
-| --- | --- | --- |
-| 普通功能/UI，consumer | 18 类 / 86 方法通过，0 失败、0 跳过 | `final-matrix/classes/consumer-171530-62519/` |
-| 普通功能/UI，developer | 18 类 / 86 方法通过，0 失败、0 跳过 | `final-matrix/classes/developer-172024-62519/` |
-| 内存、模型发布、导出、Connector、Workspace、备份恢复断点 | consumer 13/13、developer 13/13，通过真实 setup 进程死亡与新进程 verify | `final-matrix/recoveries/`、`final-matrix/recovery-results.json` |
-| 手动共享存储授权/撤销 | developer 四阶段通过，涉及两个类；仍不扩大 Agent 文件权限 | `final-matrix/recoveries/phases-developer-172711/` |
-| 输入队列 pending/appended/http-in-flight/cancelling | 两渠道各四场景，共 8/8 通过 | `input-recovery-final-build/` |
-| 输入框/草稿与取消边界恢复 | 两渠道各一场景，共 2/2 通过 | `composer-final/` |
-| 编辑重发、版本历史与进程重开 | 两渠道各一场景，共 2/2 通过 | `revision-final-build/` |
-| 真实本地模型首次产物及进程恢复 | developer 1/1 通过；一次 write、一次 read，重开后工具数仍为 2、模型调用仍为 3，副作用未重复 | `first-success-dependency-guidance/` |
+| 本次最终验收范围 | 结果 |
+| --- | --- |
+| 普通功能/UI，consumer | 18 类 / 86 方法通过，0 失败、0 跳过 |
+| 普通功能/UI，developer | 18 类 / 86 方法通过，0 失败、0 跳过 |
+| 内存、模型发布、导出、Connector、Workspace、备份恢复断点 | consumer 13/13、developer 13/13，通过真实 setup 进程死亡与新进程 verify |
+| 手动共享存储授权/撤销 | developer 四阶段通过，涉及两个类；仍不扩大 Agent 文件权限 |
+| 输入队列 pending/appended/http-in-flight/cancelling | 两渠道各四场景，共 8/8 通过 |
+| 输入框/草稿与取消边界恢复 | 两渠道各一场景，共 2/2 通过 |
+| 编辑重发、版本历史与进程重开 | 两渠道各一场景，共 2/2 通过 |
+| 真实本地模型首次产物及进程恢复 | developer 1/1 通过；一次 write、一次 read，重开后工具数仍为 2、模型调用仍为 3，副作用未重复 |
 
 普通矩阵是 **86 个不同方法、两渠道 172 次执行**；恢复表统计的是带 setup/kill/verify 的场景或断点，不能与方法数直接相加来宣称更多独立用例。覆盖集合为原报告 18 个 B/C 类及 12 个需要专用驱动的 A 类，共 30 类。共享存储在适用 developer 渠道验证，本地模型首次成功使用既有固定 Qwen3-4B-Instruct-2507-Q4_K_M 素材，仅验证该样例，不宣称所有模型都能同样遵循依赖顺序。
 

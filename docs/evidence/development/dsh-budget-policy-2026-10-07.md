@@ -14,7 +14,7 @@
 
 ## 当前验证
 
-以下命令执行成功，日志为本地忽略产物 `build/dsh-budget-final-verified.log`：
+以下命令执行成功。
 
 ```sh
 ./gradlew spotlessApply test detekt \
@@ -42,10 +42,10 @@
 
 - 设备：独立验证 AVD `Helix_Main_Verify_API36` 的临时只读实例，`emulator-5596`，API 36、arm64-v8a、420 dpi；Developer debug 0.0.5。保留日常 `emulator-5554`，未覆盖其安装或数据。通过现有 runner 设置硬件键盘和软键盘可见选项；此次未验证拼音输入，不交付新 AVD。
 - runner：`scripts/run-owned-emulator.py`，instrumentation 为 `com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner`，`--raw-results --timeout 900`。运行 GoalRoundAllowance、GoalRunCoordinator、GoalContinuation、GoalUsageReservations、GoalTimeLease、GoalLeaseClock、GoalModelCancellation、RunControlSettingsUi、GoalReminderControls 九个 DeviceTest 类。
-- 最终 **53/53 通过，0 失败，0 跳过**，用时 40.122 秒；原始结果、设备身份和 APK 哈希保存在 `build/dsh-budget-emulator-20261007-r4/`，控制台在 `build/dsh-budget-emulator-r4-console.log`。临时实例由 runner 正常关闭。
+- 最终 **53/53 通过，0 失败，0 跳过**，用时 40.122 秒。临时实例由 runner 正常关闭。
 - 实际验证包含 256/257 轮边界、Room 重开计数、取消不退款、人工输入不计数、重复恢复结算不重复、显式取消关闭模型连接、旋转保持原运行身份、断流不重放、旧时长额度不终止连接、运行时租期仍有界、设置显式保存及 Activity 重建。
 - 首次尝试因日常 AVD 不允许并发副本而未启动；第二次使用默认 runner 导致入口未找到，未执行断言。修正为项目 runner 后首次执行 52/53：恢复账本测试仍期待旧额度下的 2 次调用，而实际三项合法预留均正确入账。更新为 3 次及允许下一轮，并补充重复恢复后账本保持不变，随后完整重跑 53/53。未改生产代码。
-- 修正测试后双渠道 AndroidTest APK 构建及 spotlessCheck 成功，`build/dsh-budget-device-fix-build.log`；`git diff --check` 通过。
+- 修正测试后双渠道 AndroidTest APK 构建及 spotlessCheck 成功；`git diff --check` 通过。
 - 应用 APK SHA-256：`5eabd1f3ddbabc1424963570f2894da29f9dcfa971c3c2f849d7b850ffd8516b`；最终测试 APK：`3fd44c1fa2536e36cfd6a61b4f9161241d5100824c5a0069b61b93f7f008e404`。
 
 未运行 Consumer instrumentation、其他 API/OEM、真实服务/付费模型、真实进程死亡矩阵和长上下文端到端压缩测试。Room 重开不等同于完整进程死亡验证；本次结果不关闭真机卡顿/黑屏问题。未提交、推送或发布。

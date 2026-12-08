@@ -1,6 +1,6 @@
-# Helix 文档中心
+# Hilex 文档中心
 
-查功能现状先看[当前实施状态](development/status.md)。已归档任务的最终结果、验收范围和证据见[完成记录索引](completion-records/index.md)；有日期的实验日志用于复查当次运行。
+首次安装请从[下载与选择渠道](../README.md#下载与选择渠道)开始。查功能现状请看[当前实施状态](development/status.md)。已归档任务的最终结果、验收范围和证据见[完成记录索引](completion-records/index.md)；有日期的实验日志用于复查当次运行。
 
 | 要回答的问题 | 主入口 / 必要补充 |
 | --- | --- |
@@ -15,7 +15,7 @@
 | 现有结构与目标结构有什么不同？ | [架构入口](architecture/README.md)、[当前总体架构](architecture/overview.md)、[Harness 重构方案](architecture/harness-refactor-plan.md) |
 | 多轮重构和功能增加如何演进？ | [架构与能力演进索引](evidence/research-history/architecture-evolution-2026-10-14.md)；按阶段查原决定/任务，历史顺序不作为下次重构计划 |
 | 为什么作出这个长期决定？ | [按主题组织的 ADR](adr/README.md) |
-| 从哪里下载当前开发预览？ | [当前开发预览下载与渠道说明](../README.md#下载与选择渠道) |
+| 正式版有哪些变化，预览版如何过渡？ | [0.1.0 发行说明](product/releases/v0.1.0.md) · [历次更新](../CHANGELOG.zh-CN.md) |
 | 产品能做什么、怎么使用？ | [首次使用](../README.md#第一个任务保存并核对一份待办清单)、[文档处理与知识引用](product/workspace.md#处理文档)、[按主题查找产品说明](product/README.md) |
 | 如何验证、内测和准备发行？ | [开发环境](development/environment.md)、[公共验收](development/verification-matrix.md)、[Agent Eval](development/agent-eval.md)、[发行就绪条件](development/release-readiness.md) |
 | 调研依据和竞品结论在哪里？ | [研究入口](research/README.md)、[竞品总览](product/competitive-landscape.md)、[外部参考](references/README.md) |

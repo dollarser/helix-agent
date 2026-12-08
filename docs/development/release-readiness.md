@@ -10,7 +10,7 @@
 
 2026-10-01 的[收尾快照](../evidence/development/phase-closeout-2026-10-01.md)记录当时回放/OAuth/R2-A/R3/基础 J1 候选的本地主机复验及未提交边界，不代表当前源码状态。后续 J1/AUTO、Project Memory 和插件交付以 [status](status.md) 及原 HXA 为准，不继续把当时缺口列为当前待开发项。任何历史源码/APK 指纹均不能代替拟验候选自身的冻结、回归、独立内测或签名发行验收。
 
-正式发布前，每次发布页及中英文 README 必须明确：项目尚未正式发布；新版本不保证可以覆盖安装；即使覆盖安装成功，也不保证保留历史数据。一次候选的覆盖安装或数据保留验证，不构成后续版本的升级兼容承诺。
+发布页及中英文 README 应说明当前版本的安装方式、支持的升级路径和原有数据的去向。[0.1.0 首个正式版](../product/releases/v0.1.0.md)与预览版独立安装，原有对话和设置留在预览版。后续版本的升级说明以该版本的安装身份、数据策略和验收结果为准。
 
 ## 2. 就绪检查面
 
@@ -35,7 +35,7 @@
 - **Release/R8 生产旅程，两渠道**：`scripts/run-release-smoke.py --suite core` 通过公开 UI 配置仅本机 loopback 的合成 Provider，实际发送普通会话、执行只读工具并验证模型收到回填；进程停止重启后，确认完成回复仍显示且进入下一次请求的历史；请求中停止，确认连接结束、重启不重放、后续会话可继续。默认 `basic` 也包含这条必测旅程。runner 验证该方法实际执行，缺失、跳过、失败、清理不完整均阻断；不能只凭总测试数或截图判定通过。
 - **Debug 真实持久化边界，两渠道**：`ProviderTurnJourneyDeviceTest`（模型选择、工具回填、压缩后继续）、`LocalProviderLoopDeviceTest`（本地模型同一生产链）、`TurnDiagnosticStoreDeviceTest`（诊断 producer/Room sink 与限额）、`ConversationStopConsistencyDeviceTest`（停止及旧停止身份）、`RoomTurnLifecycleStoreDeviceTest`（队列、终态及恢复归属）、`ToolSettlementRecoveryDeviceTest`（事务失败、UNKNOWN、重复恢复与结果持久化）、`SessionInputAdmissionFailureDeviceTest`（准入失败与暂停输入）、`PermissionAtomicityDeviceTest`（权限状态及审计原子性）、`ToolInspectionQueryDeviceTest`（完整工具详情查询及原始参数/结果/审计保真）。用现有独占模拟器 runner 按实际方法集合核对；需要重启阶段的其他专项按原 runner 运行，不把一次数据库重开写成主进程死亡。
 
-真实 Room 核心批次复用现有 runner。成功构建同候选的普通 Debug 主包与双渠道 AndroidTest APK 后，在已授权的本机执行（输出目录每次新建，AVD 必须与 API 匹配）：
+真实 Room 核心批次复用现有 runner。成功构建同候选的普通 Debug 主包与双渠道 AndroidTest APK 后，在已授权的本机执行（为 `--output` 指定尚不存在的本地路径，由 runner 创建输出目录，AVD 必须与 API 匹配）：
 
 ```bash
 python3 scripts/with-host-slot.py -- python3 scripts/run-acceptance-matrix.py \
@@ -75,13 +75,15 @@ Release `basic` 已包含 `core` 的同一条会话方法。同一渠道、同�
 - `helix-docs` 使用内置 Skill 与按需离线章节。2026-10-15 后续优化补齐八章中文资源，版本/编号/applicationId/渠道/可调试状态由安装宿主提供；未知事实为 null，不再硬编码旧版本或声称通用 Release 签名。构建 commit/dirty、签名证书、静态帮助 UI 和源文档自动生成未包含，验证边界见[本轮记录](../evidence/development/preview-polish-2026-10-15.md)。
 - Connector/订阅按实际选定供应商验收，不承诺任意服务兼容；未选或暂缓供应商不形成无限开发义务。
 
-## 5. 需要外部输入的正式任务
+## 5. 正式发行任务与外部输入
 
-| 任务 | 剩余内容 | 最少输入 / 决策 |
+0.1.0 已通过 GitHub 和 ModelScope 直接分发。下表列出各任务负责的事项；商店提交与审核按实际选择的目标另行记录。[首发范围与验收](../product/releases/v0.1.0.md)
+
+| 任务 | 负责事项 | 最少输入 / 决策 |
 | --- | --- | --- |
 | [HXA-126](tasks/HXA-126.md) | Notion/Linear真实服务测试已结案，不再追加账号或OAuth复测；本地OAuth实现已交付，自有HTTPS/App Link和正式签名属独立发行条件 | 不等待Notion/Linear的重新授权、自然刷新或恢复；后续发行按HXA-120/122另行确定redirect、渠道和签名身份 |
 | [HXA-120](tasks/HXA-120.md) | 最终渠道权限/能力/SDK/Runtime/披露矩阵 | 首发渠道；执行时核验当日官方政策，不在本计划预判合规 |
-| [HXA-122](tasks/HXA-122.md) | applicationId、签名、同 ID 升级及数据恢复承诺 | 发行身份、签名归属、何时停止开发期 Room v1 重建；现在仍仅承诺当前开发约定 |
+| [HXA-122](tasks/HXA-122.md) | applicationId、签名、同 ID 升级及数据恢复承诺 | 0.1.0 两渠道使用各自正式包名和签名，与预览版共存；后续同包升级按对应版本验收 |
 | [HXA-121](tasks/HXA-121.md) | 同一签名候选包、真机/资源/供应链/材料验收 | 120/122 输出及指定设备；debug/release 构建不等于签名发行通过 |
 | [HXA-123](tasks/HXA-123.md) | 隐私/权限说明、截图/演示、渠道材料及审核 | 候选包、主体/支持联系方式；准备、提交、审核、通过分别记账 |
 
@@ -95,13 +97,13 @@ Release `basic` 已包含 `core` 的同一条会话方法。同一渠道、同�
 
 已获推送/发布授权时，核对目标仓库/分支、完整 outgoing 提交与敏感信息、远端并发及最终 SHA；只检查 HEAD diff 不足以覆盖整段待推历史。成功与否以远端读回为准，相关实践见 [v0.0.6 发行记录](../evidence/development/v0.0.6-publication-2026-10-18.md)。本段是适用场景参考，不授予推送/发布权限。
 
-按 Owner 2026-10-18 的发布要求，应用版本 Release 只上传可安装的可执行程序；Helix 对应源码使用 GitHub 按标签自动提供的 ZIP/TAR。更新说明、准确构建提交、对应 CI、APK SHA-256 和必要的第三方源码/许可链接写在正文，不再上传 ASSETS、BUILDINFO、校验清单或 mapping 等配套附件，不另建“资料 Release”。
+2026-10-18 的预览版发布要求是：应用版本 Release 只上传可安装的可执行程序；Helix 对应源码使用 GitHub 按标签自动提供的 ZIP/TAR。更新说明、准确构建提交、对应 CI、APK SHA-256 和必要的第三方源码/许可链接写在正文，不再上传 ASSETS、BUILDINFO、校验清单或 mapping 等配套附件，不另建“资料 Release”。
 
-CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持已锁定下载地址及内容。分发这些二进制所需、与具体组件版本对应的第三方源码、配方、补丁和许可材料可随同归档；应用页必须直接链接到准确材料。不能用可变的上游首页代替对应源码。追加材料不覆盖原运行时附件，旧应用仍分发时不能删除其必要源码入口。
+CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持已锁定下载地址及内容。分发这些二进制所需、与具体组件版本对应的第三方源码、配方、补丁和许可材料可随同归档；0.1.0 的许可附件入口见[正式版说明](../product/releases/v0.1.0.md#核验下载文件)，对应源码入口见[第三方声明](../../THIRD_PARTY_NOTICES.md)。不能用可变的上游首页代替对应源码。追加材料不覆盖原运行时附件，旧应用仍分发时不能删除其必要源码入口。
 
 开发归档只保留实际有用且能关联具体 APK 的 mapping 和简要构建身份。重复制品、一次性附件说明和无后续诊断价值的流水材料不长期保存；下载校验优先流式读取，清理副本前先验证保留件。归档和附件整理不重建已验收 APK、不改版本或标签目标，也不把旧设备/模型结果记为新执行。
 
-中英文更新日志以相邻预览版本为比较范围，按新功能、改进、错误修复、文档四类列出用户可见变化，省略没有实际变化的类别。未发布条目相对最近已发布版本整理，发布时再填写已核实的版本号和 UTC 日期。两种语言的条目范围和渠道限制保持一致，安装影响、制品身份和验收细节链接到该版发布说明。
+中英文更新日志以相邻发布版本为比较范围，按新功能、改进、错误修复、文档四类列出用户可见变化，省略没有实际变化的类别。未发布条目相对最近已发布版本整理，发布时再填写已核实的版本号和 UTC 日期。两种语言的条目范围和渠道限制保持一致，安装影响、制品身份和验收细节链接到该版发布说明。
 
 ## 8. 状态维护
 
@@ -111,25 +113,25 @@ CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持
 
 使用官方 [ModelScope Hub CLI](https://github.com/modelscope/modelscope_hub#ms-hub-upload)，无需克隆数据集或配置 Git/LFS 上传凭据。本机发布前先核对 `modelscope --version`、`modelscope upload --help` 与 `modelscope whoami`；本次确认的 CLI 为 modelscope-hub 0.7.1。认证由 CLI 本地登录管理，令牌不写进文档、脚本或日志。
 
-以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 仅有这两个 ARM64 文件：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.pro`）。
+以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 包含许可附件 `helix-v0.1.0-third-party-notices.zip` 和以下两个 ARM64 APK：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.pro`）。
 
 ```bash
 modelscope upload dollars/Helix "${stage:?}/releases/v0.1.0" releases/v0.1.0 \
-  --repo-type dataset --revision master --include '*.apk' \
+  --repo-type dataset --revision master --include '*.apk' 'helix-v0.1.0-third-party-notices.zip' \
   --commit-message 'Publish Helix v0.1.0 APKs'
 ```
 
-示例中的本地目录必须替换为本轮已核验的签名制品目录，版本路径随版本明确指定；不上传整个工作区，不使用会删除远端其他文件的 `--sync`。旧版本目录保留，不覆盖已发布同名 APK。上传成功后从公开 `resolve/master/releases/v<versionName>/...apk` 完整下载并核对 SHA-256、字节数；确认下载件与已验签候选完全一致、两条清单记录与真实 APK 的包名、版本、ABI 一致后才发布 `releases/update-manifest.json` 和下载 README：
+示例中的本地目录必须替换为本轮已核验的签名制品目录，版本路径随版本明确指定；不上传整个工作区，不使用会删除远端其他文件的 `--sync`。旧版本目录保留，不覆盖已发布同名 APK。上传成功后从公开 `resolve/master/releases/v<versionName>/` 路径完整下载两个 APK 和许可 ZIP，逐件核对 SHA-256、字节数；确认下载件与已验签候选完全一致、两条清单记录与真实 APK 的包名、版本、ABI 一致后才发布 `releases/update-manifest.json` 和暂存树根目录中已核对的下载 README：
 
 ```bash
 modelscope upload dollars/Helix "${stage:?}/releases/update-manifest.json" releases/update-manifest.json \
   --repo-type dataset --revision master --commit-message 'Update Helix release manifest'
-modelscope upload dollars/Helix build/release-metadata/README.md README.md \
+modelscope upload dollars/Helix "${stage:?}/README.md" README.md \
   --repo-type dataset --revision master --commit-message 'Update Helix download page'
 ```
 
-根 `update-manifest.json` 不在正式版上传目标内。先验证正式清单和两个 APK 的公开回读，再单独投放过渡版：根清单只能列 `releases/v0.0.16/` 下与 `0.0.15` 分别同包名、同签名的真实 `0.0.16` APK，不能把正式 APK 标作旧包名。公开回读后核对 Standard → Standard、Advanced → Advanced 两跳；任一制品缺失或身份不符时停止，不改根清单。不要复用历史预览发布脚本投放正式版。
+根 `update-manifest.json` 不在正式版上传目标内。0.1.0 首发时，先验证正式清单和两个 APK 的公开回读，再单独投放修订预览版：根清单只能列 `releases/v0.0.16/` 下与 `0.0.15` 分别同包名、同签名的真实 `0.0.16` APK，不能把正式 APK 标作旧包名。公开回读后核对两条过渡路径：`0.0.15 → 修订版 0.0.16 → 0.1.0`，Standard 对应正式 Standard，Advanced 对应正式 Pro；任一制品缺失或身份不符时停止，不改根清单。不要复用历史预览发布脚本投放正式版。
 
-清单按当前分发协议保持 schemaVersion 1，填写真实包名、ABI、versionName/versionCode、公开地址、校验值与大小。再次公开读取清单并检查其每个新下载项；CLI 成功返回不代替下载核验或应用内更新检查。GitHub Release 仍只附 APK，源码使用标签归档，校验与签名身份写入正文。认证失败时保留已完成步骤，不把 Git 凭据缺失等同于 CLI 未登录。
+清单按当前分发协议保持 schemaVersion 1，填写真实包名、ABI、versionName/versionCode、公开地址、校验值与大小。再次公开读取清单并检查其每个新下载项；CLI 成功返回不代替下载核验或应用内更新检查。0.1.0 的 GitHub Release 附两个 APK、第三方许可 ZIP 和覆盖这三个文件的 `SHA256SUMS`；项目源码由标签归档提供。认证失败时保留已完成步骤，不把 Git 凭据缺失等同于 CLI 未登录。[发布附件与签名指纹](../product/releases/v0.1.0.md#核验下载文件)
 
 Owner 对 v0.0.12 发布页要求精简：面向用户只保留核心更新、下载与升级提醒，不单列源码/验证或第三方源码/许可长章节。详细提交、CI、签名与验收边界放开发证据；第三方材料及必要直接链接放仓库 README/第三方声明，不放发布页，不删随包许可。

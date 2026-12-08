@@ -24,7 +24,7 @@
 ./scripts/check-all.sh --source
 ```
 
-`build/chat-ui-20261010/host-final-complete.log` 最终主机全仓通过，双渠道APK/设备测试APK已构建，包含缺失正文显示保护与对应夹具、输入法首次语言横幅处理。最终文档/源码检查记录在 `source-complete-r2.log`。首次 `source-complete.log` 发现未闭合验收却同时创建完成记录/保留活动任务，违反仓库库存与完成记录规则；已撤去新完成记录，保留活动任务和输入法pending，不改门禁。JVM包括上下文估计、未知/溢出/目标切换、真实调用顺序、搜索每条工具定位、原审批/取消/持久化回归；不将旧未包含模块或归档XML合计冒充当前执行数量。
+最终主机全仓通过，双渠道APK/设备测试APK已构建，包含缺失正文显示保护与对应夹具、输入法首次语言横幅处理。最终另行核查了文档和源码。首次源码检查发现未闭合验收却同时创建完成记录/保留活动任务，违反仓库库存与完成记录规则；已撤去新完成记录，保留活动任务和输入法pending，不改门禁。JVM包括上下文估计、未知/溢出/目标切换、真实调用顺序、搜索每条工具定位、原审批/取消/持久化回归；不将旧未包含模块或归档XML合计冒充当前执行数量。
 
 保留失败尝试：初次插件JVM任务名错误；AndroidTest构造参数不全、样式/函数长度、搜索旧列表分区遗漏、复杂度过高均修正，不弱化门禁。ToolPurpose原“不得把命令/正文当普通目标摘要”测试发现过度展示，修正生产摘要，原测试保留。
 
@@ -34,7 +34,7 @@
 
 passed：r5 会话UI/真实模型 22/22、浮窗专项6/6。真实Qwen实际write/read各一次，最终回复在工具之后，重开序列一致；测得最近输入7413，保留回答后占用估算7472。r5 follow-up在六项浮窗通过后因Gboard设置页按钮实际名“Search language”而失败，属于新AVD输入法准备，不冒充整轮runner成功；后续拼音独立补验结果见下。
 
-自有 `Helix_HXA271_API36` / API36 arm64 / DeveloperDebug，owned runner使用只读、无快照的新进程，每轮冻结APK并记录owner/closed；`hw.keyboard=yes`、软键盘与硬键盘同时可用。仅现有localhost:30008 Qwen3.8-27B，有界合成workspace读写，不操作真机/微信/其他账号。原始日志与制品仅在ignored `build/chat-ui-20261010/`，不入仓。
+自有 `Helix_HXA271_API36` / API36 arm64 / DeveloperDebug，owned runner使用只读、无快照的新进程，每轮冻结APK并记录owner/closed；`hw.keyboard=yes`、软键盘与硬键盘同时可用。仅现有localhost:30008 Qwen3.8-27B，有界合成workspace读写，不操作真机/微信/其他账号。原始日志和制品仅存本机。
 
 完整其他OEM/IME、Consumer设备矩阵、长稳、模型普遍完成率与真机黑屏属于原有独立边界，本记录不关闭它们。
 

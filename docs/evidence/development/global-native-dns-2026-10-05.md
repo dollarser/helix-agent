@@ -13,7 +13,7 @@
 
 ## 主机验证
 
-`build/global-dns-final-host.log` 中以下任务通过：
+以下任务通过
 
 ```text
 :core:policy:test
@@ -31,7 +31,7 @@ spotlessCheck
 
 六个模块共 638 项 JVM 测试通过，0 失败、0 跳过。A2A 实际由 `testDebugUnitTest` 执行。新增/更新回归包括独立读取者看到持久更新、IPv6 字面量、非法配置不覆盖、映射过期/删除、本机真实 HTTP 与 Host 保持原域名，以及 MCP 不因映射到 loopback 而跳过地址授权。
 
-首次主机检查发现新增共用解析依赖缺少锁状态、请求构造器误加客户端配置、非法 IPv6 异常类型与格式规则不一致，均修复。只更新既有固定版本 JSON 依赖在 `core:policy` 的锁状态，未新增版本或仓库。设备用例适配后重跑测试 APK 编译及静态检查通过，见 `build/global-dns-device-fix-host.log`。
+首次主机检查发现新增共用解析依赖缺少锁状态、请求构造器误加客户端配置、非法 IPv6 异常类型与格式规则不一致，均修复。只更新既有固定版本 JSON 依赖在 `core:policy` 的锁状态，未新增版本或仓库。设备用例适配后重跑测试 APK 编译及静态检查通过。
 
 ## 模拟器验证
 
@@ -43,9 +43,9 @@ spotlessCheck
 - `GlobalDnsDeviceTest.uiSaveConnectsAndUpdatesTheAlreadyRunningSubscriptionProcess`：通过真实表单保存保留测试域名，API 默认客户端连接本机服务器；在另一个 PID 的既有 `:subscriptions` 进程观察新增、更新、删除立即可见。仅使用 debug 非导出的只读探针，不调用订阅服务。
 - `IntegratedRuntimeUiDeviceTest.privateSubscriptionPagesRenderInTheHostApplication`：五个订阅账号页正常显示，不发起登录或模型请求。
 
-最终 **3/3 通过**，日志 `build/global-dns-device/run2.log`。最初旧订阅页面回归把迁至宿主 Compose 的页面继续当原生文本页面查询，出现标题未找到；改为宿主 Compose 点击导航回归，订阅回归仅保留其实际远程页面。失败记录保留在 `run1.log` 与 `navigation-alone.log`。
+最终 **3/3 通过**。最初旧订阅页面回归把迁至宿主 Compose 的页面继续当原生文本页面查询，出现标题未找到；改为宿主 Compose 点击导航回归，订阅回归仅保留其实际远程页面。首轮及独立导航检查的失败分别记录。
 
-手工从抽屉设置进入通用再打开域名解析，确认页面实际可达、系统栏避让和三个有效期控件正常；截图保存在 `build/global-dns-device/settings-page.png`。测试只添加并移除 `helix-dns-fixture.invalid`，不清空其他映射。安装包与设备 `base.apk` SHA-256 一致：`09e130e65f3c2aa4db10330ef071ed6b99d4a282d6152dcbbfdabe1447d13217`。
+手工从抽屉设置进入通用再打开域名解析，确认页面实际可达、系统栏避让和三个有效期控件正常。测试只添加并移除 `helix-dns-fixture.invalid`，不清空其他映射。安装包与设备 `base.apk` 的 SHA-256 一致。
 
 ## 边界
 
@@ -59,10 +59,10 @@ spotlessCheck
 
 关于 Helix 直接显示在通用设置：一句授权范围内的产品说明、版本、项目源码和问题反馈。移除重复裸网址、开发者主页及弹窗层级；链接仅显式点击打开，无法打开仍显示错误。
 
-验证日志 `build/hosts-final-host.log`、`build/hosts-final-check.log`：六模块 638 项 JVM 测试，覆盖完整文档校验、别名/注释、错误行号、保存失败、配置更新、清空后回退、本地真实 HTTP 及 MCP 地址授权；双渠道 APK、Developer AndroidTest APK 编译和静态检查。旧订阅配置单测按新契约迁入 core policy，过期用例改为持久 hosts 与清空回退，不保留已移除的 TTL 行为。初次静态检查发现格式、通配导入及页面函数过长问题，整理格式并拆分输入控件后重新验证。JSON 专用依赖与对应锁增量已移除。
+六模块 638 项 JVM 测试，覆盖完整文档校验、别名/注释、错误行号、保存失败、配置更新、清空后回退、本地真实 HTTP 及 MCP 地址授权；双渠道 APK、Developer AndroidTest APK 编译和静态检查。旧订阅配置单测按新契约迁入 core policy，过期用例改为持久 hosts 与清空回退，不保留已移除的 TTL 行为。初次静态检查发现格式、通配导入及页面函数过长问题，整理格式并拆分输入控件后重新验证。JSON 专用依赖与对应锁增量已移除。
 
 更新设备用例覆盖非法文本禁用保存、文本编辑、跨进程观察和关于内联显示，**仅编译，未执行**。本轮设备及真实账号 not requested，未覆盖安装、提交或推送；上节 API36 的 3/3 结果仅对应旧表单，不证明本次文本编辑器通过设备验证。
 
 ## 关于链接补充
 
-按所有者随后要求，关于内联区域增加作者 dollarser（GitHub 主页）、合并的“项目主页和源码”（GitHub 项目首页）、下载更新及 Issues 反馈。查询仓库未配置独立 homepage；当前 v0.0.4 等发布均为 prerelease，GitHub latest API 返回 404，故下载更新使用 releases 列表，支持最新预览版且不固定版本号。链接仅由显式点击打开。主机检查记录 `build/about-links-host.log` 与 `build/about-links-merged.log`，更新点击与内联可见性设备用例仅编译，本轮未再次安装或执行设备测试。
+按所有者随后要求，关于内联区域增加作者 dollarser（GitHub 主页）、合并的“项目主页和源码”（GitHub 项目首页）、下载更新及 Issues 反馈。查询仓库未配置独立 homepage；当前 v0.0.4 等发布均为 prerelease，GitHub latest API 返回 404，故下载更新使用 releases 列表，支持最新预览版且不固定版本号。链接仅由显式点击打开。更新点击与内联可见性设备用例仅编译，本轮未再次安装或执行设备测试。

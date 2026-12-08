@@ -80,7 +80,7 @@ Luna失败是模型改写长节点token，两次`browser.click`返回`stale-toke
 
 OnePlus在最终核对时已断开；断开前无障碍设置before/after一致、30008反向端口已删除，model-r2自身合成Session/provider有finally清理。PUBLIC-r1后原schema/integrity及9个session/27个Turn/5个provider完整hash不变，随后matrix-before也有备份；最终matrix-after导出失败，不能把当前原记录保留核对记passed。需要原手机重连后完成核对与浏览器方法补验；不清数据/重建库，不安装旧Runtime。
 
-所有原始模型轨迹、SQLite/APK备份、截图、私密捕获在忽略的`build/hxa282/`，不提交。临时launcher在日期`local/`下；owned runner finally关闭自己的VM，recorder/反向端口须有关闭记录。HXA-282保持进行中；最终资源/业务结果与手机边界待结算。
+原始模型轨迹、SQLite 和 APK 备份、截图及私密捕获仅保存在本机，不提交。临时launcher在日期`local/`下；owned runner finally关闭自己的VM，recorder/反向端口须有关闭记录。HXA-282保持进行中；最终资源/业务结果与手机边界待结算。
 
 ## OnePlus 重连补验
 
@@ -127,7 +127,7 @@ R3仍使用冻结的原APK/测试APK，未重启。rep30在08:50:35 UTC业务校
 
 全程 main PID3853。基线 FD166/线程59/PSS141832KiB，设备采样峰值 FD168/线程63/PSS162684KiB，增量分别 +2/+4/+20852KiB，未触发原 FD+8、线程+16、PSS+96MiB 门禁。资源测量完整且原阈值满足，但业务断言失败使整轮不能记 passed。失败后的通用 result.json 没有成功标记，`baselineWarmupCycles=0`、`casesPerCycle=null`；实际热身和业务数由当前夹具与 rep0～173 原日志独立核对，不能把缺失成功元数据理解为没有热身。
 
-主机 242 条采样中 241 条成功，成功采样最大间隔 30.6s、PSS 峰值167620KiB。唯一失败在 hostSec7307.1（runner结算附近），原始 `meminfo/000241.txt` 为 `No process found for: com.helix.agent.developer`；方法终态 10:30:36.840 UTC 已在此前记录，最后一次成功主机采样距终态约18秒，设备侧终末资源读数仍完整。该终末采样不构成测量中断，不将 null PID/PSS 记作资源为零或重启。独立汇总在本机 `build/hxa282/mobile-two-hours-r3/final-reconciliation.json`，未覆盖原 result.json。
+主机 242 条采样中 241 条成功，成功采样最大间隔 30.6s、PSS 峰值167620KiB。唯一失败在 hostSec7307.1（runner结算附近），该次 meminfo 采样返回 `No process found for: com.helix.agent.developer`；方法终态 10:30:36.840 UTC 已在此前记录，最后一次成功主机采样距终态约18秒，设备侧终末资源读数仍完整。该终末采样不构成测量中断，不将 null PID/PSS 记作资源为零或重启。未覆盖原 result.json。
 
 R3 捕获 1454 条实际 `/chat/completions` 响应，均 HTTP200/完整结束；没有 `error=PROTOCOL` 或 `TEST_SESSION_CONTROL_TIMEOUT`。这只是当前有界不复现，不能归因或关闭 R1 缺原始帧的历史 PROTOCOL。原始流、模型请求与失败回复只留忽略目录。
 
@@ -148,7 +148,7 @@ R3 捕获 1454 条实际 `/chat/completions` 响应，均 HTTP200/完整结束�
 
 总计22/22业务，未按失败增加样本或重试到通过。两批分别116/81条模型请求，均完整HTTP200，无PROTOCOL；业务Turn用量分别输入1729287/1266749、输出16602/12240 token（不含目录与探测）。捕获的Skill调用均省略sessionId；第二批也有真实 `skills.read_resource` 成功。已核对实际发送请求包含新参数说明及Mobile Use指导。有限同布局样本只能证明本轮分支恢复，不能证明普遍完成率提升或替代新版完整两小时验收；中间工具错误不从轨迹删除。
 
-主APK SHA-256 `c526c36c0235f876c172253d016d3b11733cf5c4b2c38156cc4585f9a5054509`，两批相同；第二批AndroidTest APK `c4569b78dc27ca4183e93643ecab5665f4ae4d77518a8aba27ff49a967913894` 含明确offscreen分支。每批初始实际拼音/中文commit passed，第二批生产Skill导入/页读取/激活/resource/移除设备检查也passed。两批设置before/after完全一致（无障碍服务null、enabled0），30009映射删除后列表为空；VM83248/95982、recorder83712/96114各exit0，日志采集进程均结束。末次主机核对自有进程全部不存在、30009无监听，ADB只余日常5554。原始报告、每组JUnit、wire、APK身份、独立 `final-summary.json` 和清理核对只留忽略 `build/hxa282/`。
+两批使用同一主 APK；第二批 AndroidTest APK 含明确offscreen分支。每批初始实际拼音/中文commit passed，第二批生产Skill导入/页读取/激活/resource/移除设备检查也passed。两批设置before/after完全一致（无障碍服务null、enabled0），30009映射删除后列表为空；VM83248/95982、recorder83712/96114各exit0，日志采集进程均结束。末次主机核对自有进程全部不存在、30009无监听，ADB只余日常5554。
 
 `check-all-r13.txt`、最终源码与ADR的 `check-all-r14.txt` 均 exit0：全仓source/JVM/Spotless/Detekt/lint、双渠道Debug/Release制品及边界/锁检查通过；受影响Skill56项、Mobile Use255项无失败或跳过。新增分支的双渠道AndroidTest APK编译通过（`offscreen-build-r1.txt`），没有以编译替代模型验收。一次错误文档检查脚本路径及EOF空行已更正，实际 `check-docs.sh` 通过，原失败输出保留。
 
@@ -178,7 +178,7 @@ r16完整构建在双渠道Release D8并行合并阶段触发Java heap space（�
 
 ## 新版两小时 R4 运行身份
 
-指导与输出契约/原Turn归因修正提交 `c8f802fc` 后，只启动一轮 `build/hxa282/mobile-two-hours-r4`，冻结主/测试APK与上方最终复验一致。launcher53151/caffeinate53152、owned VM53201（emulator-5600）、匿名Qwen recorder53310（30009→30008）；已核对旧测试进程关闭及仅日常5554在线，不借用日常实例。实际拼音初始方法passed后，连续任务测量从2026-10-13 19:57:39.680 Asia/Shanghai（11:57:39 UTC）开始；main PID3908，基线FD166/线程60/PSS133977KiB。原7200秒、FD+8/线程+16/PSS+96MiB及所有业务独立断言保持，当前pending，预计21:57:39后结算。原始SSE、独立主机采样、原Turn/关联Turn状态和所有失败均保留，不重复启动或修改运行中制品；终态与关闭记录后续追加。
+指导与输出契约/原Turn归因修正提交 `c8f802fc` 后，冻结主/测试APK与上方最终复验一致。launcher53151/caffeinate53152、owned VM53201（emulator-5600）、匿名Qwen recorder53310（30009→30008）；已核对旧测试进程关闭及仅日常5554在线，不借用日常实例。实际拼音初始方法passed后，连续任务测量从2026-10-13 19:57:39.680 Asia/Shanghai（11:57:39 UTC）开始；main PID3908，基线FD166/线程60/PSS133977KiB。原7200秒、FD+8/线程+16/PSS+96MiB及所有业务独立断言保持，当前pending，预计21:57:39后结算。原始SSE、独立主机采样、原Turn/关联Turn状态和所有失败均保留，不重复启动或修改运行中制品；终态与关闭记录后续追加。
 
 ## R4 终态及确定的修正
 
@@ -192,7 +192,7 @@ rep23是真实模型业务失败：初始快照canImeEnter未就绪，模型调�
 
 ## 修复后 R5 运行身份
 
-修正提交 `75b999f6` 后，用与上述短回归相同的冻结制品启动 `build/hxa282/mobile-two-hours-r5`；launcher76221、owned VM76263、匿名recorder76414，emulator-5600。初始拼音passed后于2026-10-13 20:36:14.697 Asia/Shanghai开始测量，main PID3945，基线FD166/线程59/PSS148592KiB；预计22:36后结算，当前pending。R4原实例/转发已关闭，不并行启动、不更改运行中制品；保留全部原始流、原Turn状态、独立主机采样和失败，不从未修改版本中筛选通过。
+修正提交 `75b999f6` 后；launcher76221、owned VM76263、匿名recorder76414，emulator-5600。初始拼音passed后于2026-10-13 20:36:14.697 Asia/Shanghai开始测量，main PID3945，基线FD166/线程59/PSS148592KiB；预计22:36后结算，当前pending。R4原实例/转发已关闭，不并行启动、不更改运行中制品；保留全部原始流、原Turn状态、独立主机采样和失败，不从未修改版本中筛选通过。
 
 R5的rep93于21:38:05记录业务false，原用户Turn为COMPLETED/error=null，只有该原Turn，没有自动恢复Turn。真实调用依次snapshot、set_text、snapshot、scroll、snapshot，均COMPLETED；最后观察中“完成测试”按钮enabled/clickable且在可见bounds内。最后请求实际曝光34个工具，包含ui.click与ui.scroll，不是工具未加载。wire774～779六条响应均完整HTTP200；末条输出“I can see the 完成测试 button now. Clicking it once.”但没有tool_calls，finish_reason=stop，输出35 token，并非OUTPUT_TOKEN_LIMIT或PROTOCOL。独立业务结果没有被这句话替代。当前测试继续原完整时长，失败保留，整轮最终状态须由all-results结算，不能以资源采样正常记业务passed。
 

@@ -21,7 +21,7 @@ M13 的真实账号与用户来源样本仍按 HXA-125 记录管理，本轮全�
 
 ## 结果与证据
 
-完整命令日志、首次失败和 XML 快照保留在本地 `build/main-verification/`。
+本轮在本机记录了完整命令、首次失败及 XML 快照。
 通过统计仅使用最终复测；Gradle 的 console 会把 assumption case 重复计入 Finished，
 因此 Gradle instrumentation 数量采用 XML 的 `tests/failures/errors/skipped`，不直接抄 console 总数。
 最终 consumer/developer 在两台设备直接运行完整 AndroidJUnitRunner，无 class 过滤；
@@ -190,7 +190,7 @@ x86_64 实际运行（当前 arm64 主机仅有静态 ABI/ELF 证据）、
 
 ## M11 合入后的功能与设备覆盖
 
-所有者将 M11 纳入功能回归。下列专项分别核对安装 APK，计数按设备、发行包和测试选择保留，不跨快照累加。本地汇总文件均位于 `build/main-verification/`。
+所有者将 M11 纳入功能回归。下列专项分别核对安装 APK，计数按设备、发行包和测试选择保留，不跨快照累加。
 
 | 专项 | 已验证范围 | 汇总或限制 |
 | --- | --- | --- |

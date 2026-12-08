@@ -6,7 +6,7 @@ Controlled cross-session list/status/history/search/read and metadata management
 
 ## Host evidence
 
-The final `./scripts/check-all.sh --debug` completed successfully, including source scripts, both app-flavor JVM suites, formatting, detekt, lint, builds, AndroidTest compilation and APK/runtime boundary checks. The final build logs and exact candidate hashes are retained under the ignored local `build/hxa-295-final2` evidence directory. Relevant JVM suites passed on both Consumer/Developer (80/80 each) and storage (33/33 selected). No commits, push, physical-device operations or live paid-provider quality evaluation were performed.
+The final `./scripts/check-all.sh --debug` completed successfully, including source scripts, both app-flavor JVM suites, formatting, detekt, lint, builds, AndroidTest compilation and APK/runtime boundary checks. The final build logs and exact candidate hashes were recorded locally for this candidate. Relevant JVM suites passed on both Consumer/Developer (80/80 each) and storage (33/33 selected). No commits, push, physical-device operations or live paid-provider quality evaluation were performed.
 
 ## Device evidence
 

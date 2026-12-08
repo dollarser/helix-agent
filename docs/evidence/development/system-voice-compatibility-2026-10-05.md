@@ -28,4 +28,4 @@ Helix 的语音输入调用 `ACTION_RECOGNIZE_SPEECH` 系统 Activity，得到�
 
 主机 app Developer 单测、双渠道 APK 构建、AndroidTest Kotlin 编译、Detekt、格式、多语言和文档检查。定向覆盖平台错误映射、未知错误不使用陈旧转写、取消不产生草稿、成功只返回文字。AndroidTest 补充真实平台常量与映射的一致性检查，仅编译未运行。
 
-日志在忽略目录 `build/system-voice-final.log`、`build/system-voice-verified.log`。设备和真实服务测试 not requested；未启动模拟器或真机，未录音、未使用语音额度。不能据此宣称一加 Ace 5 的语音识别已恢复。
+设备和真实服务测试 not requested；未启动模拟器或真机，未录音、未使用语音额度。不能据此宣称一加 Ace 5 的语音识别已恢复。

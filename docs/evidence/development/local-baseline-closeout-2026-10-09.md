@@ -4,15 +4,15 @@
 
 ## 已执行
 
-新一轮完整 `test detekt spotlessCheck`、双渠道 lint 及 Developer APK/测试 APK 成功；`build/hxa-baseline-20261009-host.log`，49 秒、940 个任务（21 执行）。源码/文档、ADR、多语言和凭据扫描通过，`build/hxa-baseline-20261009-source.log`。DSH 预算独立提交 `0d987abf`；本记录补验 Mobile Use 设置、插件会话选择、输入与当前 Runtime 基础，不把 J2 新功能算进已有基线。
+新一轮完整 `test detekt spotlessCheck`、双渠道 lint 及 Developer APK/测试 APK 成功，49 秒、940 个任务（21 执行）。源码/文档、ADR、多语言和凭据扫描通过。DSH 预算独立提交 `0d987abf`；本记录补验 Mobile Use 设置、插件会话选择、输入与当前 Runtime 基础，不把 J2 新功能算进已有基线。
 
 全部设备检查使用闲置 `Helix_Main_Verify_API36` 的只读实例，API36 arm64、420 dpi。现有 owned runner 启用硬件/软键盘，只关闭自己启动的实例，不修改日常应用或清理原数据。
 
-| 范围 | 当前结果 | 本地原始证据 |
-| --- | --- | --- |
-| 导航/表单、Mobile Use 独立工具/Skill 展开、会话选择、插件生命周期、原 Job/手动终端/await/收取、观察收据、执行身份 | 27/27 通过 | `build/hxa-baseline-20261009/api36-developer/` |
-| 原输入旅程、补全光标、缺模型保留、当前会话权限、实际多 Runtime/PTY、运行设置、前后台刷新 | 修正类名后完整 23/23 通过 | `build/hxa-baseline-20261009/composer-concurrency-r2/` |
-| 系统授权设置和 Connector 目录/选择 | 初次 9/10；修正异步测试与清理后两个选择场景 2/2，其余 8 个通过记录保留 | `build/hxa-baseline-20261009/extension-settings/`、`build/hxa248-20261009/api36-r2/` |
+| 范围 | 当前结果 |
+| --- | --- |
+| 导航/表单、Mobile Use 独立工具/Skill 展开、会话选择、插件生命周期、原 Job/手动终端/await/收取、观察收据、执行身份 | 27/27 通过 |
+| 原输入旅程、补全光标、缺模型保留、当前会话权限、实际多 Runtime/PTY、运行设置、前后台刷新 | 修正类名后完整 23/23 通过 |
+| 系统授权设置和 Connector 目录/选择 | 初次 9/10；修正异步测试与清理后两个选择场景 2/2，其余 8 个通过记录保留 |
 
 基线共 60 个不同场景已有通过证据；不把失败运行报告为整组通过。第一组 App SHA256 `5eabd1f3ddbabc1424963570f2894da29f9dcfa971c3c2f849d7b850ffd8516b`；每份制品指纹、设备和关闭身份均在对应目录，重编译后的测试 APK 不共用旧指纹。
 

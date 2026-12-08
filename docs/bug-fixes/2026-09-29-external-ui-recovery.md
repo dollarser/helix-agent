@@ -30,14 +30,14 @@ Affected modules: app, runtime/proot-app
 
 ## Regression verification
 
-主机 `build/remaining-ui-host-r4.log` 通过：consumer JVM 918 pass / 4 skipped、developer 966 pass / 4 skipped，0 failure；runtime 单元测试、双渠道 lint、Debug APK 和 AndroidTest APK、detekt 通过。前轮主机日志保留了函数长度与格式失败，修正后重跑，未跳过检查。
+主机验证通过：consumer JVM 918 pass / 4 skipped、developer 966 pass / 4 skipped，0 failure；runtime 单元测试、双渠道 lint、Debug APK 和 AndroidTest APK、detekt 通过。前轮主机日志保留了函数长度与格式失败，修正后重跑，未跳过检查。
 
 所有者本轮明确授权独占 API36。AVD `Helix_HXA229_Closeout_API36`，arm64、4 GiB：
 
-- `build/remaining-ui-api36-consumer/`：3/3；`build/remaining-ui-api36-developer/`：4/4。覆盖分享缺失/拒绝/成功启动与原内容重试、导出选择器错误状态与重试清除、文件/照片失败提示与迟到结果拒绝，以及既有结果恢复/跨会话隔离。
-- developer 私有进程许可证页默认布局通过；追加 320dp、1.5 倍字体 **1/1**（`legal-large-font.txt`）。已实际查看 `legal-default.png` 与 `legal-320dp-large-font.png`，标题和关闭按钮在系统栏内，正文独立滚动。此处验证原生法律页；不把分享函数返回值测试宣称为真实外部接收验证。
-- 两个证据目录均保存安装制品 SHA 与设备身份，`closed.json` 记录 emulator 退出 0；使用临时 AVD 副本，未操作用户手机。
-- `build/remaining-ui-format.log` spotlessCheck 通过；`build/remaining-ui-source-final.log` 源码/文档/i18n/secrets 检查，`git diff --check` 通过。
+- consumer 3/3、developer 4/4 通过。覆盖分享缺失/拒绝/成功启动与原内容重试、导出选择器错误状态与重试清除、文件/照片失败提示与迟到结果拒绝，以及既有结果恢复/跨会话隔离。
+- developer 私有进程许可证页默认布局通过；追加 320dp、1.5 倍字体 **1/1**。已核对两种布局的截图，标题和关闭按钮在系统栏内，正文独立滚动。此处验证原生法律页；不把分享函数返回值测试宣称为真实外部接收验证。
+- 两轮均记录了安装制品 SHA 与设备身份，模拟器均以 0 退出；使用临时 AVD 副本，未操作用户手机。
+- `spotlessCheck`、源码、文档、i18n、密钥检查及 `git diff --check` 均通过。
 
 源码基线为 main `5c192d96` 加此前及本轮未提交修改；保留并行文档整理，不提交或推送。
 

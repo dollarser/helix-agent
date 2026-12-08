@@ -29,14 +29,14 @@ Reducing the depth limit would reject previously supported input and defeat the 
 
 ## Regression verification
 
-Initial failure: `build/main-verification/current-api34-extra-modules/quickjs.log` (74/75, stack at Parser recursion). After the fix:
+On API 34, 74 of 75 tests passed before the fix. The failing stack trace showed recursive calls in the parser. The same round-trip test was rerun after the fix.
 
 - QuickJS JVM 85/85, no skips/failures/errors.
 - API 29/34/36 module instrumentation each 75/75: 225/225, no skips, including the unchanged failing round-trip. Each installed test APK hash matches the same built artifact.
 - QuickJS Debug/Release Lint, root Spotless and Detekt pass.
 - Consumer/developer Debug/Release App APK builds pass; their four hashes are recorded. Those new App APKs have not been installed by this verification.
 
-Evidence: `build/main-verification/json-stack-jvm-result.json`, `json-stack-device/result.json` and per-device logs, `json-stack-gates-fixed.log`, `json-stack-app-builds.log`, `json-stack-app-apks.json`. Initial TooManyFunctions/ReturnCount static failures are preserved in `json-stack-gates.log`; the parser was simplified and reverified without new suppressions.
+The first static check reported TooManyFunctions and ReturnCount. Simplifying the parser cleared both findings without new suppressions.
 
 ## Residual risk
 

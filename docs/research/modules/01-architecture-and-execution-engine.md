@@ -193,7 +193,7 @@ Helix 已有单一 AgentLoop、单一 Turn 生命周期权威及统一工具执�
 
 Owner 要求评估“接口明确、默认同进程、Memory/插件各守职责”的方案，并明确新设计不兼容旧方案或旧接口，以当前合理性及扩展成本为目标。本轮交付研究与设计，不实施生产代码迁移、不建立新的执行域，也不把设计标成 accepted。新方案统一写入[Harness 方案 第 23 节](../../architecture/harness-refactor-plan.md#23-2026-10-14-执行边界重构提案)。
 
-核验起点为 `main/dd36b673588aa7ee5e78030da7b3674c0c239168` 加当时未提交工作区。开始时 HXA-284 正在改造 documents 插件及请求、图片、存储链路；结束前并行所有者将其提交为 `14824251bc8578162ff4c7ed5ba61bb66c9014c3`，status 已记录其主机切片交付。本轮复核所记录的九个关键源码 SHA-256 全部仍一致；该并行提交及测试不归本次交付。先记录 `git status` 和完整已有 diff，再使用 CodeGraph 的 query/callers/callees，并核对当前原文；索引显示 up to date 仍不替代源码。根 AGENTS 适用，未发现嵌套 AGENTS，`.agents/skills` 不存在。基线和选定源码 SHA-256 留在忽略目录 `build/execution-boundary-review-2026-10-14/`；没有改动本机历史记忆或并行源码。
+核验起点为 `main/dd36b673588aa7ee5e78030da7b3674c0c239168` 加当时未提交工作区。开始时 HXA-284 正在改造 documents 插件及请求、图片、存储链路；结束前并行所有者将其提交为 `14824251bc8578162ff4c7ed5ba61bb66c9014c3`，status 已记录其主机切片交付。本轮复核所记录的九个关键源码 SHA-256 全部仍一致；该并行提交及测试不归本次交付。先记录 `git status` 和完整已有 diff，再使用 CodeGraph 的 query/callers/callees，并核对当前原文；索引显示 up to date 仍不替代源码。根 AGENTS 适用，未发现嵌套 AGENTS，`.agents/skills` 不存在。没有改动本机历史记忆或并行源码。
 
 ### 10.2 当前已实现与剩余接缝
 
@@ -228,7 +228,7 @@ Owner 要求评估“接口明确、默认同进程、Memory/插件各守职责�
 
 本轮只修改本综合研究、既有 Harness 方案和架构导航，没有修改 status 的实施顺序或 HXA-284 范围。新接口、迁移顺序及验收矩阵见方案 第 23 节；后续实施时在原 Agent/Tools/Permissions/Runtime/Memory/Plugin ADR 更新有效正文与 Decision history，不把本研究直接升级为生效协议。
 
-验证只包含文档/ADR 门禁与差异检查：`check-docs.sh` 通过（859 份 Markdown、267 项 HXA），`verify-adr.sh` 通过（37 份当前 ADR），`git diff --check` 通过；日志保存在 `build/execution-boundary-review-2026-10-14/`。本轮未运行 JVM/编译、模拟器、真机、真实 Provider 或 FFmpeg/PRoot 媒体端到端；没有生产行为变化或性能改善的验收结论。历史验收不转记到本设计。剩余事项是新增契约的 ADR 接受和分阶段实现/回归，不是已经确认的新运行缺陷；HXA-284 共享文件实施前须重新核对。未提交或推送。
+验证只包含文档/ADR 门禁与差异检查：`check-docs.sh` 通过（859 份 Markdown、267 项 HXA），`verify-adr.sh` 通过（37 份当前 ADR），`git diff --check` 通过。本轮未运行 JVM/编译、模拟器、真机、真实 Provider 或 FFmpeg/PRoot 媒体端到端；没有生产行为变化或性能改善的验收结论。历史验收不转记到本设计。剩余事项是新增契约的 ADR 接受和分阶段实现/回归，不是已经确认的新运行缺陷；HXA-284 共享文件实施前须重新核对。未提交或推送。
 
 ### 10.5 同日审核：目标架构与完整 Turn 范围
 
@@ -238,7 +238,7 @@ Owner 提供另一份审核，要求评估“大幅重构可以接受、目标�
 
 方案现以 A～E 为完整目标：A 共同确定工具/执行/Memory/产物/Turn 边界，模块可按依赖重组，E 覆盖完整 Turn 领域宿主；中间交付不冒充整体完成。补充完整无页面契约、真实 Room 适配和依赖检查；数据结构可以调整，但须保留当前数据、原授权/执行身份及 UNKNOWN 事实，不能从“无旧接口兼容”推导清库权限，也不能把回退 APK 等同回滚数据库或外部效果。远程协议、新执行域、永久过渡层仍无新增需求。
 
-本次仅更新 Harness 方案和本节研究记录，保留开始时所有已有文档/脚本改动；status/ADR 的当前实施范围未变，完整 Turn 重构仍是提案。增量基线与门禁日志放在 `build/execution-boundary-review-2026-10-14/large-refactor-review/`；没有运行生产代码迁移、JVM/编译、设备、真实模型或媒体端到端验证。
+本次仅更新 Harness 方案和本节研究记录，保留开始时所有已有文档/脚本改动；status/ADR 的当前实施范围未变，完整 Turn 重构仍是提案。没有运行生产代码迁移、JVM/编译、设备、真实模型或媒体端到端验证。
 
 ### 10.6 2026-10-17 个人 Agent 产品的部署边界复核
 

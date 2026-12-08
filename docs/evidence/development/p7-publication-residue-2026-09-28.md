@@ -10,9 +10,9 @@
 
 ## 验证
 
-- provider/api unit、双渠道 app unit/lint/debug APK/AndroidTest APK、detekt/spotlessCheck 通过：`build/p7-publish-gates.log`。资产 store 7/7，下载器 9/9。
-- 新增 AndroidTest 长行导致格式检查失败，提前启动的 runner 被主动停止、模拟器正常关闭，未计通过。修正后的双渠道 AndroidTest APK 和格式检查通过：`build/p7-publish-tests-build-r2.log`。
-- API36 arm64-v8a、4 GiB / 4 cores、400 dpi：developer 4/4（14.576 s），consumer 4/4（12.987 s）。证据分别为 `build/p7-publish-developer-r2-20260928/`、`build/p7-publish-consumer-20260928/`；本轮所有 owned emulator 均已关闭。
+- provider/api unit、双渠道 app unit/lint/debug APK/AndroidTest APK、detekt/spotlessCheck 通过。资产 store 7/7，下载器 9/9。
+- 新增 AndroidTest 长行导致格式检查失败，提前启动的 runner 被主动停止、模拟器正常关闭，未计通过。修正后的双渠道 AndroidTest APK 和格式检查通过。
+- API36 arm64-v8a、4 GiB / 4 cores、400 dpi：developer 4/4（14.576 s），consumer 4/4（12.987 s）。本轮所有 owned emulator 均已关闭。
 - 每渠道包含 32 轮 reopen→两类残片清理→过期确认拒绝→注入可用空间为零→已安装模型字节保持一致。并复用清理确认、关闭不删除、模型页交互三项 UI 测试。
 
 这是合成残留与有界资源失败注入：不是实际填满磁盘、真实进程硬杀发生在 publish 中、物理硬件压力或长时间 soak。没有调用真实模型下载或账号。历史截断、偶发额外调用和系统 JNI/Binder 长稳根因仍未关闭。

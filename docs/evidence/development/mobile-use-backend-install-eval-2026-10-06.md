@@ -68,7 +68,7 @@ Shizuku 快照已经得到安装按钮的边界，但返回为 `Protected field`
 
 ## 证据与清理
 
-忽略目录 `build/backend-install-2026-10-06/` 保存分组 instrumentation 日志、`*-trace.json`、`*-uninstall.json`、UI XML/截图、包状态、APK 哈希和主机检查结果。关键会话：
+关键会话：
 
 - 无障碍安装 `57a3ef015754eee6d002a3e6c1a44de2`；卸载 `e4462ba339fdb51e96f879d68170a90a`。
 - Shizuku 安装 `856ba0e7a630fd68f4d96426d9b9ac15`；干净页面卸载 `e60fb05defbe59deda8ed95a4a40ed55`。

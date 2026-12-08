@@ -29,7 +29,7 @@ ToolDispatchRequest 新增可信宿主的剩余执行时间回调。Dispatcher �
 
 ## Regression verification
 
-新增 JVM 覆盖执行标记之后重新取剩余时间、不能放宽 descriptor、零/负剩余时间不进入执行器，以及阻塞执行中取消后及时结算且保持副作用未知。工具框架 150/150 通过；consumer JVM 287 项中 284 通过、3 条既有条件跳过。最终 Gradle 日志 `build/main-verification/goal-backend-cancel-final-gates.log` 中构建、consumer Lint 与 Spotless 通过；全仓 Detekt 仍有原有 53 项问题，联合命令 exit 1，不是全绿。
+新增 JVM 覆盖执行标记之后重新取剩余时间、不能放宽 descriptor、零/负剩余时间不进入执行器，以及阻塞执行中取消后及时结算且保持副作用未知。工具框架 150/150 通过；consumer JVM 287 项中 284 通过、3 条既有条件跳过。最终 Gradle 构建、consumer Lint 与 Spotless 通过；全仓 Detekt 仍有原有 53 项问题，联合命令 exit 1，不是全绿。
 
 ## Residual risk
 

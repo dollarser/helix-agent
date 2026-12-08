@@ -44,9 +44,9 @@ bash scripts/check-docs.sh
 git diff --check
 ```
 
-162 项定向 JVM 测试：automation 130、mobile-use 10、宿主 Shizuku/Root 点击相关 22；新增跨会话、撤销、改范围、锁屏、取消、过期和后端状态组合回归。另有 10 项 Python 渠道/权限契约检查。双渠道构建、设备测试 Kotlin 编译、spotlessCheck 和 detekt 均通过（39 秒）。完整主机门禁结果在 `build/mobile-use-independent/host.log`；修复检查过程中出现的新增字符串行长格式问题后复跑。
+162 项定向 JVM 测试：automation 130、mobile-use 10、宿主 Shizuku/Root 点击相关 22；新增跨会话、撤销、改范围、锁屏、取消、过期和后端状态组合回归。另有 10 项 Python 渠道/权限契约检查。双渠道构建、设备测试 Kotlin 编译、spotlessCheck 和 detekt 均通过（39 秒）。修复新增字符串的行长格式问题后，重跑完整主机门禁。
 
-安装授权：当前用户明确要求安装模拟器。先在 `Helix_API_36` / `emulator-5554` / API36 覆盖安装 Developer Debug 并打开 MainActivity；安装前本地备份 databases/shared_prefs 至 ignored `build/mobile-use-independent/pre-install-data.tar`，不归档用户数据。未卸载、清空数据、变更系统权限或使用真实账号。主机检查通过后再次覆盖安装优化版本并打开 MainActivity，安装返回 Success；Developer APK SHA-256：`c394c107d0feb91e8aa344c3f9a2a5e14f3e0d9d918f71013cfcd810b605b561`。
+安装授权：当前用户明确要求安装模拟器。先在 `Helix_API_36` / `emulator-5554` / API36 覆盖安装 Developer Debug 并打开 MainActivity。安装前在本机备份了 databases 和 shared_prefs，用户数据未进入项目归档。未卸载、清空数据、变更系统权限或使用真实账号。主机检查通过后再次覆盖安装优化版本并打开 MainActivity，安装返回 Success；Developer APK SHA-256：`c394c107d0feb91e8aa344c3f9a2a5e14f3e0d9d918f71013cfcd810b605b561`。
 
 ## Residual risk
 

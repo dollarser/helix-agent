@@ -34,7 +34,7 @@
 
 所有 Gradle/设备命令经 `python3 scripts/debug/2026-09-18/with-host-slot.py --` 执行。现有 owned runner 拒绝借用设备，每次新目录与新进程，finally 只关闭自有模拟器。
 
-初始记录主机门禁 `build/hxa197-session-journal-all-v1.log` exit 0。关闭探针第一次构建暴露 Android `Os` 未提供 `getpgid` 以及探针类函数数/长行检查；改用该诊断已持有 PID 的 `/proc/stat` 读取进程组/session，提取共有诊断清理/等待函数并拆行，没有放宽门禁。第二次 `detekt :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest` 通过，日志 `build/hxa197-session-close-build-v2.log`。
+初始主机门禁退出 0。关闭探针第一次构建暴露 Android `Os` 未提供 `getpgid` 以及探针类函数数/长行检查；改用该诊断已持有 PID 的 `/proc/stat` 读取进程组/session，提取共有诊断清理/等待函数并拆行，没有放宽门禁。第二次 `detekt :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest` 通过。
 
 定向命令：`python3 scripts/debug/2026-09-09/run-owned-emulator.py --avd Helix191_API29 --port 5582 --output build/hxa197-session-close-api29-v1 --apk app/build/outputs/apk/developer/debug/app-developer-debug.apk --test-apk app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk --runner com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner --classes com.helix.app.proot.ProotPtyNativeDeviceTest --timeout 300`；6/6、owned exit 0。最终版本另补前台 PID 消失和回收后拒绝 SIGQUIT 的断言，以后续完整回归为最终证据。
 
@@ -42,8 +42,8 @@
 
 | 命令 | 实际结果 | 证据 |
 | --- | --- | --- |
-| `./gradlew spotlessApply`，随后 `./scripts/check-all.sh --all` 与 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；格式/静态分析、主机测试、lint、双 flavor debug/release 构建、锁、变体/Runtime 边界通过 | `build/hxa197-session-close-format-v3.log`、`build/hxa197-session-close-all-v2.log` |
-| `python3 scripts/verify-integrated-runtime-apks.py --build-type release` | exit 0；诊断服务未进入 release/consumer | `build/hxa197-session-close-release-v2.log` |
+| `./gradlew spotlessApply`，随后 `./scripts/check-all.sh --all` 与 `./gradlew :app:assembleDeveloperDebugAndroidTest` | exit 0；格式/静态分析、主机测试、lint、双 flavor debug/release 构建、锁、变体/Runtime 边界通过 | — |
+| `python3 scripts/verify-integrated-runtime-apks.py --build-type release` | exit 0；诊断服务未进入 release/consumer | — |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API29 --port 5584 --output build/hxa197-session-runtime-api29-v2` | 43/43；owned emulator exit 0 | 同名目录 |
 | `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API36 --port 5586 --output build/hxa197-session-runtime-api36-v2` | 43/43；owned emulator exit 0 | 同名目录 |
 
@@ -61,8 +61,8 @@
 
 验证（经共享主机锁，独占模拟器正常关闭）：
 
-- `./gradlew detekt :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest`：最终 `build/hxa197-worker-build-v3.log` exit 0。
-- `./scripts/check-all.sh --all` 后 `./gradlew :app:assembleDeveloperDebugAndroidTest`：最终 `build/hxa197-worker-all-v3.log` exit 0。此前类复杂度/函数数量与提取函数签名错误均已修正，未放宽检查。
+- `./gradlew detekt :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest` 退出 0。
+- `./scripts/check-all.sh --all` 后执行 `./gradlew :app:assembleDeveloperDebugAndroidTest`，最终退出 0。此前类复杂度、函数数量与提取函数签名错误均已修正，未放宽检查。
 - `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API29 --port 5582 --output build/hxa197-worker-api29-v1`：44/44，42.095 秒，owned exit 0。
 - `python3 scripts/verify-integrated-runtimes.py --avd Helix191_API36 --port 5584 --output build/hxa197-worker-api36-v1`：44/44，67.483 秒，owned exit 0。
 - 两 API 主 APK SHA-256 均为 `7ac496d3353bfdb981bdbbcbc1df532952c9b600cabc9675e3b2b8ad0e03f0ba`；测试 APK 为 `8ea12859ab8512be805f61b79eb802e73d457a6fafd9e5bedcaa1b1c42fa855a`。

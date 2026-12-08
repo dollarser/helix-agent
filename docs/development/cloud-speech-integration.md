@@ -34,7 +34,7 @@
 
 Owner 随后明确批准现有账号令牌与固定合成音频传输。API36 日常模拟器 Advanced 保数据更新后，现有账号目录请求200、HTTP TTS与ASR均200；WS TTS输出PCM、WS ASR最终文字与固定合成原文归一化后相同。真实文件ASR结果进入生产输入组件后可编辑、不自动发送；取消保留草稿、释放注入的合成音源且未上传。WS取消只证明客户端关闭，不宣称服务端计算回滚。账号保持登录，模型调用和Turn计数均为0，无麦克风、扬声器、真机或新权限操作；未发起购买，也没有额度/付费拒绝。
 
-限定夹具为 `ExistingAccountSpeechDeviceTest`：默认缺少显式profile时跳过，错误profile失败，仅接受指定Advanced模拟器。真实请求只执行一次；随后仅编译和静态检查了默认跳过分支，未重复服务请求。原始脱敏阶段、执行夹具与安装指纹在忽略的 `build/gateway-account-emulator-2026-10-28/`，生产候选完整Debug门禁在 `build/gateway-migration-2026-10-28/`。这些结果不扩展为真实麦克风、普遍识别准确率、强制账号刷新或所有发行包通过。
+限定夹具为 `ExistingAccountSpeechDeviceTest`：默认缺少显式profile时跳过，错误profile失败，仅接受指定Advanced模拟器。真实请求只执行一次；随后仅编译和静态检查了默认跳过分支，未重复服务请求。生产候选另行完成了完整 Debug 门禁。这些结果不扩展为真实麦克风、普遍识别准确率、强制账号刷新或所有发行包通过。
 
 以下为初版自建 HTTP 服务的历史协议（20 MiB/120 秒与 WAV），不是当前云模型限制。初版已读取 OpenAPI 与 `/docs`；后来 Owner 提供统一客户端接入文档，明确 WS 契约。当前云识别的五分钟/21 MiB 与 PCM 合成见 2026-11-15 小节。
 
@@ -89,17 +89,17 @@ HELIX_SPEECH_HOST_TTS_URL=http://127.0.0.1:18768/v1/audio/speech \
   --offline --max-workers=1
 ```
 
-真实探测只使用生成静音和固定中文句，不读取用户音频。静音探测得到“嗯”，不能证明 ASR 质量；固定生成 WAV 经 ASR 首次返回多出的“哟”，原始 24 kHz WAV 对照也出现该字；修正夹具为全局线性重采样后，最新严格检查返回“你你好这是语音测试”，仍不匹配“你好这是语音测试”。尚不能定位为 TTS 音频还是 ASR 识别引入。严格文字断言没有放宽，服务质量检查失败不能算通过；客户端不自动剥掉合法汉字。最新执行结果和剩余边界在本轮交付记录补充，原始 OpenAPI、WAV、JSON 与日志保留在忽略的 `build/cloud-*` / `build/speech-*` 路径。
+真实探测只使用生成静音和固定中文句，不读取用户音频。静音探测得到“嗯”，不能证明 ASR 质量；固定生成 WAV 经 ASR 首次返回多出的“哟”，原始 24 kHz WAV 对照也出现该字；修正夹具为全局线性重采样后，最新严格检查返回“你你好这是语音测试”，仍不匹配“你好这是语音测试”。尚不能定位为 TTS 音频还是 ASR 识别引入。严格文字断言没有放宽，服务质量检查失败不能算通过；客户端不自动剥掉合法汉字。
 
 2026-10-20 主机阶段设备验证为 `not requested`；2026-10-21 Owner 追加模拟器验证，当前执行记录见下文。未使用真机、未修改手机、未改防火墙、未推送或发布。主机网络联调不代表 Android 设备可达性、麦克风/AudioTrack 或实际模型双流验收。
 
 ## 最终主机结果（2026-10-20）
 
-上述固定源码、串行完整 Gradle 命令成功，日志为 `build/speech-client-final.log`。Consumer JVM 1356 项、Developer JVM 1491 项，均零失败/错误，各 5 项 skip（4 项既有、1 项未提供显式真实服务 profile）；provider API 120 项、Agent 核心 295 项全部通过。新增语音相关四类共 33 项：CloudSpeech 11、LiveReplySpeech 12、HttpSpeech 7、LiveReplyProjection 3；每渠道 32 项本地用例通过，真实服务 1 项在离线门禁中明确 skip。它另行执行的严格失败不能被该 skip 覆盖。
+上述固定源码、串行完整 Gradle 命令成功。Consumer JVM 1356 项、Developer JVM 1491 项，均零失败/错误，各 5 项 skip（4 项既有、1 项未提供显式真实服务 profile）；provider API 120 项、Agent 核心 295 项全部通过。新增语音相关四类共 33 项：CloudSpeech 11、LiveReplySpeech 12、HttpSpeech 7、LiveReplyProjection 3；每渠道 32 项本地用例通过，真实服务 1 项在离线门禁中明确 skip。它另行执行的严格失败不能被该 skip 覆盖。
 
 两渠道 Debug APK 和 AndroidTest APK 均编译成功；该主机阶段未安装/运行，追加模拟器执行另记；两渠道 lint、detekt、spotlessCheck、国际化脚本及 `git diff --check` 通过。APK 位于 `app/build/outputs/apk/consumer/debug/`、`developer/debug/` 及对应 `androidTest/` 目录。新设置实现触发的既有 SharedPreferences KTX 门禁已通过复用 `PrefsLineStore` 修复；文本条件/服务方法数量静态门禁已通过拆分条件与移除冗余 helper 修复。并行验收曾出现 Kotlin FIR/UAST 解析异常，最终固定源码串行完整复验通过，没有屏蔽 lint 或跳过设备测试源码分析。
 
-真实服务结果单独记录为 **failed（严格文本质量）**：请求/JSON/WAV 解码实际执行成功，生成短句的转写仍多字或重复字；有限对照后停止重试。保留的对应原始 WAV/ASR JSON、采样率与输入说明见 `build/speech-service-evidence/probes.json`（原始 WAV 为单声道 PCM16 24 kHz、91200 帧），严格失败 XML 为 `build/speech-service-evidence/strict-roundtrip.xml`。严格 16 kHz 夹具本身未留 WAV，原采样率独立对照的 WAV/JSON 已保留，二者不冒充同一个音频输入。该主机阶段没有将真实语音链路质量或设备验收记为通过。
+真实服务结果单独记录为 **failed（严格文本质量）**：请求/JSON/WAV 解码实际执行成功，生成短句的转写仍多字或重复字；有限对照后停止重试。原采样率独立对照使用单声道 PCM16 WAV，24 kHz、91200 帧。严格 16 kHz 夹具本身未留 WAV，原采样率独立对照的 WAV/JSON 已保留，二者不冒充同一个音频输入。该主机阶段没有将真实语音链路质量或设备验收记为通过。
 
 ## 仍需的最小联调信息
 
@@ -143,7 +143,7 @@ Owner 明确请求模拟器测试。使用现有 API36 ARM64 AVD 的独立 `-rea
 
 首轮在安装前因 runner 参数错误被校验拒绝，没有启动设备；纠正为 APK 实际的 `com.hilex.app.HelixAndroidJUnitRunner` 后执行 12 项，8 通过、4 个已有录音 UI 测试超时。原因是“已授权”夹具没有授予新安装应用录音权限，现增加仅 sdk_gphone 模拟器的显式权限准备，保留注入 PCM 与原断言，重跑后的这 12 项全部通过。新增 `CloudSpeechDeviceTest` 两项分别检查 Android 实际 HTTP 合成/上传（传输断言，非严格质量验收）及增量重复/停止/跨会话不再播放。实际服务地址通过 instrumentation 参数明确提供 `speechAsrUrl` / `speechTtsUrl`，不作为应用默认值；Android 模拟器使用 `10.0.2.2` 宿主桥，避免混淆设备自身 127.0.0.1。
 
-Standard 随后真实 profile 运行 14 项，13 通过、实际 TTS 请求因 `SPEECH_HTTP_401` 失败，没有进入 ASR 上传，不能声称完成 Android 云端往返。主机同路径无鉴权合成请求也返回 `401 Unauthorized` / `WWW-Authenticate: ClientID`，证据 `build/speech-emulator-host-tts-headers.txt`；服务契约已与最初“无鉴权”描述不同。已向 Owner 请求现行鉴权头与测试 ClientID 或恢复无鉴权。未猜测凭据、绕过拒绝或修改防火墙。未提供真实 profile 的通用设备套件会明确 skip 该项；提供 profile 后的 401 始终失败，原失败结果不被离线 skip 覆盖。
+Standard 随后真实 profile 运行 14 项，13 通过、实际 TTS 请求因 `SPEECH_HTTP_401` 失败，没有进入 ASR 上传，不能声称完成 Android 云端往返。主机同路径无鉴权合成请求也返回 `401 Unauthorized` / `WWW-Authenticate: ClientID`；服务契约已与最初“无鉴权”描述不同。已向 Owner 请求现行鉴权头与测试 ClientID 或恢复无鉴权。未猜测凭据、绕过拒绝或修改防火墙。未提供真实 profile 的通用设备套件会明确 skip 该项；提供 profile 后的 401 始终失败，原失败结果不被离线 skip 覆盖。
 
 当前正式包的模拟器验收使用同一次构建的主 APK 和测试 APK。以下为 Standard（`consumer`，安装包 `com.hilex.agent`）示例。将 AVD、空闲端口和新输出目录替换为本轮实际值。Advanced（安装包 `com.hilex.agent.pro`）将两个 APK 路径中的 `consumer` 换成 `developer`，runner 换成 `com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner`。
 
@@ -171,17 +171,17 @@ python3 scripts/run-owned-emulator.py \
   --raw-results --gpu swiftshader --timeout 600
 ```
 
-Advanced 使用端口 5596，替换 APK 路径中的 `consumer` / `Consumer` 为 `developer` / `Developer`、runner 包改为 `com.helix.agent.developer.test`、输出目录改为 `build/speech-emulator-developer-20261021-hermetic`。真实 profile 在同一命令追加 `--instrument-arg speechAsrUrl=http://10.0.2.2:18767/v1/audio/transcriptions --instrument-arg speechTtsUrl=http://10.0.2.2:18768/v1/audio/speech`，本轮该命令已真实执行但因 401 失败；当时未取得现行鉴权契约，不重复失败请求；后续得到 Owner 确认后的重跑见下节。测试 APK 重新编译命令为 `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --offline --max-workers=1`，完整格式检查另跑 `./gradlew spotlessCheck --offline --max-workers=1`。
+Advanced 使用端口 5596，替换 APK 路径中的 `consumer` / `Consumer` 为 `developer` / `Developer`、runner 包改为 `com.helix.agent.developer.test`，并为该渠道指定独立的新输出目录。真实 profile 在同一命令追加 `--instrument-arg speechAsrUrl=http://10.0.2.2:18767/v1/audio/transcriptions --instrument-arg speechTtsUrl=http://10.0.2.2:18768/v1/audio/speech`，本轮该命令已真实执行但因 401 失败；当时未取得现行鉴权契约，不重复失败请求；后续得到 Owner 确认后的重跑见下节。测试 APK 重新编译命令为 `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --offline --max-workers=1`，完整格式检查另跑 `./gradlew spotlessCheck --offline --max-workers=1`。
 
-Standard 最终 hermetic 执行已完成：API36 / arm64-v8a，13 passed、1 explicit-profile assumption skip、0 failed（原始状态码 `-4` 为 profile 缺失，不能把 runner 的 `OK (14 tests)` 解读为真实服务通过）。证据目录 `build/speech-emulator-consumer-20261021-hermetic/` 包含冻结 APK、`artifacts.json`、系统属性、原始 instrumentation/logcat 与 `closed.json`；自建实例已退出。Advanced 已完成同一套验证，结果同为 13 passed、1 explicit-profile assumption skip、0 failed。新增/修复设备测试两渠道编译、detekt、全量 spotlessCheck 和 `git diff --check` 已通过；源输入本地索引在 `build/speech-emulator-source-inputs.json`，不将其哈希复制到跟踪文档。
+Standard 最终 hermetic 执行已完成：API36 ARM64，13 passed、1 explicit-profile assumption skip、0 failed（原始状态码 `-4` 为 profile 缺失，不能把 runner 的 `OK (14 tests)` 解读为真实服务通过）。自建实例已退出。Advanced 已完成同一套验证，结果同为 13 passed、1 explicit-profile assumption skip、0 failed。新增/修复设备测试两渠道编译、detekt、全量 spotlessCheck 和 `git diff --check` 已通过。
 
 最终结果：
 
-| 范围 | 设备/渠道 | 结果与证据 |
+| 范围 | 设备/渠道 | 结果 |
 | --- | --- | --- |
-| 客户端语音/界面 | API36 ARM64 Standard，emulator-5598 | 13 pass、1 profile skip、0 fail；`build/speech-emulator-consumer-20261021-hermetic/` |
-| 客户端语音/界面 | API36 ARM64 Advanced，emulator-5596 | 13 pass、1 profile skip、0 fail；`build/speech-emulator-developer-20261021-hermetic/` |
-| 真实无鉴权 HTTP profile | API36 ARM64 Standard | 13 pass、1 fail：TTS 401，未上传 ASR；`build/speech-emulator-consumer-20261021-final/` |
+| 客户端语音/界面 | API36 ARM64 Standard，emulator-5598 | 13 pass、1 profile skip、0 fail |
+| 客户端语音/界面 | API36 ARM64 Advanced，emulator-5596 | 13 pass、1 profile skip、0 fail |
+| 真实无鉴权 HTTP profile | API36 ARM64 Standard | 13 pass、1 fail：TTS 401，未上传 ASR |
 | 主机同路径对照 | 本机 loopback TTS | 401 / ClientID，确定拒绝，不是超时或未知执行结果 |
 
 13 项行为为：云端增量句提交、累计重复不重播、停止后后续 token/会话更新不重启（1 项）；捕获最大时长仅 final 一次并释放、取消后迟到识别不发布、音频读取失败释放（3 项）；缺模型只提示显式下载、停止/重播/切换单一所有权、后台/换会话停止不自动恢复、真实 Android 音频焦点丢失停止、仅正常完成 assistant 通用消息入口（5 项）；录音 partial 不改草稿/final 审阅编辑后才加入草稿且不发送、取消保留原草稿、后台不接纳迟到结果、换会话保留双方草稿（4 项）。新增活动回答的独立增量入口仍由主机投影测试覆盖，不将通用消息入口断言误写为禁止活动回答朗读。
@@ -192,17 +192,17 @@ Standard 最终 hermetic 执行已完成：API36 / arm64-v8a，13 passed、1 exp
 
 Owner 已确认语音与 Qwen 使用同一个 ClientID。经现有 `BuiltInModel` / `PublicClientWireClient` 核实，这是项目公开分发标识，请求头为 `X-Client-Id`，不是 API Key。语音设置增加“复用内置 Qwen 的公开 ClientID”开关，默认关闭；只有显式开启才向设置的 ASR/TTS URL 发送，仍禁止重定向与自动重试。既有三行设置兼容读取为关闭，四行新记录严格校验布尔字段；不复制聊天凭据、不生成凭据。原先“无鉴权”说明已从设置 UI 修正。
 
-本机带该公开标识的合成文字 TTS 请求已返回 200/WAV，证据为 `build/speech-client-id-host-headers.txt` / `build/speech-client-id-host.wav`，不覆盖先前无标识的 401。模拟器真实 profile 使用 `--instrument-arg speechUseBuiltInClientId=true` 明确开启同一接线，进度/结果随后补充。新增主机测试检查默认不发送、显式发送、目标保持、非法标识拒绝和设置开关持久化。
+本机带该公开标识的合成文字 TTS 请求已返回 200/WAV，不覆盖先前无标识的 401。模拟器真实 profile 使用 `--instrument-arg speechUseBuiltInClientId=true` 明确开启同一接线。新增主机测试检查默认不发送、显式发送、目标保持、非法标识拒绝和设置开关持久化。
 
-带公开标识的当前固定源码主机回归成功：Consumer 1357、Developer 1492 项，均 0 failures/errors、各 5 skip；新增 HTTP 头边界为第 8 项 HttpSpeechTest。两渠道 Debug/AndroidTest APK 与 detekt 成功（`build/speech-client-id-build.log`，1m21s），国际化通过 2650 keys。完整 spotless/lint 记录另见 `build/speech-client-id-static.log`。
+带公开标识的当前固定源码主机回归成功：Consumer 1357、Developer 1492 项，均 0 failures/errors、各 5 skip；新增 HTTP 头边界为第 8 项 HttpSpeechTest。两渠道 Debug/AndroidTest APK 与 detekt 成功（1m21s），国际化通过 2650 keys。
 
-实际 Android profile：Standard 14 pass / 0 skip / 0 fail，`build/speech-emulator-consumer-client-id-20261021/` 的冻结 APK、原始 instrumentation、`cloud-speech-result.txt`、键盘设置与退出记录均已保存。合成输入“你好，这是模拟器语音接入测试。”，返回 PCM16 mono 24 kHz、73920 帧；全局插值为 16 kHz 后上传 ASR，返回“你好这是模拟器语音接入测试”。本项判定传输/解码/上传成功，没有替换或放宽此前严格质量测试。
+实际 Android profile：Standard 14 pass / 0 skip / 0 fail。合成输入“你好，这是模拟器语音接入测试。”，返回 PCM16 mono 24 kHz、73920 帧；全局插值为 16 kHz 后上传 ASR，返回“你好这是模拟器语音接入测试”。本项判定传输/解码/上传成功，没有替换或放宽此前严格质量测试。
 
-Advanced 并发 profile 为 13 pass / 1 fail，真实 TTS 返回 HTTP409，原始证据 `build/speech-emulator-developer-client-id-20261021/`。这与 Standard 同时请求发生，可能为服务并发限制，但客户端没有错误体证据，尚不认定原因；不自动重放。其他实例退出后仅复验受影响的 CloudSpeechDeviceTest。
+Advanced 并发 profile 为 13 pass / 1 fail，真实 TTS 返回 HTTP409。这与 Standard 同时请求发生，可能为服务并发限制，但客户端没有错误体证据，尚不认定原因；不自动重放。其他实例退出后仅复验受影响的 CloudSpeechDeviceTest。
 
-Advanced 串行复验完成：`build/speech-emulator-developer-client-id-20261021-serial/` 中 CloudSpeechDeviceTest 2 pass / 0 skip / 0 fail，保持同一 APK/测试 APK；实际返回 24 kHz、86400 帧，ASR 同为“你好这是模拟器语音接入测试”，原始结果与关闭记录已保存。结合先前同源 13 项客户端通过，Advanced 所有 14 个唯一用例均取得通过证据，但不是一次全套无失败执行；并发 409 的原失败仍保留。串行成功支持并发冲突的推测，尚不能证明其具体限制；需要服务端说明并发/排队契约，客户端继续不自动重试。Standard 一次全套 14 pass。两个渠道真实传输已验证，ClientID 不再是阻塞；WS、声学/外放和先前严格质量对照的边界保持开放。
+Advanced 串行复验使用同一主 APK 和测试 APK，`CloudSpeechDeviceTest` 2 项通过，0 跳过、0 失败。实际返回 24 kHz、86400 帧，ASR 同为“你好这是模拟器语音接入测试”，原始结果与关闭记录已保存。结合先前同源 13 项客户端通过，Advanced 所有 14 个唯一用例均取得通过证据，但不是一次全套无失败执行；并发 409 的原失败仍保留。串行成功支持并发冲突的推测，尚不能证明其具体限制；需要服务端说明并发/排队契约，客户端继续不自动重试。Standard 一次全套 14 pass。两个渠道真实传输已验证，ClientID 不再是阻塞；WS、声学/外放和先前严格质量对照的边界保持开放。
 
-最终固定源码静态门禁已完成：`./gradlew spotlessCheck :app:lintConsumerDebug :app:lintDeveloperDebug --offline --max-workers=1` 成功（6m53s，`build/speech-client-id-static.log`）。未关闭规则或跳过失败项。最终 `git diff --check` 通过。当前已解除 ClientID/HTTP 传输阻塞；仍开放真实服务并发409规则、WS协议、早前严格转写质量问题、麦克风/扬声器声学质量与其他设备覆盖。未推送或发布。
+最终固定源码静态门禁已完成：`./gradlew spotlessCheck :app:lintConsumerDebug :app:lintDeveloperDebug --offline --max-workers=1` 成功（6m53s）。未关闭规则或跳过失败项。最终 `git diff --check` 通过。当前已解除 ClientID/HTTP 传输阻塞；仍开放真实服务并发409规则、WS协议、早前严格转写质量问题、麦克风/扬声器声学质量与其他设备覆盖。未推送或发布。
 
 ## 后续账号接入
 
@@ -214,13 +214,13 @@ Owner追加要求删除单独ClientID与内置Key入口、不再兼容旧格式�
 
 ## 账号双头联调补充（2026-10-21）
 
-Owner授权当前测试账号与一次性模拟器联调（不含真机）。官方语音AccountSession现在统一发送Bearer和固定ClientID；登录/刷新本身也带客户端标识，不支持管理员Key或单独ClientID入口。已认证官方OpenAPI确认ClientID+AccountKey/Bearer定义。主机实际TTS/ASR均200，源WAV24kHz、mono、PCM16，ASR报告重采样16kHz；同一合成样本2次转写均多开头“哦”，质量仍未通过。串行2次200、并发2次200/409，客户端使用共享Mutex串行化真实合成生命周期；不把取消信号当作物理容量已释放，也不自动重试409。证据保留在本地忽略的 `build/account-live-host/`，来源仅合成非个人文本/音频。
+Owner授权当前测试账号与一次性模拟器联调（不含真机）。官方语音AccountSession现在统一发送Bearer和固定ClientID；登录/刷新本身也带客户端标识，不支持管理员Key或单独ClientID入口。已认证官方OpenAPI确认ClientID+AccountKey/Bearer定义。主机实际TTS/ASR均200，源WAV24kHz、mono、PCM16，ASR报告重采样16kHz；同一合成样本2次转写均多开头“哦”，质量仍未通过。串行2次200、并发2次200/409，客户端使用共享Mutex串行化真实合成生命周期；不把取消信号当作物理容量已释放，也不自动重试409。来源仅合成非个人文本/音频。
 
 已认证与loopback文档均仅列healthz、HTTP转写和HTTP合成；无可采纳WS契约。最小联调信息清单仍见本文“剩余服务端信息”和[账号接入记录](account-login-integration.md)，不开放无法工作的WS选项、不虚构生产事件。
 
-账号版最终模拟器：Standard `build/account-live-consumer-20261021-r3/`、Advanced `build/account-live-developer-20261021-r3/` 均为API36 ARM64，账号主链路6项+语音/UI补充12项通过。真实账号TTS24kHz、77760/85440帧，ASR均“你好这是模拟器语音接入测试”；仅作传输结果，固定主机对照仍多“哦”，未关闭质量问题。模拟器使用注入/合成数据，未开麦克风、未操作真机。首次账号语音发现规范化默认443与账号绑定原地址不一致，发送前拒绝；已统一为规范化端点并补无端口/显式443/ASR双头回归。原失败和收集夹具修复见[账号接入记录](account-login-integration.md)。
+Standard 和 Advanced 均在 API36 ARM64 模拟器通过账号主链路 6 项和语音/UI 补充 12 项。真实账号TTS24kHz、77760/85440帧，ASR均“你好这是模拟器语音接入测试”；仅作传输结果，固定主机对照仍多“哦”，未关闭质量问题。模拟器使用注入/合成数据，未开麦克风、未操作真机。首次账号语音发现规范化默认443与账号绑定原地址不一致，发送前拒绝；已统一为规范化端点并补无端口/显式443/ASR双头回归。原失败和收集夹具修复见[账号接入记录](account-login-integration.md)。
 
-最终列表通知修正后，两渠道最新证据分别在 `build/account-rows-consumer-20261021/` / `build/account-rows-developer-20261021/`，每渠道18方法通过且安装哈希匹配冻结候选；真实TTS均84480帧/24kHz、ASR均为同一合成测试句。此前r3目录保留其原阶段范围。所有自建实例已关闭，无真机操作；账号退出后客户端UI行和旧绑定均阻断，另一次主机对照确认旧access/refresh均401。HTTP取消只确认本地连接与播放停止，不确认远端物理任务回滚或释放，409仍按服务端容量边界处理。
+最终列表通知修正后，每渠道18方法通过且安装哈希匹配冻结候选；真实TTS均84480帧/24kHz、ASR均为同一合成测试句。所有自建实例已关闭，无真机操作；账号退出后客户端UI行和旧绑定均阻断，另一次主机对照确认旧access/refresh均401。HTTP取消只确认本地连接与播放停止，不确认远端物理任务回滚或释放，409仍按服务端容量边界处理。
 
 ## WebSocket 持续语音接入（2026-10-21）
 
@@ -236,9 +236,9 @@ SocketWire 复用既有 OkHttp 依赖，有界入站队列与出站积压检查�
 
 ### WS 最终验证结果
 
-最终源码的 `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false' scripts/check-all.sh --all` 退出0，日志 `build/ws-accepted-host.log`：283主机脚本、文档/ADR/国际化/秘密扫描、格式/detekt、Debug/Release lint、全仓JVM测试、两渠道Debug/Release/R8、release-smoke测试APK编译、42依赖锁和制品/Runtime边界通过。两渠道应用JVM1392/1527项零失败、零错误，各5既有skip；provider API117项通过。单独构建两渠道应用/AndroidTest APK及相关测试、格式/detekt的成功日志为 `build/ws-corrected-candidate.log`。最终文档修改后另跑source门禁，不把历史失败记录作通过。
+最终源码的 `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false' scripts/check-all.sh --all` 退出0，283主机脚本、文档/ADR/国际化/秘密扫描、格式/detekt、Debug/Release lint、全仓JVM测试、两渠道Debug/Release/R8、release-smoke测试APK编译、42依赖锁和制品/Runtime边界通过。两渠道应用JVM1392/1527项零失败、零错误，各5既有skip；provider API117项通过。两渠道应用与 AndroidTest APK 另行构建成功，相关测试、格式检查和 detekt 均通过。最终文档修改后另跑source门禁，不把历史失败记录作通过。
 
-当前API36 ARM64 Debug两渠道各18个实际方法，共36项通过，无skip：真实账号登录/目录/短模型回复/进程重启恢复/刷新/退出失效，加4项登录UI、增量朗读及12项取消/录音/界面边界。账号测试调用生产AccountSession，表单交互使用fake，未在截图/日志输入真实凭据。冻结与实际安装APK哈希独立一致，两实例closed均退出0，硬键盘及IME设置符合owner偏好；既有模拟器和真机未操作。最终证据分别为 `build/ws-accepted-consumer-20261021/`、`build/ws-accepted-developer-20261021/`，方法核对为对应 `build/ws-accepted-*-methods.json`；不同flavor不能合并作同一APK身份。
+当前API36 ARM64 Debug两渠道各18个实际方法，共36项通过，无skip：真实账号登录/目录/短模型回复/进程重启恢复/刷新/退出失效，加4项登录UI、增量朗读及12项取消/录音/界面边界。账号测试调用生产AccountSession，表单交互使用fake，未在截图/日志输入真实凭据。冻结与实际安装APK哈希独立一致，两实例closed均退出0，硬键盘及IME设置符合owner偏好；既有模拟器和真机未操作。不同flavor不能合并作同一APK身份。
 
 每渠道 `ws-speech/` 保存合成TTS WAV、Android实际发送的16kHz PCM及WAV、逐帧序号/长度/散列、整样本SHA256、WS原始事件/partial显示、HTTP原始JSON及结果。直接截取HTTP multipart真实WAV音频段与WS发送字节逐字节相等。两渠道两协议最终均为“你好这是模拟器语音接入测试”；end只发一次，结束刷新后收到final，重连使用新连接且不重放旧帧。TTS同一连接接受两个增量text并返回PCM和done，AudioTrack无声输出实际运行；真实首音频可能晚于end，不宣传固定首包延迟。fake用例额外证明输入未结束即可接收音频，不能称为原生语音大模型或自动全双工。
 
@@ -253,7 +253,7 @@ SocketWire 复用既有 OkHttp 依赖，有界入站队列与出站积压检查�
 | SocketWireTest | 3 | 实际本地socket的1013/1011、超大首消息安全关闭、握手失败类型与静默读取消 |
 | HttpSpeechTest新增 | 1 | 服务deadline成为IO失败而不是用户取消；既有主动取消测试继续通过 |
 
-复核修正：Advanced首次在既有HTTP夹具 `audio.size * 16000` Int溢出，尚未执行WS，失败保留于 `build/ws-final-developer-20261021/`；HTTP与WS测试重采样均改Long运算，随后最终两渠道18项重新通过。首轮Standard通过记录及较早候选仍是历史证据。新增socket测试首次漏启动MockWebServer，正确启动后通过；取消测试接受明确的关闭IO异常或取消异常，仍断言及时退出、零迟到音频。另修HTTP请求与WS鉴权内部deadline到SocketTimeoutException的边界，防止界面停在等待；用户主动取消不转换。所有失败/修正均未通过删除测试或降低质量标准掩盖。
+复核修正：Advanced首次在既有HTTP夹具 `audio.size * 16000` Int溢出，尚未执行WS；HTTP与WS测试重采样均改Long运算，随后最终两渠道18项重新通过。首轮Standard通过记录及较早候选仍是历史证据。新增socket测试首次漏启动MockWebServer，正确启动后通过；取消测试接受明确的关闭IO异常或取消异常，仍断言及时退出、零迟到音频。另修HTTP请求与WS鉴权内部deadline到SocketTimeoutException的边界，防止界面停在等待；用户主动取消不转换。所有失败/修正均未通过删除测试或降低质量标准掩盖。
 
 核心文件：provider API `wire/SocketWire.kt` 定义有界duplex传输；app `account/AccountSpeechSocket.kt` 绑定身份与双头；`voice/WebSocketSpeech.kt` 实现PCM、ASR及ContinuousTextSpeechEngine；`SpeechSettingsStore`选择明确HTTP/WS模式，`HelixApplication`接入朗读，`SpeechTextStream`/`VoiceCapture`负责可中断等待，现有设置/朗读/录音弹窗提示模式及繁忙。`WebSocketSpeechDeviceCheck`只用合成数据，现有账号runner通过 `--with-ws` 显式启用，不新增设备框架。
 
@@ -276,7 +276,7 @@ Owner 确认保留离线能力，将原随包 Zipformer 权重改为用户显式
 
 `LocalSpeechModel` 是原 Melo 下载实现的共享版本，ASR/TTS 使用独立锁和安装目录，原 TTS 文件位置不变。`OfflineAsrModel` 只协调一个受控下载，文件校验决定可用性；`OfflineAsrFactory` 从已校验文件打开引擎，不发起网络请求。准备链见 [ASR 构建说明](../../config/asr/README.md)，正式 APK 无权重检查纳入变体门禁；模型夹具只进入 AndroidTest。
 
-验证证据保存在本地忽略目录 `build/asr-ondemand-2026-10-23/`。`OfflineAsrDownloadDeviceTest` 覆盖显式下载、下载后仍需主动开始、错误哈希、明确重试、取消及连接错误；`LocalSpeechModelDeviceTest` 继续覆盖共享下载器及 TTS 默认安装路径。`OfflineAsrDownloadLiveDeviceTest` 仅在独立验证包且显式传入 `asrDownloadAcceptance=true` 时访问公开锁定模型，以公开 WAV 验证下载后的本地识别，不申请麦克风。真实下载与模型夹具推理的结果必须分开记录，不能互相替代；本轮不做真机或真实麦克风体验验收。
+`OfflineAsrDownloadDeviceTest` 覆盖显式下载、下载后仍需主动开始、错误哈希、明确重试、取消及连接错误；`LocalSpeechModelDeviceTest` 继续覆盖共享下载器及 TTS 默认安装路径。`OfflineAsrDownloadLiveDeviceTest` 仅在独立验证包且显式传入 `asrDownloadAcceptance=true` 时访问公开锁定模型，以公开 WAV 验证下载后的本地识别，不申请麦克风。真实下载与模型夹具推理的结果必须分开记录，不能互相替代；本轮不做真机或真实麦克风体验验收。
 
 本轮实际结果：`scripts/check-all.sh --debug` 通过，包含 289 项主机脚本测试、JVM 测试、静态/资源检查、两变体 Debug 构建及 APK 边界校验；最终 AndroidTest APK 也编译通过。API36 ARM64 模拟器的独立 Advanced 验证包中，下载 UI/共享下载器 9 项通过，语音与 TTS 回归 25 项通过。实际公开模型下载第一次在传输中以 `SocketException: Software caused connection abort` 失败，暂存清理；仅追加一次明确重试后，完整下载、逐文件校验、本地重新打开及公开音频识别通过（1 项）。这不证明源站/网络稳定性，也不外推识别准确率。首次取消测试的失败证据保留，修复取消与连接错误交错的处理后复验通过。模型夹具识别不用于替代真实下载结果。
 
@@ -298,11 +298,11 @@ Owner 确认保留离线能力，将原随包 Zipformer 权重改为用户显式
 
 TTS 下载改用 [ModelScope 镜像](https://modelscope.cn/models/AdamLee/vits-melo-tts-zh_en_copy)，全部七个文件实际下载后的大小和 SHA-256 与原可信模型锁一致，模型、许可及离线推理未更换。重定向只允许明确的 ModelScope 域，并校验固定字节。最初未找到旧 ASR 的字节一致镜像；Owner 随后授权更换模型，现已改为 [pkufool small streaming](https://modelscope.cn/models/pkufool/zipformer-small-streaming) 的 FP16 transducer（chunk16/left64），只下载四个必要文件，约 79.4 MiB。固定版本、许可及完整性记录在模型锁；无需作者 Python SDK，不新增模型选择系统，不删除或读取旧下载作为兼容路径。
 
-[选型记录](../evidence/development/modelscope-asr-selection-2026-10-26.md)保留五个候选的同样本结果和限制。独立 API36 ARM64 模拟器完成新旧模型各 31 条与各 3 条实时节奏输入；新模型在此中文/混合样本上错误较少，但加载和内存代价更高，并非全面更快或英语更好。Advanced 最终候选另外实际从 ModelScope 下载并通过默认工厂识别公开音频（1 项通过，`build/asr-modelscope-2026-10-26/live-download-advanced-1/`）；不是麦克风或手机验收。APK 不包含这些模型权重，运行引擎保留。
+[选型记录](../evidence/development/modelscope-asr-selection-2026-10-26.md)保留五个候选的同样本结果和限制。独立 API36 ARM64 模拟器完成新旧模型各 31 条与各 3 条实时节奏输入；新模型在此中文/混合样本上错误较少，但加载和内存代价更高，并非全面更快或英语更好。Advanced 最终候选另外实际从 ModelScope 下载并通过默认工厂识别公开音频（1 项通过）。该用例使用公开音频，未覆盖麦克风或真机。APK 不包含这些模型权重，运行引擎保留。
 
 全 App 提示按账号/Provider、语音/资源、知识库、文件授权、能力启用、连接器、存储删除与上下文反馈分类复核，精简中英文重复说明及内部流程；保留权限范围、明文传输、费用和不可逆删除等必要后果。未改变 Dispatcher、审批、计费或数据清理权限。模型输入提示、协议错误以及开发诊断不因普通 UI 文案审查而机械改写。
 
-本轮主机与独立模拟器结果以 `build/voice-routing-2026-10-26/` 和 `build/document-first-2026-10-26/` 对应成功候选为准。未做真实麦克风、账号网络调用、云端服务恢复或真机体验验证；文档优先存储重构仍在实施，不能由本次语音检查推断其整体完成。
+本轮语音路由和文档优先存储的主机与独立模拟器结果分别对应各自的成功候选。未做真实麦克风、账号网络调用、云端服务恢复或真机体验验证；文档优先存储重构仍在实施，不能由本次语音检查推断其整体完成。
 
 
 本轮提示复核示例（中英文同步，42 项既有提示调整，4 项重复/无效提示删除）：
@@ -319,7 +319,7 @@ TTS 下载改用 [ModelScope 镜像](https://modelscope.cn/models/AdamLee/vits-m
 
 后续路由回归从首批 8 项扩为 12 项并通过：账号失效/不可用保留在线错误，不能变成离线下载；显式离线即使保留云端账号字段也独立可用。首次授权保存失败或不可读时不打开传输。当前 ASR/TTS 下载均使用 ModelScope 固定文件，不向用户显示站点与内部恢复计数。
 
-最终生产源码完整 `scripts/check-all.sh --debug` 已通过（第五轮，退出 0）；两渠道 APK 均通过无权重、实际模型描述和引擎归属检查。Standard 独立大字体批次实际执行 28 项通过，另有一个测试类包名填错导致未执行，不能计为通过。补跑暴露六项下载夹具仍用旧 HF 地址、被新可信域校验拒绝；仅将合成夹具改为 ModelScope，保留校验与取消断言。最终测试包编译/Spotless 通过，补跑六项下载与一项保存恢复共 7 项全部通过（1.5 字体、640 dpi，`build/asr-modelscope-2026-10-26/final-consumer-device-4/`）。实际查看了稳定窗口截图，恢复弹窗与阅读正文/操作可读、未遮挡；不将纯页面夹具推断为整 App 系统栏验收。失败记录未删除，测试未降低要求。
+最终生产源码完整 `scripts/check-all.sh --debug` 已通过（第五轮，退出 0）；两渠道 APK 均通过无权重、实际模型描述和引擎归属检查。Standard 独立大字体批次实际执行 28 项通过，另有一个测试类包名填错导致未执行，不能计为通过。补跑暴露六项下载夹具仍用旧 HF 地址、被新可信域校验拒绝；仅将合成夹具改为 ModelScope，保留校验与取消断言。最终测试包编译/Spotless 通过，补跑六项下载与一项保存恢复共 7 项全部通过（1.5 字体、640 dpi）。实际查看了稳定窗口截图，恢复弹窗与阅读正文/操作可读、未遮挡；不将纯页面夹具推断为整 App 系统栏验收。失败记录未删除，测试未降低要求。
 
 Advanced 实际下载/识别、Standard 假传输边界、实验模型比较分别属于不同验收。尚未验证真机内存/热量/实际麦克风、云端账号服务与其他 App 外部编辑；未更新日常包、未上传音频、未推送或发布。APK 和原始结果保存在各自成功构建对应的本地证据目录。
 
@@ -332,7 +332,7 @@ Owner 要求客户端避免朗读中间过程。全局自动开关、默认关�
 
 完整双渠道 Debug 门禁通过，自动策略、最终正文投影与朗读端口三组每渠道 24 项 JVM 检查零失败／错误／跳过；覆盖步骤不触发、终态先于正文、隐藏思考排除、每轮去重、历史导航、关闭／取消、会话身份与离页边界，并保留底层增量和音频取消测试。Developer Debug 保留数据安装到 Helix_API_36／API36，8 项语音 UI 设备检查通过：注入静音引擎／播放端确认只有最终正文进入合成、关闭后重新开启不重播、切换任务停止，以及原手动入口、模型资源确认和生命周期行为。测试模型仅使用专用缓存目录的合成清单，无真实模型下载、麦克风录音或真实 TTS 服务请求，不能据此声称云端首包延迟、音质或真机听感通过。
 
-原自动朗读偏好、安全 profile、草稿模型与会话启动目标按原字段恢复，专用缓存由夹具清理。源码／安装字节身份、逐项设备日志、完整门禁和中间静态检查失败保留于 ignored 的 `build/final-only-audio-*`；最终静态条件按规则拆分后全门禁复验通过，没有减弱规则或跳过测试。未改 ASR、服务端、模型或内部版本，未提交、推送、发布或使用真机。
+原自动朗读偏好、安全 profile、草稿模型与会话启动目标按原字段恢复，专用缓存由夹具清理。已核对源码与安装包身份，并逐项记录设备结果。最终静态条件按规则拆分后全门禁复验通过，没有减弱规则或跳过测试。未改 ASR、服务端、模型或内部版本，未提交、推送、发布或使用真机。
 
 ## hilex.me 域名切换与不可用路径（2026-11-15）
 
@@ -352,7 +352,7 @@ Owner 要求客户端避免朗读中间过程。全局自动开关、默认关�
 
 ### 本轮验证范围（2026-11-15）
 
-完整 `scripts/check-all.sh --debug` 通过，Consumer 单元测试 1866 项、Developer 2067 项均无失败，各有 5 项既有外部 profile/供给归档 opt-in 测试跳过；不把这些跳过当作实测通过。日常 `Helix_API_36` 覆盖安装保留数据，五组定向仪器测试共 10 项通过、无跳过，覆盖账号失败恢复、模型/鉴权来源切换、错误请求编号复制、语音失败处理、任意 PCM 分块和实际静音 AudioTrack 在 HTTP EOF 前播放完首段。安装字节与最终候选一致；源输入、APK 指纹与日志保留在忽略的 `build/cloud-handoff-20261115/`。没有执行 Release/R8 或物理真机验收。
+完整 `scripts/check-all.sh --debug` 通过，Consumer 单元测试 1866 项、Developer 2067 项均无失败，各有 5 项既有外部 profile/供给归档 opt-in 测试跳过；不把这些跳过当作实测通过。日常 `Helix_API_36` 覆盖安装保留数据，五组定向仪器测试共 10 项通过、无跳过，覆盖账号失败恢复、模型/鉴权来源切换、错误请求编号复制、语音失败处理、任意 PCM 分块和实际静音 AudioTrack 在 HTTP EOF 前播放完首段。安装字节与最终候选一致。没有执行 Release/R8 或物理真机验收。
 
 真实服务另以纯合成输入验证账号目录、普通 Luna 对话、ASR、TTS 与 PCM 流式，并读取普通账号额度。Luna 不带 tools 的流式请求已通过。早期带 tools 请求的泛化拒绝后来已由新的真实探针细化：Chat `none` 非流/流和 Responses `medium` 流均返回 502 / `unsupported_country_region_territory`，工具回填尚未到达。客户端已显式选择推理强度对应的协议；未改变地区/网络出口，不把外部拒绝算作业务成功或以重试掩盖。当前边界及请求编号见[账号当前结论](../evidence/development/account-integration-through-2026-11-17.md#当前契约整理与保数据复验2026-11-15)。显式 Qwen 请求按 `X-Inference-Provider: local` 路由，云请求不加；local 目录实测仍未单独列出 Qwen，local 生成未实测。真实 API Key-only、语音专用账号及物理扬声器体验仍不属于本轮已验证范围。所有临时账号探针已退出，没有调用管理员额度核对操作。
 
@@ -361,16 +361,16 @@ Owner 要求客户端避免朗读中间过程。全局自动开关、默认关�
 
 在 Owner 明确批准后，日常 `Helix_API_36` 的 Developer 应用已使用正式账号登录；按 Owner 要求保持登录，没有退出或清数据。前述“临时账号探针已退出”仅指其历史主机探针，不能据此推断当前模拟器会话状态。
 
-本次通过生产 Android HTTP 客户端分别请求纯合成文本 TTS 和独立生成的合成 WAV ASR，均返回 HTTP 502：TTS 请求编号 `617aa24aa5d24066fd9890089f39e94b55186fe571bd4e26`，ASR 请求编号 `0c593f17213189e86b813e6f8a3a56921b1181cc838a781f`。没有取得可播放音频或识别结果，因而真实往返、播放及播放中取消仍未验通；未继续重复请求、切换出口或绕过限制。此次语音响应尚不能确认与先前模型工具请求的地区错误同因。原始安全阶段记录及失败结果保存在 ignored `build/cloud-readiness-20261115/live-services-r2/`，不记录凭据、原始账号字段或私人音频。
+本次通过生产 Android HTTP 客户端分别请求纯合成文本 TTS 和独立生成的合成 WAV ASR，均返回 HTTP 502：TTS 请求编号 `617aa24aa5d24066fd9890089f39e94b55186fe571bd4e26`，ASR 请求编号 `0c593f17213189e86b813e6f8a3a56921b1181cc838a781f`。没有取得可播放音频或识别结果，因而真实往返、播放及播放中取消仍未验通；未继续重复请求、切换出口或绕过限制。此次语音响应尚不能确认与先前模型工具请求的地区错误同因。阶段记录和失败结果均未包含凭据、原始账号字段或私人音频。
 
 当前源码的确定性 Android PCM 分块、HTTP 流播放与取消、失败提示等回归已通过；它们使用本地夹具，不能替代上述真实服务或麦克风、扬声器/OEM 体验。
 
 
 ### 2026-11-17 合成音频真实服务复验
 
-日常 API36 的生产 Android 客户端两项真实服务测试通过：TTS 返回非零 PCM，静音 AudioTrack 队列排空；TTS 音频往返及独立合成 WAV 的 ASR 均返回非空文本。TLS 校验保持开启，未修改服务配置，每项结束后账号仍登录。此前 429 在本次请求未复现，不据此断言服务稳定或管理员额度状态；管理员额度读取因缺少远端凭据未执行。证据位于 ignored `build/speech-boundary-retest-20261117/receipt.json` 与对应日志。
+日常 API36 的生产 Android 客户端两项真实服务测试通过：TTS 返回非零 PCM，静音 AudioTrack 队列排空；TTS 音频往返及独立合成 WAV 的 ASR 均返回非空文本。TLS 校验保持开启，未修改服务配置，每项结束后账号仍登录。此前 429 在本次请求未复现，不据此断言服务稳定或管理员额度状态；管理员额度读取因缺少远端凭据未执行。
 
 这是合成音频的真实网络验收，不是麦克风录音、识别准确率、耳机/扬声器听感或其他 OEM 验收。11-15 的 502 和 11-16 的 TLS 失败仍为历史证据，不再描述为最新请求结果。
 
 
-同日后续固定句复验进一步核对识别内容：云端 TTS 与独立 macOS Tingting 合成的“你好，这是云端语音验证。”分别送入 ASR，去标点后均为 10/10 字符完全一致，两项测试通过。首轮独立夹具因本地合成得到零帧而在上传前被拒绝，修正生成环境并检查非空音频后重跑；失败记录保留。这只证明该固定合成句，不外推真实麦克风或普遍准确率。证据在 ignored `build/speech-known-sentence-20261117/`。
+同日后续固定句复验进一步核对识别内容：云端 TTS 与独立 macOS Tingting 合成的“你好，这是云端语音验证。”分别送入 ASR，去标点后均为 10/10 字符完全一致，两项测试通过。首轮独立夹具因本地合成得到零帧而在上传前被拒绝，修正生成环境并检查非空音频后重跑；失败记录保留。这只证明该固定合成句，不外推真实麦克风或普遍准确率。

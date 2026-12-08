@@ -12,9 +12,9 @@
 
 ## 最终主机与设备
 
-`build/reminder-nl-host-final.log`：双渠道 JVM/Debug lint/Debug/AndroidTest/R8、spotlessCheck/detekt 全通过，4 分 8 秒。Standard 1320、Advanced 1455 个 JVM 用例，各四项既有外部 profile 条件跳过；Storage 242，无错误或失败。新增流完整性/取消 JVM 测试两渠道各三项。
+双渠道 JVM/Debug lint/Debug/AndroidTest/R8、spotlessCheck/detekt 全通过，4 分 8 秒。Standard 1320、Advanced 1455 个 JVM 用例，各四项既有外部 profile 条件跳过；Storage 242，无错误或失败。新增流完整性/取消 JVM 测试两渠道各三项。
 
-`build/reminder-nl-source-expanded.log`：283 主机脚本用例通过；文档/ADR/秘密扫描通过，国际化 2604 个键跨 base/en/zh-rCN 一致。发现旧门禁仅统计 `strings.xml`，遗漏已有及新增功能 XML；将现有门禁改为合并资源组，排除显式非翻译常量，检测重复键，并增加功能文件计数、缺少翻译、非翻译常量、重复键四项正/负面测试。没有引入新解析/导航基础设施或依赖。
+283 主机脚本用例通过；文档/ADR/秘密扫描通过，国际化 2604 个键跨 base/en/zh-rCN 一致。发现旧门禁仅统计 `strings.xml`，遗漏已有及新增功能 XML；将现有门禁改为合并资源组，排除显式非翻译常量，检测重复键，并增加功能文件计数、缺少翻译、非翻译常量、重复键四项正/负面测试。没有引入新解析/导航基础设施或依赖。
 
 指定 emulator-5554/API36/ARM64，成功构建的普通 Debug 覆盖安装，实际安装包哈希与留存候选一致：
 
@@ -25,11 +25,11 @@
 
 每渠道真实模型测试包含两个实际合成请求：固定参照 2030-01-01/Asia/Shanghai，将“明天下午三点”解析为 2030-01-02T15:00；“明天下午”返回澄清，没有调用提醒持久化或通知接口。模型为现有内置 Qwen3.8-27B，无新凭据、账号或付费 fallback。UI 保存测试使用隔离数据库与假通知投影，证明提案前无记录、用户修正后显式保存、丢弃无效果、安排失败后重试同一 ID 且最终安排状态持久化；不冒充真实系统通知验收。
 
-最初重试 UI 用例只等待 Room 写入便再次点击，未等按钮恢复且错误文本改变了布局；补上失败提示/可点击握手、重新滚动并等待最终安排状态落库，保持同一 ID/单条记录/成功安排断言。首次 live 用例因最后的 Log.i 返回 Int 被 JUnit 拒绝，尚未调用模型；显式 Unit 后才执行上述真实调用。初始日志留在 `build/reminder-nl/history/`，未把初始化失败或前一候选算通过。
+最初重试 UI 用例只等待 Room 写入便再次点击，未等按钮恢复且错误文本改变了布局；补上失败提示/可点击握手、重新滚动并等待最终安排状态落库，保持同一 ID/单条记录/成功安排断言。首次 live 用例因最后的 Log.i 返回 Int 被 JUnit 拒绝，尚未调用模型；显式 Unit 后才执行上述真实调用。未把初始化失败或前一候选算通过。
 
 两渠道偏好字节（排除进程诊断）、通知/麦克风授予、精确闹钟 app-op、时区与 IME 均与基线一致；测试 APK 已移除，普通应用保留。仅清理本轮命名隔离数据库；没有录音、外放、清用户数据、改变系统时间或触发真实通知。
 
-产物：`build/reminder-nl/deliverables/Helix-{Standard,Advanced}-{debug,test,release-unsigned}.apk`。源码/测试输入摘要、JVM XML 和候选哈希：`build/reminder-nl/evidence/provenance.json`；安装与 instrumentation/模型摘要：`build/reminder-nl/devices/emulator-5554/`。Release 未签名，设备功能验收为 Debug，不代表商店或所有 OEM。
+Release 未签名，设备功能验收为 Debug，不代表商店或所有 OEM。
 
 ## 后续
 

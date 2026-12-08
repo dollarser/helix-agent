@@ -48,9 +48,9 @@ python3 scripts/debug/2026-10-05/test-capability-runner.py
 bash scripts/check-docs.sh
 ```
 
-主机整合日志 `build/current-audit/host-check-final.log` 通过，报告包含 3198 个测试实例：3190 通过，8 条条件性跳过，0 失败/错误。两个渠道重复实例不算独立不同场景；跳过为本地 Connector/WorkBuddy 样本和 opt-in 外部验收缺少输入，不计通过。部分未变化模块使用 Gradle up-to-date 结果，不冒称本次全部重新执行。Python 驱动 11 项主机 mock 通过，没有访问 ADB 或真实服务。
+主机整合检查通过，报告包含 3198 个测试实例：3190 通过，8 条条件性跳过，0 失败/错误。两个渠道重复实例不算独立不同场景；跳过为本地 Connector/WorkBuddy 样本和 opt-in 外部验收缺少输入，不计通过。部分未变化模块使用 Gradle up-to-date 结果，不冒称本次全部重新执行。Python 驱动 11 项主机 mock 通过，没有访问 ADB 或真实服务。
 
-设备测试 APK 和静态检查复验日志为 `final-gates.log`。测试计数见 `test-counts.txt`，文档检查见 `docs-check.log`；均在忽略目录 `build/current-audit/`。
+另行复验了设备测试 APK 构建和静态检查，并核对测试计数、运行文档检查。
 
 ## Residual risk
 

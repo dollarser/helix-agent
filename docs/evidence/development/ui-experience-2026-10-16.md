@@ -22,7 +22,7 @@
 
 ## 实际验证
 
-本地原始输出位于忽略的 `build/hxa302/`；临时 runner 位于 `scripts/local/debug/2026-10-16/`。日常设备为 `emulator-5554 / Helix_API_36 / API36 / ARM64`，保留主应用及无关数据。设备、主机与 Provider 结果分别列出。
+临时 runner 位于 `scripts/local/debug/2026-10-16/`。日常设备为 `emulator-5554 / Helix_API_36 / API36 / ARM64`，保留主应用及无关数据。设备、主机与 Provider 结果分别列出。
 
 | 验证 | 当前结果 | 证据 |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ Owner 要求优化上述误读，并进一步询问数字尺寸是否过小。�
 
 参考 [Qwen 官方模型说明](https://huggingface.co/Qwen/Qwen3.8-27B) 的默认思考及显式关闭参数、[SGLang 模型部署说明](https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B) 的视觉路径，以及 [OpenAI 图片 detail 说明](https://developers.openai.com/api/docs/guides/images-vision#choose-an-image-detail-level)。采用单变量验证和明确协议差异，未复制外部实现。官方 SGLang 配方列出的原始 checkpoint 为 BF16，与 Owner 后续权重核验一致；不再将 FP16 权重或低比特权重量化列为本次误读线索，运行时、KV/SSM 与视觉计算精度仍不能仅凭权重类型外推。
 
-原始证据位于 `build/hxa302/vision-followup/`（请求、返回、逐条件结果、尺寸对照）与 `vision-followup-device/`（实际设备命令、APK 哈希和 JUnit）。只保存合成测试内容，密钥仅驻留临时客户端/转发进程内。服务内视觉解码/权重加载、具体 SGLang 版本与启动配置仍未核验；后续应在相同固定输入下结合这些服务侧事实定位，不能靠持续重复当前测试凑通过。
+只保存合成测试内容，密钥仅驻留临时客户端/转发进程内。服务内视觉解码/权重加载、具体 SGLang 版本与启动配置仍未核验；后续应在相同固定输入下结合这些服务侧事实定位，不能靠持续重复当前测试凑通过。
 
 ### 追加测试与清理
 
@@ -121,7 +121,7 @@ Owner 要求优化上述误读，并进一步询问数字尺寸是否过小。�
 
 [SGLang 官方 Qwen 配方](https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B) 明确支持内置 MTP，并列出 EAGLE 3/1/4；因此启用 EAGLE 或同一 checkpoint 作为 draft 本身不构成缺陷证据。下一项有信息量的对照是仅移除五项 `--speculative-*`，复用同一原图请求；这是排除变量，不是宣称推测解码必然损失准确性。`--enforce-disable-flashinfer-allreduce-fusion` 与 backend 选择并列时不据此认定融合正在使用，保持参数不动以免同时引入第二变量。
 
-当时准备了本地 `build/hxa302/vision-followup/sglang-without-mtp.md`，包含保持其余参数的完整候选命令、只读版本查询和固定输入路径；没有在服务机器执行、重启或升级。SGLang/Transformers/Torch 版本、GPU、各计算/缓存精度、权重与 processor revision 未核验；本机只有已授权推理接口，没有该服务进程的执行连接。该服务侧对照当时 pending，后按下方 Owner 确认收口，不再作为本次待办，也没有改记执行通过。
+服务侧对照方案包含保持其余参数的完整候选命令、只读版本查询和固定输入路径；没有在服务机器执行、重启或升级。SGLang/Transformers/Torch 版本、GPU、各计算/缓存精度、权重与 processor revision 未核验；本机只有已授权推理接口，没有该服务进程的执行连接。该服务侧对照当时 pending，后按下方 Owner 确认收口，不再作为本次待办，也没有改记执行通过。
 
 ### Owner 确认模型能力限制并收口
 

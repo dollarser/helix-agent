@@ -11,7 +11,7 @@ Root 是实际系统能力，受控服务和依赖来源需要明确；取得 Ro
 
 ## Decision
 
-采用 libsu core/service 作为 Root shell/RootService 底座。仅 developer 的 tools:root 依赖它，consumer 制品不含 libsu。
+采用 libsu core/service 作为 Root shell/RootService 底座。只有 Pro（`developer`）打包 `:tools:root` 及其 libsu 依赖，Standard（`consumer`）制品不含 libsu。[应用构建配置](../../../app/build.gradle.kts)
 
 JitPack 使用 exclusiveContent，仅允许 com.github.topjohnwu.libsu；不开放任意 group、HTTP Maven 或 flatDir。确切版本、锁文件和验证 metadata 同步维护，升级或 checksum 变化必须核对来源与许可，不能自动接受变化。
 

@@ -24,7 +24,7 @@ JSONL 当前用于诊断、检索、评测和后续迁移设计；reference_only
 - 已执行：SQLite 14 项、导出校验器 8 项通过；Storage 241/241、Agent 291/291；Standard App 1,247 通过/4 跳过，Advanced App 1,368 通过/4 跳过。跳过项为现有 ConnectorSuppliedArchive、WorkBuddySuppliedArchive 和 ConnectorExternalAcceptance 外部输入夹具，不计为通过；无新豁免。Spotless/Detekt 和两渠道 App/Storage AndroidTest APK 编译通过。
 - 初轮发现并修复：schema 固定表数/列断言、DAO 参数和测试替身未跟进新契约、标题搜索投影期望；未跳过失败用例。全仓检查另发现长方法/行宽/职责数量门禁及显示投影构造参数缺失，已整理；历史窗口工具查询补齐上下界，剔除旧窗口已完成展示记录，保留活跃执行与恢复控件。导出 v2 合成夹具补齐已有 conversation_reference 计数，保留 v1 历史样本。
 - 完整 `./scripts/check-all.sh --all` 退出 0：269 项主机脚本测试通过；文档/ADR/i18n/凭据、Spotless/Detekt、所有适用 lint、全仓 JVM、两渠道 Debug/Release、独立 Release smoke 测试 APK 编译、依赖锁和 Debug/Release APK 运行边界通过。Release smoke 未在设备执行。
-- 最终差异检查通过，受验源码保持不变；原分支/HEAD 未变，抽查的 13 个无关既有 Kotlin 路径差异与基线相同。格式化仅限本轮指定文件，没有批量处理其他修改。原始输出位于忽略的 `build/hxa297/`。
+- 最终差异检查通过，受验源码保持不变；原分支/HEAD 未变，抽查的 13 个无关既有 Kotlin 路径差异与基线相同。格式化仅限本轮指定文件，没有批量处理其他修改。
 - 设备、模拟器、真实 Provider：**not requested**。Room/UI 夹具编译不等于运行通过；大会话 Android 延迟、峰值内存与真实模型表现未测。
 
 ### 可复核命令
@@ -33,8 +33,8 @@ JSONL 当前用于诊断、检索、评测和后续迁移设计；reference_only
 | --- | --- |
 | `python3 -m unittest scripts.tests.test_session_export_validator scripts.tests.test_session_storage_queries` | 22/22 通过；查询、约束、索引、导出引用 |
 | `./gradlew spotlessCheck detekt :core:storage:testDebugUnitTest :core:agent:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest` | 通过；计数及外部输入跳过项见上方 |
-| `./scripts/check-all.sh --all` | 通过；最终日志 `build/hxa297/check-all-final.log`，前几轮失败记录保留 |
-| `./gradlew :core:storage:assembleDebugAndroidTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` | 编译通过，未运行；最终日志 `build/hxa297/android-test-apks-final.log` |
+| `./scripts/check-all.sh --all` | 通过，前几轮失败记录保留 |
+| `./gradlew :core:storage:assembleDebugAndroidTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` | 编译通过，未运行|
 | `python3 scripts/validate-session-export.py scripts/fixtures/session-export-v2.jsonl` | valid=true、materialsComplete=false，14 条合成记录；不是设备验收或完整备份 |
 | `git diff --check` | 通过 |
 

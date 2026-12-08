@@ -41,7 +41,7 @@ git diff --check
 - `check-all.sh --all` 通过：source、Spotless/detekt、各模块及双渠道 debug/release lint、全部 JVM tests、consumer/developer debug/release APK、依赖锁、variant/CLI/集成 runtime 制品边界。真实设备与条件外部 profile 不在该 host pass 内。
 - consumer/developer AndroidTest APK 均构建通过；包含两个新增 instrumentation 类，未执行。
 - 四个应用 APK 均静态确认包含 arm64-v8a/x86_64 的 `libhelix_model.so` 与许可证，所有该库 ELF LOAD segment alignment 至少 16384。这不是实际 16 KiB 设备运行证明。
-- 原始日志在 ignored `build/hxa222/`：`final-boundaries.log`、`gate-final.log`、`androidtest-apks.log`。早期 style/detekt/fixture compile 失败均修复后重跑；第一次 native 全量构建因四组 Ninja 默认并发过高主动中止，随后为每组增加 2 个 compiler 的上限并重跑，不能把中止轮记通过。
+早期 style/detekt/fixture compile 失败均修复后重跑；第一次 native 全量构建因四组 Ninja 默认并发过高主动中止，随后为每组增加 2 个 compiler 的上限并重跑，不能把中止轮记通过。
 
 ## 应用制品 SHA-256
 

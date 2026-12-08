@@ -51,17 +51,17 @@ API36第二条包括常规套件与强制存储3+1阶段；原始`am instrument`
 
 证据：
 
-- `build/pre-hxa-regression-20260916/initial.patch`：初始并行tracked快照；`initial-status.txt`保留未跟踪路径清单。
-- API29首次专项：`build/hxa201-device-20260916-011101/`，42通过、4失败；修复后附件/Provider/产物35项全部通过：`build/hxa201-device-20260916-011338/`。
-- JGit与手动共享文件API29专项：`build/hxa201-device-20260916-012006/`，2项通过。
-- `build/pre-hxa-regression-20260916/jgit-artifact.json`：校验原始/变换hash，7个受影响class、1个新增helper，保留原许可证；未更改无关class，移除失效的原JAR签名。
+- 基线快照保存了并行的已跟踪改动，并列出未跟踪路径。
+- API29 首次专项 42通过、4失败；修复后附件/Provider/产物35项全部通过。
+- API29 的 JGit 与手动共享文件专项共 2 项通过。
+- JGit 制品校验比对了原始与变换后的哈希，7个受影响class、1个新增helper，保留原许可证；未更改无关class，移除失效的原JAR签名。
 - 主机：`./scripts/check-all.sh --build`通过（含全模块test、Debug/Release lint、构建与锁文件）；最终生产改动后再次执行双flavor app单测、四项app lint与Release构建，全部通过。XML汇总4407项：4399通过、8项既有外部条件跳过、0失败/错误。
-- `./scripts/check-all.sh --artifacts`通过；最终`spotlessCheck detekt`与`./scripts/check-all.sh --source`通过。日志归档在`build/pre-hxa-regression-20260916/`。
-- 最终API29矩阵`build/pre-hxa-device-20260916-023226/`：consumer完整401项，374通过、27条件跳过、0失败；developer完整531项，462通过、69条件跳过、0失败。API36最初因另一台设备占用原AVD而启动失败，改为新建独占AVD继续；未触碰另一台模拟器。设备runner为`scripts/debug/2026-09-16/run-pre-hxa-regressions.py`，拒绝借用已有设备，finally只结束自有进程。
+- `./scripts/check-all.sh --artifacts`通过；最终`spotlessCheck detekt`与`./scripts/check-all.sh --source`通过。
+- 最终 API29 矩阵：consumer完整401项，374通过、27条件跳过、0失败；developer完整531项，462通过、69条件跳过、0失败。API36最初因另一台设备占用原AVD而启动失败，改为新建独占AVD继续；未触碰另一台模拟器。设备runner为`scripts/debug/2026-09-16/run-pre-hxa-regressions.py`，拒绝借用已有设备，finally只结束自有进程。
 
-- API36 consumer最终`build/pre-hxa-device-20260916-031722/`：常规374通过、25条件跳过、0失败，存储授权3通过与撤权1通过（同一撤权场景含准备阶段，不重复计算独立用例）。同AVD切换developer时ADB空输出255，未执行用例；单独新建AVD复测developer，不能将该中断计为测试通过。
-- API36 developer最终`build/pre-hxa-device-20260916-035255/`：常规462通过、67条件跳过、0失败；存储授权3通过、撤权1通过，均无跳过。
-- 最新测试等待/布局调整后，API29双flavor补验9个相关测试类：`build/pre-hxa-device-20260916-040506/`，各19通过、1条件跳过、0失败。最新`spotlessCheck detekt :app:lintConsumerDebug :app:lintDeveloperDebug`通过（`async-ui-lint.log`）；全量主机构建后生产代码未再变化。
+- API36 consumer最终：常规374通过、25条件跳过、0失败，存储授权3通过与撤权1通过（同一撤权场景含准备阶段，不重复计算独立用例）。同AVD切换developer时ADB空输出255，未执行用例；单独新建AVD复测developer，不能将该中断计为测试通过。
+- API36 developer最终：常规462通过、67条件跳过、0失败；存储授权3通过、撤权1通过，均无跳过。
+- 最新测试等待/布局调整后，API29 双 flavor 补验了 9 个相关测试类，各19通过、1条件跳过、0失败。最新`spotlessCheck detekt :app:lintConsumerDebug :app:lintDeveloperDebug`通过；全量主机构建后生产代码未再变化。
 
 ## Residual risk
 

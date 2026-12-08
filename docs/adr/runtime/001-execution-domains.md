@@ -11,9 +11,9 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ## Decision
 
-- developer 是单 APK，Subscriptions 与 PRoot 为 Android library，分别在 non-exported :subscriptions/:proot 私有进程中按需运行。consumer 的依赖、manifest、dex、assets/native 制品排除两模块。模块名不决定是否独立 APK。
+- 0.1.0 的 Standard（`consumer`，`com.hilex.agent`）和 Pro（`developer`，`com.hilex.agent.pro`）各自交付一个 APK。只有 Pro 依赖 `:runtime:cli-app` 和 `:runtime:proot-app` 两个 Android library，订阅与 Linux 服务分别在非导出的 `:subscriptions`、`:proot` 私有进程中按需运行。[应用构建配置](../../../app/build.gradle.kts) · [版本记录](../../../CHANGELOG.zh-CN.md)
 - 本轮 isolated UID PRoot 验证未能承载现有 RootFS/工作目录模型；按所有者选择保留共享 UID 架构，不增加统一禁网开关、离线 Shell 或独立 Runtime APK。证据见[可行性记录](../../evidence/development/isolated-proot-feasibility-2026-09-16.md)。
-- 私有进程共享应用 UID、文件系统权限和网络能力。PRoot 是可信开发者执行环境，不是恶意代码沙箱，不保证离线、只读工作区或订阅凭据隔离。QuickJS 使用 isolated UID；生成代码不在主进程执行。
+- 私有进程共享应用 UID、文件系统权限和网络能力。PRoot 是可信开发者执行环境，不是恶意代码沙箱，不保证离线、只读工作区或订阅凭据隔离。两个渠道都包含 QuickJS。隔离模式使用 isolated UID，原生模式使用应用 UID 的独立私有进程；模式选择与授权见 [ADR-RUNTIME-003](003-quickjs.md)。
 - 凭据由订阅模块管理，正常 API 不返回 token；同 UID 代码仍可能访问应用数据。可用模式不能虚构运行时隔离，限制写/网络须有真实机制或拒绝无法约束的调用。
 - 冷绑定只由用户验证、修复、登录或获准执行发起，启动应用或被动刷新 Registry 不启动执行。Runtime 进程不执行主应用 AppContainer/Room 的启动恢复。
 - 两个客户端以 `context.packageName` 和服务类构造显式组件。PRoot 与订阅服务在 Binder 事务内核对调用 UID、该 UID 唯一所属的宿主包和当前签名证书；身份不符即拒绝。协议版本均为 1。
@@ -21,7 +21,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 - 同步 Job 在 owner 丢失后遵守取消与结算；明确获准的 detached Job 由有期限 Runtime owner 管理，不把所有命令默认为持久后台任务。仅在 Android 实际允许的运行窗口启动/保活，系统拒绝、超时、停止后如实释放。
 - Binder 断开、超时和进程死亡查询原 Job；未知副作用进入待核查，不盲目重放。终态、取消、失败、EOF 和未知结果都持久化，导回输出经身份、哈希、scope 与冲突检查。
 - 安装/修复/更新必须对应真实当前环境，不沿用旧验证记录作为可用或授权证明。数据转换保留用户文件和结果；无需维护跨 APK 的安装与兼容执行路径。
-- Advanced 内置 Linux 环境默认可按需使用：首次已获准的新作业或人工终端启动自动准备缺失资源，注册/设置/查询/恢复不触发安装。已有损坏或不匹配环境由用户明确维护；自动准备不授予命令执行权限，不改变原调用身份、预算、取消或容量结算。
+- Pro 首次启动应用时不安装 Linux 环境。首次已获准的新作业或人工终端启动时自动准备缺失资源，注册、设置、查询和恢复均不触发安装。已有损坏或不匹配环境由用户明确维护；自动准备不授予命令执行权限，不改变原调用身份、预算、取消或容量结算。
 - 安装事实来自当前激活记录、版本和必要文件；不保留手动验证记录、新基线确认或独立 APK 的双重删除流程。检查安装与真实任务执行分开表达；维护只在无相关执行占用时进行，取消确认不改变安装状态。
 
 ### 执行、观察与产物接缝（HXA-288）

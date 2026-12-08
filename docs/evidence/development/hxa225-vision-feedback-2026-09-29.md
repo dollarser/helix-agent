@@ -7,7 +7,7 @@
 - 读取/构建的本地分支：main，HEAD `4a1443df06fced429d59ab7f12f5da221410b6a9`，带原有未提交工作。
 - `scripts/debug/2026-09-29/hxa225-host-evidence.py` 汇总 2197 个被跟踪或当前非忽略的 Kotlin/Gradle/XML/锁及 schema 文件；源码指纹：`cd30fd9de679cb3c27bc2bb129cfefe3857b950c0be9632f56de7f0ff9d44276`。这是整份当前构建输入的有界文件集，不只包含本任务 diff，也不代替 Git commit。
 - schema：version 1、50 张业务表；SHA-256 `fc5b0a5b177ce0ac98d3f9bd4f783d00c906742f04ba3f38c63ef6b005334c1c`，与本任务开始前完成草稿表删除后的基线相同；没有新增表或重建旧草稿表。
-- 机器可读汇总在忽略的 `build/evidence/hxa225-host-2026-09-29.json`，包含逐 suite 的 tests/failures/errors/skipped、精选视觉测试与制品哈希。原始 JUnit XML 位于各模块 `build/test-results`，不是永久仓库文件。
+- 各套件的汇总包含逐 suite 的 tests/failures/errors/skipped、精选视觉测试与制品哈希。原始 JUnit XML 位于各模块 `build/test-results`，不是永久仓库文件。
 
 ## 2. 实际命令与结果
 

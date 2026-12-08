@@ -36,7 +36,7 @@
 - 普通应用经 Files → Local files → 合成目录 → Open terminal → Start session 启动；准备 instrumentation 只写文件，不启动终端。宿主杀主 PID 后，Runtime PID 和 boot_id 不变，原命令完成；重启主页面、连接原会话，实际输入读取原 shell PID 与环境变量，启动计数仍为 1。
 - 再只杀匹配的 `:proot` PID，页面显示 `UNKNOWN / RUNTIME_LOST`，同一启动周期内结算按钮禁用，原持久身份不变。实际 reboot 后 boot_id 改变，用户查询原会话并显式结算，两个 owner 记录均清空；命令没有重跑，UNKNOWN 不被改写成成功。
 
-原始事实：`build/hxa197-recovery-final-v1-api{29,36}/ordinary-terminal-result.json`；API29 主 PID 2860→3656、Runtime 3496、shell 3541；API36 主 PID 3499→4754、Runtime 4519、shell 4551。宿主使用自有模拟器管理员信号控制，不给应用 Root 能力。
+API29 主 PID 2860→3656、Runtime 3496、shell 3541；API36 主 PID 3499→4754、Runtime 4519、shell 4551。宿主使用自有模拟器管理员信号控制，不给应用 Root 能力。
 
 ## 失败证据与边界
 

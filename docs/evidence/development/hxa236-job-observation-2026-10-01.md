@@ -20,7 +20,7 @@
 
 ## 已实际执行的主机验证
 
-前轮 `build/hxa236-host-verified.log` / `.exit` 记录完整主机命令退出 0：989 tasks，118 executed / 871 up-to-date。原日志保留。
+前轮完整主机命令退出 0。989 tasks，118 executed / 871 up-to-date。原日志保留。
 
 本次重新执行 `bash scripts/debug/2026-10-01/validate-stage-closeout.sh`，退出 0：989 tasks，19 executed / 970 up-to-date。包含全仓 test、detekt、spotlessCheck、双渠道 lint、Debug APK、AndroidTest APK；未执行设备。构建前后复用 `scripts/run-agent-eval.py provenance` 记录源码清单并比较一致。这是增量整合检查，不声称所有测试在最后一次强制重跑。
 
@@ -33,7 +33,7 @@
 | LinuxJobObservationPortTest（Developer） | 7 | 0/0/0 |
 | BackgroundJobActionsTest（两渠道各自） | 5 / 5 | 各 0/0/0 |
 
-前四组共 22 项，Linux adapter 7 项，共享后台操作 5 项；共享渠道用例不重复相加，也不把全部定向套件称为本次新增。复用已有 `summarize-j1-host.py` 汇总，原摘要副本与本次结果保存在 `build/phase-closeout-2026-10-01/j1-reports-before.json`、`j1-reports.json`。
+前四组共 22 项，Linux adapter 7 项，共享后台操作 5 项；共享渠道用例不重复相加，也不把全部定向套件称为本次新增。复用已有 `summarize-j1-host.py` 汇总。
 
 全套 XML 当前范围：tools/framework 243 项、core/agent 289 项，失败/错误/跳过均为 0；App Consumer 1008 项、Developer 1077 项，均无失败/错误，两渠道各保留 4 项条件性跳过。tests 数量包含 skipped，跳过不算通过。
 

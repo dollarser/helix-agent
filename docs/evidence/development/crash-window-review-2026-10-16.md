@@ -28,7 +28,7 @@
 
 修复与测试提交为 `8ef710d3`。完整 `./scripts/check-all.sh --all` 最终 exit 0：Python 275/275；App Standard 1270 项通过、4 项既有外部输入条件跳过，Advanced 1391 项通过、4 项同类跳过；全仓 JVM、双渠道 lint/Debug/R8 构建、锁文件及 Runtime/渠道边界通过。App 单测在修复后完整执行，最终确认运行复用未变任务缓存；Tools/Agent 的本轮任务为 UP-TO-DATE，不冒充新执行。两渠道 AndroidTest 另外编译通过。
 
-独立 R8 测试生成源码移至 `build/`，避免全仓静态检查将生成文件作为生产源码扫描。最终命令、退出码与报告见 `build/crash-window-review-2026-10-16/host-confirmed-final.*`。
+独立 R8 测试生成源码移至 `build/`，避免全仓静态检查将生成文件作为生产源码扫描。
 
 从干净 `8ef710d3` 另冻 Standard/Advanced ARM64 非调试 R8 候选，版本保持 0.0.6/code 1 和原开发证书；制品、mapping、源清单、签名校验、发行说明及依赖/包内 notice 清单归 `build/crash-window-review-2026-10-16/candidate/`。清单不冒充完整 SBOM。旧候选及 ARM64 分发清单哈希复核通过、原样保留；后续文档提交不改变这份生产来源。
 
@@ -74,7 +74,7 @@ Owner 明确要求优先日常模拟器并现场查看交互，仅补最终包�
 
 Standard 原 7 个会话、Advanced 原 12 个会话，以及两渠道原各 2 条消息均保留，Advanced 原 5 个订阅入口配置未改。最终保留两份升级后的主应用、两条验收会话及非敏感文件；只卸载独立测试 APK、删除本轮临时 API 入口、移除本轮转发并退出凭据进程。日常模拟器继续运行，停在 Advanced 的验收结果会话。临时入口移除后仍可看结果；继续发送新任务需要另选可用模型，这与保留查看状态不冲突。
 
-证据归 `build/daily-r8-model-2026-10-16/`：`baseline.json`、两渠道 `*-installed.json`、`*-before-restart.json` / `*-after-restart.json` / `*-after-cleanup.json`、UI 截图/操作日志和 `final-result.json`。只读 SQLite 用于事实核对，没有写入数据库替代 UI/模型。原候选 BUILDINFO 保留原验收快照，本轮新增证明在上述补充证据中；未改生产源码或重新构建候选。
+只读 SQLite 用于事实核对，没有写入数据库替代 UI/模型。原候选 BUILDINFO 保留原验收快照，本轮新增证明在上述补充证据中；未改生产源码或重新构建候选。
 
 ### 可见界面观察
 

@@ -5,6 +5,7 @@
 主入口：
 
 - [overview.md](overview.md)：总体职责与调用路径。
+- [渠道、构建与首次启动](overview.md#渠道构建与首次启动)：Standard 与 Pro 的包名、正式发布件和启动流程。
 - [Agent 模式、Goal 与上下文](overview.md#agent-模式goal-与上下文)：Chat/Plan/Act/Goal 模式与执行入口。
 - [本地执行域与恢复](overview.md#本地执行域与恢复)：本地执行域与进程边界。
 - [terminal.md](terminal.md)：终端与后台 Job。

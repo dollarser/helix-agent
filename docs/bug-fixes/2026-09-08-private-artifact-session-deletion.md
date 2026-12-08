@@ -29,11 +29,11 @@ Affected modules: core/workspace, app
 
 ## Regression verification
 
-JVM 新增三项：正常结果与证据的幂等删除、保留元数据和目录、拒绝越界符号链接。修复前第一项失败，基线 XML/日志保存在 `build/main-verification/subscription-private-delete-baseline.*`；修复后 Workspace 90/90、零失败/错误/跳过。
+JVM 新增三项：正常结果与证据的幂等删除、保留元数据和目录、拒绝越界符号链接。修复前第一项失败；修复后 Workspace 90/90、零失败/错误/跳过。
 
-API29/36 的四平台完整 Chat 测试每 API 4 个方法，各遍历四个平台，覆盖预算拒绝、停止取消、Runtime 死亡和跨 Provider 会话切换；会话清理同时检查实际文件删除。结果 `build/main-verification/subscription-chat-boundary-final-result.json`，精确命令、APK 指纹和原始日志在相应双 API 目录。首次设备失败及随后测试同步/有效预算修正的失败记录分别保留，未冒充首轮全过。
+API29/36 的四平台完整 Chat 测试每 API 4 个方法，各遍历四个平台，覆盖预算拒绝、停止取消、Runtime 死亡和跨 Provider 会话切换；会话清理同时检查实际文件删除。两个 API 的验收均记录了执行命令和所测 APK 的指纹。首次设备失败及随后测试同步/有效预算修正的失败记录分别保留，未冒充首轮全过。
 
-构建、Detekt、Consumer/Developer Debug Lint 通过，见 `subscription-private-delete-verified-build.log`；Lint 同轮发现的六条 Developer 专用 PRoot 资源已从公共资源迁移至 Developer，三语言内容不变，i18n 检查通过。
+构建、Detekt、Consumer/Developer Debug Lint 通过。Lint 同轮发现的六条 Developer 专用 PRoot 资源已从公共资源迁移至 Developer，三语言内容不变，i18n 检查通过。
 
 ## Residual risk
 

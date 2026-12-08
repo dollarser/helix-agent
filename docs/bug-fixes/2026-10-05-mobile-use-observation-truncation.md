@@ -33,7 +33,7 @@ Related HXA: HXA-244
 
 ## Regression verification
 
-主机验证日志位于忽略目录 `build/douyin-diagnosis/optimize-final.log`。新增深层文件名、截断原因、未选中控件保留、查找遗漏提示测试，运行 automation/mobile-use/app 单测、双渠道构建、Lint、格式及 Detekt；另执行文档和制品合同检查。
+新增深层文件名、截断原因、未选中控件保留、查找遗漏提示测试，运行 automation/mobile-use/app 单测、双渠道构建、Lint、格式及 Detekt；另执行文档和制品合同检查。
 
 ## Residual risk
 

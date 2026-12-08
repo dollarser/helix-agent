@@ -44,7 +44,7 @@
 - API34：`RootMobileUseProbeDeviceTest` 1/1，验证宿主授权、关闭插件不连接、启用后连接及真实 UID 0 点击；`SystemPermissionsLayoutDeviceTest` 2/2。
 - API36：`SystemPermissionsLayoutDeviceTest` 2/2、`ShizukuSettingsDeviceTest` 1/1，涵盖布局、文件/诊断跳转与打开授权界面不连接 Mobile Use。
 - Root AVD 启动启用硬件键盘与硬件键盘下显示 IME；逐键拼音组合并提交“你好”已验证。
-- 原始证据位于忽略目录 `build/backend-optimization-2026-10-06/`，主机日志 `build/mobile-optimization-*.log`。恢复日常设备 Shizuku 和原无障碍关闭状态；测试 APK 来源权限恢复默认、测试安装文件清除。Root 模型配置与 Keystore 测试凭据清理通过，临时明文缓存和迁移测试源码删除，测试包重新构建安装；专用 Root 实例关闭，日常实例保留最新版。
+恢复日常设备 Shizuku 和原无障碍关闭状态；测试 APK 来源权限恢复默认、测试安装文件清除。Root 模型配置与 Keystore 测试凭据清理通过，临时明文缓存和迁移测试源码删除，测试包重新构建安装；专用 Root 实例关闭，日常实例保留最新版。
 
 ## 剩余工作
 
@@ -77,7 +77,7 @@ Android 16 的 [View.onFilterTouchEventForSecurity](https://android.googlesource
 - 另有独立的工具描述问题待修复：`ui.device.screenBounds` 表达目标窗口矩形，而 `ui.screenshot.screenBounds` 表达截图映射区域。弹窗时两者不同，模型若用窗口原点修正全屏坐标会点错。应明确区分 `windowBounds` 和截图坐标映射，增加非零窗口原点测试。
 - 截图描述当前偏向“语义失败则立即使用手势”，缺少系统敏感交互例外。应在描述和反馈中明确截图不是绕过系统触摸过滤的手段；仍由模型决定任务策略，不增加安装任务专用流程。
 
-本次增加可复现的测试夹具与记录，未修改生产点击实现。原始证据为忽略目录 `build/accessibility-click-review/` 的 `fixed-touch.log`、`touch-logcat.txt`、`shell-touch-oracle.txt`、`installer-touch.log`、`installer-logcat.txt`、`installer-shell-oracle.txt`。完成后卸载独立测试包、移除暂存 APK、恢复来源安装权限默认值、原无障碍设置和 Shizuku，回到 Helix。未消耗模型额度、未提交或推送。
+本次增加可复现的测试夹具与记录，未修改生产点击实现。完成后卸载独立测试包、移除暂存 APK、恢复来源安装权限默认值、原无障碍设置和 Shizuku，回到 Helix。未消耗模型额度、未提交或推送。
 
 本次主机检查：Developer AndroidTest APK 构建、Developer lint、spotless 格式化及 detekt、文档检查（760 篇 Markdown、230 项 HXA）、`git diff --check` 通过。设备结果来自格式化和方法提取前的同等用例；最后测试源码另经重新编译和 lint，未进行真实模型复测。
 
@@ -87,7 +87,7 @@ Android 16 的 [View.onFilterTouchEventForSecurity](https://android.googlesource
 
 定点设备夹具增加 `no-semantics` 按钮模式，断言语义观察没有按钮文字且固定坐标触摸可以生效；敏感按钮拒绝的原用例保留。本轮设备验证 not requested，仅编译设备用例，没有使用模拟器、调用模型或安装 APK。此前设备结果只属于此前审查版本，不能当作新增用例通过。
 
-本轮新结果：Mobile Use JVM 216/216 通过；Developer AndroidTest APK 构建、Mobile Use lint、spotlessCheck、detekt、`bash scripts/check-all.sh --source` 和 `git diff --check` 通过。首次检查暴露新增字符串超长与坐标测试 Int/Float 比较错误，已修正并完整重跑上述主机检查。未进行设备或真实模型复测，尚不能量化无效重试减少的收益。日志：`build/accessibility-click-review/optimization-final.log`、`optimization-source.log`。
+本轮新结果：Mobile Use JVM 216/216 通过；Developer AndroidTest APK 构建、Mobile Use lint、spotlessCheck、detekt、`bash scripts/check-all.sh --source` 和 `git diff --check` 通过。首次检查暴露新增字符串超长与坐标测试 Int/Float 比较错误，已修正并完整重跑上述主机检查。未进行设备或真实模型复测，尚不能量化无效重试减少的收益。
 
 ## 最新优化版模拟器回归
 
@@ -97,6 +97,6 @@ Android 16 的 [View.onFilterTouchEventForSecurity](https://android.googlesource
 - 修复后四模式定点用例 1/1（6.602 秒）：普通、自绘无语义区域点击生效；显式敏感、遮挡过滤隐式敏感按钮被系统拒绝，工具仍准确要求观察实际效果。
 - 安装确认页用例 1/1（1.768 秒）：无障碍在 (885,1380) 派发后目标包仍不存在；随后 shell 同坐标触摸使测试包安装成功，由系统包路径独立确认。该 shell 对照不计作 Helix 自主安装成功。
 - 没有发现新的生产点击缺陷；本轮修复测试夹具，并让测试脚本容忍 Shizuku 未运行的准备状态。未验证真实模型是否减少重复尝试、其他 OEM 或其他 API。
-- 原始结果保存于 `build/accessibility-click-regression/`，包含首次失败、修复后测试输出与同坐标包状态证据。结束后卸载独立测试包、删除暂存 APK、恢复来源安装权限原值 deny、无障碍原关闭状态和 Shizuku，打开最新 Helix；原有用户数据保留。未提交或推送。
+本轮对照了首次失败、修复后测试输出及同坐标包状态。结束后卸载独立测试包、删除暂存 APK、恢复来源安装权限原值 deny、无障碍原关闭状态和 Shizuku，打开最新 Helix；原有用户数据保留。未提交或推送。
 
 本次修复后主机门禁：Developer 测试 APK 构建、Developer lint、spotlessCheck、detekt、`git diff --check` 通过。APK SHA-256 保存于同目录 `apk-sha256.txt`；生产实现无新改动，因此没有重复上一轮已通过的 216 项 JVM 测试。

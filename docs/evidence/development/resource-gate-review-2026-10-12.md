@@ -29,7 +29,7 @@
 
 命令：`python3 scripts/run-hxa103-browser-soak.py <OWNED_PHYSICAL_SERIAL> --physical-device --workload app --flavor developer --preset precheck --detach --output <FRESH_IGNORED_OUTPUT>`。这是存储/FGS/Activity资源工作负载，不是两小时Mobile Use/Qwen、24小时或所有OEM验收。启动/最终结果按实际执行追加，未结束不写passed。
 
-首次独立后台启动在新增采集代码误置于制品预检时失败，未到instrumentation；日志保留，修正后补预检/采样回归。正式复测于18:26:58（北京时间）启动，ignored路径`build/mobile-followup-20261012/soak-reviewed-2h-r2/`。启动时核实worker父进程为1、独立PGID，手机实际方法已开始、单轮预热完成；当时记录pending，按Owner要求未继续等待两小时。最终状态见下节，不再作为当前pending项。主APK仍为`8102cc38e48eae8903a07389e9b9b771542614b1992286304b7a24d681f4f916`，Room identity与完整性保持；没有更新包、重建库或改变系统权限。
+首次独立后台启动在新增采集代码误置于制品预检时失败，未到instrumentation；日志保留，修正后补预检/采样回归。正式复测于18:26:58（北京时间）启动。启动时核实worker父进程为1、独立PGID，手机实际方法已开始、单轮预热完成；当时记录pending，按Owner要求未继续等待两小时。最终状态见下节，不再作为当前pending项。主 APK 与上一轮一致，Room identity与完整性保持；没有更新包、重建库或改变系统权限。
 
 ## 完成后的离线核对
 
@@ -37,7 +37,7 @@ Owner通知两小时已结束后读取既有制品，不再次启动或操作设
 
 **结论：本轮同机Developer应用资源两小时precheck通过，自动报告生成失败。** 原独立worker已结束；原始日志中的9行存在非UTF-8字节，`scan_logcat()`严格解码抛出UnicodeDecodeError，发生在设备成功结束后的finalize阶段，因此没有`result.json`，manifest仍写RUNNING。这是主机证据结算缺陷，不是设备测试未运行或应用资源失败；未修复脚本、改门禁或伪造原result。
 
-离线分析按字节逐行读取，损坏行替换解码且计数；损坏的HelixSoak/HelixSoakCases/TestRunner行数为0。复用既有严格instrumentation解析和classify函数，另外核对采样间隔和完整循环编号。结果在ignored路径`build/mobile-followup-20261012/soak-reviewed-2h-r2/offline-analysis.json`，带明确离线来源；它不冒充自动管理器结果。
+离线分析按字节逐行读取，损坏行替换解码且计数；损坏的HelixSoak/HelixSoakCases/TestRunner行数为0。复用既有严格instrumentation解析和classify函数，另外核对采样间隔和完整循环编号。分析结果标明离线来源；它不冒充自动管理器结果。
 
 | 核对项 | 实际结果 |
 | --- | --- |
@@ -61,4 +61,4 @@ Owner通知两小时已结束后读取既有制品，不再次启动或操作设
 
 Owner授权完成剩余工作后，日志扫描改为逐行读取字节、替换解码并记录损坏行数；关键fixture行损坏时不允许PASS。finalize处理异常写INCONCLUSIVE和独立report finalization归因，不虚构设备失败。新增三项主机回归覆盖非关键字节、关键证据损坏和结算异常，runner定向16项、逻辑26项及全仓source/host220项通过，ADR/i18n/secret等检查通过。
 
-原logcat和instrumentation未修改，新报告在ignored目录`build/mobile-followup-20261012/soak-reviewed-2h-r2-reprocessed/result.json`，明确`reportMode=offline-reprocessing`。新管理器实际解析原9行损坏、0行关键证据损坏并判PASS；340轮、7,220,700毫秒、237/238采样及原资源门禁事实保持。没有重新运行设备或更改APK/数据/权限。原自动报告缺失和首次失败继续保留，报告器缺陷本切片已闭合。
+原logcat和instrumentation未修改，明确`reportMode=offline-reprocessing`。新管理器实际解析原9行损坏、0行关键证据损坏并判PASS；340轮、7,220,700毫秒、237/238采样及原资源门禁事实保持。没有重新运行设备或更改APK/数据/权限。原自动报告缺失和首次失败继续保留，报告器缺陷本切片已闭合。

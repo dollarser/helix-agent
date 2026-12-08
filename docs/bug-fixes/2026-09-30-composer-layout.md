@@ -33,8 +33,8 @@ Related HXA: HXA-219, HXA-190
 
 ## Regression verification
 
-- 主机通过：双渠道单元测试、lint、detekt、APK 与 AndroidTest APK 构建（`build/composer-layout-host-r3.log`，876 tasks），另行 `spotlessCheck` 通过。单元测试 XML：consumer 1029、developer 1082，均 0 failure / 0 error，各 4 skipped；不把跳过算通过。
-- `check-all.sh --source` 与 `git diff --check` 通过（`build/composer-layout-source-r2.log`）。本地秘密扫描通过不表示此前 GitHub OAuth 推送保护已解除。
+- 主机通过：双渠道单元测试、lint、detekt、APK 与 AndroidTest APK 构建（共 876 个任务），另行 `spotlessCheck` 通过。单元测试 XML：consumer 1029、developer 1082，均 0 failure / 0 error，各 4 skipped；不把跳过算通过。
+- `check-all.sh --source` 与 `git diff --check` 通过。本地秘密扫描通过不表示此前 GitHub OAuth 推送保护已解除。
 - 新增/更新设备夹具覆盖 320/360/412dp、大字体、同排编辑、模型切换到推理选择、生成锁定、上下文入口与手动压缩路径。AndroidTest APK 编译不代表这些界面测试已运行。
 - 所有者随后明确授权 API36，定向验证与追加修复见[后续收口](../evidence/development/composer-oauth-closeout-2026-09-30.md)。未安装到手机。
 - 提交、历史清理及推送状态以后续收口记录为准，原始推送拦截保留历史记录。

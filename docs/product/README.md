@@ -4,6 +4,7 @@
 
 核心入口：
 
+- [Hilex v0.1.0 正式版说明与下载](releases/v0.1.0.md)（[English](releases/v0.1.0.en.md)）。包含 Standard 和 Pro 的安装条件、预览版过渡方式与签名校验。
 - [v0.0.13 开发预览与下载](releases/v0.0.13.md)（[English](releases/v0.0.13.en.md)）。实际操作见[会话中的文档处理与知识引用](workspace.md#处理文档)和[Advanced 手机操作](../../README.md#操作手机)。
 - [v0.0.12 版本说明](releases/v0.0.12.md)（[English](releases/v0.0.12.en.md)）：已发布开发预览；账号、模型目录、附件与界面更新，以及两渠道下载和升级提醒。
 - [v0.0.11 版本说明](releases/v0.0.11.md)（[English](releases/v0.0.11.en.md)）：已发布开发预览的功能、两站下载、升级风险、源码与 CI 身份；会话核心验收、公开签名包的系统安装/线上更新检查及历史真机证据分开记录。v0.0.10 首次升级须手动下载，不保证覆盖安装或历史数据保留。

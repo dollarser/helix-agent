@@ -15,7 +15,6 @@
 
 首轮编译通过后，后续检查暴露旧 Workspace 测试引用已移除字段、数据库表数仍写死 50、Room 不是 AutoCloseable 的测试写法和新增代码格式/聚合阈值问题。对应修复为新资源身份断言、当前 52 表基线、finally 显式关闭测试数据库和局部格式/职责说明；没有删除场景、放宽失败结果或跳过测试。
 
-最终命令（日志保存在本地忽略的 `build/projects-verification.log`）：
 
 ```sh
 ./gradlew :core:storage:testDebugUnitTest \

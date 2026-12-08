@@ -22,9 +22,9 @@ API36 arm64 独占模拟器，4 GiB/4 cores、4 KiB page，合成数据：
 
 RecoveryJourney 验证网络/认证/权限问题的恢复按钮与实际操作、不自动 replay、UNKNOWN 只允许结果查询、取消不自动继续。该普通批次不等同于新的真实进程死亡验证；专用进程死亡证据见[上一批](p7-recovery-first-batch-2026-09-28.md)。
 
-developer app/test APK：`8079c277af104cd2fb7a433eb800ffff57091df66f18d90596a3d76532b29e0f` / `d063dac078ad28e0a127f0d1c225cacff0dab15cd4c373c18badd53e0b13296b`。原始证据 `build/p7-ui-diagnostics-storage-20260928/`、`build/p7-ui-consumer-20260928/`，含各自 APK hash、设备属性、JUnit 输出与 closed.json；两 runner 正常退出、设备已关闭。consumer 首次启动前端口占用使 guard 拒绝，未启动测试；更换空闲端口后正常执行，原日志 `build/p7-ui-consumer-launch.log` 保留。
+Developer 应用和测试 APK 按本轮冻结，另核对了设备属性、JUnit 输出及退出状态；两 runner 正常退出、设备已关闭。consumer 首次启动前端口占用使 guard 拒绝，未启动测试；更换空闲端口后正常执行。
 
-主机：双渠道 app 单测、lint、debug APK、AndroidTest APK、spotless/detekt；core:storage JVM 与 app 凭据净化/Memory/Workspace cleanup gate；source、国际化和 secret scan 通过。日志 `build/p7-ui-final-host.log`、`build/p7-boundary-host.log`、`build/p7-ui-source.log`。制品编译与主机检查不代替上述设备结果。
+主机：双渠道 app 单测、lint、debug APK、AndroidTest APK、spotless/detekt；core:storage JVM 与 app 凭据净化/Memory/Workspace cleanup gate；source、国际化和 secret scan 通过。制品编译与主机检查不代替上述设备结果。
 
 ## 空间管理核对
 

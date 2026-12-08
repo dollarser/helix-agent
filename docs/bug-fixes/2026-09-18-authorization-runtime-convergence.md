@@ -49,9 +49,9 @@ ACK 表示调用方已消费结果，持久 ACK 后清理 payload；清理预检
 
 ## Regression verification
 
-修复前和修复后均执行 `./scripts/check-all.sh --all`。修复后 `build/review-full-gates2.log` exit 0，涵盖源检查、格式、静态检查、主机测试、lint、Debug/Release 构建、锁及 variant/Runtime 边界。
+修复前和修复后均执行 `./scripts/check-all.sh --all`。修复后 exit 0，涵盖源检查、格式、静态检查、主机测试、lint、Debug/Release 构建、锁及 variant/Runtime 边界。
 
-授权修复阶段，API29/36 × consumer/developer 四次独占运行各 15 项通过（共 60），包括两阶段真实进程死亡恢复；分别为 `build/review-a-final-consumer-29`、`review-a-final-consumer-36b`、`review-a-final-developer-29`、`review-a-final-developer-36`。这是该阶段的 APK 证据，后续额外 SAF/Secret 测试及 196 整合需要新制品验证。
+授权修复阶段，API29/36 × consumer/developer 四次独占运行各 15 项通过（共 60），包括两阶段真实进程死亡恢复。这是该阶段的 APK 证据，后续额外 SAF/Secret 测试及 196 整合需要新制品验证。
 
 Runtime 修复后、196 合并前执行：
 
@@ -64,9 +64,9 @@ python3 scripts/verify-integrated-runtimes.py --avd HelixApkUpgrade_API36_202609
 
 ### 合并后的验证入口
 
-`./scripts/check-all.sh --all` 在合并后的 main 再次 exit 0（`build/review-merged-gates.log`）；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0，consumer/developer 的 Release 边界均通过，196 调试探针没有进入 Release。CI 分片契约 `python3 scripts/debug/2026-09-18/verify-ci-gates.py` 及 shell 语法检查通过。
+`./scripts/check-all.sh --all` 在合并后的 main 再次 exit 0；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0，consumer/developer 的 Release 边界均通过，196 调试探针没有进入 Release。CI 分片契约 `python3 scripts/debug/2026-09-18/verify-ci-gates.py` 及 shell 语法检查通过。
 
-最终 `./scripts/check-all.sh --all` 再次 exit 0（`build/review-final-gates.log`），包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
+最终 `./scripts/check-all.sh --all` 再次 exit 0，包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
 
 设备脚本 `run-review-merged-device.py` 对 consumer 运行 16 项修复回归及 47 项存储/Secret 测试，对 developer 运行 16 项修复 + 35 项原 Runtime + 7 项 detached 行为 + 1 项死亡探针准备；准备测试之后必须另验主进程单独死亡，不能只看 instrumentation 绿灯。所有组均先完成权限恢复的 setup/verify 两阶段，owned runner 记录进程与 APK 身份。
 
@@ -77,7 +77,7 @@ python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 29 5680 b
 python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 36 5682 build/review-merged-developer36
 ```
 
-四次均 exit 0，`closed.json` 均 exit 0；`python3 scripts/debug/2026-09-18/summarize-review-matrix.py` 再核对数量、退出、死亡证据与同 flavor 制品一致性，生成 `build/review-merged-matrix-summary.json`。
+四次运行和对应的模拟器进程均以 0 退出；`python3 scripts/debug/2026-09-18/summarize-review-matrix.py` 再核对数量、退出、死亡证据与同 flavor 制品一致性。
 
 | flavor / API | app instrumentation | storage instrumentation | 独立主进程死亡检查 |
 | --- | --- | --- | --- |

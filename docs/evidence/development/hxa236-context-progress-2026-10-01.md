@@ -46,9 +46,9 @@ Dispatcher 仅对可信宿主创建的实际 `JobObservationExecutor`、成功�
 
 新增独立 JVM 场景 29 项通过：Core 上下文 7、证据编解码/进展 5、真实 Dispatcher 联合新增 2（套件共 8）、App 进展/过滤 6、终端启动事务 9。均无失败/错误/跳过；App 共享两渠道场景只计一次。既有条件性跳过不改成通过。新增五项 Room 设备用例及扩展原任务旅程均仅编译。
 
-主机前后源码 provenance 清单逐字一致，sourceManifestSha 为 `dfb37396d1e6105fa06bcfbf90446f559a19641cdc9fc025f37389689a0462aa`。精确源码范围与原始清单见 `build/hxa236-followup/source-before.json` / `source-after.json`；文档和调试脚本不在这一源码指纹范围内。
+主机前后源码 provenance 清单逐字一致。文档和调试脚本不在这一源码指纹范围内。
 
-`summarize-hxa236-followup.py` 校验定向 XML 并保存报告指纹、APK 大小/SHA 和 terminal.xml 三语言同名键一致性。Consumer Debug SHA-256 为 `2a0d2eec37146824717f25417ca8ba6abdc2e5aeb9926464d025eb126c9db6e5`；Developer Debug 为 `26269ae5834f8d427f9b7e46604f61d702446527fccfe6c161d38ec976c56ecd`。两个测试 APK 的指纹也在 `build/hxa236-followup/summary.json`。随后 `check-all.sh --source` 与 `--artifacts`、`git diff --check` 联合退出 0：689 Markdown、220 HXA、35 现行 ADR、多语言与秘密扫描通过；双渠道组件/进程/UID/制品边界及 Consumer 订阅排除检查通过。terminal.xml 的 22 个键三语言一致，含此次两项新提示。最后文档格式与暂存检查另行复验；早期 Bug Fix 文档模板/章节顺序失败已修正，检查器未放宽。
+`summarize-hxa236-followup.py` 校验定向 XML 并保存报告指纹、APK 大小/SHA 和 terminal.xml 三语言同名键一致性。本轮分别核对了两渠道 Debug 制品。随后 `check-all.sh --source` 与 `--artifacts`、`git diff --check` 联合退出 0：689 Markdown、220 HXA、35 现行 ADR、多语言与秘密扫描通过；双渠道组件/进程/UID/制品边界及 Consumer 订阅排除检查通过。terminal.xml 的 22 个键三语言一致，含此次两项新提示。最后文档格式与暂存检查另行复验；早期 Bug Fix 文档模板/章节顺序失败已修正，检查器未放宽。
 
 ## 剩余验收与范围
 

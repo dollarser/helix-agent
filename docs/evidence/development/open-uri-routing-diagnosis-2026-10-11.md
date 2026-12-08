@@ -20,7 +20,7 @@
 
 ## 验证与边界
 
-设备只读包/域名/完整URL解析及持久调用核对：passed。没有启动抖音、改变默认应用或链接授权、清数据、安装APK；无新 instrumentation 或真实模型调用。私有原始记录保留 ignored `build/open-uri-diagnosis-20261011/`，不提交原始数据库、用户会话文本或完整设备日志。
+设备只读包/域名/完整URL解析及持久调用核对：passed。没有启动抖音、改变默认应用或链接授权、清数据、安装APK；无新 instrumentation 或真实模型调用。不提交原始数据库、用户会话文本或完整设备日志。
 
 主机命令为 HXA-271 全仓 spotless/detekt/test、双渠道lint/APK、Developer AndroidTest APK编译、`./scripts/check-all.sh --source` 与 `./scripts/check-docs.sh`。最终全仓Gradle退出0（1m45s），source退出0；AndroidSystemToolsMappingTest 30/30无skip，模块61项通过；主机源码夹具206项、文档814 Markdown/254 HXA、ADR、三语言2242键和secret检查通过。源码负向夹具的 FAIL_FUNCTIONAL 输出不属于设备执行失败。既有映射测试覆盖状态/拒绝/取消与参数；本次只改说明，不新增逐字镜像提示词的测试，也不修改原断言。
 

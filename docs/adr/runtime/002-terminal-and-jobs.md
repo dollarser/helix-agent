@@ -15,10 +15,10 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 - 一次性 Job、异步 Job、手动 PTY Session 分开建模；观察页面不启动执行。后台启动返回 accepted 不是完成，结束事件不自动唤醒模型。
 - 日志批次绑定 Job/generation、游标、stream、字节和结束/截断标志；重复读取幂等，跨 Job 拒绝，缺口可见。慢读端不阻塞进程 drain，UTF-8 跨批解码。初始限额：IPC 每批 32 KiB、每 Job UI 缓存 256 KiB、spool 每 Job 4 MiB/总 16 MiB；参数变化需压力证据。日志预览不代替最终结果与产物哈希。
-- Developer 工具 `code_linux_job_read_log` 每页按当前会话解析原调用；模型按原 `logRef`、来源和流回传 `nextCursor` 续读同一脱敏快照。失配后可选择从首页重读。
+- Pro 工具 `code_linux_job_read_log` 每页按当前会话解析原调用；模型按原 `logRef`、来源和流回传 `nextCursor` 续读同一脱敏快照。失配后可选择从首页重读。
 - Runtime 拥有进程组、PTY、租期、日志和退出事实；应用服务拥有任务来源、授权与 Workspace 关联。Session 身份/generation 不等同 PID，连接状态与执行状态分离。
 - 异步 Job 有持久身份、显式 Runtime owner、租期和累计预算，初始默认 5 分钟/最大 30 分钟并受其他剩余预算限制，不自动续期。主进程死亡后继续必须已有有效后台路径，否则取消/对账。
-- 手动终端为 developer/Advanced 用户主动开启的可信 USER 入口，人工按键不逐字符审批；模型/MCP/Skill/网页不能借会话 ID 获得写入 PTY 权限。当前设计不提供模型交互输入接口。
+- 手动终端为 Pro 用户主动开启的可信 USER 入口，人工按键不逐字符审批；模型/MCP/Skill/网页不能借会话 ID 获得写入 PTY 权限。当前设计不提供模型交互输入接口。
 - 手动终端按 CPU 最多四个，PRoot Job 最多四个，共享原合计六槽预算；低内存/热压收紧新终端准入。各终端支持 detach/attach、单写入连接，终端、独立 JS 与普通工具不全局互斥。共享 UID/文件系统会造成业务结果竞争，由用户与 LLM 验收，不以同目录或写操作类别禁止执行。
 - 旧终端的任何历史结果、UNKNOWN、停止证明、未结算身份和 Job 恢复失败，不构成手动新建 PTY 的门禁。宿主按新 identity 分配控制记录，不按历史身份占用固定物理槽；Runtime 只按实际活跃执行资源和维护互斥准入。旧记录不得因新建而删除或伪造停止。新启动需观察该新 PTY 的实际 Shell 提示符才报告就绪，不通过重发命令或改状态宣告恢复。真实环境损坏、OS 权限、物理容量仍需明确失败与相应处理。
 
@@ -29,21 +29,21 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ### HXA-197 渲染组件与构建兼容
 
-采用 ConnectBot termlib **0.2.1**（固定 tag commit `27e024fccb2d722b47c57f5da1b4da9bca477b68`）作为 developer 专用显示/输入组件；它不拥有 PTY 或执行许可。Apache-2.0 与 bundled libvterm MIT 文本、归属及修改说明随应用打包，并在终端页面可查看。
+采用 ConnectBot termlib **0.2.1**（固定 tag commit `27e024fccb2d722b47c57f5da1b4da9bca477b68`）作为 Pro 专用显示/输入组件；它不拥有 PTY 或执行许可。Apache-2.0 与 bundled libvterm MIT 文本、归属及修改说明随应用打包，并在终端页面可查看。
 
 `:runtime:terminal-renderer` 从校验过的发布 sources JAR 编译 Kotlin，应用已通过独立设备探针的显式 close 补丁；native 库与资源来自同版本 AAR，不同时打包其原始 classes.jar。构建校验固定 SHA-256，源码只生成到 build 目录。关闭顺序为停止输入/输出生产者、卸载视图、在 callback looper 释放 emulator；依赖版本更新必须复核补丁与制品。
 
 组件要求 compileSdk 37；本次明确升级 compileSdk 至 37、Compose BOM 至 2026.09.00，保持 targetSdk 36 和 minSdk 29。CI 同时保留用于既有兼容探针的 API36 SDK。原生 ABI 为 arm64-v8a/x86_64；16 KiB ELF/ZIP 静态检查和真实 16 KiB 设备运行分别记账。OSC 自动剪贴板、图片及链接自动打开不启用，模型不获得终端输入能力。生产页面验收以 197 任务和证据为准，构建接线不代表验收完成。
 
-当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器传入所选本地目录的规范绝对路径，终端在该目录原位启动。系统文档树经现有共享存储权限和目录描述符校验定位到同一本地目录时，提供相同入口；仅有文档 URI 时继续使用原生文档操作。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，Advanced、物理容量和运行环境维护约束仍适用，不再全局排斥 Agent 任务。
+当前抽屉开启的手动终端使用应用私有 `workspaces/app/terminal` 目录，不依赖选中会话；文件管理器传入所选本地目录的规范绝对路径，终端在该目录原位启动。系统文档树经现有共享存储权限和目录描述符校验定位到同一本地目录时，提供相同入口；仅有文档 URI 时继续使用原生文档操作。终端 detach/attach 与租期不变，关闭或切换聊天不停止终端，仍受物理容量和运行环境维护约束，不再全局排斥 Agent 任务。
 
 人工“关闭终端”一次操作终止所选 PTY 及其进程树，内部等待退出证明后按原 identity/generation ACK 并释放名额；不要求用户先停止再结算，不影响其他终端/Job，不删除工作区或重发命令。租期、停止意图、缺失 PID、版本号或安装时间本身均不是退出证明。关闭未能确认进程结束时报告未完成，保留原身份以供重试。
 
 覆盖安装后，Android 的原 `:proot` 包更新退出记录、晚于终端创建的 PackageManager 更新时间、同 boot 与一致的 wall/elapsed 时钟共同证明旧物理占用结束，允许显式关闭。API34+ 要求 `REASON_PACKAGE_UPDATED`；API30–33 的旧系统原因还需与安装时刻相符。无系统证据、API29 或时钟不一致时不猜测，仍可由严格递增 boot count 证明设备重启。恢复后原命令结果保持 UNKNOWN，不伪造退出码或恢复 shell 内存。当前 PTY 格式固定为 1，包含明确的更新证明；不保留旧格式兼容读取或通过版本号推测退出，原 origin、CAS 与授权保持。
 
-### HXA-240：FFmpeg 复用 Advanced Bash / Job
+### HXA-240：FFmpeg 复用 Pro Bash / Job
 
-所有者选择复用既有执行通道，而非独立 `runtime/media` 或五种固定操作。固定 Ready-AV1 仅随 developer 的 PRoot 模块打包；guest `ffmpeg` / `ffprobe` 用原样 argv 调用 APK 内 Android/Bionic CLI。公开 Android 系统路径与 APK 原生目录的显式 PRoot 映射是 ABI 桥接，不把 Bionic 程序当成 Alpine/musl 包；不新增 Service、JNI 执行器、后台任务引擎或全局锁。
+所有者选择复用既有执行通道，而非独立 `runtime/media` 或五种固定操作。固定 Ready-AV1 仅随 Pro 的 PRoot 模块打包；guest `ffmpeg` / `ffprobe` 用原样 argv 调用 APK 内 Android/Bionic CLI。公开 Android 系统路径与 APK 原生目录的显式 PRoot 映射是 ABI 桥接，不把 Bionic 程序当成 Alpine/musl 包；不新增 Service、JNI 执行器、后台任务引擎或全局锁。
 
 媒体载荷映射到 guest `/data/helix-media`，匹配 Android linker 的系统 namespace 路由，使平台 sphal/gralloc 能被 MediaCodec 解析。该映射只绑定 APK 原生库和命令目录，不绑定宿主 `/data`、凭据或修改 Android linker 配置。
 

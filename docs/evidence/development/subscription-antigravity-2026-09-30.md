@@ -68,7 +68,7 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
 
 `./scripts/check-all.sh --source` 退出码 0：657 Markdown、215 HXA、35 当前 ADR、857 生产 Kotlin 源文件、1905 个 base/en/zh-rCN 资源键一致；秘密扫描通过。中途发现的新提供商公共状态枚举遗漏、图片测试目标绑定错误、类型/格式/复杂度问题均已修正并复验；未放宽全局门禁、删除失败用例或新增跳过。
 
-当前统计、重点测试时间戳及四份 APK SHA-256 留在 `build/subscription-antigravity-2026-09-30/host-summary.json`，由现有 `summarize-subscription-closeout.py subscription-antigravity` 生成，不扫描历史归档。最终文档修改后另跑文档检查与 `git diff --check`；提交保留源码/测试/契约和可复用门禁，一次性 formatter debug 脚本不纳入。
+由现有 `summarize-subscription-closeout.py subscription-antigravity` 生成，不扫描历史归档。最终文档修改后另跑文档检查与 `git diff --check`；提交保留源码/测试/契约和可复用门禁，一次性 formatter debug 脚本不纳入。
 
 ## 提交范围
 

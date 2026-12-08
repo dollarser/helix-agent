@@ -10,7 +10,6 @@
 - [`scripts/debug/2026-09-24/run-physical-acceptance-20260924.py`](../../../scripts/debug/2026-09-24/run-physical-acceptance-20260924.py)
 - [`scripts/debug/2026-09-18/verify-196-owner-death.py`](../../../scripts/debug/2026-09-18/verify-196-owner-death.py)
 
-原始产物：`build/physical-acceptance-20260924/` 与 `build/p0-*/`（受 `.gitignore` 保护）。
 
 ---
 

@@ -251,7 +251,7 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 
 `ui_click` / `ui_click_match` 接受可选 `observeAfter=true`，默认不增加读取成本；需要下一步语义状态时复用既有动作后观察，免去一次只为取节点的模型往返。不添加批处理执行器或截图，不更换原 call 授权范围、选择后端或当前 display。后观察继续有界等待与输出裁剪，动态页面可返回 `UNSETTLED`；失败、取消、过期或观察不可用不擦除已知输入派发事实、不自动重放。动作仍是 `DISPATCHED` / `UNVERIFIED`，模型必须读取实际观察并验证任务效果，不能把附件存在当作成功。独立快照仍适用于观察缺失、截断、目标加载或视觉任务。
 
-验收使用相同 Luna/日常模拟器的节点闭环，保留计数恰好一次、输入值与文件内容的效果断言；把独立快照和附带观察作为同等的实际节点证据，并单独记录模型与工具审计耗时。单次模型轨迹波动不作为统计提速结论，原始结果保留于 ignored `build/mobile-efficiency-*/`。
+验收使用相同 Luna/日常模拟器的节点闭环，保留计数恰好一次、输入值与文件内容的效果断言；把独立快照和附带观察作为同等的实际节点证据，并单独记录模型与工具审计耗时。单次模型轨迹波动不作为统计提速结论。
 
 
 ### Decision history — 2026-11-17：Mobile Use 技能渐进披露
@@ -288,4 +288,4 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 
 Standard 和 Advanced 均按需发现 `device_info`。输入为 `{}`，工具在普通应用权限下读取 Android `Build` 的厂商、型号、版本、API 级别和硬件名称，分别返回 `manufacturer`、`model`、`androidVersion`、`apiLevel` 和 `hardware`。`hardware` 采用系统报告的 `Build.HARDWARE`；此字段不代表零售芯片型号。该工具不接受设备选择器或属性名。Mobile MCP 以工具提供已连接设备的基本信息，其 Android 实现查询型号与系统版本。Helix 运行在用户当前手机上，可直接调用公开 API，省去脚本生成及原生脚本开关。[Mobile MCP 工具入口](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L392) · [Android 实现](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/android.ts#L546) · [Android Build](https://developer.android.com/reference/android/os/Build)
 
-双渠道完整 Debug 门禁通过。日常 API 36 Advanced Debug 覆盖安装并核对 APK 摘要后，两个全新真实会话分别询问型号及系统版本、硬件平台。两轮均只搜索一次、调用一次 `device_info({})`，五个字段与同设备 `getprop` 对照一致，最终回答分别为 Google `sdk_gphone64_arm64` / Android 16 和 `ranchu`。请求工具表、回执与答复在 `build/device-info-live-0.json` 和 `build/device-info-live-1.json`。
+双渠道完整 Debug 门禁通过。日常 API 36 Advanced Debug 覆盖安装并核对 APK 摘要后，两个全新真实会话分别询问型号及系统版本、硬件平台。两轮均只搜索一次、调用一次 `device_info({})`，五个字段与同设备 `getprop` 对照一致，最终回答分别为 Google `sdk_gphone64_arm64` / Android 16 和 `ranchu`。

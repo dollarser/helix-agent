@@ -16,14 +16,14 @@ Room 保存条目、revision、下一发生时间和发生事实。AlarmManager 
 
 | 检查 | 实际结果 |
 | --- | --- |
-| 两渠道 Debug、AndroidTest、应用 JVM、Storage JVM、Model JVM、两渠道 Debug lint、spotless/detekt | `build/reminder-final-host.log` 成功（1 分 27 秒） |
-| 两渠道 R8/Release | `build/reminder-final-release.log` 成功（1 分 9 秒） |
+| 两渠道 Debug、AndroidTest、应用 JVM、Storage JVM、Model JVM、两渠道 Debug lint、spotless/detekt |成功（1 分 27 秒）|
+| 两渠道 R8/Release |成功（1 分 9 秒）|
 | JVM XML 汇总 | Standard 1313、Advanced 1448 项（各 4 项既有外部 Connector/profile 条件跳过，不计通过）；Storage 242、Model 168 项，无失败/错误；日历新增 5 项覆盖月末、跳过旧区间、DST、周规则及一次不重复 |
 | 源码门禁 | `scripts/check-all.sh --source`：主机脚本 279 项与文档/ADR/i18n/秘密扫描通过；文档最终补齐后另做文档/ADR/秘密检查 |
 
 源码日志中的 FAIL/INCONCLUSIVE 来自验证门禁自己的负面夹具，不是本轮设备执行结果；门禁最终退出码为 0。
 
-最终 APK 位于 `build/reminder/deliverables/Helix-{Standard,Advanced}-{debug,test,release-unsigned}.apk`。`build/reminder/evidence/provenance.json` 保存源码/测试输入摘要、JVM 报告与 APK 完整性。安装后读取设备实际包路径校验候选字节相同。Release 仅构建，不签名发布；设备验收使用普通 Debug，不外推 R8 运行或商店验收。
+最终 APK 位于 `build/reminder/deliverables/Helix-{Standard,Advanced}-{debug,test,release-unsigned}.apk`。安装后读取设备实际包路径校验候选字节相同。Release 仅构建，不签名发布；设备验收使用普通 Debug，不外推 R8 运行或商店验收。
 
 ## 当前任务设备执行
 
@@ -40,7 +40,7 @@ Room 保存条目、revision、下一发生时间和发生事实。AlarmManager 
 
 18 项为持久状态/故障 12、UI 2、导航 4：备忘 CRUD、旧/重复回调、取消、通知拒绝、错过区间、未知发布/已存在通知核查、发布异常、取消落库断点、已触发项编辑不重发、无效时间/时区与过时编辑、历史分页不影响时钟回拨去重，以及手写/日历确认/完成/取消 UI 和短窗口两倍字体导航。
 
-模拟器两渠道已有通知权限均为拒绝，保留原状；到点必须记录 BLOCKED，不能把该测试写成系统通知可见通过。OnePlus 原先已允许通知，可验证 POSTED 与真实通知点击。其前一成功候选字节保存在 `build/reminder/Advanced-intermediate.apk` 与测试 APK，安装摘要及 `alarm.log`、`effects.log` 对应；随后恢复补齐使用最终源码，不能用旧真机成功代替最终覆盖安装。
+模拟器两渠道已有通知权限均为拒绝，保留原状；到点必须记录 BLOCKED，不能把该测试写成系统通知可见通过。OnePlus 原先已允许通知，可验证 POSTED 与真实通知点击。前一成功候选的应用和测试 APK 已与安装摘要、闹钟及效果记录核对；随后恢复补齐使用最终源码，不能用旧真机成功代替最终覆盖安装。
 
 设备证据在 `build/reminder/devices/<device>/<flavor>/`，本机 runner、夹具 UUID 与归档脚本在忽略目录 `scripts/local/debug/2026-10-19/`。跨重启夹具 UUID 由主机明确持有，恢复清理必须匹配该 ID 和合成标记。只读盘点可找回中断夹具，不批量删除用户条目。
 

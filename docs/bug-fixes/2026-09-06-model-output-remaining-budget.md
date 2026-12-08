@@ -29,9 +29,9 @@ Affected modules: app
 
 ## Regression verification
 
-`TurnBudgetTrackerTest` 7/7 通过，包括连续调用、显式更小上限、输入耗尽总额度、拒绝不消费调用次数和 Provider 超额报告。consumer 单元测试共 287 项，284 通过、3 条既有外部条件测试跳过，0 failure/error；consumer Debug Lint、APK 构建、Spotless 通过。日志位于本地 `build/main-verification/goal-call-admission-build.log` 和 `goal-call-admission-gates.log`。
+`TurnBudgetTrackerTest` 7/7 通过，包括连续调用、显式更小上限、输入耗尽总额度、拒绝不消费调用次数和 Provider 超额报告。consumer 单元测试共 287 项，284 通过、3 条既有外部条件测试跳过，0 failure/error；consumer Debug Lint、APK 构建、Spotless 通过。
 
-专用 API 34 模拟器 `AttachmentE2eDeviceTest` 16/16 通过、0 skipped，包括实际 wire `max_tokens=19`（总额度 20、输入估算 1）、没有输出空间时 wire 调用数为 0，以及原有附件、工具循环、取消和历史恢复。日志 `goal-call-admission-final-api34.log`，APK hash 见 `goal-call-admission-result.json`。
+专用 API 34 模拟器 `AttachmentE2eDeviceTest` 16/16 通过、0 skipped，包括实际 wire `max_tokens=19`（总额度 20、输入估算 1）、没有输出空间时 wire 调用数为 0，以及原有附件、工具循环、取消和历史恢复。本轮记录了所测 APK 的哈希。
 
 ## Residual risk
 

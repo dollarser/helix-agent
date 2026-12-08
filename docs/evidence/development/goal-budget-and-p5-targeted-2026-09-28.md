@@ -10,11 +10,11 @@
 
 ## 主机验证
 
-双渠道 app 单测、lint、debug APK、AndroidTest APK、spotlessCheck、detekt 和 `scripts/check-all.sh --source` 通过。日志：`build/goal-budget-host.log`、`build/goal-budget-full-host.log`、`build/goal-budget-source.log`，developer APK/test APK 构建另见定向 runner 日志。测试范围不代表完整全模块单测或发行验收。
+双渠道 app 单测、lint、debug APK、AndroidTest APK、spotlessCheck、detekt 和 `scripts/check-all.sh --source` 通过。developer APK/test APK 构建另见定向 runner 日志。测试范围不代表完整全模块单测或发行验收。
 
 ## API36 developer 定向验证
 
-本轮所有者继续既定路线，使用独占 API36 arm64 模拟器、4 GiB RAM、4 KiB page，SGLang Qwen3.8-27B / OpenAI Chat。Provider smoke 1/1，定向固定 case 5/5 通过；runner 正常退出并关闭自己启动的模拟器。原始记录在 `build/p5-merged-targeted-20260928/`。
+本轮所有者继续既定路线，使用独占 API36 arm64 模拟器、4 GiB RAM、4 KiB page，SGLang Qwen3.8-27B / OpenAI Chat。Provider smoke 1/1，定向固定 case 5/5 通过；runner 正常退出并关闭自己启动的模拟器。
 
 - `js-002`：Tool FAILED，audit TIMEOUT、isolated=true，Turn COMPLETED；不把模型的解释当副作用证明。
 - `js-004`：Tool/Turn NEEDS_REVIEW，audit CANCELLED_AFTER_START；未确认退出时继续保留核查。

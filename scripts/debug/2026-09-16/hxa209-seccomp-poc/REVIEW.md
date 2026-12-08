@@ -35,7 +35,6 @@ These headers are included from the NDK, not vendored third-party implementation
 - `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/build-poc-tools.sh`: all four ARM64 binaries rebuilt with the same NDK; host/device SHA-256 values matched.
 - `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/check-abi.sh`: ARM64 and x86_64 official ABI assertions compiled with -Werror; host original-layout size 6 confirmed.
 - `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/verify-owned.sh`: new exclusive API36 emulator on port 5580, shell UID. RET K allow, RET A allow, network filter, invalid/EINVAL control: four PASS. Guard exec into shell then netprobe: IPv4 UDP/TCP and IPv6 socket EPERM, UNIX socket creation OK. Owned process stopped by EXIT trap; existing emulator-5554 untouched.
-- Detailed transcript: ignored `build/hxa209-poc/owned-verification.log`.
 - No production App-UID/PRoot, API29, root, or complete Q1–Q5 acceptance claimed.
 
 ## Handoff: continue without inventing another toolchain issue
@@ -108,6 +107,5 @@ checks and inherited-FD regression. Both App-UID probes reproduced the synthetic
 process_vm_writev bypass. This is debug APK evidence, not release/OEM proof.
 The two owned emulator runs exited via finally; existing emulator-5554 was not used.
 Developer main/test APK builds, detekt, C ABI checks and git diff checks passed.
-Spotless could not traverse the pre-existing ignored extracted RootFS broken symlink
-`build/hxa209-poc/rootfs-x/usr/bin/top`; no full source-gate pass is claimed.
+Spotless stopped at a broken `usr/bin/top` symlink in the extracted RootFS. The full source gate did not pass.
 The original untracked run-seccomp-poc.sh remains untouched.

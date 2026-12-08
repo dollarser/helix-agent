@@ -15,7 +15,7 @@
 
 - `python3 -m unittest discover -s scripts/tests -p test_staged_gate.py`：10/10 通过；`test_ci_*.py`：12/12 通过。首次 rename/delete fixture 在有暂存重命名时被 Git 正确拒绝删除，修正临时仓库的删除动作后重验通过，未放宽实际 checker。
 - 本轮 10 个暂存文件：直接运行 `0.137 s`，实际 commit hook `0.087 s`。样本依赖当前机器和修改量，不保证任意提交低于 3 秒。
-- 在共享 host slot 下执行 `/usr/bin/time -p ./scripts/check-all.sh --all`：exit `0`，暖缓存端到端 `55.25 s`，包含 source、全部主机门禁和 Debug/Release 实际 APK 边界。日志保留在验收工作树的 `build/acceptance-baseline/ci-tiering-final.log`。
+- 在共享 host slot 下执行 `/usr/bin/time -p ./scripts/check-all.sh --all`：exit `0`，暖缓存端到端 `55.25 s`，包含 source、全部主机门禁和 Debug/Release 实际 APK 边界。
 - Git diff 空白检查与 secret 扫描通过。生产 Android 代码相对上一轮验收未再变化，不重复执行不受影响的 52 批产品设备矩阵。
 
 ## Git 与远端

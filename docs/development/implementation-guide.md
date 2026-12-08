@@ -31,7 +31,7 @@
 
 ## 开发 Agent Skills
 
-`.agents/skills/` 用于仓库开发；`extensions/` 下的插件 Skill 随 APK 交付。
+`.agents/skills/` 用于仓库开发。内置插件的 Skill 随所属模块打入对应渠道的 APK。浏览器和文档插件随 Standard（`consumer`）和 Pro（`developer`）交付，Mobile Use 和 Chat Reply 仅随 Pro 交付。见 [App 构建配置](../../app/build.gradle.kts)。
 
 - 候选收尾、发行准备或核对验收证据时使用 [$helix-acceptance-closeout](../../.agents/skills/helix-acceptance-closeout/SKILL.md)。
 - 身份、授权、生命周期、路径、结果或插件贡献契约有变化时使用 [$helix-contract-change-review](../../.agents/skills/helix-contract-change-review/SKILL.md)。

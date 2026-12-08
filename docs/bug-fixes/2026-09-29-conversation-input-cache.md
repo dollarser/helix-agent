@@ -96,7 +96,7 @@ python3 scripts/with-host-slot.py -- ./gradlew -PincludeSpikes=true \
 ./scripts/check-all.sh --source
 ```
 
-本轮新 Debug APK 身份（未安装）：consumer `5d8fe7dc8c7a3c2a722a155bfb4518930f9f4273420b492f9926b3f73d08d321`；developer `880d289c99a5717bbd2f93870199ea4b24899608a196d364b0269976d1f90eba`。文件级起点/变更核对、schema 与 XML 计数在本地主机 `build/composer-schema-cleanup/`；未触及本轮范围外的已有工作树修改。
+本轮新 Debug APK 身份（未安装）：consumer `5d8fe7dc8c7a3c2a722a155bfb4518930f9f4273420b492f9926b3f73d08d321`；developer `880d289c99a5717bbd2f93870199ea4b24899608a196d364b0269976d1f90eba`。已核对文件级基线与变更、schema 和 XML 计数。未触及本轮范围外的已有工作树修改。
 
 SQLite 核查覆盖未声明索引的表。设备测试状态为 `not requested`。
 

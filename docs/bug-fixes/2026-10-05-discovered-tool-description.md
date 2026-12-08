@@ -31,7 +31,7 @@ Related HXA: HXA-231
 
 ## Regression verification
 
-主机已通过 `:app:testDeveloperDebugUnitTest`、`:app:testConsumerDebugUnitTest`、`:core:model:test`、双渠道 `assemble*Debug`、`detekt` 和格式化。构建日志位于忽略目录 `build/tool-schema-fix-check.log`、`build/tool-schema-fix-final.log`。
+主机已通过 `:app:testDeveloperDebugUnitTest`、`:app:testConsumerDebugUnitTest`、`:core:model:test`、双渠道 `assemble*Debug`、`detekt` 和格式化。
 
 回归覆盖实际 Linux 工具与后台 Job 的模型投影、参数说明保留，以及合法 1024 字符工具经搜索加载后连续三次曝光且不泄漏到其他会话。
 

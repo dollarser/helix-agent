@@ -48,7 +48,7 @@ FFmpeg 保持已验证签名的 9.0.2 源码，NDK 28.2.13676358，目标 Androi
 | libunibreak | 6.1 | 字幕换行 |
 | libass | 0.17.5 | ASS/SRT 字幕渲染 |
 
-所有归档 URL 与 SHA-256 固定在 `ffmpeg-plus-sources.py` 和 `build/ffmpeg-plus-size-2026-10-01/source-lock.json`。FFmpeg 是此前 GPG 验签的固定归档；Opus 核对发布 SHA；其余来源是上游 HTTPS 下载后固定哈希，不冒充独立签名验证。未修改上游源码。
+`scripts/experiments/ffmpeg/ffmpeg-plus-sources.py` 固定了归档 URL 和 SHA-256。FFmpeg 是此前 GPG 验签的固定归档；Opus 核对发布 SHA；其余来源是上游 HTTPS 下载后固定哈希，不冒充独立签名验证。未修改上游源码。
 
 构建工具 Meson 1.9.1/Ninja 1.13.0 安装在实验目录自己的 venv，不改全局工具或项目 Gradle 依赖。关闭 FFmpeg GPL/nonfree/version3，最终 configure 报 LGPL 2.1 or later；随候选保留各依赖许可和归属。完整源码仍在本地实验目录，配方可重建；未来正式分发仍需对照实际链接/封装满足各许可义务，此实验不是商店发行许可结论。
 

@@ -51,7 +51,7 @@ git diff --check
 
 源码总门禁首次遇到既有 ADR-WORKSPACE-005 的全角标题冒号及缺失元数据/必备节；补齐 HXA 和结构说明，未修改项目决定或放宽校验。修复后源码总门禁通过，包括脚本回归、文档、ADR、国际化和密钥扫描。
 
-主机日志位于 ignored `build/conversation-interaction/`。本次未提交、推送或发布。
+本次未提交、推送或发布。
 
 ## Residual risk
 

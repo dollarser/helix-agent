@@ -40,7 +40,7 @@ P1：应优先处理的安全/副作用真实性问题。P2：明确触发条件
 
 ### 3. P1：跨 scope 移动的部分副作用被报告为“未移动”
 
-证据：[WorkspaceArtifactStore.kt:620–625](../../core/workspace/src/main/kotlin/com/hilex/core/workspace/WorkspaceArtifactStore.kt#L620)、[FilesMoveTool.kt:116–122](../../tools/files/src/main/kotlin/com/hilex/tools/files/FilesMoveTool.kt#L116)。
+证据：[WorkspaceArtifactStore.kt:620–625](https://github.com/dollarser/helix-agent/blob/9362690bb1a6154185bbd40b83b0e9ae0f48d54b/core/workspace/src/main/kotlin/com/helix/core/workspace/WorkspaceArtifactStore.kt#L620-L625)、[FilesMoveTool.kt:116–122](https://github.com/dollarser/helix-agent/blob/9362690bb1a6154185bbd40b83b0e9ae0f48d54b/tools/files/src/main/kotlin/com/helix/tools/files/FilesMoveTool.kt#L116-L122)。
 
 普通 Path 后端跨 scope 移动先 `streamCopyAndHash(source, target)` 原子发布目标，再 `Files.delete(source)`。源删除若抛 IOException，目标已经新增或被覆盖，源却仍存在。工具 catch 将其转成普通失败“the move was not performed”，不设置 `requiresReview`。
 
@@ -176,7 +176,7 @@ Debug 失败明细：
 
 - 并行工作树的 `KnowledgeNoteEditor.kt:49–50` 行长和格式，Spotless/Detekt 均报告。
 - `scripts/local/debug/2026-10-28/credential-analysis/OneTimeCredentialConversionFixtureTest.kt` 被 Detekt 扫入，报告包路径、通配 import 和行长。该文件位于忽略的本地调试目录；本轮未创建、执行、删除或修改它。
-- 这说明当前本地 gate 输入包含未提交/忽略文件，不能把失败等同于 HEAD 回归。日志保存在忽略的 `build/audit-2026-10-28-debug.log`。
+- 这说明当前本地 gate 输入包含未提交/忽略文件，不能把失败等同于 HEAD 回归。
 - 本轮保持只读实现约束，不格式化他人的在途文件、不删除临时文件、不弱化静态门禁。没有在不改变输入的情况下盲目重跑，也没有拿失败构建留下的旧 APK 作为新候选证据。
 
 ### 工程保障中值得保留的部分

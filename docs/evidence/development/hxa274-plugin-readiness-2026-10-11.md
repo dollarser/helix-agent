@@ -20,7 +20,7 @@
 ./scripts/check-all.sh --source
 ```
 
-最终全仓主机日志为`build/hxa274-host-delivery.log`，退出0；source最终日志为`build/hxa274-source-delivery.log`，退出0，包含206项host runner fixture。负向fixture打印FAIL_FUNCTIONAL是被测试的解析输入，不是当前设备失败。
+最终全仓主机门禁和源码门禁均退出 0，源码门禁包含 206 项 host runner fixture。负向 fixture 打印的 FAIL_FUNCTIONAL 是解析器的测试输入。
 
 新增/保留断言包括：部分可用、保存不等于加载、未选择、实际请求资格、MCP目标与账号变化、旧恢复目标身份失效、取消、原非自动重放和权限边界。没有放宽全仓门禁。
 
@@ -28,11 +28,11 @@
 
 自有只读AVD `Helix_HXA271_API36`，API36、arm64；均由`run-owned-emulator.py`冻结制品、独占启动并关闭。未借用日常AVD、未更新日常APK、未操作真机、未消费真实第三方账号。
 
-| 当前实际执行 | 结果 | 原始证据 |
-| --- | --- | --- |
-| Developer设置说明3、会话选择5、恢复8、内容3与Qwen1 | 20/20，0跳过；140.786秒 | `build/hxa274-device-final/` |
-| 最后调用资格/共享投影补验：内容3与真实Qwen1 | 4/4，0跳过 | `build/hxa274-request-device/` |
-| Standard最终窄屏/大字体：设置说明3、选择5、详情3 | 11/11，0跳过；density640、fontScale1.5 | `build/hxa274-consumer-final/` |
+| 当前实际执行 | 结果 |
+| --- | --- |
+| Developer设置说明3、会话选择5、恢复8、内容3与Qwen1 | 20/20，0跳过；140.786秒 |
+| 最后调用资格/共享投影补验：内容3与真实Qwen1 | 4/4，0跳过 |
+| Standard最终窄屏/大字体：设置说明3、选择5、详情3 | 11/11，0跳过；density640、fontScale1.5 |
 
 组合恢复覆盖本轮实际Activity旋转、读取恢复数据不跳转、会话切换拒绝旧目标、网络/权限修复不重放、显式重试只创建一次新请求。未执行额外实际进程死亡两阶段协议，不能把普通持久事实测试当成本轮强杀验收。Qwen为明确配置的本机`localhost:30008`、`Qwen3.8-27B`；只操作合成Skill，真实skills.read完成并保留模型轨迹。窄屏输入为Compose合成数据，未重验中文IME拼音组合。
 

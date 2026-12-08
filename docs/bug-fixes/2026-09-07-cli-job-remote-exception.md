@@ -14,7 +14,7 @@ Related HXA: HXA-102, HXA-110
 
 `CliStatusHandshakeClient.transact` 仅捕获 `RuntimeException`；Android 的 `DeadObjectException` 属于 `RemoteException`，可直接逃逸到 Runtime 验证调用方，而不是返回已有的 `Outcome.Failed`。专用 API 34 上通过本地 Binder 的 `onTransact` 注入 `DeadObjectException`，4 项设备测试中该项失败，其余未处理事务、空状态文档、调用者不匹配通过。
 
-修复前日志：`build/main-verification/cli-handshake-before-api34.log`。这是实际 Android Parcel/Binder API 的异常注入测试，不是对真实 companion 进程执行 SIGKILL。
+这是实际 Android Parcel/Binder API 的异常注入测试，不是对真实 companion 进程执行 SIGKILL。
 
 <a id="case-2026-09-07-cli-job-remote-exception"></a>
 
@@ -118,27 +118,27 @@ CliRequestPipe 负责单次上传，记录 IOException，关闭描述符并有�
 
 `CliStatusHandshakeDeviceTest` 验证异常转换与回复分类。真实跨进程死亡、超时及 Job ID 恢复矩阵仍需独立验证，不能以本测试替代。
 
-修复后 API 34 **4/4 通过**；CLI Client JVM 24/24、Developer JVM 300 通过/3 既有跳过。CLI Client Lint、构建及 Spotless 通过，根 Detekt 剩余 44 项未通过。原始日志和 APK hash：`build/main-verification/cli-handshake-result.json`。
+修复后 API 34 **4/4 通过**；CLI Client JVM 24/24、Developer JVM 300 通过/3 既有跳过。CLI Client Lint、构建及 Spotless 通过，根 Detekt 剩余 44 项未通过。
 
 ### CLI Job Binder 普通通信异常逃逸
 
-新增 CLI Client 模块设备测试，使用仓库固定版本的 AndroidX 测试依赖及锁文件。真实 Android Binder 异常注入记录：`build/main-verification/cli-job-wire-before-api34.log`。测试同时断言通信失败时事务发送次数为一。
+新增 CLI Client 模块设备测试，使用仓库固定版本的 AndroidX 测试依赖及锁文件。测试同时断言通信失败时事务发送次数为一。
 
-修复后 3/3 设备测试通过，CLI Client JVM 24/24、Developer JVM 300 通过/3 既有条件跳过；模块 Lint/构建/Spotless 通过，根 Detekt 剩余 42 项未通过。证据及安装 APK hash：`build/main-verification/cli-job-wire-result.json`。
+修复后 3/3 设备测试通过，CLI Client JVM 24/24、Developer JVM 300 通过/3 既有条件跳过；模块 Lint/构建/Spotless 通过，根 Detekt 剩余 42 项未通过。
 
 ### CLI Job PFD 读取异常逃逸
 
-CliModelPfdDeviceTest 使用真实 ParcelFileDescriptor 管道：验证有效结果事件一致、错误 hash 拒绝、不可读描述符返回失败；每例对账事务一次。修复前日志：`build/main-verification/cli-pfd-before-api34.log`。
+CliModelPfdDeviceTest 使用真实 ParcelFileDescriptor 管道：验证有效结果事件一致、错误 hash 拒绝、不可读描述符返回失败；每例对账事务一次。
 
-修复后 PFD/Binder 组合 6/6 通过。CLI Client JVM 24/24、Developer 300 通过/3 既有跳过，模块 Lint/构建/Spotless 通过；根 Detekt 42 项未通过。原始日志与 APK hash：`build/main-verification/cli-pfd-result.json`。
+修复后 PFD/Binder 组合 6/6 通过。CLI Client JVM 24/24、Developer 300 通过/3 既有跳过，模块 Lint/构建/Spotless 通过；根 Detekt 42 项未通过。
 
 ### CLI 请求管道写线程未捕获 EPIPE
 
-CliRequestPipeDeviceTest 覆盖拒绝 256 KiB 上传时无未捕获异常、线程退出、事务一次，以及完整读取请求字节后仍接受。修复前日志：`build/main-verification/cli-request-pipe-before-api34.log`。
+CliRequestPipeDeviceTest 覆盖拒绝 256 KiB 上传时无未捕获异常、线程退出、事务一次，以及完整读取请求字节后仍接受。
 
-修复后上传/PFD/Binder 8/8 通过，CLI Client JVM 24/24、Developer 300 通过/3 既有跳过；模块 Lint、构建和 Spotless 通过，根 Detekt 仍 42 项未通过。日志与 APK hash：`build/main-verification/cli-request-pipe-result.json`。
+修复后上传/PFD/Binder 8/8 通过，CLI Client JVM 24/24、Developer 300 通过/3 既有跳过；模块 Lint、构建和 Spotless 通过，根 Detekt 仍 42 项未通过。
 
-追加提前 ACCEPTED 与保留读取端但不消费两项回归，组合 10/10 通过；保留读取端场景在三秒内返回失败，释放后线程退出。证据：`build/main-verification/cli-premature-ack-result.json`。仅覆盖该有界本地夹具，不扩展为所有跨进程阻塞保证。
+追加提前 ACCEPTED 与保留读取端但不消费两项回归，组合 10/10 通过；保留读取端场景在三秒内返回失败，释放后线程退出。仅覆盖该有界本地夹具，不扩展为所有跨进程阻塞保证。
 
 ## Residual risk
 

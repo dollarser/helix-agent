@@ -55,7 +55,7 @@ API29/36 four-adapter fetch/persist/wrong-hash rejection/repeated acknowledgemen
 
 SubscriptionResultStore增加按原Turn/modelCall/Job/request绑定回读，校验artifact归属、size上限及输出SHA-256后解码，保存时也核对modelCall归属。CliResultOwnerKillDeviceTest使用生产Runtime与真实私有结果存储，在已fetch未持久化、已持久化未确认、已确认三阶段由宿主SIGKILL主App，恢复时从Runtime或本地取回同一结果，持久化/确认可重复，保持一个modelCall和一条job_prepared记录。测试种入调用绑定而非完整Goal运行，不能替代生产Goal预算/UI矩阵。
 
-API29/36三窗口合计6次SIGKILL、12次恢复通过；新增本地文件等长篡改拒绝测试后，两API四适配器共8/8通过，恢复原字节后可读。结果文件纳入session删除清单；合成fixture清理完成。证据 `build/main-verification/cli-result-owner-summary.json`、六组cli-result-owner-api*-*/及cli-result-read-corruption/。构建、root lintDebug、Spotless、Detekt与Python语法检查通过，日志cli-result-owner-build.log和cli-result-read-build.log。
+API29/36三窗口合计6次SIGKILL、12次恢复通过；新增本地文件等长篡改拒绝测试后，两API四适配器共8/8通过，恢复原字节后可读。结果文件纳入session删除清单；合成fixture清理完成。构建、root lintDebug、Spotless、Detekt与Python语法检查通过，日志cli-result-owner-build.log和cli-result-read-build.log。
 
 成功结果的完整恢复界面仍待接线，结果交接缺口保持open；这里只完成存储/Runtime层强杀和篡改校验，不新增模型请求、不执行恢复事件中的工具、不推进Goal完成状态。
 
@@ -63,7 +63,7 @@ API29/36三窗口合计6次SIGKILL、12次恢复通过；新增本地文件等�
 
 显式“取回模型回复”经ChatService串行请求、developer恢复服务核对原Turn/modelCall/Job绑定；优先回读已验证本地artifact，否则fetch后持久保存再精确确认。UI只展示TextDelta/Refusal正文，分页保留全部文字并支持选择，分页不拆开emoji代理对；不执行事件中的工具、不回填Agent上下文、不将中断Turn/Goal完成。consumer接口默认无Runtime操作。
 
-API36首次恢复发现数据库已INTERRUPTED而页面条目未更新，已修复启动恢复提交后的ChatService刷新通知，见 [缺陷记录](../../bug-fixes/2026-09-07-recovery-open-conversation-stale.md)。确定性回归两API各1/1；修复后生产ChatScreen三个交接窗口共6kill/12次实际查询/取回/正文断言通过，Turn/modelCall仍INTERRUPTED。证据 `build/main-verification/cli-recovered-reply-ui-summary.json`、cli-result-ui-final-api*-*/。
+API36首次恢复发现数据库已INTERRUPTED而页面条目未更新，已修复启动恢复提交后的ChatService刷新通知，见 [缺陷记录](../../bug-fixes/2026-09-07-recovery-open-conversation-stale.md)。确定性回归两API各1/1；修复后生产ChatScreen三个交接窗口共6kill/12次实际查询/取回/正文断言通过，Turn/modelCall仍INTERRUPTED。
 
 新增空正文/跨页emoji JVM覆盖；App Consumer300/300、Developer312/312无跳过。Consumer外部Connector测试两次HTTP读取超时原始记录保留，随后单独执行完整Consumer通过（cli-recovery-consumer-serial.log）；不推定并发为根因。相关构建、root lintDebug、Spotless/Detekt任务通过，原KDoc格式失败已修复；日志cli-recovered-reply-refresh-final.log、cli-recovery-consumer-serial.log保留各任务与失败/重跑边界。
 
@@ -73,7 +73,7 @@ API36首次恢复发现数据库已INTERRUPTED而页面条目未更新，已修�
 
 本地artifact发现现在独立于Runtime状态，首次打开会话即可显示“查看已保存回复”。未查询到Runtime成功状态时，该入口只调用本地回读：核对原modelCall/Turn与job_prepared绑定、合法Job ID、artifact归属、大小和SHA-256，不执行Runtime query/fetch/ack。用户先显式查询成功状态再取回时仍走原持久化后确认链路；本地读取不隐式确认待处理的Runtime记录。
 
-宿主在确认成功结果并强杀主App后禁用CLI Runtime，恢复时实际点击生产ChatScreen本地结果入口，确认Runtime查询为Unavailable但正文HELIX_OK可读；两API共2kill/4恢复通过。finally将Runtime启用状态恢复原值0，并由dumpsys核对；不清理账号数据。随后原fetched/persisted/acknowledged联网取回窗口另6kill/12恢复通过。合计8kill/16恢复，证据 `build/main-verification/cli-local-reply-summary.json` 与八组cli-local-reply-api*-*/，禁用/恢复状态原文随组保存。
+宿主在确认成功结果并强杀主App后禁用CLI Runtime，恢复时实际点击生产ChatScreen本地结果入口，确认Runtime查询为Unavailable但正文HELIX_OK可读；两API共2kill/4恢复通过。finally将Runtime启用状态恢复原值0，并由dumpsys核对；不清理账号数据。随后原fetched/persisted/acknowledged联网取回窗口另6kill/12恢复通过。合计8kill/16恢复，禁用/恢复状态原文随组保存。
 
 两发行包构建、测试APK、root lintDebug、Spotless、Detekt通过（cli-local-reply-build-final.log）；App JVM串行强制复验Consumer300/300、Developer312/312，无失败/跳过（cli-local-reply-jvm.log）。首次长行格式失败已修正后复跑，未放宽规则。完整Goal成功结果强杀接入仍需验证；本轮是绑定fixture与真实结果存储/UI，不替代Goal预算证据。
 
@@ -81,7 +81,7 @@ API36首次恢复发现数据库已INTERRUPTED而页面条目未更新，已修�
 
 CliGoalProcessKillDeviceTest 新增成功模式：通过生产 Goal/Chat/订阅适配器执行真实跨 UID Runtime 的 helix-fixture，在私有结果已持久化并精确 ACK、首个模型事件尚未交回时，由测试包装器暂停并由宿主 SIGKILL 主 App。恢复经生产 ChatScreen 会话导航、查询和回复入口显示 HELIX_OK；Goal 保持 PAUSED，run/Turn 中断，modelCall/job_prepared 不增加，预算结算不重复。测试包装器仅在测试 APK 中，无生产暂停钩子。
 
-API29/36 × CODEX/CLAUDE/GROK/COPILOT 全8组通过，8次强杀、16次恢复；运行中断 CODEX 分支另2次强杀、4次恢复通过。证据 `build/main-verification/cli-goal-success-summary.json`、cli-goal-success-final-api*-*/ 与 cli-goal-running-regression-api*/。全部使用合成模型，无订阅账号或远程模型调用。完整 Goal 的成功边界仅为持久化+ACK后、首事件前；其他 fetch/persist 窗口仍由此前绑定 fixture 的强杀矩阵覆盖，不能混称完整 Goal 全窗口。
+API29/36 × CODEX/CLAUDE/GROK/COPILOT 全8组通过，8次强杀、16次恢复；运行中断 CODEX 分支另2次强杀、4次恢复通过。全部使用合成模型，无订阅账号或远程模型调用。完整 Goal 的成功边界仅为持久化+ACK后、首事件前；其他 fetch/persist 窗口仍由此前绑定 fixture 的强杀矩阵覆盖，不能混称完整 Goal 全窗口。
 
 过程中两台 Runtime 均累积128条日志，暴露已确认终态不回收导致新请求永久拒绝。现仅清理过期或容量压力下最旧的已确认终态，保留活动/未确认/损坏记录；有效回归先2失败再通过，CLI Runtime104/104、Client30/30 无跳过，Runtime构建、root lintDebug、Spotless、Detekt通过（cli-journal-retention-green.log）。首次失败的 Goal configure 已按所属 fixture 清理，未清除 Runtime 数据或账号；原始失败记录保留。
 

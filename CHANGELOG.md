@@ -4,19 +4,29 @@
 
 Notable changes for users, newest first. Entries are curated rather than copied from commit logs, using the grouping approach of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Development previews do not promise stable data or API compatibility. Published dates below use UTC; an unreleased candidate has no release date.
 
-## 0.1.0 - 2026-12-08
+## [0.1.0](https://github.com/dollarser/helix-agent/releases/tag/v0.1.0) - 2026-12-08 (Stable release)
 
-[Candidate release notes](docs/product/releases/v0.1.0.en.md)
+[Release notes](https://github.com/dollarser/helix-agent/releases/tag/v0.1.0)
+
+[Standard ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.1.0/helix-v0.1.0-consumer-arm64-v8a.apk) · [Pro ARM64](https://modelscope.cn/datasets/dollars/Helix/resolve/master/releases/v0.1.0/helix-v0.1.0-developer-arm64-v8a.apk)
+
+### New features
 
 - Tap the context indicator in chat to see input usage. Automatic compaction follows the input percentage, and each request still reserves room for its reply.
 - Expand projects in All conversations and use the gear to edit or delete a project. Its conversations are preserved. You can clear the default project on a new draft.
 - In Pro, open a new terminal in the selected directory from Files and manage the required system permissions directly in Mobile Use settings.
-- Standard and Hilex Pro have new Android package names. Each can coexist with its 0.0.15 preview and starts with separate private app data.
 - In Hilex Pro, use `su` or `rish` from the Linux terminal to open an Android shell with device authorization. The regular terminal prompt now shows the current directory.
+
+### Improvements
+
+- Standard and Pro install alongside their previews with separate app data. The revised 0.0.16 preview discovers its matching stable edition. Users of the original 0.0.16 can install it directly from the release page. Existing conversations and settings stay in the preview.
 - Exporting a backup creates a new ZIP even when the name already exists. Browse the trash by page, confirm which entries to empty and retry just the failed entries.
+- Standalone SVG previews use DOMPurify 3.5.1 for sanitization. The HTTP client has been updated to OkHttp 5.5.1.
+
+### Fixes
+
 - The knowledge library isolates documents with duplicate IDs. Sending a message in an idle conversation starts a new turn without briefly showing the message as queued.
 - When exporting a file from its preview to a new document, the Android save dialog receives the file’s MIME type and suggests its original name, including any extension.
-- Standalone SVG previews use DOMPurify 3.5.1 for sanitization. The HTTP client has been updated to OkHttp 5.5.1.
 
 ## [0.0.16](https://github.com/dollarser/helix-agent/releases/tag/v0.0.16) - 2026-12-03 (Development preview)
 

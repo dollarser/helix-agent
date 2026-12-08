@@ -42,13 +42,13 @@ ASR 使用上一轮同一合成 PCM/WAV 整理定位包，包含音频、帧序�
 
 ## 验证
 
-证据统一保存在 ignored `build/cleanup-2026-10-22/`。验证区分针对性 JVM、两变体 Debug/AndroidTest 编译、模拟器、有限真实模型及完整 Debug 主机门禁；编译不等于实际设备或模型通过。
+验证区分针对性 JVM、两变体 Debug/AndroidTest 编译、模拟器、有限真实模型及完整 Debug 主机门禁；编译不等于实际设备或模型通过。
 
 首轮定向验证：GoalReducer 26 项、App Standard 165 项 / Advanced 191 项 JVM 均零失败/跳过；包括 Encoder→History 的真实结果类型/原日志引用/退出码与原位空 manifest。两次 AndroidTest 编译准备失败分别发现旧 RowUi 位置参数，已核对全部 11 处构造并同步，未恢复旧字段或减弱断言。旧七栏 status 门禁也随新的四栏职责更新，完成记录索引及全仓链接检查保留；文档和 ADR 校验通过。
 
 五份一次性源码改写器已保留到 ignored `scripts/local/debug/2026-10-22/retired-rewriters/`，逐份与 HEAD 原内容校验一致，并确认忽略生效；原跟踪路径删除，正式 runner 保留。两份另被怀疑的 `2026-10-10/local/fix-*` 经 Git 核实本来就是忽略文件，保持原处未修改、不计入删除。
 
-ASR 定位包位于 ignored `build/cleanup-2026-10-22/asr-same-sample-repro.zip`。PCM/WAV 同一内容、逐帧序号/offset/hash 已核对；WS 原始 partial/final 保留。原 HTTP JSON 当时未留存，包内明确仅有原 final 文本观测，不伪造原始响应；提供当前双头 HTTP/WS 复现步骤，交由有权服务端人员继续定位。
+PCM/WAV 同一内容、逐帧序号/offset/hash 已核对；WS 原始 partial/final 保留。原 HTTP JSON 当时未留存，包内明确仅有原 final 文本观测，不伪造原始响应；提供当前双头 HTTP/WS 复现步骤，交由有权服务端人员继续定位。
 
 正式请求装配核对：`FileToolArguments.modelSchema` 将工具描述和 inputSchema 发给模型，outputSchema 用于本地验证，不会自动教给模型结果字段含义。旧 read_result 描述把结果正文笼统称为 diagnostics，未解释独立日志引用；本轮在实际可见描述与返回 contentKind 中明确二者区别。Encoder → strict History 的定向测试确认引用/退出码不会仅停留在 UI 或存储信封。
 
@@ -70,10 +70,10 @@ ASR 定位包位于 ignored `build/cleanup-2026-10-22/asr-same-sample-repro.zip`
 
 实验固定同一失败 PRoot 记录与同一用户任务，完整条件在实际 BuiltIn wire 前观察请求、原字节透传；最小条件仅在测试传输层保留当前用户/工具配对、相同 schema/模型参数和来源目录，移除历史与大段系统指导，用于诊断而非生产验收。两条件均走原 Agent/Dispatcher/权限，每条件最多六次模型调用或90秒；清除测试会话的发现曝光缓存以避免前一条件预加载 schema，原命令仅执行一次。仅测试包使用可恢复的 transport 观察和缓存复位，没有新增生产钩子、自动工具步骤或授权。
 
-续轮证据集中在 ignored `build/log-context-closeout/`。两变体 Debug/AndroidTest 编译与静态检查通过。GoalReducerBudget、EntityMapping、DatabaseContract 共 21 项 JVM 通过；API36 ARM64 独立 Advanced 包 11 项确定性回归通过，覆盖新列结构/确认前保留/仅自有库重建，以及结果与失败补读、跨会话拒绝、原位日志重开和取消不重放。没有打开或重建日常数据库。
+两变体 Debug/AndroidTest 编译与静态检查通过。GoalReducerBudget、EntityMapping、DatabaseContract 共 21 项 JVM 通过；API36 ARM64 独立 Advanced 包 11 项确定性回归通过，覆盖新列结构/确认前保留/仅自有库重建，以及结果与失败补读、跨会话拒绝、原位日志重开和取消不重放。没有打开或重建日常数据库。
 
 固定模型对照仅各一次，现有配置仅 `builtin-helix-qwen/Qwen3.8-27B`，没有新启用另一模型或付费档位。完整条件 5 次模型请求、4 次工具调用（read_result、两次 search、read_log）；最小诊断条件 4 次请求、3 次调用（read_result、search、read_log）。两者均实际读取保存的 stderr、正确返回标记与退出码，原失败命令合计执行一次；未发生权限拒绝或重发。实际请求核对 full 原字节透传、两条件初始 schema 相同、最小条件只改变 messages，后续真实日志结果及引用均可见。完整条件额外一次重复发现属于模型选择，没有找到确定的注册、截断或 schema 缺失。原失败证据仍有效：各一次通过不能证明稳定修复，不能把一轮请求数差异归因为上下文长度；最小条件不作为生产验收。保留每次脱敏 original/sent 请求、工具参数/结果与最终回答，不为单题改生产提示或强制流程。测试目录与权限按同一只读合成任务设置，不外推全目录、多模型或所有自然表达。
 
-同一原始 PCM 本轮只发一次 HTTP 和一次 WS，没有重生成 TTS。两路仍返回“你好这是模拟器语音接助测试”，预期为“你好，这是模拟器语音接入测试。”；传输完成，字词质量未通过。新的原始 HTTP JSON、WS 事件、WAV/裸 PCM、帧序号和复现方式保存在 `build/log-context-closeout/asr-same-sample-repro.zip`；明确这是新探针，不补造原来缺失的 HTTP 响应。需服务端用同样本核对原始识别与 final 刷新；不做客户端改字，不改生产队列。TTS 单会话有界队列和网关原关闭码透传仍为服务端依赖。
+同一原始 PCM 本轮只发一次 HTTP 和一次 WS，没有重生成 TTS。两路仍返回“你好这是模拟器语音接助测试”，预期为“你好，这是模拟器语音接入测试。”；传输完成，字词质量未通过。明确这是新探针，不补造原来缺失的 HTTP 响应。需服务端用同样本核对原始识别与 final 刷新；不做客户端改字，不改生产队列。TTS 单会话有界队列和网关原关闭码透传仍为服务端依赖。
 
 本轮真实账号登录、目录、短回复、进程重启恢复、刷新、退出、refresh 401、缓存目录隐藏和旧绑定拒绝均通过；凭据桥已关闭、临时 reverse 已移除，独立主/测试包已卸载，三个原有日常包保留。最终 `scripts/check-all.sh --debug` 退出 0，包含源/文档/ADR/i18n/秘密、Spotless/Detekt/两变体 Lint、JVM、Debug 构建、依赖锁及渠道/Runtime 边界；最终文档/ADR/秘密复查也通过。设备证据绑定总门禁前已成功构建并复制留存的独立候选，不把之后默认包覆盖输出当作设备验收。字段删除独立提交 `4e997588`，实验与收口独立提交；没有 push。原有 implementation-guide 改动保持未提交且不夹带。本轮没有反射/JNI/资源入口删除，不增加 Release/R8；真机、真实外部分享和 OAuth 均未运行。没有审批或执行阻塞，剩余模型稳定性与云端语音质量/排队条件未伪报修复。

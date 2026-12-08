@@ -53,7 +53,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 
 本次聚焦 **8 个测试类、27 个独立主机回归用例，全部通过且无跳过**：PostCommitCancellationAuditTest（3）、SubscriptionCancellationTest（2）、SubscriptionAckIntegrationTest（2）、CliJobRecordFileTest（4）、CliResultAckQueueTest（3）、ProotProcessOwnerTest（3）、ProotJobAwaiterTest（8）、SubscriptionAckCollectionTest（2）。最后一个在 App 两渠道共享运行，只计一次。原取消反例由红变绿，关键断言仍是取消后请求数 0；还保留了旧的取消/编码/结果清理回归。
 
-统计入口：`scripts/debug/2026-09-30/summarize-post-commit-fixes.py`，读取精确 `build/test-results/<task>`，报告保存在忽略目录 `build/post-commit-fixes-2026-09-30/host-summary.json`。历史测试缓存与最终增量复验分别记账，不把 App 两渠道共享用例相加为独立场景。
+统计入口：`scripts/debug/2026-09-30/summarize-post-commit-fixes.py`，读取精确 `build/test-results/<task>`。历史测试缓存与最终增量复验分别记账，不把 App 两渠道共享用例相加为独立场景。
 
 双渠道 Debug APK 与 AndroidTest APK 构建目标通过，制品位于 `app/build/outputs/apk/` 的 consumer/developer 对应目录；未安装或执行设备用例。所有本次验证 Job 已正常结束，代码和文档未提交/未推送。
 

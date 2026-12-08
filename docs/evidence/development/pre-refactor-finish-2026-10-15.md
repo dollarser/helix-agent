@@ -4,7 +4,7 @@
 
 ## 范围与实际改动
 
-保留 `main` / `348632a8979467eaf83e300c07bef7cad67fba5c` 上既有 APK、交互和架构文档工作。开始时的工作区状态与 diff、后续命令、测试报告和制品身份均在忽略目录 `build/pre-refactor-finish-2026-10-15/`；本轮没有提交、推送、发布或实施 HXA-286～294。
+保留 `main` / `348632a8979467eaf83e300c07bef7cad67fba5c` 上既有 APK、交互和架构文档工作。本轮没有提交、推送、发布或实施 HXA-286～294。
 
 - GitLab 精选条目原先引导使用旧式 `api` scope PAT，与[官方认证契约](https://docs.gitlab.com/user/model_context_protocol/mcp_server/#authentication)不符。改成 OAuth 类型，三语言提示说明 OAuth 或具有 MCP Execute 权限的细粒度 PAT，并加入现有目录测试。没有真实 GitLab 登录或业务调用，也没有迁移用户凭据。
 - 独立 Release 测试宿主增加 Mobile Use 配置、会话选择与进程重启检查；目标保持 non-debuggable R8，宿主不引用生产内部类，不加宽 keep 规则。运行器增加显式 `--suite mobile-use`，仅允许 Developer 隔离包，启用自有无障碍服务前保存设置，结束移除自有服务、保留其他服务并清理测试安装。

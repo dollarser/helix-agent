@@ -32,7 +32,7 @@ Mobile Use 与宿主 device-access 的依赖迁移后，仅更新了部分 Debug
 
 ## Regression verification
 
-首次 `scripts/check-lockfiles.sh` 按预期报告两份锁发生变化；重新运行验证 38 份锁稳定。完整 CI 对应主机命令为 `scripts/check-all.sh --analysis` 与 `--tests-build`，日志位于忽略的 `build/ci-lock-fix/`。远端验收以修复提交对应的 GitHub run 为准，不把本地主机执行等同远端成功。
+首次 `scripts/check-lockfiles.sh` 按预期报告两份锁发生变化；重新运行验证 38 份锁稳定。完整 CI 对应主机命令为 `scripts/check-all.sh --analysis` 与 `--tests-build`。远端验收以修复提交对应的 GitHub run 为准，不把本地主机执行等同远端成功。
 
 首次完整 analysis 在依赖修复后因上述 6 处 API 错误失败（`analysis.log`）；版本判断修复后的复验记录为 `analysis-fixed.log`。这两类失败分别记录，不将后续问题归咎于配置缓存。
 

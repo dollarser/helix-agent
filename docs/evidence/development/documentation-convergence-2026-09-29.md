@@ -58,7 +58,7 @@
 
 改名前 `./scripts/check-docs.sh` 已通过：633 Markdown、214 HXA。所有重命名 SHA 守卫通过后才移动；机械入链/出链修复共涉及 26 份文档，之后另做内容与导航收敛。
 
-一次性脚本为 `scripts/debug/2026-09-29/rebase-document-links.py`；原文备份/哈希、移动映射和修复清单位于 ignored `build/docs-convergence-20260929-75506fbe/`。快照用于本次校验，不成为第二套版本管理或用户数据备份。
+一次性脚本为 `scripts/debug/2026-09-29/rebase-document-links.py`；原文备份/哈希、移动映射和修复清单用于核对本次移动。快照用于本次校验，不成为第二套版本管理或用户数据备份。
 
 本轮实际检查：
 
@@ -108,7 +108,7 @@
 
 这五页合计减少 709 行、33,922 字节；不是全仓 token、计费或开发效率的实测收益。没有通过删掉完整技术条款来强求主方案变短：对比快照确认 第 8 节、第 13 节、第 14 节、第 15.6 节、第 16 节、第 17 节、第 19 节 七个契约/验证范围逐字不变，未完成的 R2/R3/J1/J2 卡片亦保留。
 
-一次性只读核验：`scripts/debug/2026-09-30/verify-document-convergence-509ac5c9.py`。它依赖本轮 ignored 快照 `build/documentation-convergence-20260930-509ac5c9/before.tar.gz`，仅输出同目录 `verification.json`，不接入常驻门禁，不是替代 CodeGraph 的工具。
+一次性只读核验：`scripts/debug/2026-09-30/verify-document-convergence-509ac5c9.py`。仅输出同目录 `verification.json`，不接入常驻门禁，不是替代 CodeGraph 的工具。
 
 已执行的专项检查通过：Markdown 集合除两次移动外一致、根 AGENTS 未改、两份历史正文在相对链接归一后完全一致、七个技术范围及未完成卡保留、T01～T26 和十个 FUT ID 保留、全量可识别本地链接/章节锚点和改动空白检查。数目与最终状态由 `verification.json` 记录，不复制第二份滚动统计。
 
@@ -142,7 +142,7 @@ Owner明确要求必要内容汇总为文档，不需要的旧报告删除。本
 
 ## 2026-10-14 架构演进与下一轮重构入口
 
-Owner 要求梳理多轮架构重构与能力增加的脉络，同时避免旧方案干扰下一轮。基线 `main/14824251` 加既有未提交文档/脚本；先保存完整 diff 和状态到忽略目录 `build/architecture-evolution-review-2026-10-14/`，只增量编辑本次文档范围。
+Owner 要求梳理多轮架构重构与能力增加的脉络，同时避免旧方案干扰下一轮。基线 `main/14824251` 加既有未提交文档/脚本，只增量编辑本次文档范围。
 
 - 新增[架构与能力演进索引](../research-history/architecture-evolution-2026-10-14.md)：按原记录串联 14 个阶段，说明变更动机、HXA/ADR 来源及验证边界；不建立第二份状态或待办，不复制旧 ADR 全文。
 - 文档中心、架构入口、ADR 入口和历史研究入口接入该索引。Harness 页首与 第 2 节、第 18 节 明确历史基线和原迁移卡用途，新提案继续在原 第 23 节，不迁移文件或重编任务身份。

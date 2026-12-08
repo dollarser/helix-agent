@@ -41,7 +41,7 @@ python3 scripts/with-host-slot.py -- ./gradlew spotlessCheck --console=plain
 
 共享渠道用例不相加当独立场景；四项原条件性跳过分别保留，不计通过。新增独立 JVM **35/35**：TurnCommitPolicyTest 14、AgentLoopHeadlessTest 9、ContextCompilerTest 12。无界面测试直接运行实际 Core Loop，覆盖两种分块的工具/结果/续答、停止、UNKNOWN、错序回执、manifest 失败、恢复预算、无进展及截断；纯上下文固定来源/边界，涵盖损坏历史、配对、过大段、无收益、Unicode。
 
-日志：`build/hxa234-full-host-final.log`、`hxa234-source-final.log`、`hxa234-artifacts-final.log`、`hxa234-spotless-final.log`；统计 `build/hxa234-host-summary.json`。早期 r2～r10 的锁文件、夹具编译与静态失败保留并分别修复；源码清单和历史链接失败也保留，不删除失败证据。
+早期 r2～r10 的锁文件、夹具编译与静态失败保留并分别修复；源码清单和历史链接失败也保留，不删除失败证据。
 
 ## 验收边界与后续
 

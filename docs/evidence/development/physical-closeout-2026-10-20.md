@@ -4,7 +4,7 @@ Owner 明确要求“帮我收尾，没有的应用可以直接在真机安装�
 
 ## 已完成
 
-- 从上一轮成功构建的 `build/scheduled-budget/deliverables/` 安装 Advanced Debug 与测试 APK，包名/签名覆盖安装成功，未卸载旧应用。核对 provenance 中源码提交及 APK 摘要；实际已安装 APK 与归档字节相同。原 Standard 不更换。沿用该候选的完整主机 JVM/lint/R8/源码门禁，不将其记为本日重新执行。
+- 使用上一轮成功构建的制品安装 Advanced Debug 与测试 APK，包名/签名覆盖安装成功，未卸载旧应用。核对 provenance 中源码提交及 APK 摘要；实际已安装 APK 与归档字节相同。原 Standard 不更换。沿用该候选的完整主机 JVM/lint/R8/源码门禁，不将其记为本日重新执行。
 - 真机实际 AlarmManager 触发一条六秒后到期的合成提醒，持久 outcome 为 POSTED，迟到约 60 ms。测试核对 NotificationManager 活跃通知并发送其原 contentIntent，验证打开对应编辑条目、仅一条事件与 reconcile 不重复投递。1/1，11.156 秒；这不是用户亲手点击或主观铃声/振动验收。合成提醒与事件在 finally 删除。
 - 知识库/问答/提醒 50/50（35.051 秒）、定时 Agent 30/30（23.900 秒）、自然语言提醒 10/10（6.987 秒）通过。使用合成隔离库/工作区，无私人材料或真实模型请求。包含真实 Android 系统分享目标选择、临时 content URI 撤权后原件仍可读、文本文件提取、图片 original-only/INCOMPLETE 与搜索、失败恢复和引用；发起应用是测试夹具，不能替代微信/X 原生分享。
 - 图像保存原件，无 OCR。当前文件提取实现支持文本、HTML、PDF、DOCX；本轮真机夹具验证文本文件与图片，不能推断所有实际 PDF/DOCX 排版/编码均通过。
@@ -27,7 +27,7 @@ Owner 明确要求“帮我收尾，没有的应用可以直接在真机安装�
 
 已向用户给出上述最小配合步骤并等待结果。这些项尚未执行，不能宣布整体验收或发布就绪。无发布/推送操作；当时曾讨论后续发行范围；该建议不授权替换现有 v0.0.6 Release。现行 [AGENTS](../../../AGENTS.md) 要求保留已发布标签与制品，新发行须按当前所有者授权单独处理。
 
-原始日志、前后状态摘要及本轮 provenance 位于忽略目录 `build/physical-closeout/`；可安装候选仍为 `build/scheduled-budget/deliverables/Helix-Advanced-debug.apk`。本记录提交仅更新文档，不改变 APK 源码身份。
+本记录提交仅更新文档，不改变 APK 源码身份。
 
 ## 官方入口与独立原生分享补查
 

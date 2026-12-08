@@ -8,7 +8,7 @@
 
 Owner 在工作区/容量与指导精简交付后，明确要求更新文档并进行真机、真实模型测试。仅固定内置网关 `https://api.sunlingzhang.com/v1`、模型 `Qwen3.8-27B` 与公开 `X-Client-Id: helix-android-preview-v1`；无后端 Key、其他 Provider 或付费回退，不推送、不修改 Release。前轮模拟器/主机结果见[原记录](workspace-capacity-and-guidance-2026-10-19.md)，不迁作真机证据。
 
-使用 `45e2f0d7` 成功构建并冻结的 Advanced ARM64 R8，0.0.6/code 1，non-debuggable。完整 APK 哈希、构建输入和签名沿用本地 `build/workspace-capacity-2026-10-19/candidate/provenance.json`；本轮核对实际安装字节一致，非文档输入未变。本次只有文档更新，没有将文档提交伪装为新的 APK 构建。
+使用 `45e2f0d7` 成功构建并冻结的 Advanced ARM64 R8，0.0.6/code 1，non-debuggable。本轮核对实际安装字节一致，非文档输入未变。本次只有文档更新，没有将文档提交伪装为新的 APK 构建。
 
 ## 安装预检与当前删除许可
 
