@@ -13,6 +13,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -62,7 +63,7 @@ internal object GoalReportTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "goals"),
-        )
+        ).withModelInputShape("status.enum", fieldDescriptions = true)
 
     fun register(
         registry: ToolRegistry,

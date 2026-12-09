@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
@@ -110,7 +111,7 @@ object WebFetchTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "web"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun register(
         registry: ToolRegistry,

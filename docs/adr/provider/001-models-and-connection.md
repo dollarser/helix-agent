@@ -66,7 +66,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 历史会话保留所选 Provider/model 及消息、工具结果，用户可在原会话空闲时显式换模，对后续请求生效。目录变化和模型错误不自动换模、重放请求或修改在途 Turn/队列冻结目标。明确的 model_not_found 或指向 model 参数的权限拒绝只触发受单飞/防连点约束的一次刷新；普通 404、超时、认证失败或 5xx 不构成下架证据。
 
-精确 gpt-6-luna 的默认 OFF 映射 none，其他思考强度使用 Responses；协议在发送前确定，不失败后降级。当前部署的图片输入只放行已实证 PNG/JPEG/WebP data URL；Chat 与 Responses 的完整 JSON 均不超过 12 MiB，每请求最多 8 张图（含历史）。网关将图片字节计入请求体大小，但不当作文本计入 token 预留。输出默认 4096、最大 16384 tokens。工具与图片实际消费仍须分别验收。
+内置 Luna 的 OFF 显式映射为 `none`，其他思考强度按已验证的部署契约选择 Responses。两条路径在发送前确定。图片仍须来自授权绑定的制品，Luna 接受已验证的 PNG/JPEG/WebP 内联图片。Provider 按本轮上下文原样发送文本、工具结果和图片，输出上限仅在调用方提供时编码。网关按服务端现行限制接收或拒绝请求；App 将错误归属到本次请求。
 
 官方嵌入调用保留独立资料外发同意与索引生命周期；精确 text-embedding-3-small 每批 1–32 项、各项非空白且不超过 8192 UTF-8 字节、整批不超过 32768 字节。这是当前网关预留限制，不外推到普通 OpenAI 服务或其他模型。目录存在不自动启动索引或证明嵌入请求成功。
 
@@ -538,3 +538,11 @@ Chat 与 Responses 在 Luna 本地字节拒绝或服务端实际 HTTP 413 后，
 ## Decision history — 2026-12-07：聊天上下文用量明细
 
 点击聊天输入区的占比圆圈，在当前会话查看窗口总量、已用量和分类明细。Claude Code 的 `/context` 用颜色和分类说明窗口的消耗，Owner 提供的界面以整个窗口为百分比分母。Helix 采用相同分母，按实际保存的请求预算列出历史、系统指令、工具定义和图片。窗口容量和来源均取自当前生效的配置。最近一次普通请求实测输入、该请求后的新增估算、压缩后的估算分别呈现。若仅知道已用量下限，则剩余容量显示上限，未确定的占用不绘制分段条。缓存命中属于实测输入的子集。分类估算与实测值可能有差异；缺失或损坏的分类数据保留未知状态。查看面板仅使用本地已有记录。[Claude Code 命令参考](https://code.claude.com/docs/en/commands#commands-across-a-typical-workflow)
+
+## Decision history — 2026-12-09：按端点编码输出上限并保留本轮上下文
+
+所有者选择按组装完成的输入发送，让网关报告实际限制。Chat 编码器对 OpenAI 官方端点及内置网关使用 `max_completion_tokens`，其余兼容端点沿用 `max_tokens`。Responses 使用 `max_output_tokens`。这三个字段都只在调用方指定输出上限时发送，Provider 保留原值。OpenAI 的 [Chat 类型声明](https://github.com/openai/openai-python/blob/main/src/openai/types/chat/completion_create_params.py)将两个 Chat 字段均列为可选，并标注 `max_tokens` 已弃用；[SGLang 0.5.21 Chat 声明](https://github.com/sgl-project/sglang/blob/v0.5.21/python/sglang/srt/entrypoints/openai/protocol.py)也声明了两个字段。端点能力与已选择的模型名称分开处理。
+
+Luna 已有的 OFF 映射只在协议选择处执行一次。Provider 不再按部署的历史限额模拟网关转发、裁剪历史结果或图片，也不在 HTTP 413 后自动缩减内容重发。截图与其他工具图片共用同一归一化流程，根据源格式和通用视觉字节上限生成制品。图片来源、哈希、披露授权、账号及请求绑定仍在各自边界校验。应用保留实际 HTTP 状态、请求标识和经筛选的错误，重试由用户决定。
+
+双渠道完整 Debug 门禁及 AndroidTest APK 构建通过。宿主回归覆盖 HTTPS 默认端口正规化后的字段选择、显式与省略预算、长历史与工具结果的保留，以及收到 HTTP 413 时只发送一次请求。API 36 模拟器上两个渠道均通过内置模型多轮工具回填和本地图片授权检查，Developer 另通过 8 项图片归一化检查。日用 `Helix_API_36` 已覆盖安装该 Developer 候选，设备 APK 摘要与验收候选一致。

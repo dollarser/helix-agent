@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.time.Duration.Companion.seconds
@@ -65,7 +66,7 @@ object BrowserScreenshotTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(
         bridge: BrowserToolBridge,
@@ -219,7 +220,7 @@ object BrowserDownloadTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {

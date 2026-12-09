@@ -35,6 +35,16 @@ import org.junit.Test
 import java.time.Instant
 
 class AutomationToolsTest {
+    @Test fun semanticModelKeepsDirectionAndSubmitHelpAtTheirApprovedFields() {
+        val models = tools.descriptors().associate { it.name.value to it.modelInputSchema }
+        val scroll = models.getValue("ui_scroll").getValue("properties").jsonObject
+        assertEquals(setOf("type", "description", "enum"), scroll.getValue("direction").jsonObject.keys)
+        val text = models.getValue("ui_set_text").getValue("properties").jsonObject
+        assertEquals(setOf("type", "description"), text.getValue("submit").jsonObject.keys)
+        val wait = models.getValue("ui_wait").getValue("properties").jsonObject
+        for (field in wait.values) assertEquals(setOf("type"), field.jsonObject.keys)
+    }
+
     @Test fun descriptionsKeepCallConstraintsWithoutPrescribingBackendSelection() {
         val descriptions = tools.descriptors().associate { it.name.value to it.description }
         val snapshot = descriptions.getValue(AutomationTools.SNAPSHOT)

@@ -47,7 +47,7 @@ internal class OwnedModelRequestGate(
                 reject()
             }
         if (payload.optString("model") != BuiltInModel.MODEL_ID ||
-            payload.optLong("max_tokens", -1) !in 1..4096 || marker !in body
+            payload.optLong("max_completion_tokens", -1) !in 1..4096 || marker !in body
         ) {
             reject()
         }

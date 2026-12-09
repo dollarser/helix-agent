@@ -6,6 +6,7 @@ import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.application.tools.ToolFailureContent
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.chat.ChatToolMessages
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SettledCall
@@ -15,7 +16,6 @@ import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolDispatchOutcome
@@ -181,7 +181,7 @@ class ResultLogLiveModelDeviceTest {
     ): String {
         val descriptor = requireNotNull(container.toolPipeline.registry.resolveLatest(ToolName(name)))
         val provider = container.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID)
-        val schema = ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
+        val schema = ToolModelSchemaProjection.project(descriptor)
         val events =
             withTimeout(120_000) {
                 provider

@@ -22,6 +22,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -86,7 +87,7 @@ object EditTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         buildJsonObject {
@@ -98,7 +99,8 @@ object EditTool {
                         "path",
                         stringSchema(
                             maxLength = 512,
-                            "Target file. .helix/ is reserved. $FILE_PATH_HELP",
+                            "Target file. .helix/ is reserved. $FILE_PATH_HELP " +
+                                "For replaceAll=true, read the target first. Helix checks the observed version.",
                         ),
                     )
                     put(
@@ -110,7 +112,10 @@ object EditTool {
                     )
                     put(
                         "newText",
-                        stringSchema(maxLength = MAX_CONTENT_CHARS, "The replacement text"),
+                        stringSchema(
+                            maxLength = MAX_CONTENT_CHARS,
+                            "Replacement text. An empty string deletes the match.",
+                        ),
                     )
                     put(
                         "replaceAll",

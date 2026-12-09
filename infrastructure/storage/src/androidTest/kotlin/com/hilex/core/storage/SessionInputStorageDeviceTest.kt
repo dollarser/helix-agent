@@ -8,6 +8,8 @@ import com.hilex.core.model.input.ConversationReferenceKind
 import com.hilex.core.model.input.ConversationReferenceSnapshotInput
 import com.hilex.core.model.input.InputAttachment
 import com.hilex.core.model.input.InputConfiguration
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.core.model.input.InputSkillActivations
 import com.hilex.core.model.input.SessionInputDelivery
 import com.hilex.core.model.input.SessionInputSpec
 import com.hilex.core.storage.content.ContentRef
@@ -32,6 +34,30 @@ import java.util.concurrent.TimeUnit
 /** Storage acceptance only: actual process death and protocol delivery belong to the app matrix. */
 @RunWith(AndroidJUnit4::class)
 class SessionInputStorageDeviceTest {
+    @Test fun sameNameCopiesAreRejectedForNewInputAndPreservedForRedelivery() =
+        withStorage { storage ->
+            val first = InputSkillActivation("USER_IMPORTED", "workflow", "a".repeat(64), "one", "first")
+            val copies = listOf(first, first.copy(ownerId = "second", arguments = "two"))
+            val request = spec("copies").copy(skillActivations = copies)
+            assertEquals(
+                SessionInputAcceptResult.Rejected(InputSkillActivations.NAME_CONFLICT),
+                storage.sessionInputs.accept(request),
+            )
+            assertNull(storage.sessionInputs.get(request.inputId))
+            accepted(storage, request.copy(skillActivations = listOf(first)))
+            val dao = storage.database.sessionInputDao()
+            dao.update(
+                requireNotNull(
+                    dao.byId(request.inputId),
+                ).copy(skillActivationsJson = InputSkillActivations.encode(copies)),
+            )
+            val receipt = storage.sessionInputs.accept(request) as SessionInputAcceptResult.Accepted
+            assertTrue(receipt.duplicate)
+            assertEquals(copies, receipt.record.skillActivations)
+            assertTrue(consume(storage, request.inputId, 0, "old-turn", "old-message"))
+            assertEquals(copies, storage.sessionInputs.skillActivations(SESSION, "old-turn"))
+        }
+
     @Test fun continuousGoalUsesOriginalActivationButIndependentTurnDoesNot() =
         withStorage { storage ->
             val activation =

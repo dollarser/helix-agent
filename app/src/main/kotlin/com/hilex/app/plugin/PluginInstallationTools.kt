@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -48,7 +49,7 @@ internal object PluginInstallationTools {
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                     origin = ToolOrigin.BuiltInOrigin,
                     discovery = ToolDiscoveryHints(category = "plugins"),
-                )
+                ).withModelInputShape(fieldDescriptions = true)
 
             registry.register(
                 descriptor,

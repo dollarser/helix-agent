@@ -17,6 +17,17 @@ import org.junit.Test
 import java.time.Instant
 
 class WebFetchToolTest {
+    @Test fun registeredNetworkInputsKeepFieldHelpAndRequiredArguments() {
+        for (tool in listOf(HttpFetchTool.descriptor(), WebFetchTool.descriptor(), WebSearchTool.descriptor())) {
+            val model = requireNotNull(tool.modelInputOverride)
+            assertEquals(setOf("type", "properties", "required"), model.keys)
+            assertEquals(tool.inputSchema["required"], model["required"])
+            for (field in model.getValue("properties").jsonObject.values) {
+                assertEquals(setOf("description", "type"), field.jsonObject.keys)
+            }
+        }
+    }
+
     @Test
     fun realDocumentOutputFitsTheRegisteredSchemaAndCarriesActualSource() {
         val result = run(page("<title>Title</title><main>Useful source evidence</main>"))

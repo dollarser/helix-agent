@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -313,23 +315,20 @@ class BuiltInModelTransportTest {
             assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls.toList())
         }
 
-    @Test fun oversizedLunaInputReturnsActionableErrorWithoutSending() =
+    @Test fun gatewayCanAcceptALongInputWithoutClientSizeRejection() =
         runBlocking {
+            val text = "文".repeat(180_000)
+            reply = { respond(it, 200, TEXT_STREAM) }
             val events =
                 provider
                     .stream(
-                        request.copy(messages = List(2) { ModelMessage(ModelRole.USER, "文".repeat(180_000)) }),
+                        request.copy(messages = List(2) { ModelMessage(ModelRole.USER, text) }),
                     ).toList()
-            val error = events.single() as ModelEvent.Error
-            assertEquals(ModelErrorCode.PROTOCOL, error.code)
-            assertFalse(error.retryable)
-            assertTrue(
-                error.diagnostic
-                    ?.serverMessage
-                    .orEmpty()
-                    .contains("compact the conversation"),
-            )
-            assertTrue(requests.isEmpty())
+            assertTrue(events.any { it is ModelEvent.Completed })
+            val body = Json.parseToJsonElement(requests.single().second).jsonObject
+            val messages = body.getValue("messages") as kotlinx.serialization.json.JsonArray
+            assertEquals(2, messages.size)
+            assertTrue(messages.all { text in it.toString() })
         }
 
     @Test fun emptyInterruptedCloudStreamIsNeverAutomaticallyRetried() =
@@ -706,30 +705,6 @@ class BuiltInModelTransportTest {
             assertTrue(requests.all { it.second.contains("bound-model") })
         }
 
-    @Test fun sizeRecoveryRechecksBoundHeaderAuthorizationBeforeSending() =
-        runBlocking {
-            val config = loopbackConfig()
-            var current = config
-            val adapter =
-                com.hilex.provider.openai.chat.OpenAiChatProvider(
-                    config,
-                    { "fixture" },
-                    http,
-                ) { error("no image") }
-            val bound =
-                BoundModelProvider(adapter, config.model, configurationCurrent = {
-                    config.permitsBoundSend(current, true, true)
-                }) { null }
-            reply = {
-                current = config.copy(headers = emptyMap())
-                respond(it, 413, "too large")
-            }
-            val input = historicalAction(5_000, ReasoningEffort.OFF).copy(model = config.model)
-            val failure = bound.stream(input).toList().single() as ModelEvent.Error
-            assertEquals(ModelFailureDiagnostic.Stage.CONFIGURATION, failure.diagnostic?.stage)
-            assertEquals(1, requests.size)
-        }
-
     private fun historicalAction(
         chars: Int,
         reasoning: ReasoningEffort,
@@ -752,83 +727,35 @@ class BuiltInModelTransportTest {
         )
     }
 
-    @Test fun localAndHttpSizeRejectionsRecoverOnBothAuthenticatedProtocols() =
+    @Test fun fullHistoryAndOutputLimitReachBothAuthenticatedProtocolsAnd413IsTerminal() =
         runBlocking {
             for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
                 val chat = effort == ReasoningEffort.OFF
                 val url = if (chat) BuiltInModel.GENERATION_URL else BuiltInModel.RESPONSES_URL
-                val success = if (chat) TEXT_STREAM else RESPONSE_COMPLETED
-                for (localRejection in listOf(true, false)) {
+                val limitKey = if (chat) "max_completion_tokens" else "max_output_tokens"
+                for (limit in listOf(null, 20000L)) {
                     requests.clear()
                     originalUrls.clear()
-                    val input = historicalAction(if (localRejection) 250_000 else 5_000, effort)
-                    reply = { exchange ->
-                        if (!localRejection &&
-                            requests.size == 1
-                        ) {
-                            respond(exchange, 413, "too large")
-                        } else {
-                            respond(exchange, 200, success)
-                        }
+                    val input = historicalAction(250_000, effort).copy(maxOutputTokens = limit)
+                    reply = {
+                        it.responseHeaders.add("X-Request-Id", "size-check")
+                        respond(it, 413, "too large")
                     }
-                    val events = provider.stream(input).toList()
-                    assertEquals(events.toString(), 1, events.filterIsInstance<ModelEvent.Completed>().size)
-                    assertFalse(events.any { it is ModelEvent.Error })
-                    assertFalse(events.any { it is ModelEvent.ToolCallStarted || it is ModelEvent.ToolCallFinished })
-                    assertEquals(List(if (localRejection) 1 else 2) { url }, originalUrls)
-                    if (!localRejection) {
-                        val sizes = requests.map { it.second.toByteArray().size }
-                        assertTrue(sizes.last() < sizes.first())
-                    }
-                    assertTrue(requests.all { (headers, _) -> headers.keys.any { it.equals("Authorization", true) } })
-                    val body = requests.last().second
-                    assertEquals(2, "already-done".toRegex().findAll(body).count())
-                    assertTrue(body.contains("Do not replay effects"))
+                    val failure = provider.stream(input).toList().single() as ModelEvent.Error
+                    assertEquals(413, failure.diagnostic?.httpStatus)
+                    assertEquals("size-check", failure.diagnostic?.requestId)
+                    assertFalse(failure.retryable)
+                    assertEquals(listOf(url), originalUrls)
+                    val (headers, body) = requests.single()
+                    assertTrue(headers.keys.any { it.equals("Authorization", true) })
+                    assertTrue(body.contains("已".repeat(250_000)))
                     assertTrue(body.contains("Delivery facts: completed"))
                     assertTrue(body.contains("verify without repeating"))
-                    assertFalse(input.messages[2].text.contains("omitted"))
+                    val fields = Json.parseToJsonElement(body).jsonObject
+                    assertEquals(limit?.toString(), fields[limitKey]?.toString())
+                    assertFalse("max_tokens" in fields)
                 }
             }
-        }
-
-    @Test fun second413AndIrreducible413KeepServerEvidence() =
-        runBlocking {
-            for ((input, attempts) in listOf(historicalAction(5_000, ReasoningEffort.OFF) to 2, request to 1)) {
-                requests.clear()
-                reply = {
-                    it.responseHeaders.add("X-Request-Id", "size-${requests.size}")
-                    respond(it, 413, "too large")
-                }
-                val failure = provider.stream(input).toList().single() as ModelEvent.Error
-                assertEquals(attempts, requests.size)
-                assertEquals(413, failure.diagnostic?.httpStatus)
-                assertEquals("size-$attempts", failure.diagnostic?.requestId)
-                assertFalse(failure.retryable)
-            }
-        }
-
-    @Test fun irreducibleLocalRejectionProtectsLatestToolResultOnBothProtocols() =
-        runBlocking {
-            for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
-                val history = historicalAction(250_000, effort)
-                val input = history.copy(messages = history.messages.dropLast(1))
-                val failure = provider.stream(input).toList().single() as ModelEvent.Error
-                assertEquals(ModelFailureDiagnostic.Reason.DEPLOYMENT_INPUT_TOO_LARGE, failure.diagnostic?.reason)
-                assertEquals(null, failure.diagnostic?.httpStatus)
-                assertFalse(failure.retryable)
-                assertTrue(requests.isEmpty())
-            }
-        }
-
-    @Test fun permissionFailureOnReducedSendRemainsTerminal() =
-        runBlocking {
-            reply = { respond(it, if (requests.size == 1) 413 else 403, "denied") }
-            val result = provider.stream(historicalAction(5_000, ReasoningEffort.MEDIUM)).toList()
-            val failure = result.single() as ModelEvent.Error
-            assertEquals(ModelErrorCode.AUTH, failure.code)
-            assertEquals(403, failure.diagnostic?.httpStatus)
-            assertFalse(failure.retryable)
-            assertEquals(2, requests.size)
         }
 
     private fun respond(

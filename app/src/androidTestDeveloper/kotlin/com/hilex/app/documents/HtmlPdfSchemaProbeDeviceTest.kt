@@ -9,9 +9,15 @@ import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
 import com.hilex.extensions.documents.HtmlPdfTool
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -32,32 +38,48 @@ class HtmlPdfSchemaProbeDeviceTest {
             require(config.model == "gpt-6-luna")
             val provider = service.modelProviderFor(BuiltInModel.PROVIDER_ID, config.model)
             val tool = ToolModelSchemaProjection.project(HtmlPdfTool.descriptor())
-            val request =
-                ModelRequest(
-                    config.model,
-                    listOf(
-                        ModelMessage(
-                            ModelRole.USER,
-                            "Call documents_html_to_pdf with html <p>Test</p> and filename test.pdf.",
-                        ),
-                    ),
-                    listOf(tool),
-                )
+            val request = probeRequest(config.model, tool)
             var callIndex: Int? = null
+            val arguments = StringBuilder()
             var finished = false
             var completed = false
             withTimeout(90_000) {
                 provider.stream(request).collect { event ->
                     when (event) {
-                        is ModelEvent.Error -> error("failure=${event.code} http=${event.diagnostic?.httpStatus}")
-                        is ModelEvent.ToolCallStarted -> if (event.name == tool.name.value) callIndex = event.index
-                        is ModelEvent.ToolCallFinished -> if (event.index == callIndex) finished = true
-                        is ModelEvent.Completed -> completed = true
-                        else -> Unit
+                        is ModelEvent.Error -> {
+                            error("failure=${event.code} http=${event.diagnostic?.httpStatus}")
+                        }
+
+                        is ModelEvent.ToolCallStarted -> {
+                            if (event.name == tool.name.value) callIndex = event.index
+                        }
+
+                        is ModelEvent.ToolArgumentsDelta -> {
+                            if (event.index == callIndex) {
+                                arguments.append(event.jsonFragment)
+                            }
+                        }
+
+                        is ModelEvent.ToolCallFinished -> {
+                            if (event.index == callIndex) finished = true
+                        }
+
+                        is ModelEvent.Completed -> {
+                            completed = true
+                        }
+
+                        else -> {
+                            Unit
+                        }
                     }
                 }
             }
             check(finished && completed) { "toolFinished=$finished completed=$completed" }
+            val args = Json.parseToJsonElement(arguments.toString()).jsonObject
+            check(
+                ToolSchemaValidator.validate(HtmlPdfTool.descriptor().inputSchema, args) == ToolSchemaValidation.Valid,
+            )
+            check(args.keys == setOf("html") && args.getValue("html").jsonPrimitive.content == "<p>Test</p>")
             runner.sendStatus(
                 0,
                 Bundle().apply {
@@ -65,4 +87,18 @@ class HtmlPdfSchemaProbeDeviceTest {
                 },
             )
         }
+
+    private fun probeRequest(
+        model: String,
+        tool: ModelToolSchema,
+    ) = ModelRequest(
+        model,
+        listOf(
+            ModelMessage(
+                ModelRole.USER,
+                "Call documents_html_to_pdf with html <p>Test</p> and omit filename.",
+            ),
+        ),
+        listOf(tool),
+    )
 }

@@ -5,7 +5,10 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -270,16 +273,25 @@ class McpClientFacadeTest {
             McpFixture().use { fixture ->
                 val session = McpClients.sdk("helix-test", "1").connect(fixture.endpoint)
                 try {
-                    val result =
-                        session.callTool(
-                            "search",
-                            buildJsonObject { put("query", "private-query") },
-                        )
+                    val arguments =
+                        buildJsonObject {
+                            put("query", "private-query")
+                            put("filters", buildJsonObject { put("pattern", "literal") })
+                        }
+                    val result = session.callTool("vendor.search.items", arguments)
 
                     assertFalse(result.isError)
                     assertEquals(McpResultBlock.Text("answer"), result.blocks.single())
                     assertEquals("1", result.structuredContent?.get("count")?.toString())
-                    assertTrue(fixture.toolRequestBodies.single().contains("private-query"))
+                    val params =
+                        Json
+                            .parseToJsonElement(
+                                fixture.toolRequestBodies.single(),
+                            ).jsonObject
+                            .getValue("params")
+                            .jsonObject
+                    assertEquals("vendor.search.items", params.getValue("name").jsonPrimitive.content)
+                    assertEquals(arguments, params["arguments"])
                     assertTrue(result.toString().contains("private-query").not())
                 } finally {
                     session.close()

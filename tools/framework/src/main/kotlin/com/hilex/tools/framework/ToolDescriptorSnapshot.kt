@@ -10,6 +10,7 @@ internal fun ToolDescriptor.snapshot(): ToolDescriptor =
     copy(
         inputSchema = inputSchema.snapshotJson() as JsonObject,
         outputSchema = outputSchema.snapshotJson() as JsonObject,
+        modelInputOverride = modelInputOverride?.snapshotJson() as JsonObject?,
         requiredCapabilities = Collections.unmodifiableSet(requiredCapabilities.toMutableSet()),
         discoveryCompanions = Collections.unmodifiableSet(discoveryCompanions.toMutableSet()),
         discovery = discovery.copy(keywords = Collections.unmodifiableSet(discovery.keywords.toMutableSet())),

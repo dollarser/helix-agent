@@ -2,6 +2,8 @@ package com.hilex.app.runtimebridge
 
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.SkillReadArguments
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.proot.ensureInstalledRuntime
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
@@ -105,16 +107,31 @@ class ScriptLinuxBridgeDeviceTest {
             val key = container.skillRepository.registerSnapshot(snapshot).also(keys::add)
             container.skillRepository.setEnabled(key, true, SkillEnablementScope.SESSION, session)
 
-            fun skill(path: String) =
-                buildJsonObject {
-                    put("source", key.source.name)
-                    put("name", key.name)
-                    put("snapshotHash", key.snapshotHash)
-                    put("path", path)
-                    put("workspace", "scope:app:")
-                    put("cwd", cwd)
-                    put("args", JsonArray(listOf("", "a; echo no", "中文").map(::JsonPrimitive)))
-                }
+            File(source, "scripts/run.py").writeText("print('OTHER_COPY')")
+            val otherSnapshot =
+                container.skillImportService.commit(
+                    container.skillImportService.stageDirectory(source.toPath()),
+                    File(app.filesDir, "skills/snapshots").toPath(),
+                )
+            val other = container.skillRepository.registerSnapshot(otherSnapshot).also(keys::add)
+            container.skillRepository.setEnabled(other, true, SkillEnablementScope.SESSION, session)
+            val descriptor =
+                container.toolPipeline.registry
+                    .all()
+                    .single { it.name.value == "skills_run" }
+            val schema = ToolModelSchemaProjection.project(descriptor, SkillReadArguments.selectors(keys, setOf(key)))
+
+            fun skill(path: String): JsonObject {
+                val arguments =
+                    buildJsonObject {
+                        put("skill", name)
+                        put("path", path)
+                        put("workspace", "scope:app:")
+                        put("cwd", cwd)
+                        put("args", JsonArray(listOf("", "a; echo no", "中文").map(::JsonPrimitive)))
+                    }
+                return Json.parseToJsonElement(SkillReadArguments.bind(schema, arguments.toString())).jsonObject
+            }
             val good = succeeded(dispatch("skills_run", skill("scripts/run.py")))
             assertTrue(
                 good

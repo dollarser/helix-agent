@@ -37,17 +37,6 @@ internal class WireFailureEvidence {
     private var errorParameter: String? = null
     private var secrets: List<String> = emptyList()
 
-    val allowsSizeRecovery: Boolean
-        get() =
-            !serverForbidsRetry && bodyState != ErrorBodyState.TRUNCATED && bodyState != ErrorBodyState.READ_FAILED &&
-                (retryAfter(response?.headers.orEmpty()) ?: 0L) == 0L && serverError in
-                setOf(
-                    null,
-                    ServerError.UNKNOWN,
-                    ServerError.INVALID_REQUEST_ERROR,
-                    ServerError.CONTEXT_LENGTH_EXCEEDED,
-                )
-
     fun requestHeaders(headers: Map<String, String>) {
         val sensitive = Regex("(?i)(authorization|key|token|cookie)")
         secrets =

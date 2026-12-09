@@ -27,12 +27,18 @@ class McpToolSchemaAdapterTest {
             Json.parseToJsonElement(
                 """{"${'$'}schema":"https://json-schema.org/draft/2020-12/schema","type":"object",
                 "properties":{"format":{"type":"string","format":"date","minLength":10},
+                "rows":{"type":"array","items":{"type":"object","properties":{"format":{"type":"string","format":"date"}}}},
                 "literal":{"enum":[{"format":"keep-me"}]}},"required":["format"]}""",
             ) as JsonObject
         val adapted = McpToolSchemaAdapter.adapt(metadata(raw))
         assertEquals("a".repeat(64), adapted.schemaHash)
-        assertTrue(adapted.inputSchema.toString().contains("keep-me"))
-        assertFalse(adapted.inputSchema.toString().contains("date"))
+        val expected =
+            Json.parseToJsonElement(
+                """{"type":"object","properties":{"format":{"type":"string","minLength":10},
+                "rows":{"type":"array","items":{"type":"object","properties":{"format":{"type":"string"}}}},
+                "literal":{"enum":[{"format":"keep-me"}]}},"required":["format"]}""",
+            )
+        assertEquals(expected, adapted.inputSchema)
         assertTrue(
             ToolSchemaValidator.validate(adapted.inputSchema, JsonObject(emptyMap())) is ToolSchemaValidation.Invalid,
         )

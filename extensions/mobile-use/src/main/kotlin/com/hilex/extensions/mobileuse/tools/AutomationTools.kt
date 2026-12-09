@@ -43,6 +43,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -574,7 +575,7 @@ class AutomationTools(
         origin,
         discovery = ToolDiscoveryHints(category = "ui"),
         discoveryCompanions = setOf(SNAPSHOT, FIND, LONG_CLICK).filter { it != name }.map(::ToolName).toSet(),
-    )
+    ).withModelInputShape("direction.enum", "direction.description", "submit.description")
 
     private fun emptyObject() = obj(emptyMap(), emptyList())
 

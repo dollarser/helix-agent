@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -78,7 +79,7 @@ object BrowserOpenTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {
@@ -166,7 +167,7 @@ object BrowserNavigateTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {

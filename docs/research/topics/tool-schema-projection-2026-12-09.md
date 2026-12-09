@@ -1,6 +1,6 @@
 # 工具参数从注册到模型请求：实现与协议调研
 
-2026-12-09。问题是同一个工具的源定义、模型声明与执行校验应如何分工。直接背景是普通对话因同请求中的 PDF 工具声明被拒绝。设计归属 [ADR-TOOLS-001 待审修订](../../adr/tools/001-descriptor-contract.md#schema-proposal)。
+2026-12-09。问题是同一个工具的源定义、模型声明与执行校验应如何分工。直接背景是普通对话因同请求中的 PDF 工具声明被拒绝。五组对照表中的“当前”和“待审”记录重构前的实现和送审时的建议。最终采用的规则见 [ADR-TOOLS-001 已批准修订](../../adr/tools/001-descriptor-contract.md#schema-proposal)。
 
 ## 证据与适用范围
 
@@ -27,6 +27,27 @@
 | MCP 发现与执行 | 桥将列举的 `tool.inputSchema` 作为 `parameters`，未在此处重建字段或补默认值。对模型使用按服务器区分的公开名，调用 `client.callTool` 时使用原 `tool.name` 和参数对象。取消信号传入调用，MCP 工具报错和成功结果违反 `outputSchema` 分开处理。桥会把 null 或原始标量参数替换成空对象；这项容错不能证明实际输入合法。Hilex 继续在授权前拒绝形状错误的输入。服务端按 MCP 协议校验入参，不能从原生 `defineTool` 推断外部工具也经过同一包装器。[MCP 桥](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/mcp/mcp-client/src/tools.ts) |
 
 DSH 与 Gemini CLI 都保留远端调用名和调用参数；两者在 MCP 声明转换上存在具体差异。DSH 桥直接采用远端输入结构，Gemini CLI 在发现阶段转换目标方言不接受的可空表示。Claude Agent SDK 也支持作者只写一次参数结构。这些实现足以支持复用源定义、按目标编码和保留调用身份；没有依据为 Hilex 再设计通用关键词裁剪表或要求所有工具改用新的声明语言。
+
+## 重构后复审：协议、运行值与验收边界
+
+按模型能发现并填写什么、授权时校验了什么、最后送给外部服务或交给模型什么分别核对。五组表是对固定名的盘点；一个字段标有参考来源，不足以推导整个操作已采用该客户端的用法。
+
+| 环节 | 本次复核与判据 |
+| --- | --- |
+| Skill 名称和预算 | 已实现的重名复合值在目录被裁剪时无法从分页列表直接取得。Gemini 专用激活声明给有候选的名称设置枚举，Codex 允许选择器保留同名项。[Skill 设计稿](../../adr/skills/001-authoring-and-installation.md#name-activation-proposal)给出取舍。当前工作集用空候选估算、请求用实际候选，两者仅因公开字段与名单无关而同价。引入名称枚举时必须把同一候选传到估算入口，并验证裁剪及零候选。[工作集](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) · [请求装配](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) |
+| MCP 入参到 SDK | 本地以十进制精确判断 `integer`，SDK 适配则依次尝试 `Long`、`Double`。合法整数 `9223372036854775809` 走浮点分支时丢失精度；高精度小数也有同类边界。远端原名有直接依据，任意获准数值无损送达的结论应撤回。修复验收应检查合成服务实际收到的 JSON 数值，覆盖嵌套和普通数值。[数值准入](../../../tools/framework/src/main/kotlin/com/hilex/tools/framework/ToolJsonNumbers.kt) · [SDK 转换](../../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/McpSdkContentMapping.kt) |
+| MCP 方言与输出 | 2025-11-25 规定省略 `$schema` 时默认 2020-12；现有输入适配只在显式声明时处理 `format`，同一合法日期字段可走不同的准入路径。应按协商版本对照显式／省略的同一工具。服务声明 `outputSchema` 时，服务端 MUST 保证符合，客户端 SHOULD 校验。当前远端声明进入来源摘要，宿主 descriptor 校验自己的结果封装，尚缺成功返回但 `structuredContent` 违反远端声明的端到端反例验证。错误结果、缺结构化结果和有效结果要分别检查。[版本化协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) · [输入适配](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolSchemaAdapter.kt) · [结果封装](../../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/McpDynamicToolBridge.kt) |
+| Provider 和注册身份 | Chat、Responses、Anthropic、Codex 订阅与 Antigravity 的宿主编码可逐出口检查。Antigravity 的受限 `parameters` 分支保留的 `enum` 值可能包含对象，公开 Google Schema 的枚举项为字符串；实际订阅端点对该形状的响应待测。注册快照递归复制、展示覆盖不改变执行契约哈希有实现及回归用例。101／131 和 21 项根封闭由两渠道注册断言支持；它们不能证明全部字段在每个 Provider 的兼容性或填参质量。[Google Schema](https://ai.google.dev/api/caching#Schema) · [受限出口](../../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/AntigravityRequest.kt) · [快照测试](../../../tools/framework/src/test/kotlin/com/hilex/tools/framework/ToolDescriptorTest.kt) |
+
+### 五组逐工具表的抽核
+
+| 组别 | 已核实的边界与应重审的具体字段 |
+| --- | --- |
+| 文件、运行时与时间（21） | Codex `view_image` 有同操作普通函数根封闭的直接声明。`bash.files/artifacts.items` 借用批量文件读取的 `paths`，`jobs_await.handles.items` 借用等待子 Agent 的 ID；这些只能佐证数据表示。四项 Filesystem 引用止于作者的 Zod 注册，最终 `tools/list` 的根关键词仍待核实。[逐项与固定源码](tool-schema-file-runtime-comparison.md) |
+| 浏览器与联网（21） | Chrome 明确枚举历史前进／后退。上传对应元素与文件列表有[直接定义](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/df9c2410fd016eb67514afb07f5b2d8c548b6cc7/src/tools/input.ts#L582-L607)，`pageUrl`、`sha256` 的模型可见性、必填性及说明位置须按本地授权绑定分别论证。截图文件名也不能证明下载建议名应如何声明。[逐项对照](tool-schema-browser-comparison.md) |
+| 设备、UI 与 Root（41） | [长按时长](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L858-L869)的 1–10000 ms 有同动作依据，共享 `ui_gesture.pattern.durationMillis` 却影响更多模式。`root_log_read.maxLines` 的上游上界为 10000 个日志条目，本地上限为 500 行；同一关键词、单位和具体数值要分别核对。41 项根省略是本地结果，作者未写该键不能证明所有 SDK 最终出站都省略。[逐项对照](tool-schema-device-comparison.md) |
+| 会话与控制（43） | DSH 的目标更新 `revision/action` 和待办条目有同操作声明。`plan_submit.steps[].additionalProperties: false` 借用了 Codex 进度更新条目的封闭设置，DSH 审阅入口接收文本，两者无法合证结构化计划提交的条目必须封闭。Skill 激活还有前述 Gemini 的同操作反例。`settings_apply.reasoning` 可从 `settings_inspect` 取得当前组合支持的取值，属于用途说明缺口，未测得失败率。[逐项与固定源码](tool-schema-agent-comparison.md) |
+| 文档（5） | Playwright 的 PDF 输出名可省略有直接源码。Gemini 文件读取的根形状不能同时证明文档检查、裁区渲染、Office 编辑的根关键词。社区裁区和页码只支持其具体工具的单位、值和执行语义；Hilex 编辑版本哈希与定位须以自身执行契约说明。Loupe 允许一份文档处理成功即读取，即使所属作业仍在运行。[逐项与固定源码](tool-schema-document-comparison.md) |
 
 ## 实施与验收背景
 
@@ -78,4 +99,4 @@ DSH 与 Gemini CLI 都保留远端调用名和调用参数；两者在 MCP 声�
 | OpenAI strict 模式对对象封闭性有要求。 | `additionalProperties: false` 有特定协议依据，适用范围限于启用该模式的出口。 |
 | PDF 在保留长度、属性数量和对象封闭约束时获 Luna 接受。 | 四组对照定位了此次 400 的触发条件。首次填参效果未测。三个同类实现的输入声明和逐字段结论另见[HTML 转 PDF 对照](tool-schema-document-comparison.md#html-转-pdf-的三个独立-mcp-样本)。 |
 
-上游实现与协议链接见前两节。对应实施范围见 [ADR 待审修订](../../adr/tools/001-descriptor-contract.md#schema-proposal)。
+上游实现与协议链接见前两节。对应实施范围见 [ADR 已批准修订](../../adr/tools/001-descriptor-contract.md#schema-proposal)。

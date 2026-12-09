@@ -48,7 +48,6 @@ internal object ToolPresentationMetadata {
         val intentSchema =
             buildJsonObject {
                 put("type", "string")
-                put("maxLength", ToolCallPresentation.MAX_INTENT_LENGTH)
                 put(
                     "description",
                     "Optional one-line purpose if it helps the user understand the action, " +

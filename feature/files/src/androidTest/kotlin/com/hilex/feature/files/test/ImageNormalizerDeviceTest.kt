@@ -58,7 +58,6 @@ class ImageNormalizerDeviceTest {
         val cache = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         val root = Files.createTempDirectory(cache.toPath(), "min-edge-")
         try {
-            val source = root.resolve("screen.png")
             val random = java.util.Random(31)
             val bitmap =
                 Bitmap.createBitmap(
@@ -75,10 +74,16 @@ class ImageNormalizerDeviceTest {
                     assertTrue(minimum.compress(Bitmap.CompressFormat.JPEG, 55, it))
                     it.size()
                 }
-            Files.newOutputStream(source).use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             minimum.recycle()
-            bitmap.recycle()
-            val result = ImageNormalizer.normalize(source, "image/png", root, budget) as NormalizationOutcome.Ok
+            val result =
+                try {
+                    val impossible = ImageNormalizer.encodeWithinBudget(bitmap, "image/jpeg", root.toFile(), 1)
+                    assertEquals(NormalizationCode.BUDGET_EXCEEDED, (impossible as NormalizationOutcome.Failed).code)
+                    val encoded = ImageNormalizer.encodeWithinBudget(bitmap, "image/jpeg", root.toFile(), budget)
+                    encoded as NormalizationOutcome.Ok
+                } finally {
+                    bitmap.recycle()
+                }
             assertEquals(512, result.image.width)
             assertTrue(result.image.sizeBytes <= budget)
         } finally {
@@ -104,11 +109,10 @@ class ImageNormalizerDeviceTest {
                 bitmap.recycle()
             }
             val hash = AtomicFileWriter.sha256Hex(source)
-            val image = (ImageNormalizer.normalize(source, "image/png", root, 46_875) as NormalizationOutcome.Ok).image
-            assertTrue(image.sizeBytes in 1..46_875L)
+            val image = (ImageNormalizer.normalize(source, "image/png", root) as NormalizationOutcome.Ok).image
+            assertEquals("image/png", image.mediaType)
+            assertTrue(image.sizeBytes in 1..VisionLimits.MAX_NORMALIZED_RAW_BYTES.toLong())
             assertEquals(hash, AtomicFileWriter.sha256Hex(source))
-            val impossible = ImageNormalizer.normalize(source, "image/png", root, 1) as NormalizationOutcome.Failed
-            assertEquals(NormalizationCode.BUDGET_EXCEEDED, impossible.code)
             val decoded = BitmapFactory.decodeFile(image.file.toString())
             try {
                 assertEquals(image.width, decoded.width)

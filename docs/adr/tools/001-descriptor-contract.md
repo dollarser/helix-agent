@@ -91,21 +91,21 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 
 <a id="schema-proposal"></a>
 
-## 待审核修订 · 各来源的工具参数与模型声明（2026-12-09）
+## 已批准修订 · 各来源的工具参数与模型声明（2026-12-09）
 
-**状态：Proposed，等待 owner 审核。** 本修订确定工具作者如何声明参数、宿主如何接入外部工具，以及模型服务收到的请求格式。设计依据为同类 Agent 的实际输入声明、注册与调用实现，以及目标协议的要求。[调研与源码索引](../../research/topics/tool-schema-projection-2026-12-09.md)
+**状态：Accepted，owner 已批准实施。** 本修订确定工具作者如何声明参数、宿主如何接入外部工具，以及模型服务收到的请求格式。设计依据为同类 Agent 的实际输入声明、注册与调用实现，以及目标协议的要求。[调研与源码索引](../../research/topics/tool-schema-projection-2026-12-09.md)
 
 ### 目标设计与依据
 
-| 适用位置 | 建议采用的行为 | 可复核的依据 |
+| 适用位置 | 已批准的行为 | 可复核的依据 |
 | --- | --- | --- |
 | 内置工具、自有原生插件 | 作者随执行入口注册一份参数定义。用字段描述说明调用者需要提供的值，标明哪些参数可以省略；执行时先校验输入，再检查依赖实际资源状态的条件。例如文本替换工具可省略 `replace_all`，旧文本的匹配情况由执行器检查。 | [DSH edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts) · [DSH 参数定义与校验](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/core/tools/src/schema.ts) |
 | 独立 MCP、插件提供的 MCP | 从 `tools/list` 取得 `inputSchema`。注册时关联模型可见名与该服务器的原工具名，调用 `tools/call` 时传原名及业务参数。按协议分别处理执行错误和已声明的结构化输出。 | [DSH MCP 桥](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/mcp/mcp-client/src/tools.ts) · [MCP 工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) |
 | 请求组装 | 从本轮选中的定义生成工具声明，再按目标 API 编码。OpenAI Chat 将参数放在 `function.parameters`，Responses 使用顶层 `parameters`，Anthropic Messages 使用 `input_schema`。strict 按所选协议模式解释。目标方言确实不同的转换参考对应实现，例如 Gemini CLI 对 MCP 可空类型的处理。 | [DSH 从选集到编码](../../research/topics/tool-schema-projection-2026-12-09.md#deepseek-harness-从注册到实际调用) · [OpenAI](https://developers.openai.com/api/docs/guides/function-calling) · [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools) · [Gemini CLI MCP 发现](https://github.com/google-gemini/gemini-cli/blob/47337ee168e88a99efc7a3f88fefcb539156d9e6/packages/core/src/tools/mcp-client.ts) |
 
-**HTML 转 PDF。** 对普通函数调用，提议按下表编码 `documents_html_to_pdf` 的模型输入。三个独立 MCP 样本均接受内联 HTML，其中 jesamkim 还接受本地路径，iamsalt 还接受输出文件名。[三个版本化声明、列表处理器及转换器](../../research/topics/tool-schema-document-comparison.md#html-转-pdf-的三个独立-mcp-样本)
+**HTML 转 PDF。** 对普通函数调用，按下表编码 `documents_html_to_pdf` 的模型输入。三个独立 MCP 样本均接受内联 HTML，其中 jesamkim 还接受本地路径，iamsalt 还接受输出文件名。[三个版本化声明、列表处理器及转换器](../../research/topics/tool-schema-document-comparison.md#html-转-pdf-的三个独立-mcp-样本)
 
-| 位置 | 待审选择 | 同类输入或协议依据 |
+| 位置 | 已批准的选择 | 同类输入或协议依据 |
 | --- | --- | --- |
 | `html`、`path`、`filename` 的 `maxLength` | 三处均省略。执行入口按 UTF-8 字节数检查 HTML，按文件规则验证路径和输出名。 | 三个样本的 `html` 或 `htmlContent` 均无该键，jesamkim 的 `htmlPath`、`outputPath` 和 iamsalt 的 `options.filename` 也无该键。 |
 | 根 `minProperties` | 省略。在说明中明确内联 HTML 和文件路径恰选一个，并在执行前检查来源。 | 三个样本均省略；支持双来源的 jesamkim 在执行器中处理来源。Hilex 拒绝双来源是自身调用契约。 |
@@ -114,7 +114,7 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 
 对 PDF 输出名，普通声明省略 `filename.pattern` 和 `required: [filename]`。Playwright MCP `browser_pdf_save` 明确使用可选字符串，省略后生成输出名；直接接收 HTML 的 iamsalt 也把 `options.filename` 声明为可选。采纳该项须同时让导出器生成未占用的文件名并返回实际路径，避免模型按声明省略参数后调用失败。[输出名声明与五个文档工具的逐项选择](../../research/topics/tool-schema-document-comparison.md)
 
-**普通函数的根对象。** 下表汇总五张逐工具表的待审选择。计数按固定注册名去重，所列关键词位于模型输入的根对象。嵌套对象、字典值和启用 strict 的协议出口各按自己的契约处理。
+**普通函数的根对象。** 下表汇总五张逐工具表的已批准选择。计数按固定注册名去重，所列关键词位于模型输入的根对象。嵌套对象、字典值和启用 strict 的协议出口各按自己的契约处理。
 
 | 工具组 | 固定名 | 保留根 `additionalProperties: false` | 省略该键 |
 | --- | ---: | --- | ---: |
@@ -124,11 +124,11 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 | [Android 设备、UI 与 Root](../../research/topics/tool-schema-device-comparison.md) | 41 | 0 | 41 |
 | [文档](../../research/topics/tool-schema-document-comparison.md) | 5 | 0 | 5 |
 
-**字段取舍。** `browser_history.direction.enum` 保留，Chrome 的同义导航操作也枚举前进与后退。`session_history.beforeSequence.minimum` 省略，DSH 的同义事件序号只声明整数和用途。`skills_read.skill` 保留必填名称，省略逐轮生成的 `enum`，调用继续使用本轮目录绑定。PDF 页号从 1 起写入说明，社区 Loupe 的一基页号与 Gemini 的一基文本行号各在对应研究表中标明证据边界。Hilex 专有的引用、版本和授权绑定仍按实际调用需要传递。
+**字段取舍。** `browser_history.direction.enum` 保留，Chrome 的同义导航操作也枚举前进与后退。`session_history.beforeSequence.minimum` 省略，DSH 的同义事件序号只声明整数和用途。`skills_read.skill` 的已交付实现接受本轮精确选择器，单一候选使用名称，重名时生成复合值；普通声明省略逐轮 `enum`。针对名称发现、同名选择和原请求绑定的[待审修订](../skills/001-authoring-and-installation.md#name-activation-proposal)尚未实施。PDF 页号从 1 起写入说明，社区 Loupe 的一基页号与 Gemini 的一基文本行号各在对应研究表中标明证据边界。Hilex 专有的引用、版本和授权绑定仍按实际调用需要传递。
 
 **动态入口与执行边界。** 普通函数的关键词取舍见[五组逐工具表](../../research/topics/tool-schema-projection-2026-12-09.md#逐工具对照)。表内的执行限制继续在授权和分派前后的对应层生效。第三方 MCP 工具随 `tools/list.inputSchema` 注册，包括服务实际声明的约束。Provider 托管搜索使用服务协议指定的类型声明。
 
-### 内部契约切换与后续演进（Proposed）
+### 内部契约切换与后续演进
 
 本次直接采用五张逐工具表的目标声明。替换 Hilex 自有内部格式时，同一变更更新注册、调用者、Skill、帮助与测试，删除被替代的内部别名、旧读取器和回退。沿用当前受支持的工具名和操作；逐表调整模型输入，业务行为变化单列审核。内部版本保持 `1`，实际内容摘要与执行契约哈希按真实输入计算。已发布制品及其标签保持原状。
 
@@ -136,7 +136,7 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 - **宿主负责来源和请求身份。** 本轮声明、工作集估算和实际发包使用同一次选择的工具及会话上下文。执行按原请求绑定的工具、来源和执行契约校验。真实执行契约变化时重走现有授权解析；恢复遵循原调用身份和未知副作用规则。外部 MCP 保留远端工具名、实参以及注册准入支持的约束，独立与插件携带的 MCP 共用同一路径。[来源与组装](../../research/topics/tool-schema-projection-2026-12-09.md#实施与验收背景)
 - **协议出口负责实际方言差异。** 支持的 Android 版本、MCP 协议及现用 Provider 模式继续适配，包括订阅出口按目标模型选择的 `parameters` 与 `parametersJsonSchema`。新增出口或方言差异时，以对应协议或固定版本实现为依据，在最终请求上验证。普通函数使用本节的逐项决定；服务接受一次声明只作为该服务的兼容性证据。[出口差异](../../research/topics/tool-schema-projection-2026-12-09.md#各出口实际能看到的关键词)
 
-本节及所引逐工具决定仍待审核。实施顺序、切换条件和验收用例见[工具 Schema 重构计划](../../development/tool-schema-refactor-plan.md)。
+实施顺序、切换条件和验收用例见[工具 Schema 重构计划](../../development/tool-schema-refactor-plan.md)。
 
 ### 审核后的验证范围
 
@@ -344,3 +344,11 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 Standard 和 Advanced 均按需发现 `device_info`。输入为 `{}`，工具在普通应用权限下读取 Android `Build` 的厂商、型号、版本、API 级别和硬件名称，分别返回 `manufacturer`、`model`、`androidVersion`、`apiLevel` 和 `hardware`。`hardware` 采用系统报告的 `Build.HARDWARE`；此字段不代表零售芯片型号。该工具不接受设备选择器或属性名。Mobile MCP 以工具提供已连接设备的基本信息，其 Android 实现查询型号与系统版本。Helix 运行在用户当前手机上，可直接调用公开 API，省去脚本生成及原生脚本开关。[Mobile MCP 工具入口](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L392) · [Android 实现](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/android.ts#L546) · [Android Build](https://developer.android.com/reference/android/os/Build)
 
 双渠道完整 Debug 门禁通过。日常 API 36 Advanced Debug 覆盖安装并核对 APK 摘要后，两个全新真实会话分别询问型号及系统版本、硬件平台。两轮均只搜索一次、调用一次 `device_info({})`，五个字段与同设备 `getprop` 对照一致，最终回答分别为 Google `sdk_gphone64_arm64` / Android 16 和 `ranchu`。
+
+### Decision history — 2026-12-09：模型输入声明
+
+Owner 批准逐工具模型声明、PDF 可选输出名和内部契约直接切换。实施与验证进度见[重构计划](../../development/tool-schema-refactor-plan.md)。
+
+### Decision history — 2026-12-09：重构后的依据复核
+
+[重构后复审](../../research/topics/tool-schema-projection-2026-12-09.md#重构后复审协议运行值与验收边界)区分同操作的声明、相邻操作类比、宿主执行需要与实际协议出口。此前注册与 PDF 的验收保留其原范围；Skill 名称接口的修订在 [ADR-SKILLS-001 设计稿](../skills/001-authoring-and-installation.md#name-activation-proposal)单独送审。

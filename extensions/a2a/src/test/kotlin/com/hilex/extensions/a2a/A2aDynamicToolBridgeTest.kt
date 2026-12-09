@@ -12,6 +12,8 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +43,18 @@ class A2aDynamicToolBridgeTest {
             )
         val bridge = A2aDynamicToolBridge(agentId, listOf(skill)) { _, _ -> error("not executed") }
         val descriptor = bridge.descriptors().single()
+        val fields = descriptor.modelInputSchema.getValue("properties").jsonObject
+        assertEquals(
+            "object",
+            fields
+                .getValue("data")
+                .jsonObject
+                .getValue("type")
+                .jsonPrimitive.content,
+        )
+        assertFalse("additionalProperties" in fields.getValue("data").jsonObject)
+        assertTrue("maxItems" in descriptor.inputSchema.toString())
+        assertFalse("maxItems" in descriptor.modelInputSchema.toString())
         val args = buildJsonObject { put("task", "summarize") }
         val tracker = A2aSessionCheckpointTracker()
 

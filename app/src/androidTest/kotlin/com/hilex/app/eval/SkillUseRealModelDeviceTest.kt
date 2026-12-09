@@ -1,16 +1,17 @@
 package com.hilex.app.eval
 
 import android.os.SystemClock
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
-import com.hilex.app.MainActivity
+import com.hilex.app.account.isBuiltInCatalogUrl
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.wire.WireClient
@@ -20,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.util.UUID
@@ -28,24 +30,21 @@ import java.util.UUID
 class SkillUseRealModelDeviceTest {
     @Test fun explicitSkillReachesRealModelAndItsReferenceIsActuallyRead() =
         runBlocking {
-            require(InstrumentationRegistry.getArguments().getString("helixRealModel") == "true")
+            val optIn = InstrumentationRegistry.getArguments().getString("helixRealModel")
+            assumeTrue(optIn != null)
+            require(optIn == "true")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
-            ActivityScenario.launch(MainActivity::class.java).use {
-                val c = app.appContainer
-                withTimeout(30_000) { while (c.chatService.screen.value.openSessionId == null) delay(50) }
-                check(
-                    c.storage.turns
-                        .listActive()
-                        .isEmpty(),
-                )
-                val provider =
-                    c.providerService.rows.value.singleOrNull {
-                        it.id == BuiltInModel.PROVIDER_ID && it.chatSelectable &&
-                            BuiltInModel.MODEL_ID in it.conversationModels
-                    }
-                check(provider != null) { "CONFIGURED_REAL_MODEL_UNAVAILABLE" }
-                runCase(app, c, provider.id)
-            }
+            app.account.restore()
+            check(app.account.signedIn.value)
+            val c = app.awaitAppContainer()
+            check(
+                c.storage.turns
+                    .listActive()
+                    .isEmpty(),
+            )
+            check(c.providerService.storedConfig(BuiltInModel.PROVIDER_ID).model == BuiltInModel.MODEL_ID)
+            c.providerService.refreshModelCatalog(BuiltInModel.PROVIDER_ID)
+            runCase(app, c, BuiltInModel.PROVIDER_ID)
         }
 
     private suspend fun runCase(
@@ -61,13 +60,22 @@ class SkillUseRealModelDeviceTest {
         val start = SystemClock.elapsedRealtime()
         try {
             configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
-            exercise(c, session, trial, probe, evidence)
+            c.sessionPermissionEdit.saveSessionConfig(
+                session,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
+            withTimeout(240_000) {
+                submitGuideQuestion(c, session, trial)
+                verifyGuideAnswer(c, session, probe, evidence)
+            }
             evidence.put("status", "passed")
         } finally {
             finishOwnedCase(c.storage, c.chatService, session, probe::close, {
                 evidence
                     .put("firstRequestConsumedSkill", probe.consumed)
                     .put("generationRequests", probe.requests)
+                    .put("guideResultInFollowup", probe.guideResultInFollowup)
                     .put("elapsedMs", SystemClock.elapsedRealtime() - start)
                 File(app.cacheDir, "skill-use-real-model.json").writeText(evidence.toString())
             }, { stopped ->
@@ -80,12 +88,10 @@ class SkillUseRealModelDeviceTest {
         }
     }
 
-    private suspend fun exercise(
+    private suspend fun submitGuideQuestion(
         c: AppContainer,
         session: String,
         trial: String,
-        probe: SkillConsumptionProbe,
-        evidence: JSONObject,
     ) {
         val skill = c.skillRepository.list(session).single { it.key.name == "hilex-docs" }
         val activation =
@@ -98,20 +104,37 @@ class SkillUseRealModelDeviceTest {
             )
         val prompt =
             "Case $trial。仅查阅 Hilex 内置帮助：安装技能会不会自动执行附带脚本？" +
-                "请按本次技能读取 references/manifest.json，再按其索引读取相关说明，用中文简短回答并标注指南来源。" +
+                "请读取本次技能的 references/index.zh-CN.md，再按索引读取技能与连接器的中文章节，引用安装行为的原文和来源文件名。" +
                 "不要联网查询，不安装或执行任何内容，不修改设置。"
-        val admission =
+        val request = ChatSubmission(session, 0, trial, prompt, skillActivations = listOf(activation))
+        val first =
             c.chatService
-                .sendSubmission(
-                    ChatSubmission(
-                        session,
-                        0,
-                        trial,
-                        prompt,
-                        skillActivations = listOf(activation),
-                    ),
-                ).await()
-        check(admission.outcome is ChatSubmissionOutcome.Accepted)
+                .sendSubmission(request)
+                .await()
+                .outcome
+        val outcome =
+            if (first == ChatSubmissionOutcome.PendingConfirmation) {
+                val disclosure = requireNotNull(c.chatService.screen.value.pendingDisclosure)
+                check(disclosure.providerId == BuiltInModel.PROVIDER_ID && disclosure.attachments.isEmpty())
+                check(!disclosure.hasHighSensitive)
+                c.chatService
+                    .confirmSubmission(request)
+                    .await()
+                    .outcome
+            } else {
+                first
+            }
+        check(outcome is ChatSubmissionOutcome.Accepted || outcome is ChatSubmissionOutcome.Enqueued) {
+            "Synthetic input admission: $outcome"
+        }
+    }
+
+    private suspend fun verifyGuideAnswer(
+        c: AppContainer,
+        session: String,
+        probe: SkillConsumptionProbe,
+        evidence: JSONObject,
+    ) {
         while (true) {
             val turn =
                 c.storage.turns
@@ -136,12 +159,20 @@ class SkillUseRealModelDeviceTest {
             .put("toolCalls", calls.size)
             .put("referenceReads", calls.count { it.name == "skills_read_resource" && it.state == "COMPLETED" })
             .put("failedTools", calls.count { it.state == "FAILED" })
-            .put("answer", answer)
-        check(turn.state == "COMPLETED" && probe.consumed)
-        check(calls.any { it.name == "skills_read_resource" && it.state == "COMPLETED" })
+            .put("answerCitesGuide", "安装不执行脚本" in answer && "skills-connectors.md" in answer)
+        val code = turn.errorCode?.takeIf { it.matches(Regex("[A-Z0-9_]{1,80}")) }
+        check(turn.state == "COMPLETED") { "Turn ${turn.state}, code=$code, steps=${turn.stepCount}" }
+        check(probe.consumed) { "First request lacked the activated Skill" }
+        check(
+            calls.any {
+                it.name == "skills_read_resource" && it.state == "COMPLETED" &&
+                    JSONObject(it.argsJson).optString("path") == "references/zh-CN/skills-connectors.md"
+            },
+        ) { "No completed resource read selected the Chinese guide chapter" }
+        check(probe.guideResultInFollowup) { "No subsequent tool result contained the guide passage" }
         val mutations = setOf("skills_install", "skills_enable", "skills_run", "write", "edit", "bash")
         check(calls.none { it.name in mutations })
-        check("脚本" in answer && ("不会" in answer || "不自动" in answer))
+        check("安装不执行脚本" in answer && "skills-connectors.md" in answer)
     }
 }
 
@@ -169,6 +200,9 @@ private class SkillConsumptionProbe(
     @Volatile var consumed = false
         private set
 
+    @Volatile var guideResultInFollowup = false
+        private set
+
     @Volatile var requests = 0
         private set
 
@@ -178,11 +212,21 @@ private class SkillConsumptionProbe(
             factory,
             object : WireClient {
                 override suspend fun open(request: WireRequest): WireResponse {
+                    if (request.method == "GET" && request.body == null && isBuiltInCatalogUrl(request.url)) {
+                        return delegate.open(request)
+                    }
                     gate.admit(request)
                     requests++
+                    val body = requireNotNull(request.body).toString(Charsets.UTF_8)
                     if (requests == 1) {
-                        val body = request.body?.toString(Charsets.UTF_8).orEmpty()
                         consumed = "# Hilex user guide" in body && "[USER SKILL ARGUMENTS]" in body && trial in body
+                    } else {
+                        val messages = JSONObject(body).getJSONArray("messages")
+                        guideResultInFollowup = guideResultInFollowup ||
+                            (0 until messages.length()).any { index ->
+                                val message = messages.getJSONObject(index)
+                                message.optString("role") == "tool" && "安装不执行脚本" in message.optString("content")
+                            }
                     }
                     return delegate.open(request)
                 }

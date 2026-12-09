@@ -50,3 +50,6 @@ internal class SkillComposerState(
 
 internal fun skillSuggestionId(key: SkillKey): String =
     "skill:${key.source.name}:${key.name}:${key.snapshotHash}:${key.ownerId}"
+
+internal fun SkillKey.copyLabel(): String =
+    listOf(source.name.lowercase(), ownerId, snapshotHash.take(8)).filter(String::isNotEmpty).joinToString(" · ")

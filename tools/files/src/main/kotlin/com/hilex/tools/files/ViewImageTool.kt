@@ -15,6 +15,7 @@ import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.ToolVisualPreparation
 import com.hilex.tools.framework.VisualPreparationException
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -66,7 +67,7 @@ object ViewImageTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     private fun outputSchema() =
         buildJsonObject {

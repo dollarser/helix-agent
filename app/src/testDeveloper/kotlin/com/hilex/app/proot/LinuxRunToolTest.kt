@@ -117,12 +117,21 @@ class LinuxRunToolTest {
                 .parseToJsonElement(exposed.inputSchemaJson) as JsonObject
         val properties = schema["properties"] as JsonObject
         val original = descriptor.inputSchema["properties"] as JsonObject
-        assertEquals(original["cwd"], properties["cwd"])
-        assertEquals(original["script"], properties["script"])
+        for (field in listOf("cwd", "script", "files")) {
+            val executionField = original.getValue(field) as JsonObject
+            val modelField = properties.getValue(field) as JsonObject
+            val modelKeys = setOf("type", "description")
+            val expectedKeys = if (field == "files") modelKeys + "items" else modelKeys
+            assertEquals(field, expectedKeys, modelField.keys)
+            for (key in expectedKeys) {
+                assertEquals("$field.$key", executionField.getValue(key), modelField.getValue(key))
+            }
+        }
         assertEquals(descriptor.inputSchema["required"], schema["required"])
-        val pathHelp = (schema.getValue("description") as JsonPrimitive).content
+        assertFalse("description" in schema)
+        val workspace = properties.getValue("workspace") as JsonObject
+        val pathHelp = (workspace.getValue("description") as JsonPrimitive).content
         assertTrue(pathHelp.contains("current session working directory"))
-        assertEquals(original["files"], properties["files"])
         assertTrue(exposed.description.contains("/workspace"))
         assertTrue(exposed.description.contains("/sdcard"))
         assertTrue(exposed.description.contains("/tmp is per job"))

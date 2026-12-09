@@ -249,6 +249,7 @@ class McpDynamicToolBridgeTest {
     fun registersNamespacedToolAndNeverTrustsReadOnlyOrIdempotentHints() {
         val bridge = bridge(metadata(hints = mapOf("readOnlyHint" to true, "idempotentHint" to true)))
         val descriptor = bridge.descriptors().single()
+        assertEquals(null, descriptor.modelInputOverride)
 
         assertEquals(
             com.hilex.tools.framework.RemoteToolNames
@@ -373,6 +374,12 @@ class McpDynamicToolBridgeTest {
                 },
         ).register(registry)
         assertEquals(3, registry.all().size)
+        for (resource in registry.all()) {
+            val model = resource.modelInputSchema
+            assertEquals(resource.inputSchema["additionalProperties"], model["additionalProperties"])
+            assertTrue(resource.inputSchema.toString().contains("maxLength"))
+            assertFalse(model.toString().contains("maxLength"))
+        }
         val descriptor =
             registry.all().single {
                 it.name ==
@@ -402,14 +409,15 @@ class McpDynamicToolBridgeTest {
     fun dottedRemoteNameIsPreservedForDispatch() {
         val registry = ToolRegistry()
         val remoteName = "vendor.search.items"
-        var dispatched: String? = null
+        val arguments = buildJsonObject { put("query", "original query") }
+        var dispatched: Pair<String, JsonObject>? = null
         McpDynamicToolBridge(
             config = McpServerConfig.disabled("fixture", "https://mcp.example.com/mcp").copy(enabled = true),
             identity = McpServerIdentity("fixture", "1", "2025-03-26"),
             metadata = listOf(metadata().copy(name = remoteName)),
             caller =
-                McpToolCaller { _, name ->
-                    dispatched = name
+                McpToolCaller { call, name ->
+                    dispatched = name to call.args
                     McpToolResult(false, emptyList(), null)
                 },
         ).register(registry)
@@ -424,13 +432,13 @@ class McpDynamicToolBridgeTest {
                 "remote-call",
                 descriptor.name.value,
                 "1",
-                buildJsonObject { put("query", "test") },
+                arguments,
                 ExecutionTargetType.LOCAL_ANDROID,
                 Instant.now().plusSeconds(5),
                 NoCancellation,
             ),
         )
-        assertEquals(remoteName, dispatched)
+        assertEquals(remoteName to arguments, dispatched)
     }
 
     private fun bridge(

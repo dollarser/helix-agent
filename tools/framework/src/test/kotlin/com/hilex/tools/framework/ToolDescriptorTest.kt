@@ -6,6 +6,8 @@ import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 import com.hilex.tools.framework.TestFixtures.builtIn
 import com.hilex.tools.framework.TestFixtures.json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -44,6 +46,38 @@ class ToolDescriptorTest {
         assertEquals(d.schemaHash, same.schemaHash)
         val changed = d.copy(inputSchema = json("""{"type":"object","required":["x"]}"""))
         assertTrue(d.schemaHash != changed.schemaHash)
+    }
+
+    @Test
+    fun modelInputProjectionLeavesExecutionAndApprovalIdentityIntact() {
+        val original = builtIn().copy(inputSchema = json("""{"type":"object","additionalProperties":false}"""))
+        val presentation = json("""{"type":"object"}""")
+        val projected = original.copy(modelInputOverride = presentation)
+        assertEquals(original.inputSchema, original.modelInputSchema)
+        assertEquals(presentation, projected.modelInputSchema)
+        assertEquals(original.inputSchema, projected.inputSchema)
+        assertEquals(original.schemaHash, projected.schemaHash)
+        assertEquals(original.contractHash, projected.contractHash)
+        assertThrows(IllegalArgumentException::class.java) {
+            original.copy(modelInputOverride = json("""{"type":"invalid"}"""))
+        }
+    }
+
+    @Test
+    fun publishedSnapshotDetachesTheModelDeclarationFromProducerState() {
+        val fields = mutableMapOf<String, JsonElement>("file" to json("""{"type":"string"}"""))
+        val declaration = json("""{"type":"object"}""") + ("properties" to JsonObject(fields))
+        val descriptor = builtIn().copy(modelInputOverride = JsonObject(declaration))
+        val registry = ToolRegistry()
+        registry.register(
+            descriptor,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult = error("Unexpected execution")
+            },
+        )
+        fields.clear()
+        val published = registry.resolve(descriptor.name, descriptor.version)
+        assertEquals(json("""{"file":{"type":"string"}}"""), published.modelInputSchema["properties"])
     }
 
     @Test

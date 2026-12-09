@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration.Companion.seconds
@@ -95,6 +96,9 @@ internal object GoalLifecycleTools {
                     origin = ToolOrigin.BuiltInOrigin,
                     discovery = ToolDiscoveryHints(category = "goals"),
                     discoveryCompanions = if (name == "goal_get") emptySet() else setOf(ToolName("goal_get")),
+                ).withModelInputShape(
+                    if (name == "goal_update") "action.enum" else "additionalProperties",
+                    fieldDescriptions = true,
                 )
 
             registry.register(

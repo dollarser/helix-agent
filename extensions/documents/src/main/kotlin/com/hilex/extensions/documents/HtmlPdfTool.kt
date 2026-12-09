@@ -7,6 +7,8 @@ import com.hilex.core.model.ToolVersion
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
+import com.hilex.tools.framework.withModelInputShape
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -31,46 +33,45 @@ object HtmlPdfTool {
             NAME,
             "Create a PDF from exactly one of inline html or a scoped UTF-8 HTML file path. " +
                 "Render static report content locally, without scripts or external resources. " +
-                "filename must be an unused .pdf leaf in scope:app:output/. Never overwrites. " +
+                "Omit filename to generate a new name, or supply an unused .pdf leaf in scope:app:output/. " +
                 "Returns the verified PDF artifact and path.",
-            inputSchema(includeFilenamePattern = true),
+            inputSchema(),
             setOf("create PDF", "export report", "convert HTML to PDF"),
         )
 
-    // Some model services reject JVM Unicode categories when validating a function declaration.
-    fun modelInputSchema() = inputSchema(includeFilenamePattern = false)
-
-    private fun inputSchema(includeFilenamePattern: Boolean) =
+    private fun inputSchema() =
         buildJsonObject {
             put("type", "object")
             put("additionalProperties", false)
-            put("minProperties", 2)
+            put("minProperties", 1)
             put("maxProperties", 2)
             putJsonObject("properties") {
                 putJsonObject("html") {
+                    put("description", "Inline static HTML. Supply exactly one of html and path.")
                     put("type", "string")
                     put("minLength", 1)
                     put("maxLength", HTML_BYTES)
                 }
                 putJsonObject("path") {
+                    put("description", "Authorized UTF-8 HTML file. Supply exactly one of path and html.")
                     put("type", "string")
                     put("minLength", 1)
                     put("maxLength", 4096)
                 }
                 putJsonObject("filename") {
+                    put("description", "Unused .pdf filename in the output directory. Omit to generate a name.")
                     put("type", "string")
                     put("maxLength", 100)
-                    if (includeFilenamePattern) put("pattern", FILENAME_PATTERN)
+                    put("pattern", FILENAME_PATTERN)
                 }
             }
-            putJsonArray("required") { add("filename") }
         }
 }
 
 internal fun documentExportDescriptor(
     name: String,
     description: String,
-    input: kotlinx.serialization.json.JsonObject,
+    input: JsonObject,
     hints: Set<String>,
     requiresArtifact: Boolean = true,
 ) = ToolDescriptor(
@@ -111,4 +112,4 @@ internal fun documentExportDescriptor(
             .filterNot { it == name }
             .map(::ToolName)
             .toSet(),
-)
+).withModelInputShape(fieldDescriptions = true)

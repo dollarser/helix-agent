@@ -13,6 +13,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -36,7 +37,7 @@ internal object UserQuestionTool {
                     .parseToJsonElement(
                         """{"type":"object","properties":{
                 "question":{"type":"string","minLength":1,"maxLength":1000},
-                "options":{"type":"array","maxItems":6,
+                "options":{"type":"array","description":"Offer up to six choices.","maxItems":6,
                 "items":{"type":"string","minLength":1,"maxLength":200}},
                 "multiple":{"type":"boolean"}},"required":["question"],"additionalProperties":false}""",
                     ).jsonObject,
@@ -62,7 +63,7 @@ internal object UserQuestionTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "user"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun register(
         registry: ToolRegistry,

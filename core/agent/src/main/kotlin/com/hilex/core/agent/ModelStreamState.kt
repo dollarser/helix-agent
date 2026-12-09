@@ -279,6 +279,8 @@ data class BufferedModelToolCall(
     val bindingRef: com.hilex.core.model.ToolBindingRef? = null,
     val bindingRequired: Boolean = false,
     val observedFileVersion: Sha256? = null,
+    /** Original model request bindings for Skill list annotations; never accepted from tool arguments. */
+    val skillListBindings: Map<String, Map<String, String>> = emptyMap(),
 )
 
 /**

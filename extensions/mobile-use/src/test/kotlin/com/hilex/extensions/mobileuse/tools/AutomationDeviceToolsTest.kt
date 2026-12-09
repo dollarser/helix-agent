@@ -43,6 +43,32 @@ import org.junit.Test
 import java.time.Instant
 
 class AutomationDeviceToolsTest {
+    @Test fun gestureModelKeepsPatternDurationBoundsAndRequiredStrokeShape() {
+        val model = tools.descriptors().single { it.name.value == "ui_gesture" }.modelInputSchema
+        val fields = model.getValue("properties").jsonObject
+        val pattern =
+            fields
+                .getValue("pattern")
+                .jsonObject
+                .getValue("properties")
+                .jsonObject
+        assertEquals(setOf("type", "enum"), pattern.getValue("kind").jsonObject.keys)
+        assertEquals(setOf("type", "minimum", "maximum"), pattern.getValue("durationMillis").jsonObject.keys)
+        assertEquals(setOf("type"), pattern.getValue("fingers").jsonObject.keys)
+        val strokes = fields.getValue("strokes").jsonObject
+        assertEquals(setOf("type", "items"), strokes.keys)
+        val stroke = strokes.getValue("items").jsonObject
+        assertEquals(setOf("type", "properties", "required"), stroke.keys)
+        assertEquals(
+            setOf("type"),
+            stroke
+                .getValue("properties")
+                .jsonObject
+                .getValue("durationMillis")
+                .jsonObject.keys,
+        )
+    }
+
     @Test fun gestureTimeSchemaUsesSemanticBoundsRatherThanStorageExtrema() {
         val schema = descriptor("ui_gesture").inputSchema
         val fields =

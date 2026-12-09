@@ -296,7 +296,10 @@ class ResponsesRequestEncoderTest {
 
     @Test
     fun toolSchemaIsEmbeddedVerbatim() {
-        val schema = """{"type":"object","required":["a"],"properties":{"a":{"type":"integer"}}}"""
+        val schema =
+            """{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object",
+                "properties":{"pattern":{"type":"string"},"additionalProperties":{"type":"boolean"}},
+                "required":["pattern"],"additionalProperties":false}}}}"""
         val request =
             ModelRequest(
                 model = "m",

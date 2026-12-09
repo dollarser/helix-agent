@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -124,7 +125,7 @@ class A2aDynamicToolBridge(
                     )
                 },
         )
-    private val descriptors = source.load()
+    private val descriptors = source.load().map { it.withModelInputShape(fieldDescriptions = true) }
     private val executors =
         descriptors.map { descriptor ->
             val origin = descriptor.origin as ToolOrigin.A2aOrigin

@@ -3,12 +3,12 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
@@ -37,7 +37,7 @@ class GestureSchemaAdmissionDeviceTest {
                     .map { it.descriptor }
                     .filter { it.name.value.startsWith("ui_") }
             val gesture = descriptors.single { it.name.value == "ui_gesture" }
-            val schemas = descriptors.map { ModelToolSchema(it.name, it.description, it.inputSchema.toString()) }
+            val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
             val provider = c.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)
             val prompt =
                 "Synthetic schema test. Call ui_gesture exactly once with frame=test_frame, " +

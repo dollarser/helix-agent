@@ -14,6 +14,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -106,7 +107,7 @@ internal object ToolResultReadTool {
             ExecutionTargetType.LOCAL_ANDROID,
             ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "tools"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun register(
         pipeline: ToolPipeline,

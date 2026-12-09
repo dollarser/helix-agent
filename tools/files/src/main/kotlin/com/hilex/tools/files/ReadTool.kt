@@ -19,11 +19,13 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.FileNotFoundException
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -62,7 +64,7 @@ object ReadTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         buildJsonObject {
@@ -70,10 +72,7 @@ object ReadTool {
             put(
                 "properties",
                 buildJsonObject {
-                    put(
-                        "path",
-                        stringSchema(maxLength = 512, FILE_PATH_HELP),
-                    )
+                    put("path", stringSchema(maxLength = 512, FILE_PATH_HELP))
                     put(
                         "offset",
                         buildJsonObject {
@@ -83,11 +82,19 @@ object ReadTool {
                             put("default", JsonPrimitive(0))
                             put(
                                 "description",
-                                JsonPrimitive("Zero-based byte offset for files, entry offset for directories"),
+                                "Zero-based byte offset for files, entry offset for directories (default 0)",
                             )
                         },
                     )
-                    put("maxEntries", filesMetaToolsIntObject(1, MAX_ENTRIES, DEFAULT_ENTRIES, "Directory page size"))
+                    put(
+                        "maxEntries",
+                        filesMetaToolsIntObject(
+                            1,
+                            MAX_ENTRIES,
+                            DEFAULT_ENTRIES,
+                            "Directory entries per page (default $DEFAULT_ENTRIES)",
+                        ),
+                    )
                     put(
                         "includeSha256",
                         buildJsonObject {
@@ -95,10 +102,8 @@ object ReadTool {
                             put("default", JsonPrimitive(false))
                             put(
                                 "description",
-                                JsonPrimitive(
-                                    "Return the whole-file SHA-256 (up to 32 MiB), independent of window size. " +
-                                        "Use maxBytes=1 for a digest check.",
-                                ),
+                                "Include the otherwise omitted whole-file SHA-256 (up to 32 MiB), " +
+                                    "independent of window size. Use maxBytes=1 for a digest check.",
                             )
                         },
                     )
@@ -111,10 +116,8 @@ object ReadTool {
                             put("default", JsonPrimitive(DEFAULT_MAX_BYTES))
                             put(
                                 "description",
-                                JsonPrimitive(
-                                    "Byte window size; request a small preview when sufficient. " +
-                                        "Default 1048576; continue with nextOffset.",
-                                ),
+                                "Byte window size; request a small preview when sufficient. " +
+                                    "Default 1048576; continue with nextOffset.",
                             )
                         },
                     )

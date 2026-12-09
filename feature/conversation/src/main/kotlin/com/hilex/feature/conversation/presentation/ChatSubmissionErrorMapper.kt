@@ -36,6 +36,7 @@ object ChatSubmissionErrorMapper {
             "INPUT_ATTACHMENT_UNSUPPORTED" to R.string.session_input_rejected_attachment,
             "INPUT_ATTACHMENT_UNAVAILABLE" to R.string.session_input_rejected_attachment,
             "INPUT_CREDENTIAL_DETECTED" to R.string.egress_credential_rejected,
+            com.hilex.core.model.input.InputSkillActivations.NAME_CONFLICT to R.string.composer_skill_name_conflict,
             "SKILL_ACTIVATION_UNAVAILABLE" to R.string.composer_skill_unavailable,
             "TURN_NEEDS_REVIEW" to R.string.tasks_state_needs_review,
             "SESSION_DELEGATION_REVOKED" to R.string.session_input_delegation_revoked,

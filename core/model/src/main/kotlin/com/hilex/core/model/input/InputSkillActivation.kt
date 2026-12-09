@@ -41,6 +41,21 @@ data class InputSkillActivation(
 }
 
 object InputSkillActivations {
+    const val NAME_CONFLICT = "SKILL_ACTIVATION_NAME_CONFLICT"
+
+    fun hasNameConflict(items: List<InputSkillActivation>): Boolean = items.distinctBy { it.name }.size != items.size
+
+    fun <T> select(
+        current: List<T>,
+        chosen: T,
+        name: (T) -> String,
+    ): List<T>? {
+        val chosenName = name(chosen)
+        val first = current.indexOfFirst { name(it) == chosenName }
+        if (first < 0) return if (current.size < 4) current + chosen else null
+        return current.take(first) + chosen + current.drop(first + 1).filterNot { name(it) == chosenName }
+    }
+
     fun encode(items: List<InputSkillActivation>): String {
         require(
             items.size <= 4 &&

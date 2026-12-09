@@ -165,7 +165,7 @@ class SkillToolsTest {
             )
         val registry = ToolRegistry()
         SkillTools.registerAll(registry, repository)
-        assertOwnerEntries(registry)
+        assertOwnerEntries(registry, plugin)
         val args = keyArgs(plugin.source.name, plugin.name, plugin.snapshotHash, "\"ownerId\":\"plugin-a\"")
         assertTrue(
             execute(
@@ -183,8 +183,62 @@ class SkillToolsTest {
                 "owner",
             ) is ToolExecutorResult.Failed,
         )
+        repository.setEnabled(independent, true, SkillEnablementScope.SESSION, "owner")
+
+        fun callableOwners(bound: SkillKey) =
+            (0..1)
+                .flatMap { offset ->
+                    execute(registry, SkillTools.LIST, "{\"offset\":$offset,\"limit\":1}", "owner", bound)
+                        .getValue("entries")
+                        .jsonArray
+                        .map { it.jsonObject }
+                }.filter { it.getValue("callableByName").jsonPrimitive.content == "true" }
+                .map { it.getValue("ownerId").jsonPrimitive.content }
+        assertEquals(listOf("plugin-a"), callableOwners(plugin))
+        assertEquals(listOf(""), callableOwners(independent))
         selected = false
+        assertTrue(callableOwners(plugin).isEmpty())
         assertTrue(executeRaw(registry, SkillTools.READ, args, "owner") is ToolExecutorResult.Failed)
+    }
+
+    @Test
+    fun `old listing never marks a replacement version callable and new request can bind it`() {
+        val root = Files.createTempDirectory("skill-tools-replacement")
+        val repository =
+            SkillRepository(
+                root.resolve("snapshots"),
+                root.resolve("state"),
+                root.resolve("trash"),
+                builtIns = emptyList(),
+            )
+        val registry = ToolRegistry()
+        SkillTools.registerAll(registry, repository)
+        val old = installSnapshot(root, repository)
+
+        fun callable(bound: SkillKey) =
+            execute(registry, SkillTools.LIST, "{}", "s", bound)
+                .getValue("entries")
+                .jsonArray
+                .single()
+                .jsonObject
+                .getValue("callableByName")
+                .jsonPrimitive.content
+        assertEquals("false", callable(old))
+        repository.setEnabled(old, true, SkillEnablementScope.SESSION, "s")
+        assertEquals("true", callable(old))
+        repository.uninstall(old)
+        val importer = SkillImportService(root.resolve("staging"))
+        Files.writeString(
+            root.resolve("source/fixture/SKILL.md"),
+            "---\nname: fixture\ndescription: Updated\n---\nUpdated",
+        )
+        val updated =
+            repository.registerSnapshot(
+                importer.commit(importer.stageDirectory(root.resolve("source/fixture")), root.resolve("snapshots")),
+            )
+        repository.setEnabled(updated, true, SkillEnablementScope.SESSION, "s")
+        assertEquals("false", callable(old))
+        assertEquals("true", callable(updated))
     }
 
     @Test
@@ -210,13 +264,17 @@ class SkillToolsTest {
         assertTrue(executeRaw(registry, SkillTools.REMOVE, args) is ToolExecutorResult.Failed)
     }
 
-    private fun assertOwnerEntries(registry: ToolRegistry) {
+    private fun assertOwnerEntries(
+        registry: ToolRegistry,
+        plugin: SkillKey,
+    ) {
         val entries =
             execute(
                 registry,
                 SkillTools.LIST,
                 "{}",
                 "owner",
+                plugin,
             ).getValue("entries").jsonArray.map { it.jsonObject }
         assertEquals(2, entries.size)
         val own = entries.single { it.getValue("ownerId").jsonPrimitive.content == "plugin-a" }
@@ -227,6 +285,8 @@ class SkillToolsTest {
                     .jsonPrimitive.content
                     .isEmpty()
             }
+        assertEquals("true", own.getValue("callableByName").jsonPrimitive.content)
+        assertEquals("false", standalone.getValue("callableByName").jsonPrimitive.content)
         assertEquals("true", own.getValue("enabled").jsonPrimitive.content)
         assertEquals("false", own.getValue("independentlySelectable").jsonPrimitive.content)
         assertEquals("false", standalone.getValue("enabled").jsonPrimitive.content)
@@ -249,8 +309,9 @@ class SkillToolsTest {
         name: String,
         args: String,
         sessionId: String? = null,
+        bound: SkillKey? = null,
     ): JsonObject {
-        val result = executeRaw(registry, name, args, sessionId) as ToolExecutorResult.Completed
+        val result = executeRaw(registry, name, args, sessionId, bound) as ToolExecutorResult.Completed
         val output = result.output
         val descriptor = registry.resolve(ToolName(name), ToolVersion(1))
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
@@ -262,6 +323,7 @@ class SkillToolsTest {
         name: String,
         args: String,
         sessionId: String? = null,
+        bound: SkillKey? = null,
     ): ToolExecutorResult {
         val descriptor = registry.resolve(ToolName(name), ToolVersion(1))
         val arguments = Json.parseToJsonElement(args).jsonObject
@@ -276,6 +338,19 @@ class SkillToolsTest {
                 deadline = Instant.parse("2030-01-01T00:00:00Z"),
                 cancel = NoCancellation,
                 sessionId = sessionId,
+                skillListBindings =
+                    bound
+                        ?.let {
+                            mapOf(
+                                it.name to
+                                    mapOf(
+                                        "source" to it.source.name,
+                                        "ownerId" to it.ownerId,
+                                        "name" to it.name,
+                                        "snapshotHash" to it.snapshotHash,
+                                    ),
+                            )
+                        }.orEmpty(),
             ),
         )
     }

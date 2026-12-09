@@ -36,7 +36,7 @@ object TimeNowTool {
         ToolDescriptor(
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
-            description = "Returns the current local time, UTC time and time zone ID.",
+            description = "Returns the current local time, UTC time and time zone ID. Takes no arguments.",
             inputSchema =
                 buildJsonObject {
                     put("type", JsonPrimitive("object"))
@@ -69,7 +69,7 @@ object TimeNowTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "time"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     /** The implementation bound to [descriptor]; the executor checks the cancel signal. */
     fun executor(clock: Clock): ToolExecutor =

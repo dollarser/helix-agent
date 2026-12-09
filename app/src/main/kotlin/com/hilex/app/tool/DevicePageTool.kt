@@ -6,6 +6,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -41,18 +42,21 @@ internal object DevicePageTool {
 
     @Suppress("LongMethod") // Explicit closed route and outcome schemas, without execution logic.
     fun descriptor() =
-        AndroidShareTool.descriptor().copy(
-            name = ToolName(NAME),
-            description =
-                "Request navigation to a Helix native page: home, settings, permissions, session, " +
-                    "systemPermissions (Android grants, including accessibility and Shizuku where available), " +
-                    "account, models, memoryLibrary, " +
-                    "reminders, tasks or plugins. navigation-requested means queued for the visible app, not proof " +
-                    "of rendering. account opens the account section in Settings. " +
-                    "Opening a page never changes settings, grants permissions or authorizes login.",
-            inputSchema =
-                Json.parseToJsonElement(
-                    """
+        AndroidShareTool
+            .descriptor()
+            .copy(
+                name = ToolName(NAME),
+                description =
+                    "Request navigation to a Helix native page: home, settings, permissions, session, " +
+                        "systemPermissions (Android grants, including accessibility and Shizuku where available), " +
+                        "account, models, memoryLibrary, " +
+                        "reminders, tasks or plugins. navigation-requested means queued for the " +
+                        "visible app, not proof " +
+                        "of rendering. account opens the account section in Settings. " +
+                        "Opening a page never changes settings, grants permissions or authorizes login.",
+                inputSchema =
+                    Json.parseToJsonElement(
+                        """
             {
               "type": "object",
               "properties": {
@@ -79,10 +83,10 @@ internal object DevicePageTool {
               "additionalProperties": false
             }
             """,
-                ) as JsonObject,
-            outputSchema =
-                Json.parseToJsonElement(
-                    """
+                    ) as JsonObject,
+                outputSchema =
+                    Json.parseToJsonElement(
+                        """
             {
               "type": "object",
               "properties": {
@@ -104,8 +108,8 @@ internal object DevicePageTool {
               "additionalProperties": false
             }
             """,
-                ) as JsonObject,
-        )
+                    ) as JsonObject,
+            ).withModelInputShape()
 
     fun executor() =
         object : ToolExecutor {

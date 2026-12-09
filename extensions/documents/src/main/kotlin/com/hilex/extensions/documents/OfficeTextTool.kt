@@ -27,27 +27,40 @@ object OfficeTextTool {
                 put("additionalProperties", false)
                 putJsonObject("properties") {
                     putJsonObject("path") {
+                        put("description", "Authorized source path from inspect.")
                         put("type", "string")
                         put("minLength", 1)
                         put("maxLength", 4096)
                     }
                     putJsonObject("sourceSha256") {
+                        put("description", "Source digest returned by inspect.")
                         put("type", "string")
                         put("pattern", "^[a-f0-9]{64}$")
                     }
                     putJsonObject("filename") {
+                        put("description", "An unused name for a copy, or the source name to edit in place.")
                         put("type", "string")
                         put("minLength", 1)
                         put("maxLength", 4096)
                         put("pattern", "^[^/\\\\]+$")
                     }
                     putJsonObject("location") {
+                        put("description", "1-based DOCX body block or PPTX slide from read.")
                         put("type", "integer")
                         put("minimum", 1)
                         put("maximum", Int.MAX_VALUE)
                     }
                     for (key in listOf("oldText", "newText")) {
                         putJsonObject(key) {
+                            val usage =
+                                if (key ==
+                                    "oldText"
+                                ) {
+                                    "Unique inline text to replace."
+                                } else {
+                                    "Replacement, empty to delete."
+                                }
+                            put("description", usage)
                             put("type", "string")
                             put("minLength", if (key == "oldText") 1 else 0)
                             put("maxLength", 4096)

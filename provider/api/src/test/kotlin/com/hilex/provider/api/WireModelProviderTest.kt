@@ -182,7 +182,7 @@ class WireModelProviderTest {
     // --- stream ------------------------------------------------------------
 
     @Test
-    fun sizeRetryLogsOnlyAuthorizedExchangesWithinOneAttempt() =
+    fun sizeRejectionRecordsOneExchangeWithTheOriginalHistory() =
         runBlocking {
             val scope = RunLogScope("session", "turn", "call", attempt = 3)
             val history =
@@ -193,51 +193,29 @@ class WireModelProviderTest {
                     toolName = ToolName("read"),
                 )
             val request = request().copy(messages = listOf(history, userMsg()))
-            for (allow in listOf(true, false)) {
-                val events = mutableListOf<String>()
-                val statuses = mutableListOf<Int>()
-                val observer =
-                    WireExchangeObservation(scope) { actual, event, fields, _ ->
-                        assertEquals(scope, actual)
-                        assertFalse(fields.toString().contains("private"))
-                        events += "$event/${fields.getValue("exchange")}"
-                        fields["httpStatus"]?.let { statuses += it.toString().toInt() }
-                    }
-                val wire =
-                    FakeWire { submitted ->
-                        if (requireNotNull(submitted.body).size > 1000) {
-                            WireResponse(413, emptyMap(), FakeBody(ByteArray(0)))
-                        } else {
-                            okJson("ok")
-                        }
-                    }
-                val provider = TestProvider(config(), { "x" }, wire, RequestEncoder { it.messages.first().text })
-                val authorization =
-                    SizeRetryAuthorization { if (allow) null else ModelEvent.Error(ModelErrorCode.PROTOCOL, false) }
-                val terminal =
-                    kotlinx.coroutines.withContext(
-                        observer + authorization,
-                    ) { provider.stream(request).toList().last() }
-                val first = listOf("model.exchange_started/1", "model.exchange_finished/1")
-                if (allow) {
-                    assertTrue(terminal is ModelEvent.Completed)
-                    assertEquals(
-                        first +
-                            listOf(
-                                "model.exchange_retry_scheduled/1",
-                                "model.exchange_started/2",
-                                "model.exchange_finished/2",
-                            ),
-                        events,
-                    )
-                    assertEquals(listOf(413, 200), statuses)
-                } else {
-                    assertTrue(terminal is ModelEvent.Error)
-                    assertEquals(first, events)
-                    assertEquals(listOf(413), statuses)
+            val events = mutableListOf<String>()
+            val statuses = mutableListOf<Int>()
+            val observer =
+                WireExchangeObservation(scope) { actual, event, fields, _ ->
+                    assertEquals(scope, actual)
+                    assertFalse(fields.toString().contains("private"))
+                    events += "$event/${fields.getValue("exchange")}"
+                    fields["httpStatus"]?.let { statuses += it.toString().toInt() }
                 }
-                assertEquals(statuses.size, wire.requests.size)
-            }
+            val wire =
+                FakeWire { submitted ->
+                    if (requireNotNull(submitted.body).size > 1000) {
+                        WireResponse(413, emptyMap(), FakeBody(ByteArray(0)))
+                    } else {
+                        okJson("ok")
+                    }
+                }
+            val provider = TestProvider(config(), { "x" }, wire, RequestEncoder { it.messages.first().text })
+            val terminal = kotlinx.coroutines.withContext(observer) { provider.stream(request).toList().last() }
+            assertTrue(terminal is ModelEvent.Error)
+            assertEquals(listOf("model.exchange_started/1", "model.exchange_finished/1"), events)
+            assertEquals(listOf(413), statuses)
+            assertEquals(1, wire.requests.size)
         }
 
     @Test

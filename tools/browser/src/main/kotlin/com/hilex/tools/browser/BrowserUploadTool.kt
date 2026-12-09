@@ -5,6 +5,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -27,39 +28,42 @@ object BrowserUploadTool {
     const val MAX_BYTES = 1024 * 1024
 
     fun descriptor(origin: ToolOrigin.PluginOrigin) =
-        BrowserClickTool.descriptor(origin).copy(
-            name = ToolName(NAME),
-            description =
-                "Attach one authorized workspace file (at most 1 MiB) " +
-                    "to a file input in the exact pageUrl. " +
-                    "Requires a fresh snapshot token, scope:<id>:<path> and the source SHA-256 from a prior read. " +
-                    "The page receives the file and may immediately transmit it on change; " +
-                    "authorize that disclosure. " +
-                    "Attached does not prove server upload or business success. " +
-                    "Never automatically retry uncertain effects.",
-            inputSchema =
-                objectSchema(
-                    buildJsonObject {
-                        put("tabId", stringSchema(MAX_TAB_ID, "Exact tab."))
-                        put("token", stringSchema(MAX_TOKEN, "Fresh file-input snapshot token."))
-                        put("pageUrl", stringSchema(MAX_URL, "Exact receiving HTTP(S) page URL."))
-                        put("path", stringSchema(512, "Authorized scope reference, never a raw path or URI."))
-                        put("sha256", stringSchema(64, "Expected lowercase SHA-256 of the source bytes."))
-                    },
-                    listOf("tabId", "token", "pageUrl", "path", "sha256"),
-                ),
-            outputSchema =
-                objectSchema(
-                    buildJsonObject {
-                        put("status", enumSchema(listOf("attached"), "Field attachment, not server success."))
-                        put("path", stringSchema(512, "Original authorized source reference."))
-                        put("sha256", stringSchema(64, "Actual source hash matching the approved version."))
-                        put("pageUrl", stringSchema(MAX_URL, "Actual receiving page URL at dispatch."))
-                        put("sizeBytes", integerSchema("File bytes exposed to the page.", 0, MAX_BYTES))
-                    },
-                    listOf("status", "path", "sha256", "pageUrl", "sizeBytes"),
-                ),
-        )
+        BrowserClickTool
+            .descriptor(origin)
+            .copy(
+                name = ToolName(NAME),
+                description =
+                    "Attach one authorized workspace file (at most 1 MiB) " +
+                        "to a file input in the exact pageUrl. " +
+                        "Requires a fresh snapshot token, scope:<id>:<path> and the source " +
+                        "SHA-256 from a prior read. " +
+                        "The page receives the file and may immediately transmit it on change; " +
+                        "authorize that disclosure. " +
+                        "Attached does not prove server upload or business success. " +
+                        "Never automatically retry uncertain effects.",
+                inputSchema =
+                    objectSchema(
+                        buildJsonObject {
+                            put("tabId", stringSchema(MAX_TAB_ID, "Exact tab."))
+                            put("token", stringSchema(MAX_TOKEN, "Fresh file-input snapshot token."))
+                            put("pageUrl", stringSchema(MAX_URL, "Exact receiving HTTP(S) page URL."))
+                            put("path", stringSchema(512, "Authorized scope reference, never a raw path or URI."))
+                            put("sha256", stringSchema(64, "Expected lowercase SHA-256 of the source bytes."))
+                        },
+                        listOf("tabId", "token", "pageUrl", "path", "sha256"),
+                    ),
+                outputSchema =
+                    objectSchema(
+                        buildJsonObject {
+                            put("status", enumSchema(listOf("attached"), "Field attachment, not server success."))
+                            put("path", stringSchema(512, "Original authorized source reference."))
+                            put("sha256", stringSchema(64, "Actual source hash matching the approved version."))
+                            put("pageUrl", stringSchema(MAX_URL, "Actual receiving page URL at dispatch."))
+                            put("sizeBytes", integerSchema("File bytes exposed to the page.", 0, MAX_BYTES))
+                        },
+                        listOf("status", "path", "sha256", "pageUrl", "sizeBytes"),
+                    ),
+            ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {

@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,7 +42,7 @@ object BrowserTabsTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     private fun tabsOutputSchema(): JsonObject =
         objectSchema(
@@ -179,10 +180,17 @@ object BrowserWaitTool {
                         put("tabId", stringSchema(MAX_TAB_ID, "Exact tab identity."))
                         put(
                             "query",
-                            stringSchema(MAX_QUERY, "Case-insensitive semantic text substring.", minLength = 1),
+                            stringSchema(
+                                MAX_QUERY,
+                                "Case-insensitive literal substring, 1–$MAX_QUERY characters.",
+                                minLength = 1,
+                            ),
                         )
-                        put("condition", enumSchema(listOf("PRESENT", "ABSENT"), "Supported condition."))
-                        put("timeoutMillis", integerSchema("Milliseconds, bounded by original deadline.", 1, 10000))
+                        put("condition", enumSchema(listOf("PRESENT", "ABSENT"), "PRESENT or ABSENT."))
+                        put(
+                            "timeoutMillis",
+                            integerSchema("1–10000 milliseconds, bounded by the original deadline.", 1, 10000),
+                        )
                     },
                     listOf("tabId", "query", "condition", "timeoutMillis"),
                 ),
@@ -195,7 +203,7 @@ object BrowserWaitTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     private fun waitOutputSchema(): JsonObject =
         objectSchema(

@@ -34,13 +34,14 @@ internal object PromptContentContributions {
                         is PluginContentContribution.RequiredInstructions -> null
                     }
                 },
+                contributions.filterIsInstance<PluginContentContribution.ActivatedSkill>().map { it.key }.toSet(),
             ),
     ): List<PromptSection> =
         buildList {
-            val labels = selectors.entries.associate { (label, key) -> key to label }
             val catalogs =
                 contributions
                     .filterIsInstance<PluginContentContribution.SkillCatalog>()
+                    .filter { selectors[it.key.name] == it.key }
                     .groupBy { it.key to it.description }
             contributions.forEach { item ->
                 when (item) {
@@ -49,7 +50,7 @@ internal object PromptContentContributions {
                     }
 
                     is PluginContentContribution.ActivatedSkill -> {
-                        add(activatedSkill(item, availableTools, labels[item.key]))
+                        add(activatedSkill(item, availableTools, item.key.name.takeIf { selectors[it] == item.key }))
                     }
 
                     is PluginContentContribution.SkillCatalog -> {
@@ -60,7 +61,7 @@ internal object PromptContentContributions {
             catalogs.values.forEach { equivalent ->
                 val item = equivalent.first()
                 val owners = equivalent.mapNotNull { it.owner }.distinct()
-                add(skillCatalog(item, availableTools, owners, labels[item.key]))
+                add(skillCatalog(item, availableTools, owners))
             }
             catalog?.let { addAll(catalogSections(it, availableTools)) }
             readiness?.let { addAll(readinessSections(it)) }
@@ -86,16 +87,11 @@ internal object PromptContentContributions {
         item: PluginContentContribution.SkillCatalog,
         availableTools: Set<String>,
         owners: List<NativePluginState>,
-        selector: String?,
     ): PromptSection {
         val key = item.key
         val payload =
             buildJsonObject {
-                put("source", key.source.name)
                 put("name", key.name)
-                put("snapshotHash", key.snapshotHash)
-                put("ownerId", key.ownerId)
-                if (selector != null) put("skill", selector)
                 put("description", item.description)
             }
         return section(
@@ -110,7 +106,7 @@ internal object PromptContentContributions {
                 owners.map { it.identity() },
             ),
             priority = 100,
-            readReference = readReference(availableTools, selector),
+            readReference = readReference(availableTools, key.name),
         )
     }
 

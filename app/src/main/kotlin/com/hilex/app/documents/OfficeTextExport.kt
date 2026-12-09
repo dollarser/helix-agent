@@ -28,7 +28,8 @@ internal class OfficeTextExport(
     private val edit: (ExecutableToolCall, File, File, String) -> Unit,
     private val resolveSource: (FileScopePath) -> FileScopePath = { it },
 ) : ToolExecutor {
-    private val exporter = DocumentArtifactExport(workspace, staging, ownsTurn, register, ::destination, ::prepare)
+    private val exporter =
+        DocumentArtifactExport(workspace, staging, ownsTurn, register, { destination(requireNotNull(it)) }, ::prepare)
 
     override fun execute(call: ExecutableToolCall): ToolExecutorResult {
         val path =

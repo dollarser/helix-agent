@@ -1,9 +1,11 @@
 package com.hilex.app.mcp
 
+import com.hilex.app.application.tools.SkillReadArguments
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
+import com.hilex.extensions.skills.SkillKey
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
@@ -13,6 +15,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -37,8 +40,18 @@ internal class McpToolDiscovery(
         available: (String, ToolDescriptor) -> Boolean = { _, _ -> true },
     ) : this(registry, { session: String -> { descriptor -> available(session, descriptor) } })
 
-    private val admittedWindows = LinkedHashMap<String, Set<ToolDescriptor>>(16, 0.75f, true)
-    private val loaded = LinkedHashMap<String, List<ToolDescriptor>>(16, 0.75f, true)
+    private data class Window(
+        val tools: Set<ToolDescriptor>,
+        val skillCosts: Map<ToolDescriptor, Long>,
+    )
+
+    private data class Loaded(
+        val tools: List<ToolDescriptor>,
+        val matches: List<ToolDescriptor>,
+    )
+
+    private val admittedWindows = LinkedHashMap<String, Window>(16, 0.75f, true)
+    private val loaded = LinkedHashMap<String, Loaded>(16, 0.75f, true)
 
     private data class SearchTerm(
         val text: String,
@@ -71,11 +84,11 @@ internal class McpToolDiscovery(
         require(source == null || (source.isNotBlank() && source.length <= 200))
         require(category == null || (category.isNotBlank() && category.length <= 200))
         val normalizedQuery = query.trim().lowercase()
-        val catalog = latest()
+        val admitted = admittedWindows[sessionId]?.tools
+        val catalog = latest().filter { admitted != null || !SkillReadArguments.handles(it) }
         val exact =
             catalog.filter { it.name.value.equals(normalizedQuery, ignoreCase = true) }
         val available = availability(sessionId)
-        val admitted = admittedWindows[sessionId]
         val matches =
             if (exact.isEmpty() && normalizedQuery.startsWith("mcp__")) {
                 qualifiedSearch(query.trim(), catalog, limit) {
@@ -151,19 +164,29 @@ internal class McpToolDiscovery(
         matches: List<ToolDescriptor>,
         isAvailable: (ToolDescriptor) -> Boolean,
     ) {
-        val current = latest()
+        val window = admittedWindows[sessionId]
+        val current = latest().filter { window?.tools?.contains(it) ?: !SkillReadArguments.handles(it) }
         val previous =
-            loaded[sessionId].orEmpty().filter {
-                it !in matches && it in current && admittedWindows[sessionId]?.contains(it) != false &&
-                    isAvailable(it)
+            loaded[sessionId]?.tools.orEmpty().filter {
+                it !in matches && it in current && isAvailable(it)
             }
         val available =
             ToolDiscoveryWorkset.complete(matches + previous, current).filter {
-                admittedWindows[sessionId]?.contains(it) != false &&
-                    (it in matches || it in previous || isAvailable(it))
+                it in matches || it in previous || isAvailable(it)
             }
         loaded[sessionId] =
-            if (matches.isEmpty()) previous else ToolDiscoveryWorkset.retain(matches, previous, available)
+            if (matches.isEmpty()) {
+                Loaded(previous, loaded[sessionId]?.matches.orEmpty().filter { it in previous })
+            } else {
+                val costs = admittedWindows[sessionId]?.skillCosts.orEmpty()
+                Loaded(
+                    ToolDiscoveryWorkset.retain(matches, previous, available) {
+                        costs[it]
+                            ?: ToolDiscoveryWorkset.bytes(it)
+                    },
+                    matches,
+                )
+            }
     }
 
     private fun qualifiedSearch(
@@ -226,17 +249,39 @@ internal class McpToolDiscovery(
         sessionId: String,
         admitted: List<ToolDescriptor>,
         defaultNames: Set<String> = emptySet(),
+        skillSelectors: Map<String, SkillKey> = emptyMap(),
     ): List<ToolDescriptor> {
         // One availability read per candidate, outside the shared discovery-window lock.
         // Execution still performs its independent live authorization check.
-        val available = admitted.filter(availability(sessionId))
+        val available =
+            admitted
+                .filter {
+                    skillSelectors.isNotEmpty() || !SkillReadArguments.handles(it)
+                }.filter(availability(sessionId))
+        val skillCosts =
+            available.filter(SkillReadArguments::handles).associateWith {
+                ToolDiscoveryWorkset.bytes(it, skillSelectors)
+            }
         val selected =
             synchronized(this) {
-                admittedWindows[sessionId] = available.toSet()
+                val old = admittedWindows.put(sessionId, Window(available.toSet(), skillCosts))
                 while (admittedWindows.size > MAX_SESSIONS) admittedWindows.remove(admittedWindows.keys.first())
-                loaded[sessionId].orEmpty().filter { it in available }.also { current ->
-                    loaded[sessionId]?.let { loaded[sessionId] = current }
-                }
+                loaded[sessionId]
+                    ?.let { recent ->
+                        val current = recent.tools.filter { it in available }
+                        val matches = recent.matches.filter { it in current }
+                        val retained =
+                            if (old?.skillCosts == skillCosts) {
+                                current
+                            } else {
+                                ToolDiscoveryWorkset.retain(matches, current, current) {
+                                    skillCosts[it]
+                                        ?: ToolDiscoveryWorkset.bytes(it)
+                                }
+                            }
+                        loaded[sessionId] = Loaded(retained, matches)
+                        retained
+                    }.orEmpty()
             }
         // A disable that landed while a tool was in the session window removes it here too —
         // the window replacement re-reads the same shared predicate (ADR section 1.1).
@@ -261,7 +306,7 @@ internal class McpToolDiscovery(
 
     /** Same admitted snapshot as the schemas; capture facts before the App prompt projection. */
     fun catalog(sessionId: String): ToolSourceCatalogSnapshot? {
-        val admitted = synchronized(this) { admittedWindows[sessionId]?.toList().orEmpty() }
+        val admitted = synchronized(this) { admittedWindows[sessionId]?.tools?.toList().orEmpty() }
         val groups =
             admitted
                 .filter(availability(sessionId))
@@ -341,7 +386,7 @@ internal class McpToolDiscovery(
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
                 discovery = ToolDiscoveryHints(category = "tools"),
-            )
+            ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
         registry.register(
             descriptor,

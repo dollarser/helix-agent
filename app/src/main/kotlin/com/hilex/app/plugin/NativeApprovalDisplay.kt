@@ -51,8 +51,16 @@ internal object NativeApprovalDisplay {
     /** Only known identity fields, never commands, entered text, URL queries or a generic JSON fallback. */
     internal fun concreteTarget(card: ApprovalCardUi): String? {
         val args = Json.parseToJsonElement(card.arguments) as? JsonObject
+        if (card.toolName == "documents_html_to_pdf" && args != null && "filename" !in args) return "scope:app:output/"
+        return concreteTargetField(card.toolName, args)
+    }
+
+    private fun concreteTargetField(
+        toolName: String,
+        args: JsonObject?,
+    ): String? {
         val field =
-            when (card.toolName) {
+            when (toolName) {
                 "ui_launch", "ui_apps" -> "packageName"
                 "read", "write", "edit", "view_image" -> "path"
                 "documents_edit" -> ToolPurpose.officeEditTargetField(args)
@@ -61,7 +69,7 @@ internal object NativeApprovalDisplay {
             } ?: return null
         val target = (args?.get(field) as? JsonPrimitive)?.takeIf { it.isString }?.content
         return target?.takeIf { safeTarget(it, field) }?.let {
-            if (card.toolName == "documents_edit" && field == "filename") "scope:app:output/$it" else it
+            if (toolName == "documents_edit" && field == "filename") "scope:app:output/$it" else it
         }
     }
 

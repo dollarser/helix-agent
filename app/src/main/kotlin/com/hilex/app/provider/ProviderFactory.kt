@@ -97,9 +97,12 @@ class ProviderFactory(
         BuiltInModel.validate(config)
         val accountWire = (builtInWire as? com.hilex.app.account.BuiltInAccountWire)?.newInvocation() ?: builtInWire
         val adapter =
-            OpenAiChatProvider(config, credentials, BuiltInInferenceRouting(accountWire), chatImages(config)) {
-                HilexLunaRequestContract.budgetToolHistory(it, responses = false)
-            }
+            OpenAiChatProvider(
+                config,
+                credentials,
+                BuiltInInferenceRouting(accountWire),
+                chatImages(config),
+            )
         return BuiltInModelProvider(
             adapter,
             responses =
@@ -114,7 +117,7 @@ class ProviderFactory(
                     BuiltInInferenceRouting(accountWire),
                     responsesImages(config),
                     bundledNativeSearch = true,
-                ) { HilexLunaRequestContract.budgetToolHistory(it, responses = true) },
+                ),
             catalog = {
                 com.hilex.provider.api.ModelCatalogDiscovery.fetch(
                     accountWire,

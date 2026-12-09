@@ -5,7 +5,6 @@ import com.hilex.provider.api.CredentialLookup
 import com.hilex.provider.api.ProviderConfig
 import com.hilex.provider.api.ProviderDescriptor
 import com.hilex.provider.api.ProviderToolNames
-import com.hilex.provider.api.RequestEncoder
 import com.hilex.provider.api.StreamDecoder
 import com.hilex.provider.api.WireModelProvider
 import com.hilex.provider.api.resolveCredential
@@ -32,8 +31,7 @@ public class OpenAiResponsesProvider(
     credentials: CredentialLookup,
     wire: WireClient,
     imageResolver: ImageResolver,
-    bundledNativeSearch: Boolean = false,
-    adaptEncoder: (RequestEncoder) -> RequestEncoder,
+    bundledNativeSearch: Boolean,
 ) : WireModelProvider(
         descriptor =
             ProviderDescriptor(
@@ -45,11 +43,9 @@ public class OpenAiResponsesProvider(
         credentials = credentials,
         wire = wire,
         encoder =
-            adaptEncoder(
-                ResponsesRequestEncoder(
-                    imageResolver,
-                    bundledNativeSearch || supportsNativeWebSearch(config),
-                ),
+            ResponsesRequestEncoder(
+                imageResolver,
+                bundledNativeSearch || supportsNativeWebSearch(config),
             ),
         newDecoder = { ResponsesStreamDecoder() },
         secretAlias = (config.auth as? com.hilex.core.model.ProviderAuth.Secret)?.alias,
@@ -60,7 +56,7 @@ public class OpenAiResponsesProvider(
         credentials: CredentialLookup,
         wire: WireClient,
         imageResolver: ImageResolver,
-    ) : this(config, credentials, wire, imageResolver, adaptEncoder = { it })
+    ) : this(config, credentials, wire, imageResolver, false)
 
     init {
         require(config.protocol == ProviderProtocol.OPENAI_RESPONSES) {

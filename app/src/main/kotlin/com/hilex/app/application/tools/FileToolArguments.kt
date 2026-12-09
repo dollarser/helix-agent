@@ -130,31 +130,25 @@ internal object FileToolArguments {
     }
 
     fun modelSchema(descriptor: ToolDescriptor): ModelToolSchema {
-        if (!handles(descriptor)) {
-            return ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
-        }
-        val schema = if (descriptor.name.value == HtmlPdfTool.NAME) HtmlPdfTool.modelInputSchema() else descriptor.inputSchema
-        val pathHelp =
-            if (descriptor.name.value == "skills_run") {
-                "Use the current session working directory or an explicit scope reference for workspace."
-            } else if (descriptor.name.value in fileTools) {
-                com.hilex.tools.files.FILE_PATH_HELP
+        val schema = descriptor.modelInputSchema
+        val name = descriptor.name.value
+        val field = if (name == "skills_run") "workspace" else "path"
+        val properties = schema["properties"] as? JsonObject
+        val parameter = properties?.get(field) as? JsonObject
+        val needsPathHint = handles(descriptor) && name !in fileTools && name != "bash"
+        val modelInput =
+            if (needsPathHint && parameter != null) {
+                val hint = "Use paths relative to the current session working directory or explicit scope references."
+                val description =
+                    listOfNotNull(
+                        (parameter["description"] as? JsonPrimitive)?.content,
+                        hint,
+                    ).joinToString(" ")
+                val updated = JsonObject(parameter + ("description" to JsonPrimitive(description)))
+                JsonObject(schema + ("properties" to JsonObject(properties + (field to updated))))
             } else {
-                "Use paths relative to the current session working directory or explicit scope references."
+                schema
             }
-        val versionHelp =
-            when (descriptor.name.value) {
-                "edit" -> "For replaceAll=true, read the target first. Helix checks the observed version."
-                "write" -> "For overwrite=true or append=true, read the target first. Helix checks its version."
-                else -> null
-            }
-        val description =
-            listOfNotNull((schema["description"] as? JsonPrimitive)?.content, pathHelp, versionHelp)
-                .joinToString(" ")
-        return ModelToolSchema(
-            descriptor.name,
-            descriptor.description,
-            JsonObject(schema + ("description" to JsonPrimitive(description))).toString(),
-        )
+        return ModelToolSchema(descriptor.name, descriptor.description, modelInput.toString())
     }
 }

@@ -248,7 +248,7 @@ class SessionToolEffectClassifierTest {
             setOf(OperationEffect.FILE_MUTATION_WORKSPACE, OperationEffect.FILE_READ_EXTERNAL),
             classifier
                 .classify(
-                    request("""{"filename":"report.pdf","path":"scope:other:secret.html"}"""),
+                    request("""{"path":"scope:other:secret.html"}"""),
                     tool,
                 ).footprint.effects,
         )

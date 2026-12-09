@@ -49,7 +49,7 @@ public fun interface ImageResolver {
  * Encodes a [ModelRequest] into an OpenAI Chat Completions request body
  * (HXA-023, doc 02 section 6.2). Independent implementation: the request
  * shape is the Chat Completions one — `messages` with role-based content,
- * `tools` nested under `function`, `max_tokens` (not `max_output_tokens`),
+ * `tools` nested under `function`, the endpoint’s Chat output-limit field,
  * and `stream_options.include_usage` so the stream carries the final usage
  * chunk the decoder maps to [com.hilex.core.model.ModelEvent.Usage].
  *
@@ -70,7 +70,10 @@ public fun interface ImageResolver {
  */
 public class ChatCompletionsRequestEncoder(
     public val imageResolver: ImageResolver,
+    private val completionTokenLimit: Boolean,
 ) : RequestEncoder {
+    public constructor(imageResolver: ImageResolver) : this(imageResolver, false)
+
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Synthetic observations follow the entire result batch; persisted user intent is unchanged. */
@@ -151,7 +154,9 @@ public class ChatCompletionsRequestEncoder(
                 }
             }
             request.temperature?.let { put("temperature", JsonPrimitive(it)) }
-            request.maxOutputTokens?.let { put("max_tokens", JsonPrimitive(it)) }
+            request.maxOutputTokens?.let {
+                put(if (completionTokenLimit) "max_completion_tokens" else "max_tokens", JsonPrimitive(it))
+            }
             request.seed?.let { put("seed", JsonPrimitive(it)) }
             if (request.stopSequences.isNotEmpty()) {
                 putJsonArray("stop") { request.stopSequences.forEach { add(JsonPrimitive(it)) } }

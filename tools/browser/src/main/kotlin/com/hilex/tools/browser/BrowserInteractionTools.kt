@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -66,7 +67,7 @@ object BrowserClickTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {
@@ -115,7 +116,10 @@ object BrowserTypeTool {
                             )
                             put(
                                 "text",
-                                stringSchema(MAX_TYPE_TEXT, "Literal text; empty clears in replace mode."),
+                                stringSchema(
+                                    MAX_TYPE_TEXT,
+                                    "Up to $MAX_TYPE_TEXT characters. Empty text clears in replace mode.",
+                                ),
                             )
                             put(
                                 "mode",
@@ -150,7 +154,7 @@ object BrowserTypeTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {
@@ -250,11 +254,18 @@ object BrowserScrollTool {
                     properties =
                         buildJsonObject {
                             put("tabId", stringSchema(MAX_TAB_ID, "The tab to scroll."))
-                            put("dx", integerSchema("Horizontal scroll in CSS pixels.", -MAX_SCROLL_PX, MAX_SCROLL_PX))
+                            put(
+                                "dx",
+                                integerSchema(
+                                    "Horizontal CSS pixels, -$MAX_SCROLL_PX to $MAX_SCROLL_PX.",
+                                    -MAX_SCROLL_PX,
+                                    MAX_SCROLL_PX,
+                                ),
+                            )
                             put(
                                 "dy",
                                 integerSchema(
-                                    "Vertical scroll in px (positive = down).",
+                                    "Vertical CSS pixels, -$MAX_SCROLL_PX to $MAX_SCROLL_PX. Positive scrolls down.",
                                     -MAX_SCROLL_PX,
                                     MAX_SCROLL_PX,
                                 ),
@@ -281,7 +292,7 @@ object BrowserScrollTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge): ToolExecutor =
         object : ToolExecutor {

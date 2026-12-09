@@ -99,9 +99,7 @@ object ImageNormalizer {
         rawFile: Path,
         rawMediaType: String,
         targetDir: Path,
-        screenshotByteTarget: Int? = null,
     ): NormalizationOutcome {
-        require(screenshotByteTarget == null || screenshotByteTarget in 1..VisionLimits.MAX_NORMALIZED_RAW_BYTES)
         val file = rawFile.toFile()
         if (!file.isFile) {
             return NormalizationOutcome.Failed(NormalizationCode.UNREADABLE, "missing")
@@ -142,7 +140,7 @@ object ImageNormalizer {
         var oriented: Bitmap = bitmap
         return try {
             oriented = applyOrientation(bitmap, file)
-            encodeWithinBudget(oriented, rawMediaType, targetDir.toFile(), screenshotByteTarget)
+            encodeWithinBudget(oriented, rawMediaType, targetDir.toFile(), VisionLimits.MAX_NORMALIZED_RAW_BYTES)
         } catch (_: OutOfMemoryError) {
             NormalizationOutcome.Failed(NormalizationCode.DECODE_OUT_OF_MEMORY, "image transformation out of memory")
         } finally {
@@ -225,19 +223,18 @@ object ImageNormalizer {
         "SwallowedException",
         "TooGenericExceptionCaught",
     ) // scale × quality ladder; a platform compress failure is a closed budget step
-    private fun encodeWithinBudget(
+    internal fun encodeWithinBudget(
         bitmap: Bitmap,
         rawMediaType: String,
         targetDir: File,
-        screenshotByteTarget: Int?,
+        budget: Int,
     ): NormalizationOutcome {
-        val budget = screenshotByteTarget ?: VisionLimits.MAX_NORMALIZED_RAW_BYTES
         var current = bitmap
         // An attempt owns its directory exclusively. No caller-supplied basename or
         // concurrent normalization can target an existing raw or published image.
         val attempt = Files.createTempDirectory(targetDir.toPath(), "image-").toFile()
         var published = false
-        val (format, ext) = formatOf(if (screenshotByteTarget != null) "image/jpeg" else rawMediaType)
+        val (format, ext) = formatOf(rawMediaType)
         val longEdge = max(bitmap.width, bitmap.height)
         try {
             for (edge in generateSequence(longEdge, ::nextLongEdge)) {

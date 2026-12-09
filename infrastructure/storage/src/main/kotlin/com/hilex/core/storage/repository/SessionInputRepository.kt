@@ -235,6 +235,11 @@ class SessionInputRepository internal constructor(
         return transaction {
             val old = editable(inputId, expectedRevision) ?: return@transaction false
             if (old.inputOrigin != "USER" || replacement.delegation != null) return@transaction false
+            if (InputSkillActivations.hasNameConflict(replacement.skillActivations) &&
+                replacement.skillActivations != InputSkillActivations.decode(old.skillActivationsJson)
+            ) {
+                return@transaction false
+            }
             require(replacement.sessionId == old.sessionId)
             // A stale Steer may be edited while parked, but it cannot resume or be consumed.
             if (!validAttachments(replacement) || !targetOwned(replacement.sessionId, replacement.expectedTurnId)) {
@@ -489,6 +494,10 @@ class SessionInputRepository internal constructor(
 
     private fun acceptanceFailure(spec: SessionInputSpec): String? =
         when {
+            InputSkillActivations.hasNameConflict(spec.skillActivations) -> {
+                InputSkillActivations.NAME_CONFLICT
+            }
+
             spec.delegation != null && !SessionInputDelegation(database).validAcceptance(spec) -> {
                 "SESSION_DELEGATION_UNAVAILABLE"
             }

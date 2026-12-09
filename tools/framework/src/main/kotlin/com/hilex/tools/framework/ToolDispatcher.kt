@@ -92,6 +92,8 @@ data class ToolDispatchRequest(
     val modelCallId: String? = null,
     val logOperationClass: ToolOperationClass? = null,
     val queuedNanos: Long? = null,
+    /** Original model request bindings for Skill list annotations; never accepted from tool arguments. */
+    val skillListBindings: Map<String, Map<String, String>> = emptyMap(),
 )
 
 /**
@@ -1085,6 +1087,7 @@ class ToolDispatcher(
             cancel = request.cancel,
             sessionId = request.sessionId,
             turnId = request.turnId,
+            skillListBindings = request.skillListBindings,
             observedFileVersion = request.observedFileVersion,
             authorizationScopeRef = request.scope?.toScopeRef(),
             agentMode = request.mode,

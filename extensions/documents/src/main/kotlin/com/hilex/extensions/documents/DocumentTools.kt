@@ -17,6 +17,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolImagePublication
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.VisualPreparationException
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -29,7 +30,6 @@ import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -256,7 +256,7 @@ object DocumentTools {
                         },
                 ),
             discoveryCompanions = names.filter { it != "documents_$operation" }.map(::ToolName).toSet(),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun outputSchema(operation: String): JsonObject {
         val required = mutableListOf("documentRef", "sourcePath", "sourceSha256", "format")

@@ -6,6 +6,7 @@ import com.hilex.app.APP_SCOPE_ID
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.core.workspace.WorkspaceLayout
+import com.hilex.extensions.documents.DocumentException
 import com.hilex.extensions.documents.DocumentLimits
 import com.hilex.extensions.documents.HtmlPdfTool
 import com.hilex.tools.framework.ExecutableToolCall
@@ -20,6 +21,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.ByteBuffer
+import java.util.UUID
 
 /** Render into a private disposable file; never hand a user path or open destination to the renderer. */
 internal class HtmlPdfExport(
@@ -31,7 +33,9 @@ internal class HtmlPdfExport(
     private val verify: (File) -> Unit = ::verifyPdf,
 ) : ToolExecutor {
     private val exporter =
-        DocumentArtifactExport(workspace, staging, ownsTurn, register, ::destination) { call, file, _ ->
+        DocumentArtifactExport(workspace, staging, ownsTurn, register, { filename ->
+            destination(filename ?: "report-${UUID.randomUUID()}.pdf")
+        }) { call, file, _ ->
             renderChecked(call, source(call), file)
             require(file.length() in 1..HtmlPdfTool.PDF_BYTES.toLong())
             verify(file)
@@ -40,18 +44,24 @@ internal class HtmlPdfExport(
 
     override fun execute(call: ExecutableToolCall) = exporter.execute(call)
 
+    private fun checkHtmlSize(size: Long) {
+        if (size > HtmlPdfTool.HTML_BYTES) throw DocumentException("HTML_BYTE_LIMIT")
+    }
+
     private fun source(call: ExecutableToolCall): String {
         val inline = call.args["html"]?.jsonPrimitive?.content
         val path = call.args["path"]?.jsonPrimitive?.content
-        require((inline == null) != (path == null))
+        if ((inline == null) == (path == null)) throw DocumentException("EXPECTED_EXACTLY_ONE_HTML_SOURCE")
         if (inline != null) {
-            require(inline.isNotBlank() && inline.toByteArray().size <= HtmlPdfTool.HTML_BYTES)
+            require(inline.isNotBlank())
+            checkHtmlSize(inline.toByteArray().size.toLong())
             return inline
         }
         val bytes = ByteArrayOutputStream()
         val reference = FileScopePath.fromModelReference(requireNotNull(path))
         val stat = workspace.stat(reference)
-        require(stat.isRegularFile && stat.sizeBytes <= HtmlPdfTool.HTML_BYTES)
+        require(stat.isRegularFile)
+        checkHtmlSize(stat.sizeBytes)
         workspace.openRead(reference).use {
             copyDocumentBytes(call, it, bytes, HtmlPdfTool.HTML_BYTES)
         }
@@ -79,6 +89,8 @@ internal class HtmlPdfExport(
     }
 
     companion object {
+        val outputDirectory = FileScopePath(APP_SCOPE_ID, WorkspaceLayout.OUTPUT)
+
         fun destination(filename: String) =
             FileScopePath(APP_SCOPE_ID, "${WorkspaceLayout.OUTPUT}/${HtmlPdfTool.outputLeaf(filename)}")
     }

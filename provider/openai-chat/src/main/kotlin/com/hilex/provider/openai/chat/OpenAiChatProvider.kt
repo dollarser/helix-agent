@@ -5,7 +5,6 @@ import com.hilex.provider.api.CredentialLookup
 import com.hilex.provider.api.ProviderConfig
 import com.hilex.provider.api.ProviderDescriptor
 import com.hilex.provider.api.ProviderToolNames
-import com.hilex.provider.api.RequestEncoder
 import com.hilex.provider.api.StreamDecoder
 import com.hilex.provider.api.WireModelProvider
 import com.hilex.provider.api.resolveCredential
@@ -33,7 +32,6 @@ public class OpenAiChatProvider(
     credentials: CredentialLookup,
     wire: WireClient,
     imageResolver: ImageResolver,
-    adaptEncoder: (RequestEncoder) -> RequestEncoder,
 ) : WireModelProvider(
         descriptor =
             ProviderDescriptor(
@@ -44,18 +42,15 @@ public class OpenAiChatProvider(
             ),
         credentials = credentials,
         wire = wire,
-        encoder = adaptEncoder(ChatCompletionsRequestEncoder(imageResolver)),
+        encoder =
+            ChatCompletionsRequestEncoder(
+                imageResolver,
+                config.endpoint.full.trimEnd('/') in COMPLETION_TOKEN_ENDPOINTS,
+            ),
         newDecoder = { ChatCompletionsStreamDecoder() },
         secretAlias = (config.auth as? com.hilex.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
     ) {
-    public constructor(
-        config: ProviderConfig,
-        credentials: CredentialLookup,
-        wire: WireClient,
-        imageResolver: ImageResolver,
-    ) : this(config, credentials, wire, imageResolver, { it })
-
     init {
         require(config.protocol == ProviderProtocol.OPENAI_CHAT_COMPLETIONS) {
             "OpenAiChatProvider requires protocol OPENAI_CHAT_COMPLETIONS, got ${config.protocol}"
@@ -79,6 +74,8 @@ public class OpenAiChatProvider(
         secretAlias?.let { mapOf("Authorization" to "Bearer ${resolveCredential(credentials, it)}") }.orEmpty()
 
     internal companion object {
+        private val COMPLETION_TOKEN_ENDPOINTS = setOf("https://api.openai.com:443/v1", "https://api.hilex.me:443/v1")
+
         const val STREAM_PATH = "chat/completions"
         const val MODELS_PATH = "models"
     }

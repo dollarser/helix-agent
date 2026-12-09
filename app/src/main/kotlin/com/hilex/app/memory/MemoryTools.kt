@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -47,7 +48,7 @@ internal object MemoryTools {
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                     origin = ToolOrigin.BuiltInOrigin,
                     discovery = ToolDiscoveryHints(category = "memory"),
-                )
+                ).withModelInputShape(fieldDescriptions = true)
 
             registry.register(
                 descriptor,
@@ -58,15 +59,24 @@ internal object MemoryTools {
         }
     }
 
+    private fun enumField(
+        values: List<String>,
+        description: String,
+    ) = buildJsonObject {
+        put("type", "string")
+        put("enum", JsonArray(values.map(::JsonPrimitive)))
+        put("description", description)
+    }
+
     private fun schema(name: String): JsonObject {
         val fields =
             linkedMapOf(
                 "scope" to
-                    Json
-                        .parseToJsonElement(
-                            """{"type":"string","enum":["global","project"],
-            "description":"Memory scope; project requires the trusted current project identity, never a path."}""",
-                        ).jsonObject,
+                    enumField(
+                        listOf("global", "project"),
+                        "Use global or project. The project scope requires the trusted current project identity, " +
+                            "never a path.",
+                    ),
             )
         if (name != "memory_list" && name != "memory_search") {
             fields["path"] =
@@ -86,10 +96,10 @@ internal object MemoryTools {
         }
         if (name == "memory_write") {
             fields["type"] =
-                Json
-                    .parseToJsonElement(
-                        """{"type":"string","enum":["user","feedback","project","reference"]}""",
-                    ).jsonObject
+                enumField(
+                    listOf("user", "feedback", "project", "reference"),
+                    "Use user, feedback, project or reference.",
+                )
             fields["source"] = MemoryToolSchemas.text(256, "Human-readable provenance of the memory, not authority.")
             fields["body"] =
                 MemoryToolSchemas.text(32000, "Body text without frontmatter; the host generates metadata.")

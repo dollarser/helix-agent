@@ -16,6 +16,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -41,7 +42,7 @@ internal object HelixSettingsApplyTool {
                 Json
                     .parseToJsonElement(
                         """{"type":"object","properties":{
-            "mode":{"type":"string","enum":["CHAT","PLAN","ACT","GOAL"]},
+            "mode":{"type":"string","description":"Use CHAT, PLAN, ACT or GOAL.","enum":["CHAT","PLAN","ACT","GOAL"]},
             "providerId":{"type":"string","maxLength":256},
             "model":{"type":"string","maxLength":256},
             "reasoning":{"type":"string","maxLength":32,"pattern":"^[A-Za-z][A-Za-z0-9_-]{0,31}$"}
@@ -56,7 +57,7 @@ internal object HelixSettingsApplyTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "settings"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun register(
         registry: ToolRegistry,

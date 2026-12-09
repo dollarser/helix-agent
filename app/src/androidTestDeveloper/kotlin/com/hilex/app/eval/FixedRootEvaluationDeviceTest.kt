@@ -5,13 +5,13 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.core.model.AssistantToolCall
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SecretAlias
@@ -117,7 +117,7 @@ class FixedRootEvaluationDeviceTest {
         var events = emptyList<ModelEvent>()
         val tools =
             fixture.tools.descriptors().map {
-                ModelToolSchema(it.name, it.description, it.inputSchema.toString())
+                ToolModelSchemaProjection.project(it)
             }
         repeat(4) { round ->
             events =

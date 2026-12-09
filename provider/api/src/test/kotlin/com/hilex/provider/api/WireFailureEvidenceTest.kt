@@ -29,23 +29,14 @@ class WireFailureEvidenceTest {
             assertEquals("req_123", failure.diagnostic?.requestId)
         }
 
-    @Test fun sizeRecoveryRequiresCompleteEvidenceAndNoPendingCooldown() =
+    @Test fun sizeRejectionRetainsHttpStatusEvenWithATruncatedErrorBody() =
         runBlocking {
-            for ((headers, text, expected) in listOf(
-                Triple(emptyMap(), "x".repeat(8192), true),
-                Triple(emptyMap(), "x".repeat(8193), false),
-                Triple(
-                    emptyMap(),
-                    """{"error_code":"invalid_request_error","error":{"code":"invalid_api_key"}}""",
-                    false,
-                ),
-                Triple(mapOf("Retry-After" to listOf("5")), "too large", false),
-            )) {
-                val evidence = WireFailureEvidence()
-                evidence.response = WireResponse(413, headers, response(text).body)
-                evidence.httpError()
-                assertEquals(expected, evidence.allowsSizeRecovery)
-            }
+            val evidence = WireFailureEvidence()
+            evidence.response = WireResponse(413, emptyMap(), response("x".repeat(8193)).body)
+            val failure = evidence.httpError()
+            assertEquals(413, failure.diagnostic?.httpStatus)
+            assertFalse(failure.retryable)
+            assertEquals(ErrorBodyState.TRUNCATED, failure.diagnostic?.errorBodyState)
         }
 
     @Test fun selectedErrorFieldsAreSanitizedWithoutRetainingTheOtherBodyFields() =

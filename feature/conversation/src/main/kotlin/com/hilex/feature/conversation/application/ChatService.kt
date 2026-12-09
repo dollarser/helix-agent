@@ -50,6 +50,7 @@ import com.hilex.core.model.input.ConversationReferenceSnapshotInput
 import com.hilex.core.model.input.InputAttachment
 import com.hilex.core.model.input.InputAttachmentLimits
 import com.hilex.core.model.input.InputRecoveryStore
+import com.hilex.core.model.input.InputSkillActivations
 import com.hilex.core.model.input.SessionInputDelivery
 import com.hilex.core.model.input.SessionInputSpec
 import com.hilex.core.policy.DiagnosticRedaction
@@ -1236,15 +1237,11 @@ class ChatService(
                     inputCache.read(expectedSessionId)
                         ?: ChatSubmission(expectedSessionId, 0, idGenerator(), "")
                 if (old.revisedMessageId != null) return@withLock false
-                val retained =
-                    old.skillActivations.filterNot {
-                        it.source == item.source && it.name == item.name && it.snapshotHash == item.snapshotHash &&
-                            it.ownerId == item.ownerId
-                    }
-                if (retained.size >= 4) return@withLock false
+                val selected =
+                    InputSkillActivations.select(old.skillActivations, item) { it.name } ?: return@withLock false
                 val next =
                     old.copy(
-                        skillActivations = retained + item,
+                        skillActivations = selected,
                         revision = ComposerEditClock.next(old.revision),
                         clientRequestId = idGenerator(),
                     )
@@ -2152,7 +2149,8 @@ class ChatService(
                         } else if (pendingSubmission != null || pendingInputResume != null || preparingDraft) {
                             ChatSubmissionOutcome.Rejected("CONFIRMATION_PENDING")
                         } else {
-                            completedSubmission(request) ?: sendNow(request.text, submission = request, textOnly = true)
+                            priorReceiptOrSkillConflict(request)
+                                ?: sendNow(request.text, submission = request, textOnly = true)
                         }
                     }
                 ChatSubmissionReceipt(request, outcome)
@@ -2202,7 +2200,7 @@ class ChatService(
         attachmentDestination: String?,
     ): ChatSubmissionOutcome {
         if (openSessionId != request.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
-        completedSubmission(request)?.let { return it }
+        priorReceiptOrSkillConflict(request)?.let { return it }
         if (pendingInputResume != null) return ChatSubmissionOutcome.Rejected("CONFIRMATION_PENDING")
         if (pendingSubmission != null) {
             return if (pendingSubmission == request) {
@@ -2295,6 +2293,13 @@ class ChatService(
         conversation: Boolean,
         knowledge: Boolean,
     ): Boolean = toolCalls.referenceToolsAvailable(sessionId, conversation, knowledge)
+
+    private fun priorReceiptOrSkillConflict(request: ChatSubmission): ChatSubmissionOutcome? =
+        completedSubmission(request) ?: if (InputSkillActivations.hasNameConflict(request.skillActivations)) {
+            ChatSubmissionOutcome.Rejected(InputSkillActivations.NAME_CONFLICT)
+        } else {
+            null
+        }
 
     private fun completedSubmission(request: ChatSubmission): ChatSubmissionOutcome? {
         inputCommands.receipt(request.clientRequestId)?.let {

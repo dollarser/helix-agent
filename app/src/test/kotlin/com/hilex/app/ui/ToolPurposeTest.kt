@@ -7,6 +7,10 @@ import org.junit.Test
 import com.hilex.feature.conversation.R as ConversationR
 
 class ToolPurposeTest {
+    @Test fun unnamedPdfShowsTheOutputDirectory() {
+        assertEquals("scope:app:output/", ToolPurpose.target("""{"html":"private"}""", "documents_html_to_pdf"))
+    }
+
     @Test fun mobileActionsDescribeTheActualStepWithoutShowingInputPayloads() {
         assertEquals(ConversationR.string.tool_purpose_launch, ToolPurpose.actionRes("ui_launch"))
         assertEquals(ConversationR.string.tool_purpose_snapshot, ToolPurpose.actionRes("ui_snapshot"))

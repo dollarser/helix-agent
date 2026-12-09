@@ -12,6 +12,9 @@ import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 import com.hilex.extensions.plugin.PluginEndpoint
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
+import com.hilex.extensions.skills.SkillTools
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.RemoteToolNames
 import com.hilex.tools.framework.ToolDescriptor
@@ -121,17 +124,64 @@ class McpToolDiscoveryTest {
         assertFalse(discovery.visible("other", registry.all(), defaults).any { it.name.value.startsWith("session_") })
     }
 
+    @Test fun growingSkillNameEnumRecostsTheRecentWorksetWithoutDroppingTheNewMatch() {
+        val reader =
+            SkillTools
+                .descriptors()
+                .single { it.name.value == "skills_read" }
+        val list =
+            SkillTools
+                .descriptors()
+                .single { it.name.value == "skills_list" }
+        listOf(reader, list).forEach(::registerFixture)
+        val key =
+            SkillKey(
+                SkillSource.BUILT_IN,
+                "guide",
+                "1".repeat(64),
+            )
+        val small = mapOf(key.name to key)
+        val large =
+            (1..1600).associate { i ->
+                val name = "guide-${"a".repeat(40)}-$i"
+                name to key.copy(name = name)
+            }
+        discovery.visible("s", registry.all(), skillSelectors = small)
+        discovery.search("s", "skills_read", 1)
+        discovery.search("s", "skills_list", 1)
+        assertTrue(reader in discovery.visible("s", registry.all(), skillSelectors = small))
+        assertEquals(listOf(search, list), discovery.visible("s", registry.all(), skillSelectors = large))
+        discovery.search("s", "skills_read", 1)
+        assertEquals(listOf(search, reader), discovery.visible("s", registry.all(), skillSelectors = large))
+        discovery.search("s", "skills_list", 1)
+        assertEquals(listOf(search, list), discovery.visible("s", registry.all(), skillSelectors = large))
+    }
+
     @Test fun skillReadersAndManagementCanBeDiscoveredWithoutEagerSchemas() {
-        com.hilex.extensions.skills.SkillTools
+        SkillTools
             .descriptors()
             .forEach(::registerFixture)
         val all = registry.all()
-        assertEquals(listOf(search), discovery.visible("s", all))
+        val key =
+            SkillKey(
+                SkillSource.BUILT_IN,
+                "guide",
+                "1".repeat(64),
+            )
+        val selectors = mapOf(key.name to key)
+        assertEquals(listOf(search), discovery.visible("s", all, skillSelectors = selectors))
         for (name in listOf("skills_list", "skills_enable", "skills_read", "skills_read_resource")) {
             assertEquals(listOf(name), discovery.search("s", name, 1).map { it.name.value })
-            assertTrue(discovery.visible("s", all).any { it.name.value == name })
+            assertTrue(discovery.visible("s", all, skillSelectors = selectors).any { it.name.value == name })
         }
         assertEquals(listOf(search), discovery.visible("other", all))
+        assertTrue(discovery.search("other", "skills_read", 1).isEmpty())
+        val revised = discovery.visible("s", all, all.map { it.name.value }.toSet()).map { it.name.value }
+        assertTrue("skills_list" in revised && "skills_enable" in revised)
+        for (name in listOf("skills_read", "skills_read_resource", "skills_scripts")) {
+            assertFalse(name in revised)
+            assertTrue(discovery.search("s", name, 1).isEmpty())
+        }
     }
 
     @Test fun discoveringGoalMutationLoadsOnlyItsAdmittedReadPrerequisiteInThatSession() {
@@ -212,6 +262,7 @@ class McpToolDiscoveryTest {
         search.copy(
             name = ToolName("mcp_catalog_tool_$index"),
             description = "catalog operation $index",
+            modelInputOverride = null,
             operationClass = ToolOperationClass.NETWORK,
             origin = ToolOrigin.McpOrigin("catalog", "2025-03-26", "a".repeat(64)),
         )

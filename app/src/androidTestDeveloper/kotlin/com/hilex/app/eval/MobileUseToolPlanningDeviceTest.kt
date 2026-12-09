@@ -3,13 +3,13 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AssistantToolCall
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
 import kotlinx.coroutines.Dispatchers
@@ -47,14 +47,15 @@ class MobileUseToolPlanningDeviceTest {
                     .snapshot()
                     .map { it.descriptor }
                     .filter { it.name.value.startsWith("ui_") }
-            assertTrue(
-                descriptors
-                    .single { it.name.value == "ui_apps" }
-                    .inputSchema
-                    .toString()
-                    .contains("query"),
-            )
-            val schemas = descriptors.map { ModelToolSchema(it.name, it.description, it.inputSchema.toString()) }
+            val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
+            val apps = schemas.single { it.name.value == "ui_apps" }
+            val properties =
+                Json
+                    .parseToJsonElement(apps.inputSchemaJson)
+                    .jsonObject
+                    .getValue("properties")
+                    .jsonObject
+            assertTrue("query" in properties)
             val provider = c.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)
             val guidance =
                 app.assets

@@ -9,6 +9,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -49,56 +50,59 @@ internal object ProviderSetupTool {
         buildJsonObject {
             put("type", "string")
             put("enum", JsonArray(values.map(::JsonPrimitive)))
+            put("description", "Allowed values: ${values.joinToString()}.")
         }
 
     fun descriptor(subscriptionIds: List<String> = SubscriptionProviderModule.providerIds) =
-        DevicePageTool.descriptor().copy(
-            name = ToolName(NAME),
-            description =
-                "Open the native custom provider editor or a supported subscription login entry. " +
-                    "Use only public configuration. Never request or pass keys, tokens, passwords, " +
-                    "credential-bearing URLs or headers. The user enters credentials privately and chooses Save " +
-                    "or Login. navigation-requested does not prove save, login or connection.",
-            inputSchema =
-                buildJsonObject {
-                    put("type", "object")
-                    put(
-                        "properties",
-                        buildJsonObject {
-                            val kinds =
-                                if (subscriptionIds.isEmpty()) {
-                                    listOf(
-                                        "custom",
-                                    )
-                                } else {
-                                    listOf("custom", "subscription")
-                                }
-                            put("kind", choices(kinds))
-                            put("protocol", choices(ProviderProtocol.entries.map { it.name }))
-                            put("name", text(128))
-                            put("endpoint", text(4096))
-                            put("model", text(256))
-                            if (subscriptionIds.isNotEmpty()) put("subscription", choices(subscriptionIds))
-                        },
-                    )
-                    put("required", JsonArray(listOf(JsonPrimitive("kind"))))
-                    put("additionalProperties", false)
-                },
-            outputSchema =
-                buildJsonObject {
-                    put("type", "object")
-                    put("properties", buildJsonObject { put("status", choices(listOf("navigation-requested"))) })
-                    put("required", JsonArray(listOf(JsonPrimitive("status"))))
-                    put("additionalProperties", false)
-                },
-            discovery =
-                ToolDiscoveryHints(
-                    category = "settings",
-                    keywords =
-                        setOf("provider", "subscription login") +
-                            subscriptionIds.map { it.removePrefix("subscription-") },
-                ),
-        )
+        DevicePageTool
+            .descriptor()
+            .copy(
+                name = ToolName(NAME),
+                description =
+                    "Open the native custom provider editor or a supported subscription login entry. " +
+                        "Use only public configuration. Never request or pass keys, tokens, passwords, " +
+                        "credential-bearing URLs or headers. The user enters credentials privately and chooses Save " +
+                        "or Login. navigation-requested does not prove save, login or connection.",
+                inputSchema =
+                    buildJsonObject {
+                        put("type", "object")
+                        put(
+                            "properties",
+                            buildJsonObject {
+                                val kinds =
+                                    if (subscriptionIds.isEmpty()) {
+                                        listOf(
+                                            "custom",
+                                        )
+                                    } else {
+                                        listOf("custom", "subscription")
+                                    }
+                                put("kind", choices(kinds))
+                                put("protocol", choices(ProviderProtocol.entries.map { it.name }))
+                                put("name", text(128))
+                                put("endpoint", text(4096))
+                                put("model", text(256))
+                                if (subscriptionIds.isNotEmpty()) put("subscription", choices(subscriptionIds))
+                            },
+                        )
+                        put("required", JsonArray(listOf(JsonPrimitive("kind"))))
+                        put("additionalProperties", false)
+                    },
+                outputSchema =
+                    buildJsonObject {
+                        put("type", "object")
+                        put("properties", buildJsonObject { put("status", choices(listOf("navigation-requested"))) })
+                        put("required", JsonArray(listOf(JsonPrimitive("status"))))
+                        put("additionalProperties", false)
+                    },
+                discovery =
+                    ToolDiscoveryHints(
+                        category = "settings",
+                        keywords =
+                            setOf("provider", "subscription login") +
+                                subscriptionIds.map { it.removePrefix("subscription-") },
+                    ),
+            ).withModelInputShape(fieldDescriptions = true)
 
     fun parse(
         args: JsonObject,

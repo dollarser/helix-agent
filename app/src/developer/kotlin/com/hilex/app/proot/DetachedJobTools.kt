@@ -8,6 +8,7 @@ import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolJsonNumbers
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -77,63 +78,67 @@ internal object DetachedJobTools {
         }
 
     fun control(stop: Boolean): ToolDescriptor =
-        LinuxRunTool.foregroundDescriptor().copy(
-            name = ToolName(if (stop) CANCEL else STATUS),
-            version = ToolVersion(1),
-            description =
-                if (stop) {
-                    "Cancel this session's original Job; its terminal result still needs settlement."
-                } else {
-                    "Read this session's original Job state without replaying, renewing or importing results."
-                },
-            inputSchema =
-                buildJsonObject {
-                    put("type", "object")
-                    put(
-                        "properties",
-                        buildJsonObject {
-                            put(
-                                "originalCallId",
-                                buildJsonObject {
-                                    put("type", "string")
-                                    put("minLength", 1)
-                                    put("maxLength", 128)
-                                },
-                            )
-                        },
-                    )
-                    put("required", buildJsonArray { add(JsonPrimitive("originalCallId")) })
-                    put("additionalProperties", false)
-                },
-            outputSchema = resultSchema,
-            operationClass = if (stop) ToolOperationClass.LOCAL_MUTATION else ToolOperationClass.READ_ONLY,
-            timeout = 30.seconds,
-            maxOutputBytes = 4_096,
-            idempotency = Idempotency.IDEMPOTENT,
-            discoveryCompanions = companions,
-        )
+        LinuxRunTool
+            .foregroundDescriptor()
+            .copy(
+                name = ToolName(if (stop) CANCEL else STATUS),
+                version = ToolVersion(1),
+                description =
+                    if (stop) {
+                        "Cancel this session's original Job; its terminal result still needs settlement."
+                    } else {
+                        "Read this session's original Job state without replaying, renewing or importing results."
+                    },
+                inputSchema =
+                    buildJsonObject {
+                        put("type", "object")
+                        put(
+                            "properties",
+                            buildJsonObject {
+                                put(
+                                    "originalCallId",
+                                    buildJsonObject {
+                                        put("type", "string")
+                                        put("description", "Original call ID returned by the background launch.")
+                                        put("minLength", 1)
+                                        put("maxLength", 128)
+                                    },
+                                )
+                            },
+                        )
+                        put("required", buildJsonArray { add(JsonPrimitive("originalCallId")) })
+                        put("additionalProperties", false)
+                    },
+                outputSchema = resultSchema,
+                operationClass = if (stop) ToolOperationClass.LOCAL_MUTATION else ToolOperationClass.READ_ONLY,
+                timeout = 30.seconds,
+                maxOutputBytes = 4_096,
+                idempotency = Idempotency.IDEMPOTENT,
+                discoveryCompanions = companions,
+            ).withModelInputShape(fieldDescriptions = true)
 
     fun await(): ToolDescriptor =
-        control(false).copy(
-            name = ToolName(AWAIT),
-            discovery = ToolDiscoveryHints(category = "jobs"),
-            discoveryCompanions = emptySet(),
-            description =
-                "Wait up to 15 seconds for ANY or ALL original job handles in this session. " +
-                    "Waiting does not restart, cancel, renew or collect jobs. Check reason and settlementPending.",
-            inputSchema =
-                kotlinx.serialization.json.Json
-                    .parseToJsonElement(
-                        """{
+        control(false)
+            .copy(
+                name = ToolName(AWAIT),
+                discovery = ToolDiscoveryHints(category = "jobs"),
+                discoveryCompanions = emptySet(),
+                description =
+                    "Wait up to 15 seconds for ANY or ALL original job handles in this session. " +
+                        "Waiting does not restart, cancel, renew or collect jobs. Check reason and settlementPending.",
+                inputSchema =
+                    kotlinx.serialization.json.Json
+                        .parseToJsonElement(
+                            """{
               "type":"object","properties":{
                 "handles":{"type":"array","minItems":1,"maxItems":8,
                   "items":{"type":"string","minLength":1,"maxLength":128}},
-                "condition":{"type":"string","enum":["ANY","ALL"]}},
+                "condition":{"type":"string","description":"Wait for ANY or ALL handles.","enum":["ANY","ALL"]}},
               "required":["handles"],"additionalProperties":false
             }""",
-                    ).jsonObject,
-            maxOutputBytes = 16_384,
-        )
+                        ).jsonObject,
+                maxOutputBytes = 16_384,
+            ).withModelInputShape(fieldDescriptions = true)
 
     fun collect(): ToolDescriptor =
         control(true).copy(

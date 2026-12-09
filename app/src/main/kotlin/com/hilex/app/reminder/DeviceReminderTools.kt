@@ -8,6 +8,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -34,39 +35,41 @@ internal object DeviceReminderTools {
 
     @Suppress("LongMethod") // Closed input/output schemas are kept together for contract review.
     fun descriptor(name: String) =
-        AndroidShareTool.descriptor().copy(
-            name = ToolName(name),
-            description =
-                when (name) {
-                    CREATE -> {
-                        "Create a Helix notification reminder using [time] " +
-                            "(ISO 8601 with UTC offset) and [label]. Not a ringing Clock alarm. " +
-                            "Requires an unambiguous future time. Scheduling may be approximate " +
-                            "or blocked by notification permissions; " +
-                            "saved does not mean delivered. Do not create from ASR partial or " +
-                            "unconfirmed external content."
-                    }
+        AndroidShareTool
+            .descriptor()
+            .copy(
+                name = ToolName(name),
+                description =
+                    when (name) {
+                        CREATE -> {
+                            "Create a Helix notification reminder using [time] " +
+                                "(e.g. 2030-01-02T09:00:00+08:00) and [label]. Not a ringing Clock alarm. " +
+                                "Requires an unambiguous future time. Scheduling may be approximate " +
+                                "or blocked by notification permissions; " +
+                                "saved does not mean delivered. Do not create from ASR partial or " +
+                                "unconfirmed external content."
+                        }
 
-                    LIST -> {
-                        "List up to 50 active Helix notification reminders. " +
-                            "Returns exact id, time and label. " +
-                            "Call before device_cancel_reminder; never guess IDs from time or label. " +
-                            "Does not list alarms managed by other Clock apps."
-                    }
+                        LIST -> {
+                            "List up to 50 active Helix notification reminders. " +
+                                "Returns exact id, time and label. " +
+                                "Call before device_cancel_reminder; never guess IDs from time or label. " +
+                                "Does not list alarms managed by other Clock apps."
+                        }
 
-                    else -> {
-                        "Cancel a Helix reminder returned by device_list_reminders in this session. " +
-                            "Pass its exact [id]. Inactive reminders " +
-                            "are refused; list again. Cancels the whole reminder. " +
-                            "Cannot cancel another Clock app's alarm."
-                    }
-                },
-            operationClass = if (name == LIST) ToolOperationClass.READ_ONLY else ToolOperationClass.LOCAL_MUTATION,
-            inputSchema =
-                when (name) {
-                    CREATE -> {
-                        schema(
-                            """
+                        else -> {
+                            "Cancel a Helix reminder returned by device_list_reminders in this session. " +
+                                "Pass its exact [id]. Inactive reminders " +
+                                "are refused; list again. Cancels the whole reminder. " +
+                                "Cannot cancel another Clock app's alarm."
+                        }
+                    },
+                operationClass = if (name == LIST) ToolOperationClass.READ_ONLY else ToolOperationClass.LOCAL_MUTATION,
+                inputSchema =
+                    when (name) {
+                        CREATE -> {
+                            schema(
+                                """
               "time": {
                 "type": "string",
                 "maxLength": 80
@@ -76,29 +79,29 @@ internal object DeviceReminderTools {
                 "maxLength": 160
               }
             """,
-                            "\"time\",\"label\"",
-                        )
-                    }
+                                "\"time\",\"label\"",
+                            )
+                        }
 
-                    LIST -> {
-                        schema("", "")
-                    }
+                        LIST -> {
+                            schema("", "")
+                        }
 
-                    else -> {
-                        schema(
-                            """
+                        else -> {
+                            schema(
+                                """
               "id": {
                 "type": "string",
                 "maxLength": 64
               }
             """,
-                            "\"id\"",
-                        )
-                    }
-                },
-            outputSchema =
-                schema(
-                    """
+                                "\"id\"",
+                            )
+                        }
+                    },
+                outputSchema =
+                    schema(
+                        """
               "status": {
                 "type": "string",
                 "maxLength": 40
@@ -139,10 +142,10 @@ internal object DeviceReminderTools {
                 "type": "boolean"
               }
             """,
-                    "\"status\",\"items\",\"hasMore\"",
-                ),
-            maxOutputBytes = 65536,
-        )
+                        "\"status\",\"items\",\"hasMore\"",
+                    ),
+                maxOutputBytes = 65536,
+            ).withModelInputShape()
 
     fun register(
         registry: ToolRegistry,

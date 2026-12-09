@@ -29,6 +29,37 @@ import java.time.Instant
  * impl (:feature:browser), so this exercises the model-facing contract in isolation.
  */
 class BrowserToolsMappingTest {
+    @Test fun registeredModelInputsRetainOnlyTheReviewedBrowserKeywords() {
+        val origin =
+            com.hilex.tools.framework.ToolOrigin
+                .PluginOrigin("browser", "0.1.0", "browser")
+        val descriptors = BrowserTools.bindings(bridge, origin).map { it.descriptor }
+        assertEquals(18, descriptors.size)
+        for (tool in descriptors) {
+            val model = requireNotNull(tool.modelInputOverride)
+            val name = tool.name.value
+            val closed = name !in setOf("browser_submit", "browser_search", "browser_download")
+            assertEquals(name, closed, "additionalProperties" in model)
+            assertEquals(name, name != "browser_tabs", "required" in model)
+            val fields = model.getValue("properties").jsonObject
+            assertEquals(
+                tool.inputSchema
+                    .getValue("properties")
+                    .jsonObject.keys,
+                fields.keys,
+            )
+            for ((field, schema) in fields) {
+                val keys =
+                    if (name == "browser_history" && field == "direction") {
+                        setOf("type", "description", "enum")
+                    } else {
+                        setOf("type", "description")
+                    }
+                assertEquals("$name.$field", keys, schema.jsonObject.keys)
+            }
+        }
+    }
+
     @Test fun publishedActionsDeclareTheirObservationTools() {
         val origin =
             com.hilex.tools.framework.ToolOrigin

@@ -14,6 +14,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConversationDraftBufferTest {
+    @Test fun conflictingRestoredDraftWaitsForExplicitChoiceAndKeepsItsExactBinding() =
+        runBlocking {
+            val buffer = ConversationDraftBuffer("session")
+            val first = InputSkillActivation("USER_IMPORTED", "workflow", "a".repeat(64), "args", "one")
+            val second = first.copy(ownerId = "two", arguments = "keep")
+            val other = first.copy(name = "other")
+            buffer.initialize { buffer.value.copy(skillActivations = listOf(first, other, second)) }
+            buffer.restoredAttachments(emptyList())
+            assertFalse(buffer.canSubmit)
+            assertEquals(listOf(first, other, second), buffer.value.skillActivations)
+            assertTrue(buffer.selectSkill(second.copy(arguments = "")))
+            assertTrue(buffer.canSubmit)
+            assertEquals(listOf(second, other), buffer.value.skillActivations)
+            assertTrue(buffer.selectSkill(other.copy(name = "third")))
+            assertTrue(buffer.selectSkill(other.copy(name = "fourth")))
+            assertFalse(buffer.selectSkill(other.copy(name = "fifth")))
+            assertTrue(buffer.selectSkill(first))
+            assertEquals(first, buffer.captureSubmission().skillActivations.first())
+        }
+
     @Test fun persistedRestoredScreenAcceptsNewerLibraryReferencesWithoutLosingText() =
         runBlocking {
             val buffer = ConversationDraftBuffer("session")

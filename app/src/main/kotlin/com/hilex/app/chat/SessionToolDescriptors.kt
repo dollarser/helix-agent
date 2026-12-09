@@ -8,6 +8,7 @@ import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -55,7 +56,7 @@ internal object SessionToolDescriptors {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "session"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun description(name: String): String =
         when (name) {

@@ -9,6 +9,9 @@ import com.hilex.core.model.ModelRole
 import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -48,6 +51,27 @@ class CodexToolNamesTest {
             kotlinx.serialization.json.JsonPrimitive(alias),
             (input[1] as kotlinx.serialization.json.JsonObject)["name"],
         )
+    }
+
+    @Test fun subscriptionFunctionDeclarationPreservesNestedBusinessKeys() {
+        val schema =
+            """{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object",
+                "properties":{"pattern":{"type":"string"},"additionalProperties":{"type":"boolean"}},
+                "required":["pattern"],"additionalProperties":false}}}}"""
+        val encoded =
+            CodexSubscriptionModel.encodeSubscriptionRequest(
+                request.copy(tools = listOf(tool.copy(inputSchemaJson = schema))),
+            )
+        val declaration =
+            Json
+                .parseToJsonElement(encoded)
+                .jsonObject
+                .getValue("tools")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals(Json.parseToJsonElement(schema), declaration["parameters"])
+        assertEquals(Json.parseToJsonElement("false"), declaration["strict"])
     }
 
     private val tool = ModelToolSchema(ToolName("fixture_echo"), "echo", """{"type":"object"}""")

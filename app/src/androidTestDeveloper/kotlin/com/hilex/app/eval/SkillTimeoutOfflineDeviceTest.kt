@@ -307,8 +307,8 @@ class SkillTimeoutOfflineDeviceTest {
             emptyMap(),
             org.json
                 .JSONObject()
-                .put("model", "Qwen3.8-27B")
-                .put("max_tokens", 4096)
+                .put("model", BuiltInModel.MODEL_ID)
+                .put("max_completion_tokens", 4096)
                 .put(
                     "messages",
                     org.json.JSONArray().put(
@@ -366,7 +366,9 @@ class SkillTimeoutOfflineDeviceTest {
                 ),
             )
         }
-        for ((field, value) in listOf("model" to "another-model", "max_tokens" to 4097, "messages" to "foreign-task")) {
+        val invalidFields =
+            listOf("model" to "another-model", "max_completion_tokens" to 4097, "messages" to "foreign-task")
+        for ((field, value) in invalidFields) {
             val payload = org.json.JSONObject(requireNotNull(request.body).toString(Charsets.UTF_8)).put(field, value)
             org.junit.Assert.assertThrows(java.io.IOException::class.java) {
                 gate("payload").admit(WireRequest("POST", request.url, emptyMap(), payload.toString().toByteArray()))

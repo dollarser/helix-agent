@@ -31,6 +31,14 @@ class RootToolsTest {
     private val sessions = RootSessionManager(clock, port::status) {}
     private val tools = RootTools(port, sessions)
 
+    @Test fun logReadModelRetainsOnlyTheLineMinimum() {
+        val log = tools.descriptors().single { it.name.value == RootTools.LOG_READ }
+        val fields = log.modelInputSchema.getValue("properties").jsonObject
+        assertEquals(setOf("type", "description", "minimum"), fields.getValue("maxLines").jsonObject.keys)
+        assertEquals(setOf("type"), fields.getValue("minPriority").jsonObject.keys)
+        assertEquals(setOf("type", "properties"), log.modelInputSchema.keys)
+    }
+
     @Test
     fun contractsExplainEveryInputAndRejectUnsupportedLogSeverity() {
         for (descriptor in tools.descriptors()) {

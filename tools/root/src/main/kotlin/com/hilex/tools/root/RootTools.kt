@@ -14,6 +14,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -224,6 +225,11 @@ class RootTools(
         executionTarget = ExecutionTargetType.LOCAL_ROOT,
         origin = ToolOrigin.BuiltInOrigin,
         discovery = ToolDiscoveryHints(category = "root"),
+    ).withModelInputShape(
+        "packageName.description",
+        "maxLines.description",
+        "maxLines.minimum",
+        "relativePath.description",
     )
 
     private fun toolDescription(name: String): String =
@@ -234,7 +240,9 @@ class RootTools(
 
             FILE_READ -> {
                 "Read a byte window of a file within an already granted Root scope. " +
-                    "Prefer read for ordinary files; this tool requires a scopeId and relativePath. " +
+                    "Prefer read for ordinary files. Supply the granted scopeId and relativePath. " +
+                    "Offset defaults to 0. " +
+                    "maxBytes is 1..262144 (default 65536). " +
                     "Returns UTF-8 or base64 content; continue at offset + windowLength until eof."
             }
 
@@ -245,12 +253,12 @@ class RootTools(
 
             PROCESS_LIST -> {
                 "List a bounded snapshot of running Android processes with PID, UID and name. " +
-                    "Requires an active Root session; does not signal or stop processes."
+                    "limit is 1..512 (default 100). Requires an active Root session."
             }
 
             LOG_READ -> {
                 "Read recent Android logcat lines at or above a severity using the active Root session. " +
-                    "Returns a bounded diagnostic snapshot, not a live stream."
+                    "Use minPriority V/D/I/W/E/F/S (default I) and up to 500 recent lines."
             }
 
             else -> {
@@ -355,7 +363,8 @@ class RootTools(
     private fun logInputSchema() =
         objectSchema(
             mapOf(
-                "maxLines" to described(integerSchema(1, MAX_LOG_LINES), "Maximum recent log lines; defaults to 200."),
+                "maxLines" to
+                    described(integerSchema(1, MAX_LOG_LINES), "Maximum recent log lines, up to 500. Defaults to 200."),
                 "minPriority" to
                     described(
                         JsonObject(

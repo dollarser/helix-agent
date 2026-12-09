@@ -3,6 +3,7 @@ package com.hilex.app.chat
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.goal.GoalLifecycleService
 import com.hilex.app.goal.GoalLifecycleTools
 import com.hilex.app.goal.GoalReportTool
@@ -19,7 +20,6 @@ import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.Clock
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.GoalBudgets
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.NoCancellation
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolVersion
@@ -143,7 +143,7 @@ class GoalModelReportDeviceTest {
             val registry = ToolRegistry()
             GoalReportTool.register(registry, s)
             val descriptor = registry.resolve(ToolName("goal_report"), ToolVersion(1))
-            ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
+            ToolModelSchemaProjection.project(descriptor)
             val executor = registry.executor(ToolName("goal_report"), ToolVersion(1))
             val call = executableReport()
             assertTrue(executor.execute(call) is ToolExecutorResult.Completed)

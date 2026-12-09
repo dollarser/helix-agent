@@ -20,22 +20,10 @@ public class WireExchangeObservation(
 
     internal suspend fun exchange(
         number: Int,
-        rejected: ModelEvent.Error?,
         evidence: WireFailureEvidence,
         publish: suspend (ModelEvent) -> Unit,
         execute: suspend (suspend (ModelEvent) -> Unit) -> ModelEvent.Error?,
     ): ModelEvent.Error? {
-        if (rejected != null) {
-            sink.observe(
-                scope,
-                "model.exchange_retry_scheduled",
-                buildJsonObject {
-                    put("exchange", number - 1)
-                    put("nextExchange", number)
-                    put("reason", "REDUCED_REQUEST_AFTER_SIZE_REJECTION")
-                },
-            )
-        }
         sink.observe(scope, "model.exchange_started", buildJsonObject { put("exchange", number) })
         val start = System.nanoTime()
         var outcome = "INTERRUPTED"

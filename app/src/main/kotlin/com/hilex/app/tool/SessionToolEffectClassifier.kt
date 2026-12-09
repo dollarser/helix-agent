@@ -241,10 +241,22 @@ class SessionToolEffectClassifier(
         val destination =
             runCatching {
                 when {
-                    name == HtmlPdfTool.NAME -> HtmlPdfExport.destination(requireNotNull(filename))
-                    source == null -> null
-                    OfficeTextExport.editsOriginal(source, filename) -> source
-                    else -> OfficeTextExport.destination(requireNotNull(filename))
+                    name == HtmlPdfTool.NAME -> {
+                        filename?.let(HtmlPdfExport::destination)
+                            ?: HtmlPdfExport.outputDirectory
+                    }
+
+                    source == null -> {
+                        null
+                    }
+
+                    OfficeTextExport.editsOriginal(source, filename) -> {
+                        source
+                    }
+
+                    else -> {
+                        OfficeTextExport.destination(requireNotNull(filename))
+                    }
                 }
             }.getOrNull()
         val mutation =

@@ -23,6 +23,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolImagePublication
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -108,7 +109,8 @@ class AutomationDeviceTools(
                 "Use exactly one of strokes or pattern. " +
                     "tap/double_tap/long_press: center; swipe: center,to plus optional fingers,spacing; " +
                     "pinch: center,span (finger distance),scale; rotate: center,span,degrees clockwise. " +
-                    "durationMillis is optional. Raw strokes: one point taps/holds, multiple points form a path; " +
+                    "durationMillis is optional. Raw strokes require at least 1 ms. " +
+                    "A point taps/holds; multiple points form a path; " +
                     "parallel strokes use multiple fingers. Tap 80-120 ms; long press 500+ ms. " +
                     "Prefer ui_long_click for longClickable=true nodes; Accessibility holds may be ignored " +
                     "by custom controls regardless of duration. " +
@@ -477,6 +479,11 @@ class AutomationDeviceTools(
                     setOf(ToolName(AutomationTools.SNAPSHOT), ToolName(AutomationTools.FIND))
                 }
             },
+    ).withModelInputShape(
+        "action.enum",
+        "pattern.kind.enum",
+        "pattern.durationMillis.minimum",
+        "pattern.durationMillis.maximum",
     )
 
     private fun gestureInput(): JsonObject {

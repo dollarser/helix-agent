@@ -6,6 +6,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -70,6 +71,34 @@ class DeviceFileToolsTest {
     @Test fun cancellationDoesNotLaunch() {
         assertEquals(ToolExecutorResult.Cancelled, run("""{"paths":["scope:app:a"]}""", cancel = true))
         assertEquals(0, launches)
+    }
+
+    @Test fun copiedDeviceDescriptorsPublishTheirOwnFields() {
+        val handoffs = listOf(DeviceFileTools.descriptor(true), DeviceFileTools.descriptor(false))
+        for (tool in handoffs) {
+            val model = tool.modelInputSchema
+            assertEquals(setOf("type", "properties", "required"), model.keys)
+            val fields = model.getValue("properties").jsonObject
+            assertEquals(setOf("paths"), fields.keys)
+            val paths = fields.getValue("paths").jsonObject
+            assertEquals(setOf("type", "items"), paths.keys)
+            assertEquals(setOf("type"), paths.getValue("items").jsonObject.keys)
+            assertEquals(tool.inputSchema["required"], model["required"])
+        }
+        val page =
+            DevicePageTool
+                .descriptor()
+                .modelInputSchema
+                .getValue("properties")
+                .jsonObject
+        assertEquals(setOf("type"), page.getValue("route").jsonObject.keys)
+        val status =
+            DevicePermissionStatusTool
+                .descriptor()
+                .modelInputSchema
+                .getValue("properties")
+                .jsonObject
+        assertEquals(setOf("type", "description"), status.getValue("permission").jsonObject.keys)
     }
 
     @Test fun descriptorsValidate() {

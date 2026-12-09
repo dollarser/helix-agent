@@ -185,12 +185,16 @@ object ToolPurpose {
                 "documents_edit" -> listOfNotNull(officeEditTargetField(fields))
                 else -> listOf("destination", "path", "source", "packageName", "url", "query", "tabId", "name")
             }
-        return keys.firstNotNullOfOrNull { key ->
-            (fields[key] as? JsonPrimitive)
-                ?.takeIf { it.isString }
-                ?.content
-                ?.takeIf { it.isNotBlank() }
-                ?.let { displayTarget(it, key in setOf("destination", "path", "source", "filename")) }
+        return if (tool == "documents_html_to_pdf" && "filename" !in fields) {
+            "scope:app:output/"
+        } else {
+            keys.firstNotNullOfOrNull { key ->
+                (fields[key] as? JsonPrimitive)
+                    ?.takeIf { it.isString }
+                    ?.content
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { displayTarget(it, key in setOf("destination", "path", "source", "filename")) }
+            }
         }
     }
 

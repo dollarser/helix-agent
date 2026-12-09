@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -67,6 +68,28 @@ class SkillInvocationPickerDeviceTest {
         assertEquals(true, repository.listSelectable("other").all { it.enabled })
     }
 
+    @Test fun choosingSameNamedCopyReplacesOnlyThatBinding() {
+        val repository = repository(duplicateFirst = true)
+        val copies = repository.listSelectable().filter { it.key.name == "first" }.map { it.key }
+        val other = repository.listSelectable().single { it.key.name == "second" }.key
+        var applied: List<UserSkillActivation>? = null
+        compose.setContent {
+            SkillInvocationPanel(repository, "session", listOf(copies.first(), other), SkillUseContext(), {
+                applied = it
+                true
+            }, {})
+        }
+        awaitPicker()
+        compose
+            .onNodeWithContentDescription(copies.last().copyLabel(), substring = true)
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithContentDescription(copies.first().copyLabel(), substring = true).assertIsOff()
+        compose.onNodeWithTag("skill-selection-confirm").performClick()
+        compose.waitUntil(10_000) { applied != null }
+        assertEquals(listOf(copies.last(), other), applied!!.map { it.key })
+    }
+
     @Test fun disabledAndNonUserInvocableSkillsCannotBeSelectedAndStaleApplyFailsAtomically() {
         val repository = repository("user-invocable: false\n")
         val first = repository.listSelectable().first { it.key.name == "first" }.key
@@ -120,7 +143,10 @@ class SkillInvocationPickerDeviceTest {
         }
     }
 
-    private fun repository(secondMetadata: String = ""): SkillRepository {
+    private fun repository(
+        secondMetadata: String = "",
+        duplicateFirst: Boolean = false,
+    ): SkillRepository {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "invocation-picker")
         val loader = SkillLoader()
@@ -131,6 +157,12 @@ class SkillInvocationPickerDeviceTest {
                     name,
                 )
             }
-        return SkillRepository(root.resolve("s"), root.resolve("state"), root.resolve("trash"), documents)
+        val additional =
+            if (duplicateFirst) {
+                listOf(loader.loadBuiltIn("---\nname: first\ndescription: another copy\n---\nAnother guide", "first"))
+            } else {
+                emptyList()
+            }
+        return SkillRepository(root.resolve("s"), root.resolve("state"), root.resolve("trash"), documents + additional)
     }
 }

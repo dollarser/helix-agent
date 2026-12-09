@@ -296,6 +296,7 @@ class ApprovalCardUiMapperTest {
         )
         val display = com.hilex.app.plugin.NativeApprovalDisplay
         val path = "scope:ws:notes/original.docx"
+        assertEquals("scope:app:output/", display.concreteTarget(card("documents_html_to_pdf", "scope:ws:source.html")))
         assertEquals(path, display.concreteTarget(card("documents_edit", path)))
         assertEquals(path, display.concreteTarget(card("documents_edit", path, "original.docx")))
         assertEquals(

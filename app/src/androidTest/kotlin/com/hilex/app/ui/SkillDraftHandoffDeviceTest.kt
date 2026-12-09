@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,21 +57,25 @@ class SkillDraftHandoffDeviceTest {
                 assertEquals("参数二", next.skillActivations.single().arguments)
                 assertFalse(service.stageSkillActivation("wrong-$id", activation).await())
                 assertEquals(next, service.loadComposerDraft(id))
-                // A cached older snapshot is still a distinct chip, not a name-only replacement target.
                 val older = activation.copy(snapshotHash = "b".repeat(64))
                 val blank =
                     next.copy(
                         text = "",
                         revision = next.revision + 1,
                         clientRequestId = UUID.randomUUID().toString(),
-                        skillActivations = listOf(older),
+                        skillActivations = listOf(older, activation),
                     )
                 assertTrue(service.saveComposerDraft(blank))
+                assertEquals(
+                    ChatSubmissionOutcome.Rejected("SKILL_ACTIVATION_NAME_CONFLICT"),
+                    service.sendSubmission(blank).await().outcome,
+                )
+                assertEquals(blank, service.loadComposerDraft(id))
                 assertTrue(service.stageSkillActivation(id, activation).await())
                 val stagedBlank = requireNotNull(service.loadComposerDraft(id))
                 assertEquals("", stagedBlank.text)
                 assertEquals(original.attachmentIds, stagedBlank.attachmentIds)
-                assertEquals(listOf(older, activation), stagedBlank.skillActivations)
+                assertEquals(listOf(activation), stagedBlank.skillActivations)
                 assertEquals(
                     row.enabled,
                     c.skillRepository

@@ -16,6 +16,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
@@ -43,7 +44,7 @@ object FilesMoveTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     @Suppress("SwallowedException")
     fun executor(store: WorkspaceArtifactStore): ToolExecutor =

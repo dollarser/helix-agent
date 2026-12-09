@@ -104,6 +104,8 @@ data class ExecutableToolCall(
     val observedFileVersion: Sha256? = null,
     /** Per-attempt fence shared only by the watchdog and this bound executor. */
     val beginDeadlineEffect: (() -> ToolExecutorResult.TimedOutWithEffectTruth?)? = null,
+    /** Original model request bindings for Skill list annotations; never accepted from tool arguments. */
+    val skillListBindings: Map<String, Map<String, String>> = emptyMap(),
 )
 
 /**

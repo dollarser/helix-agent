@@ -44,6 +44,9 @@ class SkillScriptRunToolTest {
         val request = ToolModelSchemaProjection.project(descriptor, mapOf("demo" to key))
         val schema = Json.parseToJsonElement(request.inputSchemaJson).jsonObject
         assertEquals(listOf("skill", "path").map(::JsonPrimitive), schema["required"])
+        val fields = schema.getValue("properties").jsonObject
+        assertFalse("enum" in fields.getValue("skill").jsonObject)
+        assertFalse("maxItems" in fields.getValue("args").jsonObject)
         val model = """{"skill":"demo","path":"scripts/run.py","args":["two words"]}"""
         val directory = FileScopePath("fixture", "project")
         val bound = FileToolArguments.bindRequest(SkillReadArguments.bind(request, model), directory, "skills_run")

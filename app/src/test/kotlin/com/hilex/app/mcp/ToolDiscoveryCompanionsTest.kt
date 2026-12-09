@@ -17,6 +17,7 @@ class ToolDiscoveryCompanionsTest {
     ) = base.copy(
         name = ToolName(name),
         origin = origin,
+        modelInputOverride = null,
         discoveryCompanions = companions.map(::ToolName).toSet(),
     )
 

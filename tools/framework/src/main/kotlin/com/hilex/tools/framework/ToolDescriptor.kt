@@ -60,8 +60,18 @@ data class ToolDescriptor(
     val discoveryCompanions: Set<ToolName> = emptySet(),
     /** Retrieval only; omitted category defaults to the name namespace. */
     val discovery: ToolDiscoveryHints = ToolDiscoveryHints(),
+    /** Optional author projection for model requests. Execution and approval always use [inputSchema]. */
+    val modelInputOverride: JsonObject? = null,
 ) {
+    val modelInputSchema: JsonObject get() = modelInputOverride ?: inputSchema
+
     init {
+        modelInputOverride?.let { model ->
+            val violations = ToolSchema.check(model)
+            require(
+                violations.isEmpty(),
+            ) { "invalid model input schema for ${name.value}: ${violations.joinToString()}" }
+        }
         require(description.isNotBlank()) { "tool description must not be blank" }
         require(description.length <= MAX_DESCRIPTION_LENGTH) {
             "tool description exceeds $MAX_DESCRIPTION_LENGTH characters"

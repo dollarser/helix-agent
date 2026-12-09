@@ -3,4 +3,5 @@
     <string name="composer_remove_skill">Remove skill</string>
     <string name="composer_skill_unavailable">Skill unavailable. Try again.</string>
     <string name="composer_skill_choose">Choose the skill to use.</string>
+    <string name="composer_skill_name_conflict">Choose one copy of each same-named skill before sending.</string>
 </resources>

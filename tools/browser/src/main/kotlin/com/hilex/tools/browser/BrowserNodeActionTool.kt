@@ -6,6 +6,7 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.buildJsonObject
 
 /** Closed action vocabulary, not page-supplied executable code. */
@@ -36,33 +37,44 @@ object BrowserNodeActionTool {
         origin: ToolOrigin.PluginOrigin,
         action: BrowserNodeAction,
     ): ToolDescriptor =
-        BrowserClickTool.descriptor(origin).copy(
-            name = ToolName(action.toolName),
-            description =
-                action.help +
-                    " Requires a fresh snapshot token; sensitive fields are refused. " +
-                    "Performed only means DOM dispatch, not business success. Observe the result before proceeding; " +
-                    "never automatically replay an uncertain action. " +
-                    "Use browser_submit for form submission, not press Enter.",
-            inputSchema =
-                objectSchema(
-                    buildJsonObject {
-                        put("tabId", stringSchema(MAX_TAB_ID, "The tab the token belongs to."))
-                        put("token", stringSchema(MAX_TOKEN, "The node token from the most recent snapshot."))
-                        action.parameter?.let { parameter ->
-                            put(
-                                parameter,
-                                if (action == BrowserNodeAction.PRESS) {
-                                    enumSchema(keys, "Synthetic key; does not perform native default behavior.")
-                                } else {
-                                    stringSchema(MAX_TYPE_TEXT, "Literal text or exact option value.")
-                                },
-                            )
-                        }
-                    },
-                    listOfNotNull("tabId", "token", action.parameter),
-                ),
-        )
+        BrowserClickTool
+            .descriptor(origin)
+            .copy(
+                name = ToolName(action.toolName),
+                description =
+                    action.help +
+                        " Requires a fresh snapshot token; sensitive fields are refused. " +
+                        "Performed reports DOM dispatch. Observe the page to verify the result before proceeding; " +
+                        "never automatically replay an uncertain action. " +
+                        "Use browser_submit for form submission, not press Enter.",
+                inputSchema =
+                    objectSchema(
+                        buildJsonObject {
+                            put("tabId", stringSchema(MAX_TAB_ID, "The tab the token belongs to."))
+                            put("token", stringSchema(MAX_TOKEN, "The node token from the most recent snapshot."))
+                            action.parameter?.let { parameter ->
+                                put(
+                                    parameter,
+                                    if (action == BrowserNodeAction.PRESS) {
+                                        enumSchema(
+                                            keys,
+                                            "Synthetic key (${keys.joinToString()}). No native default behavior.",
+                                        )
+                                    } else {
+                                        stringSchema(MAX_TYPE_TEXT, "Literal text or exact option value.")
+                                    },
+                                )
+                            }
+                        },
+                        listOfNotNull("tabId", "token", action.parameter),
+                    ),
+            ).let { descriptor ->
+                if (action == BrowserNodeAction.SUBMIT) {
+                    descriptor.withModelInputShape(fieldDescriptions = true)
+                } else {
+                    descriptor.withModelInputShape("additionalProperties", fieldDescriptions = true)
+                }
+            }
 
     fun executor(
         bridge: BrowserToolBridge,

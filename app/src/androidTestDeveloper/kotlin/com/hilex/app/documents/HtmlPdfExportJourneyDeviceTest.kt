@@ -69,10 +69,14 @@ class HtmlPdfExportJourneyDeviceTest {
 
     @After fun cleanUp() {
         if (storage.sessions.list().none { it.id == session }) return
-        val images = storage.artifacts.listBySession(session).filter { it.purpose == "INTERNAL_OBSERVATION" }
+        val artifacts =
+            storage.artifacts.listBySession(session).filter {
+                it.purpose in
+                    setOf("INTERNAL_OBSERVATION", "OUTPUT")
+            }
         storage.deleteSessionPermanently(session)
-        for (image in images) {
-            if (storage.artifacts.referenceCount(image.relativePath) == 0) outputFile(image.relativePath).delete()
+        for (artifact in artifacts) {
+            if (storage.artifacts.referenceCount(artifact.relativePath) == 0) outputFile(artifact.relativePath).delete()
         }
         output.delete()
     }
@@ -126,7 +130,6 @@ class HtmlPdfExportJourneyDeviceTest {
             val relative = listOf(binding.relativePath, source.name).filter(String::isNotEmpty).joinToString("/")
             val args =
                 buildJsonObject {
-                    put("filename", filename)
                     put("path", FileScopePath(binding.workspaceId, relative).toModelReference())
                 }
             val deniedRules =

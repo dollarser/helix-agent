@@ -15,6 +15,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -100,6 +101,11 @@ internal object TodoWriteTool {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
                 discovery = ToolDiscoveryHints(category = "todo"),
+            ).withModelInputShape(
+                "additionalProperties",
+                "items[].additionalProperties",
+                "items[].state.enum",
+                fieldDescriptions = true,
             )
 
         registry.register(

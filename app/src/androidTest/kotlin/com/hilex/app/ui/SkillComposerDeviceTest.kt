@@ -175,19 +175,23 @@ class SkillComposerDeviceTest {
 
     @Test fun ambiguousSlashNameRequiresExplicitChoiceInsteadOfSendingPlainText() {
         var sends = 0
-        var selections = 0
+        val draft =
+            com.hilex.feature.conversation.input
+                .ConversationDraftBuffer("session")
+        draft.skills(listOf(first))
+        draft.edit(" /read")
         compose.setContent {
             MaterialTheme {
                 ConversationComposer(
-                    "/read",
-                    {},
+                    draft.value.text,
+                    draft::edit,
                     false,
                     false,
                     ComposerActions(onFile = {}, onVoice = {}, onSend = { sends++ }, onStop = {}),
+                    skillActivations = draft.value.skillActivations,
                     skillSuggestions = listOf(option, option.copy(id = "skill:other-read")),
                     onSkillSelect = {
-                        selections++
-                        false
+                        draft.selectSkill(if (it.id == option.id) first else second)
                     },
                 )
             }
@@ -196,10 +200,10 @@ class SkillComposerDeviceTest {
         compose.onNodeWithTag("chat-command-notice").assertExists()
         compose.runOnIdle {
             assertEquals(0, sends)
-            assertEquals(0, selections)
+            assertEquals(listOf(first), draft.value.skillActivations)
         }
         compose.onNodeWithTag("composer-suggestion-skill:other-read").performClick()
-        compose.runOnIdle { assertEquals(1, selections) }
+        compose.runOnIdle { assertEquals(listOf(second), draft.value.skillActivations) }
     }
 
     @Test fun committedSlashNameAndSpaceCreateChipImmediatelyAndKeepTaskBody() {

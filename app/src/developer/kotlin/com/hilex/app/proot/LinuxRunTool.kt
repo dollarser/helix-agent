@@ -14,6 +14,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -117,20 +118,23 @@ object LinuxRunTool {
                     buildJsonObject { put("description", "Original terminal receipt hash, or null.") },
                 )
             }
-        return base.copy(
-            inputSchema =
-                JsonObject(commandSchema + ("properties" to JsonObject(fields + DetachedJobTools.launchProperties))),
-            outputSchema =
-                JsonObject(
-                    base.outputSchema +
-                        mapOf(
-                            "properties" to JsonObject(outputFields + jobFields),
-                            "required" to JsonArray(listOf(JsonPrimitive("state"))),
-                        ),
-                ),
-            maxOutputBytes = DetachedJobTools.COLLECTION_OUTPUT_BYTES + 256L,
-            discoveryCompanions = DetachedJobTools.companions,
-        )
+        return base
+            .copy(
+                inputSchema =
+                    JsonObject(
+                        commandSchema + ("properties" to JsonObject(fields + DetachedJobTools.launchProperties)),
+                    ),
+                outputSchema =
+                    JsonObject(
+                        base.outputSchema +
+                            mapOf(
+                                "properties" to JsonObject(outputFields + jobFields),
+                                "required" to JsonArray(listOf(JsonPrimitive("state"))),
+                            ),
+                    ),
+                maxOutputBytes = DetachedJobTools.COLLECTION_OUTPUT_BYTES + 256L,
+                discoveryCompanions = DetachedJobTools.companions,
+            ).withModelInputShape(fieldDescriptions = true)
     }
 
     internal fun foregroundDescriptor(): ToolDescriptor =
@@ -177,7 +181,11 @@ object LinuxRunTool {
                         "workspace",
                         buildJsonObject {
                             put("type", "string")
-                            put("description", "Approval-bound workspace; defaults to the current session directory.")
+                            put(
+                                "description",
+                                "Approval-bound workspace. Use a path relative to the current session working " +
+                                    "directory or an explicit scope reference. Omit to use the current directory.",
+                            )
                         },
                     )
                     put(

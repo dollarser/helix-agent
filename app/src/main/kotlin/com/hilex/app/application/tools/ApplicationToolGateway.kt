@@ -21,11 +21,13 @@ import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.observe
 import com.hilex.core.policy.DataOrigin
+import com.hilex.extensions.skills.SkillTools
 import com.hilex.tools.browser.BrowserSearchExecutor
 import com.hilex.tools.framework.ApprovalRequest
 import com.hilex.tools.framework.CanonicalArgs
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -203,6 +205,12 @@ internal class ApplicationToolGateway(
                 arguments = arguments,
                 observedFileVersion = observedFileVersion,
                 presentation = extracted.presentation,
+                skillListBindings =
+                    if (descriptor?.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value == SkillTools.LIST) {
+                        exposedTools.single { it.name.value == call.name }.skillReadBindings
+                    } else {
+                        emptyMap()
+                    },
                 bindingRef = ref,
                 bindingRequired = true,
             )
@@ -330,7 +338,13 @@ internal class ApplicationToolGateway(
                     call.bindingRequired,
                     ToolSettlementOrigin(modelCallId, index),
                 )
-            prepared.copy(request = prepared.request?.copy(observedFileVersion = call.observedFileVersion))
+            prepared.copy(
+                request =
+                    prepared.request?.copy(
+                        observedFileVersion = call.observedFileVersion,
+                        skillListBindings = call.skillListBindings,
+                    ),
+            )
         }
 
     private fun handleBatchError(

@@ -21,7 +21,7 @@ class ToolModelSchemaProjectionTest {
         val raw =
             ModelInputEstimate.toolBytes(
                 descriptor.description,
-                descriptor.inputSchema.toString(),
+                descriptor.modelInputSchema.toString(),
             )
         assertEquals(64, descriptor.name.value.length)
         assertTrue(raw <= ToolDiscoveryWorkset.bytes(descriptor))
@@ -32,7 +32,7 @@ class ToolModelSchemaProjectionTest {
             val original = descriptor.inputSchema.toString()
             val projected = ToolModelSchemaProjection.project(descriptor)
             assertEquals(
-                descriptor.inputSchema["properties"],
+                descriptor.modelInputSchema["properties"],
                 Json.parseToJsonElement(projected.inputSchemaJson).jsonObject["properties"],
             )
             assertNull(projected.bindingRef)
@@ -42,7 +42,7 @@ class ToolModelSchemaProjectionTest {
                 Json.parseToJsonElement(projected.inputSchemaJson).jsonObject["required"],
             )
             val raw = ModelToolSchema(descriptor.name, descriptor.description, original)
-            assertTrue(ModelInputEstimate.toolBytes(projected) > ModelInputEstimate.toolBytes(raw))
+            assertTrue(ModelInputEstimate.toolBytes(projected) < ModelInputEstimate.toolBytes(raw))
             assertEquals(ModelInputEstimate.toolBytes(projected), ToolDiscoveryWorkset.bytes(descriptor))
             assertEquals(
                 ModelInputEstimate.of(emptyList(), listOf(projected)).tools,

@@ -4,6 +4,8 @@ import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.ModelToolSchema
+import com.hilex.core.model.ToolName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -129,6 +131,44 @@ class AntigravityProtocolTest {
             assertFalse(result.events.any { it is ModelEvent.ToolCallStarted })
             val terminal = result.events.last()
             assertTrue(terminal is ModelEvent.Error || terminal is ModelEvent.Completed)
+        }
+    }
+
+    @Test fun modelSelectsSchemaFieldAndPreservesNestedBusinessKeys() {
+        val schema =
+            """{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object",
+                "properties":{"pattern":{"type":"string"},"additionalProperties":{"type":"boolean"}},
+                "required":["pattern"],"additionalProperties":false}}}}"""
+        val legacy =
+            """{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object",
+                "properties":{"pattern":{"type":"string"},"additionalProperties":{"type":"boolean"}},
+                "required":["pattern"]}}}}"""
+        val tool = ModelToolSchema(ToolName("sample"), "sample", schema)
+        for ((model, field, expected) in listOf(
+            Triple("gemini-pro", "parametersJsonSchema", schema),
+            Triple("claude-sonnet", "parameters", legacy),
+            Triple("gpt-oss-120b", "parameters", legacy),
+        )) {
+            val request = ModelRequest(model, listOf(ModelMessage(ModelRole.USER, "sample")), tools = listOf(tool))
+            val body =
+                AntigravityRequest(
+                    request,
+                    emptyList(),
+                ) { null }.encode("fixture").getValue("request").jsonObject
+            val group =
+                body
+                    .getValue("tools")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            val declaration =
+                group
+                    .getValue("functionDeclarations")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertEquals(model, setOf("name", "description", field), declaration.keys)
+            assertEquals(model, json(expected), declaration[field])
         }
     }
 

@@ -15,6 +15,7 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.json.JsonObject
@@ -114,7 +115,14 @@ class McpDynamicToolBridge(
             protocolVersion = identity.negotiatedProtocolVersion,
             specs = allMetadata.map { tool -> tool.toSpec() },
         )
-    private val descriptors = source.load()
+    private val descriptors =
+        source.load().zip(allMetadata) { descriptor, tool ->
+            if (resourceCaller != null && tool.name in McpResourceTools.names) {
+                descriptor.withModelInputShape("additionalProperties", fieldDescriptions = true)
+            } else {
+                descriptor
+            }
+        }
     private val executors =
         descriptors.zip(allMetadata).associate { (descriptor, tool) ->
             descriptor to

@@ -26,6 +26,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class HtmlPdfExportTest {
@@ -54,12 +57,13 @@ class HtmlPdfExportTest {
     private fun call(
         html: String? = "<p>Test</p>",
         path: String? = null,
+        filename: String? = "report.pdf",
     ) = ExecutableToolCall(
         "call",
         HtmlPdfTool.NAME,
         "1",
         buildJsonObject {
-            put("filename", "report.pdf")
+            filename?.let { put("filename", it) }
             html?.let { put("html", it) }
             path?.let { put("path", it) }
         },
@@ -70,13 +74,14 @@ class HtmlPdfExportTest {
         "t",
     )
 
-    @Test fun inputSchemaRequiresExactlyOneSourceAndAValidLeaf() {
+    @Test fun inputSchemaAcceptsAnOptionalNameAndRejectsInvalidLeaves() {
         val schema = HtmlPdfTool.descriptor().inputSchema
-        for (args in listOf(call().args, call(null, "scope:app:input/report.html").args)) {
+        val valid = listOf(call(), call(filename = null), call(null, "scope:app:input/report.html", null))
+        for (args in valid.map { it.args }) {
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, args))
         }
         for (args in listOf(
-            call(null).args,
+            call(null, filename = null).args,
             call("html", "file").args,
             buildJsonObject {
                 put("filename", "../escape.pdf")
@@ -87,18 +92,51 @@ class HtmlPdfExportTest {
         }
     }
 
-    @Test fun modelSchemaOmitsOnlyTheLocalFilenamePatternFromTheProperties() {
+    @Test fun modelSchemaDescribesSourcesAndOptionalName() {
         val descriptor = HtmlPdfTool.descriptor()
-        val local = descriptor.inputSchema
         val model = Json.parseToJsonElement(ToolModelSchemaProjection.project(descriptor).inputSchemaJson).jsonObject
-        val properties = local.getValue("properties").jsonObject
-        val filename = properties.getValue("filename").jsonObject
-        assertTrue("pattern" in filename)
-        val projected = model.getValue("properties").jsonObject
-        assertEquals(filename - "pattern", projected.getValue("filename").jsonObject)
-        assertEquals(properties - "filename", projected - "filename")
-        assertEquals(local - "properties", model - "properties" - "description")
+        assertEquals(setOf("type", "properties"), model.keys - "description")
+        val fields = model.getValue("properties").jsonObject
+        assertEquals(setOf("html", "path", "filename"), fields.keys)
+        fields.values.forEach { assertEquals(setOf("type", "description"), it.jsonObject.keys) }
         assertEquals("报告.pdf", HtmlPdfTool.outputLeaf("报告.pdf"))
+    }
+
+    @Test fun concurrentUnnamedExportsReturnTheirOwnNewFilesAndRegistrations() {
+        val barrier = CyclicBarrier(2)
+        val tool =
+            tool(
+                render = { html, file ->
+                    barrier.await(10, TimeUnit.SECONDS)
+                    file.writeText("%PDF-1.7\n$html\n%%EOF")
+                },
+                verify = {},
+                register = { _, row -> row.relativePath },
+            )
+        output.writeText("pre-existing")
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val reports = listOf("first", "second")
+            val futures =
+                reports.map { text ->
+                    val request = call(text, filename = null).copy(toolCallId = text)
+                    pool.submit<ToolExecutorResult> { tool.execute(request) }
+                }
+            val paths =
+                futures.mapIndexed { index, future ->
+                    val result = future.get(20, TimeUnit.SECONDS)
+                    check(result is ToolExecutorResult.Completed) { result.toString() }
+                    val fields = result.output.jsonObject
+                    val path = fields.getValue("artifactRef").jsonPrimitive.content
+                    assertEquals("scope:app:$path", fields.getValue("path").jsonPrimitive.content)
+                    assertEquals("%PDF-1.7\n${reports[index]}\n%%EOF", root.resolve(path).readText())
+                    path
+                }
+            assertEquals(2, paths.distinct().size)
+            assertEquals("pre-existing", output.readText())
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     @Test fun verifiedPublishedFileUsesStableRegisteredIdAndNeverOverwrites() {
@@ -131,14 +169,27 @@ class HtmlPdfExportTest {
         assertTrue(tool.execute(call) is ToolExecutorResult.Completed)
     }
 
-    @Test fun invalidOrOversizedSourcesOwnershipAndBadPdfNeverPublish() {
+    @Test fun invalidSourceCombinationsAndOversizedUtf8FailBeforeRendering() {
+        val tool = tool(render = { _, _ -> throw AssertionError("unexpected render") })
+        val input = root.resolve("input/large.html")
+        input.writeBytes(ByteArray(HtmlPdfTool.HTML_BYTES + 1))
+        for ((request, code) in listOf(
+            call(null, filename = null) to "EXPECTED_EXACTLY_ONE_HTML_SOURCE",
+            call("both", "scope:app:input/file", null) to "EXPECTED_EXACTLY_ONE_HTML_SOURCE",
+            call("界".repeat(HtmlPdfTool.HTML_BYTES / 3 + 1)) to "HTML_BYTE_LIMIT",
+            call(null, "scope:app:input/large.html", null) to "HTML_BYTE_LIMIT",
+        )) {
+            val failed = tool.execute(request) as ToolExecutorResult.Failed
+            assertTrue(failed.sideEffectFree && failed.detail.contains(code))
+        }
+        assertTrue(root.resolve("output").listFiles()!!.isEmpty())
+        assertTrue(staging.listFiles()!!.isEmpty())
+    }
+
+    @Test fun invalidFilenameOwnershipAndBadPdfNeverPublish() {
         val tool = tool(verify = { error("bad PDF") })
         for (call in listOf(
-            call(null),
-            call("both", "scope:app:input/file"),
-            call(
-                "界".repeat(HtmlPdfTool.HTML_BYTES / 3 + 1),
-            ),
+            call(filename = "../invalid.pdf"),
             call().copy(turnId = "wrong"),
             call(),
         )) {

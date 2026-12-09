@@ -124,6 +124,16 @@ class AnthropicRequestEncoderTest {
         assertTrue(body.getValue("system").toString().contains(marker.text))
     }
 
+    @Test fun nestedBusinessKeysSurviveInInputSchema() {
+        val input =
+            """{"type":"object","required":["rows"],"properties":{"rows":{"type":"array","items":{"type":"object",
+                "properties":{"pattern":{"type":"string"},"additionalProperties":{"type":"boolean"}},
+                "required":["pattern"],"additionalProperties":false}}}}"""
+        val request = ModelRequest("fixture", listOf(user("sample")), tools = listOf(schema("sample", input)))
+        val declaration = arr(parsed(encoder.encode(request)), "tools").single().jsonObject
+        assertEquals(parsed(input), declaration["input_schema"])
+    }
+
     private fun schema(
         name: String,
         schemaJson: String,

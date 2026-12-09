@@ -14,6 +14,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -30,7 +31,7 @@ object NotificationsQueryTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Read the active notifications posted by the apps in [allowedPackages] within the " +
+                "Read the active notifications posted by 1–16 apps in [allowedPackages] within the " +
                     "[sinceEpochMillis, untilEpochMillis] window (at most 24h; newest first; bounded to " +
                     "20 entries). Refused with status 'permission-missing' unless the user has enabled " +
                     "Helix's system Notification Listener. Only the allowlisted apps' notifications are " +
@@ -92,7 +93,7 @@ object NotificationsQueryTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "device"),
-        )
+        ).withModelInputShape()
 
     fun executor(bridge: NotificationsBridge): ToolExecutor =
         object : ToolExecutor {

@@ -22,6 +22,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolJsonBudget
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -75,7 +76,7 @@ object CodeJavascriptRunTool {
 
     const val VERSION: Int = 1
 
-    /** The §4.1 source limit, expressed as a coarse model-facing code-point ceiling. */
+    /** The §4.1 source limit, expressed as a coarse validation-time code-point ceiling. */
     private const val MAX_SOURCE_CODE_POINTS: Long = JsExecutionLimits.DEFAULT_MAX_SOURCE_BYTES.toLong()
 
     /** Model-visible error detail is bounded well below the client's own 2048-char cap. */
@@ -121,7 +122,7 @@ object CodeJavascriptRunTool {
             executionTarget = ExecutionTargetType.LOCAL_QUICKJS,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "code"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         buildJsonObject {
@@ -138,7 +139,7 @@ object CodeJavascriptRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "JavaScript function body. Read the " +
+                                    "JavaScript function body, up to 256 KiB of UTF-8 source. Read the " +
                                         "variable `input` and `return` a JSON-" +
                                         "serializable value.",
                                 ),
@@ -169,7 +170,7 @@ object CodeJavascriptRunTool {
             put("enum", JsonArray(listOf(JsonPrimitive("isolated"), JsonPrimitive("native"))))
             put(
                 "description",
-                "Omit to use the Runtime setting. Native uses the app UID for the entire script; " +
+                "Omit to use the Runtime setting. Mode native uses the app UID for the entire script; " +
                     "isolated uses a separate UID.",
             )
         }

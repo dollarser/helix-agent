@@ -15,6 +15,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -54,7 +55,7 @@ internal object SearchToolContract {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun pathPatternSchema() =
         buildJsonObject {
@@ -115,7 +116,7 @@ internal object SearchToolContract {
                             "Omit initially; then copy nextOffset. Counts matches, not bytes; each page rescans.",
                         ),
                     )
-                    put("maxResults", filesMetaToolsIntObject(1, 100, 40, "Maximum matches per page"))
+                    put("maxResults", filesMetaToolsIntObject(1, 100, 40, "Maximum matches per page (default 40)"))
                 },
             )
             val required = if (content) listOf("path", "query") else listOf("path")

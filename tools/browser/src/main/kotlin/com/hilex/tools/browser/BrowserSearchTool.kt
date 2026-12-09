@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -39,8 +40,11 @@ object BrowserSearchTool {
             inputSchema =
                 objectSchema(
                     buildJsonObject {
-                        put("query", stringSchema(MAX_QUERY, "Public web search query sent to the selected engine.", 1))
-                        put("engine", enumSchema(engineIds, "Optional override; omit to use the saved browser engine."))
+                        put("query", stringSchema(MAX_QUERY, "Public search query, 1–$MAX_QUERY characters.", 1))
+                        put(
+                            "engine",
+                            enumSchema(engineIds, "One of ${engineIds.joinToString()}. Omit to use the saved engine."),
+                        )
                     },
                     listOf("query"),
                 ),
@@ -64,7 +68,7 @@ object BrowserSearchTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun executor(bridge: BrowserToolBridge) = BrowserSearchExecutor(bridge)
 }

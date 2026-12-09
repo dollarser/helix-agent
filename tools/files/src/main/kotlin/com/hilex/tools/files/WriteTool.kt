@@ -22,6 +22,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -82,7 +83,7 @@ object WriteTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         buildJsonObject {
@@ -94,7 +95,10 @@ object WriteTool {
                         "path",
                         stringSchema(
                             maxLength = 512,
-                            description = "Target file. .helix/ is reserved. $FILE_PATH_HELP",
+                            description =
+                                "Target file. .helix/ is reserved. $FILE_PATH_HELP " +
+                                    "For overwrite=true or append=true, read the target first. " +
+                                    "Helix checks its version.",
                         ),
                     )
                     put(

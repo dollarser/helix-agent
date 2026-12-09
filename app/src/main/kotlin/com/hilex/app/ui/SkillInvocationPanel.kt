@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.hilex.app.R
+import com.hilex.core.model.input.InputSkillActivations
 import com.hilex.extensions.skills.SkillKey
 import com.hilex.extensions.skills.SkillRepository
 import com.hilex.extensions.skills.SkillSource
@@ -88,21 +89,24 @@ private fun SkillInvocationIdentityPanel(
                         row.enabled && row.invocation.userInvocable &&
                             row.invocation.unsupportedExecutionFields.isEmpty()
                     val (title, description) = skillCatalogPresentation(row)
+                    val copyLabel = row.key.copyLabel().takeIf { state.rows.count { it.key.name == row.key.name } > 1 }
+                    val replacement = InputSkillActivations.select(selected, row.key) { it.name }
                     Row {
                         Checkbox(
                             checked = row.key in selected,
                             onCheckedChange = { checked ->
-                                selected = if (checked) selected + row.key else selected - row.key
+                                selected = if (checked) requireNotNull(replacement) else selected - row.key
                             },
-                            enabled = !busy && (row.key in selected || (selectable && selected.size < 4)),
+                            enabled = !busy && (row.key in selected || (selectable && replacement != null)),
                             modifier =
                                 Modifier.testTag("skill-select-${row.key.name}").semantics {
                                     contentDescription =
-                                        title
+                                        listOfNotNull(title, copyLabel).joinToString(" · ")
                                 },
                         )
                         Column(Modifier.weight(1f)) {
                             Text(title)
+                            copyLabel?.let { Text(it) }
                             Text(description)
                             if (!row.enabled) Text(stringResource(R.string.skill_invocation_enable_in_settings))
                             if (!row.invocation.userInvocable) Text(stringResource(R.string.skill_support_no_user))
@@ -160,7 +164,7 @@ private fun SkillInvocationIdentityPanel(
                         }
                     }
                 },
-                enabled = !busy && !state.failed,
+                enabled = !busy && !state.failed && selected.distinctBy { it.name }.size == selected.size,
                 modifier = Modifier.testTag("skill-selection-confirm"),
             ) { Text(stringResource(android.R.string.ok)) }
         },

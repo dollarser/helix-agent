@@ -41,6 +41,7 @@ class LargeWindowToolDiscoveryTest {
     ) = search.copy(
         name = ToolName(name),
         description = description,
+        modelInputOverride = null,
         inputSchema = buildJsonObject { put("type", "object") },
         origin = origin,
         operationClass = if (origin is ToolOrigin.McpOrigin) ToolOperationClass.NETWORK else search.operationClass,

@@ -20,6 +20,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,7 +53,7 @@ object FilesArchiveTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "files"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         buildJsonObject {
@@ -74,7 +75,10 @@ object FilesArchiveTool {
                             "Archive file to create inside work/ in the source scope. $FILE_PATH_HELP",
                         ),
                     )
-                    put("format", archiveToolsEnumSchema(listOf("zip", "tar"), "Container format (default: zip)"))
+                    put(
+                        "format",
+                        archiveToolsEnumSchema(listOf("zip", "tar"), "Container format: zip (default) or tar"),
+                    )
                     put(
                         "overwrite",
                         archiveToolsBoolSchema("Replace the archive file if it already exists (default: refuse)"),

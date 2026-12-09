@@ -30,6 +30,7 @@ class FileToolArgumentsTest {
                         com.hilex.core.model
                             .ToolName(name),
                     inputSchema = input,
+                    modelInputOverride = null,
                 )
             val projected =
                 Json
@@ -220,51 +221,45 @@ class FileToolArgumentsTest {
         val exposed = FileToolArguments.modelSchema(descriptor)
         val schema = Json.parseToJsonElement(exposed.inputSchemaJson).jsonObject
         assertEquals(descriptor.inputSchema["required"], schema["required"])
-        assertEquals(descriptor.inputSchema["properties"], schema["properties"])
-        val pathHelp = schema.getValue("description").jsonPrimitive.content
+        assertEquals(descriptor.modelInputSchema["properties"], schema["properties"])
+        val pathHelp =
+            schema
+                .getValue(
+                    "properties",
+                ).jsonObject
+                .getValue("path")
+                .jsonObject
+                .getValue("description")
+                .jsonPrimitive.content
         org.junit.Assert.assertTrue(pathHelp.contains("current session working directory"))
         org.junit.Assert.assertTrue(pathHelp.contains("explicit scope references"))
         val read =
             com.hilex.tools.files.ReadTool
                 .descriptor()
         val readSchema = Json.parseToJsonElement(FileToolArguments.modelSchema(read).inputSchemaJson).jsonObject
-        assertEquals(read.inputSchema["properties"], readSchema["properties"])
+        assertEquals(read.modelInputSchema["properties"], readSchema["properties"])
     }
 
     @Test fun nativePathFieldsExposeAllSupportedFormsAtRequestAssembly() {
-        val descriptors =
-            listOf(
-                com.hilex.tools.files.ReadTool
-                    .descriptor(),
-                com.hilex.tools.files.WriteTool
-                    .descriptor(),
-                com.hilex.tools.files.EditTool
-                    .descriptor(),
-                com.hilex.tools.files.ViewImageTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesStatTool
-                    .descriptor(),
-                com.hilex.tools.files.GlobTool
-                    .descriptor(),
-                com.hilex.tools.files.GrepTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesMkdirTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesCopyTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesMoveTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesDeleteTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesArchiveTool
-                    .descriptor(),
-                com.hilex.tools.files.FilesExtractTool
-                    .descriptor(),
-            )
-        for (descriptor in descriptors) {
+        for (descriptor in nativeFileDescriptors()) {
             val projected = ToolModelSchemaProjection.project(descriptor)
             val schema = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
             val properties = schema.getValue("properties").jsonObject
+            val execution = descriptor.inputSchema
+            assertEquals(execution.getValue("properties").jsonObject.keys, properties.keys)
+            assertEquals(execution["required"], schema["required"])
+            assertEquals(descriptor.name.value == "view_image", "additionalProperties" in schema)
+            org.junit.Assert.assertFalse("description" in schema)
+            for ((key, value) in properties) {
+                val field = value.jsonObject
+                val original =
+                    execution
+                        .getValue("properties")
+                        .jsonObject
+                        .getValue(key)
+                        .jsonObject
+                assertEquals(original.filterKeys { it in setOf("type", "description", "items") }, field)
+            }
             val keys = if ("source" in properties) listOf("source", "destination") else listOf("path")
             for (key in keys) {
                 val help =
@@ -289,6 +284,36 @@ class FileToolArgumentsTest {
             "Android absolute path" in ToolModelSchemaProjection.project(document).inputSchemaJson,
         )
     }
+
+    private fun nativeFileDescriptors() =
+        listOf(
+            com.hilex.tools.files.ReadTool
+                .descriptor(),
+            com.hilex.tools.files.WriteTool
+                .descriptor(),
+            com.hilex.tools.files.EditTool
+                .descriptor(),
+            com.hilex.tools.files.ViewImageTool
+                .descriptor(),
+            com.hilex.tools.files.FilesStatTool
+                .descriptor(),
+            com.hilex.tools.files.GlobTool
+                .descriptor(),
+            com.hilex.tools.files.GrepTool
+                .descriptor(),
+            com.hilex.tools.files.FilesMkdirTool
+                .descriptor(),
+            com.hilex.tools.files.FilesCopyTool
+                .descriptor(),
+            com.hilex.tools.files.FilesMoveTool
+                .descriptor(),
+            com.hilex.tools.files.FilesDeleteTool
+                .descriptor(),
+            com.hilex.tools.files.FilesArchiveTool
+                .descriptor(),
+            com.hilex.tools.files.FilesExtractTool
+                .descriptor(),
+        )
 
     @Test fun relativeAndExplicitPathsUseOneResolverWithoutChangingContent() {
         val args = Json.parseToJsonElement("""{"path":"cnn.py","content":"../keep this text"}""").jsonObject

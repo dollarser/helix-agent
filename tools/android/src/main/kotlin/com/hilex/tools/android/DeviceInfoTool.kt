@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration.Companion.seconds
@@ -45,7 +46,7 @@ internal object DeviceInfoTool : ToolExecutor {
                     category = "device",
                     keywords = setOf("设备信息", "手机型号", "安卓版本", "硬件平台"),
                 ),
-        )
+        ).withModelInputShape()
     }
 
     override fun execute(call: ExecutableToolCall): ToolExecutorResult {

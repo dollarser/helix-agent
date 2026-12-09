@@ -7,7 +7,6 @@ import com.hilex.core.model.ModelFailureDiagnostic.Stage
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SecretAlias
 import com.hilex.provider.api.wire.WireClient
 import com.hilex.provider.api.wire.WireRequest
@@ -15,7 +14,6 @@ import com.hilex.provider.api.wire.WireRequestRejectedException
 import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -93,88 +91,51 @@ public abstract class WireModelProvider(
     @Suppress("SwallowedException") // connection exception converted to the terminal Error event
     override fun stream(request: ModelRequest): Flow<ModelEvent> =
         flow {
-            var projection = request
-            var rejected: ModelEvent.Error? = null
-            var rejectedBytes = 0
-            while (true) {
-                val evidence = WireFailureEvidence()
-                val (prepared, encodedProjection) =
-                    try {
-                        prepareRequest(projection)
-                    } catch (_: com.hilex.core.model.ImageReselectionRequiredException) {
-                        emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
-                        return@flow
-                    } catch (_: IllegalArgumentException) {
-                        emit(
-                            ModelEvent.Error(
-                                ModelErrorCode.PROTOCOL,
+            val evidence = WireFailureEvidence()
+            val prepared =
+                try {
+                    prepareRequest(request)
+                } catch (_: com.hilex.core.model.ImageReselectionRequiredException) {
+                    emit(ModelEvent.Error(ModelErrorCode.IMAGE_RESELECT_REQUIRED, false))
+                    return@flow
+                } catch (_: IllegalArgumentException) {
+                    emit(
+                        ModelEvent.Error(
+                            ModelErrorCode.PROTOCOL,
+                            false,
+                            evidence.failure(
+                                Stage.CONFIGURATION,
+                                Reason.INVALID_CONFIGURATION,
                                 false,
-                                evidence.failure(
-                                    Stage.CONFIGURATION,
-                                    Reason.INVALID_CONFIGURATION,
-                                    false,
-                                ),
                             ),
-                        )
-                        return@flow
-                    }
-                val bytes = requireNotNull(prepared.body).size
-                if (rejected != null && bytes >= rejectedBytes) {
-                    emit(rejected)
+                        ),
+                    )
                     return@flow
                 }
-                if (rejected != null) {
-                    currentCoroutineContext()[SizeRetryAuthorization]?.rejection?.invoke()?.let {
-                        emit(it)
-                        return@flow
-                    }
-                }
-                val failure =
-                    observedExchange(prepared, encodedProjection, evidence, rejected) { emit(it) } ?: return@flow
-                val recoverable = rejected == null && mayReduce(failure, evidence)
-                val smaller = if (recoverable) request.reducedAfterSizeRejection() else null
-                if (smaller == null) {
-                    emit(failure)
-                    return@flow
-                }
-                currentCoroutineContext().ensureActive()
-                rejected = failure
-                rejectedBytes = bytes
-                projection = smaller
-            }
+            observedExchange(prepared, request, evidence) { emit(it) }?.let { emit(it) }
         }.flowOn(Dispatchers.IO)
 
     private suspend fun observedExchange(
         prepared: WireRequest,
         projection: ModelRequest,
         evidence: WireFailureEvidence,
-        rejected: ModelEvent.Error?,
         emit: suspend (ModelEvent) -> Unit,
     ): ModelEvent.Error? {
         val context = currentCoroutineContext()
-        val attempt = if (rejected == null) 1 else 2
+        val attempt = 1
         context[ToolDeliveryObservation]?.record?.invoke(attempt, false, projection)
         val observer = context[WireExchangeObservation]
         return if (observer == null) {
             exchange(prepared, projection, evidence, attempt, emit)
         } else {
-            observer.exchange(attempt, rejected, evidence, emit) { publish ->
+            observer.exchange(attempt, evidence, emit) { publish ->
                 exchange(prepared, projection, evidence, attempt, publish)
             }
         }
     }
 
-    private fun prepareRequest(request: ModelRequest): Pair<WireRequest, ModelRequest> {
-        val encoded = encoder.encodeObserved(request)
-        return WireRequest("POST", wireUrl(streamPath()), headersFor(), encoded.body.toByteArray(Charsets.UTF_8)) to
-            encoded.projection
-    }
-
-    private fun mayReduce(
-        failure: ModelEvent.Error,
-        evidence: WireFailureEvidence,
-    ): Boolean =
-        descriptor.protocol in SIZE_RECOVERY_PROTOCOLS && failure.isSizeRejection() && evidence.allowsSizeRecovery
+    private fun prepareRequest(request: ModelRequest): WireRequest =
+        WireRequest("POST", wireUrl(streamPath()), headersFor(), encoder.encode(request).toByteArray(Charsets.UTF_8))
 
     @Suppress("ReturnCount") // Only wire.open is inside the transport catches; collector exceptions propagate.
     private suspend fun exchange(
@@ -493,9 +454,3 @@ public fun resolveCredential(
     require(value.isNotBlank()) { "credential for $alias is blank" }
     return value
 }
-
-private val SIZE_RECOVERY_PROTOCOLS = setOf(ProviderProtocol.OPENAI_CHAT_COMPLETIONS, ProviderProtocol.OPENAI_RESPONSES)
-
-private fun ModelEvent.Error.isSizeRejection(): Boolean =
-    diagnostic?.reason == Reason.DEPLOYMENT_INPUT_TOO_LARGE ||
-        (diagnostic?.stage == Stage.HTTP && diagnostic?.httpStatus == 413)

@@ -3,13 +3,13 @@ package com.hilex.app.proot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.mcp.McpToolDiscovery
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.ToolName
 import kotlinx.coroutines.flow.toList
@@ -98,11 +98,7 @@ class LogDiscoveryLiveModelDeviceTest {
                                             BuiltInModel.MODEL_ID,
                                             messages,
                                             exposed.map {
-                                                ModelToolSchema(
-                                                    it.name,
-                                                    it.description,
-                                                    it.inputSchema.toString(),
-                                                )
+                                                ToolModelSchemaProjection.project(it)
                                             },
                                             maxOutputTokens = 768,
                                             reasoning = ReasoningEffort.LOW,

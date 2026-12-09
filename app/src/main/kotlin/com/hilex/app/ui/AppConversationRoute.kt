@@ -244,9 +244,7 @@ internal fun AppConversationRoute(
                     label = "/${row.key.name}",
                     detail =
                         if (skillComposer?.rows.orEmpty().count { it.key.name == row.key.name } > 1) {
-                            "$title · ${row.key.source.name.lowercase()} · ${row.key.snapshotHash.take(
-                                8,
-                            )} · $description"
+                            "$title · ${row.key.copyLabel()} · $description"
                         } else {
                             "$title · $description"
                         },
@@ -288,11 +286,15 @@ internal fun AppConversationRoute(
                 ) {
                     return@apply false
                 }
-                if (activations.size > 4) return@apply false
+                val distinctNames = activations.distinctBy { it.key.name }.size
+                if (activations.size > 4 || distinctNames != activations.size) return@apply false
                 buffer.skills(
                     activations.map { activation ->
                         val key = activation.key
-                        InputSkillActivation(
+                        buffer.value.skillActivations.firstOrNull {
+                            it.source == key.source.name && it.name == key.name &&
+                                it.snapshotHash == key.snapshotHash && it.ownerId == key.ownerId
+                        } ?: InputSkillActivation(
                             key.source.name,
                             key.name,
                             key.snapshotHash,
@@ -730,15 +732,7 @@ internal fun AppConversationRoute(
                         if (!sameDraft || !canEdit) {
                             return@selectSkill false
                         }
-                        val selected = buffer.value.skillActivations
-                        val duplicate =
-                            selected.any {
-                                it.source == activation.source && it.name == activation.name &&
-                                    it.snapshotHash == activation.snapshotHash && it.ownerId == activation.ownerId
-                            }
-                        if (!duplicate && selected.size >= 4) return@selectSkill false
-                        if (!duplicate) buffer.skills(selected + activation)
-                        true
+                        buffer.selectSkill(activation)
                     },
                     composerAvailability =
                         ComposerAvailability(
@@ -752,6 +746,10 @@ internal fun AppConversationRoute(
                                 when {
                                     !buffer.ready -> {
                                         R.string.composer_restoring
+                                    }
+
+                                    buffer.skillNameConflict -> {
+                                        ConversationR.string.composer_skill_name_conflict
                                     }
 
                                     !buffer.attachmentsReady -> {
@@ -872,6 +870,9 @@ internal fun AppConversationRoute(
                                     }
                                 }
                             }
+                        }
+                        if (buffer.skillNameConflict) {
+                            Text(stringResource(ConversationR.string.composer_skill_name_conflict))
                         }
                         if (buffer.failed) {
                             Text(stringResource(R.string.composer_cache_notice), Modifier.testTag("chat-cache-notice"))

@@ -15,30 +15,29 @@ internal class BuiltInInferenceRouting(
     private val delegate: WireClient,
 ) : WireClient {
     override suspend fun open(request: WireRequest): com.hilex.provider.api.wire.WireResponse {
-        val normalized =
-            try {
-                HilexLunaRequestContract.normalize(request)
-            } catch (error: com.hilex.provider.api.wire.WireRequestRejectedException) {
-                throw error
-            } catch (_: IllegalArgumentException) {
-                throw com.hilex.provider.api.wire
-                    .WireRequestRejectedException()
-            }
-        return if (normalized.method == "POST" && normalized.url == BuiltInModel.GENERATION_URL) {
-            val body = Json.parseToJsonElement(requireNotNull(normalized.body).toString(Charsets.UTF_8)) as JsonObject
+        try {
+            BuiltInGatewayContract.validate(request)
+        } catch (error: com.hilex.provider.api.wire.WireRequestRejectedException) {
+            throw error
+        } catch (_: IllegalArgumentException) {
+            throw com.hilex.provider.api.wire
+                .WireRequestRejectedException()
+        }
+        return if (request.method == "POST" && request.url == BuiltInModel.GENERATION_URL) {
+            val body = Json.parseToJsonElement(requireNotNull(request.body).toString(Charsets.UTF_8)) as JsonObject
             val model = body["model"] as JsonPrimitive
             require(model.isString)
-            require(normalized.headers.keys.none { it.equals("X-Inference-Provider", ignoreCase = true) })
+            require(request.headers.keys.none { it.equals("X-Inference-Provider", ignoreCase = true) })
             delegate.open(
                 WireRequest(
-                    normalized.method,
-                    normalized.url,
-                    normalized.headers + builtInInferenceHeaders(model.content),
-                    normalized.body,
+                    request.method,
+                    request.url,
+                    request.headers + builtInInferenceHeaders(model.content),
+                    request.body,
                 ),
             )
         } else {
-            delegate.open(normalized)
+            delegate.open(request)
         }
     }
 }

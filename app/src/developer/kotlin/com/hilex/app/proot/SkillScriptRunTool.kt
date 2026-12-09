@@ -10,6 +10,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -53,27 +54,28 @@ internal object SkillScriptRunTool {
                         ),
                 )
         val descriptor =
-            base.copy(
-                name = ToolName(NAME),
-                discovery = ToolDiscoveryHints(category = "skills"),
-                description =
-                    "Run an enabled, hash-pinned Skill script in Linux (.py/.js/.mjs/.sh). " +
-                        "args is an argument array, never shell interpolation. Keeps selected real workspace. " +
-                        "Resources stage at /tmp/skill (HELIX_SKILL_ROOT); no source writeback. " +
-                        "scripts/manifest.json declares commands/python/node needs; probes precede execution. " +
-                        "Missing dependencies fail without installation. " +
-                        LinuxRunTool.SCRIPT_TOOL_HELP,
-                inputSchema =
-                    buildJsonObject {
-                        put("type", "object")
-                        put("properties", JsonObject(properties))
-                        put(
-                            "required",
-                            JsonArray(listOf("source", "name", "snapshotHash", "path").map(::JsonPrimitive)),
-                        )
-                        put("additionalProperties", false)
-                    },
-            )
+            base
+                .copy(
+                    name = ToolName(NAME),
+                    discovery = ToolDiscoveryHints(category = "skills"),
+                    description =
+                        "Run an enabled, hash-pinned Skill script in Linux (.py/.js/.mjs/.sh). " +
+                            "args is an argument array, never shell interpolation. Keeps selected real workspace. " +
+                            "Resources stage at /tmp/skill (HELIX_SKILL_ROOT); no source writeback. " +
+                            "scripts/manifest.json declares commands/python/node needs; probes precede execution. " +
+                            "Missing dependencies fail without installation. " +
+                            LinuxRunTool.SCRIPT_TOOL_HELP,
+                    inputSchema =
+                        buildJsonObject {
+                            put("type", "object")
+                            put("properties", JsonObject(properties))
+                            put(
+                                "required",
+                                JsonArray(listOf("source", "name", "snapshotHash", "path").map(::JsonPrimitive)),
+                            )
+                            put("additionalProperties", false)
+                        },
+                ).withModelInputShape(fieldDescriptions = true)
         registry.register(descriptor, decorate(executor(repository, runner)))
     }
 

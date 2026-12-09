@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -102,7 +103,7 @@ object WebSearchTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "web"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     private fun inputSchema(): JsonObject =
         objectSchema(
@@ -111,7 +112,7 @@ object WebSearchTool {
                     "query",
                     stringSchema(
                         2000,
-                        "Search query sent to the configured provider. DeepSeek limit: 128 Unicode characters.",
+                        "Nonblank query, up to 2000 characters. DeepSeek accepts up to 128 Unicode characters.",
                     ),
                 )
             },

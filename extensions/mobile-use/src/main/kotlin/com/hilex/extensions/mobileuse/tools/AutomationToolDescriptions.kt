@@ -94,7 +94,7 @@ private const val FIND_DESCRIPTION =
         "An actionable unique match supplies suggestedClickToken: if intended, call ui_click immediately. " +
         "This observation replaces all earlier node tokens. Offscreen matches are not clickable: " +
         "find a fresh container with scrollable=true, scroll its token and read the returned observation. " +
-        "Does not click or wait."
+        "maxResults limits returned nodes (1..50, default 20)."
 
 private const val SCROLL_DESCRIPTION =
     "Scroll a fresh scrollable node token using its advertised scrollDirections. " +

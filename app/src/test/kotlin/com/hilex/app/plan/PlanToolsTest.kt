@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,6 +40,20 @@ class PlanToolsTest {
     private val plans by lazy { PlanRepository(fakeDao, folder.root.toPath()) }
     private var nextId = 0
     private val idGenerator: () -> String = { "plan-${++nextId}" }
+
+    @Test fun modelKeepsClosedStepObjectsAndTheirDescriptionField() {
+        val model = PlanTools.descriptor().modelInputSchema
+        val steps =
+            model
+                .getValue("properties")
+                .jsonObject
+                .getValue("steps")
+                .jsonObject
+        val step = steps.getValue("items").jsonObject
+        assertEquals(JsonPrimitive(false), step["additionalProperties"])
+        assertEquals(setOf("title", "description"), step.getValue("properties").jsonObject.keys)
+        assertTrue("minItems" !in steps && "additionalProperties" !in model)
+    }
 
     private fun args(
         steps: List<JsonObject> =

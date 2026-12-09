@@ -12,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -51,8 +52,8 @@ object SkillTools {
             Definition(
                 name = LIST,
                 description =
-                    "List bounded Skill discovery metadata and enablement state; never loads " +
-                        "instructions or resources. Uninstalled Workspace drafts are not listed.",
+                    "List Skill installations and management identities. Only entries marked callableByName can " +
+                        "be invoked by name in this request. Does not load instructions or Workspace drafts.",
                 inputSchema = schema(LIST_INPUT),
                 outputSchema = schema(LIST_OUTPUT),
                 operation = ToolOperationClass.READ_ONLY,
@@ -176,6 +177,7 @@ object SkillTools {
                     put("ownerId", JsonPrimitive(item.key.ownerId))
                     put("description", JsonPrimitive(item.description))
                     put("enabled", JsonPrimitive(item.enabled))
+                    put("callableByName", item.enabled && item.key.matches(call.skillListBindings[item.key.name]))
                     put("independentlySelectable", JsonPrimitive(item.independentlySelectable))
                     put("independentEnabled", JsonPrimitive(item.independentEnabled))
                 }
@@ -187,6 +189,10 @@ object SkillTools {
             put("eof", JsonPrimitive(nextOffset >= allItems.size))
         }
     }
+
+    private fun SkillKey.matches(binding: Map<String, String>?): Boolean =
+        binding != null && binding["source"] == source.name && binding["ownerId"] == ownerId &&
+            binding["name"] == name && binding["snapshotHash"] == snapshotHash
 
     private fun read(
         repository: SkillRepository,
@@ -303,7 +309,7 @@ object SkillTools {
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
                 discovery = ToolDiscoveryHints(category = "skills"),
-            )
+            ).withModelInputShape(fieldDescriptions = true)
     }
 
     private const val MAX_INSTRUCTION_BYTES = 512 * 1024
@@ -314,14 +320,14 @@ object SkillTools {
         """{
           "type":"object",
           "properties":{
-            "offset":{"type":"integer","minimum":0,"maximum":1000000},
-            "limit":{"type":"integer","minimum":1,"maximum":256}
+            "offset":{"type":"integer","description":"Zero-based offset, defaults to 0.","minimum":0,"maximum":1000000},
+            "limit":{"type":"integer","description":"Page size, defaults to $DEFAULT_LIST_LIMIT.","minimum":1,"maximum":256}
           },
           "additionalProperties":false
         }"""
     private const val KEY_PROPERTIES =
         """
-        "source":{"type":"string","enum":["BUILT_IN","USER_IMPORTED","PROJECT"]},
+        "source":{"type":"string","description":"Use BUILT_IN, USER_IMPORTED or PROJECT from the listed identity.","enum":["BUILT_IN","USER_IMPORTED","PROJECT"]},
         "name":{"type":"string","minLength":1,"maxLength":64},
         "snapshotHash":{"type":"string","pattern":"^[a-f0-9]{64}$"},
         "ownerId":{"type":"string","pattern":"^[A-Za-z0-9_.-]{0,128}$"}
@@ -340,7 +346,7 @@ object SkillTools {
     private const val ENABLEMENT_INPUT =
         """{
           "type":"object",
-          "properties":{$KEY_PROPERTIES,"scope":{"type":"string","enum":["SESSION","GLOBAL"]}},
+          "properties":{$KEY_PROPERTIES,"scope":{"type":"string","description":"Use SESSION or GLOBAL.","enum":["SESSION","GLOBAL"]}},
           "required":["source","name","snapshotHash","scope"],"additionalProperties":false
         }"""
     private const val REMOVE_INPUT =
@@ -355,9 +361,9 @@ object SkillTools {
             "entries":{"type":"array","maxItems":256,"items":{
               "type":"object","properties":{
                 "source":{"type":"string"},"name":{"type":"string"},"snapshotHash":{"type":"string"},"ownerId":{"type":"string"},
-                "description":{"type":"string"},"enabled":{"type":"boolean"},
+                "description":{"type":"string"},"enabled":{"type":"boolean"},"callableByName":{"type":"boolean"},
                 "independentlySelectable":{"type":"boolean"},"independentEnabled":{"type":"boolean"}
-              },"required":["source","name","snapshotHash","ownerId","description","enabled","independentlySelectable","independentEnabled"],
+              },"required":["source","name","snapshotHash","ownerId","description","enabled","callableByName","independentlySelectable","independentEnabled"],
               "additionalProperties":false
             }},
             "nextOffset":{"type":"integer","minimum":0},"eof":{"type":"boolean"}

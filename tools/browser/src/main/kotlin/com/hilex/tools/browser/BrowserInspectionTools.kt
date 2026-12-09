@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,7 +62,7 @@ object BrowserSnapshotTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
-        )
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
 
     private fun snapshotOutputSchema(): JsonObject =
         objectSchema(
@@ -214,43 +215,16 @@ object BrowserFindTool {
                             put("tabId", stringSchema(MAX_TAB_ID, "The tab whose last snapshot is searched."))
                             put(
                                 "query",
-                                stringSchema(MAX_QUERY, "The case-insensitive substring to find.", minLength = 1),
+                                stringSchema(
+                                    MAX_QUERY,
+                                    "Case-insensitive literal substring, 1–$MAX_QUERY characters.",
+                                    minLength = 1,
+                                ),
                             )
                         },
                     required = listOf("tabId", "query"),
                 ),
-            outputSchema =
-                objectSchema(
-                    properties =
-                        buildJsonObject {
-                            put("query", stringSchema(MAX_QUERY, "The query that was searched."))
-                            put(
-                                "matchCount",
-                                integerSchema("Total matches within the bounded observed tree.", 0, MAX_NODES),
-                            )
-                            put("matches", matchesArraySchema())
-                            put("ambiguous", booleanSchema("More than one observed match."))
-                            put(
-                                "truncated",
-                                booleanSchema("Tree or returned matches were truncated; uniqueness is unproven."),
-                            )
-                            put(
-                                "observationExpired",
-                                booleanSchema("Known observation expiry; false does not prove DOM unchanged."),
-                            )
-                            put("backend", enumSchema(listOf("WEBVIEW_DOM"), "Actual observation backend."))
-                        },
-                    required =
-                        listOf(
-                            "query",
-                            "matchCount",
-                            "matches",
-                            "ambiguous",
-                            "truncated",
-                            "observationExpired",
-                            "backend",
-                        ),
-                ),
+            outputSchema = findOutputSchema(),
             operationClass = ToolOperationClass.READ_ONLY,
             timeout = 10.seconds,
             maxOutputBytes = 32L * 1024L,
@@ -259,6 +233,39 @@ object BrowserFindTool {
             executionTarget = ExecutionTargetType.LOCAL_ANDROID,
             origin = origin,
             discovery = ToolDiscoveryHints(category = "browser"),
+        ).withModelInputShape("additionalProperties", fieldDescriptions = true)
+
+    private fun findOutputSchema(): JsonObject =
+        objectSchema(
+            properties =
+                buildJsonObject {
+                    put("query", stringSchema(MAX_QUERY, "The query that was searched."))
+                    put(
+                        "matchCount",
+                        integerSchema("Total matches within the bounded observed tree.", 0, MAX_NODES),
+                    )
+                    put("matches", matchesArraySchema())
+                    put("ambiguous", booleanSchema("More than one observed match."))
+                    put(
+                        "truncated",
+                        booleanSchema("Tree or returned matches were truncated; uniqueness is unproven."),
+                    )
+                    put(
+                        "observationExpired",
+                        booleanSchema("Known observation expiry; false does not prove DOM unchanged."),
+                    )
+                    put("backend", enumSchema(listOf("WEBVIEW_DOM"), "Actual observation backend."))
+                },
+            required =
+                listOf(
+                    "query",
+                    "matchCount",
+                    "matches",
+                    "ambiguous",
+                    "truncated",
+                    "observationExpired",
+                    "backend",
+                ),
         )
 
     private fun matchesArraySchema(): JsonObject =

@@ -43,6 +43,7 @@ import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.SessionWorkspaceEntity
 import com.hilex.core.storage.mapping.StoredGoal
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.plugin.PluginContentContribution
 import com.hilex.extensions.plugin.contentContributions
 import com.hilex.extensions.plugin.preferredTools
 import com.hilex.extensions.plugin.responseReviews
@@ -285,6 +286,7 @@ internal class ChatRequestAssembler(
                     .orEmpty()
                     .filter { it.enabled }
                     .map { it.key },
+                contributions.filterIsInstance<PluginContentContribution.ActivatedSkill>().map { it.key }.toSet(),
             )
         val tools =
             modelTools(
@@ -338,6 +340,7 @@ internal class ChatRequestAssembler(
                 sessionId,
                 admitted,
                 ModelToolExposureOrder.defaultNames(preferred, directNames),
+                skillSelectors,
             )
             // Recheck the shared disable predicate and native registration before schema projection.
             // Discovery uses the same exposure gate; execution still resolves its own authority.

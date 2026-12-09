@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import com.hilex.core.model.input.InputSkillActivation
+import com.hilex.core.model.input.InputSkillActivations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +46,8 @@ class ConversationDraftBuffer(
                         value.knowledgeReferences.isNotEmpty()
                 )
     val editable: Boolean get() = ready
-    val canSubmit: Boolean get() = !sending && attachmentsReady && missingAttachments.isEmpty()
+    val skillNameConflict: Boolean get() = InputSkillActivations.hasNameConflict(value.skillActivations)
+    val canSubmit: Boolean get() = !sending && attachmentsReady && missingAttachments.isEmpty() && !skillNameConflict
     val acceptedReceiptCandidate: ChatSubmission?
         get() = (submitted ?: saved)?.takeIf { it.revisedMessageId == null }
 
@@ -77,7 +80,15 @@ class ConversationDraftBuffer(
             ).also { submitted = it }
     }
 
-    fun skills(items: List<com.hilex.core.model.input.InputSkillActivation>) {
+    fun selectSkill(activation: InputSkillActivation): Boolean {
+        val current = value.skillActivations
+        val chosen = current.firstOrNull { it.copy(arguments = activation.arguments) == activation } ?: activation
+        val updated = InputSkillActivations.select(current, chosen) { it.name } ?: return false
+        skills(updated)
+        return true
+    }
+
+    fun skills(items: List<InputSkillActivation>) {
         if (sending || value.skillActivations == items) return
         com.hilex.core.model.input.InputSkillActivations
             .encode(items)

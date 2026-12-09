@@ -3,6 +3,7 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
@@ -135,6 +136,7 @@ class MobileUseGuidanceComparisonDeviceTest {
         variant: String,
     ): List<ModelToolSchema> =
         descriptors.map { descriptor ->
+            if (variant != "baseline") return@map ToolModelSchemaProjection.project(descriptor)
             val name = descriptor.name.value
             val old =
                 baseline
@@ -143,7 +145,7 @@ class MobileUseGuidanceComparisonDeviceTest {
                     ?.jsonPrimitive
                     ?.content
             var input = descriptor.inputSchema
-            if (variant == "baseline" && name in setOf("ui_wait", "ui_click_match")) {
+            if (name in setOf("ui_wait", "ui_click_match")) {
                 val properties = input.getValue("properties").jsonObject
                 val poll = properties.getValue("pollMillis").jsonObject
                 input =
@@ -159,7 +161,7 @@ class MobileUseGuidanceComparisonDeviceTest {
             }
             ModelToolSchema(
                 descriptor.name,
-                if (variant == "baseline") old ?: descriptor.description else descriptor.description,
+                old ?: descriptor.description,
                 input.toString(),
             )
         }

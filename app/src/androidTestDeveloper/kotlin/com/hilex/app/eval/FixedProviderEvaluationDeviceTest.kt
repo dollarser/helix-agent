@@ -5,13 +5,13 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.provider.ProviderFactory
 import com.hilex.core.model.AssistantToolCall
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SecretAlias
@@ -83,7 +83,7 @@ class FixedProviderEvaluationDeviceTest {
         val descriptor = requireNotNull(container.toolPipeline.registry.resolveLatest(ToolName("time_now")))
         val tools =
             if (toolCase) {
-                listOf(ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString()))
+                listOf(ToolModelSchemaProjection.project(descriptor))
             } else {
                 emptyList()
             }

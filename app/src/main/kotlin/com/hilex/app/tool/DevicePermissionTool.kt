@@ -9,6 +9,7 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,40 +44,48 @@ internal object DevicePermissionTool {
     const val NAME = "device_request_permission"
 
     fun descriptor() =
-        AndroidShareTool.descriptor().copy(
-            name = ToolName(NAME),
-            description =
-                "Request one Android permission for Helix: accessibility, shizuku, overlay, allFiles, " +
-                    "notifications, notificationListener, calendar, batteryOptimization, exactAlarm, or an installed " +
-                    "android.permission.* dangerous permission. allFiles requests shared-storage read/write access. " +
-                    "Requires visible Helix. Only the user can grant; " +
-                    "request-launched means submitted, not that a prompt appeared or access was granted. Never click " +
-                    "grant or change settings. Stop after submission; check later with device_permission_status. " +
-                    "Retry only on a new explicit user request. Root, ADB, app visibility and file-location " +
-                    "scopes are not Android permission prompts. Use this tool directly for an explicit Shizuku or " +
-                    "accessibility permission request; no mobile automation backend is required.",
-            inputSchema =
-                singleField(
-                    "permission",
-                    buildJsonObject {
-                        put("type", "string")
-                        put(
-                            "description",
-                            "Use notifications to post Helix's own notifications or reminders. " +
-                                "Use notificationListener to read notifications from other apps. " +
-                                "These grants are independent. Select both only if both capabilities are requested.",
-                        )
-                        put("minLength", 1)
-                        put("maxLength", 160)
-                    },
-                ),
-            outputSchema = receiptSchema(PermissionRequestStatus.entries.map { it.wire }),
-            discovery =
-                ToolDiscoveryHints(
-                    category = "device",
-                    keywords = setOf("permission", "accessibility", "settings"),
-                ),
-        )
+        AndroidShareTool
+            .descriptor()
+            .copy(
+                name = ToolName(NAME),
+                description =
+                    "Request one Android permission for Helix: accessibility, shizuku, overlay, allFiles, " +
+                        "notifications, notificationListener, calendar, batteryOptimization, " +
+                        "exactAlarm, or an installed " +
+                        "android.permission.* dangerous permission. allFiles requests " +
+                        "shared-storage read/write access. " +
+                        "Requires visible Helix. Only the user can grant; " +
+                        "request-launched means submitted, not that a prompt appeared or access " +
+                        "was granted. Never click " +
+                        "grant or change settings. Stop after submission; check later with " +
+                        "device_permission_status. " +
+                        "Retry only on a new explicit user request. Root, ADB, app visibility and file-location " +
+                        "scopes are not Android permission prompts. Use this tool directly for an " +
+                        "explicit Shizuku or " +
+                        "accessibility permission request; no mobile automation backend is required.",
+                inputSchema =
+                    singleField(
+                        "permission",
+                        buildJsonObject {
+                            put("type", "string")
+                            put(
+                                "description",
+                                "Use notifications to post Helix's own notifications or reminders. " +
+                                    "Use notificationListener to read notifications from other apps. " +
+                                    "These grants are independent. Select both only if both " +
+                                    "capabilities are requested.",
+                            )
+                            put("minLength", 1)
+                            put("maxLength", 160)
+                        },
+                    ),
+                outputSchema = receiptSchema(PermissionRequestStatus.entries.map { it.wire }),
+                discovery =
+                    ToolDiscoveryHints(
+                        category = "device",
+                        keywords = setOf("permission", "accessibility", "settings"),
+                    ),
+            ).withModelInputShape(fieldDescriptions = true)
 
     fun singleField(
         name: String,

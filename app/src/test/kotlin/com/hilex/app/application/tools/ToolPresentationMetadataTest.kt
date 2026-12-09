@@ -23,6 +23,7 @@ class ToolPresentationMetadataTest {
     private val command =
         ReadTool.descriptor().copy(
             name = ToolName("bash"),
+            modelInputOverride = null,
             executionTarget = ExecutionTargetType.LOCAL_PROOT,
         )
 

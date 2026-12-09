@@ -8,7 +8,6 @@ import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.core.model.ProviderTransport
 import com.hilex.provider.api.ModelProvider
 import com.hilex.provider.api.ProviderConfig
-import com.hilex.provider.api.SizeRetryAuthorization
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -45,8 +44,7 @@ internal class BoundModelProvider(
                     delegate
                         .stream(request)
                         .flowOn(
-                            SizeRetryAuthorization { rejection(request) } +
-                                (subscriptionAccount ?: kotlin.coroutines.EmptyCoroutineContext),
+                            subscriptionAccount ?: kotlin.coroutines.EmptyCoroutineContext,
                         ).onEach { if (it is ModelEvent.Error) onFailure(it) },
                 )
             }

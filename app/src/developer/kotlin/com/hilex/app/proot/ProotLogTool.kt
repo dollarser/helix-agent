@@ -17,6 +17,7 @@ import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -66,9 +67,9 @@ internal object ProotLogTool {
                 .parseToJsonElement(
                     """{"type":"object","properties":{
               "logRef":{"type":"string","minLength":3,"maxLength":260},
-              "source":{"type":"string","enum":["saved","live"]},
-              "stream":{"type":"string","enum":["stdout","stderr"]},
-              "cursor":{"type":"string","maxLength":75,"pattern":"^[1-9][0-9]{0,9}[.][0-9a-f]{64}$"}},
+              "source":{"type":"string","description":"saved for durable logs or live for a current preview.","enum":["saved","live"]},
+              "stream":{"type":"string","description":"stdout or stderr.","enum":["stdout","stderr"]},
+              "cursor":{"type":"string","description":"Copy nextCursor unchanged to continue.","maxLength":75,"pattern":"^[1-9][0-9]{0,9}[.][0-9a-f]{64}$"}},
               "required":["logRef","source","stream"],"additionalProperties":false}""",
                 ).jsonObject,
             Json.parseToJsonElement("""{"type":"object"}""").jsonObject,
@@ -80,7 +81,7 @@ internal object ProotLogTool {
             ExecutionTargetType.LOCAL_ANDROID,
             ToolOrigin.BuiltInOrigin,
             discovery = ToolDiscoveryHints(category = "code"),
-        )
+        ).withModelInputShape(fieldDescriptions = true)
 
     @Suppress("ReturnCount") // Cancellation, expiry and unavailable evidence are distinct outcomes.
     internal fun read(

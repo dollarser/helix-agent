@@ -21,7 +21,9 @@ class ExistingAccountLoginDeviceTest {
             assumeTrue("Explicit login authorization is absent", enabled != null)
             require(enabled == "true")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            check(context.packageName == "com.hilex.agent.pro" && android.os.Build.HARDWARE == "ranchu")
+            val expectedPackage = args.getString("accountTestPackage") ?: "com.hilex.agent.pro"
+            require(expectedPackage in setOf("com.hilex.agent", "com.hilex.agent.pro"))
+            check(context.packageName == expectedPackage && android.os.Build.HARDWARE == "ranchu")
             check(OfficialServices.ACCOUNT_BASE_URL == "https://accounts.hilex.me")
             val bridge = args.getString("accountCredentialBridge")
             require(bridge == "http://127.0.0.1:19091/one-shot-credentials")

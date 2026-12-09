@@ -65,7 +65,7 @@ class PromptDisclosureLoopTest {
                         val request = loop.requests.last()
                         val content = request.messages.filter { it.role == ModelRole.SYSTEM }.joinToString { it.text }
                         assertTrue(content.contains("Synthetic description $index"))
-                        assertTrue(content.contains(key.snapshotHash))
+                        assertEquals(index % 2 == 0, content.contains(key.snapshotHash))
                         catalog.entries.forEach { entry -> assertTrue(content.contains(entry.source)) }
                         if (index % 2 == 0) {
                             assertTrue(content.contains("Synthetic procedure $index"))

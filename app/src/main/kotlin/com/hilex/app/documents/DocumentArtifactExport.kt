@@ -24,7 +24,7 @@ internal class DocumentArtifactExport(
     private val staging: File,
     private val ownsTurn: (String, String) -> Boolean,
     private val register: (String, WorkspaceArtifactStore.ArtifactRecord) -> String,
-    private val destination: (String) -> FileScopePath,
+    private val destination: (String?) -> FileScopePath,
     private val prepare: (ExecutableToolCall, File, String) -> String,
 ) : ToolExecutor {
     @Suppress("TooGenericExceptionCaught") // Publication and registration are separate effects, never presume rollback.
@@ -36,12 +36,7 @@ internal class DocumentArtifactExport(
             val turn = requireNotNull(call.turnId)
             require(ownsTurn(session, turn))
             DocumentLimits.checkActive(call)
-            val path =
-                destination(
-                    call.args
-                        .getValue("filename")
-                        .jsonPrimitive.content,
-                )
+            val path = destination(call.args["filename"]?.jsonPrimitive?.content)
             target = path
             publish(call, path, session, turn) { atCommit = true }
         } catch (_: WriteDestinationExists) {

@@ -47,6 +47,31 @@ import org.junit.Test
 import java.time.Instant
 
 class DocumentToolsTest {
+    @Test fun documentModelSchemasShareExecutionFieldsAndDescribeTheirUnits() {
+        for (name in DocumentTools.names) {
+            val descriptor = DocumentTools.descriptor(name.removePrefix("documents_"))
+            val model = descriptor.modelInputSchema
+            val execution = descriptor.inputSchema
+            assertEquals(execution["required"], model["required"])
+            assertTrue(model.keys.all { it in setOf("type", "properties", "required") })
+            val fields = model.getValue("properties").jsonObject
+            val localFields = execution.getValue("properties").jsonObject
+            assertEquals(localFields.keys, fields.keys)
+            for ((field, value) in fields) {
+                val definition = value.jsonObject
+                assertEquals(localFields.getValue(field).jsonObject["type"], definition["type"])
+                assertTrue(
+                    definition
+                        .getValue("description")
+                        .jsonPrimitive.content
+                        .isNotBlank(),
+                )
+                assertTrue(definition.keys.all { it in setOf("type", "description", "items") })
+                definition["items"]?.let { assertEquals(buildJsonObject { put("type", "number") }, it) }
+            }
+        }
+    }
+
     @Test fun officeEditAcceptsBothDestinationsAndCannotRunInPlanMode() {
         val descriptor = DocumentTools.descriptor("edit")
         assertEquals("documents_edit", descriptor.name.value)
