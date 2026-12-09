@@ -89,6 +89,61 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 
 工具向模型提供实际环境/cwd、live/snapshot、输入映射和产物去向；不支持、不可用、输入未导入、源冲突、已保存未发布有不同可操作结果。产物发布和源回写分别结算，Provider 无真实条件写机制时不宣称原子 CAS；外部效果后失败保留部分/未知事实。UI 标题仍只显示操作和文件名，完整来源、参数与状态放详情；显示投影不修改执行身份。迁移和反例归 [Harness 第 23.3.1 节](../../architecture/harness-refactor-plan.md#2331-目录资源与执行环境) 与 286～294 的实际改动；现有工具名/JSON 展示适配不能成为第二身份权威，也不因有分支就自动列为无效代码。
 
+<a id="schema-proposal"></a>
+
+## 待审核修订 · 各来源的工具参数与模型声明（2026-12-09）
+
+**状态：Proposed，等待 owner 审核。** 本修订确定工具作者如何声明参数、宿主如何接入外部工具，以及模型服务收到的请求格式。设计依据为同类 Agent 的实际输入声明、注册与调用实现，以及目标协议的要求。[调研与源码索引](../../research/topics/tool-schema-projection-2026-12-09.md)
+
+### 目标设计与依据
+
+| 适用位置 | 建议采用的行为 | 可复核的依据 |
+| --- | --- | --- |
+| 内置工具、自有原生插件 | 作者随执行入口注册一份参数定义。用字段描述说明调用者需要提供的值，标明哪些参数可以省略；执行时先校验输入，再检查依赖实际资源状态的条件。例如文本替换工具可省略 `replace_all`，旧文本的匹配情况由执行器检查。 | [DSH edit](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts) · [DSH 参数定义与校验](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/core/tools/src/schema.ts) |
+| 独立 MCP、插件提供的 MCP | 从 `tools/list` 取得 `inputSchema`。注册时关联模型可见名与该服务器的原工具名，调用 `tools/call` 时传原名及业务参数。按协议分别处理执行错误和已声明的结构化输出。 | [DSH MCP 桥](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/mcp/mcp-client/src/tools.ts) · [MCP 工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) |
+| 请求组装 | 从本轮选中的定义生成工具声明，再按目标 API 编码。OpenAI Chat 将参数放在 `function.parameters`，Responses 使用顶层 `parameters`，Anthropic Messages 使用 `input_schema`。strict 按所选协议模式解释。目标方言确实不同的转换参考对应实现，例如 Gemini CLI 对 MCP 可空类型的处理。 | [DSH 从选集到编码](../../research/topics/tool-schema-projection-2026-12-09.md#deepseek-harness-从注册到实际调用) · [OpenAI](https://developers.openai.com/api/docs/guides/function-calling) · [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools) · [Gemini CLI MCP 发现](https://github.com/google-gemini/gemini-cli/blob/47337ee168e88a99efc7a3f88fefcb539156d9e6/packages/core/src/tools/mcp-client.ts) |
+
+**HTML 转 PDF。** 对普通函数调用，提议按下表编码 `documents_html_to_pdf` 的模型输入。三个独立 MCP 样本均接受内联 HTML，其中 jesamkim 还接受本地路径，iamsalt 还接受输出文件名。[三个版本化声明、列表处理器及转换器](../../research/topics/tool-schema-document-comparison.md#html-转-pdf-的三个独立-mcp-样本)
+
+| 位置 | 待审选择 | 同类输入或协议依据 |
+| --- | --- | --- |
+| `html`、`path`、`filename` 的 `maxLength` | 三处均省略。执行入口按 UTF-8 字节数检查 HTML，按文件规则验证路径和输出名。 | 三个样本的 `html` 或 `htmlContent` 均无该键，jesamkim 的 `htmlPath`、`outputPath` 和 iamsalt 的 `options.filename` 也无该键。 |
+| 根 `minProperties` | 省略。在说明中明确内联 HTML 和文件路径恰选一个，并在执行前检查来源。 | 三个样本均省略；支持双来源的 jesamkim 在执行器中处理来源。Hilex 拒绝双来源是自身调用契约。 |
+| 根 `maxProperties` | 省略。同一个来源检查处理两者同时出现的情况。 | 三个样本均未限制对象成员总数。 |
+| 根 `additionalProperties` | 普通声明采用两个手写清单的做法，省略此键。显式启用 OpenAI strict 的出口按该模式要求编码封闭对象及必填字段。 | jesamkim 和 iamsalt 省略；4kk11 的锁定版本转换器生成 `false`。[OpenAI 函数调用](https://developers.openai.com/api/docs/guides/function-calling) |
+
+对 PDF 输出名，普通声明省略 `filename.pattern` 和 `required: [filename]`。Playwright MCP `browser_pdf_save` 明确使用可选字符串，省略后生成输出名；直接接收 HTML 的 iamsalt 也把 `options.filename` 声明为可选。采纳该项须同时让导出器生成未占用的文件名并返回实际路径，避免模型按声明省略参数后调用失败。[输出名声明与五个文档工具的逐项选择](../../research/topics/tool-schema-document-comparison.md)
+
+**普通函数的根对象。** 下表汇总五张逐工具表的待审选择。计数按固定注册名去重，所列关键词位于模型输入的根对象。嵌套对象、字典值和启用 strict 的协议出口各按自己的契约处理。
+
+| 工具组 | 固定名 | 保留根 `additionalProperties: false` | 省略该键 |
+| --- | ---: | --- | ---: |
+| [文件、运行时与时间](../../research/topics/tool-schema-file-runtime-comparison.md) | 21 | `view_image`，Codex 同名工具显式封闭输入 | 20 |
+| [会话与控制](../../research/topics/tool-schema-agent-comparison.md) | 43 | `goal_get`、`goal_create`、`ask_user`、`todo_write`、`tools_search`，Codex 在相应操作的输入根显式设置 `false` | 38 |
+| [浏览器与联网](../../research/topics/tool-schema-browser-comparison.md) | 21 | 15 个有 Playwright 或 Chrome 对应封闭输入的浏览器操作 | 6 |
+| [Android 设备、UI 与 Root](../../research/topics/tool-schema-device-comparison.md) | 41 | 0 | 41 |
+| [文档](../../research/topics/tool-schema-document-comparison.md) | 5 | 0 | 5 |
+
+**字段取舍。** `browser_history.direction.enum` 保留，Chrome 的同义导航操作也枚举前进与后退。`session_history.beforeSequence.minimum` 省略，DSH 的同义事件序号只声明整数和用途。`skills_read.skill` 保留必填名称，省略逐轮生成的 `enum`，调用继续使用本轮目录绑定。PDF 页号从 1 起写入说明，社区 Loupe 的一基页号与 Gemini 的一基文本行号各在对应研究表中标明证据边界。Hilex 专有的引用、版本和授权绑定仍按实际调用需要传递。
+
+**动态入口与执行边界。** 普通函数的关键词取舍见[五组逐工具表](../../research/topics/tool-schema-projection-2026-12-09.md#逐工具对照)。表内的执行限制继续在授权和分派前后的对应层生效。第三方 MCP 工具随 `tools/list.inputSchema` 注册，包括服务实际声明的约束。Provider 托管搜索使用服务协议指定的类型声明。
+
+### 内部契约切换与后续演进（Proposed）
+
+本次直接采用五张逐工具表的目标声明。替换 Hilex 自有内部格式时，同一变更更新注册、调用者、Skill、帮助与测试，删除被替代的内部别名、旧读取器和回退。沿用当前受支持的工具名和操作；逐表调整模型输入，业务行为变化单列审核。内部版本保持 `1`，实际内容摘要与执行契约哈希按真实输入计算。已发布制品及其标签保持原状。
+
+- **工具作者负责参数语义。** 在工具所属模块维护一处字段来源，由它提供模型可见结构和实际调用所需的执行校验。字段名、类型、必填关系和省略后的行为须一致。执行层可继续检查未知键、资源版本、字节配额和当前权限。以后添加字段时，以同类声明佐证模型侧关键词，并验证省略和传入两条路径；改变必填项、单位或默认行为时，同步修改消费者与验收用例。[DSH 定义到执行](../../research/topics/tool-schema-projection-2026-12-09.md#deepseek-harness-从注册到实际调用)
+- **宿主负责来源和请求身份。** 本轮声明、工作集估算和实际发包使用同一次选择的工具及会话上下文。执行按原请求绑定的工具、来源和执行契约校验。真实执行契约变化时重走现有授权解析；恢复遵循原调用身份和未知副作用规则。外部 MCP 保留远端工具名、实参以及注册准入支持的约束，独立与插件携带的 MCP 共用同一路径。[来源与组装](../../research/topics/tool-schema-projection-2026-12-09.md#实施与验收背景)
+- **协议出口负责实际方言差异。** 支持的 Android 版本、MCP 协议及现用 Provider 模式继续适配，包括订阅出口按目标模型选择的 `parameters` 与 `parametersJsonSchema`。新增出口或方言差异时，以对应协议或固定版本实现为依据，在最终请求上验证。普通函数使用本节的逐项决定；服务接受一次声明只作为该服务的兼容性证据。[出口差异](../../research/topics/tool-schema-projection-2026-12-09.md#各出口实际能看到的关键词)
+
+本节及所引逐工具决定仍待审核。实施顺序、切换条件和验收用例见[工具 Schema 重构计划](../../development/tool-schema-refactor-plan.md)。
+
+### 审核后的验证范围
+
+- 对内置、原生插件、独立 MCP 和插件 MCP，检查实际注册的定义、本轮可见工具和各出口最终编码。Skill、A2A、CLI 及服务托管工具按各自实际提供声明的边界覆盖。
+- 用合成 MCP 服务核对收到的工具名和参数，并验证错误、输出、取消与撤销。执行验收覆盖 Android 权限、执行隔离、绑定身份和未知副作用恢复。
+- 在 Standard 和 Developer 代表旅程中分别记录声明获接收、首次填参有效、实际执行结果和模型消费结果。PDF 的 Luna 请求仅作为已知故障的回归用例。[实验范围](../../research/topics/tool-schema-projection-2026-12-09.md#已有实验回答了什么)
+
 ## Alternatives considered
 
 - 为插件内部组合直接调用其他 executor：会绕过请求绑定、权限、期限与审计，仍使用同一 Dispatcher；可信宿主服务复用按资源 owner 的最小接口处理。

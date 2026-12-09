@@ -6,6 +6,7 @@
 
 | 专题 | 保留内容 | 设计与实施承接 |
 | --- | --- | --- |
+| [工具参数从注册到模型请求（2026-12-09）](tool-schema-projection-2026-12-09.md) | [逐工具输入对照](tool-schema-projection-2026-12-09.md#逐工具对照)、HTML 转 PDF 四项关键词、原生插件和 MCP 从注册到 Provider 编码的链路 | [ADR-TOOLS-001 待审核修订](../../adr/tools/001-descriptor-contract.md#schema-proposal) |
 | [Agent 设计细节与竞品对照（2026-11-25）](agent-design-practice-2026-11-25.md) | 将验收条件追溯到实际接口，复核常用交互与失败路径 | 指向现行契约和源码，记录建议及验证方法 |
 | [用自然语言设置 Helix（2026-11-22）](agent-assisted-settings-2026-11-22.md) | Codex、Gemini CLI 配置范围，Shizuku 官方流程与第三方 MCP 边界 | 会话设置工具、授权管理导航及应用偏好扩展建议 |
 | [插件提示与管理体验（2026-10-16）](plugin-guidance-and-management-2026-10-16.md) | 工具/必要指导/Skill/参考资料加载，竞品取舍，统一管理入口 | [HXA-298](../../completion-records/HXA-298.md)；当前实现与验证独立记账，保留插件及授权边界 |
