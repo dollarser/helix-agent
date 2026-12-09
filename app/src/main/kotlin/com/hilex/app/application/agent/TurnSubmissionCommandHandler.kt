@@ -96,6 +96,7 @@ internal class TurnSubmissionCommandHandler(
             directUserRequest = command.directUserRequest,
             revisedMessageId = command.revisedMessageId,
             regenerateMessageId = command.regenerateMessageId,
+            expectedProviderSnapshot = command.expectedProviderSnapshot,
         )
 
     @Suppress("ReturnCount")
@@ -195,6 +196,7 @@ internal class TurnSubmissionCommandHandler(
         requireQueueHead: Boolean = true,
         regenerateMessageId: String? = null,
         recoveryParent: String? = null,
+        expectedProviderSnapshot: String? = null,
     ): TurnSubmissionResult {
         if (retryTurnId != null && admissionFacts.isDelegatedTurn(retryTurnId)) {
             return blocked(TurnSubmissionBlock.INPUT_NO_LONGER_CONSUMABLE)
@@ -227,6 +229,9 @@ internal class TurnSubmissionCommandHandler(
                 return blocked(TurnSubmissionBlock.PROVIDER_CHANGED)
             }
         val snapshot = providerConfig.encoded
+        if (expectedProviderSnapshot != null && snapshot != expectedProviderSnapshot) {
+            return blocked(TurnSubmissionBlock.PROVIDER_CHANGED)
+        }
         val admittedModelId = providerConfig.modelId
         synchronized(turnGate) {
             if (queuedInput != null &&

@@ -2,6 +2,7 @@ package com.hilex.tools.framework
 
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.NoCancellation
+import com.hilex.core.model.Sha256
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.policy.ApprovalBinding
 import com.hilex.core.policy.ApprovalProof
@@ -41,6 +42,14 @@ interface ApprovalBroker {
     fun consume(proof: ApprovalProof)
 }
 
+/** Trusted recipient displayed by the host and bound to this one execution approval. */
+data class ApprovalImageRecipient(
+    val hash: Sha256,
+    val label: String,
+    val origin: String,
+    val residence: String,
+)
+
 /**
  * One acquisition attempt: the exact binding + the policy decision's confirmation detail +
  * the trusted operation class for this call.
@@ -68,6 +77,7 @@ data class ApprovalRequest(
     val boundedEgressRule: HighSensitivityRule? = null,
     val onWaiting: () -> Unit = {},
     val onUserDecision: (com.hilex.core.model.ApprovalDecision) -> Unit = {},
+    val imageRecipient: ApprovalImageRecipient? = null,
 )
 
 /** The broker's typed answer; only [Approved] is a credential. */

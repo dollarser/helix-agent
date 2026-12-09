@@ -38,6 +38,7 @@ import com.hilex.feature.conversation.application.ConversationTimelineTurn
 import com.hilex.feature.conversation.application.ConversationToolSnapshot
 import com.hilex.feature.conversation.application.ConversationTurnSnapshot
 import com.hilex.feature.conversation.application.attachment.AttachmentContext
+import com.hilex.feature.conversation.input.KnowledgeDistillation
 import com.hilex.feature.conversation.presentation.SelectedModelUi
 import com.hilex.feature.conversation.presentation.ToolTimelinePosition
 import com.hilex.feature.conversation.presentation.hasSelectedConversationModel
@@ -298,6 +299,7 @@ internal class RoomConversationHistoryReader(
             BudgetContinuation.eligible(storage, row),
             budgetDetail(row),
             row.stepCount,
+            KnowledgeDistillation.matches(row.clientRequestId),
         )
 
     @Suppress("ReturnCount") // Missing/corrupt diagnostic fields omit detail without breaking history.

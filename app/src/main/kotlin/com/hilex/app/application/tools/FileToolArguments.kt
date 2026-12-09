@@ -2,6 +2,7 @@ package com.hilex.app.application.tools
 
 import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.documents.HtmlPdfTool
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.JsonArray
@@ -45,7 +46,7 @@ internal object FileToolArguments {
                         descriptor.name.value in
                         setOf(
                             "documents_inspect",
-                            com.hilex.extensions.documents.HtmlPdfTool.NAME,
+                            HtmlPdfTool.NAME,
                             com.hilex.extensions.documents.OfficeTextTool.NAME,
                         )
                 )
@@ -132,7 +133,7 @@ internal object FileToolArguments {
         if (!handles(descriptor)) {
             return ModelToolSchema(descriptor.name, descriptor.description, descriptor.inputSchema.toString())
         }
-        val schema = descriptor.inputSchema
+        val schema = if (descriptor.name.value == HtmlPdfTool.NAME) HtmlPdfTool.modelInputSchema() else descriptor.inputSchema
         val pathHelp =
             if (descriptor.name.value == "skills_run") {
                 "Use the current session working directory or an explicit scope reference for workspace."

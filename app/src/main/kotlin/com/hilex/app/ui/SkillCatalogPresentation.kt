@@ -28,8 +28,8 @@ internal fun skillCatalogName(
 
 private fun builtInSkillLabels(name: String): Pair<Int, Int>? =
     when (name) {
-        "helix-docs" -> {
-            R.string.skill_catalog_helix_docs to R.string.skill_catalog_helix_docs_summary
+        "hilex-docs" -> {
+            R.string.skill_catalog_hilex_docs to R.string.skill_catalog_hilex_docs_summary
         }
 
         "mcp-installer" -> {

@@ -4,6 +4,8 @@ import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.TextAttachmentKind
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.PostMedia
+import com.hilex.core.storage.knowledge.PostMediaKind
 import com.hilex.feature.files.DocumentTextExtractor
 import com.hilex.feature.files.ExtractedText
 import com.hilex.tools.android.HttpFetchBridge
@@ -14,15 +16,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import org.json.JSONArray
+import java.io.File
 
 internal class KnowledgeExtractor(
     private val store: KnowledgeStore,
     private val fetcher: HttpFetchBridge,
     private val pdf: KnowledgePdfExtraction,
+    private val videoDirectory: File,
 ) {
     @Suppress("TooGenericExceptionCaught") // Failed extraction is durable, never a fabricated success.
     suspend fun extract(original: CollectedSource) {
-        val working = store.save(original.copy(state = "EXTRACTING", extraction = "", extracted = ""))
+        val working = store.save(original.copy(state = "EXTRACTING"))
         val sections = mutableListOf<String>()
         val notes = mutableListOf<String>()
         val reports = mutableListOf<kotlinx.serialization.json.JsonObject>()
@@ -30,18 +34,32 @@ internal class KnowledgeExtractor(
         if (post == null && original.rawText.isNotBlank()) sections += original.rawText
         try {
             val files = extractFiles(original, sections, notes, reports)
-            if (post != null) {
-                extractPost(post, sections, notes)
-            } else if (original.sourceUrl.isNotBlank()) {
-                extractLink(original, sections, notes)
-            }
+            val link =
+                when {
+                    post != null -> {
+                        extractPost(post, original, sections, notes)
+                    }
+
+                    original.sourceUrl.isNotBlank() -> {
+                        val title = extractLink(original, sections, notes)
+                        ExtractedLink(original.postMedia, title)
+                    }
+
+                    else -> {
+                        ExtractedLink(original.postMedia, null)
+                    }
+                }
             val combined = sections.joinToString("\n\n")
             if (combined.length > MAX_KNOWLEDGE_TEXT) notes += "truncated"
+            val body =
+                if (working.hasEditedBody) working.extracted else knowledgeTextPrefix(combined, MAX_KNOWLEDGE_TEXT)
             store.save(
                 working.copy(
                     state = if (notes.isEmpty()) "READY" else "INCOMPLETE",
-                    extracted = knowledgeTextPrefix(combined, MAX_KNOWLEDGE_TEXT),
+                    extracted = body,
+                    title = link.title?.takeIf { working.automaticLinkTitle } ?: working.title,
                     filesJson = files,
+                    postMedia = link.media,
                     detail = notes.distinct().joinToString(","),
                     extraction =
                         kotlinx.serialization.json
@@ -59,25 +77,88 @@ internal class KnowledgeExtractor(
         }
     }
 
+    private data class ExtractedLink(
+        val media: List<PostMedia>,
+        val title: String?,
+    )
+
     private suspend fun extractPost(
         post: PublicXPost,
+        original: CollectedSource,
         sections: MutableList<String>,
         notes: MutableList<String>,
-    ) {
+    ): ExtractedLink {
         val context = kotlinx.coroutines.currentCoroutineContext()
-        val markdown =
-            post.markdown(
-                object : CancelSignal {
-                    override fun isCancelled() = !context.isActive
+        val cancel =
+            object : CancelSignal {
+                override fun isCancelled() = !context.isActive
+            }
+        val content =
+            post.read(
+                cancel,
+                videoDirectory,
+                processVideo = { video ->
+                    context.ensureActive()
+                    postMediaOrNull {
+                        val hash = saveKnowledgePostVideo(store, original.id, video.file)
+                        PostMedia(PostMediaKind.VIDEO, hash, video.index)
+                    }
+                },
+                processPhoto = { photo ->
+                    context.ensureActive()
+                    postMediaOrNull {
+                        val hash = saveKnowledgePostImage(store, original.id, photo.bytes)
+                        PostMedia(PostMediaKind.IMAGE, hash, photo.index)
+                    }
                 },
             )
         context.ensureActive()
-        if (markdown == null) {
-            notes += "x-post-unavailable"
-        } else {
-            sections += markdown
-            if (post.embedMayBePartial) notes += "x-post-unverified"
+        if (content != null) {
+            sections += post.quotedMarkdown(content.text)
+            notes += content.issues.map { it.knowledgeDetail() }
+            val media =
+                if (content.mediaIncomplete) {
+                    mergePostMedia(
+                        original.postMedia,
+                        content.media,
+                    )
+                } else {
+                    content.media
+                }
+            return ExtractedLink(media, postTitle(sections.last()))
         }
+        val preview = post.preview(cancel)
+        context.ensureActive()
+        return usePostPreview(original, preview, sections, notes)
+    }
+
+    private fun usePostPreview(
+        original: CollectedSource,
+        preview: PublicXPost.Preview?,
+        sections: MutableList<String>,
+        notes: MutableList<String>,
+    ): ExtractedLink {
+        val hasPreviousExtraction = !original.hasEditedBody && original.extracted.isNotBlank()
+        val markdown =
+            when {
+                hasPreviousExtraction && preview?.mayBePartial != false -> {
+                    sections.clear()
+                    notes += "x-post-refresh-incomplete"
+                    original.extracted
+                }
+
+                preview == null -> {
+                    notes += "x-post-unavailable"
+                    null
+                }
+
+                else -> {
+                    if (preview.mayBePartial) notes += "x-post-unverified"
+                    preview.markdown
+                }
+            }
+        if (markdown != null) sections += markdown
+        return ExtractedLink(original.postMedia, markdown?.let(::postTitle))
     }
 
     private suspend fun extractFiles(
@@ -168,7 +249,7 @@ internal class KnowledgeExtractor(
         item: CollectedSource,
         sections: MutableList<String>,
         notes: MutableList<String>,
-    ) {
+    ): String? {
         val response =
             fetcher.fetch(
                 HttpFetchRequest(
@@ -191,8 +272,39 @@ internal class KnowledgeExtractor(
             appendResult(result, sections, notes)
             notes += "public-page-unverified"
             if (response.truncated || response.body.length < 200) notes += "limited-page"
+            return if (item.automaticLinkTitle) sharedPageTitle(response.body) else null
         } else {
             notes += "link-unavailable"
+            return null
         }
     }
 }
+
+internal fun mergePostMedia(
+    previous: List<PostMedia>,
+    saved: List<PostMedia>,
+): List<PostMedia> =
+    (previous + saved)
+        .associateBy { it.index }
+        .toSortedMap()
+        .values
+        .toList()
+
+// A local decode or storage failure omits only that attachment.
+@Suppress("TooGenericExceptionCaught")
+private inline fun postMediaOrNull(save: () -> PostMedia): PostMedia? =
+    try {
+        save()
+    } catch (cancel: CancellationException) {
+        throw cancel
+    } catch (_: Exception) {
+        null
+    }
+
+internal fun PublicXPost.MediaIssue.knowledgeDetail(): String =
+    when (this) {
+        PublicXPost.MediaIssue.VIDEO_TOO_LARGE -> "x-post-video-too-large"
+        PublicXPost.MediaIssue.VIDEO_UNAVAILABLE -> "x-post-video-unavailable"
+        PublicXPost.MediaIssue.PHOTO_UNAVAILABLE -> "x-post-photos-incomplete"
+        PublicXPost.MediaIssue.MEDIA_INCOMPLETE -> "x-post-media-incomplete"
+    }

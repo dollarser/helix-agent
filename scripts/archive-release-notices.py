@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Package 0.1.0 notices offline after resolveReleaseNoticeInputs and the unsigned APK build.
+"""Package release notices offline after resolveReleaseNoticeInputs and the unsigned APK build.
 
 ./gradlew --offline --no-configuration-cache -I scripts/release-notices.init.gradle :app:resolveReleaseNoticeInputs
-python3 -I scripts/archive-release-notices.py DISTRIBUTION PUBLIC_INPUTS OUTPUT_DIRECTORY
+python3 -I scripts/archive-release-notices.py --version X.Y.Z DISTRIBUTION PUBLIC_INPUTS OUTPUT_DIRECTORY
 
 PUBLIC_INPUTS holds the pinned runtime-assets-20260917 downloads (each in NAME.d/NAME).
 """
@@ -89,6 +89,23 @@ def component(coordinate):
     return dict(type='library', group=group, name=name, version=version, purl=f'pkg:maven/{group}/{name}@{version}')
 
 
+def release_version(value):
+    if not re.fullmatch(r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}', value):
+        raise argparse.ArgumentTypeError('expected a release version X.Y.Z')
+    return value
+
+
+def release_apk(distribution, channel, version):
+    folder = distribution/'apk'/channel/'release'
+    meta = json.loads((folder/'output-metadata.json').read_text())
+    element, = meta['elements']
+    require(meta['variantName'] == channel + 'Release', f'Wrong release variant for {channel}')
+    require(element['versionName'] == version, f'Expected {channel} release version {version}')
+    filename = element['outputFile']
+    require(Path(filename).name == filename and filename.endswith('.apk'), 'Expected an APK filename')
+    return folder/filename
+
+
 def collect(args):
     material = Notices()
     files = material.files
@@ -148,11 +165,7 @@ def collect(args):
             row['properties'] = [{'name': 'helix:fileInput', 'value': path.name}]
             components.append(row)
         files[channel + '-runtime-bom.json'] = encoded(dict(bomFormat='CycloneDX', specVersion='1.5', version=1, components=components))
-        folder = args.distribution/'apk'/channel/'release'
-        meta = json.loads((folder/'output-metadata.json').read_text())
-        element, = meta['elements']
-        require(meta['variantName'] == channel + 'Release' and element['versionName'] == '0.1.0', 'Wrong release variant')
-        apk = folder/element['outputFile']
+        apk = release_apk(args.distribution, channel, args.version)
         apks[channel] = sha(apk.read_bytes())
         with ZipFile(apk) as z:
             require(z.read(JGIT_NOTICE) == about, 'APK lacks the current JGit notice')
@@ -163,18 +176,19 @@ def collect(args):
                     material.record(channel + '/' + name, z.read(entry))
     files['apk-sha256.json'] = encoded(apks)
     files['notice-index.json'] = encoded(material.origins)
-    files['README.txt'] = b'''Hilex 0.1.0 Standard (consumer) and Pro (developer)\n\nEach runtime BOM lists the resolved pre-R8 graph, including platforms, plus local file inputs. The modified JGit hash identifies the transformed JAR. The upstream hash and other binary input hashes are in artifact-sha256.json. Core library desugaring is resolved separately. Original POMs and their parents retain the declared license metadata.\n\nnotice-index.json maps each original JAR/AAR or APK path to its verbatim copy under texts/. Identical bytes are stored once. APK hashes identify the candidates used for extraction. config/jgit documents the modifications. upstream/ includes exact-version desugaring source, supplementary licenses and QuickJS copyright headers. The NDK notices cover the build toolchain. See THIRD_PARTY_NOTICES.md and the packaged runtime notice texts for separate Alpine, Termux and Ready-AV1 corresponding-source downloads.\n'''
+    files['README.txt'] = f'''Hilex {args.version} Standard (consumer) and Pro (developer)\n\nEach runtime BOM lists the resolved pre-R8 graph, including platforms, plus local file inputs. The modified JGit hash identifies the transformed JAR. The upstream hash and other binary input hashes are in artifact-sha256.json. Core library desugaring is resolved separately. Original POMs and their parents retain the declared license metadata.\n\nnotice-index.json maps each original JAR/AAR or APK path to its verbatim copy under texts/. Identical bytes are stored once. APK hashes identify the candidates used for extraction. config/jgit documents the modifications. upstream/ includes exact-version desugaring source, supplementary licenses and QuickJS copyright headers. The NDK notices cover the build toolchain. See THIRD_PARTY_NOTICES.md and the packaged runtime notice texts for separate Alpine, Termux and Ready-AV1 corresponding-source downloads.\n'''.encode()
     return files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', required=True, type=release_version, help='expected versionName of both release APKs')
     for name in ('distribution', 'public_inputs', 'output'):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     files = collect(args)
     args.output.mkdir(parents=True, exist_ok=True)
-    archive = args.output/'helix-v0.1.0-third-party-notices.zip'
+    archive = args.output/f'helix-v{args.version}-third-party-notices.zip'
     with tempfile.TemporaryDirectory(dir=args.output) as temp:
         candidate = Path(temp)/archive.name
         with ZipFile(candidate, 'w') as z:

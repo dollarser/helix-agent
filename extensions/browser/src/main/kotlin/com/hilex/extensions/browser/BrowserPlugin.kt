@@ -54,7 +54,7 @@ class BrowserPlugin(
         require(manifest.name == PLUGIN_ID && manifest.helixRuntimeId == RUNTIME_ID)
     }
 
-    override fun runtimeTarget() = "Helix in-app browser"
+    override fun runtimeTarget() = "Hilex in-app browser"
 
     override fun tools() = bindings
 

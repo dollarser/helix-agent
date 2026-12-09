@@ -34,7 +34,7 @@ class GoalReminderWorker(
             Notification
                 .Builder(applicationContext, GoalReminderPayload.CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("Helix goal checkpoint")
+                .setContentTitle("Hilex goal checkpoint")
                 .setContentText(GoalReminderPayload.text(objective))
                 .setContentIntent(goalReminderContentIntent(applicationContext, goalId))
                 .setAutoCancel(true)

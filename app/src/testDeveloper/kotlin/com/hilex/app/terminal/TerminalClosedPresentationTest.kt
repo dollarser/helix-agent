@@ -70,6 +70,7 @@ class TerminalClosedPresentationTest {
         terminal.records["unknown"] = terminal.state("unknown").copy(phase = "UNKNOWN")
         terminal.records["closing"] = terminal.state("closing").copy(phase = "STOPPING")
         val model = ManualTerminalViewModel(terminal, scope)
+        model.enter()
         assertEquals(
             setOf("closing"),
             model.state.value.sessions

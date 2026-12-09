@@ -67,8 +67,8 @@ class GateMonitorTest(unittest.TestCase):
                 time.sleep(0.01)
             self.assertTrue((self.root / 'started').exists())
             process.send_signal(signal.SIGTERM)
-            process.communicate(timeout=12)
-            self.assertEqual(143, process.returncode)
+            _, stderr = process.communicate(timeout=12)
+            self.assertEqual(143, process.returncode, stderr.decode(errors='replace'))
             self.assertEqual('signal', self.record()['reason'])
         finally:
             if process.poll() is None:

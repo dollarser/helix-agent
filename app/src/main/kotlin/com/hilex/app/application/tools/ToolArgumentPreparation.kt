@@ -2,10 +2,12 @@ package com.hilex.app.application.tools
 
 import com.hilex.core.model.JsonInputLimits
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.files.ViewImageTool
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolJsonBudget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Pre-dispatch diagnostics; schema validation and authorization still belong to Dispatcher. */
 internal object ToolArgumentPreparation {
@@ -22,6 +24,10 @@ internal object ToolArgumentPreparation {
         JSON_LIMIT("Tool arguments exceed the nesting or node limits. Reduce their structure or split the request."),
         UNAVAILABLE_SEARCH_ENGINE(
             "The saved browser search engine is unavailable. Select an engine in browser settings.",
+        ),
+        GUEST_TMP_IMAGE_PATH(
+            "view_image cannot read the Linux job's /tmp. In the job that produces the image, " +
+                "save it under /workspace, then call view_image with its workspace-relative path.",
         ),
         INVALID_FILE_PATH(
             "Tool path arguments are invalid. Use paths relative to the current working directory or " +
@@ -97,7 +103,12 @@ internal object ToolArgumentPreparation {
             Ready(FileToolArguments.normalize(parsed, boundDirectory, tool))
         } catch (_: IllegalArgumentException) {
             // Never expose raw values/exception text or repair a path to make a rejected call execute.
-            Rejected.INVALID_FILE_PATH
+            val path = (parsed["path"] as? JsonPrimitive)?.content
+            if (tool == ViewImageTool.NAME && (path == "/tmp" || path?.startsWith("/tmp/") == true)) {
+                Rejected.GUEST_TMP_IMAGE_PATH
+            } else {
+                Rejected.INVALID_FILE_PATH
+            }
         }
     }
 }

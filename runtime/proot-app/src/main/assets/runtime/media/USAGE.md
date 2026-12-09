@@ -1,18 +1,20 @@
-# FFmpeg through the existing Helix Linux Job
+# FFmpeg through the existing Hilex Linux Job
 
-Advanced only. Run `ffmpeg` and `ffprobe` with `bash` for synchronous commands or set `run_in_background: true` on the same tool for background jobs. This is the packaged Ready-AV1 Android/Bionic binary exposed inside PRoot through an explicit system-linker bridge, not a musl package, new Service, or separate execution engine. No new permission is granted. PRoot shares Helix UID and permissions and is not a security sandbox.
+Advanced only. Run `ffmpeg` and `ffprobe` with `bash` for synchronous commands or set `run_in_background: true` on the same tool for background jobs. This is the packaged Ready-AV1 Android/Bionic binary exposed inside PRoot through an explicit system-linker bridge, not a musl package, new Service, or separate execution engine. No new permission is granted. PRoot shares Hilex UID and permissions and is not a security sandbox.
 
 ## Discover before processing
 
-Use `ffmpeg -version`, `ffmpeg -encoders`, `ffmpeg -decoders`, `ffmpeg -filters`, `ffmpeg -formats`, `ffmpeg -protocols` and targeted `ffmpeg -h filter=NAME`. Compiled components are not a claim that every codec/device combination works. The bridge indicator is `HELIX_FFMPEG_BRIDGE`; absent commands or unavailable Runtime must be reported, not installed or replaced automatically.
+Use `ffmpeg -version`, `ffmpeg -encoders`, `ffmpeg -decoders`, `ffmpeg -filters`, `ffmpeg -formats`, `ffmpeg -protocols` and targeted `ffmpeg -h filter=NAME`. Compiled components are not a claim that every codec/device combination works. The bridge indicator is `HILEX_FFMPEG_BRIDGE`; absent commands or unavailable Runtime must be reported, not installed or replaced automatically.
 
 ## Input, output and time
 
 Linux jobs mount the approved local workspace at /workspace. Read files in their existing directories. To keep the original, choose a separate output path and use FFmpeg `-n` to refuse overwriting existing files. List final workspace-relative file paths in `artifacts` to register them.
 
-Verify that the input is accessible in the mounted workspace before invoking FFmpeg. URI-only locations require a supported file access path.
+Verify that the input is accessible in the mounted workspace before invoking FFmpeg. URI-only locations require a supported file access path. Use `file --mime-type -b -- "$input"` to identify a file by content. To list stream codecs, run `ffprobe -v error -show_streams -of json "$input" | jq -r '.streams[].codec_name'`.
 
-Intermediate files can live under the job’s /tmp. Partial writes to the workspace can remain after failure or cancellation.
+Keep intermediate files in the job’s `/tmp`. For a frame you want to inspect, write it to `/workspace` before the producing job exits. For example, `ffmpeg -n -i input.mp4 -frames:v 1 /workspace/frame.png` writes one frame. After the command succeeds, call `view_image` with `{"path":"frame.png"}` from the same workspace directory. The native image tool cannot open the guest’s `/tmp`. Partial writes to the workspace can remain after failure or cancellation.
+
+When sampling a video with Android `MediaMetadataRetriever`, `OPTION_CLOSEST_SYNC` returns the nearest sync frame. Several timestamps can select the same frame. To inspect changes between keyframes, use `OPTION_CLOSEST` or decode frames with FFmpeg. Compare the actual images before reporting a change in the scene.
 
 The short tool defaults to 60 seconds. For longer work use the existing background Job (default 300 seconds, maximum 1800), observe by originalCallId / jobs_await, and collect the original result. Acceptance is not completion. Cancel and failed collection do not authorize replay or automatic quota renewal. A nonzero process exit does not publish produced output files as successful artifacts.
 

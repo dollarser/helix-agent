@@ -92,13 +92,17 @@ internal fun FileRow(
     selection: Boolean?,
     onToggle: () -> Unit,
     onClick: () -> Unit,
-    onCopyToHelix: (() -> Unit)? = null,
-    onCopyFolder: (() -> Unit)? = null,
+    menu: List<FileEntryAction> = emptyList(),
     parentPath: String? = null,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val folderMenu = entry.isDirectory && selection == null && (onCopyFolder != null || onCopyToHelix != null)
-    val longPress = if (folderMenu) ({ menuOpen = true }) else onToggle
+    var menuOpen by remember(entry.relativePath) { mutableStateOf(false) }
+    val showMenu = selection == null && menu.isNotEmpty()
+    val longPress =
+        when {
+            showMenu -> ({ menuOpen = true })
+            selection != null -> onToggle
+            else -> null
+        }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -137,15 +141,8 @@ internal fun FileRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (selection == null && (onCopyToHelix != null || onCopyFolder != null)) {
-            FileEntryCopyMenu(
-                entry.name,
-                menuOpen,
-                { menuOpen = it },
-                onCopyToHelix,
-                onCopyFolder,
-                onToggle.takeIf { onCopyFolder != null },
-            )
+        if (showMenu) {
+            FileEntryMenu(entry.name, menuOpen, { menuOpen = it }, menu)
         }
     }
 }
@@ -157,13 +154,17 @@ internal fun GridFileItem(
     selection: Boolean?,
     onToggle: () -> Unit,
     onClick: () -> Unit,
-    onCopyToHelix: (() -> Unit)? = null,
-    onCopyFolder: (() -> Unit)? = null,
+    menu: List<FileEntryAction> = emptyList(),
     parentPath: String? = null,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val folderMenu = entry.isDirectory && selection == null && (onCopyFolder != null || onCopyToHelix != null)
-    val longPress = if (folderMenu) ({ menuOpen = true }) else onToggle
+    var menuOpen by remember(entry.relativePath) { mutableStateOf(false) }
+    val showMenu = selection == null && menu.isNotEmpty()
+    val longPress =
+        when {
+            showMenu -> ({ menuOpen = true })
+            selection != null -> onToggle
+            else -> null
+        }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
@@ -188,15 +189,8 @@ internal fun GridFileItem(
         )
         Text(entry.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         parentPath?.let { FileResultParent(it) }
-        if (selection == null && (onCopyToHelix != null || onCopyFolder != null)) {
-            FileEntryCopyMenu(
-                entry.name,
-                menuOpen,
-                { menuOpen = it },
-                onCopyToHelix,
-                onCopyFolder,
-                onToggle.takeIf { onCopyFolder != null },
-            )
+        if (showMenu) {
+            FileEntryMenu(entry.name, menuOpen, { menuOpen = it }, menu)
         }
     }
 }

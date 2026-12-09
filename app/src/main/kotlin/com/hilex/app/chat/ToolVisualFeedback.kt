@@ -71,6 +71,7 @@ internal class ToolVisualFeedback(
             ToolImageWindow.select(
                 target.turnId,
                 toolRows.indices.map { if (bound[it].isNotEmpty()) toolRows[it].turnId else null },
+                ToolImageWindow.latestBatchSize(messages),
             )
         val output = messages.toMutableList()
         val vision = visionAvailable(target.config.id, target.model)
@@ -80,15 +81,35 @@ internal class ToolVisualFeedback(
             val message = messages[messageIndex]
             val projected =
                 when {
-                    index !in selected -> Projection(note(message, ToolImageOmission.OUTSIDE_RECENT_WINDOW))
-                    !vision -> Projection(note(message, ToolImageOmission.VISION_UNAVAILABLE))
-                    else -> observe(target, toolRows[index], message, bound[index], remaining, imageFor)
+                    index !in selected && !retainFileImages(target, toolRows[index], message, bound[index]) -> {
+                        Projection(note(message, ToolImageOmission.OUTSIDE_RECENT_WINDOW))
+                    }
+
+                    !vision -> {
+                        Projection(note(message, ToolImageOmission.VISION_UNAVAILABLE))
+                    }
+
+                    else -> {
+                        observe(target, toolRows[index], message, bound[index], remaining, imageFor)
+                    }
                 }
             output[messageIndex] = projected.message
             remaining -= projected.bytes
         }
         return output
     }
+
+    private fun retainFileImages(
+        target: Target,
+        row: ChatHistoryBuilder.PersistedRow,
+        message: ModelMessage,
+        attachments: List<MessageAttachmentEntity>,
+    ): Boolean =
+        target.turnId != null && row.turnId == target.turnId && message.toolName?.value == "view_image" &&
+            attachments.all {
+                it.purpose == AttachmentPurpose.TOOL_OBSERVATION &&
+                    !consent.mobileScreens.isScreenArtifact(it.artifactId)
+            }
 
     data class Target(
         val sessionId: String,

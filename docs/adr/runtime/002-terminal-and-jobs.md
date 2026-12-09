@@ -111,6 +111,7 @@ HXA-288 不把 PTY/持久进程生命周期绑定到单次工具调用，也不�
 
 - 2026-12-06：文件管理器的“打开终端”在这次选中的目录新建 shell，保留其他窗口。页面重建或回到前台时按原窗口身份重连；普通抽屉入口仍可恢复已有终端。容量已满时沿用现有容量提示。VS Code 文件资源管理器也支持从选中文件夹打开集成终端。[VS Code Integrated Terminal](https://code.visualstudio.com/docs/terminal/basics#_terminal-basics)
 
+- 2026-12-09：按用户要求，Alpine 和 Android 提示符均去掉目录与 `$` 之间的空格，保留 `$` 后的输入空格。启动就绪探针同步匹配 `/workspace$ `。
 - 2026-12-05：手动 `su` 和 `rish` 的 Android 目录提示符统一加 `host:`，以便在同一 PTY 中辨认宿主环境；退出后恢复 Alpine 提示符。API 36 Pro Debug 实测 Shizuku UID 2000 下的 `host:/ $`、切换目录后的 `host:…/etc/security $` 和退出后的 `/workspace/nested $`；缺少可用 `su` 或 Shizuku 时也返回原终端。API 34 模拟器使用 MagiskSU 30.7 授权 Hilex Pro 后，同一往返测试实测 Android UID 0、真实 TTY 及上述三个提示符；`exit 0` 返回后原 Alpine 进程、目录和导出变量均保留。
 - 2026-12-04：人工终端提示符显示当前 shell 工作目录的最后两层，较深路径前加 `…/`，目录后显示 ` $ `。根目录优先于家目录 `~`。新 PTY 须观察到启动目录的实际提示符才就绪。`su` 使用原有前台授权路径；`rish` 使用远端系统环境，仅为交互 shell 指定提示符。依据见 [Bash PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)、[MagiskSU 的环境设置](https://github.com/topjohnwu/Magisk/blob/v30.7/native/src/core/su/su.cpp#L427-L444) 和 [rish 的参数与环境](https://github.com/RikkaApps/Shizuku-API/blob/5ab1d6f844ca6d24fff691bdaa3bc44c308ce1ca/rish/README.md)。
 
@@ -229,7 +230,7 @@ DocumentsContract 不保证独占创建、原子替换 rename、锁等 Git 所�
 
 ## Decision history — 2026-11-01：Python/Node 任务工具桥与脚本资源
 
-Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。当时要求用户开关与逐次选择同时满足（2026-11-30 移除逐次选择），此时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import helix; helix.call(name,args)` 与 Node `import {call} from '/tmp/helix.mjs'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
+Owner 明确授权在现有运行器上补脚本统一工具调用，不替换 PRoot、Jobs 或真实工作区。当时要求用户开关与逐次选择同时满足（2026-11-30 移除逐次选择），此时，按次随机 abstract Unix socket/proof 只通过瞬时 IPC/环境传入；不进 Job 记录、fingerprint、日志或模型参数。接受同 UID 且属于原 Job PID/startTicks/进程树的 socket peer，原进程身份不可读时仅有界等待，不重新启动。Python `import hilex; hilex.call(name,args)` 与 Node `import {call} from 'hilex'` 进入同一网关；SDK 不重试，传输中断按结果未知处理。Node abstract socket 的官方适配依据见 [net IPC](https://nodejs.org/api/net.html#ipc-support)。stdout/stderr 在实时与归档之前跨块过滤完整 proof 和截断前缀，原始输出预算与持续 drain/进程组停止不变。
 
 前台桥随原调用结束关闭；后台 Job 只能在原 Turn 活跃、原持久 Job 未终结及批准 deadline 内保留，不能借短提交调用结束扩大权限或跨任务恢复。主进程/Runtime 重启不恢复临时能力，也不重放未确认请求。PRoot 与应用共享 UID，不声称强凭据隔离。Skill 仅将经固定 tree hash 校验的脚本资源暂存到 Job `/tmp/skill`，仍在用户选定的真实工作区执行，源资源无写回。stdin/日志/产物沿原运行器交付，不新增第二套任务循环。
 
@@ -326,3 +327,23 @@ OpenCode 的 `bash` 使用所选系统 shell，说明工具名本身不能证明
 ## Decision history — 2026-12-06：同一本地目录共用终端入口
 
 从文件页打开终端时沿用既有目录描述符校验，将系统文档树中已证实可直接访问的目录交给同一个终端入口。切换浏览来源不会改变启动目录，终端在启动时仍独立复核访问范围。
+
+## Decision history — 2026-12-09：`bash` 的当前目录拼写
+
+`bash` 省略 `cwd` 或传入精确的 `"."` 时，都在请求绑定的工作目录 `/workspace` 启动。其他非空值仍按既有工作区相对子目录规则校验。`artifacts` 始终相对 `/workspace` 解析，即使脚本在子目录中运行。Gemini CLI v0.24.0 的 shell 工具省略 `dir_path` 时使用 `getTargetDir()`，提供相对路径时用 `path.resolve` 相对该目录解析并校验工作区范围，因此 `.` 也指向同一目录。Helix 采纳这一常用拼写，让模型可以显式表达当前目录，同时保留请求绑定的目录身份。[Gemini CLI shell 工具（v0.24.0）](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts)
+
+API 36 Developer Debug 的定向合成视频用例在新会话中显式传入 `cwd="."`，成功将三张不同的帧写入工作区。三次 `view_image` 均成功，最终请求的写入回执记录了三个图片块，模型按顺序识别了全部标记。三帧只属于该用例；抽样方式和数量由任务决定。
+
+## Decision history — 2026-12-09：新建和重进终端复用本次读取
+
+新建 Bash 时，从同一条 PTY 读取回复核对执行身份、运行状态和提示符。首次连接从空游标读取时，可直接显示这次读到的最多 8 KiB 输出，再按游标续读。提示符可跨连续分页，遇到输出缺口须重新匹配。带游标重进时按原执行身份从运行端续读。页面列举窗口和回收时，只在本轮内复用同一执行身份的查询结果。每次连接仍由运行端裁决写入权，释放容量仍要求退出证明。
+
+API 36 Developer Debug 专项通过了原会话重连、输出溢出后续读、超限输入拒绝、关闭后容量回收，以及未知记录和损坏记录下的显式新建。侧栏实测在已安装环境下各重复新建、返回三次，均确认了命令结果和预期的 Bash 进程身份。独立安装测试覆盖干净激活、升级回滚与损坏归档等六项；同机前后交替实测未观察到稳定的首次安装提速。
+
+## Decision history — 2026-12-09：脚本接口统一使用 Hilex 名称
+
+Python 通过 `import hilex` 调用 `hilex.call`，Node 从 `hilex` 包导入 `call`。Bash Job 与手动终端均通过 `HILEX_FFMPEG_BRIDGE` 暴露媒体桥状态。
+
+Android 安装或覆盖升级 Developer APK 时，将三个 SDK 文件与 PRoot loader 一起解包到包管理器拥有的只读安装目录。Job 将目录与文件绑定到解释器的标准包路径，不再从 assets 复制文件，不触发 Alpine 重新展开。`libhilex_sdk_*.so` 是安装条目名，内容由 Python 和 Node 解释。工作区和 Skill 使用相同导入语句；解释器可导入 SDK，实际调用仍需该 Job 的工具桥授权。
+
+Node 22 的 [ES 模块解析](https://nodejs.org/docs/latest-v22.x/api/esm.html#resolution-algorithm-specification)从导入文件逐级查找 `node_modules`。Python 3.12 的[隔离模式](https://docs.python.org/3.12/using/cmdline.html#cmdoption-I)忽略 `PYTHONPATH`，仍可读取系统 `site-packages`。API 36 Developer Debug 的[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/runtimebridge/ScriptLinuxBridgeDeviceTest.kt)覆盖两个解释器的工作区文件、固定快照 Skill、依赖探测和关闭委托后的拒绝。覆盖安装后，设备用例也验证了以只写模式打开三个 SDK 文件均被拒绝。

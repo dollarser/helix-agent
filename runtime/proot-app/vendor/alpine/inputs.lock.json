@@ -1,0 +1,86 @@
+{
+  "packages": [
+    {
+      "name": "file",
+      "version": "5.46-r2",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/file-5.46-r2.apk",
+      "sha256": "bb2b709b6290f25690c37bbf2a702ad1909bbf6fdc7e99976b4b6682ad1e0d98",
+      "aport": "https://gitlab.alpinelinux.org/alpine/aports/-/blob/bd570c2a8fc5988357b1415c93c0c69b3f4c8996/main/file/APKBUILD",
+      "license": "BSD-2-Clause",
+      "notice": "Alpine-file-COPYING.txt",
+      "noticeUrl": "https://raw.githubusercontent.com/file/file/FILE5_46/COPYING",
+      "noticeSha256": "0bfa856a9930bddadbef95d1be1cf4e163c0be618e76ea3275caaf255283e274",
+      "entries": [
+        {
+          "member": "usr/bin/file",
+          "jni": "libhilex_alpine_file.so",
+          "sha256": "a4eb95b4823d23eff62c0f951c03e8ada99f8287dead617ad1d207552e57ca10"
+        }
+      ]
+    },
+    {
+      "name": "jq",
+      "version": "1.8.2-r0",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/jq-1.8.2-r0.apk",
+      "sha256": "20e3b54393eecb2ee3c41a2f54e2401fadadf493b4de58a69fa09fa654c37ab5",
+      "aport": "https://gitlab.alpinelinux.org/alpine/aports/-/blob/cda909a29acb0a49ec6666ddb546b3e04b89effa/main/jq/APKBUILD",
+      "license": "MIT",
+      "notice": "Alpine-jq-COPYING.txt",
+      "noticeUrl": "https://raw.githubusercontent.com/jqlang/jq/jq-1.8.2/COPYING",
+      "noticeSha256": "ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74",
+      "entries": [
+        {
+          "member": "usr/bin/jq",
+          "jni": "libhilex_alpine_jq.so",
+          "sha256": "951c7ce093348dd0242cba23d7adbb23ce39c26b223ad86404ad6b061be18306"
+        },
+        {
+          "member": "usr/lib/libjq.so.1.0.4",
+          "jni": "libhilex_alpine_jqlib.so",
+          "sha256": "14b0f9256322167ef4cd7c0fc1c74470be4bc808e695399ba853e7923a0a2fe5"
+        }
+      ]
+    },
+    {
+      "name": "libmagic",
+      "version": "5.46-r2",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/libmagic-5.46-r2.apk",
+      "sha256": "3eb9708cf0ae3ea3ef17ad546fe5b18636cd8d5568922c5b79c822e2e2eeb88b",
+      "aport": "https://gitlab.alpinelinux.org/alpine/aports/-/blob/bd570c2a8fc5988357b1415c93c0c69b3f4c8996/main/file/APKBUILD",
+      "license": "BSD-2-Clause",
+      "notice": "Alpine-file-COPYING.txt",
+      "noticeUrl": "https://raw.githubusercontent.com/file/file/FILE5_46/COPYING",
+      "noticeSha256": "0bfa856a9930bddadbef95d1be1cf4e163c0be618e76ea3275caaf255283e274",
+      "entries": [
+        {
+          "member": "usr/lib/libmagic.so.1.0.0",
+          "jni": "libhilex_alpine_magic.so",
+          "sha256": "006a84826bbfab410c57e8c2b936977ad21bf1a1d7069debdfbe946b7c6dbbb4"
+        },
+        {
+          "member": "usr/share/misc/magic.mgc",
+          "jni": "libhilex_alpine_mgc.so",
+          "sha256": "d8f9ea8a75992831593c3ae417435fbc89d444b0bb80e9c8d638675c8bc09b88"
+        }
+      ]
+    },
+    {
+      "name": "oniguruma",
+      "version": "6.9.10-r0",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.22/main/aarch64/oniguruma-6.9.10-r0.apk",
+      "sha256": "486a30ba898571f8f391958494ef3982494dffbc56d368d477293c5159c5c192",
+      "aport": "https://gitlab.alpinelinux.org/alpine/aports/-/blob/31082e89063dfb6b02af0b38c46af803a118137a/main/oniguruma/APKBUILD",
+      "license": "BSD-2-Clause",
+      "notice": "Alpine-oniguruma-COPYING.txt",
+      "noticeUrl": "https://raw.githubusercontent.com/kkos/oniguruma/v6.9.10/COPYING",
+      "noticeSha256": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f",
+      "entries": [
+        {
+          "member": "usr/lib/libonig.so.5.5.0",
+          "jni": "libhilex_alpine_onig.so",
+          "sha256": "0c6ea552099704dae27e1458314dedd2682490931e2b6507ad90ed631eaa27d0"
+        }
+      ]
+    }
+  ]
+}

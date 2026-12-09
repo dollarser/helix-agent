@@ -37,7 +37,8 @@ object ViewImageTool {
                     "Pixels join the tool observation after validation and data disclosure. " +
                     "Exact bytes of a trusted Mobile Use screenshot may reuse " +
                     "the same conversation's active screen grant; " +
-                    "ordinary files still need their own disclosure. File access alone does not grant image sharing. " +
+                    "For an external workspace read, the approval can also authorize returning this snapshot " +
+                    "to the model shown on the card. " +
                     "For the current phone screen, prefer ui_screenshot.",
             inputSchema =
                 buildJsonObject {

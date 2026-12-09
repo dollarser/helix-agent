@@ -76,6 +76,14 @@ Pro's [Alpine package manifest](https://github.com/dollarser/helix-agent/release
 and [Alpine corresponding source](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/alpine-corresponding-source.tar.gz)
 identify its RootFS packages, recipes and source inputs.
 
+Separately from the RootFS, Pro ships unmodified `file`, libmagic and its magic database
+(BSD-2-Clause), `jq` and libjq (MIT, with additional bundled notices), and Oniguruma
+(BSD-2-Clause). The [Alpine tools input lock](runtime/proot-app/vendor/alpine/inputs.lock.json)
+identifies each official Alpine package, recipe, license and packaged file. The APK
+includes the original notices for [file](runtime/proot-app/src/main/assets/runtime/licenses/Alpine-file-COPYING.txt),
+[jq](runtime/proot-app/src/main/assets/runtime/licenses/Alpine-jq-COPYING.txt) and
+[Oniguruma](runtime/proot-app/src/main/assets/runtime/licenses/Alpine-oniguruma-COPYING.txt).
+
 For v0.0.11, the patched FFmpeg 9.0.2 Ready-AV1 build has distinct
 [corresponding-source materials](https://github.com/dollarser/helix-agent/releases/download/runtime-assets-20260917/helix-ffmpeg-9.0.2-ready-av1-20261113-notice-source.tar.gz).
 The published archive contains ten pinned upstream sources, the MediaCodec

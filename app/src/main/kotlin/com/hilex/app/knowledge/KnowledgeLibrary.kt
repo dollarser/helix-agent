@@ -301,7 +301,7 @@ private fun KnowledgeSourceRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    source.extracted.ifBlank { source.rawText }.take(180),
+                    source.readableText.take(180),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
@@ -317,7 +317,7 @@ private fun KnowledgeSourceRow(
                 quote,
                 enabled =
                     source.state != "DELETING" &&
-                        source.extracted.ifBlank { source.rawText }.isNotBlank(),
+                        source.readableText.isNotBlank(),
                 modifier = Modifier.testTag("knowledge-quote-${source.id}"),
             ) {
                 Icon(

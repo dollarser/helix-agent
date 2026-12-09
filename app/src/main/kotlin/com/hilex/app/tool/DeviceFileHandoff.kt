@@ -87,7 +87,7 @@ internal class DeviceFileHandoff(
                 else -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             }
             clipData =
-                ClipData.newUri(context.contentResolver, "Helix files", uris.first()).also { clip ->
+                ClipData.newUri(context.contentResolver, "Hilex files", uris.first()).also { clip ->
                     uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
                 }
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

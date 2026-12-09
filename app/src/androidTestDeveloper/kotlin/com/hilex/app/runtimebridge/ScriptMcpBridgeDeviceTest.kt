@@ -114,21 +114,21 @@ class ScriptMcpBridgeDeviceTest {
             buildJsonObject {
                 when (runtime) {
                     Runtime.QUICKJS -> {
-                        put("code", "return helix.call('$tool',{case:'$phase'});")
+                        put("code", "return hilex.call('$tool',{case:'$phase'});")
                     }
 
                     Runtime.PYTHON -> {
                         put(
                             "script",
-                            "python3 - <<'PY'\nimport json, helix\n" +
-                                "print(json.dumps(helix.call('$tool',{'case':'$phase'})))\nPY",
+                            "python3 - <<'PY'\nimport json, hilex\n" +
+                                "print(json.dumps(hilex.call('$tool',{'case':'$phase'})))\nPY",
                         )
                     }
 
                     Runtime.NODE -> {
                         put(
                             "script",
-                            "node --input-type=module - <<'JS'\nimport {call} from '/tmp/helix.mjs';\n" +
+                            "node --input-type=module - <<'JS'\nimport {call} from 'hilex';\n" +
                                 "console.log(JSON.stringify(await call('$tool',{case:'$phase'})));\nJS",
                         )
                     }

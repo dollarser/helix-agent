@@ -87,7 +87,7 @@ class SkillUseRealModelDeviceTest {
         probe: SkillConsumptionProbe,
         evidence: JSONObject,
     ) {
-        val skill = c.skillRepository.list(session).single { it.key.name == "helix-docs" }
+        val skill = c.skillRepository.list(session).single { it.key.name == "hilex-docs" }
         val activation =
             InputSkillActivation(
                 skill.key.source.name,
@@ -97,7 +97,7 @@ class SkillUseRealModelDeviceTest {
                 skill.key.ownerId,
             )
         val prompt =
-            "Case $trial。仅查阅 Helix 内置帮助：安装技能会不会自动执行附带脚本？" +
+            "Case $trial。仅查阅 Hilex 内置帮助：安装技能会不会自动执行附带脚本？" +
                 "请按本次技能读取 references/manifest.json，再按其索引读取相关说明，用中文简短回答并标注指南来源。" +
                 "不要联网查询，不安装或执行任何内容，不修改设置。"
         val admission =
@@ -182,7 +182,7 @@ private class SkillConsumptionProbe(
                     requests++
                     if (requests == 1) {
                         val body = request.body?.toString(Charsets.UTF_8).orEmpty()
-                        consumed = "# Helix user guide" in body && "[USER SKILL ARGUMENTS]" in body && trial in body
+                        consumed = "# Hilex user guide" in body && "[USER SKILL ARGUMENTS]" in body && trial in body
                     }
                     return delegate.open(request)
                 }

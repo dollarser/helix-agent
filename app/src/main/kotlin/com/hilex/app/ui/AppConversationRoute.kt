@@ -537,6 +537,9 @@ internal fun AppConversationRoute(
             }
         }
     }
+    val displayedAttachments = screen.pendingAttachments.map { it.id }
+    val displayedModel = screen.selectedModel
+    val displayedConfig = providerRows.firstOrNull { it.id == displayedModel?.providerId }?.configuration
     val onSendAction: () -> Unit = {
         val live = chatService.screen.value
         val selected =
@@ -552,7 +555,7 @@ internal fun AppConversationRoute(
                 .show()
         } else if (currentSession != null && available) {
             // Capture the editor's identity before the first suspension, including attachment selection.
-            buffer.attachments(chatService.currentStagedAttachmentIds(currentSession))
+            buffer.attachments(displayedAttachments)
             val steerTarget =
                 live.activeTurn
                     ?.takeIf {
@@ -564,10 +567,19 @@ internal fun AppConversationRoute(
                     chatService.runControl.value.immediateMessages,
                     steerTarget,
                 )
+            val destination =
+                if (displayedAttachments.isNotEmpty() && displayedModel != null &&
+                    displayedConfig != null
+                ) {
+                    com.hilex.app.provider.ProviderTurnSnapshot
+                        .encode(displayedConfig, displayedModel.model)
+                } else {
+                    null
+                }
             buffer.sending = true
             scope.launch {
                 try {
-                    handleReceipt(chatService.sendSubmission(intent).await())
+                    handleReceipt(chatService.sendSubmission(intent, destination).await())
                 } finally {
                     buffer.sending = false
                 }
@@ -629,11 +641,14 @@ internal fun AppConversationRoute(
                     if (!screen.preparingDraft) chatService.restoreConversationLaunchTarget()
                 }
             } else {
+                val projectPickerAvailable = projects != null && fileManager != null && projectParent != null
                 ChatScreen(
                     messageReferenceContent = {
                         com.hilex.app.knowledge.KnowledgeReferenceChips(
                             it.knowledgeReferences,
                         )
+                        com.hilex.app.knowledge
+                            .KnowledgeDistilledReplyAction(screen, it, chatService)
                     },
                     onViewMetrics = LocalRunMetricsHandler.current,
                     accountEntry = accountEntry,
@@ -677,7 +692,6 @@ internal fun AppConversationRoute(
                             com.hilex.app.plugin
                                 .pluginLabel(it)
                         },
-                    onSelectedPlugins = { connectorsOpen = true },
                     hasKnowledgeReferences = buffer.value.knowledgeReferences.isNotEmpty(),
                     knowledgeReferenceContent = {
                         com.hilex.app.knowledge.KnowledgeReferenceChips(
@@ -778,16 +792,6 @@ internal fun AppConversationRoute(
                                         imageDisclosures.none { it.sessionId == sessionId },
                             )
                         }
-                        if (screen.isNewConversation) {
-                            com.hilex.app.projects.ui.DraftProjectShortcut(
-                                projects,
-                                fileManager,
-                                projectParent,
-                                chatService,
-                                screen,
-                                enabled = buffer.editable && !buffer.sending && screen.pendingDisclosure == null,
-                            )
-                        }
                         sessionId?.let { id ->
                             SessionInputQueuePanel(
                                 referenceContent = {
@@ -812,6 +816,18 @@ internal fun AppConversationRoute(
                                                     com.hilex.core.model.TurnState.NEEDS_REVIEW,
                                                 )
                                         }?.id,
+                            )
+                        }
+                    },
+                    projectShortcut = {
+                        if (screen.isNewConversation && projectPickerAvailable) {
+                            com.hilex.app.projects.ui.DraftProjectShortcut(
+                                projects,
+                                fileManager,
+                                projectParent,
+                                chatService,
+                                screen,
+                                enabled = buffer.editable && !buffer.sending && screen.pendingDisclosure == null,
                             )
                         }
                     },

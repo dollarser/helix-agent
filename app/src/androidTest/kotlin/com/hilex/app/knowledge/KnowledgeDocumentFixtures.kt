@@ -37,14 +37,13 @@ internal fun clearKnowledgeDocuments(
 ) {
     requireKnowledgeFixture(context, name)
     val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    val root = "Documents/Helix/$name/"
     val ids =
         requireNotNull(
             context.contentResolver.query(
                 collection,
                 arrayOf(MediaStore.MediaColumns._ID),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-                arrayOf("$root%"),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf("Documents/Hilex/$name/%", "Documents/Helix/$name/%"),
                 null,
             ),
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }

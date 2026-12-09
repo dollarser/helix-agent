@@ -4,6 +4,6 @@ package com.hilex.runtime.proot.app
 internal const val DIRECTORY_PROMPT =
     "\$(p=\$PWD; parent=\${p%/*}; if [ \"\$p\" = / ]; then :; elif [ \"\$p\" = \"\$HOME\" ]; then p='~'; " +
         "elif [ \"\${parent#/*/}\" = \"\$parent\" ]; then :; else p=…/\${parent##*/}/\${p##*/}; fi; " +
-        "printf '%s' \"\$p\") \$ "
+        "printf '%s' \"\$p\")\$ "
 
 internal const val HOST_DIRECTORY_PROMPT = "host:$DIRECTORY_PROMPT"

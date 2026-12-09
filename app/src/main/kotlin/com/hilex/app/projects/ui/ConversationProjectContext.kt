@@ -1,14 +1,20 @@
 package com.hilex.app.projects.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -177,22 +183,36 @@ internal fun DraftProjectShortcut(
 ) {
     if (service == null || files == null || parentDirectory == null) return
     ConversationProjectContext(service, files, parentDirectory, chat, screen) { name, open, clear ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (clear != null) {
-                IconButton(clear, Modifier.testTag("chat-draft-project-clear"), enabled = enabled) {
-                    Icon(painterResource(SharedR.drawable.ic_close), stringResource(R.string.draft_clear_project))
-                }
-            }
-            TextButton(
-                onClick = open,
-                enabled = enabled,
-                modifier = Modifier.weight(1f, fill = false).testTag("chat-draft-project"),
+        Row(Modifier.widthIn(max = 180.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag("chat-draft-project")
+                    .clickable(enabled = enabled, role = Role.Button, onClick = open)
+                    .padding(horizontal = 2.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
+                val colors =
+                    androidx.compose.material3.ButtonDefaults
+                        .textButtonColors()
                 Text(
                     name ?: stringResource(R.string.draft_choose_project),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (enabled) colors.contentColor else colors.disabledContentColor,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+            }
+            if (clear != null) {
+                IconButton(clear, Modifier.testTag("chat-draft-project-clear"), enabled = enabled) {
+                    Icon(
+                        painterResource(SharedR.drawable.ic_close),
+                        stringResource(R.string.draft_clear_project),
+                        Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }

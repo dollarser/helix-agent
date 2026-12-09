@@ -28,6 +28,13 @@ class ApprovalBindingTest {
             argsHash = "b".repeat(64),
         )
 
+    @Test fun imageApprovalBindsTheRecipientAndOriginalCall() {
+        val first = base.copy(imageRecipientHash = Sha256("a".repeat(64)))
+        assertNotEquals(base.hash, first.hash)
+        assertNotEquals(first.hash, first.copy(imageRecipientHash = Sha256("b".repeat(64))).hash)
+        assertNotEquals(first.hash, first.copy(toolCallId = "second").hash)
+    }
+
     @Test
     fun hashIsDeterministicAcrossInstances() {
         val other =

@@ -80,10 +80,7 @@ object ProotRuntimeInstaller {
             runtimeRoot = runtimeRoot(context),
             lock = lock,
             rootfsArchiveStream = {
-                RootFsCompression.open(
-                    { context.assets.open("runtime/rootfs/$embeddedName") },
-                    requireNotNull(lock.component("alpine-rootfs")).size,
-                )
+                RootFsCompression.open { context.assets.open("runtime/rootfs/$embeddedName") }
             },
             prootAssets =
                 listOf(

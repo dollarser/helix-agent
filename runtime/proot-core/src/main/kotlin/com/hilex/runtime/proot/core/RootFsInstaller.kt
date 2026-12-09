@@ -5,12 +5,11 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
  * The device-side RootFS installer (HXA-082; architecture doc local-code-execution
- * section 6.4 steps 5-8: 解压到 `.partial` 并再次验证 SHA-256、防 Zip Slip、写入新
+ * section 6.4 steps 5-8: 解压到 `.partial`、防 Zip Slip、写入新
  * 版本目录并运行 smoke、原子切换 `active.json` 并保留一版 rollback).
  *
  * Pure JVM over `java.io.File` so the entire state machine is testable off-device;
@@ -36,7 +35,7 @@ import java.security.SecureRandom
  * stable path across versions for the atomic switch to mean anything.
  *
  * Crash safety: a version directory is promoted (renamed) from `.partial` into
- * `runtime/` only after hash verification + extraction + smoke all pass; the
+ * `runtime/` only after extraction + smoke all pass; the
  * activation files are then written with write-tmp+fsync+rename. Every crash point
  * leaves either the previous active version intact (plus sweepable orphans) or a
  * consistent active+rollback pair — a stale rollback pointer always names a
@@ -115,13 +114,13 @@ object RootFsInstaller {
             if (!staging.mkdirs()) throw IOException("cannot create staging directory")
             try {
                 stage = "archive"
-                val extraction = extractAndVerifyArchive(request, File(staging, "rootfs"))
+                val extraction = request.rootfsArchiveStream().use { TarStream.extract(it, File(staging, "rootfs")) }
                 stage = "binaries"
                 placeBinaries(request, staging)
                 File(staging, "home").mkdirs()
                 File(staging, "tmp").mkdirs()
                 stage = "smoke"
-                val smoke = InstallSmoke(request.lock, request.facts).run(staging)
+                val smoke = InstallSmoke(request.lock, request.facts).checkForActivation(staging)
                 if (smoke.status != SmokeStatus.PASSED) throw InstallSmokeFailed(smoke.failures.joinToString("; "))
                 stage = "manifest"
                 writeManifest(staging, request, installId, smoke)
@@ -147,47 +146,6 @@ object RootFsInstaller {
         } catch (e: Exception) {
             return InstallOutcome.Failure(stage, e.message ?: e::class.java.simpleName)
         }
-    }
-
-    /**
-     * Streams the embedded archive exactly once, verifying the SHA-256 and byte
-     * count against the lock while extracting into the staging tree (section 6.4
-     * step 5: 解压到 `.partial` 并再次验证 embedded archive SHA-256). A mismatch
-     * (or any structural violation) aborts before promotion; the staging tree is
-     * disposable.
-     */
-    private fun extractAndVerifyArchive(
-        request: InstallRequest,
-        dest: File,
-    ): TarExtraction {
-        val component =
-            request.lock.component("alpine-rootfs")
-                ?: throw IOException("lock has no alpine-rootfs component")
-        val digest = MessageDigest.getInstance("SHA-256")
-        val feed = TeeDigestStream(request.rootfsArchiveStream(), digest)
-        val extraction = feed.use { TarStream.extract(it, dest) }
-        val actualSha =
-            digest
-                .digest()
-                .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
-        // Both mismatches are the same failure class: the embedded bytes are not the
-        // locked archive. Report the first violated invariant.
-        val problem =
-            when {
-                feed.bytesRead != component.size -> {
-                    "rootfs archive size ${feed.bytesRead} != lock size ${component.size}"
-                }
-
-                actualSha != component.sha256 -> {
-                    "rootfs archive sha256 $actualSha != lock sha256 ${component.sha256}"
-                }
-
-                else -> {
-                    null
-                }
-            }
-        if (problem != null) throw IOException(problem)
-        return extraction
     }
 
     private fun placeBinaries(

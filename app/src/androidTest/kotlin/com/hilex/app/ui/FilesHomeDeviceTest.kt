@@ -46,12 +46,20 @@ class FilesHomeDeviceTest {
             }
             compose.onNodeWithTag("files-search-open").performClick()
             compose.onNodeWithTag("files-search-query").performTextReplacement("ALPHA")
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                compose.onAllNodesWithTag("files-entry-alpha.txt").fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag("files-entry-beta.txt").fetchSemanticsNodes().isEmpty()
+            }
             compose.onNodeWithTag("files-entry-alpha.txt").assertIsDisplayed()
             compose.onNodeWithTag("files-entry-beta.txt").assertDoesNotExist()
             compose.onNodeWithTag("files-entry-alpha.txt").performTouchInput { longClick() }
+            compose.onNodeWithTag("files-entry-select").performClick()
             compose.onNodeWithTag("files-batch-copy").assertIsDisplayed()
             compose.onNodeWithTag("files-batch-clear").performScrollTo().performClick()
             compose.onNodeWithTag("files-search-open").performClick()
+            compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
+                compose.onAllNodesWithTag("files-entry-beta.txt").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithTag("files-entry-beta.txt").assertIsDisplayed()
             compose.onNodeWithTag("files-controls-open").performClick()
             compose.onNodeWithTag("files-newfolder").performScrollTo().performClick()

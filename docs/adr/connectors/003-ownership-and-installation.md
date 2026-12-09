@@ -449,3 +449,11 @@ Hermes 在已有最终答复、未中断且达到复盘触发条件时，可以�
 - 已列标题均不适用且有值得保存的新路线时，可在同一包目录用 `glob` 查拟用的精确文件名。完整未命中才允许 `write` 新建该路径；命中不能覆盖。不完整、失败或路径不符的回执不能证明目标不存在。
 
 每一步仍校验原会话、包授权和具体工具范围。补查被跳过、拒绝、取消或失败时，保留原任务结果；维护效果未知时沿原调用身份只读复核。复盘只处理笔记，不重做应用任务。
+
+## Decision history — 2026-12-09：从随包帮助查阅 FFmpeg 指南
+
+`helix-docs` 的中英文索引都公开 `references/ffmpeg.md`，模型可通过现有 `skills_read_resource` 按需读取。中文索引标明正文为英文。构建从[媒体指南](../../../runtime/proot-app/src/main/assets/runtime/media/USAGE.md)生成该资源，Developer 的 Linux 终端继续通过 `/data/helix-media/bin/README.md` 读取同一正文。API 36 Developer Debug 已通过[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)，从两个索引定位资源，并将技能工具读出的全文与终端使用的随包资产比对。
+
+## Decision history — 2026-12-09：统一内置帮助命名
+
+内置帮助使用产品名 Hilex，技能目录、启用与读取操作使用标识 `hilex-docs`。中英文索引继续提供 `references/ffmpeg.md`，技能资源仍按当前快照读取。

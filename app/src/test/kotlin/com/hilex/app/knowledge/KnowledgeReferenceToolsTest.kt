@@ -58,6 +58,18 @@ class KnowledgeReferenceToolsTest {
         )
     }
 
+    @Test fun distillationRequiresItsOwnSelectionEvenWithLibraryAccessEnabled() {
+        val f = fixture()
+        f.enabled = true
+        f.requestId = "knowledge-distill:test"
+        val unscoped = f.args("""{"kind":"note","id":"private"}""")
+        assertTrue(f.execute("knowledge_read", unscoped) is ToolExecutorResult.Failed)
+        assertTrue(f.execute("knowledge_read", read(f)) is ToolExecutorResult.Failed)
+        assertTrue(f.reads.isEmpty())
+        f.input = f.input.copy(inputId = requireNotNull(f.requestId))
+        assertTrue(f.execute("knowledge_read", read(f)) is ToolExecutorResult.Completed)
+    }
+
     @Test fun longUnicodePagesReassembleExactlyAndSearchFindsTailPast12000() {
         val text = "😀中".repeat(8000) + "TAIL_EVIDENCE"
         val f = fixture(text)

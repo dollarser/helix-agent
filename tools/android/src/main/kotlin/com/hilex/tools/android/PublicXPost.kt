@@ -11,6 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
+import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
@@ -25,12 +26,52 @@ class PublicXPost private constructor(
     val embedMayBePartial: Boolean
         get() = id.toLongOrNull()?.let { ((it ushr 22) + 1_288_834_974_657L) >= 1_675_814_400_000L } ?: true
 
-    fun markdown(cancel: CancelSignal): String? = markdown(transport, cancel)
+    data class Preview(
+        val markdown: String,
+        val mayBePartial: Boolean,
+    )
 
-    internal fun markdown(
+    data class Content<T>(
+        val text: String,
+        val media: List<T>,
+        val issues: Set<MediaIssue>,
+    ) {
+        val mediaIncomplete: Boolean get() = issues.isNotEmpty()
+    }
+
+    enum class MediaIssue { VIDEO_TOO_LARGE, VIDEO_UNAVAILABLE, PHOTO_UNAVAILABLE, MEDIA_INCOMPLETE }
+
+    /** The verified temporary file is available only during the synchronous callback. */
+    class Video(
+        val source: String,
+        val mediaType: String,
+        val file: File,
+        val index: Int,
+    )
+
+    class Photo(
+        val source: String,
+        val mediaType: String,
+        val bytes: ByteArray,
+        val index: Int,
+    )
+
+    fun quotedMarkdown(text: String): String = "${markdownLiteral(text)}\n\n[X]($source)"
+
+    /** Media are processed in source order. A failed attachment does not discard the rest of the post. */
+    fun <T : Any> read(
+        cancel: CancelSignal,
+        videoDirectory: File,
+        processVideo: (Video) -> T?,
+        processPhoto: (Photo) -> T?,
+    ): Content<T>? = PublicXPostReader(source, id).read(cancel, videoDirectory, processVideo, processPhoto)
+
+    fun preview(cancel: CancelSignal): Preview? = preview(transport, cancel)
+
+    internal fun preview(
         transport: WebFetchTransport,
         cancel: CancelSignal,
-    ): String? {
+    ): Preview? {
         val endpoint =
             OEMBED
                 .toHttpUrl()
@@ -54,33 +95,34 @@ class PublicXPost private constructor(
         }
     }
 
-    private fun readEmbed(response: JsonObject): String? {
+    private fun readEmbed(response: JsonObject): Preview? {
         fun field(key: String) = (response[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
         val validProvider = field("type") == "rich" && field("provider_name") in setOf("Twitter", "X")
         val canonical = parse(field("url"))?.takeIf { validProvider && it.id == id } ?: return null
         val quote = Jsoup.parseBodyFragment(field("html")).select("blockquote.twitter-tweet").singleOrNull()
-        return quote
-            ?.let(::quotedBody)
-            ?.takeIf(::hasBodyText)
-            ?.let(::render)
-            ?.let { "$it\n\n[X](${canonical.source})" }
+        return quote?.let(::quotedBody)?.let { previewBody(it, canonical.source) }
+    }
+
+    private fun previewBody(
+        body: Element,
+        source: String,
+    ): Preview? {
+        val text =
+            body
+                .clone()
+                .apply { select("a").remove() }
+                .text()
+                .trim()
+        if (text.replace(looksClipped, "").isBlank()) return null
+        val partial =
+            embedMayBePartial || looksClipped.containsMatchIn(text) || looksClipped.containsMatchIn(body.text())
+        return render(body)?.let { Preview("$it\n\n[X]($source)", partial) }
     }
 
     private fun quotedBody(quote: Element): Element? {
         val citation = quote.children().lastOrNull()?.takeIf { it.normalName() == "a" }
         if (citation == null || parse(citation.attr("href"))?.id != id) return null
         return quote.children().filter { it.normalName() == "p" }.singleOrNull()
-    }
-
-    private fun hasBodyText(body: Element): Boolean {
-        val textWithoutLinks =
-            body
-                .clone()
-                .apply { select("a").remove() }
-                .text()
-                .trim()
-        return textWithoutLinks.isNotBlank() && !looksClipped.containsMatchIn(textWithoutLinks) &&
-            !looksClipped.containsMatchIn(body.text())
     }
 
     companion object {

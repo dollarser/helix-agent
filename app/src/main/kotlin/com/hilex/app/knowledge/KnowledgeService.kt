@@ -5,17 +5,26 @@ import android.content.Intent
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
 import com.hilex.app.HelixApplication
 import com.hilex.app.R
 import com.hilex.app.documents.DocumentParseWork
+import com.hilex.app.files.SharedStorageAccess
+import com.hilex.app.projects.PublicHelixRoot
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.citation.Citation
 import com.hilex.core.model.citation.CitationContent
+import com.hilex.core.storage.content.DocumentReadAccess
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.SourceEdit
+import com.hilex.core.storage.knowledge.deleteSourceOriginals
+import com.hilex.core.storage.knowledge.postVideoUri
+import com.hilex.core.storage.knowledge.readPostImage
+import com.hilex.core.workspace.FileScopePath
 import com.hilex.tools.android.EgressPolicy
 import com.hilex.tools.android.EgressPolicyProvider
 import com.hilex.tools.android.HttpFetchBridge
@@ -39,6 +48,11 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONArray
 
+internal data class LibraryRestoreSource(
+    val label: String,
+    val access: DocumentReadAccess,
+)
+
 /** User-directed collection only. External bytes never execute or grant agent authority. */
 @Suppress("TooManyFunctions") // Cohesive application operations, not a second storage authority.
 class KnowledgeService(
@@ -49,7 +63,7 @@ class KnowledgeService(
                 override fun current() = EgressPolicy(SafetyProfile.STANDARD, emptySet())
             },
         ),
-    private val store: KnowledgeStore = KnowledgeStore(context),
+    private val store: KnowledgeStore = knowledgeSourceStore(context),
     private val onSourceSaved: (Int) -> Unit = {},
 ) {
     val storageError = MutableStateFlow(false)
@@ -70,7 +84,7 @@ class KnowledgeService(
     @Volatile private var closed = false
     private val importer = KnowledgeImporter(context, store)
     private val pdfExtraction = KnowledgePdfExtraction(context)
-    private val extractor = KnowledgeExtractor(store, fetcher, pdfExtraction)
+    private val extractor = KnowledgeExtractor(store, fetcher, pdfExtraction, context.cacheDir)
     val items = store.items
     val openRequests = MutableStateFlow<String?>(null)
     val captureError = MutableStateFlow(false)
@@ -108,25 +122,29 @@ class KnowledgeService(
 
     suspend fun recoverSave(token: String) = withContext(Dispatchers.IO) { store.recoverSaveAsNote(token) }
 
-    internal suspend fun publicRestoreSource(): com.hilex.core.storage.content.DocumentReadAccess? =
+    internal suspend fun publicRestoreSources(): List<LibraryRestoreSource> =
         withContext(Dispatchers.IO) {
-            val root =
-                com.hilex.app.projects.PublicHelixRoot(
-                    application,
-                    (application as HelixApplication).awaitAppContainer(),
-                )
-            root.directDirectory()?.let(::DirectLibraryRestore) ?: root.documentUri("library")?.let {
-                LibraryRestoreTree(
-                    resolver,
-                    it,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                    libraryId = android.provider.DocumentsContract.getDocumentId(it),
-                )
+            val root = PublicHelixRoot(application, (application as HelixApplication).awaitAppContainer())
+            listOf("Documents/Hilex/library", "Documents/Helix/library").mapNotNull { label ->
+                val path = FileScopePath(SharedStorageAccess.SCOPE_ID, label)
+                val access =
+                    root.directDirectory(path)?.let(::DirectLibraryRestore)
+                        ?: root.readableDocumentDirectory(path)?.let {
+                            LibraryRestoreTree(
+                                resolver,
+                                it,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                DocumentsContract.getDocumentId(it),
+                            )
+                        }
+                access?.let { LibraryRestoreSource(label, it) }
             }
         }
 
-    suspend fun backupLibrary(includeOriginals: Boolean = true): Map<String, ByteArray> =
-        withContext(Dispatchers.IO) { store.backupLibrary(includeOriginals) }
+    suspend fun backupLibrary(
+        includeOriginals: Boolean = true,
+        onMissing: (String) -> Unit = {},
+    ): Map<String, ByteArray> = withContext(Dispatchers.IO) { store.backupLibrary(includeOriginals, onMissing) }
 
     suspend fun preflightBackup(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
         withContext(Dispatchers.IO) { store.preflightLibrary(source) }
@@ -169,9 +187,7 @@ class KnowledgeService(
     private suspend fun deleteSource(expected: CollectedSource) {
         val id = expected.id
         require(id.matches(Regex("[A-Za-z0-9_-]{1,100}")))
-        store.documents.references("originals/$id").forEach { reference ->
-            store.documents.delete(store.documents.read(reference, 16 * 1024 * 1024))
-        }
+        store.documents.deleteSourceOriginals(id)
         store.remove(expected)
     }
 
@@ -301,6 +317,34 @@ class KnowledgeService(
             }
         }
 
+    suspend fun saveSourceContent(
+        expected: CollectedSource,
+        title: String,
+        body: String,
+    ) = withContext(Dispatchers.IO) {
+        require(title.isNotBlank() && title.length <= 160 && body.length <= MAX_KNOWLEDGE_TEXT)
+        mutation.withLock {
+            val current = requireNotNull(store.get(expected.id))
+            check(current.documentHash == expected.documentHash && current.state != "DELETING")
+            val bodyChanged = current.readableText != body
+            val edit =
+                when {
+                    bodyChanged -> SourceEdit.BODY
+                    current.edit != null || current.title == title -> current.edit
+                    else -> SourceEdit.TITLE_ONLY
+                }
+            val extracted = if (bodyChanged) body else current.extracted
+            store.save(
+                current.copy(
+                    title = title,
+                    extracted = extracted,
+                    edit = edit,
+                    automaticLinkTitle = current.automaticLinkTitle && current.title == title,
+                ),
+            )
+        }
+    }
+
     suspend fun saveSummary(
         expected: CollectedSource,
         summary: String,
@@ -321,7 +365,7 @@ class KnowledgeService(
             require(maxChars in 1..20_000)
             val current = requireNotNull(store.get(item.id))
             require(current.state != "DELETING")
-            val content = current.extracted.ifBlank { current.rawText }
+            val content = current.readableText
             listOf(
                 "[Helix source:${current.id}] ${current.title}",
                 "Source: ${current.sourceUrl.ifBlank { current.source }}",
@@ -368,7 +412,7 @@ class KnowledgeService(
             val content =
                 if (citation.kind == "source") {
                     store.get(citation.id)?.takeIf { it.state != "DELETING" }?.let {
-                        it.title to it.extracted.ifBlank { it.rawText }
+                        it.title to it.readableText
                     }
                 } else {
                     store.note(citation.id)?.let { it.title to it.body }
@@ -448,6 +492,16 @@ class KnowledgeService(
                     ),
             )
         }
+
+    internal fun postVideoUri(
+        item: CollectedSource,
+        index: Int,
+    ): String = store.documents.postVideoUri(item, index)
+
+    internal fun postImageBytes(
+        item: CollectedSource,
+        index: Int,
+    ): ByteArray = store.documents.readPostImage(item, index)
 
     fun originalBytes(
         item: CollectedSource,

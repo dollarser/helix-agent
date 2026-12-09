@@ -59,7 +59,7 @@ class ModelFailureLabelsTest {
         )
     }
 
-    @Test fun includesServerDetailCooldownAndValidatedRequestId() {
+    @Test fun includesServerDetailAndCooldownWhileHidingRequestId() {
         val result =
             ModelFailureLabels.format(
                 "RATE_LIMITED",
@@ -69,7 +69,7 @@ class ModelFailureLabelsTest {
                 strings,
             )
         assertTrue(result.contains("Quota exceeded"))
-        assertTrue(result.contains("req-test_1"))
+        assertFalse(result.contains("req-test_1"))
         assertTrue(result.contains("121"))
     }
 

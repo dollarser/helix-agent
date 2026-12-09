@@ -145,7 +145,7 @@ class ProviderComposerTest {
                     "x",
                     "https://openrouter.ai/api/v1",
                     "m",
-                    mapOf("x-title" to "Helix", "X-Custom" to "v"),
+                    mapOf("x-title" to "Hilex", "X-Custom" to "v"),
                 ) as ComposeOutcome.Ok
             ).draft
         // Same value under different case is a merge, not a collision.

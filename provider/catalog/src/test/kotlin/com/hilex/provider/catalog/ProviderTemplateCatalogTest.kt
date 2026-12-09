@@ -208,7 +208,7 @@ class ProviderTemplateCatalogTest {
     fun onlyOpenRouterCarriesTemplateLevelHeaders() {
         catalog.forEach { template ->
             if (template.id == "openrouter") {
-                assertEquals(mapOf("X-Title" to "Helix"), template.defaultHeaders)
+                assertEquals(mapOf("X-Title" to "Hilex"), template.defaultHeaders)
             } else {
                 assertEquals(
                     "template ${template.id} must carry no template headers",

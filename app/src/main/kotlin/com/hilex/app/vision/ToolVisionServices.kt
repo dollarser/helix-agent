@@ -4,10 +4,18 @@ import com.hilex.app.ToolArtifactRegistrationSink
 import com.hilex.app.provider.ArtifactVisionImageSource
 import com.hilex.app.provider.ProviderService
 import com.hilex.core.model.Clock
+import com.hilex.core.model.OperationEffect
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.workspace.ScopeRootResolver
 import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.core.workspace.resolveFileScopePath
+import com.hilex.tools.files.ViewImageTool
+import com.hilex.tools.framework.ApprovalImageRecipient
+import com.hilex.tools.framework.SessionPermissionDecisionAudit
+import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolDispatchRequest
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -69,8 +77,34 @@ internal class ToolVisionServices(
             MobileUseScreenTarget(session.id, providers.storedConfig(provider), model)
         }
 
+    @Suppress("ReturnCount", "TooGenericExceptionCaught", "SwallowedException")
+    fun approvalRecipient(
+        request: ToolDispatchRequest,
+        descriptor: ToolDescriptor,
+        permission: SessionPermissionDecisionAudit?,
+    ): ApprovalImageRecipient? {
+        if (!offersSnapshotApproval(descriptor, permission)) return null
+        return try {
+            val turn = storage.turns.find(request.turnId)?.takeIf { it.sessionId == request.sessionId } ?: return null
+            val runtime = storage.turnRuntimeRecords.find(turn.id) ?: return null
+            val config = runBlocking { providers.storedConfig(runtime.providerId) }
+            val target = MobileUseScreenTarget(turn.sessionId, config, runtime.modelId)
+            if (target.local) return null
+            ApprovalImageRecipient(
+                ToolVisionConsent.recipientHash(target.model, target.config),
+                "${target.label} (${target.origin})",
+                target.origin,
+                target.config.residence().name,
+            )
+        } catch (cancelled: java.util.concurrent.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null // Missing destination evidence leaves this a file-read-only approval.
+        }
+    }
+
     fun registerTools(registry: com.hilex.tools.framework.ToolRegistry) {
-        com.hilex.tools.files.ViewImageTool
+        ViewImageTool
             .register(registry, preparation)
     }
 
@@ -108,4 +142,15 @@ internal class ToolVisionServices(
                 consent().mobileScreens.inherit(call, hash, type, image)
             },
         )
+}
+
+internal fun offersSnapshotApproval(
+    descriptor: ToolDescriptor,
+    permission: SessionPermissionDecisionAudit?,
+): Boolean {
+    if (permission?.mode != SessionPermissionMode.WORKSPACE_TRUSTED.name) return false
+    val builtinImage = descriptor.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value == "view_image"
+    val externalRead = permission.effects == listOf(OperationEffect.FILE_READ_EXTERNAL.name)
+    return builtinImage && externalRead && permission.undeterminedEffects.isEmpty() &&
+        permission.outcome == SessionPermissionDecisionAudit.OUTCOME_REQUIRES_APPROVAL
 }

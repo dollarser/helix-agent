@@ -37,6 +37,28 @@ data class ChatSubmission(
     }
 }
 
+/** Identifies a user-initiated, source-scoped distillation in persisted Turn history. */
+object KnowledgeDistillation {
+    const val REQUEST_PREFIX = "knowledge-distill:"
+
+    fun matches(requestId: String?): Boolean = requestId?.startsWith(REQUEST_PREFIX) == true
+
+    fun request(
+        session: String,
+        prompt: String,
+        source: com.hilex.core.model.input.KnowledgeReference,
+    ): ChatSubmission {
+        require(source.kind == "SOURCE")
+        return ChatSubmission(
+            session,
+            0,
+            REQUEST_PREFIX + java.util.UUID.randomUUID(),
+            prompt,
+            knowledgeReferences = listOf(source),
+        )
+    }
+}
+
 /** Accepted or Enqueued permits clearing the matching composer revision. No result grants tool approval. */
 data class ChatSubmissionReceipt(
     val submission: ChatSubmission,

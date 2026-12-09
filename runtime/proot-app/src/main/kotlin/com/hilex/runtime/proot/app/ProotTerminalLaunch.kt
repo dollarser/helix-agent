@@ -60,8 +60,9 @@ internal class ProotTerminalLaunch(
                 "${bridge.path}:/helix-manual/bin/rish",
                 "-b",
                 "${df.path}:/helix-manual/bin/df",
-            ) + AndroidSystemBindings.arguments() + media.bindings + ProotPathAccess.shellBindings(context) +
-                ProotDnsBindings.arguments(context, rootfs, temporary)
+            ) + AndroidSystemBindings.arguments() + media.bindings +
+                ProotAlpineTools.bindings(context.applicationInfo.nativeLibraryDir) +
+                ProotPathAccess.shellBindings(context) + ProotDnsBindings.arguments(context, rootfs, temporary)
         val guest =
             listOf("/system/bin/linker64", File(install, "bin/proot").path, "--kill-on-exit", "-0", "-r", rootfs.path) +
                 bindings + TerminalMountTable.binding(rootfs, bindings, temporary) +
@@ -77,7 +78,7 @@ internal class ProotTerminalLaunch(
             mapOf(
                 "HELIX_TERMINAL_ID" to sessionId,
                 "PATH" to "/helix-manual/bin:" + media.path("/usr/local/bin:/usr/bin:/bin"),
-                "HELIX_FFMPEG_BRIDGE" to if (media.available) "ready-av1-bionic" else "unavailable",
+                "HILEX_FFMPEG_BRIDGE" to if (media.available) "ready-av1-bionic" else "unavailable",
                 "TERM" to "xterm-256color",
                 "HOME" to "/root",
                 "SHELL" to "/bin/bash",

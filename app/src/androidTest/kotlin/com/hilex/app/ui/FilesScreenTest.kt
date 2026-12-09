@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
@@ -140,12 +141,65 @@ class FilesScreenTest {
             entryTags().containsAll(listOf("files-entry-a.txt", "files-entry-b.txt")),
         )
 
-        // 多选: checking a box surfaces the batch action bar.
         composeRule.onNodeWithTag("files-entry-a.txt").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("files-entry-select").performClick()
         waitTag("files-batch-copy")
-        composeRule.onNodeWithText("已选 1").assertExists()
+        assertSelectionCount(1)
+        composeRule.onNodeWithTag("files-entry-b.txt").performClick()
+        assertSelectionCount(2)
         composeRule.onNodeWithTag("files-batch-move").assertExists()
         composeRule.onNodeWithTag("files-batch-trash").assertExists()
+        composeRule.onNodeWithTag("files-entry-b.txt").performTouchInput { longClick() }
+        assertSelectionCount(1)
+        composeRule.onNodeWithTag("files-batch-clear").performScrollTo().performClick()
+        composeRule.onNodeWithTag("files-batch-copy").assertDoesNotExist()
+        composeRule.onNodeWithTag("files-entry-actions-a.txt").assertExists()
+    }
+
+    private fun assertSelectionCount(count: Int) {
+        val label = composeRule.activity.getString(com.hilex.app.R.string.files_selected_count, count)
+        composeRule.onNodeWithText(label).assertExists()
+    }
+
+    @Test
+    fun listFileAndFolderExposeActionsByLongPressAndOverflow() = checkEntryMenus("list")
+
+    @Test
+    fun gridFileAndFolderExposeActionsByLongPressAndOverflow() = checkEntryMenus("grid")
+
+    private fun checkEntryMenus(view: String) {
+        seed("work/note.txt", "file")
+        seed("work/folder/nested.txt", "nested")
+        composeRule.navigateTo("files")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-entry-work").performClick()
+        waitTag("files-entry-note.txt")
+        composeRule.onNodeWithTag("files-controls-open").performClick()
+        composeRule.onNodeWithTag("files-view-open").performScrollTo().performClick()
+        composeRule.onNodeWithTag("files-view-$view").performScrollTo().performClick()
+
+        for ((name, copyTag) in listOf("note.txt" to "files-entry-copy", "folder" to "files-copy-folder")) {
+            fun assertMenuAndDismiss() {
+                for (tag in listOf(
+                    "files-entry-rename",
+                    "files-entry-delete",
+                    "files-entry-move",
+                    copyTag,
+                    "files-entry-select",
+                    "files-copy-to-helix",
+                )) {
+                    composeRule.onNodeWithTag(tag).assertExists()
+                }
+                composeRule.onNodeWithTag("files-batch-copy").assertDoesNotExist()
+                Espresso.pressBack()
+                composeRule.onNodeWithTag("files-entry-select").assertDoesNotExist()
+            }
+            composeRule.onNodeWithTag("files-entry-$name").performTouchInput { longClick() }
+            assertMenuAndDismiss()
+            composeRule.onNodeWithTag("files-entry-actions-$name").performClick()
+            assertMenuAndDismiss()
+        }
     }
 
     // ── 预览 + MIME/大小/哈希 ─────────────────────────────────────────────────────────────
@@ -493,12 +547,38 @@ class FilesScreenTest {
 
         waitTag("files-entry-clean.txt")
         composeRule.onNodeWithTag("files-entry-clean.txt").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("files-entry-select").performClick()
         composeRule.onNodeWithTag("files-batch-move").performClick()
         chooseOverwriteDestination()
         composeRule.waitUntil(10_000) {
             wsRoot.resolve("output/clean.txt").isFile && !wsRoot.resolve("work/clean.txt").exists()
         }
         composeRule.onNodeWithTag("files-overwrite-dialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun entryMenusCopyFileAndMoveFolderToChosenDestination() {
+        seed("work/note.txt", "copy me")
+        seed("work/folder/nested.txt", "move me")
+        composeRule.navigateTo("files")
+        composeRule.onNodeWithTag("files-home-source-app").performScrollTo().performClick()
+        waitTag("files-entry-work")
+        composeRule.onNodeWithTag("files-entry-work").performClick()
+        waitTag("files-entry-note.txt")
+
+        composeRule.onNodeWithTag("files-entry-actions-note.txt").performClick()
+        composeRule.onNodeWithTag("files-entry-copy").performClick()
+        chooseOverwriteDestination()
+        val copied = wsRoot.resolve("output/note.txt")
+        composeRule.waitUntil(10_000) { copied.isFile && copied.readText() == "copy me" }
+        assertEquals("copy me", wsRoot.resolve("work/note.txt").readText())
+        waitTag("files-entry-actions-folder")
+        composeRule.onNodeWithTag("files-entry-actions-folder").performClick()
+        composeRule.onNodeWithTag("files-entry-move").performClick()
+        chooseOverwriteDestination()
+        val moved = wsRoot.resolve("output/folder/nested.txt")
+        composeRule.waitUntil(10_000) { moved.isFile && !wsRoot.resolve("work/folder").exists() }
+        assertEquals("move me", moved.readText())
     }
 
     private fun chooseOverwriteDestination() {

@@ -39,7 +39,18 @@ class ApprovalRepository(
         require(expiresAt - createdAt <= MAX_APPROVAL_TTL_MILLIS) {
             "approval window exceeds the $MAX_APPROVAL_TTL_MILLIS ms hard cap"
         }
-        val entity = ApprovalEntity(id, toolCallId, binding.hash, null, null, null, expiresAt)
+        val entity =
+            ApprovalEntity(
+                id,
+                toolCallId,
+                binding.hash,
+                null,
+                null,
+                null,
+                expiresAt,
+                imageRecipientHash = binding.imageRecipientHash?.hex,
+                imageArgsHash = binding.imageRecipientHash?.let { binding.argsHash },
+            )
         dao.insert(entity)
         return entity
     }
@@ -49,6 +60,14 @@ class ApprovalRepository(
 
         return entity ?: throw IllegalArgumentException("approval not found: $id")
     }
+
+    fun recordImageSnapshot(
+        toolCallId: String,
+        argsHash: String,
+        sourceHash: String,
+        artifactId: String,
+        artifactHash: String,
+    ) = dao.recordImageSnapshot(toolCallId, argsHash, sourceHash, artifactId, artifactHash)
 
     fun byToolCall(toolCallId: String): ApprovalEntity? = dao.byToolCall(toolCallId)
 

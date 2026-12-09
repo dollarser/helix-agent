@@ -50,6 +50,7 @@ internal object AppAndroidTools {
                 storage.sessionHistory,
                 storage.sessionInputs::get,
                 (context.applicationContext as HelixApplication).knowledge.agentAccess,
+                { storage.turns.resolve(it).clientRequestId },
             ),
         )
         val reminders = (context.applicationContext as HelixApplication).reminders

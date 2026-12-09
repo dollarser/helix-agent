@@ -11,6 +11,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.terminal.ManualTerminal
 import com.hilex.app.terminal.ManualTerminalActivity
 import com.hilex.core.model.SafetyProfile
@@ -156,10 +157,10 @@ class TerminalReclamationDeviceTest {
             assertEquals(before, terminal.sessions().map { it.sessionId }.toSet())
             compose.onNodeWithTag("terminal-capacity-dismiss").performClick()
             compose.onNodeWithTag("terminal-settle").performClick()
+            val localized = AppLanguageStore.wrapForLocale(context, AppLanguageStore.effectiveLocaleList(context))
             compose
-                .onNode(
-                    hasText(context.getString(com.hilex.app.R.string.terminal_stop_close)) and hasClickAction(),
-                ).performClick()
+                .onNode(hasText(localized.getString(com.hilex.app.R.string.terminal_stop_close)) and hasClickAction())
+                .performClick()
             withTimeout(15_000) { while (terminal.sessions().size != 3) delay(50) }
             awaitNode("terminal-selector")
             compose.onNodeWithTag("terminal-selector").performClick()

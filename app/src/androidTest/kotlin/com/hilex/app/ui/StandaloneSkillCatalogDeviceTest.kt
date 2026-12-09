@@ -47,51 +47,51 @@ class StandaloneSkillCatalogDeviceTest {
                 }
             }
         }
-        compose.onNodeWithTag("skill-card-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-card-BUILT_IN-hilex-docs").assertDoesNotExist()
         compose.onNodeWithTag("builtin-skills-group").performClick()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.skill_catalog_helix_docs)).assertIsDisplayed()
-        compose.onNodeWithText("helix-docs").assertDoesNotExist()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").performClick()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.skill_catalog_hilex_docs)).assertIsDisplayed()
+        compose.onNodeWithText("hilex-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").performClick()
         compose
-            .onNodeWithText(context.getString(R.string.standalone_skill_identifier, "helix-docs"))
+            .onNodeWithText(context.getString(R.string.standalone_skill_identifier, "hilex-docs"))
             .performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.plugin_configuration)).assertDoesNotExist()
         compose.onNodeWithTag("builtin-skills-group").performScrollTo().performClick()
-        compose.onNodeWithTag("skill-card-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-card-BUILT_IN-hilex-docs").assertDoesNotExist()
     }
 
     @Test fun searchMatchesLocalizedNamesAndStableIdentifiersAndClearsBackToGroup() {
-        val query = mutableStateOf(context.getString(R.string.skill_catalog_helix_docs))
+        val query = mutableStateOf(context.getString(R.string.skill_catalog_hilex_docs))
         compose.setContent { MaterialTheme { StandaloneSkillCatalog(rows, {}, query.value) } }
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").assertIsDisplayed()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").assertIsDisplayed()
         compose.onNodeWithTag("skill-header-BUILT_IN-mcp-installer").assertDoesNotExist()
         compose.runOnIdle { query.value = "mcp-installer" }
         compose.onNodeWithTag("skill-header-BUILT_IN-mcp-installer").assertIsDisplayed()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").assertDoesNotExist()
         compose.runOnIdle { query.value = "no-such-skill-1783" }
         compose.onNodeWithTag("builtin-skills-group").assertDoesNotExist()
         compose.runOnIdle { query.value = "" }
         compose.onNodeWithTag("builtin-skills-group").assertIsDisplayed()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").assertDoesNotExist()
     }
 
     @Test fun importedNamesDoNotSpoofBuiltInLabelsAndUseDoesNotMutateRows() {
         val imported =
             rows
-                .first { it.key.name == "helix-docs" }
+                .first { it.key.name == "hilex-docs" }
                 .copy(
-                    key = SkillKey(SkillSource.USER_IMPORTED, "helix-docs", "import-hash"),
+                    key = SkillKey(SkillSource.USER_IMPORTED, "hilex-docs", "import-hash"),
                     description = "Imported workflow",
                     enabled = false,
                 )
         var uses = 0
         compose.setContent { MaterialTheme { StandaloneSkillCatalog(listOf(imported), { uses++ }) } }
-        compose.onNodeWithText("helix-docs").assertIsDisplayed()
+        compose.onNodeWithText("hilex-docs").assertIsDisplayed()
         compose.onNodeWithText("Imported workflow").assertIsDisplayed()
         compose.onNodeWithTag("builtin-skills-group").assertDoesNotExist()
-        compose.onNodeWithTag("skill-use-USER_IMPORTED-helix-docs").performClick()
+        compose.onNodeWithTag("skill-use-USER_IMPORTED-hilex-docs").performClick()
         compose.runOnIdle {
             assertEquals(1, uses)
             assertEquals(false, imported.enabled)
@@ -100,12 +100,12 @@ class StandaloneSkillCatalogDeviceTest {
 
     @Test fun replacingSnapshotResetsDetailsAndEmptyCatalogAddsNoGroup() {
         val current = mutableStateOf(listOf(rows.first()))
-        compose.setContent { MaterialTheme { StandaloneSkillCatalog(current.value, {}, "helix-docs") } }
-        compose.runOnIdle { current.value = listOf(rows.first { it.key.name == "helix-docs" }) }
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").performClick()
+        compose.setContent { MaterialTheme { StandaloneSkillCatalog(current.value, {}, "hilex-docs") } }
+        compose.runOnIdle { current.value = listOf(rows.first { it.key.name == "hilex-docs" }) }
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").performClick()
         compose
             .onNodeWithText(
-                context.getString(R.string.standalone_skill_identifier, "helix-docs"),
+                context.getString(R.string.standalone_skill_identifier, "hilex-docs"),
             ).assertIsDisplayed()
         compose.runOnIdle {
             current.value =
@@ -117,7 +117,7 @@ class StandaloneSkillCatalogDeviceTest {
         }
         compose
             .onNodeWithText(
-                context.getString(R.string.standalone_skill_identifier, "helix-docs"),
+                context.getString(R.string.standalone_skill_identifier, "hilex-docs"),
             ).assertDoesNotExist()
         compose.runOnIdle { current.value = emptyList() }
         compose.onNodeWithTag("builtin-skills-group").assertDoesNotExist()

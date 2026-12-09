@@ -186,6 +186,17 @@ class ElfLoaderAlignCheckerTest {
     }
 
     @Test
+    fun malformedAlignmentAndTruncatedElfMagicFailClosed() {
+        val incongruent = SyntheticElf.elf64Le()
+        ByteBuffer.wrap(incongruent).order(ByteOrder.LITTLE_ENDIAN).putLong(72, 1L)
+        for (bytes in listOf(incongruent, SyntheticElf.elf64Le(pAlign = 16385), incongruent.copyOf(4))) {
+            val result = ElfLoaderAlignChecker.scan(bytes)
+            assertTrue(result.isElf)
+            assertFalse(result.meets(ElfLoaderAlignChecker.PAGE_SIZE_16KIB))
+        }
+    }
+
+    @Test
     fun aCorruptProgramHeaderExtentFailsClosed() {
         // phnum says 2 but only one header fits.
         val bytes = elf64Le(listOf(Triple(1L, 0x4000, 0L)))

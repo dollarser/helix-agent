@@ -14,7 +14,10 @@ import com.hilex.ui.shared.SharedSheet
 /** Explicitly saved provenance remains a frozen excerpt, separate from live chat read authority. */
 @Composable
 @Suppress("FunctionName")
-internal fun KnowledgeOriginChips(origins: List<KnowledgeOrigin>) {
+internal fun KnowledgeOriginChips(
+    origins: List<KnowledgeOrigin>,
+    onOpenSource: ((String) -> Unit)? = null,
+) {
     var selected by remember(origins) { mutableStateOf<KnowledgeOrigin?>(null) }
     origins.forEach { origin -> TextButton(onClick = { selected = origin }) { Text(origin.title) } }
     selected?.let { origin ->
@@ -28,6 +31,14 @@ internal fun KnowledgeOriginChips(origins: List<KnowledgeOrigin>) {
                     .stringResource(com.hilex.app.R.string.knowledge_origin_frozen),
             )
             SelectionContainer { Text(origin.text) }
+            if (origin.kind == "SOURCE" && onOpenSource != null) {
+                TextButton({ onOpenSource(origin.resourceId) }) {
+                    Text(
+                        androidx.compose.ui.res
+                            .stringResource(com.hilex.app.R.string.knowledge_distill_open_source),
+                    )
+                }
+            }
         }
     }
 }

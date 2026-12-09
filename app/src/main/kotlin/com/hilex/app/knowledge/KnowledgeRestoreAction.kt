@@ -1,6 +1,7 @@
 package com.hilex.app.knowledge
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,18 +19,20 @@ import com.hilex.app.R
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.ui.WorkspaceTreePicker
 import com.hilex.app.ui.rememberWorkspaceStoragePermission
-import com.hilex.core.storage.content.DocumentReadAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Neither a reusable location nor a fresh OS grant is consent to import its contents. */
 @Composable
 @Suppress("LongMethod", "TooGenericExceptionCaught")
-internal fun knowledgeRestoreAction(service: KnowledgeService): (otherFolder: Boolean) -> Unit {
+internal fun knowledgeRestoreAction(
+    service: KnowledgeService,
+    publicSources: suspend () -> List<LibraryRestoreSource> = service::publicRestoreSources,
+): (otherFolder: Boolean) -> Unit {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var source by remember { mutableStateOf<DocumentReadAccess?>(null) }
-    var label by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf<LibraryRestoreSource?>(null) }
+    var choices by remember { mutableStateOf(emptyList<LibraryRestoreSource>()) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Int?>(null) }
 
@@ -51,33 +54,43 @@ internal fun knowledgeRestoreAction(service: KnowledgeService): (otherFolder: Bo
         }
     }
 
+    suspend fun discover(): Boolean {
+        val candidates = publicSources()
+        source = candidates.singleOrNull()
+        choices = candidates.takeIf { it.size > 1 }.orEmpty()
+        return candidates.isNotEmpty()
+    }
+
     val requestStorage =
         rememberWorkspaceStoragePermission {
-            runAction {
-                label = "Documents/Helix/library"
-                source = service.publicRestoreSource()
-                if (source == null) result = R.string.knowledge_restore_access_failed
-            }
+            runAction { if (!discover()) result = R.string.knowledge_restore_access_failed }
         }
     val otherPicker =
         rememberLauncherForActivityResult(WorkspaceTreePicker()) { selection ->
             if (selection != null) {
                 runAction {
                     val uri = requireNotNull(selection.data)
-                    label = context.getString(R.string.knowledge_restore_selected_folder)
-                    source = LibraryRestoreTree(context.contentResolver, uri, selection.flags)
+                    source =
+                        LibraryRestoreSource(
+                            context.getString(R.string.knowledge_restore_selected_folder),
+                            LibraryRestoreTree(context.contentResolver, uri, selection.flags),
+                        )
                 }
             }
         }
+    RestoreSourcePicker(choices) { selected ->
+        source = selected
+        choices = emptyList()
+    }
     if (source != null || result != null) {
         val close = {
             source = null
             result = null
         }
-        RestoreConfirmation(label, busy, result, close) {
+        RestoreConfirmation(source?.label.orEmpty(), busy, result, close) {
             val selected = requireNotNull(source)
             runAction {
-                service.restoreBackup(selected)
+                service.restoreBackup(selected.access)
                 result = R.string.knowledge_restore_complete
             }
         }
@@ -85,13 +98,12 @@ internal fun knowledgeRestoreAction(service: KnowledgeService): (otherFolder: Bo
     return { otherFolder ->
         source = null
         result = null
+        choices = emptyList()
         if (otherFolder) {
             otherPicker.launch(null)
         } else {
             runAction {
-                label = "Documents/Helix/library"
-                source = service.publicRestoreSource()
-                if (source == null) {
+                if (!discover()) {
                     if (SharedStorageAccess(
                             context,
                         ).isGranted()
@@ -104,6 +116,28 @@ internal fun knowledgeRestoreAction(service: KnowledgeService): (otherFolder: Bo
             }
         }
     }
+}
+
+@Composable
+@Suppress("FunctionName")
+private fun RestoreSourcePicker(
+    choices: List<LibraryRestoreSource>,
+    select: (LibraryRestoreSource?) -> Unit,
+) {
+    if (choices.isEmpty()) return
+    AlertDialog(
+        onDismissRequest = { select(null) },
+        title = { Text(stringResource(R.string.knowledge_restore_library)) },
+        text = {
+            Column {
+                choices.forEach { choice ->
+                    TextButton({ select(choice) }) { Text(choice.label) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton({ select(null) }) { Text(stringResource(R.string.knowledge_close)) } },
+    )
 }
 
 @Composable

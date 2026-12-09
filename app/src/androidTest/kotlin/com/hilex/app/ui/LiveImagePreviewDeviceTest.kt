@@ -115,19 +115,12 @@ class LiveImagePreviewDeviceTest {
                 compose.onNodeWithTag("chat-send").performClick()
                 androidx.test.espresso.Espresso
                     .closeSoftKeyboard()
-                compose.waitUntil(10_000) {
-                    chat.screen.value.pendingDisclosure != null || chat.screen.value.blockedReason != null
-                }
-                check(chat.screen.value.pendingDisclosure != null) {
-                    chat.screen.value.blockedReason
-                        .orEmpty()
-                }
-                chat.confirmSend()
                 compose.waitUntil(180_000) {
                     val latest =
                         c.storage.turns
                             .listBySession(id)
                             .lastOrNull()
+                    check(chat.screen.value.pendingDisclosure == null) { "Unexpected second attachment confirmation" }
                     latest != null && TurnState.valueOf(latest.state).isTerminal
                 }
                 val turn =

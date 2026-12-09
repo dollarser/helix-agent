@@ -674,16 +674,17 @@ class ProviderService(
      * display + residence facts the pre-send gate shows. Derived from the
      * persisted endpoint only — never from the template name.
      */
-    suspend fun egressTargetFor(providerId: String): EgressDisclosure.EgressTarget {
-        val config = storedConfig(providerId)
-        return EgressDisclosure.EgressTarget(
+    suspend fun egressTargetFor(providerId: String): EgressDisclosure.EgressTarget =
+        egressTargetFor(storedConfig(providerId))
+
+    internal fun egressTargetFor(config: ProviderConfig): EgressDisclosure.EgressTarget =
+        EgressDisclosure.EgressTarget(
             providerId = config.id,
             providerName = config.displayName,
             protocol = (config.transport as? ProviderTransport.Network)?.protocol,
             origin = (config.transport as? ProviderTransport.Network)?.endpoint?.origin.orEmpty(),
             residence = config.residence(),
         )
-    }
 
     /**
      * The parsed capability snapshot of one persisted provider (HXA-055): [ProviderCapabilities]

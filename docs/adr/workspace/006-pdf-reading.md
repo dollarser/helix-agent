@@ -59,6 +59,8 @@ HXA-284要求源码、JVM、静态检查、双渠道lint与Debug/Release APK、A
 
 ## Decision history
 
+- **2026-12-09　HTML 转 PDF 的模型参数。** `documents_html_to_pdf` 在本地参数校验与输出路径解析时使用 Unicode 文件名正则，支持中文文件名。模型可见的 `filename` 保留类型和长度，工具说明要求使用 `.pdf` 文件名。内置模型 `gpt-6-luna` 的同请求对照中，带该正则时返回 HTTP 400，单独移除该正则后能收到完整工具调用。两种来源仍须恰选一个。
+
 - **2026-11-30　一次编辑并保存。** 操作 Agent 使用 `documents_edit`，提供已读来源的路径、摘要、位置及替换文字。省略 `filename` 或提供源文件名时写回该请求绑定的来源，提供不同的同格式文件名时在会话成果目录独占创建，重名时报告冲突。`filename` 只接收文件名。源文件实际位于哪个目录由 `path` 确定，导入附件的路径只标识其副本。审批依据本次调用的实际写入目标，写入后核对结果，来源变化时需重新检查。Claude 的文本编辑器将按路径精确替换与创建放在一个公开工具内，OpenAI 的 apply patch 也通过一个工具描述具体路径上的文件操作。Word 和 PowerPoint 的文档库均以同一个 `save` 方法写入指定目标，保存到原路径就更新原件；这也符合 Owner 对移动端文档操作的要求。Helix 的写入目标限于已授权来源或会话成果目录。[Word 保存语义](https://python-docx.readthedocs.io/en/latest/user/documents.html) · [PowerPoint 保存语义](https://python-pptx.readthedocs.io/en/latest/user/presentations.html) · [Claude 文本编辑工具](https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool) · [OpenAI apply patch](https://developers.openai.com/api/docs/guides/tools-apply-patch)
 
 - **2026-11-30　内容与视觉核对。** Claude 的演示文稿 Skill 分别读取每页文字、验证成品和渲染页面以检查溢出。Helix 的 `read` 提供已提取的文本与位置，`view` 可输出 Android 渲染的 PDF 页面或 DOCX 内嵌图片。PPT/PPTX 的版式核对需要打开成品或查看另行提供的 PDF。Claude 和 OpenAI 的视觉 PDF 输入都向模型提供逐页图像和提取文字。Helix 按需生成本地页面图像，`imagePrepared` 表示图像已就绪，实际送入模型还取决于该请求的视觉能力和授权。三个读取接口分别声明输出字段，正文块、单元格和幻灯片使用结构化结果。[Claude PDF](https://platform.claude.com/docs/en/build-with-claude/pdf-support) · [OpenAI PDF 输入](https://developers.openai.com/api/docs/guides/pdf-files) · [Claude 演示文稿 Skill](https://github.com/anthropics/skills/blob/main/skills/pptx/SKILL.md)

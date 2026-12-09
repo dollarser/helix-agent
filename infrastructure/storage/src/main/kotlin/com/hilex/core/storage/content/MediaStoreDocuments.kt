@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import com.hilex.core.workspace.AtomicFileWriter
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.nio.file.Files
 import java.util.Properties
 
@@ -17,12 +18,15 @@ class MediaStoreDocuments(
     context: Context,
     namespace: String,
 ) : DocumentStorage,
+    DocumentVideoAccess,
     DocumentDraftRecovery,
     DocumentPendingCleanup,
     DocumentShareAccess {
     private val resolver = context.contentResolver
     private val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    private val videoStaging = context.cacheDir
     private val owner = context.packageName
+    private val legacyRoot: String
     private val root: String
     private val receipt: java.nio.file.Path
     private val namespaceLock: Any
@@ -30,7 +34,8 @@ class MediaStoreDocuments(
 
     init {
         require(namespace.matches(Regex("[A-Za-z0-9_.-]{1,160}")) && namespace !in setOf(".", ".."))
-        root = "Documents/Helix/$namespace/"
+        root = "Documents/Hilex/$namespace/"
+        legacyRoot = "Documents/Helix/$namespace/"
         receipt = java.io.File(context.noBackupFilesDir, "document-publication/$namespace.properties").toPath()
         namespaceLock = locks.computeIfAbsent(receipt) { Any() }
     }
@@ -58,10 +63,10 @@ class MediaStoreDocuments(
             resolver.query(
                 collection,
                 arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} IN (?, ?) AND " +
                     "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
                     "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(relative, owner),
+                arrayOf(relative, legacyDirectory(relative), owner),
                 "${MediaStore.MediaColumns._ID} ASC",
             ),
         ).use { cursor ->
@@ -112,7 +117,8 @@ class MediaStoreDocuments(
     ): DocumentStorage.File =
         operation {
             recover()
-            val values = values(directory, name, bytes.size, mimeType)
+            require(bytes.size <= MAX_FILE_BYTES)
+            val values = values(directory, name, mimeType)
             previous?.let {
                 check(readFile(it.reference, MAX_FILE_BYTES).hash == it.hash) { "DOCUMENT_CONFLICT_RELOAD" }
             }
@@ -153,13 +159,11 @@ class MediaStoreDocuments(
     private fun values(
         directory: String,
         name: String,
-        size: Int,
         mimeType: String,
     ): ContentValues {
         require(
             name.isNotBlank() && name.length <= 200 && name.none { it == '/' || it == '\\' || it.isISOControl() },
         )
-        require(size <= MAX_FILE_BYTES)
         val validMime = mimeType.length <= 200 && mimeType.matches(MIME_TYPE)
         require(validMime)
         return ContentValues().apply {
@@ -168,6 +172,81 @@ class MediaStoreDocuments(
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
+    }
+
+    override fun saveVideo(
+        directory: String,
+        input: InputStream,
+    ): String {
+        require(VIDEO_DIRECTORY.matches(directory))
+        val stage = Files.createTempFile(videoStaging.toPath(), "post-video-", ".tmp")
+        try {
+            val hash = Files.newOutputStream(stage).use { input.copyVideo(it) }
+            operation {
+                if (videoEntry(directory, hash) == null) {
+                    val name = "video-$hash.bin"
+                    val target =
+                        requireNotNull(resolver.insert(collection, values(directory, name, "application/octet-stream")))
+                    try {
+                        requireNotNull(resolver.openOutputStream(target, "w")).use { output ->
+                            Files.newInputStream(stage).use { check(it.copyVideo(output) == hash) }
+                        }
+                        check(metadata(target, directory(directory)) == (name to true))
+                        check(requireNotNull(resolver.openInputStream(target)).use { it.copyVideo() } == hash)
+                        val publish = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                        check(resolver.update(target, publish, null, null) == 1) { "DOCUMENT_WRITE_UNVERIFIED" }
+                        check(
+                            requireNotNull(videoEntry(directory, hash)).reference ==
+                                ContentUris.parseId(target).toString(),
+                        )
+                    } finally {
+                        if (metadata(target, directory(directory)).second) {
+                            check(resolver.delete(target, null, null) == 1) { "DOCUMENT_DELETE_UNCONFIRMED" }
+                        }
+                    }
+                }
+                verifiedVideo(directory, hash)
+            }
+            return hash
+        } finally {
+            Files.deleteIfExists(stage)
+        }
+    }
+
+    private fun videoEntry(
+        directory: String,
+        hash: String,
+    ): DocumentStorage.Entry? {
+        require(VIDEO_DIRECTORY.matches(directory) && VIDEO_HASH.matches(hash))
+        val matches = listEntries(directory).filter { it.name.substringBefore('.') == "video-$hash" }
+        check(matches.size <= 1) { "KNOWLEDGE_SOURCE_CHANGED" }
+        return matches.singleOrNull()
+    }
+
+    private fun verifiedVideo(
+        directory: String,
+        hash: String,
+    ): Uri {
+        val entry = checkNotNull(videoEntry(directory, hash)) { "KNOWLEDGE_POST_VIDEO_MISSING" }
+        val target = uri(entry.reference)
+        check(metadata(target, directory(directory)) == (entry.name to false)) { "KNOWLEDGE_SOURCE_CHANGED" }
+        check(
+            requireNotNull(resolver.openInputStream(target)).use { it.copyVideo() } == hash,
+        ) { "KNOWLEDGE_SOURCE_CHANGED" }
+        return target
+    }
+
+    override fun verifiedVideoUri(
+        directory: String,
+        hash: String,
+    ): String = operation { verifiedVideo(directory, hash).toString() }
+
+    override fun deleteVideo(
+        directory: String,
+        hash: String,
+    ) = operation {
+        val target = verifiedVideo(directory, hash)
+        check(resolver.delete(target, null, null) == 1) { "DOCUMENT_DELETE_UNCONFIRMED" }
     }
 
     override fun delete(previous: DocumentStorage.File) =
@@ -185,10 +264,10 @@ class MediaStoreDocuments(
             resolver.query(
                 collection,
                 arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} IN (?, ?) AND " +
                     "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
                     "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
-                arrayOf(relative, owner),
+                arrayOf(relative, legacyDirectory(relative), owner),
                 null,
             ),
         ).use { cursor ->
@@ -209,7 +288,7 @@ class MediaStoreDocuments(
         val relative = directory(directory)
         val matches = pendingMatches(relative, expectedName)
         matches.forEach { reference ->
-            val current = metadata(uri(reference))
+            val current = metadata(uri(reference), relative)
             check(current.second && DocumentPendingCleanup.matchesOwnedName(expectedName, current.first))
             val publication =
                 if (Files.exists(receipt)) {
@@ -441,7 +520,7 @@ class MediaStoreDocuments(
         record: Properties,
         file: DocumentStorage.File,
     ): String {
-        val values = values("recovered", "$token.md", file.bytes.size, "text/markdown")
+        val values = values("recovered", "$token.md", "text/markdown")
         val target = requireNotNull(resolver.insert(collection, values)) { "DOCUMENT_CREATE_FAILED" }
         val reference = ContentUris.parseId(target).toString()
         try {
@@ -496,7 +575,11 @@ class MediaStoreDocuments(
         ).use { cursor ->
             if (!cursor.moveToFirst()) throw java.io.FileNotFoundException("Document is unavailable")
             val relative = cursor.getString(1)
-            if (!relative.startsWith(root) || (expectedDirectory != null && relative != expectedDirectory)) {
+            val insideNamespace = relative.startsWith(root) || relative.startsWith(legacyRoot)
+            val insideDirectory =
+                expectedDirectory == null ||
+                    relative == expectedDirectory || relative == legacyDirectory(expectedDirectory)
+            if (!insideNamespace || !insideDirectory) {
                 throw RowConflict(ContentUris.parseId(uri).toString(), "DOCUMENT_OUTSIDE_LIBRARY")
             }
             if (cursor.getString(3) !=
@@ -524,6 +607,8 @@ class MediaStoreDocuments(
         return ContentUris.withAppendedId(collection, reference.toLong())
     }
 
+    private fun legacyDirectory(relative: String): String = legacyRoot + relative.removePrefix(root)
+
     private fun directory(value: String): String {
         require(value.split('/').all { it.matches(Regex("[A-Za-z0-9_-]{1,100}")) })
         return "$root$value/"
@@ -541,6 +626,8 @@ class MediaStoreDocuments(
         }
 
     companion object {
+        private val VIDEO_DIRECTORY = Regex("originals/[A-Za-z0-9_-]{1,100}")
+        private val VIDEO_HASH = Regex("[a-f0-9]{64}")
         private val MIME_TYPE = Regex("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+")
         private val locks = java.util.concurrent.ConcurrentHashMap<java.nio.file.Path, Any>()
         private const val MAX_FILES = 4096

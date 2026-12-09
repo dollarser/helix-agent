@@ -75,15 +75,15 @@ class MobileUseScriptBridgeDeviceTest {
         val args = JSONObject()
         val parent =
             if (runtime == "QuickJS") {
-                args.put("code", "return helix.call('$tool',input);").put("input", input)
+                args.put("code", "return hilex.call('$tool',input);").put("input", input)
                 "code_javascript_run"
             } else {
                 val script =
                     if (runtime == "Python") {
-                        "python3 -c 'import helix,json,sys\n" +
-                            "print(json.dumps(helix.call(\"$tool\", json.load(sys.stdin))))' <<'JSON'\n$input\nJSON"
+                        "python3 -c 'import hilex,json,sys\n" +
+                            "print(json.dumps(hilex.call(\"$tool\", json.load(sys.stdin))))' <<'JSON'\n$input\nJSON"
                     } else {
-                        "node --input-type=module - <<'JS'\nimport {call} from '/tmp/helix.mjs';\n" +
+                        "node --input-type=module - <<'JS'\nimport {call} from 'hilex';\n" +
                             "console.log(JSON.stringify(await call('$tool',$input)));\nJS"
                     }
                 args.put("script", script).put("workspace", "scope:app:")

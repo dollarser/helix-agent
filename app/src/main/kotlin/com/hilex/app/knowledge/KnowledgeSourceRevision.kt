@@ -10,9 +10,18 @@ import kotlinx.serialization.json.put
 
 /** Bind derived text and original identities together; a path or unchanged preview is not a revision. */
 internal fun knowledgeSourceRevision(source: CollectedSource): String {
-    val text = source.extracted.ifBlank { source.rawText }
+    val text =
+        if (source.edit == null) {
+            source.readableText
+        } else {
+            buildJsonObject {
+                put("edit", requireNotNull(source.edit).name)
+                put("title", source.title)
+                put("body", source.readableText)
+            }.toString()
+        }
     val hasReport = source.extraction.isNotBlank() && source.extraction != "[]"
-    return if (source.filesJson == "[]" && !hasReport) {
+    return if (source.filesJson == "[]" && !hasReport && source.postMedia.isEmpty()) {
         knowledgeHash(text)
     } else {
         val files =
@@ -25,7 +34,8 @@ internal fun knowledgeSourceRevision(source: CollectedSource): String {
                     kotlinx.serialization.json.JsonObject((it as kotlinx.serialization.json.JsonObject) - "reference")
                 },
             )
-        knowledgeHash(text + "\n" + identities + "\n" + source.extraction)
+        val media = source.postMedia.joinToString("") { "\n${it.index}:${it.kind.name}:${it.hash}" }
+        knowledgeHash(text + "\n" + identities + "\n" + source.extraction + media)
     }
 }
 

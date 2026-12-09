@@ -186,18 +186,7 @@ private fun FilesDirectoryLayout(
                                         },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
-                                    onCopyFolder =
-                                        if (entry.isDirectory && canMutate && !batchBusy) {
-                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
-                                        } else {
-                                            null
-                                        },
-                                    onCopyToHelix =
-                                        if (canCopyToHelix(entry.relativePath)) {
-                                            { requestCopyToHelix(entry.relativePath) }
-                                        } else {
-                                            null
-                                        },
+                                    menu = entryActions(entry),
                                 )
                             }
                         }
@@ -223,18 +212,7 @@ private fun FilesDirectoryLayout(
                                         },
                                     onToggle = { if (canMutate) toggleSelect(entry) },
                                     onClick = { if (selected.isEmpty()) onEntry(entry) else toggleSelect(entry) },
-                                    onCopyFolder =
-                                        if (entry.isDirectory && canMutate && !batchBusy) {
-                                            { copyMove = CopyMoveTarget(move = false, listOf(entry.relativePath)) }
-                                        } else {
-                                            null
-                                        },
-                                    onCopyToHelix =
-                                        if (canCopyToHelix(entry.relativePath)) {
-                                            { requestCopyToHelix(entry.relativePath) }
-                                        } else {
-                                            null
-                                        },
+                                    menu = entryActions(entry),
                                 )
                             }
                         }

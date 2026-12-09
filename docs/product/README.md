@@ -15,7 +15,7 @@
 - [task-experience.md](task-experience.md)：用户任务、工作区、产物与恢复体验。
 - [image-reading.md](image-reading.md)：附件、自主图片读取与浏览器截图的使用和支持边界。
 - [document-processing-plugin.md](document-processing-plugin.md)：首版 PDF/DOCX 阅读插件设计与历史验收；HXA-284已完成主机、API36原生文档及Qwen合成文件验收；范围见[收尾证据](../evidence/development/pre-refactor-closeout-2026-10-15.md)。
-- Helix 自身功能查询：两渠道随内置 `helix-docs` Skill 提供中英文离线主题，模型按需读取，版本与渠道事实由宿主提供；不是静态帮助页面，构建来源与签名等尚未暴露的事实不推测，见[当前验证边界](../development/release-readiness.md#4-模型服务与评测边界)。
+- Hilex 自身功能查询：两渠道随内置 `hilex-docs` Skill 提供中英文离线主题，模型按需读取，版本与渠道事实由宿主提供；不是静态帮助页面，构建来源与签名等尚未暴露的事实不推测，见[当前验证边界](../development/release-readiness.md#4-模型服务与评测边界)。
 - [memory.md](memory.md)：长期记忆使用与作用域；完整 Project 能力与 Global 首版分开。
 - [local-models.md](local-models.md)：设备内模型的准备、使用与验证边界。
 - [market-users-and-commercialization.md](market-users-and-commercialization.md)：用户、渠道、商业化假设与实验。

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "63d757f79c014ebc45b52799c4c2f21c",
+    "identityHash": "f4d0299b547cbeec92f4cf0ebff0c803",
     "entities": [
       {
         "tableName": "projects",
@@ -1905,7 +1905,7 @@
       },
       {
         "tableName": "approvals",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `toolCallId` TEXT NOT NULL, `bindingHash` TEXT NOT NULL, `decision` TEXT, `decidedAt` INTEGER, `consumedAt` INTEGER, `expiresAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`toolCallId`) REFERENCES `tool_calls`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `toolCallId` TEXT NOT NULL, `bindingHash` TEXT NOT NULL, `decision` TEXT, `decidedAt` INTEGER, `consumedAt` INTEGER, `expiresAt` INTEGER NOT NULL, `imageRecipientHash` TEXT, `imageArgsHash` TEXT, `imageSourceHash` TEXT, `imageArtifactId` TEXT, `imageArtifactHash` TEXT, PRIMARY KEY(`id`), FOREIGN KEY(`toolCallId`) REFERENCES `tool_calls`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1945,6 +1945,31 @@
             "columnName": "expiresAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "imageRecipientHash",
+            "columnName": "imageRecipientHash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageArgsHash",
+            "columnName": "imageArgsHash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageSourceHash",
+            "columnName": "imageSourceHash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageArtifactId",
+            "columnName": "imageArtifactId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageArtifactHash",
+            "columnName": "imageArtifactHash",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -4864,7 +4889,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '63d757f79c014ebc45b52799c4c2f21c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f4d0299b547cbeec92f4cf0ebff0c803')"
     ]
   }
 }

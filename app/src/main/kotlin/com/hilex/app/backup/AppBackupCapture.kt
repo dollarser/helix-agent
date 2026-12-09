@@ -79,7 +79,7 @@ internal class AppBackupCapture(
         val missing = captureArtifacts(fileSet, records, directory, checkActive).toMutableList()
         val payloads = captureWorkspaces(fileSet, records, directory, selection.workspaces, missing, checkActive)
         if (selection.library) {
-            knowledge.backupLibrary().forEach { (path, bytes) ->
+            knowledge.backupLibrary { missing += missingEntry("knowledge-original", it) }.forEach { (path, bytes) ->
                 fileSet.addBytes("library", path.removePrefix("library/"), bytes)
             }
         }

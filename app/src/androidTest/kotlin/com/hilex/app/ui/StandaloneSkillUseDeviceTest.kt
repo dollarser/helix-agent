@@ -43,18 +43,18 @@ class StandaloneSkillUseDeviceTest {
                     )
                 }
             }
-            compose.onNodeWithTag("extensions-search").performScrollTo().performTextInput("helix-docs")
+            compose.onNodeWithTag("extensions-search").performScrollTo().performTextInput("hilex-docs")
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithTag("skill-use-BUILT_IN-helix-docs").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag("skill-use-BUILT_IN-hilex-docs").fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithTag("skill-use-BUILT_IN-helix-docs").performScrollTo().performClick()
+            compose.onNodeWithTag("skill-use-BUILT_IN-hilex-docs").performScrollTo().performClick()
             compose.waitUntil(10_000) {
                 compose.onAllNodesWithTag("skill-session-enable").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("session-skills-panel").assertDoesNotExist()
             compose.onNodeWithTag("skill-session-enable").performScrollTo().assertIsDisplayed()
             compose
-                .onNode(hasText(app.getString(R.string.skill_catalog_helix_docs)) and hasAnyAncestor(isDialog()))
+                .onNode(hasText(app.getString(R.string.skill_catalog_hilex_docs)) and hasAnyAncestor(isDialog()))
                 .assertIsDisplayed()
             compose.onNodeWithText(app.getString(R.string.skill_support_close)).performClick()
             compose.onNodeWithTag("skill-use-review").assertDoesNotExist()

@@ -46,6 +46,7 @@ sealed class ConversationRow(
 
     class Recovery(
         val panel: TurnRecoveryPanelUi,
+        val error: Error?,
     ) : ConversationRow("recovery-${panel.turnId}")
 
     class Progress(
@@ -101,8 +102,7 @@ internal fun conversationHistoryRows(
             )
             if (entry.recoveries.isNotEmpty()) add(ConversationRow.Operations(entry.copy(tools = emptyList())))
             if (entry.key != screen.activeTurn?.id) {
-                turnsById[entry.key]?.let { addError(it, active = false) }
-                screen.recoveryPanels[entry.key]?.let { addRecovery(it, entry.messages) }
+                addErrorAndRecovery(turn, false, screen.recoveryPanels[entry.key], entry.messages)
             }
         }
     }
@@ -125,8 +125,7 @@ fun conversationTimelineProjection(
                 if (!active.state.isTerminal || active.state == TurnState.CANCELLED) {
                     add(ConversationRow.Progress(active))
                 }
-                addError(active, active = true)
-                screen.recoveryPanels[active.id]?.let { addRecovery(it, screen.messages) }
+                addErrorAndRecovery(active, true, screen.recoveryPanels[active.id], screen.messages)
             }
         }
     return ConversationTimelineProjection(rows)
@@ -137,19 +136,21 @@ private fun ChatScreenState.showEmptyHint(): Boolean {
     return activeTurn == null && !hasHistory && taskLedger.isEmpty()
 }
 
-private fun MutableList<ConversationRow>.addError(
-    turn: TurnUi,
+private fun MutableList<ConversationRow>.addErrorAndRecovery(
+    turn: TurnUi?,
     active: Boolean,
-) {
-    if (turn.state == TurnState.FAILED && turn.errorLabel != null) {
-        add(ConversationRow.Error(turn, turn.errorLabel, active))
-    }
-}
-
-private fun MutableList<ConversationRow>.addRecovery(
-    panel: TurnRecoveryPanelUi,
+    panel: TurnRecoveryPanelUi?,
     messages: List<MessageUi>,
 ) {
-    val inline = messages.any { it.turnId == panel.turnId && it.interruptionNotice != null }
-    add(ConversationRow.Recovery(panel.copy(inlineNoticeShown = inline)))
+    val error =
+        if (turn?.state == TurnState.FAILED && turn.errorLabel != null) {
+            ConversationRow.Error(turn, turn.errorLabel, active)
+        } else {
+            null
+        }
+    error?.let(::add)
+    if (panel != null) {
+        val inline = messages.any { it.turnId == panel.turnId && it.interruptionNotice != null }
+        add(ConversationRow.Recovery(panel.copy(inlineNoticeShown = inline), error))
+    }
 }

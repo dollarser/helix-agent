@@ -74,7 +74,7 @@ class McpOAuthClientRegistration(
             val endpoint = requireNotNull(metadata.registrationEndpoint) { "OAUTH_REGISTRATION_NOT_SUPPORTED" }
             val body =
                 buildJsonObject {
-                    put("client_name", "Helix")
+                    put("client_name", "Hilex")
                     put("application_type", "native")
                     put("redirect_uris", JsonArray(listOf(JsonPrimitive(redirectUri))))
                     put("grant_types", JsonArray(listOf("authorization_code", "refresh_token").map(::JsonPrimitive)))

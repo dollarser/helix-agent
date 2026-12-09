@@ -11,6 +11,7 @@ internal class KnowledgeToolBackend(
     private val history: com.hilex.core.storage.repository.SessionHistoryRepository,
     private val input: (String) -> com.hilex.core.storage.repository.SessionInputRecord?,
     private val global: KnowledgeReadTools.Library,
+    private val turnRequestId: (String) -> String? = { null },
 ) : KnowledgeReadTools.Backend {
     private fun caller(call: ExecutableToolCall) =
         SessionHistoryCaller(
@@ -22,6 +23,14 @@ internal class KnowledgeToolBackend(
 
     override fun checkCaller(call: ExecutableToolCall) {
         history.caller(caller(call))
+        val requestId = turnRequestId(requireNotNull(call.turnId))
+        if (com.hilex.feature.conversation.input.KnowledgeDistillation
+                .matches(requestId)
+        ) {
+            require(call.args["referenceInputId"] == kotlinx.serialization.json.JsonPrimitive(requestId)) {
+                "KNOWLEDGE_REFERENCE_REQUIRED"
+            }
+        }
     }
 
     override fun allowed() = global.allowed()

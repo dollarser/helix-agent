@@ -3,12 +3,12 @@ package com.hilex.extensions.skills
 object BuiltInSkills {
     fun documents(
         loader: SkillLoader = SkillLoader(),
-        helpIdentity: HelixHelpIdentity = HelixHelpIdentity(),
+        helpIdentity: HilexHelpIdentity = HilexHelpIdentity(),
     ): List<SkillDocument> =
         CONTENTS.entries
             .map { (name, content) ->
                 when (name) {
-                    "helix-docs" -> helixDocs(loader, content, helpIdentity)
+                    "hilex-docs" -> hilexDocs(loader, content, helpIdentity)
                     "data-transform" -> loader.loadBuiltIn(content, name, countLibrary)
                     else -> loader.loadBuiltIn(content, name)
                 }
@@ -42,14 +42,14 @@ object BuiltInSkills {
                 or installedId is empty, report the unresolved outcome. Do not repeat plugins_install on missing confirmation.
                 """,
                 ),
-            "helix-docs" to
+            "hilex-docs" to
                 skill(
-                    "helix-docs",
-                    "Answer Helix feature, setup, and troubleshooting questions using the bundled versioned guide; " +
+                    "hilex-docs",
+                    "Answer Hilex feature, setup, and troubleshooting questions using the bundled versioned guide; " +
                         "not for reading user PDFs or Word files.",
                     """
-                # Helix user guide
-                Use this Skill only for questions about Helix itself: features, configuration, supported limits, and troubleshooting. For user-provided PDF or Word files, use the Documents capability instead.
+                # Hilex user guide
+                Use this Skill only for questions about Hilex itself: features, configuration, supported limits, and troubleshooting. For user-provided PDF or Word files, use the Documents capability instead.
 
                 1. For ordinary help, use `skills_read_resource` to read the topic index in the question's language, then the relevant section. Cite the bundled guide revision `{{DOCS_REVISION}}`.
                 2. Use `references/index.zh-CN.md` for Chinese or `references/index.md` for English. When version or distribution affects the answer, consult `references/manifest.json` for supplied build facts and go directly to its section path or translation. Use full listed Skill-root paths.
@@ -171,7 +171,7 @@ object BuiltInSkills {
                     In isolated JS the bridge returns an object. For ordinary UTF-8 text, one window can read
                     a whole small output or a substantial part of the source. For example:
                     ```js
-                    const r = helix.call('read', {path, offset, maxBytes: 128 * 1024});
+                    const r = hilex.call('read', {path, offset, maxBytes: 128 * 1024});
                     if (r.status !== 'SUCCEEDED') throw Error(JSON.stringify(r));
                     const {text, nextOffset, eof} = r.output;
                     ```
@@ -229,19 +229,19 @@ object BuiltInSkills {
                 ),
         )
 
-    private fun helixDocs(
+    private fun hilexDocs(
         loader: SkillLoader,
         content: String,
-        identity: HelixHelpIdentity,
+        identity: HilexHelpIdentity,
     ): SkillDocument {
-        val resources = HelixUserGuide.resources
-        val revision = HelixUserGuide.revision
-        val manifest = HelixUserGuide.manifest(identity)
+        val resources = HilexUserGuide.resources
+        val revision = HilexUserGuide.revision
+        val manifest = HilexUserGuide.manifest(identity)
         val skillContent = content.replace("{{DOCS_REVISION}}", revision)
         return loader
             .loadBuiltIn(
                 skillContent,
-                "helix-docs",
+                "hilex-docs",
                 resources + ("references/manifest.json" to manifest),
             ).copy(hostCatalogued = true)
     }

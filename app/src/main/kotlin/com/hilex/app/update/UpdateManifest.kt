@@ -1,5 +1,6 @@
 package com.hilex.app.update
 
+import com.hilex.app.BuildConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -7,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
+internal const val PROJECT_WEB_URL = "https://github.com/${BuildConfig.PUBLIC_GITHUB_REPOSITORY}"
 internal const val MODELSCOPE_PROJECT = "https://modelscope.cn/datasets/dollars/Helix"
 internal const val UPDATE_MANIFEST_URL = "$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json"
 
@@ -40,6 +42,7 @@ internal data class AppRelease(
 ) {
     val channel: ReleaseChannel = ReleaseChannel.forPackage(packageName)
     val version: AppVersion = AppVersion.parse(versionName)
+    val releaseNotesUrl: String get() = "$PROJECT_WEB_URL/releases/tag/v$versionName"
 }
 
 /** Manifest metadata is untrusted. It can offer only an APK in the owner's ModelScope repository. */

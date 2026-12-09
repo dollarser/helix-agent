@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.hilex.app.DistributionModuleRegistry
 import com.hilex.extensions.skills.BuiltInSkills
-import com.hilex.extensions.skills.HelixHelpIdentity
+import com.hilex.extensions.skills.HilexHelpIdentity
 import com.hilex.extensions.skills.SkillDocument
 
 /** PackageManager is the authority even for an isolated validation applicationId. */
@@ -12,7 +12,7 @@ internal fun bundledSkills(context: Context): List<SkillDocument> {
     val info = context.packageManager.getPackageInfo(context.packageName, 0)
     return BuiltInSkills.documents(
         helpIdentity =
-            HelixHelpIdentity(
+            HilexHelpIdentity(
                 versionName = info.versionName,
                 versionCode = info.longVersionCode,
                 distribution = DistributionModuleRegistry.EDITION,

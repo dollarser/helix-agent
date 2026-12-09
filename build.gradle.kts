@@ -706,11 +706,31 @@ subprojects {
                 }
                 dependencies.add("api", kotlinxSerializationJsonDependency.get())
                 dependencies.add("implementation", xzDependency.get())
-                // HXA-081: the build-time asset gate (scripts/build-proot-assets.sh) runs the
-                // SAME ElfLoaderAlignChecker the on-device installer (HXA-082) and the 16 KiB
-                // compat decision (HXA-086) use, as a JavaExec over the module's runtime
-                // classpath. Args come from -PassetGateArgs (configuration-time read, so the
-                // configuration cache stays usable).
+                val runtimeApp = project(":runtime:proot-app")
+                tasks.register<JavaExec>("verifyPackagedRuntimeElf") {
+                    group = "verification"
+                    description = "Verify ELF architecture and 16 KiB LOAD alignment on packaged runtime inputs."
+                    dependsOn(
+                        ":runtime:proot-app:prepareRootfsPayload",
+                        ":runtime:proot-app:prepareRuntimeAssets",
+                        ":runtime:proot-app:prepareFfmpeg",
+                    )
+                    mainClass.set("com.hilex.runtime.proot.core.tools.AssetGateMainKt")
+                    classpath = files(tasks.named("jar"), configurations.named("runtimeClasspath"))
+                    val generated =
+                        runtimeApp.layout.buildDirectory
+                            .dir("generated")
+                            .get()
+                            .asFile
+                    args(
+                        "--packaged-runtime",
+                        generated.resolve("runtime-assets/runtime/runtime-lock.json"),
+                        generated.resolve("rootfs-assets/runtime/rootfs"),
+                        generated.resolve("runtime-assets/runtime/proot"),
+                        runtimeApp.file("src/main/jniLibs"),
+                        generated.resolve("ffmpeg/jniLibs"),
+                    )
+                }
                 tasks.register<JavaExec>("assetGate") {
                     group = "verification"
                     description = "Build-time PRoot runtime asset gate: ELF LOAD alignment, ABI and SHA-256."
@@ -755,6 +775,12 @@ subprojects {
                 dependencies.add("implementation", commonsCompressDependency.get())
             }
             if (path == ":extensions:skills") {
+                tasks.named<Copy>("processResources") {
+                    from(rootProject.file("runtime/proot-app/src/main/assets/runtime/media/USAGE.md")) {
+                        into("hilex-docs")
+                        rename { "ffmpeg.md" }
+                    }
+                }
                 dependencies.add("implementation", snakeYamlEngineDependency.get())
                 dependencies.add("implementation", commonsCompressDependency.get())
             }

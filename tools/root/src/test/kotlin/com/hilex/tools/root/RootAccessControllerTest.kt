@@ -53,6 +53,23 @@ class RootAccessControllerTest {
     }
 
     @Test
+    fun deniedAuthorizationCanBeGrantedOnExplicitRetryWithoutBinding() {
+        val driver = FakeRootDriver(cachedGrant = false)
+        val controller = RootAccessController(driver)
+        controller.requestRoot(connect = false)
+        driver.completeRequest(RootRequestOutcome.DENIED)
+        assertEquals(RootGrantState.DENIED, controller.status().grant)
+        assertEquals(1, driver.requestCount)
+
+        assertEquals(RootRequestStatus.STARTED, controller.requestRoot(connect = false))
+        driver.cachedGrant = true
+        driver.completeRequest(RootRequestOutcome.GRANTED)
+        assertEquals(RootAccessStatus(RootGrantState.GRANTED, RootServiceState.DISCONNECTED), controller.status())
+        assertEquals(2, driver.requestCount)
+        assertEquals(0, driver.bindCount)
+    }
+
+    @Test
     fun grantedRequestBindsServiceAndRejectsDuplicateRequest() {
         val driver = FakeRootDriver(cachedGrant = true)
         val controller = RootAccessController(driver)

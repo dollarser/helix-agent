@@ -82,6 +82,8 @@ class KnowledgeLiveModelDeviceTest {
                 }
                 if (args.getString("helix.sessionReferenceOnly") == "true") {
                     verifySessionReference(app, observer)
+                } else if (args.getString("helix.distillOnly") == "true") {
+                    verifyDistillation(app, observer)
                 } else {
                     verifyConversation(app, observer)
                 }
@@ -90,6 +92,96 @@ class KnowledgeLiveModelDeviceTest {
                 if (!existingAccount) withContext(NonCancellable) { app.account.logout() }
             }
         }
+
+    @Suppress("LongMethod") // One real source-selected submission, its cancellation and exact saved reply.
+    private suspend fun verifyDistillation(app: HelixApplication, wire: KnowledgeLiveWire) {
+        val container = app.awaitAppContainer()
+        val chat = container.chatService
+        val library = app.knowledge
+        val marker = UUID.randomUUID().toString()
+        val text = "Synthetic Harbor budget is 137 tokens. Owner TEAM_SYNTH_42. No release date is given. $marker"
+        val share =
+            Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, "Synthetic Harbor material")
+                .putExtra(Intent.EXTRA_TEXT, text)
+        library.capture(share, "fixture").join()
+        val source =
+            withTimeout(10000) { library.items.first { rows -> rows.any { it.rawText == text } } }.single {
+                it.rawText ==
+                    text
+            }
+        val selected = library.references.select("SOURCE", source.id)
+        val base = chat.createSession("Synthetic distillation", BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)
+        val sessions = mutableSetOf(base)
+        var savedId: String? = null
+        try {
+            chat.openSession(base)
+            withTimeout(10000) { chat.screen.first { it.openSessionId == base } }
+
+            suspend fun begin(): ChatSubmission {
+                assertTrue(startKnowledgeDistillation(app, chat, selected, { true }) {})
+                val request = requireNotNull(chat.screen.value.disclosureSubmission)
+                assertEquals(listOf(selected), request.knowledgeReferences)
+                assertTrue(request.sessionId != base && sessions.add(request.sessionId))
+                assertTrue(
+                    container.storage.turns
+                        .listBySession(request.sessionId)
+                        .isEmpty(),
+                )
+                return request
+            }
+            val cancelled = begin()
+            chat.cancelSubmission(cancelled).await()
+            assertEquals(0, wire.requests)
+            val request = begin()
+            val accepted = chat.confirmSubmission(request).await().outcome as ChatSubmissionOutcome.Accepted
+            withTimeout(90_000) {
+                while (!TurnState
+                        .valueOf(
+                            container.storage.turns
+                                .resolve(accepted.turnId)
+                                .state,
+                        ).isTerminal
+                ) {
+                    delay(50)
+                }
+            }
+            val reply =
+                container.storage.messages.byTurn(accepted.turnId).last {
+                    it.role == "ASSISTANT" &&
+                        it.kind == "TEXT"
+                }
+            val body = requireNotNull(container.storage.messages.readContent(reply))
+            assertTrue(wire.metadataOnlyFirstRequest && wire.referencesSeen)
+            assertTrue(body.contains("137") && body.contains("TEAM_SYNTH_42"))
+            assertTrue(chat.saveDistilledReply(request.sessionId, reply.id).await())
+            val saved =
+                library.noteService.notes.value
+                    .single { it.originMessageId == reply.id }
+            savedId = saved.id
+            assertEquals("KNOWLEDGE", saved.kind)
+            assertEquals(body, saved.body)
+            assertEquals(
+                selected.sourceHash,
+                com.hilex.core.storage.repository.KnowledgeOrigins
+                    .decode(
+                        saved.originReferencesJson,
+                    ).single()
+                    .sourceHash,
+            )
+        } finally {
+            chat.closeSession()
+            sessions.forEach { id ->
+                container.storage.turns
+                    .listBySession(id)
+                    .forEach { chat.stopTurn(it.id) }
+                container.storage.sessions.archive(id, System.currentTimeMillis())
+            }
+            savedId?.let { library.noteService.get(it)?.let { saved -> library.noteService.management.remove(saved) } }
+            library.remove(source.id)
+        }
+    }
 
     @Suppress("LongMethod") // Two bounded real turns share an owned source and unconditional cleanup.
     private suspend fun verifySessionReference(app: HelixApplication, wire: KnowledgeLiveWire) {

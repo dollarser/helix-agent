@@ -50,7 +50,7 @@ class KnowledgeReferenceService(
                 )
             } +
                 sources.map { source ->
-                    val text = source.extracted.ifBlank { source.rawText }
+                    val text = source.readableText
                     Candidate(
                         "SOURCE",
                         source.id,
@@ -158,12 +158,12 @@ class KnowledgeReferenceService(
         note: KnowledgeNote?,
     ): Document? {
         if (kind == "SOURCE" && source != null && source.state != "DELETING") {
-            val text = source.extracted.ifBlank { source.rawText }
+            val text = source.readableText
             return text.takeIf { it.isNotBlank() }?.let {
                 Document(
                     source.title,
                     it,
-                    if (source.extracted.isBlank()) "RAW_TEXT" else source.state,
+                    source.completeness,
                     knowledgeSourceRevision(source),
                 )
             }

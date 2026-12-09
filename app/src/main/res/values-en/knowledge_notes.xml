@@ -27,4 +27,10 @@
     <string name="knowledge_generation_scope">%1$d selected sources; %2$d input characters. No automatic saving as reviewed knowledge, tool execution or full-library upload.</string>
     <string name="knowledge_confirm_send">Confirm send and generate draft</string>
     <string name="knowledge_selected_question">Ask in chat using selected sources · do not create a note</string>
+    <string name="knowledge_distill_scope">Agent opens a new conversation with this source. Review the result there and save it as knowledge.</string>
+    <string name="knowledge_distill_agent">Organize with Agent</string>
+    <string name="knowledge_distill_direct">Convert directly to knowledge</string>
+    <string name="knowledge_distill_prompt">Read only the attached source using knowledge_read with the supplied reference scope. Organize its key facts into a standalone knowledge entry in Markdown. Cite the material and identify gaps. If the source cannot be read, explain the failure.</string>
+    <string name="knowledge_distill_saved">Saved as knowledge</string>
+    <string name="knowledge_distill_open_source">Open source and originals</string>
 </resources>

@@ -41,21 +41,24 @@ internal fun ToolPresentationFact.toConversationDisplay(): ToolDisplayEvent =
         is ToolPresentationFact.ApprovalRequested -> {
             ToolDisplayEvent.ApprovalRequested(
                 call.display(),
-                ApprovalUiMapper.buildCard(
-                    approvalId = approvalId,
-                    binding = request.binding,
-                    state = ApprovalCardState.PENDING,
-                    descriptor = descriptor,
-                    arguments = arguments,
-                    profile = profile,
-                    dataOrigin = dataOrigin,
-                    egressOrigin = egress?.endpoint?.origin,
-                    egressResidence = egress?.endpoint?.residence()?.name,
-                    egressCategory = egress?.dataSensitivity,
-                    boundedRule = ApprovalUiMapper.boundedRuleUi(request.boundedEgressRule),
-                    confirmationDetail = request.confirmationDetail,
-                    terminalDetail = null,
-                ),
+                ApprovalUiMapper
+                    .buildCard(
+                        approvalId = approvalId,
+                        binding = request.binding,
+                        state = ApprovalCardState.PENDING,
+                        descriptor = descriptor,
+                        arguments = arguments,
+                        profile = profile,
+                        dataOrigin = dataOrigin,
+                        egressOrigin = request.imageRecipient?.origin ?: egress?.endpoint?.origin,
+                        egressResidence = request.imageRecipient?.residence ?: egress?.endpoint?.residence()?.name,
+                        egressCategory =
+                            request.imageRecipient?.let { com.hilex.core.policy.DataSensitivity.SENSITIVE }
+                                ?: egress?.dataSensitivity,
+                        boundedRule = ApprovalUiMapper.boundedRuleUi(request.boundedEgressRule),
+                        confirmationDetail = request.confirmationDetail,
+                        terminalDetail = null,
+                    ).copy(imageRecipientLabel = request.imageRecipient?.label),
             )
         }
 

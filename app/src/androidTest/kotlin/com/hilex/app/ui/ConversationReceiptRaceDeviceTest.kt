@@ -162,7 +162,7 @@ class ConversationReceiptRaceDeviceTest {
         }
 
     @Test
-    fun recreationWhileAttachmentConfirmationWaitsForAdmissionRecoversTheAcceptedReceipt() =
+    fun recreationWhileAttachmentSendWaitsForAdmissionRecoversTheAcceptedReceipt() =
         runBlocking {
             compose.resetDeterministicUiState()
             val container = compose.container()
@@ -181,15 +181,13 @@ class ConversationReceiptRaceDeviceTest {
                     chat.stageAttachment(attachmentUri())
                     compose.waitUntil(WAIT_MILLIS) { chat.currentStagedAttachmentIds(session).size == 1 }
                     compose.onNodeWithTag("chat-input").performTextInput(RECREATED_TEXT)
-                    compose.onNodeWithTag("chat-send").performClick()
-                    compose.waitUntil(WAIT_MILLIS) { chat.screen.value.pendingDisclosure != null }
                     compose.waitUntil(WAIT_MILLIS) {
                         storage.composerDrafts.get(session)?.text == RECREATED_TEXT
                     }
-                    val pending = requireNotNull(chat.pendingComposerSubmission())
+                    val pending = requireNotNull(chat.loadComposerDraft(session))
                     admission.lock()
                     admissionHeld = true
-                    compose.onNodeWithTag("egress-confirm").performClick()
+                    compose.onNodeWithTag("chat-send").performClick()
                     assertTrue(storage.turns.listBySession(session).isEmpty())
 
                     compose.runOnUiThread { compose.activity.recreate() }
@@ -270,8 +268,7 @@ class ConversationReceiptRaceDeviceTest {
 
                     compose.onNodeWithTag("chat-input").performTextInput(ORIGINAL_TEXT)
                     compose.onNodeWithTag("chat-send").performClick()
-                    compose.waitUntil(WAIT_MILLIS) { chat.screen.value.pendingDisclosure != null }
-                    compose.onNodeWithTag("egress-confirm").performClick()
+                    assertNull(chat.screen.value.pendingDisclosure)
                     try {
                         compose.waitUntil(WAIT_MILLIS) {
                             storage.turns.listBySession(session).size == 1 &&

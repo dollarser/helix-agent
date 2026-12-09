@@ -99,8 +99,8 @@ object CodeJavascriptRunTool {
                     "Use exact Java types (java.lang.String, int). native.files: " +
                     "readText/writeText/list/mkdirs/delete; " +
                     "native.net.request(url,method='GET',body=null,headers={}). " +
-                    "Delegate other Helix tools with helix.call or await helix.callAsync: " +
-                    "const r=helix.call('read',{path,offset,maxBytes:131072}); " +
+                    "Delegate other Helix tools with hilex.call or await hilex.callAsync: " +
+                    "const r=hilex.call('read',{path,offset,maxBytes:131072}); " +
                     "if(r.status!=='SUCCEEDED') throw Error(JSON.stringify(r)); const page=r.output; " +
                     "use page.text, page.nextOffset, page.eof. Reduce maxBytes for escape-heavy text. " +
                     "write creates, write(append=true) appends, edit replaces. Compare small " +

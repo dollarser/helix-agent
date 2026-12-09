@@ -146,6 +146,7 @@ data class ApprovalCardUi(
     val verifierRes: Int,
     val confirmationDetail: String,
     val terminalDetail: String?,
+    val imageRecipientLabel: String? = null,
     val absentEgressRes: Int = NO_EGRESS,
 ) {
     companion object {

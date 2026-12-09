@@ -40,9 +40,9 @@ class ScriptBridgeApprovalDeviceTest {
             put("content", content)
         }
 
-    @Test fun childWriteWaitsForItsOwnApprovalBeforeWriting() = verifyWriteApproval("helix.call")
+    @Test fun childWriteWaitsForItsOwnApprovalBeforeWriting() = verifyWriteApproval("hilex.call")
 
-    @Test fun asyncChildWriteWaitsForItsOwnApprovalBeforeWriting() = verifyWriteApproval("await helix.callAsync")
+    @Test fun asyncChildWriteWaitsForItsOwnApprovalBeforeWriting() = verifyWriteApproval("await hilex.callAsync")
 
     private fun verifyWriteApproval(invoke: String) {
         clearBridgeTestSessions(app)
@@ -106,8 +106,8 @@ class ScriptBridgeApprovalDeviceTest {
             file.writeText("initial version")
             val source =
                 """
-                const read = helix.call('read', {path:input.path, includeSha256:true});
-                const write = helix.call('write', {...input, overwrite:true});
+                const read = hilex.call('read', {path:input.path, includeSha256:true});
+                const write = hilex.call('write', {...input, overwrite:true});
                 return {sha:read.output.sha256, status:write.status, detail:write.detail};
                 """.trimIndent()
 
@@ -120,7 +120,7 @@ class ScriptBridgeApprovalDeviceTest {
                     .jsonPrimitive.content.length,
             )
             assertEquals(content, file.readText())
-            val isolated = runReadWriteScript("other", "return helix.call('write', {...input, overwrite:true});")
+            val isolated = runReadWriteScript("other", "return hilex.call('write', {...input, overwrite:true});")
             assertEquals("FAILED", isolated.getValue("status").jsonPrimitive.content)
             verifyConcurrentChange(executor, source, now)
         } finally {

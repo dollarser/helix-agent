@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.BuildConfig
 import com.hilex.app.R
 import com.hilex.app.update.AppRelease
 import com.hilex.app.update.DailyUpdateCheck
@@ -155,7 +156,7 @@ class AppUpdateDeviceTest {
             compose.onNodeWithTag("update-details").performClick()
             compose.runOnIdle {
                 assertEquals(
-                    listOf("https://github.com/dollarser/helix-agent/releases/tag/v0.1.1"),
+                    listOf("https://github.com/${BuildConfig.PUBLIC_GITHUB_REPOSITORY}/releases/tag/v0.1.1"),
                     opened,
                 )
             }

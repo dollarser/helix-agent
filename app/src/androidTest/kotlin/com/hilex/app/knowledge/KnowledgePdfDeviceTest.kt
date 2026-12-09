@@ -89,7 +89,12 @@ class KnowledgePdfDeviceTest {
                         ),
                     )
                 withContext(Dispatchers.IO) {
-                    KnowledgeExtractor(store, NoPdfNetwork(), KnowledgePdfExtraction(context)).extract(source)
+                    KnowledgeExtractor(
+                        store,
+                        NoPdfNetwork(),
+                        KnowledgePdfExtraction(context),
+                        context.cacheDir,
+                    ).extract(source)
                 }
                 val extracted = requireNotNull(store.get("source"))
                 val coverage =

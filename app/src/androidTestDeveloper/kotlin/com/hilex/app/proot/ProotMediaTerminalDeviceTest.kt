@@ -37,6 +37,7 @@ class ProotMediaTerminalDeviceTest {
                             ANDROID_SHELL_IDENTITY_CHECK +
                                 " > shell.txt; " +
                                 "echo \$? > shell.exit; " +
+                                "printenv HILEX_FFMPEG_BRIDGE > bridge.txt; " +
                                 "ffmpeg -version > ffmpeg.txt 2> ffmpeg.err; echo \$? > ffmpeg.exit; " +
                                 "ffprobe -version > ffprobe.txt 2> ffprobe.err; echo \$? > ffprobe.exit; " +
                                 "python3 -c \"import wave; w=wave.open('输入.wav','wb'); " +
@@ -51,6 +52,7 @@ class ProotMediaTerminalDeviceTest {
                         withTimeout(45_000) { while (!File(workspace, "complete").exists()) delay(50) }
                         verifyAndroidShell(workspace)
                         verifyMediaExitCodes(workspace)
+                        assertEquals("ready-av1-bionic", File(workspace, "bridge.txt").readText().trim())
                         assertTrue(File(workspace, "ffmpeg.txt").readText().contains("ffmpeg version"))
                         assertTrue(File(workspace, "ffprobe.txt").readText().contains("ffprobe version"))
                         val probe = File(workspace, "probe.json").readText()

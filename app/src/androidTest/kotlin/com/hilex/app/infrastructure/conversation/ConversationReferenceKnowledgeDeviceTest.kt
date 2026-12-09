@@ -79,6 +79,50 @@ class ConversationReferenceKnowledgeDeviceTest {
             }
         }
 
+    @Test fun distilledReplyRequiresBoundInputVerifiedReadAndCompletedTurn() =
+        Fixture().use { f ->
+            runBlocking {
+                val source =
+                    com.hilex.core.model.input.KnowledgeReference(
+                        "SOURCE",
+                        "selected",
+                        "Source",
+                        "a".repeat(64),
+                        8,
+                        "READY",
+                    )
+                f.bindDistillationInput(source)
+                assertFalse(f.knowledge.saveReply("session", "reply", true))
+                f.complete()
+                assertFalse(f.knowledge.saveReply("session", "reply", true))
+                val call = f.storage.toolCalls.append("read", "turn", "read", "knowledge_read", "1", "{}", "COMPLETED")
+                val result =
+                    f.storage.toolResults.append(
+                        "read-result",
+                        call.id,
+                        "SUCCEEDED",
+                        "Read source",
+                        "evidence",
+                    )
+                f.storage.toolResults.markVerified(result)
+                repeat(2) { assertTrue(f.knowledge.saveReply("session", "reply", true)) }
+                val saved =
+                    f.library.notes.value
+                        .single()
+                assertEquals("KNOWLEDGE", saved.kind)
+                assertEquals("Captured reply", saved.body)
+                assertEquals("reply", saved.originMessageId)
+                assertEquals(
+                    source.resourceId,
+                    com.hilex.core.storage.repository.KnowledgeOrigins
+                        .decode(
+                            saved.originReferencesJson,
+                        ).single()
+                        .resourceId,
+                )
+            }
+        }
+
     @Test fun notePublicationDoesNotHoldRoomAndCannotRetargetItsCapturedReply() =
         Fixture().use { f ->
             runBlocking {
@@ -163,6 +207,32 @@ class ConversationReferenceKnowledgeDeviceTest {
     }
 
     private class Fixture : AutoCloseable {
+        suspend fun bindDistillationInput(source: com.hilex.core.model.input.KnowledgeReference) {
+            val request =
+                com.hilex.feature.conversation.input.KnowledgeDistillation.request(
+                    "session",
+                    "Organize",
+                    source,
+                )
+            storage.sessionInputs.accept(
+                com.hilex.core.model.input.SessionInputSpec(
+                    request.clientRequestId,
+                    "session",
+                    request.delivery,
+                    null,
+                    0,
+                    request.text,
+                    emptyList(),
+                    com.hilex.core.model.input
+                        .InputConfiguration("provider", "model", "ACT", "fixture"),
+                    1,
+                    knowledgeReferences = request.knowledgeReferences,
+                ),
+            )
+            reply(request.clientRequestId)
+            assertTrue(storage.sessionInputs.markAppended(request.clientRequestId, 0, "turn", "question", 2))
+        }
+
         var workersStopped = true
         private val context =
             ApplicationProvider.getApplicationContext<Context>().also {
@@ -185,8 +255,8 @@ class ConversationReferenceKnowledgeDeviceTest {
             storage.sessions.create("source", "Source", null, null, 1)
         }
 
-        fun reply() {
-            storage.turns.start("turn", "session", 2)
+        fun reply(requestId: String? = null) {
+            storage.turns.start("turn", "session", 2, requestId)
             storage.messages.append("question", "session", "turn", "USER", "TEXT", "Question")
             storage.messages.append("reply", "session", "turn", "ASSISTANT", "TEXT", "Captured reply")
         }

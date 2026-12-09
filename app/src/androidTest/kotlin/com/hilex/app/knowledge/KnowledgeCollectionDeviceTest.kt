@@ -250,7 +250,7 @@ class KnowledgeCollectionDeviceTest {
     fun startupMarksSharedInterruptedStatesWithoutAutomaticallyExtracting() =
         runBlocking {
             val name = "knowledge-test-${UUID.randomUUID()}.db"
-            val store = KnowledgeStore(context, name)
+            val store = knowledgeSourceStore(context, name)
             val first = CollectedSource("interrupted", "Interrupted", 1, "fixture", "", "original")
             val second = first.copy(id = "queued", state = "QUEUED")
             store.insert(first)
@@ -281,9 +281,87 @@ class KnowledgeCollectionDeviceTest {
             assertTrue(item.extracted.contains("Public article"))
             assertFalse(item.extracted.contains("secret script"))
             assertTrue(store.get(item.id)?.rawText == "https://example.org/article")
-            KnowledgeExtractor(store, fakeFetch(403), KnowledgePdfExtraction(context)).extract(item)
+            KnowledgeExtractor(store, fakeFetch(403), KnowledgePdfExtraction(context), context.cacheDir).extract(item)
+            assertEquals("Fixture page title", item.title)
+            assertEquals(item.title, store.get(item.id)?.title)
+            assertEquals(item.sourceUrl, store.get(item.id)?.sourceUrl)
             assertEquals("link-unavailable", store.get(item.id)?.detail)
             assertEquals("https://example.org/article", store.get(item.id)?.rawText)
+        }
+
+    @Test
+    fun sharedLinkTitlePrefersSubjectThenCaptionAndPreservesOriginal() =
+        fixture { service, store, _ ->
+            val url = "https://example.org/a?lang=zh&v=1#part"
+            val raw = "$url\n\nA readable caption"
+            service.capture(text(raw).putExtra(Intent.EXTRA_SUBJECT, "Browser heading — $url"), "fixture").join()
+            val first = service.items.first().single()
+            assertEquals("Browser heading", first.title)
+            assertEquals(raw, first.rawText)
+            assertEquals(url, first.sourceUrl)
+            val caption = "Another caption"
+            val secondRaw = "$url\n$caption"
+            service.capture(text(secondRaw).putExtra(Intent.EXTRA_SUBJECT, url), "fixture").join()
+            val second = service.items.first().single { it.rawText == secondRaw }
+            assertEquals(caption, second.title)
+            val manual = service.saveSourceContent(first, url, first.readableText)
+            service.retry(manual).join()
+            assertEquals(url, store.get(first.id)?.title)
+        }
+
+    @Test
+    fun linkOnlyImportHasLocalizedFallbackBeforeExtractionAndAfterFailure() =
+        fixture { _, store, _ ->
+            val url = "https://example.org/a?tracking=preserve"
+            val importer = KnowledgeImporter(context, store)
+            val item = importer.import(text(url), "fixture").item
+            val fallback = context.getString(R.string.knowledge_shared_site_page, "example.org")
+            assertEquals(fallback, item.title)
+            KnowledgeExtractor(store, fakeFetch(403), KnowledgePdfExtraction(context), context.cacheDir).extract(item)
+            val failed = requireNotNull(store.get(item.id))
+            assertEquals(fallback, failed.title)
+            assertEquals(url, failed.rawText)
+            assertEquals(url, failed.sourceUrl)
+            val x = "https://x.com/test/status/123?ref=share"
+            assertEquals(
+                context.getString(R.string.knowledge_shared_x_post),
+                importer.import(text(x), "fixture").item.title,
+            )
+        }
+
+    @Test
+    fun existingUrlTitleReadsSavedHtmlOrPostTextWithoutRewritingOriginal() =
+        fixture { _, store, documents ->
+            val url = "https://example.org/archived"
+            documents.save(
+                "originals/old-page",
+                "public-page.html",
+                "<title>Archived &amp; readable</title>".toByteArray(),
+                mimeType = "text/html",
+            )
+            val old = CollectedSource("old-page", url, 1L, "fixture", url, url, state = "READY")
+            val page = store.insert(old)
+            assertEquals("Archived & readable", page.title)
+            assertEquals(page.documentHash, store.get(page.id)?.documentHash)
+            assertEquals(url, store.get(page.id)?.rawText)
+            val link = "https://x.com/test/status/123?s=20"
+            val post =
+                store.insert(
+                    old.copy(
+                        id = "old-post",
+                        sourceUrl = link,
+                        title = link,
+                        rawText = link,
+                        extracted = "First sentence. Second sentence.\n\n[X]($link)",
+                    ),
+                )
+            assertEquals("First sentence.", post.title)
+            assertEquals(link, post.sourceUrl)
+            val untouched =
+                store.insert(
+                    old.copy(id = "manual", edit = com.hilex.core.storage.knowledge.SourceEdit.TITLE_ONLY),
+                )
+            assertEquals(url, untouched.title)
         }
 
     @Test
@@ -310,6 +388,7 @@ class KnowledgeCollectionDeviceTest {
                     store,
                     cancels,
                     KnowledgePdfExtraction(context),
+                    context.cacheDir,
                 ).extract(requireNotNull(store.get(item.id)))
                 throw AssertionError("Cancellation must propagate")
             } catch (_: CancellationException) {
@@ -521,6 +600,7 @@ class KnowledgeCollectionDeviceTest {
                     .effectiveLocaleList(context),
             )
         compose.onNodeWithText(localized.getString(message)).assertIsDisplayed()
+        compose.onNodeWithTag("knowledge-detail").assertExists()
         compose.onNodeWithTag("share-stay").assertIsDisplayed()
         compose.onNodeWithTag("share-return").assertIsDisplayed()
         compose.onNodeWithTag(action).performClick()
@@ -678,7 +758,8 @@ class KnowledgeCollectionDeviceTest {
                     request.url,
                     code,
                     "text/html",
-                    "<html><script>secret script</script><article>Public article</article></html>",
+                    "<html><head><title>Fixture page title</title></head>" +
+                        "<script>secret script</script><article>Public article</article></html>",
                     80,
                     false,
                     0,
@@ -692,7 +773,7 @@ class KnowledgeCollectionDeviceTest {
         block: suspend (KnowledgeService, KnowledgeStore, com.hilex.core.storage.content.DocumentStorage) -> Unit,
     ) = runBlocking {
         val name = "knowledge-test-${UUID.randomUUID()}.db"
-        val store = KnowledgeStore(context, name)
+        val store = knowledgeSourceStore(context, name)
         val service =
             if (realFetch) {
                 KnowledgeService(context, store = store, onSourceSaved = onSourceSaved)

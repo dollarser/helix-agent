@@ -111,3 +111,7 @@ Owner 要求同步和后台 Linux Job 只在获准工作区原位执行。保留
 ## Decision history — 2026-11-29：运行时模块负责检查打包输入
 
 Developer 通过现有模块依赖引入 PRoot。`:runtime:proot-app` 在准备制品时检查主机加载器、guest 工具与库，并校验锁定 tar 的大小、摘要及 XZ 往返；Standard 的构建图不需要这些输入。[Codex CLI 平台包构建器](https://github.com/openai/codex/blob/065e18b04021008e2e7d504db8dc50275f589f73/codex-cli/scripts/build_npm_package.py)同样由平台包核对目标原生组件，主 CLI 声明平台包依赖。摘要与往返校验沿用 Helix 的 RootFS 制品契约。
+
+## Decision history — 2026-12-09：随包 RootFS 在构建时核验
+
+构建时核对内置 Alpine tar 与锁定大小、SHA-256，并验证 XZ 往返。PRoot 模块的 `preBuild` 还检查实际打包输入中的 ELF 架构以及每个 `PT_LOAD` 段的 16 KiB 对齐。设备首次准备时流式解码并展开，限制解码资源、检查归档路径与结构，再核对设备 ABI、页大小、必要路径和 PRoot、loader 执行位，最后原子激活。显式诊断和激活恢复仍检查已安装副本的 ELF。后续终端与 Linux Job 复用已准备的环境。

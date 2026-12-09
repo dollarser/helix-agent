@@ -59,8 +59,8 @@ class ScriptToolBridgeDeviceTest {
                         put(
                             "code",
                             """
-                            const refused = helix.call('time_now', {oversized: '界'.repeat(90000)});
-                            const child = helix.call('time_now', {});
+                            const refused = hilex.call('time_now', {oversized: '界'.repeat(90000)});
+                            const child = hilex.call('time_now', {});
                             return {refused, child, native: typeof native};
                             """.trimIndent(),
                         )
@@ -108,7 +108,7 @@ class ScriptToolBridgeDeviceTest {
             return succeeded(outcome).getValue("result").jsonPrimitive.content
         }
         assertEquals("42", run("compute", "return 6 * 7;"))
-        val refusal = Json.parseToJsonElement(run("off", "return helix.call('time_now',{});")).jsonObject
+        val refusal = Json.parseToJsonElement(run("off", "return hilex.call('time_now',{});")).jsonObject
         assertEquals("REFUSED", refusal.getValue("status").jsonPrimitive.content)
         assertEquals("HOST_TOOL_BRIDGE_UNAVAILABLE", refusal.getValue("code").jsonPrimitive.content)
         assertEquals("true", refusal.getValue("sideEffectFree").jsonPrimitive.content)
@@ -146,7 +146,7 @@ class ScriptToolBridgeDeviceTest {
                 check(cancel.isCancelled())
                 ToolDispatchOutcome.Cancelled
             }, { _, _, _ -> false }, { false }).use { lease ->
-                val code = "return {first:helix.call('time_now').status, next:helix.call('time_now').code};"
+                val code = "return {first:hilex.call('time_now').status, next:hilex.call('time_now').code};"
                 val result = JsExecutionClient(app).execute(JsExecuteParams(id, code, toolBridge = lease))
                 assertEquals(result.detail, JsExecutionStatus.SUCCESS, result.status)
                 val body = Json.parseToJsonElement(result.outputUtf8.decodeToString()).jsonObject

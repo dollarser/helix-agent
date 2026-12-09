@@ -28,9 +28,7 @@ data class ElfScanResult(
 }
 
 /**
- * Pure-JVM ELF `PT_LOAD` alignment scanner (HXA-081). Runs in three places over the SAME
- * code: the build-time asset gate (every fetched binary + every rootfs ELF), the on-device
- * installer pre-activation check (HXA-082) and the 16 KiB device-compat decision (HXA-086).
+ * Pure-JVM ELF `PT_LOAD` alignment scanner shared by build gates and explicit diagnostics.
  *
  * Supports ELF32/ELF64, little- and big-endian. Only the bytes needed to walk
  * `e_phoff`/`e_phnum` and each `PT_LOAD.p_align` are read; no code is executed or
@@ -114,12 +112,6 @@ object ElfLoaderAlignChecker {
         ) : Entry
     }
 
-    private fun isElfMagic(bytes: ByteArray): Boolean =
-        bytes[0] == 0x7f.toByte() &&
-            bytes[1] == 0x45.toByte() && // 'E'
-            bytes[2] == 0x4c.toByte() && // 'L'
-            bytes[3] == 0x46.toByte() // 'F'
-
     /** e_ident facts: ELF magic, EI_DATA validity, EI_CLASS, byte order. */
     private data class Identity(
         val magic: Boolean,
@@ -133,7 +125,20 @@ object ElfLoaderAlignChecker {
         val phOff: Long,
         val phEntSize: Int,
         val phNum: Int,
-    )
+    ) {
+        fun extentError(
+            fileSize: Int,
+            is64: Boolean,
+        ): String? =
+            when {
+                phOff < 0 -> "e_phoff out of bounds"
+                phNum == 0 -> "no PT_LOAD segment"
+                phOff >= fileSize -> "e_phoff out of bounds"
+                phEntSize < (if (is64) 56 else 32) -> "invalid program header entry size"
+                phNum.toLong() * phEntSize > fileSize - phOff -> "program header table out of bounds"
+                else -> null
+            }
+    }
 
     /**
      * Parses e_ident/e_machine/e_phoff/e_phentsize/e_phnum and validates the header.
@@ -152,8 +157,8 @@ object ElfLoaderAlignChecker {
     }
 
     private fun readIdentity(bytes: ByteArray): Identity {
-        val magic = bytes.size >= 20 && isElfMagic(bytes)
-        val eiData = if (magic) bytes[5].toInt() else 0
+        val magic = hasElfMagic(bytes)
+        val eiData = if (magic && bytes.size >= 6) bytes[5].toInt() else 0
         val eiOk = magic && eiData in 1..2
         val is64 = eiOk && bytes[4].toInt() == 2
         val order = if (eiData == 2) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
@@ -190,12 +195,11 @@ object ElfLoaderAlignChecker {
     ): String? =
         when {
             !id.magic -> null
+            bytes.size < 20 -> "truncated ELF header"
+            bytes[4].toInt() !in 1..2 -> "unknown EI_CLASS"
             !id.eiOk -> "unknown EI_DATA: ${bytes[5]}"
             bytes.size < (if (id.is64) 64 else 52) -> "truncated ELF${if (id.is64) 64 else 32} header"
-            ptr.phOff < 0 -> "e_phoff out of bounds"
-            ptr.phNum == 0 -> "no PT_LOAD segment"
-            ptr.phOff >= bytes.size -> "e_phoff out of bounds"
-            else -> null
+            else -> ptr.extentError(bytes.size, id.is64)
         }
 
     /** `e_machine` @ 0x12 (2 bytes) in both ELF32 and ELF64. */
@@ -235,28 +239,34 @@ object ElfLoaderAlignChecker {
         index: Int,
     ): Entry {
         val buf = ByteBuffer.wrap(bytes).order(header.order)
-        val base = header.phOff + index * header.phEntSize.toLong()
-        val baseOk = base >= 0 && base < bytes.size
-        val pType = if (baseOk) buf.getInt(base.toInt()).toLong() and 0xFFFFFFFFL else 0L
-        // p_align: ELF32 @ +28 (4 bytes), ELF64 @ +48 (8 bytes).
-        val alignAt = base + (if (header.is64) 48L else 28L)
-        val alignOk = alignAt + (if (header.is64) 8L else 4L) <= bytes.size
+        // headerError validated the table extent and the minimum size of each entry.
+        val base = (header.phOff + index * header.phEntSize.toLong()).toInt()
+        if (buf.getInt(base).toLong() != PT_LOAD) return Entry.Skip
         val align =
-            if (alignOk && pType == PT_LOAD) {
-                if (header.is64) {
-                    buf.getLong(alignAt.toInt()).coerceAtLeast(-1L)
-                } else {
-                    buf.getInt(alignAt.toInt()).toLong() and 0xFFFFFFFFL
-                }
-            } else {
-                0L
-            }
+            if (header.is64) buf.getLong(base + 48) else buf.getInt(base + 28).toLong() and 0xFFFFFFFFL
         return when {
-            !baseOk -> Entry.Error("program header out of bounds")
-            pType != PT_LOAD -> Entry.Skip
-            !alignOk -> Entry.Error("PT_LOAD p_align out of bounds")
             align <= 0 -> Entry.Error("PT_LOAD p_align is not positive")
+            align and (align - 1) != 0L -> Entry.Error("PT_LOAD p_align is not a power of two")
+            !alignedLoad(buf, base, header.is64, align) -> Entry.Error("PT_LOAD offset and vaddr are incongruent")
             else -> Entry.Align(align)
         }
     }
+
+    private fun alignedLoad(
+        buf: ByteBuffer,
+        base: Int,
+        is64: Boolean,
+        align: Long,
+    ): Boolean {
+        val offset = if (is64) buf.getLong(base + 8) else buf.getInt(base + 4).toLong()
+        val address = if (is64) buf.getLong(base + 16) else buf.getInt(base + 8).toLong()
+        return (offset xor address) and (align - 1) == 0L
+    }
 }
+
+internal fun hasElfMagic(bytes: ByteArray): Boolean =
+    bytes.size >= 4 &&
+        bytes[0] == 0x7f.toByte() &&
+        bytes[1] == 0x45.toByte() && // 'E'
+        bytes[2] == 0x4c.toByte() && // 'L'
+        bytes[3] == 0x46.toByte() // 'F'

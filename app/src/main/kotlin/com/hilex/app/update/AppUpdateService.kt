@@ -161,7 +161,7 @@ internal class AppUpdateService(
             }
 
             404 -> {
-                Logger.getLogger("HelixUpdate").info("Update manifest not published (HTTP 404)")
+                Logger.getLogger("HilexUpdate").info("Update manifest not published (HTTP 404)")
                 throw UpdateCheckException(UpdateFailure.NOT_PUBLISHED)
             }
 

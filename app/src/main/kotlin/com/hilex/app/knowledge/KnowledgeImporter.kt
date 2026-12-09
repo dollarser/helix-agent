@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.hilex.core.model.input.MAX_KNOWLEDGE_ORIGINAL_BYTES
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.tools.android.PublicXPost
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,7 +15,6 @@ import java.security.MessageDigest
 import java.util.UUID
 
 internal const val MAX_KNOWLEDGE_TEXT = 200_000
-private const val MAX_FILE_BYTES = 16 * 1024 * 1024
 private const val MAX_FILES = 8
 private val originalExtensions =
     mapOf(
@@ -37,7 +38,7 @@ internal fun knowledgeOriginal(
     val reference = files.getJSONObject(index).getString("reference")
     require(!reference.startsWith("unavailable:backup:")) { "KNOWLEDGE_ORIGINAL_NOT_IN_BACKUP" }
     require(reference in store.documents.references("originals/${item.id}")) { "Original is outside this source" }
-    val original = store.documents.read(reference, MAX_FILE_BYTES)
+    val original = store.documents.read(reference, MAX_KNOWLEDGE_ORIGINAL_BYTES)
     val manifest = files.getJSONObject(index)
     if (manifest.has("sha256")) require(manifest.getString("sha256") == original.hash) { "KNOWLEDGE_SOURCE_CHANGED" }
     if (manifest.has("size")) {
@@ -73,7 +74,7 @@ internal class KnowledgeImporter(
                 val digest = MessageDigest.getInstance("SHA-256")
                 digest.update(text.toByteArray())
                 val files = JSONArray()
-                val useFileTitle = text.isBlank() && intent.getStringExtra(Intent.EXTRA_SUBJECT).isNullOrBlank()
+                val useFileTitle = text.isBlank() && suppliedTitle(intent) == null
                 uris.forEachIndexed { index, uri ->
                     files.put(copyFile(intent, uri, item.id, index, digest))
                     val title = if (useFileTitle) files.getJSONObject(0).getString("name").take(100) else current.title
@@ -103,20 +104,34 @@ internal class KnowledgeImporter(
         text: String,
         source: String,
     ): CollectedSource {
-        val title =
-            intent.getStringExtra(Intent.EXTRA_SUBJECT)?.take(160)?.ifBlank { null }
-                ?: text.lineSequence().firstOrNull { it.isNotBlank() }?.take(100) ?: "Shared files"
+        val url = PublicXPost.sharedUrl(text)
+        val caption =
+            if (url.isBlank()) {
+                text
+                    .lineSequence()
+                    .firstOrNull {
+                        it.isNotBlank()
+                    }?.take(100)
+            } else {
+                sharedTitleLine(text)
+            }
+        val supplied = suppliedTitle(intent) ?: caption
+        val title = supplied ?: if (url.isBlank()) "Shared files" else sharedLinkFallback(context, url)
         return CollectedSource(
             id = UUID.randomUUID().toString(),
             title = title,
             receivedAt = System.currentTimeMillis(),
             source = source.take(200),
-            sourceUrl =
-                com.hilex.tools.android.PublicXPost
-                    .sharedUrl(text),
+            sourceUrl = url,
+            automaticLinkTitle = url.isNotBlank() && supplied == null,
             rawText = text,
         )
     }
+
+    private fun suppliedTitle(intent: Intent): String? =
+        listOf(Intent.EXTRA_SUBJECT, Intent.EXTRA_TITLE).firstNotNullOfOrNull { key ->
+            intent.getCharSequenceExtra(key)?.toString()?.let(::sharedTitleLine)
+        }
 
     private suspend fun finalizeImport(
         item: CollectedSource,
@@ -126,7 +141,7 @@ internal class KnowledgeImporter(
         return if (previous != null && matchesIncoming(previous, item, fingerprint)) {
             store.remove(item)
             store.documents.references("originals/${item.id}").forEach { reference ->
-                store.documents.delete(store.documents.read(reference, MAX_FILE_BYTES))
+                store.documents.delete(store.documents.read(reference, MAX_KNOWLEDGE_ORIGINAL_BYTES))
             }
             previous
         } else {
@@ -211,7 +226,7 @@ internal class KnowledgeImporter(
             val count = input.read(buffer)
             if (count < 0) break
             total += count
-            require(total <= MAX_FILE_BYTES) { "file-too-large" }
+            require(total <= MAX_KNOWLEDGE_ORIGINAL_BYTES) { "file-too-large" }
             output.write(buffer, 0, count)
             digest.update(buffer, 0, count)
         }

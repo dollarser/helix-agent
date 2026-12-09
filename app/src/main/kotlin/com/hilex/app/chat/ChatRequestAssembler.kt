@@ -72,6 +72,10 @@ internal class ChatRequestAssembler(
                 storage.interactionReceipts,
                 com.hilex.core.model
                     .SystemClock(),
+                permitsImageDelivery = { image, recipient ->
+                    com.hilex.app.vision
+                        .allowsToolImageDisclosure(storage, image, recipient)
+                },
             ),
     private val nativeWebSearchEnabled: () -> Boolean = { false },
     private val profile: () -> com.hilex.core.model.SafetyProfile = { com.hilex.core.model.SafetyProfile.STANDARD },
@@ -250,6 +254,13 @@ internal class ChatRequestAssembler(
     ): Pair<List<ModelToolSchema>, List<PromptSection>> {
         val turn = turnId?.let(storage.turns::resolve)
         require(turn == null || turn.sessionId == sessionId)
+        if (com.hilex.feature.conversation.input.KnowledgeDistillation
+                .matches(turn?.clientRequestId)
+        ) {
+            val names = setOf("knowledge_read")
+            val admitted = modelTools(sessionId, control, true, names, emptyMap())
+            return admitted.filter { it.name.value in names } to emptyList()
+        }
         val snapshot = toolPipeline.pluginPromptContext?.invoke(sessionId, turnId)
         val contributions =
             snapshot?.contributions ?: toolPipeline.skills

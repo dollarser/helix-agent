@@ -431,6 +431,8 @@ class ProotJobRunner private constructor(
                 )
             }
             val media = ProotGuestMedia.prepare(context, jobTmp)
+            val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
+            val guestTools = ProotAlpineTools.bindings(nativeLibraryDir) + ProotScriptTools.bindings(nativeLibraryDir)
             ProotLiveWorkspace.resolve(context, spec) // Recheck the original directory after environment preparation.
             val commandArgs =
                 when (val command = spec.command) {
@@ -458,7 +460,7 @@ class ProotJobRunner private constructor(
                     "${jobTmp.absolutePath}:/tmp",
                     "-b",
                     "${workspace.absolutePath}:/workspace",
-                ) + AndroidSystemBindings.arguments() + media.bindings + volumes + dns +
+                ) + AndroidSystemBindings.arguments() + media.bindings + guestTools + volumes + dns +
                     listOf(
                         "-w",
                         if (spec.relativeWorkingDirectory.isEmpty()) {
@@ -485,8 +487,7 @@ class ProotJobRunner private constructor(
             if (stdinFile != null) builder.redirectInput(stdinFile)
             builder.environment().clear()
             builder.environment().putAll(spec.environment)
-            ProotScriptTools.prepare(
-                jobTmp,
+            ProotScriptTools.configureEndpoint(
                 spec.toolBridge,
                 builder.environment(),
                 System.currentTimeMillis() + spec.deadlineMs,
@@ -519,7 +520,7 @@ class ProotJobRunner private constructor(
                 builder.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             }
             builder.environment()["PATH"] = media.path(builder.environment()["PATH"])
-            builder.environment()["HELIX_FFMPEG_BRIDGE"] = if (media.available) "ready-av1-bionic" else "unavailable"
+            builder.environment()["HILEX_FFMPEG_BRIDGE"] = if (media.available) "ready-av1-bionic" else "unavailable"
 
             if (stopBeforeLaunch(pending, outputPfd, cancelRequested, executionWindow)) return
             val deadlineHit = AtomicBoolean(false)

@@ -12,29 +12,7 @@ import com.hilex.feature.conversation.R
 import com.hilex.feature.conversation.application.EgressDisclosure
 import com.hilex.feature.conversation.R as ConversationR
 
-/**
- * The no-auto-send send-admission policy for a chat send that carries staged attachments
- * (ADR-0014 §2/§5, HXA-049).
- *
- * This is the single choke point between "the user staged some attachments" and "a send reaches
- * the model". It is pure and co-tested (no device): the I/O of re-verifying each attachment's
- * bound SHA-256 and re-probing its bytes already happened in [com.hilex.feature.files.AttachmentSendGate],
- * and its [AttachmentSendDecision] is passed in as input — [admit] decides only.
- *
- * The invariant (ADR-0014 §5, roadmap HXA-049 「用户只选择附件或系统分享进入会话时不得自动发送」):
- * selecting or staging an attachment NEVER reaches this policy on its own — only an EXPLICIT
- * send/confirm/retry calls it. A send is admitted ONLY when BOTH:
- * 1. the attachment gate is [AttachmentSendDecision.Ready] — fail-closed on any closed-unsupported
- *    type ([AttachmentSendDecision.UnsupportedType]) or a broken bound snapshot
- *    ([AttachmentSendDecision.SnapshotBroken], tampered or missing file); AND
- * 2. the egress disclosure allows it ([EgressDisclosure]: credential-shaped content is rejected in
- *    both profiles, and high-sensitivity file text is held for per-send confirmation — never
- *    auto-passed).
- *
- * The gate runs FIRST: a tampered or unsupported attachment blocks before any egress
- * consideration, because "is this even a valid, unmodified attachment?" must be settled before
- * "is this content allowed to leave?".
- */
+/** Applies the snapshot and credential gates to one send or queued-input review. */
 object AttachmentSendAdmission {
     /**
      * The closed admission outcome for one explicit send.
@@ -73,7 +51,7 @@ object AttachmentSendAdmission {
      * [EgressDisclosure.Decision.Rejected] — a refusal, exactly like a credential typed in the
      * box, never Proceed or Confirm (ADR-0014 §5); (2) the egress disclosure over the combined
      * outgoing content — the user text plus one [EgressDisclosure.OutgoingContent.FileText] per
-     * Ready attachment (which forces high-sensitivity confirmation, never an auto-pass).
+     * Ready attachment (included in the disclosure when the Send action has no bound destination).
      *
      * A send with no text AND no Ready attachment is refused ([Outcome.Blocked]) so an empty send
      * can never reach the model, even if a caller forgets its own blank-text guard.
@@ -85,6 +63,7 @@ object AttachmentSendAdmission {
         strings: (Int, Array<out Any>) -> String,
         reference: ConversationReferenceSnapshotInput? = null,
         knowledge: List<com.hilex.core.model.input.KnowledgeReference> = emptyList(),
+        destinationBoundSend: Boolean = false,
     ): Outcome {
         com.hilex.core.model.input.KnowledgeReferenceCodec
             .encode(knowledge)
@@ -109,15 +88,22 @@ object AttachmentSendAdmission {
                                 kindRes = ConversationR.string.kind_markdown,
                             )
                         }
-                Outcome.Egress(
+                val guardSources = listOf(guardText(text, gate.attachments, reference)) + knowledge.map { it.title }
+                val ordinaryAttachmentSend = destinationBoundSend && !hasReference
+                val decision =
                     EgressDisclosure.decide(
                         contents,
-                        guardText(text, gate.attachments, reference) +
-                            knowledge.joinToString("\n") { it.title },
+                        guardSources.joinToString("\n"),
                         target,
-                    ),
-                    gate.attachments,
-                )
+                        confirmLocalReference = hasReference,
+                    )
+                val admission =
+                    if (ordinaryAttachmentSend && decision is EgressDisclosure.Decision.Confirm) {
+                        EgressDisclosure.Decision.Proceed
+                    } else {
+                        decision
+                    }
+                Outcome.Egress(admission, gate.attachments)
             }
 
             is AttachmentSendDecision.UnsupportedType -> {
@@ -140,9 +126,7 @@ object AttachmentSendAdmission {
     /**
      * The outgoing-content sources for the egress gate: the user text (when present) plus one
      * [EgressDisclosure.OutgoingContent.FileText] per materialized attachment, carrying the
-     * file's display facts (名称/类型/大小 — ADR-0014 §5). A FileText source maps to
-     * [EgressDisclosure.DataCategory.HIGH_SENSITIVE_FILE_TEXT], so any attachment forces a
-     * per-send confirmation — the attachment is never silently auto-passed (ADR-0014 §5).
+     * file's display facts for any required confirmation.
      */
     private fun outgoingContents(
         text: String,

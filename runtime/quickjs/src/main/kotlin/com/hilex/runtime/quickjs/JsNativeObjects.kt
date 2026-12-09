@@ -32,7 +32,11 @@ internal class JsNativeObjects(
                 }
 
                 "call" -> {
-                    val target = resolve(request.getValue("target"))
+                    val receiver = request.getValue("target")
+                    require(receiver is JsonObject) {
+                        "call requires an object handle; for a static method, pass the class name to staticCall"
+                    }
+                    val target = resolve(receiver)
                     target.javaClass.getMethod(request.text("method"), *types).invoke(target, *values)
                 }
 

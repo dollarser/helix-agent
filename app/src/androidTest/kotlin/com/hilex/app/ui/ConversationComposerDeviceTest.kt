@@ -37,12 +37,12 @@ import com.hilex.core.model.ProviderResidence
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.feature.conversation.presentation.ChatContextUsage
 import com.hilex.feature.conversation.presentation.ComposerActions
-import com.hilex.feature.conversation.presentation.ComposerHeader
 import com.hilex.feature.conversation.presentation.ComposerModelMenu
 import com.hilex.feature.conversation.presentation.ComposerReasoningMenu
 import com.hilex.feature.conversation.presentation.ConversationComposer
 import com.hilex.feature.conversation.presentation.SessionModelSelectionResult
 import com.hilex.provider.api.CapabilitySource
+import com.hilex.provider.api.ModelMetadata
 import com.hilex.provider.api.ProviderCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,62 +79,41 @@ class ConversationComposerDeviceTest {
         assertFits("chat-input", "chat-add", "chat-send", "chat-permission-menu")
     }
 
-    @Suppress("LongMethod") // The same synthetic header is measured wide, empty and narrow with large text.
     @Test
-    fun selectedPluginsShareHeaderAndKeepNarrowTouchTargets() {
-        val plugins = mutableStateOf(listOf("browser", "mobile-use"))
-        val width = mutableStateOf(400)
-        val fontScale = mutableStateOf(1f)
+    fun projectAndPluginsSharePermissionRowWithoutGrowingComposer() {
+        val plugins = mutableStateOf(emptyList<String>())
         var selections = 0
         compose.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale.value)) {
-                MaterialTheme {
-                    Column(Modifier.width(width.value.dp)) {
-                        ComposerHeader(
-                            mode = com.hilex.core.model.AgentMode.ACT,
-                            pluginNames = plugins.value,
-                            onPlugins = { selections++ },
-                            permissionContent = {
-                                androidx.compose.material3.TextButton(
-                                    {},
-                                ) { androidx.compose.material3.Text("权限") }
-                            },
-                            headerStatus = null,
-                            optionsContent = {},
-                            contextIndicator = {},
-                        )
-                    }
-                }
+            Column(Modifier.width(320.dp)) {
+                ConversationComposer(
+                    "draft",
+                    {},
+                    false,
+                    false,
+                    ComposerActions(
+                        onFile = {},
+                        onVoice = {},
+                        onSend = {},
+                        onStop = {},
+                        onConnectors = { selections++ },
+                    ),
+                    projectShortcut = {
+                        androidx.compose.material3.TextButton({}) { androidx.compose.material3.Text("选择项目") }
+                    },
+                    pluginNames = plugins.value,
+                )
             }
         }
+        val composer = compose.onNodeWithTag("chat-composer")
+        val before = composer.getUnclippedBoundsInRoot()
+        compose.runOnIdle { plugins.value = listOf("浏览器", "手机操作") }
+        assertEquals(before, composer.getUnclippedBoundsInRoot())
+        val plugin = compose.onNodeWithTag("composer-plugins-chip").performScrollTo()
         val header = compose.onNodeWithTag("chat-composer-header").getUnclippedBoundsInRoot()
-        val chip = compose.onNodeWithTag("composer-plugins-chip").getUnclippedBoundsInRoot()
-        assertTrue(
-            "Plugin summary uses the same row, not another 48dp row",
-            chip.top >= header.top && chip.bottom <= header.bottom,
-        )
-        assertTrue(
-            "Plugin summary remains a touch target",
-            chip.right - chip.left >= 48.dp && chip.bottom - chip.top >= 48.dp,
-        )
-        compose.onNodeWithTag("composer-plugins-chip").performClick()
-        assertEquals(1, selections)
-        compose.runOnIdle { plugins.value = emptyList() }
-        compose.onNodeWithTag("composer-plugins-chip").assertDoesNotExist()
-        val emptyHeader = compose.onNodeWithTag("chat-composer-header").getUnclippedBoundsInRoot()
-        assertEquals(header.bottom - header.top, emptyHeader.bottom - emptyHeader.top)
-        compose.runOnIdle {
-            width.value = 320
-            fontScale.value = 1.8f
-            plugins.value = List(12) { "synthetic-plugin-$it" }
-        }
-        val fallback = compose.onNodeWithTag("composer-plugins-chip").getUnclippedBoundsInRoot()
-        val narrowHeader = compose.onNodeWithTag("chat-composer-header").getUnclippedBoundsInRoot()
-        assertTrue("Large text uses a separate row with no added gap", fallback.bottom == narrowHeader.top)
-        assertTrue(fallback.right - fallback.left >= 48.dp && fallback.bottom - fallback.top >= 48.dp)
-        compose.onNodeWithTag("composer-plugins-chip").assertIsDisplayed().performClick()
-        assertEquals(2, selections)
+        val chip = plugin.getUnclippedBoundsInRoot()
+        assertTrue(chip.top >= header.top && chip.bottom <= header.bottom)
+        plugin.performClick()
+        compose.runOnIdle { assertEquals(1, selections) }
     }
 
     private fun inputHeight() =
@@ -349,6 +328,7 @@ class ConversationComposerDeviceTest {
             caps,
             listOf("selected-model"),
             modelSelection = ProviderModelSelection(models = listOf("selected-model"), configured = true),
+            modelMetadata = mapOf("selected-model" to ModelMetadata(reasoningEfforts = listOf(ReasoningEffort.MEDIUM))),
         )
     }
 

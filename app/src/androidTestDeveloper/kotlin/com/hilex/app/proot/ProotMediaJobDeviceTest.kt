@@ -26,7 +26,7 @@ class ProotMediaJobDeviceTest {
     fun largeInPlaceAudioPublishesMultipleFilesAndRecollectionKeepsOriginalBytes() {
         DetachedJobJourneyFixture(app).use { f ->
             f.start(
-                "set -eu; mkdir -p output; " +
+                "set -eu; test \"\$HILEX_FFMPEG_BRIDGE\" = ready-av1-bionic; mkdir -p output; " +
                     ANDROID_SHELL_IDENTITY_CHECK +
                     " > shell.txt; " +
                     "ffmpeg -nostdin -v error -f s16le -ar 16000 -ac 1 -i /workspace/input.pcm " +

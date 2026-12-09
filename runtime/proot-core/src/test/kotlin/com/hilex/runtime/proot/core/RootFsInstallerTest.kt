@@ -1,5 +1,6 @@
 package com.hilex.runtime.proot.core
 
+import com.hilex.runtime.proot.core.tools.checkPackagedRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -461,7 +462,7 @@ class RootFsInstallerTest {
             RootFsInstaller.install(
                 original.copy(
                     rootfsArchiveStream = {
-                        RootFsCompression.open({ ByteArrayInputStream(compressedArchive()) }, tarBytes().size.toLong())
+                        RootFsCompression.open { ByteArrayInputStream(compressedArchive()) }
                     },
                 ),
             )
@@ -481,7 +482,7 @@ class RootFsInstallerTest {
             RootFsInstaller.install(
                 request(root).copy(
                     rootfsArchiveStream = {
-                        RootFsCompression.open({ ByteArrayInputStream(encoded) }, tarBytes().size.toLong())
+                        RootFsCompression.open { ByteArrayInputStream(encoded) }
                     },
                 ),
             )
@@ -591,13 +592,13 @@ class RootFsInstallerTest {
     }
 
     @Test
-    fun aHashMismatchFailsBeforePromotionAndLeavesStateUntouched() {
+    fun aMalformedHeaderFailsBeforePromotionAndLeavesStateUntouched() {
         val root = tmp.newFolder("runtime")
         val first = "inst_" + "aa".repeat(6)
         assertTrue(RootFsInstaller.install(request(root, installId = first)) is InstallOutcome.Success)
         // second install with one tampered archive byte
         val bad = tarBytes().copyOf()
-        bad[700] = (bad[700].toInt() xor 0xFF).toByte()
+        bad[0] = (bad[0].toInt() xor 0xFF).toByte()
         val outcome = RootFsInstaller.install(request(root, archive = bad, installId = "inst_" + "bb".repeat(6)))
         assertTrue("expected failure, got $outcome", outcome is InstallOutcome.Failure)
         assertEquals("archive", (outcome as InstallOutcome.Failure).stage)
@@ -613,7 +614,13 @@ class RootFsInstallerTest {
     }
 
     @Test
-    fun anArchiveLongerThanTheLockFailsClosed() {
+    fun bundledArchiveInstallationDoesNotRecheckBuildTimeSizeOrDigest() {
+        val outcome = RootFsInstaller.install(request(tmp.newFolder("bundled"), lockArchive = byteArrayOf(1)))
+        assertTrue("expected success, got $outcome", outcome is InstallOutcome.Success)
+    }
+
+    @Test
+    fun nonZeroTrailingArchiveBytesFailClosed() {
         val root = tmp.newFolder("runtime")
         val full = tarBytes()
         val extra = full + "garbage".encodeToByteArray()
@@ -714,51 +721,39 @@ class RootFsInstallerTest {
         )
 
     @Test
-    fun theElfPreCheckBlocksMisalignmentAtTheDevicePageSize() {
-        val misaligned = SyntheticElf.elf64Le(pAlign = 0x1000L)
-        val archive = rootfsArchive(misaligned)
-        // 16 KiB page: 4 KiB-aligned ELFs must be blocked pre-activation
-        val root = tmp.newFolder("runtime")
-        val blocked = RootFsInstaller.install(request(root, archive = archive, pageSize = 16_384L))
-        assertTrue(blocked is InstallOutcome.Failure)
-        assertEquals("smoke", (blocked as InstallOutcome.Failure).stage)
-        assertTrue(blocked.reason.contains("page alignment"))
-        assertEquals(null, RootFsInstaller.currentActive(root))
-        // the same archive passes on a 4 KiB device
-        val root2 = tmp.newFolder("runtime2")
-        assertTrue(
-            RootFsInstaller.install(request(root2, archive = archive, pageSize = 4096L)) is InstallOutcome.Success,
-        )
+    fun packagedRuntimeGateRejectsBadRootfsAndNativeElfs() {
+        val root = tmp.newFolder("payload")
+        val archive = rootfsArchive(elf, SyntheticTar.Entry("lib/extra", content = SyntheticElf.elf64Le(pAlign = 4096)))
+        XZOutputStream(File(root, "rootfs.tar.xz").outputStream(), LZMA2Options(1)).use { it.write(archive) }
+        val loader = tmp.newFile("loader").apply { writeBytes(SyntheticElf.elf64Le(machine = 62)) }
+        val report = checkPackagedRuntime(RuntimeAbi.ARM64_V8A, root, listOf(loader.path))
+        assertEquals(2, report.violations.size)
+        assertTrue(report.violations.any { "alignment: lib/extra" in it })
+        assertTrue(report.violations.any { "ABI: ${loader.path}" in it })
     }
 
     @Test
-    fun theElfPreCheckBlocksAnAbiMismatch() {
-        val x64 = SyntheticElf.elf64Le(machine = 62)
-        val root = tmp.newFolder("runtime")
-        val outcome = RootFsInstaller.install(request(root, archive = rootfsArchive(x64)))
-        assertTrue(outcome is InstallOutcome.Failure)
-        assertEquals("smoke", (outcome as InstallOutcome.Failure).stage)
-        assertTrue(outcome.reason.contains("ABI mismatch"))
-    }
-
-    @Test
-    fun theElfPreCheckRejectsAnUnverifiableProgramHeaderTable() {
-        // An ELF whose e_phoff points past the smoke's bounded read prefix (64 KiB)
-        // cannot have its PT_LOAD alignment verified — it must fail closed rather
-        // than be skipped. The bound exists so a large member (51 MB in the
-        // pinned rootfs) is never buffered whole in a memory-limited process.
-        val phoffBeyondPrefix = SyntheticElf.elf64Le().copyOf()
-        // NOTE: ByteBuffer.wrap(arr, off, len) wraps the WHOLE array at position
-        // off (not a slice) — use a full-array wrap with an absolute put.
+    fun explicitDiagnosticsScanRootfsElfsAtTheDevicePageSize() {
+        val malformed = SyntheticElf.elf64Le()
         java.nio.ByteBuffer
-            .wrap(phoffBeyondPrefix)
+            .wrap(malformed)
             .order(java.nio.ByteOrder.LITTLE_ENDIAN)
             .putLong(0x20, 0x0100_0000L)
+        val archive =
+            rootfsArchive(
+                elf,
+                SyntheticTar.Entry("lib/misaligned", content = SyntheticElf.elf64Le(pAlign = 4096)),
+                SyntheticTar.Entry("lib/wrong-machine", content = SyntheticElf.elf64Le(machine = 62)),
+                SyntheticTar.Entry("lib/malformed", content = malformed),
+            )
         val root = tmp.newFolder("runtime")
-        val outcome = RootFsInstaller.install(request(root, archive = rootfsArchive(phoffBeyondPrefix)))
-        assertTrue(outcome is InstallOutcome.Failure)
-        assertEquals("smoke", (outcome as InstallOutcome.Failure).stage)
-        assertTrue(outcome.reason.contains("e_phoff out of bounds"))
+        val req = request(root, archive = archive, pageSize = 16_384)
+        assertTrue(RootFsInstaller.install(req) is InstallOutcome.Success)
+        val result = RuntimeInstallation.check(root, req.lock, req.facts)
+        assertEquals(SmokeStatus.FAILED, result.status)
+        assertTrue(result.failures.any { "page alignment: rootfs/lib/misaligned" in it })
+        assertTrue(result.failures.any { "ABI mismatch: rootfs/lib/wrong-machine" in it })
+        assertTrue(result.failures.any { "malformed ELF: rootfs/lib/malformed" in it })
     }
 
     @Test

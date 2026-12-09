@@ -5,7 +5,7 @@ enum class ToolImageOmission(
     val explanation: String,
 ) {
     RESPONSE_REVIEW("RESPONSE_REVIEW: use the recorded tool results; historical tool pixels are not resent"),
-    OUTSIDE_RECENT_WINDOW("OUTSIDE_RECENT_WINDOW: use view_image again"),
+    OUTSIDE_RECENT_WINDOW("OUTSIDE_RECENT_WINDOW: pixels from this saved result are omitted from this request"),
     ARTIFACT_UNAVAILABLE("ARTIFACT_UNAVAILABLE: the saved image could not be verified for this request"),
     VISION_UNAVAILABLE("VISION_UNAVAILABLE"),
     IMAGE_BUDGET_EXCEEDED(

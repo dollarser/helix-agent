@@ -293,6 +293,11 @@ data class ApprovalEntity(
     val decidedAt: Long?,
     val consumedAt: Long?,
     val expiresAt: Long,
+    val imageRecipientHash: String? = null,
+    val imageArgsHash: String? = null,
+    val imageSourceHash: String? = null,
+    val imageArtifactId: String? = null,
+    val imageArtifactHash: String? = null,
 )
 
 /**

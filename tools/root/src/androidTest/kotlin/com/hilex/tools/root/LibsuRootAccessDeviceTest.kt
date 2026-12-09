@@ -56,7 +56,15 @@ class LibsuRootAccessDeviceTest : RootDeviceTestHost() {
                 val status = awaitTerminalStatus(rootAccess)
                 assertEquals(RootGrantState.DENIED, status.grant)
                 assertEquals(RootServiceState.DISCONNECTED, status.service)
-                assertFalse(Shell.getCachedShell()?.isRoot ?: false)
+                val fallback = requireNotNull(Shell.getCachedShell())
+                assertFalse(fallback.isRoot)
+                assertEquals(status, rootAccess.status())
+                assertSame(fallback, Shell.getCachedShell())
+                assertEquals(RootRequestStatus.STARTED, rootAccess.requestAuthorization())
+                assertEquals(status, awaitTerminalStatus(rootAccess))
+                val retried = requireNotNull(Shell.getCachedShell())
+                org.junit.Assert.assertNotSame(fallback, retried)
+                assertFalse(retried.isRoot)
             }
 
             "granted" -> {
@@ -82,7 +90,8 @@ class LibsuRootAccessDeviceTest : RootDeviceTestHost() {
 
         assertEquals(RootRequestStatus.STARTED, rootAccess.requestRoot())
         rootAccess.disconnect()
-        val sharedShell = Shell.getShell()
+        awaitStatus(rootAccess) { Shell.getCachedShell() != null }
+        val sharedShell = requireNotNull(Shell.getCachedShell())
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertEquals(RootGrantState.UNAVAILABLE, rootAccess.status().grant)
         assertDetached(rootAccess)

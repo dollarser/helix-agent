@@ -36,10 +36,7 @@ import java.security.MessageDigest
  * This is the 4 KiB-emulator smoke baseline. The task's REAL-device
  * requirement (arm64 4 KiB AND 16 KiB page devices) is a separate acceptance
  * gate (no real devices in this environment — recorded as the HXA-086
- * real-device gap); the 16 KiB ELF compatibility is covered structurally by
- * the HXA-081 alignment gate (360/360 LOAD segments >= 16384) + the
- * installer's per-page-size pre-check that blocks install (i.e. distribution)
- * on an incompatible device.
+ * real-device gap). The packaged-runtime gate verifies 16 KiB ELF alignment.
  */
 @RunWith(AndroidJUnit4::class)
 @Suppress("TooManyFunctions")

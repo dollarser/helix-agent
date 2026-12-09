@@ -101,10 +101,6 @@ internal object ModelFailureLabels {
         var detail = base
         val serverDetail = (facts?.get("serverMessage") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
         if (!serverDetail.isNullOrBlank()) detail += "\n" + serverDetail.take(768)
-        val requestId = (facts?.get("requestId") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-        if (requestId != null && requestId.matches(Regex("[A-Za-z0-9._:-]{1,128}"))) {
-            detail += "\n" + strings(R.string.cloud_request_id, arrayOf(requestId))
-        }
         val retryAfter =
             (
                 facts?.get(

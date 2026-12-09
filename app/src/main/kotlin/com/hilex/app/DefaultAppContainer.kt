@@ -884,6 +884,9 @@ internal class DefaultAppContainer(
                     capabilityCenter = capabilityCenter,
                     policyEngine = PolicyEngine(appClock),
                     approvals = broker,
+                    imageRecipient = { request, descriptor, permission ->
+                        toolVision.approvalRecipient(request, descriptor, permission)
+                    },
                     audit = auditSink,
                     observations = com.hilex.app.diagnostics.runObservationSink,
                     // ADVANCED high-sensitivity egress rules (HXA-068, ADR-0005/0012): rehydrated

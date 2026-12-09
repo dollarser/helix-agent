@@ -3,12 +3,14 @@ package com.hilex.feature.conversation.presentation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -36,6 +38,7 @@ fun TurnRecoveryPanel(
     onGrantPermission: (String) -> Unit,
     onContinueGoal: (String) -> Unit,
     onRetry: (String) -> Unit,
+    copyError: @Composable () -> Unit,
 ) {
     Column(
         modifier =
@@ -54,6 +57,7 @@ fun TurnRecoveryPanel(
             onGrantPermission = onGrantPermission,
             onContinueGoal = onContinueGoal,
             onRetry = onRetry,
+            copyError = copyError,
         )
     }
 }
@@ -125,23 +129,29 @@ private fun RecoveryOperationButtons(
     onGrantPermission: (String) -> Unit,
     onContinueGoal: (String) -> Unit,
     onRetry: (String) -> Unit,
+    copyError: @Composable () -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         panel.summary.operations.forEach { operation ->
-            RecoveryOperationButton(
-                panel = panel,
-                operation = operation,
-                busy = "${panel.turnId}:${operation.name}" in busy,
-                onAction =
-                    when (operation) {
-                        RecoveryOperation.RECONNECT -> onReconnect
-                        RecoveryOperation.QUERY_RESULT -> onQueryResult
-                        RecoveryOperation.GRANT_PERMISSION -> onGrantPermission
-                        RecoveryOperation.CONTINUE_GOAL -> onContinueGoal
-                        RecoveryOperation.RETRY_NEW_CALL -> onRetry
-                    },
-            )
+            val operationBusy = "${panel.turnId}:${operation.name}" in busy
+            val action =
+                when (operation) {
+                    RecoveryOperation.RECONNECT -> onReconnect
+                    RecoveryOperation.QUERY_RESULT -> onQueryResult
+                    RecoveryOperation.GRANT_PERMISSION -> onGrantPermission
+                    RecoveryOperation.CONTINUE_GOAL -> onContinueGoal
+                    RecoveryOperation.RETRY_NEW_CALL -> onRetry
+                }
+            if (operation == RecoveryOperation.RETRY_NEW_CALL) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RecoveryOperationButton(panel, operation, operationBusy, action)
+                    copyError()
+                }
+            } else {
+                RecoveryOperationButton(panel, operation, operationBusy, action)
+            }
         }
+        if (RecoveryOperation.RETRY_NEW_CALL !in panel.summary.operations) copyError()
     }
 }
 
@@ -178,21 +188,10 @@ private fun RecoveryOperationButton(
             }
         }
 
-        // Only the single admitted retry target renders this; the tag stays `chat-retry`
-        // (the pre-panel button's identity) so existing tests and users find it unchanged.
         RecoveryOperation.RETRY_NEW_CALL -> {
             if (panel.retryAllowed) {
-                RecoveryButton(
-                    "chat-retry",
-                    if (panel.summary.budgetContinuationEligible) {
-                        R.string.budget_continue
-                    } else {
-                        SharedR.string.chat_retry
-                    },
-                    busy,
-                ) {
-                    onAction(turnId)
-                }
+                val label = if (panel.summary.budgetContinuationEligible) R.string.budget_continue else SharedR.string.chat_retry
+                RecoveryButton("chat-retry", label, busy) { onAction(turnId) }
             }
         }
     }

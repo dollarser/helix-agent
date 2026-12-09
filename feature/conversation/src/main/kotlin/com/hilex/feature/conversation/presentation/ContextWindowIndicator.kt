@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hilex.feature.conversation.R
 
 @Composable
@@ -31,7 +30,7 @@ fun ContextWindowIndicator(usage: ChatContextUsage) {
     val title = stringResource(R.string.chat_context_title)
     val label = usage.percentageLabel
     val accessibleLabel = if (usage.fraction == null) stringResource(R.string.chat_context_unknown) else label
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
+    val labelStyle = MaterialTheme.typography.labelLarge
     val labelWidth = rememberTextMeasurer().measure(label, labelStyle, maxLines = 1).size.width
     val ringSize = with(LocalDensity.current) { (labelWidth.toDp() + 8.dp).coerceAtLeast(28.dp) }
     Box {

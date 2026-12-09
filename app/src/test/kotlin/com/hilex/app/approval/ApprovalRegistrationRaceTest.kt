@@ -106,6 +106,14 @@ class ApprovalRegistrationRaceTest {
 
         override fun byToolCall(toolCallId: String): ApprovalEntity? = row.get()?.takeIf { it.toolCallId == toolCallId }
 
+        override fun recordImageSnapshot(
+            toolCallId: String,
+            argsHash: String,
+            sourceHash: String,
+            artifactId: String,
+            artifactHash: String,
+        ): Int = error("No image execution")
+
         override fun countByToolCall(toolCallId: String): Int = if (byToolCall(toolCallId) != null) 1 else 0
 
         override fun decide(

@@ -1,5 +1,6 @@
 package com.hilex.app.update
 
+import com.hilex.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -49,6 +50,10 @@ class AppUpdateServiceTest {
                     response
                 }.check() as UpdateCheck.Available
             assertEquals("0.1.2", result.release.versionName)
+            assertEquals(
+                "https://github.com/${BuildConfig.PUBLIC_GITHUB_REPOSITORY}/releases/tag/v0.1.2",
+                result.release.releaseNotesUrl,
+            )
             assertEquals(1, calls.size)
             assertEquals("$MODELSCOPE_PROJECT/resolve/master/releases/update-manifest.json", calls.single().toString())
             assertTrue(response.closed)
@@ -70,6 +75,8 @@ class AppUpdateServiceTest {
         val prefix = "$MODELSCOPE_PROJECT/resolve/master/releases/v0.1.1/"
         val invalid =
             listOf(
+                "https://github.com/dollarser/helix-agent/releases/download/v0.1.1/a.apk",
+                "https://github.com/dollarser/hilex-agent/releases/download/v0.1.1/a.apk",
                 "http://modelscope.cn/datasets/dollars/Helix/resolve/master/a.apk",
                 "https://modelscope.cn.evil.test/a.apk",
                 "https://evil.test@modelscope.cn/datasets/dollars/Helix/resolve/master/a.apk",
@@ -82,6 +89,7 @@ class AppUpdateServiceTest {
             )
         invalid.forEach { assertFalse(it, UpdateManifest.isDownloadUrl(it, "0.1.1")) }
         assertTrue(UpdateManifest.isDownloadUrl("${prefix}helix-advanced-arm64.apk", "0.1.1"))
+        assertTrue(UpdateManifest.isDownloadUrl("${prefix}hilex-pro-arm64.apk", "0.1.1"))
         assertThrows(IllegalArgumentException::class.java) { UpdateManifest.parse(manifest(row(), row())) }
         assertThrows(IllegalArgumentException::class.java) {
             UpdateManifest.parse(manifest(row()).replace("\"schemaVersion\":1", "\"schemaVersion\":2"))

@@ -1,5 +1,6 @@
 package com.hilex.app.documents
 
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NoCancellation
@@ -11,6 +12,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -83,6 +85,20 @@ class HtmlPdfExportTest {
         )) {
             assertTrue(ToolSchemaValidator.validate(schema, args) is ToolSchemaValidation.Invalid)
         }
+    }
+
+    @Test fun modelSchemaOmitsOnlyTheLocalFilenamePatternFromTheProperties() {
+        val descriptor = HtmlPdfTool.descriptor()
+        val local = descriptor.inputSchema
+        val model = Json.parseToJsonElement(ToolModelSchemaProjection.project(descriptor).inputSchemaJson).jsonObject
+        val properties = local.getValue("properties").jsonObject
+        val filename = properties.getValue("filename").jsonObject
+        assertTrue("pattern" in filename)
+        val projected = model.getValue("properties").jsonObject
+        assertEquals(filename - "pattern", projected.getValue("filename").jsonObject)
+        assertEquals(properties - "filename", projected - "filename")
+        assertEquals(local - "properties", model - "properties" - "description")
+        assertEquals("报告.pdf", HtmlPdfTool.outputLeaf("报告.pdf"))
     }
 
     @Test fun verifiedPublishedFileUsesStableRegisteredIdAndNeverOverwrites() {

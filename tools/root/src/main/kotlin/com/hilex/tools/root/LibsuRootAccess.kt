@@ -73,11 +73,13 @@ private class LibsuRootAccessDriver(
         Shell.EXECUTOR.execute {
             val outcome =
                 try {
-                    if (Shell.getShell().isRoot) {
+                    if (requestAuthorizedShell()) {
                         RootRequestOutcome.GRANTED
                     } else {
                         RootRequestOutcome.DENIED
                     }
+                } catch (_: java.io.IOException) {
+                    RootRequestOutcome.UNAVAILABLE
                 } catch (_: RuntimeException) {
                     RootRequestOutcome.UNAVAILABLE
                 }
@@ -225,5 +227,13 @@ private class LibsuRootAccessDriver(
 
     private companion object {
         const val ROOT_SERVICE_BIND_TIMEOUT_MS = 10_000L
+
+        @Synchronized
+        private fun requestAuthorizedShell(): Boolean {
+            // libsu caches the fallback sh after su fails. Only an explicit request retries su.
+            val cached = Shell.getCachedShell()
+            if (cached != null && !cached.isRoot) cached.close()
+            return Shell.getShell().isRoot
+        }
     }
 }

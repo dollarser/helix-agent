@@ -111,14 +111,13 @@ class KnowledgeNoteService(
             require(title.isNotBlank() && title.length <= 160)
             require(body.isNotBlank() && body.length <= MAX_KNOWLEDGE_TEXT)
             mutation.withLock {
-                val catalog = store.searchSnapshot(includeSources = true, includeNotes = false).sources
-                check(selected.all { it.state != "DELETING" && catalog[it.id] == it })
+                check(selected.none { it.state == "DELETING" })
                 val id = UUID.randomUUID().toString()
                 val now = System.currentTimeMillis()
                 val budget = minOf(6000, 24000 / selected.size)
                 val links =
                     selected.map { source ->
-                        val text = source.extracted.ifBlank { source.rawText }
+                        val text = source.readableText
                         val excerpt = text.take(budget)
                         val hint = if (text.length > budget) "\n[Excerpt truncated to $budget characters]" else ""
                         KnowledgeNoteSource(
@@ -132,7 +131,7 @@ class KnowledgeNoteService(
                             "${source.state}:${source.detail}",
                         )
                     }
-                store.saveNote(KnowledgeNote(id, title, body, now, now, kind = "KNOWLEDGE"), links)
+                store.saveNote(KnowledgeNote(id, title, body, now, now, kind = "KNOWLEDGE"), links, selected)
                 id
             }
         }
@@ -143,12 +142,14 @@ class KnowledgeNoteService(
         title: String,
         text: String,
         references: List<com.hilex.core.model.input.KnowledgeReference>,
+        asKnowledge: Boolean = false,
     ): String =
         withContext(Dispatchers.IO) {
             require(sessionId.isNotBlank() && messageId.isNotBlank())
             require(text.isNotBlank() && text.length <= MAX_KNOWLEDGE_TEXT)
             val hash = knowledgeHash(text)
-            val id = UUID.nameUUIDFromBytes("reply:$sessionId:$messageId:$hash".toByteArray()).toString()
+            val prefix = if (asKnowledge) "distilled-reply" else "reply"
+            val id = UUID.nameUUIDFromBytes("$prefix:$sessionId:$messageId:$hash".toByteArray()).toString()
             mutation.withLock {
                 if (store.note(id) == null) {
                     val now = System.currentTimeMillis()
@@ -162,11 +163,16 @@ class KnowledgeNoteService(
                             originReferencesJson =
                                 com.hilex.core.storage.repository.KnowledgeOrigins
                                     .encode(KnowledgeReferenceService(store).freeze(references)),
+                            kind = if (asKnowledge) "KNOWLEDGE" else "NOTE",
                             originSessionId = sessionId,
                             originMessageId = messageId,
                             originContentHash = hash,
                         ),
                     )
+                }
+                if (asKnowledge) {
+                    val stored = requireNotNull(store.note(id))
+                    check(stored.kind == "KNOWLEDGE" && stored.originMessageId == messageId && stored.body == text)
                 }
                 id
             }

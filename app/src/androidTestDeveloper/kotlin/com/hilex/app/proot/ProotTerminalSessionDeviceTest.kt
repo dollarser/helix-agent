@@ -129,7 +129,7 @@ class ProotTerminalSessionDeviceTest {
                     terminal.start(directory.canonicalPath, leaseMs = 7000)
                     val connection = terminal.attach()
                     try {
-                        awaitText(connection, "/workspace $ ")
+                        awaitText(connection, "/workspace$ ")
                         // Publish only after echo has closed the file; exists() alone can see an empty redirection.
                         assertEquals(
                             "ACCEPTED",
@@ -175,7 +175,7 @@ class ProotTerminalSessionDeviceTest {
     ) {
         val first = terminal.attach()
         try {
-            awaitText(first, "/workspace $ ")
+            awaitText(first, "/workspace$ ")
             verifyDirectoryPrompt(first)
             verifyDiskFree(first, directory)
             assertTrue(runCatching { terminal.attach() }.isFailure)
@@ -218,12 +218,12 @@ class ProotTerminalSessionDeviceTest {
             assertEquals("ACCEPTED", connection.write("$text\n".toByteArray()))
             awaitText(connection, prompt)
         }
-        command("mkdir -p '$path' && cd one", "/workspace/one $ ")
-        command("cd two", "…/one/two $ ")
-        command("cd '$name'", "…/two/$name $ ")
-        command("cd", "~ $ ")
-        command("cd /", "/ $ ")
-        command("cd /workspace", "/workspace $ ")
+        command("mkdir -p '$path' && cd one", "/workspace/one$ ")
+        command("cd two", "…/one/two$ ")
+        command("cd '$name'", "…/two/$name$ ")
+        command("cd", "~$ ")
+        command("cd /", "/$ ")
+        command("cd /workspace", "/workspace$ ")
     }
 
     private suspend fun verifyDiskFree(

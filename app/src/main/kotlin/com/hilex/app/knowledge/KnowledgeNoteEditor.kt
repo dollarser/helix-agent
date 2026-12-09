@@ -46,6 +46,7 @@ internal fun KnowledgeNoteEditor(
     onKnowledgeCreated: ((String) -> Unit)? = null,
     onReference: (suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean)? = null,
     referenceService: KnowledgeReferenceService? = null,
+    onOpenSource: ((String) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -297,9 +298,14 @@ internal fun KnowledgeNoteEditor(
                 com.hilex.core.storage.repository.KnowledgeOrigins
                     .decode(note.originReferencesJson)
             if (note.originMessageId.isNotBlank()) Text(stringResource(R.string.knowledge_reply_provenance))
-            if (origins.isNotEmpty()) KnowledgeOriginChips(origins)
+            if (origins.isNotEmpty()) KnowledgeOriginChips(origins, onOpenSource)
             sources.forEach { source ->
                 Text(source.title, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                if (onOpenSource != null) {
+                    TextButton(
+                        { onOpenSource(source.sourceId) },
+                    ) { Text(stringResource(R.string.knowledge_distill_open_source)) }
+                }
                 SelectionContainer { Text(source.excerpt) }
                 Text(source.url, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }

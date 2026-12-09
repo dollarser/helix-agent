@@ -35,16 +35,16 @@ class StandaloneSkillLayoutDeviceTest {
             compose.onAllNodesWithTag("builtin-skills-group").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("builtin-skills-group").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").assertDoesNotExist()
         captureChatLayout(compose.activity, "skill-catalog-grouped")
         compose
             .onNodeWithTag(
                 "extensions-search",
             ).performScrollTo()
-            .performTextInput(compose.activity.getString(R.string.skill_catalog_helix_docs))
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").performScrollTo().performClick()
+            .performTextInput(compose.activity.getString(R.string.skill_catalog_hilex_docs))
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").performScrollTo().performClick()
         compose
-            .onNodeWithText(compose.activity.getString(R.string.standalone_skill_identifier, "helix-docs"))
+            .onNodeWithText(compose.activity.getString(R.string.standalone_skill_identifier, "hilex-docs"))
             .performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithTag("plugin-catalog-empty").assertDoesNotExist()
@@ -73,7 +73,7 @@ class StandaloneSkillLayoutDeviceTest {
 
         compose.onNodeWithTag("builtin-skills-group").assertDoesNotExist()
         compose.onNodeWithTag("extensions-search").performScrollTo().performTextClearance()
-        compose.onNodeWithTag("skill-header-BUILT_IN-helix-docs").assertDoesNotExist()
+        compose.onNodeWithTag("skill-header-BUILT_IN-hilex-docs").assertDoesNotExist()
         assertEquals(before, service.standaloneSkills())
     }
 
@@ -93,11 +93,11 @@ class StandaloneSkillLayoutDeviceTest {
                 compose.onNodeWithTag("chat-input").performTextInput("保留这条草稿")
                 compose.navigateTo("extensions")
                 compose.onNodeWithTag("extensions-tab-manage").performClick()
-                compose.onNodeWithTag("extensions-search").performScrollTo().performTextInput("helix-docs")
+                compose.onNodeWithTag("extensions-search").performScrollTo().performTextInput("hilex-docs")
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
-                    compose.onAllNodesWithTag("skill-use-BUILT_IN-helix-docs").fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodesWithTag("skill-use-BUILT_IN-hilex-docs").fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithTag("skill-use-BUILT_IN-helix-docs").performScrollTo().performClick()
+                compose.onNodeWithTag("skill-use-BUILT_IN-hilex-docs").performScrollTo().performClick()
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                     compose.onAllNodesWithTag("skill-invocation-confirm").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -107,18 +107,18 @@ class StandaloneSkillLayoutDeviceTest {
                 compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
                     compose.onAllNodesWithTag("chat-input").fetchSemanticsNodes().isNotEmpty()
                 }
-                val skillTitle = compose.activity.getString(R.string.skill_catalog_helix_docs)
+                val skillTitle = compose.activity.getString(R.string.skill_catalog_hilex_docs)
                 compose.onNodeWithTag("chat-input").assertTextEquals(" $skillTitle 保留这条草稿")
                 compose.onNodeWithTag("chat-input").assertTextContains(
-                    compose.activity.getString(R.string.skill_catalog_helix_docs),
+                    compose.activity.getString(R.string.skill_catalog_hilex_docs),
                     substring = true,
                 )
-                compose.onNodeWithTag("skill-activation-helix-docs").assertDoesNotExist()
+                compose.onNodeWithTag("skill-activation-hilex-docs").assertDoesNotExist()
                 compose.onNodeWithTag("skill-use-review").assertDoesNotExist()
                 compose.onNodeWithTag("skill-unapplied").assertDoesNotExist()
                 val draft = requireNotNull(c.chatService.loadComposerDraft(session))
                 assertEquals("保留这条草稿", draft.text)
-                assertEquals("helix-docs", draft.skillActivations.single().name)
+                assertEquals("hilex-docs", draft.skillActivations.single().name)
                 assertEquals("", draft.skillActivations.single().arguments)
                 assertTrue(
                     c.storage.turns

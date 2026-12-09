@@ -1,0 +1,6 @@
+{
+  "name": "hilex",
+  "private": true,
+  "main": "./index.mjs",
+  "exports": "./index.mjs"
+}

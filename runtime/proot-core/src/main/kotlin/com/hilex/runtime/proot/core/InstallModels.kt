@@ -3,11 +3,10 @@ package com.hilex.runtime.proot.core
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.security.MessageDigest
 
 /** Facts the installer needs from the device but does not measure itself. */
 data class InstallFacts(
-    /** Device page size (4096 or 16384) driving the ELF `PT_LOAD` pre-activation check. */
+    /** Device page size (4096 or 16384) checked against the packaged runtime before activation. */
     val pageSizeBytes: Long,
     val nowEpochMs: Long,
     val installIdGenerator: () -> String = RootFsInstaller::newInstallId,
@@ -24,7 +23,7 @@ data class ProotAssetSource(
 data class InstallRequest(
     val runtimeRoot: File,
     val lock: RuntimeLock,
-    /** The decoded raw tar stream, authenticated against the original runtime lock. */
+    /** The decoded raw tar stream, from the bundled APK asset. */
     val rootfsArchiveStream: () -> InputStream,
     val prootAssets: List<ProotAssetSource>,
     val facts: InstallFacts,
@@ -69,36 +68,3 @@ sealed interface RollbackOutcome {
 class InstallSmokeFailed(
     message: String,
 ) : IOException(message)
-
-/** Streams [source] while feeding [digest] and counting bytes (for the hash re-verify). */
-internal class TeeDigestStream(
-    private val source: InputStream,
-    private val digest: MessageDigest,
-) : InputStream() {
-    override fun close() = source.close()
-
-    var bytesRead = 0L
-        private set
-
-    override fun read(): Int {
-        val b = source.read()
-        if (b >= 0) {
-            digest.update(b.toByte())
-            bytesRead++
-        }
-        return b
-    }
-
-    override fun read(
-        b: ByteArray,
-        off: Int,
-        len: Int,
-    ): Int {
-        val n = source.read(b, off, len)
-        if (n > 0) {
-            digest.update(b, off, n)
-            bytesRead += n
-        }
-        return n
-    }
-}

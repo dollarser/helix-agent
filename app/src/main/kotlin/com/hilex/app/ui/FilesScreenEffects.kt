@@ -248,13 +248,17 @@ private suspend fun loadFilePreview(
     }
 
 /** Decode bounds first, then limit the retained bitmap to at most 2048 × 2048 pixels. */
-internal fun decodeViewerImage(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap? {
+internal fun decodeViewerImage(
+    bytes: ByteArray,
+    maxEdge: Int = 2048,
+): androidx.compose.ui.graphics.ImageBitmap? {
+    require(maxEdge > 0)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while ((bounds.outWidth.toLong() + sample - 1) / sample > 2048 ||
-        (bounds.outHeight.toLong() + sample - 1) / sample > 2048
+    while ((bounds.outWidth.toLong() + sample - 1) / sample > maxEdge ||
+        (bounds.outHeight.toLong() + sample - 1) / sample > maxEdge
     ) {
         sample *= 2
     }

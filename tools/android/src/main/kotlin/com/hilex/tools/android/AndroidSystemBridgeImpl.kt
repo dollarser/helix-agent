@@ -103,7 +103,7 @@ class AndroidSystemBridgeImpl(
             val cm =
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     ?: return ClipboardWriteOutcome(ClipboardWriteStatus.ERROR, 0, "no clipboard service")
-            cm.setPrimaryClip(ClipData.newPlainText("Helix", text))
+            cm.setPrimaryClip(ClipData.newPlainText("Hilex", text))
             ClipboardWriteOutcome(ClipboardWriteStatus.WRITTEN, text.length, "")
         } catch (e: Exception) {
             ClipboardWriteOutcome(ClipboardWriteStatus.ERROR, 0, "clipboard write failed")

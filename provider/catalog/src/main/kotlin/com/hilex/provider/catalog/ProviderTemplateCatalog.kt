@@ -89,7 +89,7 @@ public object ProviderTemplateCatalog {
             notes =
                 listOf(
                     "Default is loopback. For another LAN device, enter its address. Cleartext HTTP is unencrypted; " +
-                        "Helix warns without blocking the connection.",
+                        "Hilex warns without blocking the connection.",
                 ),
         )
 
@@ -156,7 +156,7 @@ public object ProviderTemplateCatalog {
             priority = TemplatePriority.P1,
             protocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
             defaultEndpoint = NormalizedEndpoint.parse("https://openrouter.ai/api/v1"),
-            defaultHeaders = mapOf("X-Title" to "Helix"),
+            defaultHeaders = mapOf("X-Title" to "Hilex"),
             credentialRequired = true,
             notes =
                 listOf(
@@ -264,7 +264,7 @@ public object ProviderTemplateCatalog {
             notes =
                 listOf(
                     "LM Studio local server (default 127.0.0.1:1234, path /v1). For another LAN machine use that " +
-                        "host's IP. Cleartext HTTP is unencrypted; Helix warns without blocking the connection.",
+                        "host's IP. Cleartext HTTP is unencrypted; Hilex warns without blocking the connection.",
                 ),
         )
 
@@ -306,7 +306,7 @@ public object ProviderTemplateCatalog {
             notes =
                 listOf(
                     "Use the key issued for this plan and endpoint. Billing keys may not be interchangeable. " +
-                        "Helix does not automatically fall back to pay-as-you-go or another account.",
+                        "Hilex does not automatically fall back to pay-as-you-go or another account.",
                 ),
         )
 

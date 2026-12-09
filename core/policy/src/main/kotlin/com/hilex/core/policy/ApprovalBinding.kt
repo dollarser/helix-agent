@@ -42,6 +42,7 @@ data class ApprovalBinding(
     val argsHash: String,
     val implementationIdentity: String = "",
     val observedFileVersion: Sha256? = null,
+    val imageRecipientHash: Sha256? = null,
 ) {
     init {
         require(implementationIdentity.length <= 16384) { "implementation identity is too long" }
@@ -69,6 +70,7 @@ data class ApprovalBinding(
                 append(escape(contractHash))
                 append("\",\"executionTarget\":\"")
                 append(escape(executionTarget.name))
+                imageRecipientHash?.let { append("\",\"imageRecipientHash\":\"").append(it.hex) }
                 append("\",\"implementationIdentity\":\"")
                 append(escape(implementationIdentity))
                 observedFileVersion?.let { append("\",\"observedFileVersion\":\"").append(it.hex) }

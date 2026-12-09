@@ -125,6 +125,8 @@ class LinuxRunToolTest {
         assertEquals(original["files"], properties["files"])
         assertTrue(exposed.description.contains("/workspace"))
         assertTrue(exposed.description.contains("/sdcard"))
+        assertTrue(exposed.description.contains("/tmp is per job"))
+        assertTrue(exposed.description.contains("view_image"))
         assertEquals(jsonArrayOf("script"), schema["required"])
         assertFalse("argv" in original)
         assertFalse("description" in original)
@@ -263,6 +265,17 @@ class LinuxRunToolTest {
             s.deadlineEpochMs in (System.currentTimeMillis() - 5_000L)..(System.currentTimeMillis() + 15_000L + 5_000L),
         )
         assertEquals(listOf("result.txt"), s.artifactPaths)
+    }
+
+    @Test
+    fun dotSelectsTheBoundWorkspaceForForegroundAndBackgroundJobs() {
+        val omitted = args { put("script", "pwd") }
+        val dot = JsonObject(omitted + ("cwd" to JsonPrimitive(".")))
+        assertEquals("", parsedOk(omitted).cwd)
+        assertEquals(parsedOk(omitted).cwd, parsedOk(dot).cwd)
+        val detached = DetachedJobTools.parsed(backgroundCall(dot)) as LinuxRunTool.ParsedResult.Ok
+        assertEquals(parsedOk(omitted).cwd, detached.call.cwd)
+        assertParseFailure(JsonObject(omitted + ("cwd" to JsonPrimitive("/workspace"))), "workspace-relative")
     }
 
     @Test

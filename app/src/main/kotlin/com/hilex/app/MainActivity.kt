@@ -860,6 +860,19 @@ private fun DestinationScreen(
             val context = androidx.compose.ui.platform.LocalContext.current
             com.hilex.app.knowledge.KnowledgeScreen(
                 (context.applicationContext as HelixApplication).knowledge,
+                onDistillAgent = { reference ->
+                    val completion = navController.completionFor(sourceEntry)
+                    try {
+                        com.hilex.app.knowledge.startKnowledgeDistillation(
+                            context,
+                            container.chatService,
+                            reference,
+                            completion::isActive,
+                        ) { completion.complete { navController.openSection(ShellDestination.Sessions.route) } }
+                    } finally {
+                        completion.invalidate()
+                    }
+                },
                 onReference = { references ->
                     val completion = navController.completionFor(sourceEntry)
                     val target = container.chatService.screen.value.openSessionId

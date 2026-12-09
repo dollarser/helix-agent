@@ -92,14 +92,14 @@ internal class KnowledgeAgentAccess(
                 sources
                     .filter {
                         com.hilex.core.policy.ForbiddenContentGuard
-                            .reasonFor(it.extracted.ifBlank { it.rawText }) == null
+                            .reasonFor(it.readableText) == null
                     }.take(8)
                     .map {
-                        val body = it.extracted.ifBlank { it.rawText }
+                        val body = it.readableText
                         val item = entry("source", it.id, it.title, body.take(512), it.state)
                         val start = body.indexOf(query, ignoreCase = true)
                         val hint =
-                            if (start >= 0 && it.extraction.isNotBlank()) {
+                            if (start >= 0 && !it.hasEditedBody && it.extraction.isNotBlank()) {
                                 knowledgeOriginalReadHint(
                                     it.id,
                                     knowledgeSourceRevision(it),
@@ -142,7 +142,7 @@ internal class KnowledgeAgentAccess(
     ): JsonObject? =
         if (kind == "source") {
             sources[id]?.takeIf { it.state != "DELETING" }?.let {
-                val text = it.extracted.ifBlank { it.rawText }
+                val text = it.readableText
                 content(
                     JsonObject(
                         entry(kind, id, it.title, "", it.state) +
@@ -151,12 +151,12 @@ internal class KnowledgeAgentAccess(
                             ("originals" to knowledgeOriginalMetadata(it)) +
                             (
                                 "extraction" to (
-                                    it.extraction.takeIf(String::isNotBlank)?.let(
+                                    it.extraction.takeIf { report -> !it.hasEditedBody && report.isNotBlank() }?.let(
                                         kotlinx.serialization.json.Json::parseToJsonElement,
                                     ) ?: JsonArray(emptyList())
                                 )
                             ) +
-                            ("completeness" to JsonPrimitive(if (it.extracted.isBlank()) "RAW_TEXT" else it.state)),
+                            ("completeness" to JsonPrimitive(it.completeness)),
                     ),
                     text,
                     it.sourceUrl,

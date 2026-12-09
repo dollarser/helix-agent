@@ -217,4 +217,5 @@
     <string name="tool_reason_wait_cancelled">Waiting was cancelled.</string>
     <string name="tool_reason_wait_field">The wait request was rejected. Check the %1$s field.</string>
     <string name="tool_reason_wait_schema">The wait request contains an unsupported or invalid field.</string>
+    <string name="approval_send_image_snapshot">Read one snapshot of this file and send the normalized image to %1$s.</string>
 </resources>

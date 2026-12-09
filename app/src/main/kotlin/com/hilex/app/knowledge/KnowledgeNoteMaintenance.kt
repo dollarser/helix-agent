@@ -26,7 +26,7 @@ class KnowledgeNoteMaintenance internal constructor(
                 current == null || current.state == "DELETING" || current.title.take(160) != frozen.title ||
                     current.sourceUrl.take(2000) != frozen.url || current.receivedAt != frozen.receivedAt ||
                     frozen.completeness !in setOf(current.state, "${current.state}:${current.detail}") ||
-                    knowledgeHash(current.extracted.ifBlank { current.rawText }) != frozen.contentHash
+                    knowledgeHash(current.readableText) != frozen.contentHash
             }
         }
 
@@ -44,7 +44,7 @@ class KnowledgeNoteMaintenance internal constructor(
                 frozen.map { previous ->
                     val current = currentSources.single { it.id == previous.sourceId }
                     check(current.state !in setOf("IMPORTING", "QUEUED", "EXTRACTING", "DELETING"))
-                    val text = current.extracted.ifBlank { current.rawText }
+                    val text = current.readableText
                     previous.copy(
                         title = current.title.take(160),
                         url = current.sourceUrl.take(2000),

@@ -28,7 +28,7 @@ internal fun RootAuthorization(context: Context) {
     var presentation by remember { mutableStateOf(rootGrantPresentation(access.status(), access.cachedAppGrant)) }
     var failed by remember { mutableStateOf(false) }
     var connectRequested by remember { mutableStateOf(false) }
-    LaunchedEffect(access) {
+    LaunchedEffect(access, connectRequested) {
         while (true) {
             presentation =
                 withContext(Dispatchers.IO) { rootGrantPresentation(access.status(), access.cachedAppGrant) }
@@ -40,6 +40,8 @@ internal fun RootAuthorization(context: Context) {
                     } catch (_: IllegalStateException) {
                         failed = true
                     }
+                } else {
+                    failed = true
                 }
             }
             delay(750)
@@ -58,7 +60,7 @@ internal fun RootAuthorization(context: Context) {
                     R.string.device_access_root_authorize
                 },
             ),
-        enabled = presentation.canRequest,
+        enabled = presentation.canRequest && !connectRequested,
     ) {
         try {
             if (presentation.reuseGrant) {

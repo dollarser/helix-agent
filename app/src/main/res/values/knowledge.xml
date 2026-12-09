@@ -1,8 +1,9 @@
 <resources>
-    <string name="knowledge_summary">Source notes / single-source summary (review before saving)</string>
+    <string name="knowledge_shared_web_page">Web page</string>
+    <string name="knowledge_shared_site_page">Page from %1$s</string>
+    <string name="knowledge_shared_x_post">X post</string>
+    <string name="knowledge_source_note">Note</string>
     <string name="knowledge_sources">Source library · originals remain separate from knowledge notes</string>
-    <string name="knowledge_source_disclosure">Sender-supplied source information; not independently verified.</string>
-    <string name="knowledge_save_summary">Save summary on this device</string>
     <string name="knowledge_nav_description">Collected sources, search and citations</string>
     <string name="nav_knowledge">Knowledge</string>
     <string name="knowledge_empty">Add a note, or collect text, links, images and files through system sharing.</string>
@@ -32,11 +33,11 @@
     <string name="knowledge_pending_close">Later</string>
     <string name="knowledge_note_save_failed">Could not confirm the save, or the file changed. Your edits are still here. Reopen the document to check before trying again.</string>
     <string name="knowledge_original_unavailable">Could not open this document. Try reopening or importing the file.</string>
-    <string name="knowledge_share_stay">Stay in Helix</string>
+    <string name="knowledge_share_stay">Stay in Hilex</string>
     <string name="knowledge_share_return">Return to previous app</string>
     <string name="knowledge_capture_saved">Source saved</string>
     <string name="knowledge_capture_duplicate">Source already saved</string>
     <string name="knowledge_view_original">View original</string>
-    <string name="knowledge_post_unavailable">The full public post could not be verified. The original share is still available.</string>
-    <string name="knowledge_post_unverified">X made the text below public, but did not confirm it is the full post.</string>
+    <string name="knowledge_post_unavailable">Post text unavailable.</string>
+    <string name="knowledge_post_unverified">Public preview · May be incomplete</string>
 </resources>

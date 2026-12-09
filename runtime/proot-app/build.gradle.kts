@@ -42,7 +42,41 @@ val prepareRootfs =
             nativeLoader.asFile.absolutePath,
         )
     }
-tasks.named("preBuild") { dependsOn(prepareRootfs) }
+tasks.named("preBuild") { dependsOn(prepareRootfs, ":runtime:proot-core:verifyPackagedRuntimeElf") }
+
+// Android extracts lib*.so entries into the package manager's read-only install directory.
+// These three entries carry interpreter source/data and are never loaded as ELF libraries.
+val scriptSdkDirectory = layout.buildDirectory.dir("generated/script-sdk-jni")
+val prepareScriptSdk =
+    tasks.register<Sync>("prepareScriptSdk") {
+        from(layout.projectDirectory.dir("src/main/script-tools")) {
+            into("arm64-v8a")
+            rename("__init__.py", "libhilex_sdk_python.so")
+            rename("index.mjs", "libhilex_sdk_node.so")
+            rename("package.json", "libhilex_sdk_package.so")
+        }
+        into(scriptSdkDirectory)
+    }
+val alpineToolsDirectory = layout.buildDirectory.dir("generated/alpine-tools-jni")
+val prepareAlpineTools =
+    tasks.register<Exec>("prepareAlpineTools") {
+        val vendor = layout.projectDirectory.dir("vendor/alpine")
+        val notices = layout.projectDirectory.dir("src/main/assets/runtime/licenses")
+        val script = rootProject.file("scripts/prepare-alpine-tools.py")
+        inputs.files(vendor.asFileTree.matching { include("inputs.lock.json", "*/*.apk") })
+        inputs.files(notices.asFileTree.matching { include("Alpine-*-COPYING.txt") })
+        inputs.file(script)
+        outputs.dir(alpineToolsDirectory)
+        commandLine(
+            "python3",
+            "-I",
+            script.absolutePath,
+            vendor.file("inputs.lock.json").asFile.absolutePath,
+            notices.asFile.absolutePath,
+            alpineToolsDirectory.get().asFile.absolutePath,
+        )
+    }
+tasks.named("preBuild") { dependsOn(prepareScriptSdk, prepareAlpineTools) }
 
 val runtimeAssetsDirectory = layout.buildDirectory.dir("generated/runtime-assets")
 val prepareRuntimeAssets =
@@ -56,6 +90,8 @@ tasks.named("preBuild") { dependsOn(prepareRuntimeAssets) }
 
 extensions.configure<LibraryExtension> {
     sourceSets.getByName("main") {
+        jniLibs.directories.add(scriptSdkDirectory.get().asFile.absolutePath)
+        jniLibs.directories.add(alpineToolsDirectory.get().asFile.absolutePath)
         jniLibs.directories.add(
             ffmpegDirectory
                 .get()
@@ -75,7 +111,14 @@ extensions.configure<LibraryExtension> {
         )
     }
     packaging.jniLibs.keepDebugSymbols +=
-        setOf("**/libav*.so", "**/libsw*.so", "**/libhelix_ffmpeg.so", "**/libhelix_ffprobe.so")
+        setOf(
+            "**/libhilex_sdk_*.so",
+            "**/libhilex_alpine_*.so",
+            "**/libav*.so",
+            "**/libsw*.so",
+            "**/libhelix_ffmpeg.so",
+            "**/libhelix_ffprobe.so",
+        )
 }
 
 android {

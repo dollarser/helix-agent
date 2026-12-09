@@ -31,8 +31,7 @@ import java.security.MessageDigest
  * binaries) drive the real installer on-device.
  *
  * The APP's assets are used (the main APK carries `runtime/`); the page size is
- * measured from the device so the ELF `PT_LOAD` pre-activation check exercises
- * the real page-size dimension (4 KiB emulators here; 16 KiB is HXA-086).
+ * measured from the device to check compatibility with the packaged runtime.
  */
 @RunWith(AndroidJUnit4::class)
 class ProotInstallerDeviceTest {
@@ -152,7 +151,7 @@ class ProotInstallerDeviceTest {
         val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
         val buffer = ByteArray(65536)
-        RootFsCompression.open({ context.assets.open("runtime/rootfs/$name") }, component.size).use { input ->
+        RootFsCompression.open { context.assets.open("runtime/rootfs/$name") }.use { input ->
             while (true) {
                 val n = input.read(buffer)
                 if (n < 0) break
@@ -201,7 +200,7 @@ class ProotInstallerDeviceTest {
                     .exists(dir.toPath().resolve(p), java.nio.file.LinkOption.NOFOLLOW_LINKS),
             )
         }
-        // The smoke actually scanned the real tree on the real page size.
+        // Activation checked the extracted layout and the measured device page size.
         assertEquals(SmokeStatus.PASSED, success.smoke.status)
         assertTrue(success.smoke.failures.isEmpty())
         assertTrue("expected >1000 real members, got ${success.members}", success.members > 1000)
@@ -250,10 +249,10 @@ class ProotInstallerDeviceTest {
         val pageSize = pageSizeBytes()
         val first = "inst_" + "aa".repeat(6)
         assertTrue(RootFsInstaller.install(defaultRequest(lock, pageSize, first)) is InstallOutcome.Success)
-        // flip exactly one byte at offset 4096 (inside a later member header)
+        // flip exactly one byte at offset 1 (inside the first tar header)
         val outcome =
             RootFsInstaller.install(
-                corruptedRequest(lock, pageSize, "inst_" + "bb".repeat(6), atOffset = 4096),
+                corruptedRequest(lock, pageSize, "inst_" + "bb".repeat(6), atOffset = 1),
             )
         assertTrue("expected failure, got $outcome", outcome is InstallOutcome.Failure)
         assertEquals("archive", (outcome as InstallOutcome.Failure).stage)
@@ -273,6 +272,8 @@ class ProotInstallerDeviceTest {
         val lock = installedLock()
         val pageSize = pageSizeBytes()
         val root = runtimeDir()
+        val active = "inst_" + "aa".repeat(6)
+        assertTrue(RootFsInstaller.install(defaultRequest(lock, pageSize, active)) is InstallOutcome.Success)
         File(root, "inst_" + "ff".repeat(6)).mkdirs()
         File(root, ".partial-crash").mkdirs()
         val id = "inst_" + "cc".repeat(6)
@@ -281,7 +282,7 @@ class ProotInstallerDeviceTest {
         val swept = (outcome as InstallOutcome.Success).swept.sorted()
         assertEquals(listOf(".partial-crash", "inst_" + "ff".repeat(6)), swept)
         assertEquals(
-            listOf(id, "state"),
+            listOf(active, id, "state"),
             root
                 .listFiles()
                 .orEmpty()
@@ -298,10 +299,8 @@ class ProotInstallerDeviceTest {
         val name = ProotRuntimeInstaller.embeddedArchiveName(lock)
         val members =
             RootFsCompression
-                .open(
-                    { context.assets.open("runtime/rootfs/$name") },
-                    requireNotNull(lock.component("alpine-rootfs")).size,
-                ).use { TarStream.scan(it) }
+                .open { context.assets.open("runtime/rootfs/$name") }
+                .use { TarStream.scan(it) }
         assertEquals(2692, members.size)
     }
 }

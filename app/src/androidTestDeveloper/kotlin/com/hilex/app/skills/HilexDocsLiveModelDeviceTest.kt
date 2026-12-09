@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** One bounded read-only guide journey against the explicitly selected local model server. */
-class HelixDocsLiveModelDeviceTest {
+class HilexDocsLiveModelDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val c get() = app.appContainer
 
@@ -31,14 +31,14 @@ class HelixDocsLiveModelDeviceTest {
             val args =
                 androidx.test.platform.app.InstrumentationRegistry
                     .getArguments()
-            val port = requireNotNull(args.getString("helixDocsPort")).toInt()
-            val model = requireNotNull(args.getString("helixDocsModel"))
+            val port = requireNotNull(args.getString("hilexDocsPort")).toInt()
+            val model = requireNotNull(args.getString("hilexDocsModel"))
             require(model == "Qwen3.8-27B")
             val provider =
                 c.providerService.create(
                     ProviderDraft(
                         "generic-openai",
-                        "Helix Docs acceptance fixture",
+                        "Hilex Docs acceptance fixture",
                         ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
                         NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
                         model,
@@ -51,12 +51,12 @@ class HelixDocsLiveModelDeviceTest {
             var session: String? = null
             try {
                 check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
-                session = c.chatService.createSession("Helix docs acceptance", provider, model)
+                session = c.chatService.createSession("Hilex docs acceptance", provider, model)
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 4096))
                 c.chatService.sendTestMessage(
                     session,
-                    "Use Helix's built-in versioned user guide only. Discover it, read its manifest and " +
+                    "Use Hilex's built-in versioned user guide only. Discover it, read its manifest and " +
                         "index, then read the relevant section. State the documented preview version, " +
                         "distribution(s), exact section ID and heading, full guide revision hash, and " +
                         "whether the channel section says the preview is debug-signed or store-ready. " +
@@ -182,8 +182,8 @@ class HelixDocsLiveModelDeviceTest {
                         "cannot determine",
                     ).any { it in normalized },
                 )
-                println("HELIX_DOCS_LIVE_MODEL=PASS model=$model calls=${calls.map { it.name }} paths=$paths")
-                println("HELIX_DOCS_LIVE_ANSWER=$response")
+                println("HILEX_DOCS_LIVE_MODEL=PASS model=$model calls=${calls.map { it.name }} paths=$paths")
+                println("HILEX_DOCS_LIVE_ANSWER=$response")
             } finally {
                 c.chatService.stop()
                 c.chatService.closeSession()

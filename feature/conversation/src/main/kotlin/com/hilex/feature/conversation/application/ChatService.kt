@@ -598,6 +598,7 @@ class ChatService(
      * is cleared.
      */
     @Volatile
+    private var pendingProviderSnapshot: String? = null
     private var pendingEgress: EgressDisclosure.EgressTarget? = null
 
     /**
@@ -1158,7 +1159,11 @@ class ChatService(
         }
     }
 
-    /** Trusted library navigation command. Preserves the target composer; never creates a Turn. */
+    fun saveDistilledReply(
+        sessionId: String,
+        messageId: String,
+    ) = workScope.async { knowledge.saveReply(sessionId, messageId, asKnowledge = true) }
+
     fun saveReplyAsNote(
         sessionId: String,
         messageId: String,
@@ -1897,24 +1902,6 @@ class ChatService(
 
     fun pendingComposerSubmission(): ChatSubmission? = pendingSubmission
 
-    /**
-     * The send intent. Order (fail-closed, user-visible):
-     * 1. session has a provider; 2. the provider passed its connection test;
-     * 3. HTTP is warning-only; 4. the attachment send
-     *    gate (staged attachments re-verified against their bound snapshots — any
-     *    unsupported / tampered / missing attachment blocks before any egress);
-     * 5. the egress disclosure gate (forbidden content rejected; high-sensitivity
-     *    held for per-send confirmation — [confirmSend]; a staged attachment always
-     *    maps to high-sensitivity file text, so a send carrying one is NEVER
-     *    auto-passed).
-     *
-     * A send with no staged attachments reproduces the pre-attachment pure-text
-     * path exactly (the same egress decide over the typed text — no regression).
-     *
-     * The whole gate runs on this service's IO scope: the provider reads are
-     * Room reads and must never run on the UI thread. The UI may call from
-     * any thread; the visible outcome arrives via [screen].
-     */
     @Suppress("ReturnCount") // draft admission keeps each rejected state explicit
     fun compactContext(focus: String? = null) {
         if (_screen.value.isDraft || _screen.value.isSending || stagedAttachments.isNotEmpty()) return
@@ -2172,13 +2159,21 @@ class ChatService(
             }
         }
 
-    fun sendSubmission(request: ChatSubmission): kotlinx.coroutines.Deferred<ChatSubmissionReceipt> {
-        val snapshot = request.copy(attachmentIds = request.attachmentIds.toList())
+    fun sendSubmission(
+        request: ChatSubmission,
+        attachmentDestination: String? = null,
+    ): kotlinx.coroutines.Deferred<ChatSubmissionReceipt> {
+        val snapshot =
+            request.copy(
+                attachmentIds = request.attachmentIds.toList(),
+                knowledgeReferences = request.knowledgeReferences.toList(),
+                skillActivations = request.skillActivations.toList(),
+            )
         return sessionActions.submit {
             submissionGate.withLock {
                 if (openSessionId == snapshot.sessionId) showLatestMessages()
                 val blockedEpoch = _screen.value.blockedReasonEpoch
-                val outcome = submissionAttempt { admitSubmission(snapshot) }
+                val outcome = submissionAttempt { admitSubmission(snapshot, attachmentDestination) }
                 val receipt = ChatSubmissionReceipt(snapshot, outcome)
                 if (outcome is ChatSubmissionOutcome.Accepted || outcome is ChatSubmissionOutcome.Enqueued) {
                     clearAcceptedSubmissionBlock(snapshot.sessionId, blockedEpoch)
@@ -2202,7 +2197,10 @@ class ChatService(
         }
 
     @Suppress("ReturnCount", "CyclomaticComplexMethod") // Explicit identity and draft admission guards.
-    private suspend fun admitSubmission(request: ChatSubmission): ChatSubmissionOutcome {
+    private suspend fun admitSubmission(
+        request: ChatSubmission,
+        attachmentDestination: String?,
+    ): ChatSubmissionOutcome {
         if (openSessionId != request.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
         completedSubmission(request)?.let { return it }
         if (pendingInputResume != null) return ChatSubmissionOutcome.Rejected("CONFIRMATION_PENDING")
@@ -2254,10 +2252,10 @@ class ChatService(
 
                 MessageRevisionAvailability.READY -> Unit
             }
-            return sendNow(request.text, submission = request)
+            return sendNow(request.text, submission = request, attachmentDestination = attachmentDestination)
         }
         if (openSessionId != request.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
-        return sendNow(request.text, submission = request)
+        return sendNow(request.text, submission = request, attachmentDestination = attachmentDestination)
     }
 
     private suspend fun referenceModelProblem(
@@ -2350,6 +2348,7 @@ class ChatService(
         goalId: String? = null,
         submission: ChatSubmission? = null,
         textOnly: Boolean = false,
+        attachmentDestination: String? = null,
     ): ChatSubmissionOutcome {
         val text =
             com.hilex.feature.conversation.application.input.skillInputText(
@@ -2399,7 +2398,22 @@ class ChatService(
         if (!providers.chatSelectable(providerId)) {
             return submissionBlocked(str(ConversationR.string.chat_blocked_provider_untested))
         }
-        val target = providers.egressTargetFor(providerId)
+        val destination =
+            if (staged.isNotEmpty() ||
+                hasReference
+            ) {
+                providers.attachmentDestination(providerId, session.modelId)
+            } else {
+                null
+            }
+        val boundSnapshot = destination?.providerSnapshot
+        if (attachmentDestination != null && attachmentDestination != boundSnapshot) {
+            return submissionBlocked(str(R.string.chat_blocked_egress_target_changed))
+        }
+        if (request.attachmentIds != staged.map { it.artifactId }) {
+            return submissionBlocked(str(R.string.chat_blocked_attachments_changed))
+        }
+        val target = destination?.target ?: providers.egressTargetFor(providerId)
         // HXA-055, before the gate: a staged image whose on-device normalization failed at
         // staging is local-only (save/preview) — block with the actionable reason, and no
         // raw bytes may ever reach the wire as a fallback.
@@ -2439,7 +2453,16 @@ class ChatService(
         ) {
             return submissionBlocked(str(ConversationR.string.knowledge_reference_changed))
         }
-        val outcome = AttachmentSendAdmission.admit(gate, text, target, strings, reference, request.knowledgeReferences)
+        val outcome =
+            AttachmentSendAdmission.admit(
+                gate,
+                text,
+                target,
+                strings,
+                reference,
+                request.knowledgeReferences,
+                destinationBoundSend = attachmentDestination != null,
+            )
         return when (outcome) {
             is AttachmentSendAdmission.Outcome.Blocked -> {
                 // The staged attachments STAY pending: the user removes the problem file
@@ -2449,7 +2472,8 @@ class ChatService(
 
             is AttachmentSendAdmission.Outcome.Egress -> {
                 applyEgressDecision(
-                    outcome.decision,
+                    outcome,
+                    boundSnapshot,
                     staged,
                     text,
                     providerId,
@@ -2471,16 +2495,11 @@ class ChatService(
         text.isBlank() &&
             (startingGoal || (!hasReference && !hasAttachments))
 
-    /**
-     * Applies the egress decision of an admitted send (ADR-0014 §5). Proceed is reachable ONLY
-     * with no staged attachment (a FileText source always forces Confirm) — otherwise it is a
-     * construction bug and fails closed. Confirm holds the send for per-send confirmation and
-     * BINDS the approval to the exact [target] shown in the dialog (the staged attachments
-     * STAY pending; the confirm path re-materializes them). Rejected blocks.
-     */
+    /** A bound Send and an explicit disclosure confirmation share the same attachment delivery checks. */
     @Suppress("ReturnCount", "LongParameterList") // The immutable submission binds the existing egress gates.
     private suspend fun applyEgressDecision(
-        decision: EgressDisclosure.Decision,
+        egress: AttachmentSendAdmission.Outcome.Egress,
+        boundSnapshot: String?,
         staged: List<StagedAttachmentCandidate>,
         text: String,
         providerId: String,
@@ -2490,18 +2509,23 @@ class ChatService(
         reference: ConversationReferenceSnapshotInput?,
     ): ChatSubmissionOutcome {
         if (openSessionId != submission.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
-        return when (decision) {
+        return when (val decision = egress.decision) {
             EgressDisclosure.Decision.Proceed -> {
-                if (staged.isNotEmpty() || reference != null || submission.knowledgeReferences.isNotEmpty()) {
-                    // Unreachable by construction; fail closed so a staged file/reference is never
-                    // silently dropped from the outgoing request or skips its disclosure.
-                    return submissionBlocked(str(R.string.chat_blocked_egress_unconfirmed))
+                if (staged.isEmpty()) {
+                    submitMessageTurn(submission, text, providerId, goalId, reference = reference)
+                } else {
+                    submitVerifiedAttachments(
+                        text,
+                        providerId,
+                        submission.attachmentIds,
+                        target,
+                        goalId,
+                        submission,
+                        reference,
+                        boundSnapshot,
+                        verified = egress.attachments,
+                    )
                 }
-                // A pure-text Proceed carries NO attachments, so it clears none: the staged
-                // list is already empty (the snapshot above), and a file picked in the microsecond
-                // since that snapshot is the user's for the NEXT send — a send is never a silent
-                // drop. (The confirm path clears exactly the approved set, not the live list.)
-                submitMessageTurn(submission, text, providerId, goalId, reference = reference)
             }
 
             is EgressDisclosure.Decision.Confirm -> {
@@ -2514,6 +2538,7 @@ class ChatService(
                     // never leave the device; an old confirmation is never reusable.
                     pendingGoalId = goalId
                     pendingSend = text
+                    pendingProviderSnapshot = boundSnapshot
                     pendingEgress = target
                     pendingAttachmentIds = staged.map { it.artifactId }
                     pendingReference = reference
@@ -2578,6 +2603,7 @@ class ChatService(
         // Capture the approved target AND attachment set BEFORE clearing the pending state: the
         // binding checks below compare the LIVE target and the CURRENT staged set against exactly
         // what the dialog showed.
+        val boundSnapshot = pendingProviderSnapshot
         val approvedTarget = pendingEgress
         val approvedAttachmentIds = pendingAttachmentIds
         val approvedReference = pendingReference
@@ -2587,6 +2613,7 @@ class ChatService(
         pendingSubmission = null
         pendingGoalId = null
         pendingSend = null
+        pendingProviderSnapshot = null
         pendingEgress = null
         pendingAttachmentIds = emptyList()
         pendingReference = null
@@ -2604,6 +2631,8 @@ class ChatService(
         val liveTarget =
             try {
                 providers.egressTargetFor(providerId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 // The provider row vanished between the dialog and this tap: fail closed.
                 return submissionBlocked(str(R.string.chat_blocked_egress_target_changed))
@@ -2617,7 +2646,7 @@ class ChatService(
         }
         // Delegate the staged-attachment handling (enumeration drift check + re-verify + launch);
         // a pure-text pending (no staged) takes the exact pre-attachment path (no regression).
-        return confirmStagedSend(
+        return submitVerifiedAttachments(
             text,
             providerId,
             approvedAttachmentIds,
@@ -2625,20 +2654,13 @@ class ChatService(
             goalId,
             request,
             approvedReference,
+            boundSnapshot,
         )
     }
 
-    /**
-     * The confirmed, target-bound send of a pending send's staged attachments (ADR-0014 §5), run
-     * AFTER [confirmSendNow]'s provider/target drift re-checks. The current staged set
-     * must EXACTLY match [approvedAttachmentIds] (the set the dialog enumerated) — any drift
-     * blocks with a re-send, so a file never shown in the dialog never leaves and a removed one is
-     * not silently turned into a pure-text send. A ready set is re-verified (re-hash + credential
-     * scan), cleared (exactly the approved ids), and launched; both-empty (pure text) is the exact
-     * pre-attachment path (no regression).
-     */
+    /** Recheck the approved attachment set and bind its verified contents to this submission. */
     @Suppress("ReturnCount", "LongMethod") // one fail-closed early return per staged-set gate
-    private suspend fun confirmStagedSend(
+    private suspend fun submitVerifiedAttachments(
         text: String,
         providerId: String,
         approvedAttachmentIds: List<String>,
@@ -2646,6 +2668,8 @@ class ChatService(
         goalId: String?,
         submission: ChatSubmission,
         reference: ConversationReferenceSnapshotInput?,
+        boundSnapshot: String?,
+        verified: List<AttachmentMaterialization>? = null,
     ): ChatSubmissionOutcome {
         // A question answer has its own text-only input identity, independent of the composer.
         val questionAnswer =
@@ -2661,7 +2685,14 @@ class ChatService(
                     ?: return submissionBlocked(str(ConversationR.string.chat_blocked_attachments_changed))
             }
         if (staged.isEmpty()) {
-            return submitMessageTurn(submission, text, providerId, goalId, reference = reference)
+            return submitMessageTurn(
+                submission,
+                text,
+                providerId,
+                goalId,
+                reference = reference,
+                boundSnapshot = boundSnapshot,
+            )
         }
         // HXA-055: a staged image whose on-device normalization failed at staging time is
         // local-only (save/preview) — the send is blocked with the actionable reason, and no
@@ -2674,7 +2705,7 @@ class ChatService(
         // AND re-scan the FULL content for credential shapes — fail closed if any file
         // changed, vanished or carries a credential in the meantime.
         val materialized =
-            reVerifyStagedForEgress(staged, text, liveTarget)
+            verified ?: reVerifyStagedForEgress(staged, text, liveTarget)
                 ?: return ChatSubmissionOutcome.Rejected("ATTACHMENT_VERIFICATION_FAILED")
         // HXA-055 (ADR-0014 §4): an image leaves ONLY when the target provider's vision
         // capability is CONFIRMED — a real probe (the connection test's phase 5) or a
@@ -2714,6 +2745,7 @@ class ChatService(
                 providerId = providerId,
                 attachments = bindings.map { AttachmentBindingIntent(it.artifactId, it.boundSha256) },
                 goalId = goalId,
+                boundSnapshot = boundSnapshot,
                 reference = reference,
             )
         if (isAcceptedInput(outcome)) {
@@ -2831,6 +2863,7 @@ class ChatService(
         pendingSubmission = null
         pendingGoalId = null
         pendingSend = null
+        pendingProviderSnapshot = null
         pendingEgress = null
         pendingAttachmentIds = emptyList()
         pendingReference = null
@@ -2950,7 +2983,7 @@ class ChatService(
                 )
             // Consume the old button before admission. Failure/confirmation cannot cause an automatic replay.
             humanHandoff.record(turnId, HumanHandoffState.SUBMITTED)
-            val outcome = submissionAttempt { admitSubmission(request) }
+            val outcome = submissionAttempt { admitSubmission(request, attachmentDestination = null) }
             refreshScreen()
             outcome
         }
@@ -3238,6 +3271,7 @@ class ChatService(
         expectedSessionId: String? = null,
         revisedMessageId: String? = null,
         regenerateMessageId: String? = null,
+        boundSnapshot: String? = null,
     ): Boolean {
         val session = currentSession() ?: return false
         if (expectedSessionId != null && session.id != expectedSessionId) return false
@@ -3279,6 +3313,7 @@ class ChatService(
                     clientRequestId = clientRequestId ?: idGenerator(),
                     revisedMessageId = revisedMessageId,
                     regenerateMessageId = regenerateMessageId,
+                    expectedProviderSnapshot = boundSnapshot,
                     continuousGoal = control.mode == AgentMode.GOAL || goalId != null,
                     goalBudgets = control.goalBudgets,
                     directUserRequest = !isBudgetContinuation && retryTurnId == null && !text.isNullOrBlank(),
@@ -3306,6 +3341,7 @@ class ChatService(
         goalId: String?,
         attachments: List<AttachmentBindingIntent> = emptyList(),
         reference: ConversationReferenceSnapshotInput? = null,
+        boundSnapshot: String? = null,
     ): ChatSubmissionOutcome {
         if (reference != null) {
             try {
@@ -3315,7 +3351,7 @@ class ChatService(
             }
         }
         if (submission.revisedMessageId == null && goalId == null) {
-            return acceptSessionInput(submission, providerId, attachments, reference)
+            return acceptSessionInput(submission, providerId, attachments, reference, boundSnapshot)
         }
         if (submission.knowledgeReferences.isNotEmpty()) {
             return submissionBlocked(
@@ -3332,6 +3368,7 @@ class ChatService(
                 goalId = goalId,
                 clientRequestId = submission.clientRequestId,
                 expectedSessionId = submission.sessionId,
+                boundSnapshot = boundSnapshot,
                 revisedMessageId = submission.revisedMessageId,
             )
         return if (!started) {
@@ -3552,6 +3589,7 @@ class ChatService(
         providerId: String,
         attachments: List<AttachmentBindingIntent>,
         reference: ConversationReferenceSnapshotInput?,
+        boundSnapshot: String?,
     ): ChatSubmissionOutcome {
         if (!validKnowledgeReferences(
                 request,
@@ -3562,7 +3600,7 @@ class ChatService(
         if (!validSkillActivations(request.sessionId, request.skillActivations)) {
             return submissionBlocked("SKILL_ACTIVATION_UNAVAILABLE")
         }
-        val accepted = persistSessionInput(request, providerId, attachments, reference)
+        val accepted = persistSessionInput(request, providerId, attachments, reference, boundSnapshot)
         if (accepted is InputAcceptance.Rejected) return ChatSubmissionOutcome.Rejected(accepted.reason)
         refreshSessions()
         val input = (accepted as InputAcceptance.Accepted).receipt
@@ -3599,12 +3637,19 @@ class ChatService(
         providerId: String,
         attachments: List<AttachmentBindingIntent>,
         reference: ConversationReferenceSnapshotInput?,
+        boundSnapshot: String?,
     ): InputAcceptance {
         val session = requireNotNull(catalog.selection(request.sessionId))
         val facts = providerSnapshot(providerId, session.modelId)
+        if (boundSnapshot != null && (facts != boundSnapshot || session.providerId != providerId)) {
+            return InputAcceptance.Rejected(str(R.string.chat_blocked_egress_target_changed))
+        }
         val modelId = session.modelId ?: providers.defaultModel(providerId)
         val selected = sessionRunControls.ensure(request.sessionId, clock.now().toEpochMilli())
         return synchronized(turnGate) {
+            if (attachments.isNotEmpty() && !stagedAttachmentsMatch(request)) {
+                return@synchronized InputAcceptance.Rejected("ATTACHMENTS_CHANGED")
+            }
             val active = turnEngine.liveExecution.active(request.sessionId)
             val stopped = active?.let { turnHistory.turn(it.turnId)?.state == TurnState.CANCELLING } == true
             if (stopped) return@synchronized InputAcceptance.Rejected("TURN_CANCELLING")
@@ -3645,6 +3690,10 @@ class ChatService(
             )
         }
     }
+
+    private fun stagedAttachmentsMatch(request: ChatSubmission): Boolean =
+        openSessionId == request.sessionId &&
+            inputState.snapshotForSend(request.sessionId, request.attachmentIds) != null
 
     private fun inputControlForAcceptance(
         request: ChatSubmission,

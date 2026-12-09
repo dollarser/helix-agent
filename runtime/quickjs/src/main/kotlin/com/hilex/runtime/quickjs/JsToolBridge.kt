@@ -113,7 +113,7 @@ internal object JsToolBridge {
         ) {
             if (peer == null) {
                 js.evaluate(
-                    "globalThis.helix = Object.freeze({call() {return $UNAVAILABLE;}," +
+                    "globalThis.hilex = Object.freeze({call() {return $UNAVAILABLE;}," +
                         "async callAsync() {return $UNAVAILABLE;}});",
                     "helix-task-tools.js",
                 )
@@ -149,7 +149,7 @@ internal object JsToolBridge {
 
     private val BOOTSTRAP =
         """
-        globalThis.helix = (() => {
+        globalThis.hilex = (() => {
           let sequence = 0;
           const bridge = app_cash_zipline_outboundChannel;
           const rpc = frame => JSON.parse(bridge.call('helix-tool:' + JSON.stringify(frame)));

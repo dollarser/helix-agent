@@ -156,11 +156,13 @@ internal class KnowledgeReferenceFixture(
         }
     val contentStore = FileContentStore(root)
     val history = SessionHistoryRepository(dao, contentStore)
+    var requestId: String? = null
     val backend =
         KnowledgeToolBackend(
             history,
             { id -> input.takeIf { it.inputId == id } },
             library,
+            { requestId },
         )
 
     init {

@@ -69,11 +69,12 @@ object LinuxRunTool {
     private const val MAX_FILES_PER_JOB: Int = 64
 
     internal const val LINUX_PATH_HELP =
-        "Alpine: /workspace is the approved directory; /sdcard aliases the primary shared volume when authorized. "
+        "Alpine /tmp is per job. Save files for later jobs or view_image " +
+            "under the approved /workspace. /sdcard maps authorized primary shared storage. "
 
     internal const val SCRIPT_TOOL_HELP =
-        "With user-enabled delegation: Python `import helix; helix.call(name, args)`; " +
-            "Node `import {call} from '/tmp/helix.mjs'; await call(name, args)`. Normal tool authorization applies."
+        "With user-enabled delegation: Python `import hilex; hilex.call(name, args)`; " +
+            "Node `import {call} from 'hilex'; await call(name, args)`. Normal tool authorization applies."
 
     private val commandSchema = inputSchema()
     private val commandFields = (commandSchema.getValue("properties") as JsonObject).keys
@@ -141,7 +142,7 @@ object LinuxRunTool {
                     "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
                     LINUX_PATH_HELP + "Cancellation does not undo writes. " +
                     "Listing files does not limit OS access. " +
-                    "Supply every command as one script string passed to /bin/bash -c. " +
+                    "Pass one script string to /bin/bash -c. " +
                     "Android shell (app UID): PATH=/system/bin /system/bin/sh -c 'getprop ro.product.model'. " +
                     "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
@@ -158,7 +159,11 @@ object LinuxRunTool {
             idempotency = Idempotency.NON_IDEMPOTENT,
             executionTarget = ExecutionTargetType.LOCAL_PROOT,
             origin = ToolOrigin.BuiltInOrigin,
-            discovery = ToolDiscoveryHints(category = "code"),
+            discovery =
+                ToolDiscoveryHints(
+                    category = "code",
+                    keywords = setOf("ffmpeg", "ffprobe", "video", "extract frames"),
+                ),
         )
 
     @Suppress("LongMethod") // the schema is the contract: every field is a review surface
@@ -211,8 +216,8 @@ object LinuxRunTool {
                             put(
                                 "description",
                                 JsonPrimitive(
-                                    "Optional existing workspace-relative directory, e.g. src/main. " +
-                                        "No absolute paths or ../ escapes.",
+                                    "Existing workspace-relative directory, e.g. src/main. " +
+                                        "Omit or use . for the workspace root. No absolute paths or ../ escapes.",
                                 ),
                             )
                         },
@@ -459,7 +464,8 @@ object LinuxRunTool {
         clampToCallDeadline: Boolean = true,
     ): ParsedResult {
         val args = call.args
-        val cwd = (args["cwd"] as? JsonPrimitive)?.content.orEmpty()
+        val requestedCwd = (args["cwd"] as? JsonPrimitive)?.content.orEmpty()
+        val cwd = if (command is ProotJobCommand.Script && requestedCwd == ".") "" else requestedCwd
         if (cwd.isNotEmpty()) {
             try {
                 com.hilex.runtime.proot.core.JobPath

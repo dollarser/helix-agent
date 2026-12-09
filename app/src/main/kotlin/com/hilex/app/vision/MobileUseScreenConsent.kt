@@ -100,8 +100,10 @@ class MobileUseScreenConsent(
         id: String,
     ): Boolean = requestId(image, config) == id
 
+    fun isScreenImage(image: ImageReference): Boolean = isScreenArtifact(image.ref.value)
+
     @Synchronized
-    fun isScreenImage(image: ImageReference): Boolean = sources.forArtifact(image.ref.value) != null
+    fun isScreenArtifact(artifactId: String): Boolean = sources.forArtifact(artifactId) != null
 
     private fun currentScope(session: String): String? =
         scopeForConversation(session)

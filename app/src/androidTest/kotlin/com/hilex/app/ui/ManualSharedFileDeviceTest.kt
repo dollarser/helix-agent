@@ -43,33 +43,7 @@ class ManualSharedFileDeviceTest {
             folder.resolve("original.txt").writeText("user file")
             val manager = compose.container().fileManager
             val scope = SharedStorageAccess.SCOPE_ID
-            val pipeline = compose.container().toolPipeline
-            val descriptor =
-                pipeline.registry.resolve(
-                    com.hilex.core.model
-                        .ToolName("read"),
-                    com.hilex.core.model
-                        .ToolVersion(1),
-                )
-            val result =
-                pipeline.registry.executor(descriptor.name, descriptor.version).execute(
-                    com.hilex.tools.framework.ExecutableToolCall(
-                        toolCallId = "manual-boundary",
-                        toolName = "read",
-                        toolVersion = "1",
-                        args =
-                            kotlinx.serialization.json.buildJsonObject {
-                                put("path", kotlinx.serialization.json.JsonPrimitive("scope:$scope:$name/original.txt"))
-                            },
-                        executionTarget = com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
-                        deadline =
-                            java.time.Instant
-                                .now()
-                                .plusSeconds(10),
-                        cancel = com.hilex.core.model.NoCancellation,
-                    ),
-                )
-            assertTrue(result is com.hilex.tools.framework.ToolExecutorResult.Failed)
+            verifyExternalReadDenial(compose.container(), "$name/original.txt")
             assertTrue(manager.makeDirectory(scope, name, "destination") is FileOpResult.Ok)
             assertTrue(
                 manager.copy(scope, "$name/original.txt", "$name/destination/copy.txt", false) is FileOpResult.Ok,
@@ -89,7 +63,7 @@ class ManualSharedFileDeviceTest {
                     .isNotEmpty()
             }
             compose.onNodeWithTag("files-entry-original.txt").performTouchInput { longClick() }
-            compose.onNodeWithTag("files-batch-rename").performScrollTo().performClick()
+            compose.onNodeWithTag("files-entry-rename").performClick()
             compose.onNodeWithTag("files-rename-field").performTextReplacement("renamed.txt")
             compose.onNodeWithTag("files-rename-confirm").performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
@@ -99,9 +73,17 @@ class ManualSharedFileDeviceTest {
                     ).fetchSemanticsNodes()
                     .isNotEmpty()
             }
+            assertFalse(folder.resolve("original.txt").exists())
+            assertEquals("user file", folder.resolve("renamed.txt").readText())
+            compose.onNodeWithTag("files-entry-actions-renamed.txt").performClick()
+            compose.onNodeWithTag("files-entry-delete").performClick()
+            compose.onNodeWithTag("files-permanent-delete-confirm").assertExists()
+            androidx.test.espresso.Espresso
+                .pressBack()
+            compose.onNodeWithTag("files-permanent-delete-confirm").assertDoesNotExist()
+            assertEquals("user file", folder.resolve("renamed.txt").readText())
             compose.onNodeWithTag("files-entry-renamed.txt").performTouchInput { longClick() }
-            compose.onNodeWithTag("files-batch-trash").performScrollTo().performClick()
-            assertTrue(folder.resolve("renamed.txt").exists())
+            compose.onNodeWithTag("files-entry-delete").performClick()
             compose.onNodeWithTag("files-permanent-delete-confirm").performClick()
             compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) { !folder.resolve("renamed.txt").exists() }
             assertFalse(folder.resolve("renamed.txt").exists())

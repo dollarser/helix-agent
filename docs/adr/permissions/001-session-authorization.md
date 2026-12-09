@@ -932,3 +932,7 @@ Mobile Use 设置直接展示宿主的无障碍、Shizuku 和 Root 授权控件�
 2026-12-07 验收：`scripts/check-all.sh --debug` 通过。独立 API 36 模拟器的 Developer Debug 七项设备回归通过，覆盖真实启动后的包窗口与指定控件等待、窗口结果契约、限定范围的后台提示、后台显示复用与撤权释放，以及换目标重试、网络失败重试和旧效果未知时的新请求。重试用例使用回环模型核对请求与回填。日常 `Helix_API_36` 已覆盖安装同一 APK，安装摘要一致，首次安装时间保留。
 
 Callstack agent-device 的有界选择器等待支持按应用限定匹配；Android UI Automator 也区分等待应用可见和等待具体元素。Helix 根据当前显示上可读取的包信息判断窗口是否出现，缺少窗口时不推断进程状态。[agent-device 选择器](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md) · [Android UI Automator](https://developer.android.com/training/testing/other-components/ui-automator)
+
+### Decision history — 2026-12-09 工作区图片读取
+
+内置 `view_image` 沿用文件读取的会话权限。对已确定且平台可读的目标，`FULL_ACCESS` 允许工作区内外读取，`WORKSPACE_TRUSTED` 允许 `FILE_READ_WORKSPACE`，对 `FILE_READ_EXTERNAL` 请求逐次审批。工具禁用、策略拒绝和 Android 文件访问限制仍在各自层生效。若本次 `view_image` 执行审批同时展示读取路径与当前模型接收方，用户的一次允许可覆盖此次读取及其结果交付。执行后由宿主绑定源快照、规范化产物和原调用；发送前核对已消费的本次审批、产物哈希、接收方与有效期。普通文件读取许可不能授权上传。新调用重新按当前规则判断，无需按相同文件搜索历史批准记录。[ADR-AGENT-011 决定与一手依据](../agent/011-tool-multimodal-vision-feedback.md#decision-history--2026-12-09-view_image-文件读取审批)

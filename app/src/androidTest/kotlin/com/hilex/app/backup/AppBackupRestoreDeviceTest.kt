@@ -543,12 +543,16 @@ class AppBackupRestoreDeviceTest {
                 val publication = RestoreLibraryDocuments(documents, journal)
                 val saved = publication.save("notes", "restored.md", byteArrayOf(2), mimeType = "text/plain")
                 assertTrue(DocumentStorage.Entry(saved.reference, saved.name) in documents.entries("notes"))
+                val before = documents.save("sources", "source.md", "text-only metadata".toByteArray())
+                publication.save("sources", before.name, "repaired metadata".toByteArray(), previous = before)
                 RestoreLibraryDocuments(documents, journal).rollback()
+                assertEquals(before.hash, documents.list("sources").single().hash)
                 assertEquals(listOf(existing.reference), documents.references("notes"))
                 assertEquals(existing.hash, documents.read(existing.reference, 16).hash)
                 assertFalse(journal.exists())
             } finally {
                 documents.list("notes").forEach(documents::delete)
+                documents.list("sources").forEach(documents::delete)
             }
         }
 

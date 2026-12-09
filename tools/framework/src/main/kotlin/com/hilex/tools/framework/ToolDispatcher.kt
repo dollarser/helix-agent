@@ -170,6 +170,12 @@ class ToolDispatcher(
     /** Application-wide execution ownership; independent of capability and authorization. */
     private val executionOwnership: ExecutionOwnership? = null,
     observations: com.hilex.core.model.RunObservationSink = com.hilex.core.model.RunObservationSink.NONE,
+    private val imageRecipient: (
+        ToolDispatchRequest,
+        ToolDescriptor,
+        SessionPermissionDecisionAudit?,
+    ) -> ApprovalImageRecipient? =
+        { _, _, _ -> null },
 ) {
     internal val lifecycle = ToolLifecycleLog(observations)
 
@@ -672,7 +678,8 @@ class ToolDispatcher(
         ctx: DispatchContext,
         matchedEgressRule: HighSensitivityRule?,
     ): ApprovalProof? {
-        val binding = buildBinding(request, descriptor)
+        val recipient = imageRecipient(request, descriptor, ctx.sessionPermissionEvaluated)
+        val binding = buildBinding(request, descriptor).copy(imageRecipientHash = recipient?.hash)
         ctx.bindingHash = binding.hash
         val fingerprint = actionFingerprint(binding)
         ctx.actionFingerprint = fingerprint
@@ -694,6 +701,7 @@ class ToolDispatcher(
                     ctx.operationClass ?: error("operation class unset before the approval stage"),
                     request.cancel,
                     matchedEgressRule,
+                    imageRecipient = recipient,
                 ).let { lifecycle.observeApproval(it, request, ctx.sessionPermissionEvaluated) },
             )
         ctx.approvalAcquiredAt = clock.now().toEpochMilli()

@@ -35,6 +35,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.hilex.ui.shared.R as SharedR
 
+internal fun FilesScreenActions.transferDestinations(): List<FileSource> =
+    state.sources.filter { target ->
+        target.available && target.supportsMutation &&
+            fileManager.supportsTransferPair(state.selectedScopeId, target.scopeId)
+    }
+
 @Composable
 // Provider errors keep the picker open and disable confirmation.
 @Suppress("FunctionName", "LongMethod")
@@ -44,10 +50,7 @@ internal fun FilesDestinationDialog(
     target: CopyMoveTarget,
 ) {
     val source = state.currentSource
-    val locations =
-        state.sources.filter {
-            it.available && it.supportsMutation && actions.fileManager.supportsTransferPair(source.scopeId, it.scopeId)
-        }
+    val locations = actions.transferDestinations()
     val initialScope = locations.find { it.scopeId == source.scopeId }?.scopeId
     var selectedScope by remember(target, source) { mutableStateOf(initialScope) }
     val location = locations.firstOrNull { it.scopeId == selectedScope }

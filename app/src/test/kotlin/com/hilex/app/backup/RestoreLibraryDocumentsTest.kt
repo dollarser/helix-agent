@@ -4,6 +4,10 @@ import com.hilex.core.storage.content.DocumentStorage
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
 import com.hilex.core.storage.knowledge.PortableKnowledgeRestore
+import com.hilex.core.storage.knowledge.PostMedia
+import com.hilex.core.storage.knowledge.PostMediaKind
+import com.hilex.core.storage.knowledge.readPostImage
+import com.hilex.core.storage.knowledge.storePostImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +25,19 @@ class RestoreLibraryDocumentsTest {
                 val source = Documents()
                 val target = Documents()
                 val item = CollectedSource("web", "Synthetic page", 1, "web", "https://example.invalid", "Page")
-                KnowledgeStore(source, Documents()).insert(item)
+                val image = ByteArray(4 * 1024 * 1024 + 1) { it.toByte() }
+                val video = "test video original".toByteArray()
+                val hash = DocumentStorage.hash(video)
+                val sourceWithMedia =
+                    item.copy(
+                        postMedia =
+                            listOf(
+                                PostMedia(PostMediaKind.VIDEO, hash, 0),
+                                PostMedia(PostMediaKind.IMAGE, source.storePostImage(item.id, image), 1),
+                            ),
+                    )
+                source.save("originals/web", "video-$hash.bin", video)
+                KnowledgeStore(source, Documents()).insert(sourceWithMedia)
                 source.save("originals/web", "public-page.html", "<p>Page</p>".toByteArray())
                 val journal = File(root, "journal.json")
                 val publications = RestoreLibraryDocuments(target, journal)
@@ -29,8 +45,10 @@ class RestoreLibraryDocumentsTest {
                 val first = target.snapshot()
                 assertEquals(1, PortableKnowledgeRestore.publish(source, publications, true))
                 assertEquals(first, target.snapshot())
-                val original = target.list("originals/web").single()
-                assertTrue(original.name.startsWith("public-page.restore-"))
+                assertTrue(target.readPostImage(sourceWithMedia, 1).contentEquals(image))
+                val restoredVideo = target.list("originals/web").single { it.name.startsWith("video-$hash.restore-") }
+                assertTrue(restoredVideo.bytes.contentEquals(video))
+                val original = target.list("originals/web").single { it.name.startsWith("public-page.restore-") }
                 target.change(original.reference, "External edit".toByteArray())
                 val edited = target.snapshot()
                 assertThrows(IllegalStateException::class.java) {
@@ -39,6 +57,37 @@ class RestoreLibraryDocumentsTest {
                 assertEquals(edited, target.snapshot())
                 assertThrows(IllegalArgumentException::class.java) { publications.rollback() }
                 assertEquals("External edit", target.read(original.reference, 100).bytes.decodeToString())
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test fun fullProfileRestoreRepairsTextOnlySourceAndRollbackRestoresMissingState() =
+        runBlocking {
+            val root = Files.createTempDirectory("library-repair").toFile()
+            try {
+                val source = Documents()
+                val target = Documents()
+                val store = KnowledgeStore(target, Documents())
+                val files = """[{"name":"a.txt","mime":"text/plain","reference":"old-row"}]"""
+                val item = CollectedSource("share", "Text", 1, "share", "", "body", files)
+                KnowledgeStore(source, Documents()).insert(item)
+                PortableKnowledgeRestore.publish(source, target, false)
+                val before = target.list("sources").single().bytes
+                val journal = File(root, "journal.json")
+                val publications = RestoreLibraryDocuments(target, journal)
+                source.save("originals/share", "0.txt", "original".toByteArray())
+                assertEquals(1, PortableKnowledgeRestore.preflight(source, target, true))
+                assertEquals(1, PortableKnowledgeRestore.publish(source, publications, true))
+                val local = target.list("originals/share").single()
+                assertTrue(store.get("share")!!.filesJson.contains("\"reference\":\"${local.reference}\""))
+                assertEquals("original", local.bytes.decodeToString())
+                val full = target.snapshot()
+                assertEquals(1, PortableKnowledgeRestore.publish(source, publications, true))
+                assertEquals(full, target.snapshot())
+                RestoreLibraryDocuments(target, journal).rollback()
+                assertTrue(before.contentEquals(target.list("sources").single().bytes))
+                assertTrue(target.list("originals/share").isEmpty())
             } finally {
                 root.deleteRecursively()
             }
@@ -172,7 +221,10 @@ class RestoreLibraryDocumentsTest {
             previous: DocumentStorage.File?,
             mimeType: String,
         ): DocumentStorage.File {
-            check(previous == null)
+            if (previous != null) {
+                check(read(previous.reference, Int.MAX_VALUE).hash == previous.hash)
+                delete(previous)
+            }
             val reference = (nextId++).toString()
             values[reference] = bytes.copyOf()
             names[reference] = directory to displayName(name)

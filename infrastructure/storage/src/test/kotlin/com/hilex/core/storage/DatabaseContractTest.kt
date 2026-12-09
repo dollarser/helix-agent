@@ -340,7 +340,20 @@ class DatabaseContractTest {
     @Test
     fun `approval binding and secret storage stay fail closed in the baseline`() {
         assertEquals(
-            listOf("id", "toolCallId", "bindingHash", "decision", "decidedAt", "consumedAt", "expiresAt"),
+            listOf(
+                "id",
+                "toolCallId",
+                "bindingHash",
+                "decision",
+                "decidedAt",
+                "consumedAt",
+                "expiresAt",
+                "imageRecipientHash",
+                "imageArgsHash",
+                "imageSourceHash",
+                "imageArtifactId",
+                "imageArtifactHash",
+            ),
             columns("approvals"),
         )
         for (table in listOf("provider_configs", "mcp_servers")) {

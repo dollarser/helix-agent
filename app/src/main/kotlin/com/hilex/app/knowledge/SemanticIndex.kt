@@ -32,10 +32,10 @@ internal data class SemanticHit(
 
 /** PDF page delimiters are locations, not extracted scan text. Keep original content untouched. */
 internal fun semanticSourceDocument(source: CollectedSource): SemanticDocument? {
-    val text = source.extracted.ifBlank { source.rawText }
+    val text = source.readableText
     val pdfCoverage = source.extraction.contains("\"pages\"")
     val material =
-        if (source.rawText.isBlank() && pdfCoverage) {
+        if (!source.hasEditedBody && source.rawText.isBlank() && pdfCoverage) {
             text.replace(Regex("\\n\\n## PDF page [0-9]+\\n"), "").trim()
         } else {
             text

@@ -23,7 +23,7 @@ class SkillDraftHandoffDeviceTest {
             c.storage.sessions.create(id, "Skill draft validation", null, null, 0)
             try {
                 service.openSession(id)
-                val row = c.skillRepository.list(id).single { it.key.name == "helix-docs" }
+                val row = c.skillRepository.list(id).single { it.key.name == "hilex-docs" }
                 val original =
                     ChatSubmission(
                         id,

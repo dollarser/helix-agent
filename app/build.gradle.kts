@@ -26,6 +26,9 @@ android {
     }
 
     defaultConfig {
+        val repository = providers.gradleProperty("hilex.githubRepository").getOrElse("dollarser/helix-agent")
+        require(repository in setOf("dollarser/helix-agent", "dollarser/hilex-agent"))
+        buildConfigField("String", "PUBLIC_GITHUB_REPOSITORY", "\"$repository\"")
         applicationId = "com.hilex.agent"
         manifestPlaceholders["helixApplicationLabel"] = "@string/app_name"
         minSdk = 29
@@ -271,7 +274,14 @@ androidComponents {
             .set(true)
         // Preserve the already-stripped, hash-bound CLI payload only in Advanced.
         variant.packaging.jniLibs.keepDebugSymbols.addAll(
-            setOf("**/libav*.so", "**/libsw*.so", "**/libhelix_ffmpeg.so", "**/libhelix_ffprobe.so"),
+            setOf(
+                "**/libhilex_sdk_*.so",
+                "**/libhilex_alpine_*.so",
+                "**/libav*.so",
+                "**/libsw*.so",
+                "**/libhelix_ffmpeg.so",
+                "**/libhelix_ffprobe.so",
+            ),
         )
     }
 }

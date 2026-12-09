@@ -47,7 +47,7 @@ class AsyncJavascriptDeviceTest {
                     put("input", "scope:app:$id.txt")
                     put(
                         "code",
-                        "await helix.callAsync('write',{path:input,content:'written'}); await new Promise(() => {});",
+                        "await hilex.callAsync('write',{path:input,content:'written'}); await new Promise(() => {});",
                     )
                 }
             val result =
@@ -94,7 +94,7 @@ class AsyncJavascriptDeviceTest {
                         "code",
                         """
                         const results = await Promise.all([0, 1].map(async index => {
-                          const reply = await helix.callAsync('time_now', {});
+                          const reply = await hilex.callAsync('time_now', {});
                           return [index, reply.status];
                         }));
                         try { await Promise.reject('expected'); } catch (e) { results.push(e); }

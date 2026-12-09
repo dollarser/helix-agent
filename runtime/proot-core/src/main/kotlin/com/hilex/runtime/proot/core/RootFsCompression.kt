@@ -5,17 +5,13 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 
-/** APK storage encoding only. The installer still authenticates the original locked tar bytes. */
+/** APK storage encoding only. The build verifies the raw tar against the runtime lock. */
 object RootFsCompression {
     private const val MAX_TAR_BYTES = 256L * 1024 * 1024
     private const val MAX_ENCODED_BYTES = 64L * 1024 * 1024
     private const val DECODER_MEMORY_KIB = 16 * 1024
 
-    fun open(
-        source: () -> InputStream,
-        expectedTarBytes: Long,
-    ): InputStream {
-        require(expectedTarBytes in 1..MAX_TAR_BYTES) { "Invalid RootFS tar byte limit" }
+    fun open(source: () -> InputStream): InputStream {
         val encoded = LimitedStream(source(), MAX_ENCODED_BYTES).buffered(64 * 1024)
         val decoder =
             try {
@@ -28,12 +24,11 @@ object RootFsCompression {
                 }
                 throw failure
             }
-        return object : LimitedStream(decoder, expectedTarBytes) {
+        return object : LimitedStream(decoder, MAX_TAR_BYTES) {
             private var finished = false
 
             override fun endOfStream() {
                 if (finished) return
-                if (bytesRead != expectedTarBytes) throw IOException("RootFS decoded size differs from lock")
                 // Require the footer/checksum and exact end of the encoded asset. Concatenated
                 // streams, padding or trailing data are not part of the single-stream format.
                 if (encoded.read() != -1) throw IOException("Trailing data after RootFS XZ stream")
@@ -46,8 +41,7 @@ object RootFsCompression {
         private val source: InputStream,
         private val limit: Long,
     ) : InputStream() {
-        protected var bytesRead = 0L
-            private set
+        private var bytesRead = 0L
         private val single = ByteArray(1)
 
         override fun read(): Int = if (read(single, 0, 1) < 0) -1 else single[0].toInt() and 0xff

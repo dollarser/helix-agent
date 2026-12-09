@@ -97,7 +97,6 @@ fun ConversationComposer(
     referenceLabel: String? = null,
     pluginNames: List<String> = emptyList(),
     expertName: String? = null,
-    onSelectedPlugins: () -> Unit = actions.onConnectors,
     onRemoveReference: () -> Unit = {},
     goalMode: Boolean = false,
     mode: AgentMode = if (goalMode) AgentMode.GOAL else AgentMode.ACT,
@@ -115,6 +114,7 @@ fun ConversationComposer(
     skillSuggestions: List<ComposerSuggestionItem> = emptyList(),
     onSkillActivationsChange: (List<InputSkillActivation>) -> Unit = {},
     onSkillSelect: suspend (ComposerSuggestionItem) -> Boolean = { false },
+    projectShortcut: @Composable () -> Unit = {},
     headerStatus: (@Composable () -> Unit)? = null,
     optionsContent: @Composable () -> Unit = {},
     attachmentsContent: @Composable () -> Unit = {},
@@ -322,7 +322,7 @@ fun ConversationComposer(
         }
         if (item.type != ComposerSuggestionType.SKILL) inputFocus.requestFocus()
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("chat-composer")) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp).testTag("chat-composer")) {
         if (activeQuery != null && !voiceActive) {
             com.hilex.feature.conversation.presentation.composer.ComposerAutocompletePopup(
                 suggestions = suggestions,
@@ -330,10 +330,8 @@ fun ConversationComposer(
                 highlightedIndex = highlightedSuggestion,
             )
         }
-        ComposerHeader(
+        ComposerToolbar(
             mode = mode,
-            pluginNames = pluginNames,
-            onPlugins = onSelectedPlugins,
             permissionContent = {
                 ComposerPermissionMenu(permissionMode, permissionPending, onSelect = { selected ->
                     if (!permissionPending) {
@@ -355,7 +353,13 @@ fun ConversationComposer(
                     }
                 }, onSettings = onPermission)
             },
-            headerStatus = headerStatus,
+            headerStatus = {
+                projectShortcut()
+                if (pluginNames.isNotEmpty()) {
+                    ComposerPluginStatus(pluginNames, actions.onConnectors)
+                }
+                headerStatus?.invoke()
+            },
             optionsContent = optionsContent,
             contextIndicator = {
                 ContextWindowIndicator(contextUsage)
@@ -407,7 +411,7 @@ fun ConversationComposer(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)
                         .heightIn(min = 24.dp)
                         .focusRequester(inputFocus)
                         .onFocusChanged { editorFocused = it.isFocused }

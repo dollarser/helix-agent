@@ -80,6 +80,7 @@ fun ApprovalCard(
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
+            card.imageRecipientLabel?.let { Text(stringResource(R.string.approval_send_image_snapshot, it)) }
             if (expanded) {
                 ApprovalCardFields(card)
             } else {

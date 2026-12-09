@@ -7,6 +7,7 @@ import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.KnowledgeReference
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.application.ConversationKnowledge
+import com.hilex.feature.conversation.input.KnowledgeDistillation
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
@@ -23,16 +24,25 @@ internal class RoomConversationKnowledge(
     override suspend fun saveReply(
         sessionId: String,
         messageId: String,
+        asKnowledge: Boolean,
     ): Boolean =
         try {
             val publisher = requireNotNull(notes)
-            val reply = captureReply(sessionId, messageId)
+            val reply = captureReply(sessionId, messageId, asKnowledge)
             publisher.saveReply(
                 sessionId,
                 messageId,
-                strings(com.hilex.app.R.string.knowledge_reply_title, emptyArray()),
+                if (asKnowledge) {
+                    reply.references.single().title
+                } else {
+                    strings(
+                        com.hilex.app.R.string.knowledge_reply_title,
+                        emptyArray(),
+                    )
+                },
                 reply.body,
                 reply.references,
+                asKnowledge,
             )
             true
         } catch (cancel: CancellationException) {
@@ -50,6 +60,7 @@ internal class RoomConversationKnowledge(
     private fun captureReply(
         sessionId: String,
         messageId: String,
+        asKnowledge: Boolean,
     ): ReplySnapshot {
         var snapshot: ReplySnapshot? = null
         storage.withTransaction {
@@ -64,7 +75,27 @@ internal class RoomConversationKnowledge(
                 storage.messages.byTurn(turn.id).lastOrNull {
                     it.role == "USER" && it.sequence < message.sequence
                 }
-            val references = input?.let { storage.sessionInputs.forMessage(it.id)?.knowledgeReferences }.orEmpty()
+            val accepted = input?.let { storage.sessionInputs.forMessage(it.id) }
+            val references = accepted?.knowledgeReferences.orEmpty()
+            if (asKnowledge) {
+                check(KnowledgeDistillation.matches(turn.clientRequestId))
+                check(turn.state == TurnState.COMPLETED.name && accepted?.inputId == turn.clientRequestId)
+                check(references.singleOrNull()?.kind == "SOURCE")
+                check(
+                    storage.messages
+                        .byTurn(
+                            turn.id,
+                        ).lastOrNull { it.role == "ASSISTANT" && it.supersededBy == null }
+                        ?.id ==
+                        messageId,
+                )
+                check(
+                    storage.toolCalls.listByTurn(turn.id).any { call ->
+                        call.name == "knowledge_read" && call.state == "COMPLETED" &&
+                            storage.toolResults.byToolCall(call.id)?.verified == true
+                    },
+                )
+            }
             snapshot = ReplySnapshot(body, references)
         }
         return requireNotNull(snapshot)

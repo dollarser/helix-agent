@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.hilex.app.BuildConfig
 import com.hilex.app.update.AppRelease
 import com.hilex.app.update.MODELSCOPE_PROJECT
 import com.hilex.app.update.UpdateCheck
@@ -52,7 +53,8 @@ class AboutHelixDeviceTest {
         compose.onNodeWithTag("about-check-update").performClick()
         compose.onNodeWithTag("update-close").performClick()
         compose.onNodeWithTag("about-feedback").performClick()
-        compose.runOnIdle { assertEquals(listOf(AboutHelixLink.PROJECT.url, apk, AboutHelixLink.FEEDBACK.url), opened) }
+        val project = "https://github.com/${BuildConfig.PUBLIC_GITHUB_REPOSITORY}"
+        compose.runOnIdle { assertEquals(listOf(project, apk, "$project/issues"), opened) }
     }
 
     @Test fun settingsHasAnAboutEntryWithoutOpeningLinksAutomatically() {

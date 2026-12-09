@@ -5,31 +5,7 @@ import com.hilex.core.model.ProviderResidence
 import com.hilex.core.policy.ForbiddenContentGuard
 import com.hilex.feature.conversation.R
 
-/**
- * Pre-send data-egress gating (ADR-0005 + doc 10 section 2.6, M2 visibility).
- *
- * Every outgoing provider request carries an auditable [EgressSummary]
- * (provider id, protocol, canonical origin, residence, data categories,
- * scope). The chat send path's content sources are user-typed text
- * ([OutgoingContent.UserText]) and — since HXA-049 (ADR-0014) — staged chat
- * attachments ([OutgoingContent.FileText], which force high-sensitivity
- * confirmation); the other high-sensitivity sources (contacts, …) enter
- * context in later milestones. The gate mechanism below is complete and
- * exercised by tests for the categories it must handle.
- *
- * HXA-069: the user-visible category labels, the current-session scope and the
- * attachment kind labels are emitted as STABLE string-resource IDs ([DataCategory.labelRes],
- * [EgressSummary.scope], [EgressAttachment.kindRes]) — never as locale text — so this pure,
- * plain-JUnit-tested object holds no [android.content.Context]. The Android UI (the disclosure
- * dialog) resolves them to the current locale via `stringResource`.
- *
- * What is NOT here (HXA-033, later milestone): stored Advanced rules with
- * 1h/24h/7d/30d expiry, clock-rewind fail-closed re-confirmation, and the
- * generic Policy engine. In M2 BOTH profiles confirm per send for
- * high-sensitivity content (STANDARD never offers permanent allow — and
- * neither does M2 Advanced, which says so honestly instead of faking a
- * "gated" state).
- */
+/** Classifies outgoing content and builds the per-request disclosure when confirmation is required. */
 object EgressDisclosure {
     /**
      * Data categories (ADR-0005 / doc 10 section 2.6). [labelRes] is the string-resource id of the
@@ -167,8 +143,9 @@ object EgressDisclosure {
         contents: List<OutgoingContent>,
         text: String,
         target: EgressTarget,
+        confirmLocalReference: Boolean = false,
     ): Decision {
-        if (target.residence == ProviderResidence.ON_DEVICE_LOCAL) return Decision.Proceed
+        if (target.residence == ProviderResidence.ON_DEVICE_LOCAL && !confirmLocalReference) return Decision.Proceed
         ForbiddenContentGuard.reasonFor(text)?.let { return Decision.Rejected(it) }
         val categories = categoriesFor(contents)
         val summary =

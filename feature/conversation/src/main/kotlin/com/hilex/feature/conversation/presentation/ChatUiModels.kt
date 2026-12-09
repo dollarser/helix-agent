@@ -44,6 +44,7 @@ data class TurnUi(
     val continueFromResults: Boolean = false,
     val budgetDetail: String? = null,
     val modelStep: Int = 0,
+    val knowledgeDistillation: Boolean = false,
 )
 
 /**

@@ -182,6 +182,23 @@ class WebFetchTransportTest {
     }
 
     @Test
+    fun chunkedOriginalPhotosHaveTheirOwnByteLimit() {
+        val limit = 16 * 1024 * 1024
+        for (size in listOf(limit, limit + 1)) {
+            Fixture { exchange ->
+                exchange.responseHeaders.add("Content-Type", "image/jpeg")
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.use { it.write(ByteArray(size)) }
+            }.use { server ->
+                val policy = AtomicReference(EgressPolicy(SafetyProfile.ADVANCED, setOf(scope(server))))
+                val page = transport(policy, photo = true).fetch(server.url, deadline(), NoCancellation)
+                assertEquals(size > limit, page.truncated)
+                assertEquals(if (size <= limit) size else 0, page.bytes.size)
+            }
+        }
+    }
+
+    @Test
     fun exactBodyLimitIsNotTruncation() {
         Fixture { respond(it, ByteArray(WEB_BODY_LIMIT) { 65 }, chunked = true) }.use { server ->
             assertFalse(fetch(server).truncated)
@@ -360,11 +377,13 @@ class WebFetchTransportTest {
             object : AddressResolver {
                 override fun resolve(host: String) = listOf(LOOPBACK)
             },
+        photo: Boolean = false,
     ) = PinnedWebFetchTransport(
         object : EgressPolicyProvider {
             override fun current() = live.get()
         },
         resolver,
+        photo = photo,
     )
 
     private fun scope(server: Fixture) = NetworkOriginScope("localhost", server.port)

@@ -45,6 +45,7 @@ class ProotTerminalUiDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val container get() = (context.applicationContext as HelixApplication).appContainer
+    private val localized get() = AppLanguageStore.wrapForLocale(context, AppLanguageStore.effectiveLocaleList(context))
 
     @Test
     fun directoryEntriesBindEachShellToItsSelectedDirectory() {
@@ -164,7 +165,7 @@ class ProotTerminalUiDeviceTest {
                 assertTrue(runBlocking { terminal.hasSession() })
                 compose
                     .onNode(
-                        hasText(context.getString(R.string.terminal_stop_close)) and hasClickAction(),
+                        hasText(localized.getString(R.string.terminal_stop_close)) and hasClickAction(),
                     ).performClick()
                 compose.waitUntil(10_000) { runBlocking { !terminal.hasSession() } }
             }
@@ -237,7 +238,7 @@ class ProotTerminalUiDeviceTest {
                 assertTrue(runBlocking { terminal.hasSession() })
                 compose
                     .onNode(
-                        hasText(context.getString(R.string.terminal_stop_close)) and hasClickAction(),
+                        hasText(localized.getString(R.string.terminal_stop_close)) and hasClickAction(),
                     ).performClick()
                 compose.waitUntil(10_000) { runBlocking { !terminal.hasSession() } }
             }
@@ -330,7 +331,7 @@ class ProotTerminalUiDeviceTest {
         if (mode == "su-root" || mode == "rish-shell") {
             // mksh may redraw the prompt with a carriage return or pad and backspace to its cursor.
             fun prompt(text: String) = Regex("(?:^|[\\r\\n])" + Regex.escape(text) + "(?=\\r| *\\x08+|$)")
-            awaitOutput(prompt("host:/ $ "))
+            awaitOutput(prompt("host:/$ "))
             val uid = if (mode == "su-root") "0" else "2000"
             val inspect =
                 "printf 'HOST_%s:%s:%s\\n' \"$(/system/bin/id -u)\" \"$(/system/bin/tty)\" " +
@@ -338,10 +339,10 @@ class ProotTerminalUiDeviceTest {
             assertEquals("ACCEPTED", connection.write(inspect.toByteArray()))
             awaitOutput(Regex("HOST_$uid:/dev/[^\\s:]+:[0-9]+"))
             assertEquals("ACCEPTED", connection.write("cd /system/etc/security\n".toByteArray()))
-            awaitOutput(prompt("host:…/etc/security $ "))
+            awaitOutput(prompt("host:…/etc/security$ "))
             assertEquals("ACCEPTED", connection.write("exit 0\n".toByteArray()))
             // Terminal control sequences may follow the guest prompt.
-            awaitOutput(Regex("(?:^|[\\r\\n])" + Regex.escape("/workspace/nested $ ") + "(?=\\x1b|$)"))
+            awaitOutput(Regex("(?:^|[\\r\\n])" + Regex.escape("/workspace/nested$ ") + "(?=\\x1b|$)"))
         } else {
             val error =
                 when (mode) {
@@ -371,7 +372,6 @@ class ProotTerminalUiDeviceTest {
 
     private fun awaitPhase(phase: String) {
         openInfo()
-        val localized = AppLanguageStore.wrapForLocale(context, AppLanguageStore.effectiveLocaleList(context))
         val label = if (phase == "RUNNING") localized.getString(R.string.terminal_state_running) else phase
         compose.waitUntil(10_000) {
             compose

@@ -75,14 +75,16 @@ class ScriptLinuxBridgeDeviceTest {
         try {
             check(container.profileStore.profile == SafetyProfile.ADVANCED)
             settings.setEnabled(true)
-            val python = linux("python3 - <<'PY'\n$pythonSource\nPY")
+            File(workspace, "probe.py").writeText(pythonSource)
+            val python = linux("python3 -I probe.py")
             assertTrue(
                 python
                     .getValue("stdout")
                     .jsonPrimitive.content
                     .contains("PYTHON_BRIDGE_OK"),
             )
-            val node = linux("node --input-type=module - <<'JS'\n$nodeSource\nJS")
+            File(workspace, "probe.mjs").writeText(nodeSource)
+            val node = linux("node probe.mjs")
             assertTrue(
                 node
                     .getValue("stdout")
@@ -92,6 +94,7 @@ class ScriptLinuxBridgeDeviceTest {
             File(source, "scripts").mkdirs()
             File(source, "SKILL.md").writeText("---\nname: $name\ndescription: Synthetic fixture\n---\nFixture")
             File(source, "scripts/run.py").writeText(skillSource)
+            File(source, "scripts/run.mjs").writeText(nodeSource)
             File(source, "scripts/missing.py").writeText("open('must-not-run.txt','x').write('bad')")
             File(source, "scripts/manifest.json").writeText(manifestSource)
             val snapshot =
@@ -120,6 +123,13 @@ class ScriptLinuxBridgeDeviceTest {
                     .contains("SKILL_OK"),
             )
             assertEquals("original-workspace", File(workspace, "skill.txt").readText())
+            val nodeSkill = succeeded(dispatch("skills_run", skill("scripts/run.mjs")))
+            assertTrue(
+                nodeSkill
+                    .getValue("stdout")
+                    .jsonPrimitive.content
+                    .contains("NODE_BRIDGE_OK"),
+            )
             val missing = dispatch("skills_run", skill("scripts/missing.py"))
             assertTrue(missing.toString(), missing is ToolDispatchOutcome.ExecutionFailed)
             assertFalse(File(workspace, "must-not-run.txt").exists())
@@ -172,7 +182,7 @@ class ScriptLinuxBridgeDeviceTest {
                     .contains("DISABLED_OK"),
             )
             assertEquals(
-                4,
+                5,
                 storage.toolCalls.listByTurn(session).count {
                     it.name == "time_now" &&
                         it.state == "COMPLETED"
@@ -195,14 +205,20 @@ class ScriptLinuxBridgeDeviceTest {
 
     private val pythonSource =
         """
-        import helix
-        r=helix.call('time_now',{})
+        import errno, hilex, os
+        for path in (hilex.__file__, '/node_modules/hilex/index.mjs', '/node_modules/hilex/package.json'):
+            try: fd = os.open(path, os.O_WRONLY)
+            except OSError as error: assert error.errno in (errno.EACCES, errno.EPERM, errno.EROFS), error
+            else:
+                os.close(fd)
+                raise AssertionError('SDK file is writable: ' + path)
+        r=hilex.call('time_now',{})
         assert r['status']=='SUCCEEDED'
         print('PYTHON_BRIDGE_OK')
         """.trimIndent()
     private val nodeSource =
         """
-        import {call} from '/tmp/helix.mjs';
+        import {call} from 'hilex';
         const r=await call('time_now',{});
         if(r.status!=='SUCCEEDED') throw Error('failed');
         console.log('NODE_BRIDGE_OK',process.version);
@@ -211,14 +227,14 @@ class ScriptLinuxBridgeDeviceTest {
         """
         set -e
         python3 - <<'PY'
-        import os, helix
+        import os, hilex
         assert not any(k.startswith('HELIX_TOOLS_') for k in os.environ)
-        try: helix.call('time_now', {})
+        try: hilex.call('time_now', {})
         except RuntimeError as error: assert str(error) == 'BRIDGE_DISABLED'
         else: raise AssertionError('unexpected delegation')
         PY
         node --input-type=module - <<'JS'
-        import {call} from '/tmp/helix.mjs';
+        import {call} from 'hilex';
         import assert from 'node:assert/strict';
         await assert.rejects(call('time_now',{}), {message:'BRIDGE_DISABLED'});
         console.log('DISABLED_OK');
@@ -226,8 +242,8 @@ class ScriptLinuxBridgeDeviceTest {
         """.trimIndent()
     private val skillSource =
         """
-        import helix, sys
-        assert helix.call('time_now', {})['status'] == 'SUCCEEDED'
+        import hilex, sys
+        assert hilex.call('time_now', {})['status'] == 'SUCCEEDED'
         assert sys.argv[1:]==['','a; echo no','中文']
         open('skill.txt','x').write('original-workspace')
         print('SKILL_OK')
@@ -235,7 +251,8 @@ class ScriptLinuxBridgeDeviceTest {
     private val manifestSource =
         """
         {"scripts":{
-          "scripts/run.py":{"python":["json"]},
+          "scripts/run.py":{"python":["hilex"]},
+          "scripts/run.mjs":{"node":["hilex"]},
           "scripts/missing.py":{"commands":["helix-missing-fixture-command"]}
         }}
         """.trimIndent()

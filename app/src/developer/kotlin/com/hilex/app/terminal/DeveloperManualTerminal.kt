@@ -58,6 +58,7 @@ internal class DeveloperManualTerminal(
             allocate = { ExecutionOwnershipStore(File(identities, "${UUID.randomUUID()}.owner")) },
         )
     private val mutex = Mutex()
+    private var startupOutput: PtySessionReply? = null
     private val reclamation =
         TerminalReclamation(
             PrefsLineStore(context, "manual-terminal-reclamation", synchronous = true),
@@ -78,8 +79,9 @@ internal class DeveloperManualTerminal(
             mutex.withLock {
                 PtySessionClient(context).use { client ->
                     client.connect()
-                    reclaimWith(client)
-                    presentWindows(client)
+                    val observed = mutableMapOf<ExecutionOwnership.Owner, PtySessionReply>()
+                    reclaimWith(client, observed)
+                    presentWindows(client, observed = observed)
                 }
             }
         }
@@ -110,6 +112,7 @@ internal class DeveloperManualTerminal(
                         )
                     }
                 val started = terminalState(reply)
+                startupOutput = reply.takeIf { it.page != null }
                 // START already returned a verified shell. Failure to refresh tab labels cannot undo it.
                 try {
                     PtySessionClient(context).use { client ->
@@ -131,12 +134,13 @@ internal class DeveloperManualTerminal(
         client: PtySessionClient,
         startedOwner: ExecutionOwnership.Owner? = null,
         started: ManualTerminal.State? = null,
+        observed: Map<ExecutionOwnership.Owner, PtySessionReply> = emptyMap(),
     ): List<ManualTerminal.State> {
         val states =
             bindings.owners(requireComplete = false).mapNotNull { (_, owner) ->
                 if (owner == startedOwner) return@mapNotNull started
                 try {
-                    recoverState(client.request(ptyKey(owner), Wire.QUERY), owner)
+                    recoverState(observed[owner] ?: client.request(ptyKey(owner), Wire.QUERY), owner)
                 } catch (cancel: java.util.concurrent.CancellationException) {
                     throw cancel
                 } catch (failure: Exception) {
@@ -158,7 +162,10 @@ internal class DeveloperManualTerminal(
         }
 
     @Suppress("TooGenericExceptionCaught") // Cleanup is retryable and cannot block opening a fresh window.
-    private fun reclaimWith(client: PtySessionClient) {
+    private fun reclaimWith(
+        client: PtySessionClient,
+        observed: MutableMap<ExecutionOwnership.Owner, PtySessionReply>? = null,
+    ) {
         try {
             ExecutionOwnershipStore.requireAdmissionDirectory(identities)
             identities
@@ -178,6 +185,7 @@ internal class DeveloperManualTerminal(
             bindings.owners(requireComplete = false).forEach { (binding, owner) ->
                 val response = client.request(ptyKey(owner), Wire.QUERY)
                 val record = response.record
+                if (record != null && record.stopProof == null) observed?.put(owner, response)
                 val proven =
                     record?.stopProof != null ||
                         (response.outcome == "NOT_FOUND" && bootRecovery.observe(owner, currentBoot()))
@@ -254,14 +262,17 @@ internal class DeveloperManualTerminal(
                 mutex.withLock {
                     check(profile.profile == SafetyProfile.ADVANCED)
                     val (_, owner) = bindings.find(sessionId)
+                    val key = ptyKey(owner)
+                    val preview = startupOutput?.takeIf { it.record?.let(key::matches) == true }?.page
                     val conn =
-                        ManualTerminalConnection(context, ptyKey(owner)) {
+                        ManualTerminalConnection(context, key, preview) {
                             profile.profile == SafetyProfile.ADVANCED
                         }.connect()
                     acquired = conn
                     if (sessionId == null) {
                         check(conn.isWriter) { "Writer is busy" }
                     }
+                    if (preview != null) startupOutput = null
                     conn
                 }
             }
@@ -375,8 +386,8 @@ private fun launchSession(
         reply
     } else {
         awaitShellPrompt(
-            query = { client.request(key, Wire.QUERY) },
-            read = { cursor -> checkNotNull(client.request(key, Wire.READ) { it.writeString(cursor) }.page) },
+            key = key,
+            read = { cursor -> client.request(key, Wire.READ) { it.writeString(cursor) } },
         )
     }
 }

@@ -5,6 +5,7 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.ImageBinding
 import com.hilex.core.model.ImageReference
 import com.hilex.core.model.ProviderTransport
+import com.hilex.core.model.Sha256
 import com.hilex.core.storage.repository.InteractionReceiptRepository
 import com.hilex.core.storage.repository.ReceiptResult
 import com.hilex.feature.conversation.application.EgressDisclosure
@@ -25,6 +26,7 @@ class ToolVisionConsent(
     private val receipts: InteractionReceiptRepository,
     private val clock: Clock,
     val mobileScreens: MobileUseScreenConsent = MobileUseScreenConsent(clock),
+    private val permitsImageDelivery: (ImageReference, ProviderConfig) -> Boolean = { _, _ -> false },
 ) {
     data class Pending(
         val id: String,
@@ -60,11 +62,14 @@ class ToolVisionConsent(
         summary: EgressDisclosure.EgressSummary,
     ): String? {
         val id = identity(image, config)
-        receipts.find(id)?.takeUnless { it.state == "PENDING" }?.let {
-            return id.takeIf { _ -> granted(image, config, id) }
+        val receipt = receipts.find(id)
+        if (receipt != null && receipt.state != "PENDING") return id.takeIf { granted(image, config, id) }
+        return if (receipt == null && permitsImageDelivery(image, config)) {
+            MODE_GRANT_PREFIX + id
+        } else {
+            val allowed = awaitDisclosure(id, requireNotNull(image.binding), summary, "Tool image data disclosure")
+            id.takeIf { allowed && granted(image, config, id) }
         }
-        val allowed = awaitDisclosure(id, requireNotNull(image.binding), summary, "Tool image data disclosure")
-        return id.takeIf { allowed && granted(image, config, id) }
     }
 
     /** A separate file read can inherit the screen-sharing grant from its registered source. */
@@ -154,10 +159,18 @@ class ToolVisionConsent(
         config: ProviderConfig,
         id: String,
     ): Boolean =
-        if (id.startsWith(MobileUseScreenConsent.PREFIX)) {
-            mobileScreens.granted(image, config, id)
-        } else {
-            imageGranted(image, config, id)
+        when {
+            id.startsWith(MobileUseScreenConsent.PREFIX) -> {
+                mobileScreens.granted(image, config, id)
+            }
+
+            id.startsWith(MODE_GRANT_PREFIX) -> {
+                id == MODE_GRANT_PREFIX + identity(image, config) && permitsImageDelivery(image, config)
+            }
+
+            else -> {
+                imageGranted(image, config, id)
+            }
         }
 
     private fun imageGranted(
@@ -176,6 +189,7 @@ class ToolVisionConsent(
 
     companion object {
         private const val WAIT_MILLIS = 600_000L
+        private const val MODE_GRANT_PREFIX = "permission-mode-"
 
         /** Exact content/destination identity for ordinary images; not a reusable screen permission. */
         fun identity(
@@ -201,6 +215,26 @@ class ToolVisionConsent(
                 }.toString()
             return "image-consent-" + digest(material)
         }
+
+        internal fun recipientHash(
+            model: String,
+            config: ProviderConfig,
+        ): Sha256 =
+            Sha256(
+                digest(
+                    buildJsonArray {
+                        add(model)
+                        add(config.id)
+                        add(config.transport.cacheKey)
+                        add(config.provisioning.name)
+                        add(config.auth.toString())
+                        config.headers.toSortedMap().forEach { (key, value) ->
+                            add(key)
+                            add(value)
+                        }
+                    }.toString(),
+                ),
+            )
 
         private fun decisionHash(
             id: String,

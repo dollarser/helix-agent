@@ -71,7 +71,7 @@ object WebSearchTool {
                         put("provider", stringSchema(32, "Search provider."))
                         put(
                             "truncated",
-                            androidSystemToolsBooleanSchema("Helix truncated results, titles or snippets."),
+                            androidSystemToolsBooleanSchema("Hilex truncated results, titles or snippets."),
                         )
                         put(
                             "results",

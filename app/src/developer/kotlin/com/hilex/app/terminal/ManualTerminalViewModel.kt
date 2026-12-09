@@ -41,20 +41,6 @@ internal class ManualTerminalViewModel(
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var initialEntryAttempted = false
 
-    init {
-        action {
-            val all = visibleSessions()
-            val active = all.preferredTerminal()
-            mutable.value =
-                mutable.value.copy(
-                    hasSession = all.isNotEmpty(),
-                    sessions = all,
-                    activeSessionId = active?.sessionId,
-                    session = active,
-                )
-        }
-    }
-
     /** Enter the user-operated page. Never repeat an ambiguous automatic start on resume. */
     fun enter(
         directory: String? = null,
@@ -81,7 +67,7 @@ internal class ManualTerminalViewModel(
                 session = active,
             )
         if (active?.canConnect == true) {
-            connect(active.sessionId)
+            connect(active)
         } else if (mayStart && drawerEntry) {
             connect(startSession(terminal, mutable, directory))
         }
@@ -94,8 +80,9 @@ internal class ManualTerminalViewModel(
 
     fun reconnect() =
         action(com.hilex.app.diagnostics.OperationFailureLog.Stage.TERMINAL_OPEN) {
-            val activeId = mutable.value.activeSessionId ?: visibleSessions().preferredTerminal()?.sessionId
-            if (activeId != null) connect(activeId)
+            val activeId = mutable.value.activeSessionId
+            val active = if (activeId != null) terminal.query(activeId) else visibleSessions().preferredTerminal()
+            if (active != null) connect(active)
         }
 
     fun switchSession(sessionId: String) =
@@ -105,7 +92,7 @@ internal class ManualTerminalViewModel(
             val target = all.find { it.sessionId == sessionId } ?: return@action
             detachConnection(mutable)
             mutable.value = mutable.value.copy(activeSessionId = sessionId, session = target, sessions = all)
-            connect(sessionId)
+            connect(target)
         }
 
     fun refresh() = action { refreshVisibleSessions() }
@@ -167,9 +154,7 @@ internal class ManualTerminalViewModel(
                 delay(1000)
                 mutex.withLock {
                     if (mutable.value.connection === connection) {
-                        val currentId = mutable.value.activeSessionId
-                        val updated = if (currentId != null) terminal.query(currentId) else terminal.query()
-                        refreshVisibleSessions(updated)
+                        refreshVisibleSessions()
                     }
                 }
             }
@@ -220,14 +205,11 @@ internal class ManualTerminalViewModel(
                 mutable.value = mutable.value.copy(errorMessage = "OLD_CONNECTION_UNCONFIRMED")
             }
         }
-        if (attach && selected?.canConnect == true && mutable.value.connection == null) connect(selected.sessionId)
-        terminal.reclaim()
+        if (attach && selected?.canConnect == true && mutable.value.connection == null) connect(selected)
     }
 
-    private suspend fun connect(sessionId: String? = null) {
+    private suspend fun connect(queryState: ManualTerminal.State) {
         if (mutable.value.connection != null) return
-        val targetId = sessionId ?: mutable.value.activeSessionId
-        val queryState = if (targetId != null) terminal.query(targetId) else terminal.query()
         if (queryState.canSettle) {
             refreshVisibleSessions(queryState)
             return
@@ -240,7 +222,7 @@ internal class ManualTerminalViewModel(
                 activeSessionId = queryState.sessionId,
             )
         if (queryState.canConnect) {
-            val connection = if (targetId != null) terminal.attach(targetId) else terminal.attach()
+            val connection = terminal.attach(queryState.sessionId)
             // No suspension between acquiring the connection and assigning its owner.
             mutable.value =
                 mutable.value.copy(
@@ -321,7 +303,7 @@ private suspend fun startSession(
     terminal: ManualTerminal,
     mutable: MutableStateFlow<TerminalPageState>,
     directory: String?,
-): String {
+): ManualTerminal.State {
     val newSession = terminal.start(directory)
     val oldConnection = mutable.value.connection
     mutable.value =
@@ -340,5 +322,5 @@ private suspend fun startSession(
     } catch (_: Exception) {
         mutable.value = mutable.value.copy(errorMessage = "OLD_CONNECTION_UNCONFIRMED")
     }
-    return newSession.sessionId
+    return newSession
 }

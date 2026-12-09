@@ -112,7 +112,7 @@ class ScriptPagedDeliveryDeviceTest {
     private val appendScript =
         """
         function call(name,args) {
-            const r=helix.call(name,args);
+            const r=hilex.call(name,args);
             if(r.status!=='SUCCEEDED' || r.truncated) throw Error(name+':'+r.status);
             return r.output;
         }
@@ -136,7 +136,7 @@ class ScriptPagedDeliveryDeviceTest {
     private val pageScript =
         """
         function call(name,args){
-            const r=helix.call(name,args);
+            const r=hilex.call(name,args);
             if(r.status!=='SUCCEEDED')throw Error(name+':'+r.status+':'+r.detail);
             return r.output;
         }

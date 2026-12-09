@@ -17,7 +17,7 @@ class DirectLibraryRestoreTest {
         Files.write(notes.resolve("entry.md"), "note body".toByteArray())
         Files.createDirectories(root.resolve("notes"))
         Files.write(root.resolve("notes/foreign"), byteArrayOf(1))
-        val source = DirectLibraryRestore(root)
+        val source = DirectLibraryRestore(root.resolve("library"))
         assertThrows(IllegalArgumentException::class.java) { source.read("notes/entry.md", 20) }
         val entry = source.list("notes").single()
         assertEquals("note body", entry.bytes.toString(Charsets.UTF_8))

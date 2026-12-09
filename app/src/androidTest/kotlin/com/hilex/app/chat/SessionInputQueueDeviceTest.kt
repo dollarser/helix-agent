@@ -603,8 +603,12 @@ class SessionInputQueueDeviceTest {
                         .single()
                         .id
                 val queued = submission(session, "attachment-bound queued").copy(attachmentIds = listOf(attachmentId))
-                assertTrue(chat.sendSubmission(queued).await().outcome is ChatSubmissionOutcome.PendingConfirmation)
-                assertTrue(chat.confirmSubmission(queued).await().outcome is ChatSubmissionOutcome.Enqueued)
+                val snapshot = selectedProviderSnapshot(session)
+                assertTrue(
+                    chat.sendSubmission(queued, "$snapshot-stale").await().outcome is ChatSubmissionOutcome.Rejected,
+                )
+                assertEquals(listOf(attachmentId), chat.currentStagedAttachmentIds(session))
+                assertTrue(chat.sendSubmission(queued, snapshot).await().outcome is ChatSubmissionOutcome.Enqueued)
 
                 chat.stopTurn(firstTurn)
                 release.countDown()
@@ -640,6 +644,16 @@ class SessionInputQueueDeviceTest {
                 )
             }
         }
+
+    private suspend fun selectedProviderSnapshot(session: String): String {
+        val container = compose.container()
+        val selected = container.storage.sessions.resolve(session)
+        return com.hilex.app.provider.ProviderTurnSnapshot.capture(
+            container.providerService,
+            requireNotNull(selected.providerId),
+            selected.modelId,
+        )
+    }
 
     @Test fun normalCompletionParksQueueWhenProviderEndpointChanged() =
         runBlocking {

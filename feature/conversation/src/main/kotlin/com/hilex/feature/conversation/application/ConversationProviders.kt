@@ -39,6 +39,11 @@ interface ConversationProviders {
 
     suspend fun egressTargetFor(providerId: String): EgressDisclosure.EgressTarget
 
+    suspend fun attachmentDestination(
+        providerId: String,
+        modelId: String?,
+    ): AttachmentDestination
+
     suspend fun defaultModel(providerId: String): String
 
     suspend fun snapshot(
@@ -46,3 +51,8 @@ interface ConversationProviders {
         modelId: String?,
     ): String
 }
+
+data class AttachmentDestination(
+    val target: EgressDisclosure.EgressTarget,
+    val providerSnapshot: String,
+)

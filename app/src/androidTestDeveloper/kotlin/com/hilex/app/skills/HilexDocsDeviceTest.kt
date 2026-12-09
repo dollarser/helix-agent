@@ -23,7 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-class HelixDocsDeviceTest {
+class HilexDocsDeviceTest {
     @Test
     @Suppress("LongMethod") // One guide journey keeps resource and permission assertions together.
     fun packagedGuideIsDiscoverableReadableVersionedAndFailsClosedOnUnknownPage() {
@@ -44,7 +44,7 @@ class HelixDocsDeviceTest {
                 .single { item ->
                     item.jsonObject
                         .getValue("name")
-                        .jsonPrimitive.content == "helix-docs"
+                        .jsonPrimitive.content == "hilex-docs"
                 }.jsonObject
         assertEquals("BUILT_IN", entry.getValue("source").jsonPrimitive.content)
         assertEquals("true", entry.getValue("enabled").jsonPrimitive.content)
@@ -84,8 +84,18 @@ class HelixDocsDeviceTest {
         assertTrue(chapter.startsWith("# Channels and preview status"))
         assertTrue(chapter.contains("development preview"))
         val chinese = readResource(source, name, snapshotHash, "references/zh-CN/mobile-use.md")
-        assertTrue(chinese.contains("授权仅属于当前 Helix 对话"))
+        assertTrue(chinese.contains("授权仅属于当前 Hilex 对话"))
         assertTrue(chinese.contains("只有手动撤销结束授权"))
+
+        val mediaPath = "references/ffmpeg.md"
+        assertTrue(index.contains(mediaPath))
+        assertTrue(readResource(source, name, snapshotHash, "references/index.zh-CN.md").contains(mediaPath))
+        val guestGuide =
+            app.assets
+                .open("runtime/media/USAGE.md")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+        assertEquals(guestGuide, readResource(source, name, snapshotHash, mediaPath))
 
         val unknown =
             invokeRaw(
@@ -99,8 +109,8 @@ class HelixDocsDeviceTest {
             )
         assertTrue(unknown is ToolExecutorResult.Failed)
         assertEquals("Unknown skill resource", (unknown as ToolExecutorResult.Failed).detail)
-        assertTrue(repository.listForModel(null, null).any { it.key.name == "helix-docs" })
-        println("HELIX_DOCS_DEVICE=PASS revision=$revision section=channels unknown=bounded-rejection")
+        assertTrue(repository.listForModel(null, null).any { it.key.name == "hilex-docs" })
+        println("HILEX_DOCS_DEVICE=PASS revision=$revision section=channels unknown=bounded-rejection")
     }
 
     private fun readResource(
@@ -151,7 +161,7 @@ class HelixDocsDeviceTest {
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, args))
         return registry.executor(descriptor.name, descriptor.version).execute(
             ExecutableToolCall(
-                toolCallId = "helix-docs-$name",
+                toolCallId = "hilex-docs-$name",
                 toolName = name,
                 toolVersion = descriptor.version.value.toString(),
                 args = args,

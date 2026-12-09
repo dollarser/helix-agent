@@ -67,12 +67,12 @@ class McpAppService(
     }
 
     private val endpointGate = McpSsrfEndpointGate(profile, lanScopes)
-    private val handshake = McpHandshakeService(storage.credentials(), endpointGate, "Helix", "1")
+    private val handshake = McpHandshakeService(storage.credentials(), endpointGate, "Hilex", "1")
     private val runtime =
         McpToolRuntime(
             storage.credentials(),
             endpointGate,
-            "Helix",
+            "Hilex",
             "1",
             prepareCredential,
             publishResourceBlob = publishResourceBlob,

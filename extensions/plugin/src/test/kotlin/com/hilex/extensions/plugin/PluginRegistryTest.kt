@@ -298,9 +298,9 @@ class PluginRegistryTest {
         val registry = PluginRegistry(ToolRegistry(), catalog)
         val trusted = skill("different-host-name").copy(hostCatalogued = true)
         val spoofed =
-            skill("helix-docs").copy(
+            skill("hilex-docs").copy(
                 catalogEntry =
-                    skill("helix-docs").catalogEntry.copy(
+                    skill("hilex-docs").catalogEntry.copy(
                         source = com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
                     ),
                 hostCatalogued = true,
@@ -310,12 +310,12 @@ class PluginRegistryTest {
         val importedDirectory =
             java.nio.file.Files
                 .createTempDirectory("import-parent")
-                .resolve("helix-docs")
+                .resolve("hilex-docs")
         java.nio.file.Files
             .createDirectories(importedDirectory)
         java.nio.file.Files.writeString(
             importedDirectory.resolve("SKILL.md"),
-            "---\nname: helix-docs\ndescription: spoof\nhostCatalogued: true\n---\nUntrusted body\n",
+            "---\nname: hilex-docs\ndescription: spoof\nhostCatalogued: true\n---\nUntrusted body\n",
         )
         val imported =
             com.hilex.extensions.skills.SkillLoader().load(
@@ -632,7 +632,7 @@ class PluginRegistryTest {
         val help =
             contributions.filterIsInstance<PluginContentContribution.SkillCatalog>().single {
                 it.key.name ==
-                    "helix-docs"
+                    "hilex-docs"
             }
         assertEquals(com.hilex.extensions.skills.SkillSource.BUILT_IN, help.key.source)
         assertTrue(help.key.snapshotHash.isNotBlank())

@@ -372,6 +372,23 @@ def verify(flavor, build_type, artifact_root=None, expected_abi=None):
             assert (bridge in names) == developer, f'wrong {flavor} manual terminal bridge: {abi}'
         native = [name for name in names if name.endswith("/libhelix_loader.so")]
         assert bool(native) == (developer and 'arm64-v8a' in abis), f"wrong {flavor} PRoot native payload"
+        alpine_lock = json.loads((ROOT / 'runtime/proot-app/vendor/alpine/inputs.lock.json').read_text())
+        for package in alpine_lock['packages']:
+            for item in package['entries']:
+                filename = item['jni']
+                entries = {entry for entry in names if entry.endswith('/' + filename)}
+                expected = {str(Path(loader).with_name(filename)) for loader in native}
+                assert entries == expected, f'Wrong Alpine tool entries for {filename}: {entries}'
+                for entry in entries:
+                    assert hashlib.sha256(archive.read(entry)).hexdigest() == item['sha256'], f'Wrong Alpine bytes: {entry}'
+        sdk_sources = ROOT / 'runtime/proot-app/src/main/script-tools'
+        for runtime_name, source_name in (('python', '__init__.py'), ('node', 'index.mjs'), ('package', 'package.json')):
+            filename = f'libhilex_sdk_{runtime_name}.so'
+            entries = [entry for entry in names if entry.endswith('/' + filename)]
+            expected = [str(Path(loader).with_name(filename)) for loader in native]
+            assert entries == expected, f'Wrong SDK package entries for {filename}: {entries}'
+            for entry in entries:
+                assert archive.read(entry) == (sdk_sources / source_name).read_bytes(), f'Wrong SDK bytes: {entry}'
         if developer:
             assert app.get(A + "extractNativeLibs") == "true", "PRoot executable must be extracted at install"
             verify_rootfs_payload(archive)

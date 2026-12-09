@@ -217,4 +217,5 @@
     <string name="tool_reason_wait_cancelled">等待已取消。</string>
     <string name="tool_reason_wait_field">等待请求被拒绝，请检查 %1$s 字段。</string>
     <string name="tool_reason_wait_schema">等待请求含有不支持或无效的字段。</string>
+    <string name="approval_send_image_snapshot">读取此路径的一次图片快照，并将归一化图像发送给 %1$s。</string>
 </resources>

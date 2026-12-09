@@ -53,8 +53,8 @@ internal fun KnowledgeSourceDraftDialog(
     onSaved: (String) -> Unit,
 ) {
     val available =
-        sources.size == ids.size && sources.map { knowledgeHash(it.extracted.ifBlank { it.rawText }) } == hashes
-    val initial = sources.joinToString("\n\n") { it.extracted.ifBlank { it.rawText } }.take(24000)
+        sources.size == ids.size && sources.map { knowledgeHash(it.readableText) } == hashes
+    val initial = sources.joinToString("\n\n") { it.readableText }.take(24000)
     KnowledgeCandidateEditor(
         ids.joinToString(":"),
         sources.firstOrNull()?.title.orEmpty(),

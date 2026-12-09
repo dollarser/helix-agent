@@ -24,6 +24,13 @@ internal class StoredSystemPromptFactsProvider(
         previewGoal: StoredGoal? = null,
     ): SystemPromptFacts {
         require(previewGoal == null || request.turnId == null)
+        val requestId = request.turnId?.let(storage.turns::resolve)?.clientRequestId
+        if (com.hilex.feature.conversation.input.KnowledgeDistillation.matches(
+                requestId,
+            )
+        ) {
+            return SystemPromptFacts(request)
+        }
         val project = storage.projects.forSession(request.sessionId)
         val permissions =
             storage.sessionPermissionConfigs.forSession(request.sessionId)

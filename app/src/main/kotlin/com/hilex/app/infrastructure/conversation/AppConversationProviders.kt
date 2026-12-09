@@ -3,6 +3,7 @@ package com.hilex.app.infrastructure.conversation
 import com.hilex.app.provider.ProviderService
 import com.hilex.app.provider.ProviderTurnSnapshot
 import com.hilex.core.model.ReasoningEffort
+import com.hilex.feature.conversation.application.AttachmentDestination
 import com.hilex.feature.conversation.application.ConversationProviders
 import kotlinx.coroutines.flow.combine
 
@@ -42,6 +43,14 @@ internal class AppConversationProviders(
     ) = providers.capabilitiesFor(providerId, modelId)
 
     override suspend fun egressTargetFor(providerId: String) = providers.egressTargetFor(providerId)
+
+    override suspend fun attachmentDestination(
+        providerId: String,
+        modelId: String?,
+    ): AttachmentDestination {
+        val config = providers.storedConfig(providerId)
+        return AttachmentDestination(providers.egressTargetFor(config), ProviderTurnSnapshot.encode(config, modelId))
+    }
 
     override suspend fun defaultModel(providerId: String) = providers.storedConfig(providerId).model
 

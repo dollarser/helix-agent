@@ -31,6 +31,7 @@
   "operations": {
     "run": "运行 执行 run execute execution",
     "read": "读取",
+    "bash": "视频 抽帧",
     "glob": "文件名 路径 通配 查找 filename path pattern",
     "grep": "文件 内容 搜索 文本 查找 content text search",
     "read_resource": "读取 参考资料",

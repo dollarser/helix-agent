@@ -55,6 +55,8 @@ class TerminalRecoveryActionsTest {
             assertEquals("old", terminal.records.first().sessionId)
             assertEquals(0, terminal.stops)
             assertEquals(0, terminal.writes)
+            assertEquals(2, terminal.listReads)
+            assertEquals(0, terminal.directQueries)
         }
 
     @Test fun unknownHistoryDoesNotBlockFreshStartAtSinglePhysicalSlot() =
@@ -71,6 +73,7 @@ class TerminalRecoveryActionsTest {
         runBlocking {
             val terminal = FakeTerminal().apply { historyFailure = true }
             val model = ManualTerminalViewModel(terminal, scope)
+            model.enter()
             assertTrue(model.state.value.failed)
             model.start()
             assertEquals("new", model.state.value.activeSessionId)
@@ -171,6 +174,8 @@ class TerminalRecoveryActionsTest {
     ) : ManualTerminal {
         override val maxSessions get() = limit
         val records = mutableListOf(ManualTerminal.State("old", "UNKNOWN", ".", null, null, false))
+        var listReads = 0
+        var directQueries = 0
         var historyFailure = false
         var detachFailure = false
         var starts = 0
@@ -181,11 +186,15 @@ class TerminalRecoveryActionsTest {
         override suspend fun hasSession() = records.isNotEmpty()
 
         override suspend fun sessions(): List<ManualTerminal.State> {
+            listReads++
             check(!historyFailure) { "History unavailable" }
             return records.toList()
         }
 
-        override suspend fun query(sessionId: String?) = records.first { it.sessionId == sessionId }
+        override suspend fun query(sessionId: String?): ManualTerminal.State {
+            directQueries++
+            return records.first { it.sessionId == sessionId }
+        }
 
         override suspend fun start(
             directory: String?,

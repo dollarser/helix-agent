@@ -3,6 +3,7 @@ package com.hilex.app.chat
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.vision.ToolVisionConsent
 import com.hilex.core.model.ArtifactRef
+import com.hilex.core.model.AssistantToolCall
 import com.hilex.core.model.AttachmentPurpose
 import com.hilex.core.model.Clock
 import com.hilex.core.model.ImageBinding
@@ -352,6 +353,65 @@ class ToolVisualFeedbackTest {
             assertTrue(observations.all { it.imageOmission == null })
         }
 
+    @Test fun serialImageReadsKeepEarlierFramesInTheirOriginalResults() =
+        runBlocking {
+            val frames = listOf("first", "middle", "last", "middle-again", "another-middle")
+            val fixture = Fixture()
+            fixture.prepareCompetingImages(0, frames, imageSize = 70)
+            fixture.messages = listOf(fixture.messages.first()) +
+                fixture.messages.drop(1).flatMap { result ->
+                    val call = AssistantToolCall(result.toolCallId!!, result.toolName!!, "{}")
+                    listOf(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(call)), result)
+                }
+            val projected = fixture.restore(config = fixture.destination)
+            assertEquals(fixture.messages, projected.map { it.withoutVisualProjection() })
+            assertEquals(frames, projected.flatMap { message -> message.images.map { it.ref.value } })
+        }
+
+    @Test fun olderViewImageWithScreenProvenanceKeepsItsShortWindow() =
+        runBlocking {
+            val fixture = Fixture()
+            fixture.registerNativeScreen()
+            fixture.prepareCompetingImages(0, listOf("image", "file-1", "file-2"), imageSize = 70)
+            val projected = fixture.restore(config = fixture.destination)
+            assertEquals(ToolImageOmission.OUTSIDE_RECENT_WINDOW, projected[1].imageOmission)
+            assertEquals(
+                listOf("file-1", "file-2"),
+                projected.flatMap { message ->
+                    message.images.map { it.ref.value }
+                },
+            )
+            assertEquals(2, fixture.imageReads)
+        }
+
+    @Test fun latestScreenBatchShowsAllFittingFramesAcrossTextResultsThenReturnsToRecentWindow() =
+        runBlocking {
+            val frames = List(8) { "frame-$it" }
+            val fixture = Fixture(toolName = "ui_screenshot", purpose = AttachmentPurpose.SCREEN_CAPTURE)
+            fixture.prepareCompetingImages(0, frames, imageSize = 70)
+            fixture.insertBatchWithTextResult()
+            val projected = fixture.restore(config = fixture.destination)
+            assertEquals(fixture.messages, projected.map { it.withoutVisualProjection() })
+            assertEquals(frames, projected.flatMap { message -> message.images.map { it.ref.value } })
+            fixture.messages += ModelMessage(ModelRole.ASSISTANT, "Reviewed the batch")
+            val next = fixture.restore(config = fixture.destination)
+            assertEquals(frames.takeLast(2), next.flatMap { message -> message.images.map { it.ref.value } })
+            assertEquals(6, next.count { it.imageOmission == ToolImageOmission.OUTSIDE_RECENT_WINDOW })
+        }
+
+    @Test fun latestBatchReservesUserBytesAndOmitsOverflowAtItsOriginalPosition() =
+        runBlocking {
+            val fixture = Fixture()
+            fixture.prepareCompetingImages(1, listOf("first", "second", "third", "fourth"))
+            fixture.insertBatchWithTextResult()
+            val projected = fixture.restore(config = fixture.destination)
+            assertEquals(fixture.messages.first(), projected.first())
+            assertEquals(fixture.messages.drop(1), projected.drop(1).map { it.withoutVisualProjection() })
+            assertEquals(ToolImageOmission.IMAGE_BUDGET_EXCEEDED, projected[2].imageOmission)
+            val ids = projected.flatMap { message -> message.images.map { it.ref.value } }
+            assertEquals(listOf("reference-0", "second", "third", "fourth"), ids)
+        }
+
     @Test fun multipleToolImagesRespectOriginalOrderAndRequestLimit() =
         runBlocking {
             val fixture = Fixture()
@@ -516,16 +576,19 @@ class ToolVisualFeedbackTest {
                 )
         }
 
-        fun prepareCompetingImages(referenceCount: Int) {
+        fun prepareCompetingImages(
+            referenceCount: Int,
+            observations: List<String> = listOf("older", "newer"),
+            imageSize: Long = VisionLimits.MAX_NORMALIZED_RAW_BYTES.toLong(),
+        ) {
             destination = localConfig()
             val references = List(referenceCount) { "reference-$it" }
-            val observations = listOf("older", "newer")
             additionalArtifacts =
                 (references + observations).associateWith { id ->
                     artifact.copy(
                         id = id,
                         relativePath = "scope:app:output/$id.png",
-                        size = VisionLimits.MAX_NORMALIZED_RAW_BYTES.toLong(),
+                        size = imageSize,
                     )
                 }
             imageByMessage = observations.associateBy { "message-$it" }
@@ -538,6 +601,16 @@ class ToolVisualFeedbackTest {
                 )
             val receipt = messages.single()
             messages = listOf(user) + observations.map { receipt.copy(toolCallId = ToolCallId("call-$it")) }
+        }
+
+        fun insertBatchWithTextResult() {
+            val text =
+                ModelMessage(ModelRole.TOOL, "metadata", toolCallId = ToolCallId("text"), toolName = ToolName("read"))
+            val results = messages.drop(1).toMutableList().apply { add(1, text) }
+            val calls = results.map { AssistantToolCall(it.toolCallId!!, it.toolName!!, "{}") }
+            messages = listOf(messages.first(), ModelMessage(ModelRole.ASSISTANT, "", toolCalls = calls)) + results
+            val row = ChatHistoryBuilder.PersistedRow("turn", "TOOL", "TOOL_RESULT", "metadata")
+            rows = rows.toMutableList().apply { add(1, row) }
         }
 
         fun registerNativeScreen() {

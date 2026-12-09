@@ -52,16 +52,27 @@ object TarStream {
 
     /**
      * Scans every member of [stream] and validates it; nothing is written. The
-     * stream is consumed fully (payloads skipped).
+     * stream is consumed fully. Build checks may inspect the first 64 KiB of each regular file.
      */
-    fun scan(stream: InputStream): List<TarMember> {
+    fun scan(
+        stream: InputStream,
+        inspectFilePrefix: ((String, ByteArray) -> Unit)? = null,
+    ): List<TarMember> {
         val members = mutableListOf<TarMember>()
         val reader = TarReader(stream)
         while (true) {
             val header = reader.nextHeader() ?: break
             val member = validatedMember(header)
             if (members.size >= MAX_MEMBERS) throw TarStreamException("too many members")
-            reader.skipPayload(header.size)
+            val prefixSize =
+                if (inspectFilePrefix != null && member.type == TarMemberType.FILE) {
+                    val prefix = reader.readPrefix(member.size)
+                    inspectFilePrefix(member.path, prefix)
+                    prefix.size
+                } else {
+                    0
+                }
+            reader.consumePayload(header.size, consumed = prefixSize)
             members += member
         }
         return members
@@ -152,7 +163,7 @@ object TarStream {
             TarMemberType.FILE -> {
                 target.parentFile?.mkdirs()
                 FileOutputStream(target).use { out ->
-                    reader.copyPayload(out, member.size)
+                    reader.consumePayload(member.size, out = out)
                 }
                 bestEffortMode(target, member.mode)
             }
@@ -262,27 +273,23 @@ object TarStream {
             }
         }
 
-        /** Skips [size] payload bytes plus block padding. */
-        fun skipPayload(size: Long) {
-            var remaining = size
-            while (remaining > 0) {
-                val n = stream.read(payloadBuffer, 0, minOf(payloadBuffer.size, remaining.toInt()))
-                if (n < 0) throw TarStreamException("truncated tar payload")
-                remaining -= n
-            }
-            skipPadding(size)
+        fun readPrefix(size: Long): ByteArray {
+            val prefix = ByteArray(minOf(size, payloadBuffer.size.toLong()).toInt())
+            java.io.DataInputStream(stream).readFully(prefix)
+            return prefix
         }
 
-        /** Streams exactly [size] payload bytes into [out], then consumes the padding. */
-        fun copyPayload(
-            out: FileOutputStream,
+        /** Consumes the remaining payload and original block padding, optionally copying to [out]. */
+        fun consumePayload(
             size: Long,
+            consumed: Int = 0,
+            out: FileOutputStream? = null,
         ) {
-            var remaining = size
+            var remaining = size - consumed
             while (remaining > 0) {
                 val n = stream.read(payloadBuffer, 0, minOf(payloadBuffer.size, remaining.toInt()))
                 if (n < 0) throw TarStreamException("truncated tar payload")
-                out.write(payloadBuffer, 0, n)
+                out?.write(payloadBuffer, 0, n)
                 remaining -= n
             }
             skipPadding(size)

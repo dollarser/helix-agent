@@ -26,7 +26,7 @@ class BuiltInSkillsTest {
             assertTrue(fact, fact in creator)
         }
         assertTrue("skills_list for an uncertain result" in creator)
-        val help = skills.getValue("helix-docs")
+        val help = skills.getValue("hilex-docs")
         assertTrue("For ordinary help" in help && "When version or distribution affects the answer" in help)
         val research = skills.getValue("web-research")
         for (tool in listOf("web_search", "web_fetch", "http_fetch")) assertTrue(tool, tool in research)
@@ -36,7 +36,7 @@ class BuiltInSkillsTest {
     fun `help advertises exact resource arguments without caller prefix repair`() {
         val root = Files.createTempDirectory("help-paths")
         val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
-        val key = repository.list().single { it.key.name == "helix-docs" }.key
+        val key = repository.list().single { it.key.name == "hilex-docs" }.key
         val manifest =
             Json
                 .parseToJsonElement(
@@ -48,14 +48,11 @@ class BuiltInSkillsTest {
                 .jsonArray
                 .flatMap { entry ->
                     val section = entry.jsonObject
-                    listOf(
-                        section.getValue("path").jsonPrimitive.content,
+                    listOf(section.getValue("path").jsonPrimitive.content) +
                         section
                             .getValue("translations")
-                            .jsonObject
-                            .getValue("zh-CN")
-                            .jsonPrimitive.content,
-                    )
+                            .jsonObject.values
+                            .map { it.jsonPrimitive.content }
                 }.toSet()
         val indexed =
             listOf("references/index.md", "references/index.zh-CN.md")
@@ -66,7 +63,14 @@ class BuiltInSkillsTest {
                         .toList()
                 }.toSet()
         assertEquals(advertised, indexed)
-        assertTrue(advertised.isNotEmpty())
+        val mediaPath = "references/ffmpeg.md"
+        assertTrue(mediaPath in advertised)
+        for (index in listOf("references/index.md", "references/index.zh-CN.md")) {
+            assertTrue(repository.readResource(key, index, "owned-session").content.contains(mediaPath))
+        }
+        val guide = repository.readResource(key, mediaPath, "owned-session").content
+        assertTrue(guide.contains("/workspace"))
+        assertTrue(guide.contains("ffprobe"))
         advertised.forEach { path ->
             assertTrue(path.startsWith("references/"))
             val resource = repository.readResource(key, path, "owned-session")
@@ -77,8 +81,8 @@ class BuiltInSkillsTest {
 
     @Test
     fun `help carries only supplied host facts and both language resources resolve`() {
-        val identity = HelixHelpIdentity("preview-quote\"", 42, "developer", "com.hilex.validation.help", false)
-        val help = BuiltInSkills.documents(helpIdentity = identity).single { it.catalogEntry.name == "helix-docs" }
+        val identity = HilexHelpIdentity("preview-quote\"", 42, "developer", "com.hilex.validation.help", false)
+        val help = BuiltInSkills.documents(helpIdentity = identity).single { it.catalogEntry.name == "hilex-docs" }
         val manifest = Json.parseToJsonElement(help.resources.getValue("references/manifest.json")).jsonObject
         assertEquals(identity.versionName, manifest.getValue("appVersion").jsonPrimitive.content)
         assertEquals("42", manifest.getValue("appVersionCode").jsonPrimitive.content)
@@ -88,25 +92,27 @@ class BuiltInSkillsTest {
         manifest.getValue("sections").jsonArray.forEach { item ->
             val section = item.jsonObject
             assertTrue(help.resources.containsKey(section.getValue("path").jsonPrimitive.content))
+            val translations = section.getValue("translations").jsonObject
             val path =
-                section
-                    .getValue("translations")
-                    .jsonObject
-                    .getValue("zh-CN")
-                    .jsonPrimitive.content
+                if (section.getValue("id").jsonPrimitive.content == "ffmpeg") {
+                    assertTrue(translations.isEmpty())
+                    "references/ffmpeg.md"
+                } else {
+                    translations.getValue("zh-CN").jsonPrimitive.content
+                }
             val body = help.resources.getValue(path)
             assertTrue(body.startsWith("# "))
             assertTrue(help.resources.getValue("references/index.zh-CN.md").contains(path))
         }
-        val unknown = Json.parseToJsonElement(HelixUserGuide.manifest(HelixHelpIdentity())).jsonObject
+        val unknown = Json.parseToJsonElement(HilexUserGuide.manifest(HilexHelpIdentity())).jsonObject
         assertEquals(JsonNull, unknown.getValue("appVersion"))
         assertEquals(JsonNull, unknown.getValue("distribution"))
         val other =
             BuiltInSkills
                 .documents(helpIdentity = identity.copy(distribution = "consumer"))
-                .single { it.catalogEntry.name == "helix-docs" }
+                .single { it.catalogEntry.name == "hilex-docs" }
         assertFalse(help.catalogEntry.contentHash == other.catalogEntry.contentHash)
-        assertEquals(HelixUserGuide.revision, helpRevision(manifest.toString()))
+        assertEquals(HilexUserGuide.revision, helpRevision(manifest.toString()))
     }
 
     @Test
@@ -116,7 +122,7 @@ class BuiltInSkillsTest {
         assertEquals(
             listOf(
                 "data-transform",
-                "helix-docs",
+                "hilex-docs",
                 "mcp-installer",
                 "notification-digest",
                 "organize-files-preview",
@@ -134,24 +140,24 @@ class BuiltInSkillsTest {
         assertTrue(documents.all { it.allowedTools == null })
         assertFalse(documents.any { it.catalogEntry.name == "android-ui-task" })
         assertNull(documents.single { it.catalogEntry.name == "notification-digest" }.compatibility)
-        val help = documents.single { it.catalogEntry.name == "helix-docs" }
+        val help = documents.single { it.catalogEntry.name == "hilex-docs" }
         assertTrue(help.resources.containsKey("references/manifest.json"))
         assertTrue(help.resources.containsKey("references/index.md"))
         assertTrue(help.resources.keys.any { it.startsWith("references/sections/") })
         assertTrue(help.resources.values.sumOf { it.toByteArray(Charsets.UTF_8).size } < 512 * 1024)
         val manifest = help.resources.getValue("references/manifest.json")
-        assertEquals(HelixUserGuide.revision, helpRevision(manifest))
+        assertEquals(HilexUserGuide.revision, helpRevision(manifest))
         assertTrue(!help.rawContent.contains("{{DOCS_REVISION}}"))
-        assertTrue(help.rawContent.contains(HelixUserGuide.revision))
+        assertTrue(help.rawContent.contains(HilexUserGuide.revision))
         assertEquals(
-            help.resources.keys.count { it.startsWith("references/sections/") },
+            help.resources.keys.count { it.startsWith("references/sections/") || it == "references/ffmpeg.md" },
             Regex("\"status\":\"implemented\"").findAll(manifest).count(),
         )
     }
 
     @Test
     fun `preview help requires explicit reset confirmation and distinguishes database from files`() {
-        val channels = HelixUserGuide.resources.getValue("references/sections/channels.md")
+        val channels = HilexUserGuide.resources.getValue("references/sections/channels.md")
         assertTrue(channels.contains("blocks opening the database until the user explicitly confirms a reset"))
         assertTrue(channels.contains("retaining files outside the database"))
         assertTrue(channels.contains("Diagnostic exports are not restorable app backups"))
@@ -160,14 +166,14 @@ class BuiltInSkillsTest {
 
     @Test
     fun `bundled help is readable only by enabled hash-pinned model skill`() {
-        val root = Files.createTempDirectory("helix-docs")
+        val root = Files.createTempDirectory("hilex-docs")
         val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
-        val key = repository.list("session").single { it.key.name == "helix-docs" }.key
+        val key = repository.list("session").single { it.key.name == "hilex-docs" }.key
 
         assertEquals(true, repository.listForModel("session", null).single { it.key == key }.enabled)
         val manifest = repository.readResource(key, "references/manifest.json", "session")
         assertEquals("utf-8", manifest.encoding)
-        assertEquals(HelixUserGuide.revision, helpRevision(manifest.content))
+        assertEquals(HilexUserGuide.revision, helpRevision(manifest.content))
         assertTrue(
             repository
                 .readResource(key, "references/sections/channels.md", "session")

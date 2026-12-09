@@ -21,12 +21,12 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 
 ## Decision
 
-1. **通用入口与共享管线**：增加 `view_image(path)`，支持已授权 Workspace 中的照片、图表、截图；相对路径沿用请求工作目录冻结与 FileToolArguments 规范化，绝对路径、越界和任意 URL 不放行。`browser_screenshot` 复用相同本地准备过程；生成图表可随后调用 view_image。普通 read 仍是文本/字节读取，不伪装为视觉工具。
+1. **通用入口与共享管线**：增加 `view_image(path)`，支持已授权文件范围内的照片、图表、截图。相对路径沿用请求工作目录冻结与 FileToolArguments 规范化。文件读取执行审批按会话模式和工作区归属判定，路径须解析到允许访问的文件资源，任意 URL 不放行。`browser_screenshot` 复用相同本地准备过程；生成图表可随后调用 view_image。普通 read 仍是文本/字节读取，不伪装为视觉工具。
 2. **工具 sidecar 与持久绑定**：可信 executor 的 Completed/BoundToolResult 携带类型化 `VisualArtifact`，不扫描任意 MCP JSON 寻找上传指令。消息历史仅保留 ID、哈希、尺寸、类型等事实，TOOL 消息与 `message_attachments` 的 `TOOL_OBSERVATION` 绑定同事务提交。复用 Artifact、内容存储与现有引用回收，不新增数据库表；原执行结果不被后续披露或模型文本改写。
 3. **像素准备**：源流读取在大小门内完成，受 scope、取消与期限控制；归一化复用 ImageNormalizer（EXIF/方向/解码/像素/字节上限），串行限制大图解码峰值。快照写入宿主管理的独立产物，不修改源文件。沿用已验证 VisionLimits，不在本次凭经验强降到 1280px/500KiB，也不声称能识别任意小字。
 4. **协议映射**：Responses 原生 `function_call_output` 图像数组；Anthropic 原生 tool_result 图像块；Chat Completions 在同一批全部 tool receipt 之后追加带原 tool/call 标记的只读视觉观察。后者只存在于请求编码，不成为新的持久 USER 消息、用户输入或权限。协议失败明确暴露，不暗中切协议。
-5. **窗口与预算**：首版仅物化当前 Turn 最新两张工具图像；更旧或跨 Turn 观察保留引用与“本次未展示像素”提示，可再次 view_image。用户参考图不被工具窗口淘汰，但所有图片共用总请求字节与模型上下文预算。窗口大小是当前策略，不是证明两张永远足够；无图、超限或不支持不能宣称看过。 未展示原因用封闭的 `ToolImageOmission` 请求投影表示，canonical TOOL 文本和调用身份保持原样；编码及容量估算使用带提示的 modelText，压缩匹配仅忽略类型化视觉投影，不忽略任意正文变化。
-6. **独立数据披露**：普通文件图像和浏览器截图的读取权限不授权发送像素。对这些图像、hash、Provider endpoint/配置、实际模型、session/turn/message 建立现有 InteractionReceipt 的专用披露身份，用户明确允许才发送。回执不进入工具 Approval、不放大后续权限；同一短期有效绑定复用，不每轮重复询问；拒绝/超时/旧 pending 不自动重问或上传。
+5. **窗口与预算**：当前 Turn 内，普通文件 `view_image` 结果在后续请求中继续参与预算分配，便于比较分次打开的图片。其他工具图、原生截图和继承屏幕来源的图片沿用当前 Turn 最近两条含图结果及末尾完整工具批次的窗口。跨 Turn 或超出窗口的观察保留引用与本次省略原因。用户参考图不被工具窗口淘汰，但所有图片共用总请求字节与模型上下文预算。窗口大小是当前策略，不是证明两张永远足够；无图、超限或不支持不能宣称看过。 未展示原因用封闭的 `ToolImageOmission` 请求投影表示，canonical TOOL 文本和调用身份保持原样；编码及容量估算使用带提示的 modelText，压缩匹配仅忽略类型化视觉投影，不忽略任意正文变化。
+6. **独立数据披露**：普通工具图像在请求投影和发送时须具备有效披露依据。符合下述 2026-12-09 决定的观察可由当前会话预设授权。需要单独确认时，对图像、hash、Provider endpoint/配置、实际模型、session/turn/message 建立现有 InteractionReceipt 的专用披露身份，用户明确允许才发送。回执不进入工具 Approval、不放大后续权限；同一短期有效绑定复用，不每轮重复询问；拒绝/超时/旧 pending 不自动重问或上传。
 
    后台Mobile Use等待普通图片披露时，原生浮窗显示“等待图片发送确认 · 查看会话”，导航到现有确认界面，不把它误显示为模型仍在生成。该提示来自宿主已发布的原session/turn/到期身份快照，显示路径不访问DAO；不产生工具Approval或任何自动许可。当前手机画面优先使用授权内的`ui_screenshot`；重读文件的普通披露与同源截图授权复用边界见 2026-11-09 决定。
 7. **发送前再验证**：ImageReference 携带逐请求来源而非依赖全局 session 指针。物化时读取确切消息关系，复核会话、活动 Turn、目标配置、视觉能力、该类图像所需的披露依据、长度、MIME 与同一份实际字节的 hash；取消/终态和被篡改图像禁止出网。拒绝/窗口淘汰可带显式无像素说明继续，完整性损坏则失败关闭，不偷偷当作已观察。
@@ -39,7 +39,7 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 - **要求所有 Provider 同一种图片工具格式**：拒绝；独立适配协议，不承诺所有兼容端点支持相同扩展。
 - **全历史图片常驻**：拒绝；有界窗口与全请求预算，旧引用可再次显式读取。
 - **为了看图等待完整 Observation/Node/R2 平台**：拒绝；按当前稳定管线完成纵向能力，未来保留类型化引用接口。
-- **取消图片出网确认以减少点击**：拒绝；当前接受的数据披露要求必须保持，权限预设不等于数据上传授权。
+- **无条件取消图片出网确认**：拒绝。会话预设覆盖的工具观察须满足下述来源和绑定条件；其他普通图像继续按既有披露流程处理。
 
 ## Consequences
 
@@ -63,6 +63,12 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 - 端侧专用小型视觉模型能够在本地毫秒级输出高质量语义描述，从而免去将高分辨率图像回传云端大模型的开销。
 
 ## Decision history
+
+- **2026-12-09**　`view_image` 收到 Linux guest 的 `/tmp` 或其子路径时，在参数准备阶段拒绝，并提示在生成图片的同一个 Job 内将图片写入 `/workspace`，随后从同一工作目录用相对路径读图。提示只描述目录，不回显文件名。Codex 的 `view_image` 在调用所属文件系统上下文中解析和读取图片。Helix 的 PRoot 为每个 Job 单独挂载 `/tmp`，只有 `/workspace` 映射到该 Job 绑定的工作目录，因此宿主不能用 guest 临时路径定位图片。[Codex handler（固定版本）](https://github.com/openai/codex/blob/6933743d6eeabb395edd053583b3a89968cecd5b/codex-rs/core/src/tools/handlers/view_image.rs#L153-L185) · [PRoot Job 挂载实现](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt) · [媒体用法](../../../runtime/proot-app/src/main/assets/runtime/media/USAGE.md)
+
+- **2026-12-09**　允许当前 Turn 中串行打开的普通文件图片在同一请求中比较。每个结果独立校验原调用、来源和本次接收方。先预留用户图字节，再从新到旧分配剩余预算，按原调用顺序输出。屏幕来源延用较短窗口。Anthropic Computer Use 的采样循环把历次工具结果放入后续请求，是否裁剪旧图片由配置决定。Helix 把这一做法限于普通文件读图，沿用每消息四张、请求合计 15,200,000 个 Base64 字节及上下文准入限制。[示例循环（固定版本）](https://github.com/anthropics/anthropic-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/computer-use-demo/computer_use_demo/loop.py)
+
+- **2026-12-09**　同一批首次回填多张图时，让模型在一次请求中比较预算内的画面。通过末尾连续工具结果与前一条助手消息逐项匹配调用 ID 定位整批，纯文本工具结果也参与匹配。下一步只延续当前 Turn 最近两条含图结果，除非该步另有新的完整批次。沿用用户图片优先、最新观察优先分配字节及原序输出。被省略的像素在原位置说明，本次提示不要求重开图片。窗口是 Helix 的本地选择，协议与竞品依据见[多个工具图片结果](#多个工具图片结果的请求投影依据2026-12-09)。
 
 - **2026-11-23**　当前 Turn 最近两条工具观察共享用户图使用后的剩余预算。优先装入最新的可披露截图，按原调用顺序返回各条工具结果及省略原因。这样在连续两次截图只能容纳一张时，模型可以看到操作后的画面。参考 Anthropic 示例对旧工具截图的清理顺序。[Computer Use 示例](https://github.com/anthropics/anthropic-quickstarts/blob/main/computer-use-demo/computer_use_demo/loop.py)
 
@@ -110,3 +116,17 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 所有者确认，成功采集后关闭 Mobile Use 或改变范围，影响下一次采集；活动原 Turn 仍可消费已绑定的直接结果。投影和读取均以原 TOOL 消息及附件绑定识别该结果。停止 Turn 后不得继续请求，缺失绑定或字节校验失败不得发送。2026-11-09 的来源登记、原范围有效性与撤权检查继续适用于 `view_image` 派生重读。
 
 Anthropic 示例将 PNG 图像放入带原 `tool_use_id` 的工具结果，再请求模型。OpenAI 示例将图像放入对应 `call_id` 的 `function_call_output`，用 `previous_response_id` 继续请求并检查取消。两份示例在此步骤均未重查采集授权；Helix 使用持久消息绑定来识别活动原 Turn 的结果。[Anthropic Computer Use 示例](https://github.com/anthropics/anthropic-quickstarts/blob/main/computer-use-demo/computer_use_demo/loop.py) · [OpenAI CUA 示例（固定版本）](https://github.com/openai/openai-cua-sample-app/blob/6dd34b40acc1d002696ccd41aaf0a1f2f2be290c/python-app/app/responses_loop.py)
+
+### 多个工具图片结果的请求投影依据（2026-12-09）
+
+Codex 在构造请求时逐项用占位文本替换不可用图片，保留对应工具结果。Anthropic Computer Use 示例可跨多个工具结果删除较旧图片，其启用条件取决于提示缓存配置。两者均没有规定 Helix 每次只可呈现两张图片。判断模型能否检查某一帧，应核对本次请求中的像素或省略原因。验收分别统计实际工具调用与写入请求的图片；旧工具结果随请求历史再次出现时，工具可能只执行过一次。[Codex 图片不可用处理](https://github.com/openai/codex/blob/6933743d6eeabb395edd053583b3a89968cecd5b/codex-rs/core/src/context_manager/media_availability.rs#L106-L129) · [Anthropic 图片筛选](https://github.com/anthropics/anthropic-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/computer-use-demo/computer_use_demo/loop.py#L244-L291)
+
+### Decision history — 2026-12-09 `view_image` 文件读取审批
+
+所有者决定，工具已启用且平台允许读取时，完全访问会话直接执行 `view_image`，信任工作区会话直接读取当前工作区内的图片。相对路径先绑定到请求发出时的目录，再按实际文件身份核对工作区。信任工作区读取同一存储根下相邻目录的图片仍需逐次执行审批。此决定覆盖本地文件读取；像素进入哪次模型请求由本 ADR 的视觉回填契约决定。
+
+对普通工具图像，完全访问预设可直接回填活动原 Turn 已绑定、验证成功的工具观察。信任工作区预设还须从原调用确定源文件位于当前工作区，例如 `view_image` 已绑定的读取路径，或 `documents_view` 快照的原文档路径。把浏览器截图或外部工具产物保存到工作区不能证明其来源。其他模式、已有披露回执以及原生或继承的屏幕共享授权沿用各自规则。逐请求接收方、消息、附件、内容身份与最终读取校验仍适用。
+
+工具调用和回填由宿主记录的原调用 ID 关联。回填沿本次 TOOL 消息的附件绑定校验实际产物，即使同一路径后来被覆盖，也只消费本次读取产生的快照。另一次独立调用获得新的调用 ID，重新按当前会话权限判断。文件路径、内容哈希和模型即使全部相同，也不能据此复用上一次的逐次许可。向另一个服务上传属于新的工具操作，按该操作的接收方和效果裁决。
+
+Codex 的 `view_image` handler 从当前 Turn 取得沙箱上下文，附加权限为 `None`，查询元数据和读取文件均传入同一上下文。Claude Code 的 Read 可读取图片，其权限文档明确工作目录和附加工作目录内的文件读取默认免确认。Helix 用会话文件规则和工作区身份实现相同的目录内读取体验。[Codex handler（固定版本）](https://github.com/openai/codex/blob/6933743d6eeabb395edd053583b3a89968cecd5b/codex-rs/core/src/tools/handlers/view_image.rs#L153-L185) · [Claude Code 权限](https://code.claude.com/docs/en/permissions#permission-system) · [Claude Code Read](https://code.claude.com/docs/en/tools-reference#read-tool-behavior)

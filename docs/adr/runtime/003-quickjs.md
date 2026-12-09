@@ -14,7 +14,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 采用 Cash App Zipline 的 QuickJs 作为解释执行底座，确切版本由依赖清单与锁文件维护，升级必须验证 native/ABI、许可证和执行约束。
 
 - 省略 `access` 时按用户设置选择进程：原生访问开启时使用非导出、非 UI 的应用 UID 私有进程，关闭时使用 isolated UID。显式 `access=isolated` 总是选择隔离进程；显式 `access=native` 仍须原生访问已开启。应用 UID 脚本可直接调用文件、网络和 Java/Android API。
-- “脚本调用工具”在未保存设置时默认开启，保留用户显式关闭值；开启时，宿主为符合条件的任务提供 `helix.call`。脚本每次请求都经原 session/Turn 的 Dispatcher 检查会话权限，按需审批并记录审计。这不授予原生访问，不因 Runtime、Skill 或扩展元数据覆盖用户撤销。关闭及重新开启使用新的授权修订，不能复活旧桥。
+- “脚本调用工具”在未保存设置时默认开启，保留用户显式关闭值；开启时，宿主为符合条件的任务提供 `hilex.call`。脚本每次请求都经原 session/Turn 的 Dispatcher 检查会话权限，按需审批并记录审计。这不授予原生访问，不因 Runtime、Skill 或扩展元数据覆盖用户撤销。关闭及重新开启使用新的授权修订，不能复活旧桥。
 - 未保存设置时原生总开关默认开启，不覆盖显式关闭；可用性不等于运行授权；现有工具审批和会话策略仍在执行之前生效。执行客户端在绑定前检查用户设置，并在等待中检查授权修订；撤销后旧执行不可因重新打开而恢复。原生进程最终回收，已发生的副作用仍如实保留，不能标记为回滚。
 - 原生进程使用独立于主 Looper、Binder 池及脚本执行线程的单次看门狗。绑定时设置 45 秒最大存活期限，合法执行只可缩短到请求截止时间加 2 秒；收到终止通知后由该线程结束自身进程。客户端单向发送终止通知后，必须观察原始 Binder 死亡才能释放当前执行线程的 effect permit；控制回复、发送失败、普通 RemoteException、超时或线程中断都不是退出证据。清理异常在死亡确认后仍传播，资源最后释放。不以 PID 猜测或杀死可能复用的进程，不将进程终止表述为外部副作用回滚。若内核冻结等导致没有死亡证据，外层可超时返回，但许可继续保持；不承诺任意系统故障的固定墙钟结束时间，也不据此关闭宿主进程骤停、跨进程子任务或 OEM 故障矩阵。
 - 原生执行与主应用共享 UID，能够访问应用私有数据；总开关不是对恶意原生脚本的凭据隔离边界，只适用于用户授权运行的可信脚本。Android 系统权限仍有效，不提供 root 或隐藏 API 绕过。
@@ -38,7 +38,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ### JavaScript 异步执行的验收条件
 
-脚本可在函数体使用 `await`，也可直接返回 Promise。根结果兑现后才编码为 JSON。`helix.call(tool,args)` 保持同步；`helix.callAsync(tool,args)` 返回 Promise，两者使用相同的子工具状态、身份核验、审批、结果收据与审计。多个独立调用可用 `Promise.all` 等待；返回数组遵循提交顺序。单个子工具返回失败状态时，脚本仍需检查该状态。等待期间沿用原墙钟截止时间，撤销后不得重放。根失败时已发起子操作的结果归各自调用记录。
+脚本可在函数体使用 `await`，也可直接返回 Promise。根结果兑现后才编码为 JSON。`hilex.call(tool,args)` 保持同步；`hilex.callAsync(tool,args)` 返回 Promise，两者使用相同的子工具状态、身份核验、审批、结果收据与审计。多个独立调用可用 `Promise.all` 等待；返回数组遵循提交顺序。单个子工具返回失败状态时，脚本仍需检查该状态。等待期间沿用原墙钟截止时间，撤销后不得重放。根失败时已发起子操作的结果归各自调用记录。
 
 Playwright 的 `browser_evaluate` 等待脚本返回的 Promise；Anthropic 的程序化工具调用在代码内并发发起独立工具请求并等待结果。两者分别为根结果与并发子调用提供同层先例。Helix 在引擎所属线程驱动 QuickJS 的待执行任务，在工作线程等待 Binder 子调用；审批与文件版本证明继续由原会话的宿主处理。[Playwright 工具实现](https://github.com/microsoft/playwright/blob/a804c193562095b0da20e5d4679fa87e4c8e5563/packages/playwright-core/src/tools/backend/evaluate.ts#L49-L64) · [Anthropic 程序化工具调用](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling) · [QuickJS 对照实验](../../../scripts/experiments/quickjs-async/README.md)
 
@@ -68,7 +68,7 @@ Playwright 的 `browser_evaluate` 等待脚本返回的 Promise；Anthropic 的�
 
 ## Decision history — 2026-11-01：任务内统一工具调用
 
-Owner 要求参考 Mika 的脚本工具桥。新增独立、默认关闭的用户“脚本调用工具”开关；当时还要求模型逐次选择，此要求已于 2026-11-30 移除。隔离 JS 保持原 isolated UID，仅获得按次 Binder 回调 `helix.call(tool,args)`，不切换原生执行、不暴露 `native`；原生开关仍独立。宿主先读取已绑定服务的 PID/UID，再按 Binder 内核调用身份核验。回调绑定原 session/Turn/toolCall、模式、取消和 deadline，经现有 ApplicationToolGateway、调度器、Dispatcher、会话授权、批准与结果审计；脚本只能提供业务参数，不能提供身份或权限事实。
+Owner 要求参考 Mika 的脚本工具桥。新增独立、默认关闭的用户“脚本调用工具”开关；当时还要求模型逐次选择，此要求已于 2026-11-30 移除。隔离 JS 保持原 isolated UID，仅获得按次 Binder 回调 `hilex.call(tool,args)`，不切换原生执行、不暴露 `native`；原生开关仍独立。宿主先读取已绑定服务的 PID/UID，再按 Binder 内核调用身份核验。回调绑定原 session/Turn/toolCall、模式、取消和 deadline，经现有 ApplicationToolGateway、调度器、Dispatcher、会话授权、批准与结果审计；脚本只能提供业务参数，不能提供身份或权限事实。
 
 桥不授予工具白名单之外的新能力，实际可调用集合由当前注册表和用户权限决定；不把 cwd 当授权边界。子调用有独立持久结果和原调用关联审计，模型仍消费外层脚本结果；不能用外层成功抹去子调用 UNKNOWN。撤销、任务结束或进程死亡使旧桥失效，不自动重放。任何已进入工具执行的异常、超时、取消均不能凭脚本进程退出声称副作用回滚。版本保持 1。
 
@@ -89,7 +89,7 @@ Owner 授权改变未保存设置的缺省值，不改变调用的 `access=isola
 
 ### 2026-11-30 原生执行默认值
 
-Owner 选择一次授权覆盖脚本直接执行的操作。宿主在聊天工具参数准备时读取原生开关，将具体模式写入原调用参数；审批展示、效果分类、审计和执行使用同一值。新安装缺省开启，显式关闭保留。`helix.call` 仍使用原会话的工具调度。
+Owner 选择一次授权覆盖脚本直接执行的操作。宿主在聊天工具参数准备时读取原生开关，将具体模式写入原调用参数；审批展示、效果分类、审计和执行使用同一值。新安装缺省开启，显式关闭保留。`hilex.call` 仍使用原会话的工具调度。
 
 ### 2026-11-30 大文件工具说明
 
@@ -105,7 +105,7 @@ Owner 选择一次授权覆盖脚本直接执行的操作。宿主在聊天工�
 
 ### 2026-11-30 隔离脚本等待子工具审批的期限（既有契约澄清）
 
-父脚本自己的审批发生在解释器启动前。脚本已经运行后，`helix.call` 等待的是另一个工具的独立决定：批准 `read` 不批准后续 `write`。这段等待占用原脚本的墙钟预算（默认 10 秒），不重置截止时间。客户端和隔离服务均按单调时钟限时；Binder 回调阻塞时宿主无法保存并恢复任意 QuickJS 执行栈。超时或撤销不授予子调用权限，也不证明已发起的操作无效果。子调用按原 ID 结算，仍未确认的效果保留待核查，不重放脚本。
+父脚本自己的审批发生在解释器启动前。脚本已经运行后，`hilex.call` 等待的是另一个工具的独立决定：批准 `read` 不批准后续 `write`。这段等待占用原脚本的墙钟预算（默认 10 秒），不重置截止时间。客户端和隔离服务均按单调时钟限时；Binder 回调阻塞时宿主无法保存并恢复任意 QuickJS 执行栈。超时或撤销不授予子调用权限，也不证明已发起的操作无效果。子调用按原 ID 结算，仍未确认的效果保留待核查，不重放脚本。
 
 同层对照：[Mika 的 Android 脚本运行器](https://github.com/wangzan101/Mika/blob/5f630d9765038fa5178f3d7687a3cf5c22fbcfb4/app/src/main/java/com/wangzan101/mika/cap/sandbox/AndroidSandbox.kt#L144-L187) 在打开手机工具桥后，以原超时启动并等待进程；[桥处理函数](https://github.com/wangzan101/Mika/blob/5f630d9765038fa5178f3d7687a3cf5c22fbcfb4/app/src/main/java/com/wangzan101/mika/cap/sandbox/SandboxBridge.kt#L109-L119) 等待子调用返回，没有为该等待续期。[Anthropic 程序化工具调用示例](https://github.com/anthropics/claude-cookbooks/blob/bfe50e59dbb4f5546a0af9ca36ebb77e637c9ce1/tool_use/programmatic_tool_calling_ptc.ipynb) 检查容器到期时间，不能据此推定人工审批暂停容器计时。相比之下，[OpenAI Agents SDK 的长审批](https://openai.github.io/openai-agents-python/human_in_the_loop/) 可保存外层 `RunState` 并恢复嵌套 agent；它不是恢复运行中的脚本进程。本次未找到要求冻结隔离解释器墙钟的同层先例，不改变运行时或审批规则。
 
@@ -125,7 +125,7 @@ Codex app-server 分开处理新建 Turn 与针对已有 Turn 的中断。Helix 
 
 ## Decision history — 2026-12-04 原生 API 与委托工具的说明
 
-`code_javascript_run` 的工具说明分别示范两种调用。在已启用原生访问时，脚本可用 `native.java.staticField` 读取静态字段，用 `native.java.call` 调用不透明 Java 句柄的方法。需要另一个 Helix 工具时，用 `helix.call` 或 `helix.callAsync` 委托宿主调度，并检查返回状态。文件读取示例保留分页与结果检查。这样模型可以按所需操作选择调用方式；只有委托工具才会产生子工具回执。[工具说明](../../../runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/tool/CodeJavascriptRunTool.kt) · [Anthropic 程序化工具调用](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
+`code_javascript_run` 的工具说明分别示范两种调用。在已启用原生访问时，脚本可用 `native.java.staticField` 读取静态字段，用 `native.java.call` 调用不透明 Java 句柄的方法。需要另一个 Helix 工具时，用 `hilex.call` 或 `hilex.callAsync` 委托宿主调度，并检查返回状态。文件读取示例保留分页与结果检查。这样模型可以按所需操作选择调用方式；只有委托工具才会产生子工具回执。[工具说明](../../../runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/tool/CodeJavascriptRunTool.kt) · [Anthropic 程序化工具调用](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
 
 Developer Debug 在 API 36 的设备回归直接读取示例以外的 `Build.HARDWARE`，返回值与同设备 Android API 一致。完整 Debug 门禁和 Developer AndroidTest 构建通过。[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/chat/NativeJavascriptDeviceTest.kt)
 
@@ -134,3 +134,7 @@ Developer Debug 在 API 36 的设备回归直接读取示例以外的 `Build.HAR
 ## Decision history — 2026-12-04 脚本权限的设置入口
 
 “脚本调用工具”和“JavaScript 原生访问”统一位于设置 → 权限与安全，而非通用偏好或终端。前者控制脚本能否委托当前会话的工具，不替代逐次授权；后者允许在应用权限内访问原生 API、文件和网络，且影响省略 `access` 时的执行方式。两者独立保存，均保留原有默认值、显式关闭、撤销和原生开启确认。此分类沿用[执行与审批分层的先例](../../evidence/research-history/execution-engine-comparison.md)及[设置导航评审](../../../reviews/2026-09-24/helix-ui-navigation-settings-review-2026-09-24.md)，不新增执行能力。旧页没有纯偏好项；Linux 维护只归 Pro 终端。
+
+## Decision history — 2026-12-09：脚本接口统一使用 Hilex 名称
+
+QuickJS 向脚本公开 `hilex.call` 与 `hilex.callAsync`，沿用原会话的调度、授权、审计和超时规则。

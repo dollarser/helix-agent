@@ -116,3 +116,5 @@ Developer 的 RootFS 随 APK 离线交付，以单流 XZ 存储；锁定身份�
 - 2026-12-04：正式版 developer 渠道的应用名为 Hilex Pro，渠道简称 Pro；consumer 渠道的应用名为 Hilex，渠道简称 Standard。应用界面、更新选择和现行发版说明使用对应展示名。Android 安装身份、更新清单匹配、制品 URL 和已发布预览版记录沿用原值。
 
 - 2026-12-04：正式 Pro 安装身份定为 `com.hilex.agent.pro`，Standard 不变。最初发布的 0.0.16 逐条校验正式包名，遇到 `.pro` 两个渠道都会拒绝整份清单；已安装者需手动安装修订过渡包或直接安装正式应用。修订过渡包保持原预览安装身份与签名。Owner 仅对此次 0.0.16 明确授权：在双渠道新 APK 验签、覆盖安装与更新选择通过后，以新源码和附件替换原标签和发行制品，并同步公开清单的大小及摘要。
+
+- 2026-12-09：关于页项目主页、反馈与版本说明共用发行构建的 GitHub 仓库名。默认 `dollarser/helix-agent`；正式更名时可指定 Gradle 属性 `hilex.githubRepository=dollarser/hilex-agent`。切换前通过 GitHub 仓库 API 核对新名对应原仓库 ID `1352044157`，保留旧链接且避免复用旧仓库名。旧客户端由 GitHub 跳转；更新清单、APK 下载地址及既有制品文件名沿用原契约。[GitHub 仓库更名规则](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)

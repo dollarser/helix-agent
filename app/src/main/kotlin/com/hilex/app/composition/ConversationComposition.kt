@@ -142,6 +142,10 @@ internal class ConversationComposition(
             storage.interactionReceipts,
             clock,
             MobileUseScreenConsent(clock, mobileScreenSources, mobileScreenScope),
+            permitsImageDelivery = { image, recipient ->
+                com.hilex.app.vision
+                    .allowsToolImageDisclosure(storage, image, recipient, fileIdentity)
+            },
         )
     private val requestAssembler =
         ChatRequestAssembler(

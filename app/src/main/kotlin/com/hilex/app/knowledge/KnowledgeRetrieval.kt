@@ -28,7 +28,7 @@ internal object KnowledgeRetrieval {
     ): List<CollectedSource> =
         candidates
             .map { source ->
-                val content = source.title + "\n" + source.extracted.ifBlank { source.rawText }
+                val content = source.title + "\n" + source.readableText
                 val text = content.lowercase(java.util.Locale.ROOT)
                 val title = source.title.lowercase(java.util.Locale.ROOT)
                 val score =

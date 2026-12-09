@@ -82,6 +82,12 @@ class TerminalToolDiscoveryTest {
         println("terminal_costs $costs")
     }
 
+    @Test fun videoProcessingQueriesSurfaceTheBundledMediaRuntime() {
+        for (query in listOf("extract frames", "ffprobe", "视频", "抽帧")) {
+            assertEquals(query, run, discovery.search(query, query, 4).firstOrNull())
+        }
+    }
+
     @Test fun explicitBackgroundDiscoveryPreservesTheCompleteLifecycleAndRecentExecutionTool() {
         val start = discovery.search("s", run.name.value, 1).single()
         val visible = discovery.visible("s", registry.all())

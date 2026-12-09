@@ -29,6 +29,12 @@ internal object NativeApprovalDisplay {
             label(ToolPurpose.actionRes(card.toolName, card.arguments)),
             listOfNotNull(
                 label(card.operationRes, card.operationArgs.map { label(it) }),
+                card.imageRecipientLabel?.let {
+                    context.getString(
+                        ConversationR.string.approval_send_image_snapshot,
+                        it,
+                    )
+                },
                 card.expectedImpact.takeIf { it.isNotBlank() }?.let {
                     context.getString(
                         ConversationR.string.approval_field_line,
@@ -48,7 +54,7 @@ internal object NativeApprovalDisplay {
         val field =
             when (card.toolName) {
                 "ui_launch", "ui_apps" -> "packageName"
-                "read", "write", "edit" -> "path"
+                "read", "write", "edit", "view_image" -> "path"
                 "documents_edit" -> ToolPurpose.officeEditTargetField(args)
                 "documents_html_to_pdf" -> "filename"
                 else -> null

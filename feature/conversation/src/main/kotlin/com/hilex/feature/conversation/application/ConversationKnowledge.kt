@@ -9,5 +9,6 @@ interface ConversationKnowledge {
     suspend fun saveReply(
         sessionId: String,
         messageId: String,
+        asKnowledge: Boolean = false,
     ): Boolean
 }

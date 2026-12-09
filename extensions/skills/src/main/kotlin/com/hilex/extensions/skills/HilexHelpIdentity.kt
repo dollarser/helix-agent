@@ -1,7 +1,7 @@
 package com.hilex.extensions.skills
 
 /** Facts supplied by the installed host; absent facts must never be guessed by bundled help. */
-data class HelixHelpIdentity(
+data class HilexHelpIdentity(
     val versionName: String? = null,
     val versionCode: Long? = null,
     val distribution: String? = null,

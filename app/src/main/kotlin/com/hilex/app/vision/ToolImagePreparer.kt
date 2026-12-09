@@ -4,6 +4,7 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.VisionLimits
 import com.hilex.core.model.VisualArtifact
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.workspace.AtomicFileWriter
 import com.hilex.core.workspace.ContentProbe
 import com.hilex.core.workspace.FileScopePath
@@ -11,9 +12,11 @@ import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.core.workspace.WorkspaceLayout
 import com.hilex.feature.files.ImageNormalizer
 import com.hilex.feature.files.NormalizationOutcome
+import com.hilex.tools.framework.CanonicalArgs
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolVisualPreparation
 import com.hilex.tools.framework.VisualPreparationException
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -141,6 +144,13 @@ class ToolImagePreparer(
                 normalized.height,
             )
         checkActive(call)
+        if (call.toolName == "view_image" && call.args["path"] == JsonPrimitive(path.toModelReference())) {
+            val argsHash =
+                FileContentStore.sha256Hex(
+                    CanonicalArgs.canonicalize(call.args).toByteArray(Charsets.UTF_8),
+                )
+            storage.approvals.recordImageSnapshot(call.toolCallId, argsHash, hash, image.artifactId, image.sha256)
+        }
         inheritScreenImage(call, hash, type, image)
         return image
     }

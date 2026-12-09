@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.hilex.app.R
 import com.hilex.app.update.AppRelease
+import com.hilex.app.update.PROJECT_WEB_URL
 import com.hilex.app.update.UpdateCheckException
 import kotlinx.coroutines.launch
 
@@ -96,8 +97,8 @@ internal enum class AboutHelixLink(
     val url: String,
     val tag: String,
 ) {
-    PROJECT(R.string.about_helix_project, "https://github.com/dollarser/helix-agent", "about-project"),
-    FEEDBACK(R.string.about_helix_feedback, "https://github.com/dollarser/helix-agent/issues", "about-feedback"),
+    PROJECT(R.string.about_helix_project, PROJECT_WEB_URL, "about-project"),
+    FEEDBACK(R.string.about_helix_feedback, "$PROJECT_WEB_URL/issues", "about-feedback"),
 }
 
 private fun openProjectLink(

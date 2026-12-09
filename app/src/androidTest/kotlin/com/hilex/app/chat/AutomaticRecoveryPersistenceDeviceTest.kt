@@ -262,7 +262,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
                     org.json
                         .JSONObject()
                         .put("access", "native")
-                        .put("code", "const c=await helix.call('code_javascript_run',$childArgs); return c")
+                        .put("code", "const c=await hilex.call('code_javascript_run',$childArgs); return c")
                         .toString()
                 seedReview(f, "code_javascript_run", args)
                 val storage = f.storage

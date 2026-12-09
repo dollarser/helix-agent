@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 
 /**
  * HXA-084: the native getpagesize() seam. The value must be the real host page
- * size (it gates the ELF pre-activation check), so it is cross-checked against
+ * size (activation checks the packaged runtime supports it), so it is cross-checked against
  * the runtime's own `page.size` system property when that property is present.
  */
 @RunWith(AndroidJUnit4::class)

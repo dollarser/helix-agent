@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -78,6 +79,8 @@ class KnowledgeCaptureActivity : ComponentActivity() {
             }
         }
         setContent {
+            val knowledge = (application as HelixApplication).knowledge
+            val sources by knowledge.items.collectAsStateWithLifecycle()
             val receipt by state.receipt.collectAsStateWithLifecycle()
             HelixTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -86,6 +89,9 @@ class KnowledgeCaptureActivity : ComponentActivity() {
                         BackHandler { /* Keep temporary grants until materialization finishes. */ }
                         Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     } else {
+                        sources.firstOrNull { it.id == result.getString("id") }?.let { source ->
+                            KnowledgeSourceContent(source, knowledge, Modifier.fillMaxSize().safeDrawingPadding())
+                        }
                         AlertDialog(
                             onDismissRequest = ::finish,
                             title = { Text(stringResource(result.getInt("message"))) },

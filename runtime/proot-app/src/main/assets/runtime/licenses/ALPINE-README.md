@@ -28,6 +28,16 @@ PRoot 侧组件（proot/loader/libtalloc/libandroid-shmem）的许可证文本�
   gzip `.tar.gz` 仍可作为上游构建产物生成，但不是 APK 中的格式或锁定值。
 - 存档内含 `/lib/apk/db/installed`（apk 数据库，含每包签名校验和），供离线审计。
 
+## 随 Pro APK 安装的 Alpine 命令
+
+Pro 的 Bash Job 和手动终端把 `file`、`jq`、三个动态库和 `magic.mgc` 格式数据库挂载到 Alpine 标准路径。它们来自单独锁定的四个 aarch64 软件包。构建使用 `runtime/proot-app/vendor/alpine/inputs.lock.json` 核对原始包、提取文件和许可文本，基础 RootFS 可以继续复用。
+
+| 软件包 | 版本 | 随包许可文本 |
+| --- | --- | --- |
+| file、libmagic | 5.46-r2 | [Alpine-file-COPYING.txt](Alpine-file-COPYING.txt) |
+| jq | 1.8.2-r0 | [Alpine-jq-COPYING.txt](Alpine-jq-COPYING.txt) |
+| oniguruma | 6.9.10-r0 | [Alpine-oniguruma-COPYING.txt](Alpine-oniguruma-COPYING.txt) |
+
 ## APK 解码器
 
 Android 安装器使用 [XZ for Java](https://tukaani.org/xz/java.html)（`org.tukaani:xz:1.12`，

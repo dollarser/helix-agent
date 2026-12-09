@@ -36,7 +36,7 @@ data class RuntimeInstallation(
             val manifest = installed.manifest ?: error(installed.diagnostic ?: "Environment is not prepared")
             require(installed.state == RuntimeInstallationState.PREPARED) { "Environment requires repair or update" }
             val directory = File(runtimeRoot, manifest.installId)
-            val result = InstallSmoke(manifest.lock, facts).run(directory)
+            val result = InstallSmoke(manifest.lock, facts).diagnose(directory)
             InstallState.atomicWrite(
                 File(directory, "manifest.json"),
                 RuntimeManifestCodec.encodeManifest(manifest.copy(smoke = result)),
@@ -64,7 +64,7 @@ data class RuntimeInstallation(
                     "Recovery candidate changed"
                 }
                 val directory = File(runtimeRoot, expectedInstallId)
-                val result = InstallSmoke(manifest.lock, facts).run(directory)
+                val result = InstallSmoke(manifest.lock, facts).diagnose(directory)
                 if (result.status != SmokeStatus.PASSED) {
                     InstallState.atomicWrite(
                         File(directory, "manifest.json"),

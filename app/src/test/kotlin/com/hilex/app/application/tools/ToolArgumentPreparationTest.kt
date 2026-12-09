@@ -2,6 +2,7 @@ package com.hilex.app.application.tools
 
 import com.hilex.core.model.JsonInputLimits
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.tools.files.ViewImageTool
 import com.hilex.tools.files.WriteTool
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
@@ -86,6 +87,35 @@ class ToolArgumentPreparationTest {
             assertFalse(detail.contains("valid JSON"))
             assertEquals(raw, FileToolArguments.bindRequest(raw, directory, "write"))
         }
+    }
+
+    @Test fun guestTmpImageRejectionExplainsHowToProduceAReadableImage() {
+        val descriptor = ViewImageTool.descriptor()
+        for (path in listOf("/tmp", "/tmp/private-marker.png")) {
+            val raw = buildJsonObject { put("path", JsonPrimitive(path)) }.toString()
+            val result = ToolArgumentPreparation.prepare(raw, descriptor) { directory }
+            assertEquals(ToolArgumentPreparation.Rejected.GUEST_TMP_IMAGE_PATH, result)
+            val detail = (result as ToolArgumentPreparation.Rejected).detail
+            assertTrue(detail.contains("/workspace"))
+            assertTrue(detail.contains("workspace-relative"))
+            assertFalse(detail.contains("private-marker"))
+            assertEquals(raw, FileToolArguments.bindRequest(raw, directory, ViewImageTool.NAME))
+            assertEquals(
+                ToolArgumentPreparation.Rejected.INVALID_FILE_PATH,
+                ToolArgumentPreparation.prepare(raw, WriteTool.descriptor()) { directory },
+            )
+        }
+        assertEquals(
+            ToolArgumentPreparation.Rejected.INVALID_FILE_PATH,
+            ToolArgumentPreparation.prepare("""{"path":"/tmp-other/image.png"}""", descriptor) { directory },
+        )
+        val ready = ToolArgumentPreparation.prepare("""{"path":"tmp/image.png"}""", descriptor) { directory }
+        val bound =
+            (ready as ToolArgumentPreparation.Ready)
+                .args
+                .getValue("path")
+                .jsonPrimitive.content
+        assertEquals("scope:app:project/tmp/image.png", bound)
     }
 
     @Test fun trustedDirectoryFailuresAreNotMisreportedAsModelArgumentErrors() {

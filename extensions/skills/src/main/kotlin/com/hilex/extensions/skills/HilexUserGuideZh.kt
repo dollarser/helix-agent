@@ -1,7 +1,7 @@
 package com.hilex.extensions.skills
 
 /** Chinese reference content is packaged as resources, never UI literals. */
-internal object HelixUserGuideZh {
+internal object HilexUserGuideZh {
     val resources: Map<String, String> =
         listOf(
             "references/index.zh-CN.md",
@@ -14,8 +14,8 @@ internal object HelixUserGuideZh {
             "references/zh-CN/documents.md",
             "references/zh-CN/troubleshooting.md",
         ).associateWith { path ->
-            val resource = "/helix-docs/" + path.removePrefix("references/")
-            requireNotNull(HelixUserGuideZh::class.java.getResourceAsStream(resource)) {
+            val resource = "/hilex-docs/" + path.removePrefix("references/")
+            requireNotNull(HilexUserGuideZh::class.java.getResourceAsStream(resource)) {
                 "Missing bundled help resource: $path"
             }.bufferedReader(Charsets.UTF_8).use { it.readText().trimEnd() }
         }

@@ -55,7 +55,7 @@ class SharedKnowledgeDocumentsDeviceTest {
                 )
             context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)!!.use {
                 check(it.moveToFirst())
-                assertEquals("Documents/Helix/$name/notes/", it.getString(0))
+                assertEquals("Documents/Hilex/$name/notes/", it.getString(0))
             }
             val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
             assertTrue(text.endsWith("# Shared\n\nSynthetic body"))
@@ -133,6 +133,12 @@ class SharedKnowledgeDocumentsDeviceTest {
             assertEquals(next.toString(), recovered.reference)
             assertTrue(recovered.bytes.toString(Charsets.UTF_8).endsWith("\nnew"))
             assertEquals("new", KnowledgeStore(context, name).note("note")!!.body)
+            val documents = MediaStoreDocuments(context, name)
+            val fresh = documents.save("notes", recovered.name, "distinct".toByteArray())
+            assertEquals(setOf(recovered.reference, fresh.reference), documents.references("notes").toSet())
+            assertEquals(next, ContentUris.parseId(Uri.parse(documents.shareReference(recovered.reference))))
+            assertArrayEquals(recovered.bytes, documents.read(recovered.reference, 4096).bytes)
+            assertArrayEquals("distinct".toByteArray(), documents.read(fresh.reference, 4096).bytes)
             assertFalse(java.io.File(context.noBackupFilesDir, "document-publication/$name.properties").exists())
         }
 

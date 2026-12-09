@@ -33,11 +33,14 @@ object HtmlPdfTool {
                 "Render static report content locally, without scripts or external resources. " +
                 "filename must be an unused .pdf leaf in scope:app:output/. Never overwrites. " +
                 "Returns the verified PDF artifact and path.",
-            inputSchema(),
+            inputSchema(includeFilenamePattern = true),
             setOf("create PDF", "export report", "convert HTML to PDF"),
         )
 
-    private fun inputSchema() =
+    // Some model services reject JVM Unicode categories when validating a function declaration.
+    fun modelInputSchema() = inputSchema(includeFilenamePattern = false)
+
+    private fun inputSchema(includeFilenamePattern: Boolean) =
         buildJsonObject {
             put("type", "object")
             put("additionalProperties", false)
@@ -57,7 +60,7 @@ object HtmlPdfTool {
                 putJsonObject("filename") {
                     put("type", "string")
                     put("maxLength", 100)
-                    put("pattern", FILENAME_PATTERN)
+                    if (includeFilenamePattern) put("pattern", FILENAME_PATTERN)
                 }
             }
             putJsonArray("required") { add("filename") }

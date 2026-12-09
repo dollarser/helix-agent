@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.AppContainer
 import com.hilex.app.MainActivity
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.core.model.AgentMode
@@ -67,7 +68,7 @@ class SharedStorageDeviceTest {
                     compose.onAllNodesWithTag("files-entry-$folderName").fetchSemanticsNodes().isNotEmpty()
                 }
                 compose.onNodeWithTag("files-entry-$folderName").performScrollTo().assertIsDisplayed()
-                verifyExternalReadDenial(folderName)
+                verifyExternalReadDenial(compose.container(), "$folderName/readme.txt")
                 val manager = compose.container().fileManager
                 assertTrue(manager.sources().single { it.scopeId == SharedStorageAccess.SCOPE_ID }.supportsMutation)
                 assertThrows(Exception::class.java) { manager.list(SharedStorageAccess.SCOPE_ID, "../") }
@@ -154,7 +155,7 @@ class SharedStorageDeviceTest {
                 compose.onNodeWithTag("files-entry-output").performClick()
                 waitForEntry("files-entry-$name")
                 compose.onNodeWithTag("files-entry-$name").performTouchInput { longClick() }
-                compose.onNodeWithTag("files-batch-move").performClick()
+                compose.onNodeWithTag("files-entry-move").performClick()
                 compose.onNodeWithTag("files-dest-up").performClick()
                 compose.onNodeWithTag("files-dest-location-${SharedStorageAccess.SCOPE_ID}").performClick()
                 waitForEntry("files-dest-folder-Download")
@@ -262,50 +263,52 @@ class SharedStorageDeviceTest {
         }
     }
 
-    private fun verifyExternalReadDenial(folder: String) {
-        val container = compose.container()
-        val storage = container.storage
-        val session = "manual-root-${UUID.randomUUID()}"
-        val turn = "$session-turn"
-        val now = System.currentTimeMillis()
-        storage.sessions.create(session, "Manual root boundary", null, null, now)
-        try {
-            val rules =
-                SessionPermissionConfig.copyPreset(SessionPermissionMode.FULL_ACCESS) +
-                    (OperationEffect.FILE_READ_EXTERNAL to OperationRule.DENY)
-            container.sessionPermissionEdit.saveSessionConfig(session, SessionPermissionConfig.custom(rules), now)
-            storage.turns.start(turn, session, now)
-            val request =
-                ToolDispatchRequest(
-                    toolCallId = "$turn-read",
-                    turnId = turn,
-                    sessionId = session,
-                    toolName = ToolName("read"),
-                    toolVersion = ToolVersion(1),
-                    args = buildJsonObject { put("path", "scope:${SharedStorageAccess.SCOPE_ID}:$folder/readme.txt") },
-                    mode = AgentMode.ACT,
-                    profile = SafetyProfile.STANDARD,
-                    executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-                    dataOrigin = DataOrigin.WORKSPACE,
-                    scope = WorkspaceScope(requireNotNull(storage.workspaces.binding(session)).workspaceId),
-                    uiToken = "chat:$turn",
-                    onExecutionStarting = { error("Denied external read reached execution") },
-                )
-            val outcome = container.toolPipeline.dispatcher.dispatch(request)
-            assertTrue("Expected a session permission denial, got $outcome", outcome is ToolDispatchOutcome.Denied)
-            val denial = outcome as ToolDispatchOutcome.Denied
-            assertEquals(DispatchOutcomeCode.OPERATION_DENIED, denial.code)
-            assertTrue(denial.detail, OperationEffect.FILE_READ_EXTERNAL.name in denial.detail)
-        } finally {
-            storage.deleteSessionPermanently(session)
-        }
-    }
-
     @Test fun deniedRootHasNoReadableSource() {
         val access = SharedStorageAccess(compose.activity)
         assertFalse(access.isGranted())
         val manager = compose.container().fileManager
         assertThrows(Exception::class.java) { manager.list(SharedStorageAccess.SCOPE_ID, "") }
         assertFalse(manager.sources().any { it.scopeId == SharedStorageAccess.SCOPE_ID })
+    }
+}
+
+internal fun verifyExternalReadDenial(
+    container: AppContainer,
+    relativePath: String,
+) {
+    val storage = container.storage
+    val session = "manual-root-${UUID.randomUUID()}"
+    val turn = "$session-turn"
+    val now = System.currentTimeMillis()
+    storage.sessions.create(session, "Manual root boundary", null, null, now)
+    try {
+        val rules =
+            SessionPermissionConfig.copyPreset(SessionPermissionMode.FULL_ACCESS) +
+                (OperationEffect.FILE_READ_EXTERNAL to OperationRule.DENY)
+        container.sessionPermissionEdit.saveSessionConfig(session, SessionPermissionConfig.custom(rules), now)
+        storage.turns.start(turn, session, now)
+        val request =
+            ToolDispatchRequest(
+                toolCallId = "$turn-read",
+                turnId = turn,
+                sessionId = session,
+                toolName = ToolName("read"),
+                toolVersion = ToolVersion(1),
+                args = buildJsonObject { put("path", "scope:${SharedStorageAccess.SCOPE_ID}:$relativePath") },
+                mode = AgentMode.ACT,
+                profile = SafetyProfile.STANDARD,
+                executionTarget = ExecutionTargetType.LOCAL_ANDROID,
+                dataOrigin = DataOrigin.WORKSPACE,
+                scope = WorkspaceScope(requireNotNull(storage.workspaces.binding(session)).workspaceId),
+                uiToken = "chat:$turn",
+                onExecutionStarting = { error("Denied external read reached execution") },
+            )
+        val outcome = container.toolPipeline.dispatcher.dispatch(request)
+        assertTrue("Expected a session permission denial, got $outcome", outcome is ToolDispatchOutcome.Denied)
+        val denial = outcome as ToolDispatchOutcome.Denied
+        assertEquals(DispatchOutcomeCode.OPERATION_DENIED, denial.code)
+        assertTrue(denial.detail, OperationEffect.FILE_READ_EXTERNAL.name in denial.detail)
+    } finally {
+        storage.deleteSessionPermanently(session)
     }
 }

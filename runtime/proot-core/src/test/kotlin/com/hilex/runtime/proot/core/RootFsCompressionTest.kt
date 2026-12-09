@@ -24,10 +24,8 @@ class RootFsCompressionTest {
                 XZOutputStream(output, options).use { it.write(bytes) }
             }.toByteArray()
 
-    private fun decode(
-        bytes: ByteArray,
-        size: Long = data.size.toLong(),
-    ): ByteArray = RootFsCompression.open({ ByteArrayInputStream(bytes) }, size).use { it.readBytes() }
+    private fun decode(bytes: ByteArray): ByteArray =
+        RootFsCompression.open { ByteArrayInputStream(bytes) }.use { it.readBytes() }
 
     @Test
     fun `single stream decodes exactly and closes owned input`() {
@@ -39,26 +37,10 @@ class RootFsCompressionTest {
                     super.close()
                 }
             }
-        RootFsCompression.open({ source }, data.size.toLong()).use {
+        RootFsCompression.open { source }.use {
             assertArrayEquals(data, it.readBytes())
         }
         assertTrue(closed)
-    }
-
-    @Test
-    fun `invalid expected size never opens source`() {
-        assertThrows(IllegalArgumentException::class.java) {
-            RootFsCompression.open({ error("must not open") }, 0)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            RootFsCompression.open({ error("must not open") }, 256L * 1024 * 1024 + 1)
-        }
-    }
-
-    @Test
-    fun `decoded overrun and underrun both fail`() {
-        assertThrows(IOException::class.java) { decode(encode(), data.size.toLong() - 1) }
-        assertThrows(IOException::class.java) { decode(encode(), data.size.toLong() + 1) }
     }
 
     @Test
@@ -92,13 +74,13 @@ class RootFsCompressionTest {
                     closed = true
                 }
             }
-        assertThrows(IOException::class.java) { RootFsCompression.open({ source }, 20) }
+        assertThrows(IOException::class.java) { RootFsCompression.open { source } }
         assertTrue(closed)
     }
 
     @Test
     fun `interruption stops reads and preserves interrupt status`() {
-        RootFsCompression.open({ ByteArrayInputStream(encode()) }, data.size.toLong()).use { stream ->
+        RootFsCompression.open { ByteArrayInputStream(encode()) }.use { stream ->
             try {
                 Thread.currentThread().interrupt()
                 assertThrows(InterruptedIOException::class.java) { stream.read() }

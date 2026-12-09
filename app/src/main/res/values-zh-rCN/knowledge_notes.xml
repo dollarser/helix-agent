@@ -27,4 +27,10 @@
     <string name="knowledge_generation_scope">选中 %1$d 份来源，发送 %2$d 字符。不自动确认为知识、不执行工具、不上传全库。</string>
     <string name="knowledge_confirm_send">确认发送并生成草稿</string>
     <string name="knowledge_selected_question">用所选来源在聊天提问 · 不创建笔记</string>
+    <string name="knowledge_distill_scope">Agent 将在新会话中整理这份资料。你可以在会话中核对结果并保存为知识。</string>
+    <string name="knowledge_distill_agent">Agent 整理</string>
+    <string name="knowledge_distill_direct">直接变为知识</string>
+    <string name="knowledge_distill_prompt">仅使用随附引用范围，通过 knowledge_read 阅读所选资料。将要点整理为独立的 Markdown 知识条目，标出来源和资料中的缺口。无法读取时说明原因。</string>
+    <string name="knowledge_distill_saved">已保存为知识</string>
+    <string name="knowledge_distill_open_source">打开资料及原件</string>
 </resources>

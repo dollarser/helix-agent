@@ -17,6 +17,20 @@ interface ApprovalDao {
     @Query("SELECT * FROM approvals WHERE toolCallId = :toolCallId")
     fun byToolCall(toolCallId: String): ApprovalEntity?
 
+    @Query(
+        "UPDATE approvals SET imageSourceHash = :sourceHash, imageArtifactId = :artifactId, " +
+            "imageArtifactHash = :artifactHash " +
+            "WHERE toolCallId = :toolCallId AND imageArgsHash = :argsHash AND imageRecipientHash IS NOT NULL " +
+            "AND decision = 'APPROVED' AND consumedAt IS NOT NULL AND imageSourceHash IS NULL",
+    )
+    fun recordImageSnapshot(
+        toolCallId: String,
+        argsHash: String,
+        sourceHash: String,
+        artifactId: String,
+        artifactHash: String,
+    ): Int
+
     /** How many approval records were created for this tool call (0 = never presented). */
     @Query("SELECT COUNT(*) FROM approvals WHERE toolCallId = :toolCallId")
     fun countByToolCall(toolCallId: String): Int

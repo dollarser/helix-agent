@@ -16,15 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * HXA-049 (ADR-0014 §2/§5): [AttachmentSendAdmission] — the no-auto-send choke point. A send is
- * admitted only when the attachment gate is Ready AND the egress disclosure allows it. Covers the
- * pure-text no-regression passthrough, the per-send confirmation an attachment always forces (never
- * auto-pass), the credential guard reaching into attachment content (both the inline re-scan and
- * the gate's FULL-content [AttachmentSendDecision.CredentialDetected] refusal), the fail-closed
- * gate blocks (unsupported / tampered / missing), the empty-send guard, and the staged-order
- * attachment projection the caller binds to the turn.
- */
 class AttachmentSendAdmissionTest {
     @Test fun knowledgeMetadataRequiresConfirmationAndScansTitles() {
         val reference =
@@ -43,6 +34,7 @@ class AttachmentSendAdmissionTest {
                 target,
                 strings,
                 knowledge = listOf(reference.copy(title = text)),
+                destinationBoundSend = true,
             ) as AttachmentSendAdmission.Outcome.Egress
         assertTrue(admission("Safe text").decision is EgressDisclosure.Decision.Confirm)
         assertTrue(admission("key is sk-abcdefghijklmnopq").decision is EgressDisclosure.Decision.Rejected)
@@ -97,7 +89,25 @@ class AttachmentSendAdmissionTest {
     }
 
     @Test
-    fun aReadyTextAttachmentForcesPerSendConfirmNeverAutoPass() {
+    fun boundSendAdmitsOnlyThisRequestsVerifiedAttachments() {
+        val attachments = listOf(att("note.txt", "正文"), imageAtt("photo.png"))
+        val gate = AttachmentSendDecision.Ready(attachments)
+        for (destination in listOf(
+            target,
+            target.copy(protocol = null, origin = "", residence = ProviderResidence.ON_DEVICE_LOCAL),
+        )) {
+            val admitted =
+                AttachmentSendAdmission.admit(gate, "", destination, strings, destinationBoundSend = true)
+                    as AttachmentSendAdmission.Outcome.Egress
+            assertEquals(EgressDisclosure.Decision.Proceed, admitted.decision)
+            assertEquals(attachments, admitted.attachments)
+        }
+        val next = AttachmentSendAdmission.admit(gate, "", target, strings) as AttachmentSendAdmission.Outcome.Egress
+        assertTrue(next.decision is EgressDisclosure.Decision.Confirm)
+    }
+
+    @Test
+    fun unboundSendDisclosesTextAttachment() {
         val gate = AttachmentSendDecision.Ready(listOf(att("note.txt", "正文")))
         val outcome = AttachmentSendAdmission.admit(gate, "看看", target, strings)
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
@@ -108,7 +118,7 @@ class AttachmentSendAdmissionTest {
     }
 
     @Test
-    fun anAttachmentWithBlankTextStillConfirmsNotBlocked() {
+    fun attachmentOnlyUnboundSendConfirms() {
         // An explicit send carrying ONLY an attachment (no typed text) is valid and still held for
         // confirmation — it is not an empty send and not auto-passed.
         val gate = AttachmentSendDecision.Ready(listOf(att("note.txt", "正文")))
@@ -141,6 +151,7 @@ class AttachmentSendAdmissionTest {
                 target,
                 strings,
                 reference,
+                destinationBoundSend = true,
             )
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
         val confirm = egress.decision as EgressDisclosure.Decision.Confirm
@@ -175,6 +186,7 @@ class AttachmentSendAdmissionTest {
                 target,
                 strings,
                 reference,
+                destinationBoundSend = true,
             )
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
         assertTrue(egress.decision is EgressDisclosure.Decision.Rejected)
@@ -190,6 +202,7 @@ class AttachmentSendAdmissionTest {
                 "帮我总结",
                 target,
                 strings,
+                destinationBoundSend = true,
             )
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
         assertTrue(egress.decision is EgressDisclosure.Decision.Rejected)
@@ -216,7 +229,7 @@ class AttachmentSendAdmissionTest {
         // Confirm, the guard reason is carried, and no attachment materialization rides out.
         val gate =
             AttachmentSendDecision.CredentialDetected("creds.txt", "检测到凭据形态内容（API key / token / 密码 / 私钥），已拒绝发送；请移除后重试")
-        val outcome = AttachmentSendAdmission.admit(gate, "帮我总结", target, strings)
+        val outcome = AttachmentSendAdmission.admit(gate, "帮我总结", target, strings, destinationBoundSend = true)
         val egress = outcome as AttachmentSendAdmission.Outcome.Egress
         val rejected = egress.decision as EgressDisclosure.Decision.Rejected
         assertEquals(gate.reason, rejected.reason)
@@ -293,7 +306,7 @@ class AttachmentSendAdmissionTest {
     }
 
     @Test
-    fun aReadyImageForcesPerSendConfirmWithTheImageCategory() {
+    fun unboundImageSendConfirmsWithImageCategory() {
         // HXA-055: an image attachment is high-sensitivity (the PIXELS leave the device) — the
         // send is held for per-send confirmation exactly like text, and the mixed materialization
         // list rides out for the turn's bindings.

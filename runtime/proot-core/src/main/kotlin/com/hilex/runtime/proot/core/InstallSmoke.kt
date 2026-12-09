@@ -4,38 +4,34 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
-/**
- * The post-extraction, pre-activation smoke run (HXA-082; architecture doc
- * local-code-execution section 6.4 step 7: 写入新版本目录并运行 smoke test).
- *
- * This is a STRUCTURAL smoke: it executes no native code (running python/node/git
- * under PRoot is HXA-084/086). It verifies:
- *  1. every required rootfs entry exists (default shell, busybox, the musl
- *     interpreter, and the five baseline tools at their installed paths);
- *  2. every ELF under `bin/` and `rootfs/` is structurally valid (fail-closed),
- *     aligned to at least [InstallFacts.pageSizeBytes] (the device page size —
- *     the 16 KiB pre-activation check), and matches the lock ABI's `e_machine`;
- *  3. the lock's canonical fingerprint is stable.
- *
- * The result is recorded in the version's `manifest.json` and is the ONLY thing
- * that stands between a promoted directory and the activation switch.
- */
+/** Device compatibility and staged layout checks, with a full ELF scan for explicit diagnostics. */
 class InstallSmoke(
     private val lock: RuntimeLock,
     private val facts: InstallFacts,
 ) {
-    fun run(installDir: File): RuntimeSmokeResult {
-        val failures = checkRequiredFiles(installDir).toMutableList()
+    fun checkForActivation(installDir: File): RuntimeSmokeResult = result(activationFailures(installDir))
+
+    fun diagnose(installDir: File): RuntimeSmokeResult {
+        val failures = activationFailures(installDir)
         checkElfs(installDir, failures)
-        checkLockFingerprint(failures)
-        return RuntimeSmokeResult(
+        return result(failures)
+    }
+
+    private fun activationFailures(installDir: File): MutableList<String> =
+        checkRequiredFiles(installDir).toMutableList().also {
+            val supportedPageSizes = setOf(ElfLoaderAlignChecker.PAGE_SIZE_4KIB, ElfLoaderAlignChecker.PAGE_SIZE_16KIB)
+            if (facts.pageSizeBytes !in supportedPageSizes) {
+                it += "unsupported device page size: ${facts.pageSizeBytes}"
+            }
+        }
+
+    private fun result(failures: List<String>) =
+        RuntimeSmokeResult(
             status = if (failures.isEmpty()) SmokeStatus.PASSED else SmokeStatus.FAILED,
             checkedAtEpochMs = facts.nowEpochMs,
             failures = failures,
         )
-    }
 
-    /** Cheap passive check; the full ELF scan is reserved for installation and explicit diagnostics. */
     fun checkRequiredFiles(installDir: File): List<String> =
         mutableListOf<String>().also {
             checkRequiredRootfsPaths(installDir, it)
@@ -107,14 +103,15 @@ class InstallSmoke(
             // Regular files only, NOT following symlinks: every in-tree ELF byte is
             // then scanned exactly once; link aliases resolve under PRoot's chroot,
             // and chasing them on the host could scan (or trip over) host files.
-            for (file in base
-                .walkTopDown()
-                .filter { Files.isRegularFile(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
-                .toList()
-                .sortedBy { it.path }) {
-                if (!isElfFile(file)) continue
-                val label = "$sub/" + file.relativeTo(base).path
-                checkElfFile(label, file, expectedMachine, failures)
+            Files.walk(base.toPath()).use { paths ->
+                paths
+                    .filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
+                    .sorted()
+                    .map { it.toFile() }
+                    .filter { hasElfMagic(readPrefix(it, 4)) }
+                    .forEach { file ->
+                        checkElfFile("$sub/${file.relativeTo(base).path}", file, expectedMachine, failures)
+                    }
             }
         }
     }
@@ -153,50 +150,23 @@ class InstallSmoke(
         }
     }
 
-    private fun checkLockFingerprint(failures: MutableList<String>) {
-        // Canonical stability: the lock must round-trip encode -> parse unchanged,
-        // so the fingerprint recorded in the version manifest is reproducible by
-        // every later reader (update, uninstall, HXA-087 legal screens).
-        val reparsed = RuntimeLockCodec.parse(RuntimeLockCodec.encode(lock))
-        if (RuntimeLockCodec.sha256Hex(lock) != RuntimeLockCodec.sha256Hex(reparsed)) {
-            failures += "lock canonical fingerprint unstable"
-        }
-    }
-
     /** Max bytes read per ELF during the structural smoke (see [checkElfFile]). */
     private val elfScanPrefixBytes = 65536
+}
 
-    /** Reads at most [limit] leading bytes of [file] (fewer if the file is shorter). */
-    private fun readPrefix(
-        file: File,
-        limit: Int,
-    ): ByteArray {
-        val buf = ByteArray(limit)
-        file.inputStream().use { input ->
-            var off = 0
-            while (off < limit) {
-                val n = input.read(buf, off, limit - off)
-                if (n < 0) break
-                off += n
-            }
-            return buf.copyOf(off)
+/** Reads at most [limit] leading bytes of [file] (fewer if the file is shorter). */
+private fun readPrefix(
+    file: File,
+    limit: Int,
+): ByteArray {
+    val buf = ByteArray(limit)
+    file.inputStream().use { input ->
+        var off = 0
+        while (off < limit) {
+            val n = input.read(buf, off, limit - off)
+            if (n < 0) break
+            off += n
         }
-    }
-
-    private fun isElfFile(file: File): Boolean {
-        val magic = ByteArray(4)
-        file.inputStream().use { input ->
-            var off = 0
-            while (off < magic.size) {
-                val n = input.read(magic, off, magic.size - off)
-                if (n < 0) break
-                off += n
-            }
-            return off == magic.size &&
-                magic[0] == 0x7f.toByte() &&
-                magic[1] == 0x45.toByte() &&
-                magic[2] == 0x4c.toByte() &&
-                magic[3] == 0x46.toByte()
-        }
+        return buf.copyOf(off)
     }
 }

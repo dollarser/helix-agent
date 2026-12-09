@@ -103,9 +103,9 @@ internal class CodexLoopbackServer private constructor(
         private const val TIMEOUT_MILLIS = 180_000
         private const val MAX_REQUEST_LINE_CHARS = 8 * 1024
         private const val SUCCESS_PAGE =
-            "<!doctype html><title>Helix login complete</title><p>Return to Helix CLI Runtime.</p>"
+            "<!doctype html><title>Hilex login complete</title><p>Return to Hilex CLI Runtime.</p>"
         private const val FAILURE_PAGE =
-            "<!doctype html><title>Helix login failed</title><p>Return to Helix CLI Runtime.</p>"
+            "<!doctype html><title>Hilex login failed</title><p>Return to Hilex CLI Runtime.</p>"
 
         fun bind(timeoutMillis: Int = TIMEOUT_MILLIS): CodexLoopbackServer {
             require(timeoutMillis in 1..TIMEOUT_MILLIS)

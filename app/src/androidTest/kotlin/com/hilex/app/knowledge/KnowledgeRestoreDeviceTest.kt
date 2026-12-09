@@ -19,9 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.R
+import com.hilex.core.storage.content.DocumentReadAccess
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeNote
 import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.PortableKnowledgeRestore
 import com.hilex.ui.shared.HelixTheme
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -77,6 +79,26 @@ class KnowledgeRestoreDeviceTest {
             }
         }
 
+    @Test fun completeRestoreReattachesTextBackupOriginalAndCanBeRetried() =
+        runBlocking {
+            fixture { tree, target, service ->
+                val library = LibraryRestoreTree(resolver, tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val textOnly =
+                    object : DocumentReadAccess by library {
+                        override fun list(directory: String) =
+                            if (directory.startsWith("originals/")) emptyList() else library.list(directory)
+                    }
+                assertEquals(2, PortableKnowledgeRestore.publish(textOnly, target.documents, originalsIncluded = false))
+                assertTrue(target.documents.list("originals/source").isEmpty())
+                repeat(2) {
+                    assertEquals(2, service.restoreBackup(library))
+                    val original = knowledgeOriginal(target, requireNotNull(target.get("source")), 0)
+                    assertEquals("original bytes", original.bytes.decodeToString())
+                    assertEquals(1, target.documents.list("originals/source").size)
+                }
+            }
+        }
+
     @Test fun dismissAndCanceledPickerNeverImportOrSend() =
         runBlocking {
             fixture { tree, target, service ->
@@ -103,11 +125,18 @@ class KnowledgeRestoreDeviceTest {
     @Test fun existingPublicAccessOnlyOffersImportWithoutLaunchingPermissionUi() =
         runBlocking {
             fixture { _, target, service ->
-                org.junit.Assume.assumeTrue(service.publicRestoreSource() != null)
+                val sources = service.publicRestoreSources()
+                org.junit.Assume.assumeTrue(sources.isNotEmpty())
                 val registry = Registry()
                 render(service, registry)
                 compose.onNodeWithTag("knowledge-library-more").performClick()
                 compose.onNodeWithTag("knowledge-restore-library").performClick()
+                if (sources.size > 1) {
+                    compose.waitUntil(
+                        10_000,
+                    ) { compose.onAllNodesWithText(sources.first().label).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText(sources.first().label).performClick()
+                }
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("knowledge-restore-confirm").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -117,10 +146,65 @@ class KnowledgeRestoreDeviceTest {
             }
         }
 
+    @Test fun choosingEitherPublicFolderImportsOnlyItsNoteAfterConfirmation() =
+        runBlocking {
+            fixture { _, target, service ->
+                val fixtureRoot =
+                    java.nio.file.Files
+                        .createTempDirectory(context.cacheDir.toPath(), "restore-choice")
+                try {
+                    val sources =
+                        listOf("Hilex", "Helix").map { name ->
+                            target.saveNote(KnowledgeNote(name, name, "body-$name", 1, 2))
+                            val entry = target.documents.list("notes").single()
+                            val label = "Documents/$name/library"
+                            val folder = fixtureRoot.resolve(label)
+                            java.nio.file.Files
+                                .createDirectories(folder.resolve("notes"))
+                            java.nio.file.Files
+                                .write(folder.resolve("notes").resolve(entry.name), entry.bytes)
+                            target.removeNote(requireNotNull(target.note(name)))
+                            LibraryRestoreSource(label, DirectLibraryRestore(folder))
+                        }
+                    compose.setContent {
+                        val restore = knowledgeRestoreAction(service) { sources }
+                        androidx.compose.material3.TextButton(
+                            { restore(false) },
+                        ) { androidx.compose.material3.Text("Open") }
+                    }
+                    for ((index, choice) in sources.withIndex()) {
+                        compose.onNodeWithText("Open").performClick()
+                        compose.onNodeWithText(choice.label).performClick()
+                        compose
+                            .onNodeWithText(
+                                context.getString(R.string.knowledge_restore_description, choice.label),
+                            ).assertIsDisplayed()
+                        assertEquals(index, target.notes.value.size)
+                        compose.onNodeWithTag("knowledge-restore-confirm").performClick()
+                        val completed = context.getString(R.string.knowledge_restore_complete)
+                        compose.waitUntil(
+                            10_000,
+                        ) { compose.onAllNodesWithText(completed).fetchSemanticsNodes().isNotEmpty() }
+                        val name = choice.label.split('/')[1]
+                        assertEquals(
+                            "body-$name",
+                            target.notes.value
+                                .single { it.id == name }
+                                .body,
+                        )
+                        assertEquals(index + 1, target.notes.value.size)
+                        compose.onNodeWithTag("knowledge-restore-close").performClick()
+                    }
+                } finally {
+                    fixtureRoot.toFile().deleteRecursively()
+                }
+            }
+        }
+
     @Test fun missingPublicAccessRequestsSystemPermissionWithoutStartingImport() =
         runBlocking {
             fixture { _, target, service ->
-                org.junit.Assume.assumeTrue(service.publicRestoreSource() == null)
+                org.junit.Assume.assumeTrue(service.publicRestoreSources().isEmpty())
                 org.junit.Assume.assumeFalse(
                     com.hilex.app.files
                         .SharedStorageAccess(context)

@@ -9,8 +9,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 data class CollectedSource(
@@ -28,17 +32,37 @@ data class CollectedSource(
     val fingerprint: String = "",
     val documentHash: String = "",
     val extraction: String = "",
-)
+    val postMedia: List<PostMedia> = emptyList(),
+    val edit: SourceEdit? = null,
+    val automaticLinkTitle: Boolean = false,
+) {
+    val hasEditedBody get() = edit == SourceEdit.BODY
+    val readableText get() = if (hasEditedBody) extracted else extracted.ifBlank { rawText }
+    val completeness get() =
+        when {
+            hasEditedBody -> "USER_CONTENT"
+            extracted.isBlank() -> "RAW_TEXT"
+            else -> state
+        }
+}
+
+enum class SourceEdit { TITLE_ONLY, BODY }
 
 /** Open documents are authoritative; observed flows/search can always be rebuilt. */
 @Suppress("TooManyFunctions")
 class KnowledgeStore(
     val documents: DocumentStorage,
     private val history: DocumentStorage,
+    private val resolveSourceTitle: (CollectedSource, DocumentStorage) -> CollectedSource = { source, _ -> source },
 ) {
-    constructor(context: Context, name: String = "library") : this(
+    constructor(
+        context: Context,
+        name: String = "library",
+        resolveSourceTitle: (CollectedSource, DocumentStorage) -> CollectedSource = { source, _ -> source },
+    ) : this(
         MediaStoreDocuments(context, name),
         PrivateDocumentStorage(java.io.File(context.filesDir, "agent-library-history/$name").toPath()),
+        resolveSourceTitle,
     )
 
     private val mutation = Mutex()
@@ -60,18 +84,30 @@ class KnowledgeStore(
     suspend fun preflightLibrary(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
         mutation.withLock { KnowledgeLibraryRestore(documents).restore(source, publish = false) }
 
-    suspend fun backupLibrary(includeOriginals: Boolean = true): Map<String, ByteArray> =
+    suspend fun backupLibrary(
+        includeOriginals: Boolean = true,
+        onMissing: (String) -> Unit = {},
+    ): Map<String, ByteArray> =
         mutation.withLock {
             val observed = mutableListOf<DocumentStorage.File>()
             val result = linkedMapOf<String, ByteArray>()
             var total = 0L
 
-            fun capture(directory: String): List<DocumentStorage.File> =
+            fun capture(
+                directory: String,
+                media: List<PostMedia> = emptyList(),
+            ): List<DocumentStorage.File> =
                 buildList {
-                    val references = documents.references(directory)
-                    require(observed.size + references.size <= 1024) { "BACKUP_LIBRARY_LIMIT" }
-                    references.forEach { reference ->
-                        val file = documents.read(reference, 16 * 1024 * 1024)
+                    val entries = documents.entries(directory)
+                    require(observed.size + entries.size <= 1024) { "BACKUP_LIBRARY_LIMIT" }
+                    entries.forEach { entry ->
+                        val slot = entry.name.substringBefore('.')
+                        val postAttachment = isPostImageSlot(slot) || isPostVideoSlot(slot)
+                        if (directory.startsWith("originals/") && postAttachment && media.none { it.slot == slot }) {
+                            return@forEach
+                        }
+                        val file = documents.read(entry.reference, 16 * 1024 * 1024)
+                        check(file.name == entry.name)
                         total += file.bytes.size
                         require(file.bytes.size <= 16 * 1024 * 1024 && total <= 64 * 1024 * 1024)
                         val name =
@@ -92,7 +128,34 @@ class KnowledgeStore(
                     KnowledgeDocumentCodec.source(
                         KnowledgeDocumentCodec.decode(file.bytes.decodeToString(throwOnInvalidSequence = true)),
                     )
-                if (includeOriginals) capture("originals/${source.id}")
+                val originals =
+                    if (includeOriginals) {
+                        capture(
+                            "originals/${source.id}",
+                            source.postMedia,
+                        )
+                    } else {
+                        emptyList()
+                    }
+                reportBackupOmissions(source, originals, includeOriginals, onMissing)
+                if (!includeOriginals) {
+                    val files = Json.parseToJsonElement(source.filesJson) as JsonArray
+                    val textOnly =
+                        source.copy(
+                            filesJson =
+                                JsonArray(
+                                    files.mapIndexed { index, value ->
+                                        val missing = JsonPrimitive(missingReference(source.id, index))
+                                        JsonObject(value.jsonObject + ("reference" to missing))
+                                    },
+                                ).toString(),
+                            postMedia = source.postMedia.map { it.copy(omittedFromBackup = true) },
+                        )
+                    val bytes = KnowledgeDocumentCodec.source(textOnly).toByteArray()
+                    total += bytes.size - file.bytes.size
+                    require(bytes.size <= 4 * 1024 * 1024 && total <= 64 * 1024 * 1024)
+                    result["library/sources/${source.id}.md"] = bytes
+                }
             }
             observed.forEach { check(documents.read(it.reference, 16 * 1024 * 1024).hash == it.hash) }
             result
@@ -149,8 +212,12 @@ class KnowledgeStore(
         records("sources", id)
             .values
             .filterNotNull()
-            .map { KnowledgeDocumentCodec.source(it.document).copy(documentHash = it.file.hash) }
-            .sortedByDescending { it.receivedAt }
+            .map {
+                resolveSourceTitle(
+                    KnowledgeDocumentCodec.source(it.document).copy(documentHash = it.file.hash),
+                    documents,
+                )
+            }.sortedByDescending { it.receivedAt }
             .also { sourceState.value = it }
 
     private fun noteRecords(id: String? = null): List<Pair<KnowledgeDocumentCatalog.Record, KnowledgeNote>> {
@@ -329,7 +396,12 @@ class KnowledgeStore(
     suspend fun saveNote(
         note: KnowledgeNote,
         sources: List<KnowledgeNoteSource>? = null,
+        expectedSources: List<CollectedSource> = emptyList(),
     ) = mutation.withLock {
+        if (expectedSources.isNotEmpty()) {
+            val current = sources()
+            check(expectedSources.all { it in current }) { "Source changed before knowledge save" }
+        }
         saveNoteDocument(note, sources)
     }
 
@@ -411,7 +483,7 @@ class KnowledgeStore(
                 .asSequence()
                 .filter { it.state != "DELETING" }
                 .filter { source ->
-                    val text = source.extracted.ifBlank { source.rawText }
+                    val text = source.readableText
                     terms.any { source.title.contains(it, true) || text.contains(it, true) }
                 }.take(128)
                 .toList()
@@ -641,7 +713,7 @@ class KnowledgeSearchSnapshot internal constructor(
             val text =
                 listOf(
                     it.title,
-                    it.rawText,
+                    if (it.hasEditedBody) "" else it.rawText,
                     it.sourceUrl,
                     it.extracted,
                     it.summary,
@@ -661,4 +733,18 @@ class KnowledgeSearchSnapshot internal constructor(
         text: String,
         terms: List<String>,
     ) = terms.isNotEmpty() && terms.all { text.contains(it, true) }
+}
+
+private fun reportBackupOmissions(
+    source: CollectedSource,
+    originals: List<DocumentStorage.File>,
+    includeOriginals: Boolean,
+    onMissing: (String) -> Unit,
+) {
+    val attachments = attachmentFiles(source, originals, includeOriginals)
+    if (includeOriginals) verifyPostMediaFiles(source, originals)
+    attachments.forEachIndexed { index, original -> if (original == null) onMissing("${source.id}/$index") }
+    source.postMedia.filter { !includeOriginals || it.omittedFromBackup }.forEach {
+        onMissing("${source.id}/${it.slot}")
+    }
 }

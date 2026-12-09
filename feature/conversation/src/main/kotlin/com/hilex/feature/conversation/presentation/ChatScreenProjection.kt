@@ -244,6 +244,7 @@ class ChatScreenProjection(
             fact.continueFromResults,
             fact.budgetDetail,
             fact.modelStep,
+            fact.knowledgeDistillation,
         )
     }
 }

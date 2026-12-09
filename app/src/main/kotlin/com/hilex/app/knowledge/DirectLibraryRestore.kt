@@ -18,7 +18,7 @@ internal class DirectLibraryRestore(
     private val observed = mutableSetOf<String>()
 
     private fun path(relative: String) =
-        resolveFileScopePath(FileScopePath("library-restore", "library/$relative"), ScopeRootResolver { root })
+        resolveFileScopePath(FileScopePath("library-restore", relative), ScopeRootResolver { root })
 
     override fun list(directory: String): List<DocumentStorage.File> {
         require(directory in setOf("notes", "sources") || directory.matches(Regex("originals/[A-Za-z0-9_-]{1,100}")))

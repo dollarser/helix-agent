@@ -3,6 +3,7 @@ package com.hilex.app.terminal
 import android.content.Context
 import android.os.Binder
 import com.hilex.runtime.proot.client.PtySessionClient
+import com.hilex.runtime.proot.core.PtyOutputPage
 import com.hilex.runtime.proot.ipc.PtySessionKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -15,9 +16,14 @@ import com.hilex.runtime.proot.ipc.PtySessionProtocol as Wire
 internal class ManualTerminalConnection(
     context: Context,
     private val key: PtySessionKey,
+    startupPage: PtyOutputPage?,
     private val mayWrite: () -> Boolean,
 ) : ManualTerminal.Connection {
     private val client = PtySessionClient(context)
+    private val output =
+        TerminalOutputReader(startupPage) { cursor ->
+            checkNotNull(client.request(key, Wire.READ) { it.writeString(cursor) }.page)
+        }
     private val death = Binder()
     private val mutex = Mutex()
     private var token: String? = null
@@ -52,7 +58,7 @@ internal class ManualTerminalConnection(
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 check(!closed)
-                val page = checkNotNull(client.request(key, Wire.READ) { it.writeString(cursor) }.page)
+                val page = output.read(cursor)
                 ManualTerminal.Output(page.cursor, page.bytes, page.gapBefore, page.eof)
             }
         }
@@ -101,6 +107,17 @@ internal class ManualTerminalConnection(
                 }
             }
         }
+}
+
+internal class TerminalOutputReader(
+    private var startupPage: PtyOutputPage?,
+    private val readRuntime: (String?) -> PtyOutputPage,
+) {
+    fun read(cursor: String?): PtyOutputPage {
+        val preview = startupPage
+        startupPage = null
+        return preview?.takeIf { cursor == null } ?: readRuntime(cursor)
+    }
 }
 
 /** A transport failure is not a valid observer connection. */

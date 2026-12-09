@@ -7,8 +7,11 @@ import com.hilex.core.model.ImageReference
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SecretAlias
+import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.storage.dao.InteractionReceiptDao
+import com.hilex.core.storage.entity.ApprovalEntity
 import com.hilex.core.storage.entity.InteractionReceiptEntity
+import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.repository.InteractionReceiptRepository
 import com.hilex.feature.conversation.application.EgressDisclosure
 import com.hilex.provider.api.ProviderConfig
@@ -65,6 +68,95 @@ class ToolVisionConsentTest {
                 ),
             ) as EgressDisclosure.Decision.Confirm
         ).summary
+
+    @Test fun permissionModeSkipsTheDialogAndIsRecheckedAtDelivery() =
+        runBlocking {
+            var permitted = true
+            val scoped =
+                ToolVisionConsent(
+                    InteractionReceiptRepository(dao),
+                    clock,
+                    permitsImageDelivery = { _, _ -> permitted },
+                )
+            val config = config()
+            val id = requireNotNull(scoped.request(image, config, summary(config)))
+            assertTrue(scoped.pending.value.isEmpty())
+            assertNull(dao.byId(ToolVisionConsent.identity(image, config)))
+            assertTrue(scoped.granted(image, config, id))
+            assertFalse(scoped.granted(image, config("https://other.example/v1"), id))
+            permitted = false
+            assertFalse(scoped.granted(image, config, id))
+        }
+
+    @Test fun externalSnapshotApprovalIsLimitedToTheProducingCallAndDisplayedRecipient() =
+        runBlocking {
+            val config = config()
+            val args = """{"path":"scope:ws:outside/a.png"}"""
+            val argsHash = FileContentStore.sha256Hex(args.toByteArray())
+            val call = ToolCallEntity("local", "turn", "call", "view_image", "1", args, argsHash, "COMPLETED")
+            val digest = ToolVisionConsent.recipientHash("vision", config).hex
+            val approval =
+                ApprovalEntity(
+                    "approval",
+                    call.id,
+                    "binding",
+                    "APPROVED",
+                    100,
+                    101,
+                    2000,
+                    digest,
+                    argsHash,
+                    "c".repeat(64),
+                    image.ref.value,
+                    requireNotNull(image.binding).sha256,
+                )
+            var producer = call
+            var evidence = approval
+
+            fun permitted(
+                img: ImageReference,
+                target: ProviderConfig,
+            ): Boolean {
+                val model = requireNotNull(img.binding?.modelId)
+                val recipient = ToolVisionConsent.recipientHash(model, target)
+                return approvedImageSnapshot(evidence, producer, img, recipient.hex, now.toEpochMilli())
+            }
+            val scoped = ToolVisionConsent(InteractionReceiptRepository(dao), clock, permitsImageDelivery = ::permitted)
+            val id = requireNotNull(scoped.request(image, config, summary(config)))
+            assertTrue(scoped.pending.value.isEmpty())
+            assertTrue(scoped.granted(image, config, id))
+            val invalidEvidence =
+                listOf(
+                    approval.copy(imageSourceHash = null),
+                    approval.copy(imageArtifactHash = argsHash),
+                    approval.copy(imageArtifactId = "other"),
+                    approval.copy(imageArgsHash = "other"),
+                    approval.copy(decision = "DENIED"),
+                    approval.copy(consumedAt = null),
+                    approval.copy(expiresAt = now.toEpochMilli()),
+                )
+            for (invalid in invalidEvidence) {
+                evidence = invalid
+                assertFalse(scoped.granted(image, config, id))
+            }
+            evidence = approval
+            producer = call.copy(id = "second") // Same path, content and recipient, separate execution.
+            assertFalse(scoped.granted(image, config, id))
+            producer = call
+            val changed = config("https://example.com/other-path")
+            assertFalse(scoped.granted(image, changed, id))
+            val waiting =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    scoped.request(image, changed, summary(changed))
+                }
+            scoped.respond(
+                scoped.pending.value
+                    .single()
+                    .id,
+                false,
+            )
+            assertNull(waiting.await())
+        }
 
     @Test fun explicitAllowIsReusableOnlyForTheExactImageAndDestination() =
         runBlocking {

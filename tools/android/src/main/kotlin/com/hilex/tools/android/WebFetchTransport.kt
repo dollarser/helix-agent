@@ -2,6 +2,7 @@ package com.hilex.tools.android
 
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.input.MAX_KNOWLEDGE_ORIGINAL_BYTES
 import com.hilex.core.policy.SsrfAddressPolicy
 import com.hilex.core.policy.SsrfCheckResult
 import okhttp3.HttpUrl
@@ -10,6 +11,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Proxy
@@ -133,6 +135,8 @@ internal class PinnedWebFetchTransport(
     private val policyProvider: EgressPolicyProvider,
     private val resolver: AddressResolver = RealAddressResolver(),
     private val jsonEndpoint: String? = null,
+    private val admitUrl: (HttpUrl) -> Boolean = { true },
+    private val photo: Boolean = false,
 ) : WebFetchTransport {
     override fun fetch(
         url: String,
@@ -143,7 +147,8 @@ internal class PinnedWebFetchTransport(
         var target = webFetchUrl(url)
         for (hop in 0..WEB_REDIRECT_LIMIT) {
             checkWebFetchActive(deadline, cancel)
-            val response = fetchHop(target, ceiling, deadline, cancel, hop)
+            if (!admitUrl(target) || (photo && hop > 0)) throw WebFetchFailure("unexpected-url")
+            val response = pinnedGet(target, ceiling, deadline, cancel) { readPage(it, target, deadline, cancel, hop) }
             if (response.location == null) return response.page
             if (hop == WEB_REDIRECT_LIMIT) throw WebFetchFailure("redirect-limit")
             target = webFetchRedirect(target, response.location)
@@ -182,7 +187,7 @@ internal class PinnedWebFetchTransport(
                 if (bytes.size > WEB_BODY_LIMIT) throw WebFetchFailure("provider-response-too-large")
                 checkWebFetchActive(deadline, cancel)
                 authorize(pinned, endpoint, ceiling)
-                bytes
+                bytes.readByteArray()
             }
         } finally {
             watch.cancel(false)
@@ -203,13 +208,34 @@ internal class PinnedWebFetchTransport(
         }
     }
 
-    private fun fetchHop(
+    internal fun downloadVideo(
+        raw: String,
+        destination: File,
+        deadline: Long,
+        cancel: CancelSignal,
+    ) {
+        val url = webFetchUrl(raw)
+        if (publicVideoUrl(raw) != raw) throw WebFetchFailure("unexpected-url")
+        val ceiling = policyProvider.current().let { it.copy(lanScopes = it.lanScopes.toSet()) }
+        pinnedGet(url, ceiling, deadline, cancel, identityEncoding = true) { response ->
+            val type = response.body.contentType()
+            val mp4 = type?.type == "video" && type.subtype == "mp4"
+            if (response.code != 200 || !mp4 || response.header("Content-Range") != null) {
+                throw WebFetchFailure("invalid-video-response")
+            }
+            checkWebFetchEncoding(response.headers.values("Content-Encoding"), allowGzip = false)
+            copyPublicVideo(response.body.byteStream(), response.body.contentLength(), destination, deadline, cancel)
+        }
+    }
+
+    private fun <T> pinnedGet(
         url: HttpUrl,
         ceiling: EgressPolicy,
         deadline: Long,
         cancel: CancelSignal,
-        hop: Int,
-    ): Hop {
+        identityEncoding: Boolean = false,
+        read: (Response) -> T,
+    ): T {
         val endpoint = webFetchEndpoint(url)
         checkWebFetchActive(deadline, cancel)
         val pinned = resolver.resolve(url.host).map { it.copyOf() }
@@ -222,6 +248,7 @@ internal class PinnedWebFetchTransport(
                 Request
                     .Builder()
                     .url(url)
+                    .apply { if (identityEncoding) header("Accept-Encoding", "identity") }
                     .header("User-Agent", "Helix/1")
                     .build(),
             )
@@ -234,7 +261,7 @@ internal class PinnedWebFetchTransport(
         return try {
             call.execute().use { response ->
                 checkWebFetchActive(deadline, cancel)
-                val page = readPage(response, url, deadline, cancel, hop)
+                val page = read(response)
                 checkWebFetchActive(deadline, cancel)
                 authorize(pinned, endpoint, ceiling)
                 page
@@ -298,15 +325,24 @@ internal class PinnedWebFetchTransport(
 
     private fun isReadable(response: Response): Boolean {
         val media = response.body.contentType()
-        if (jsonEndpoint != null) {
-            return response.request.url
-                .newBuilder()
-                .query(null)
-                .build()
-                .toString() == jsonEndpoint &&
-                media?.type == "application" && media.subtype == "json"
+        return when {
+            photo -> {
+                media?.type == "image" && media.subtype in setOf("jpeg", "png", "webp")
+            }
+
+            jsonEndpoint != null -> {
+                response.request.url
+                    .newBuilder()
+                    .query(null)
+                    .build()
+                    .toString() == jsonEndpoint &&
+                    media?.type == "application" && media.subtype == "json"
+            }
+
+            else -> {
+                media?.type == "text" || (media?.type == "application" && media.subtype == "xhtml+xml")
+            }
         }
-        return media?.type == "text" || (media?.type == "application" && media.subtype == "xhtml+xml")
     }
 
     private fun readPage(
@@ -321,21 +357,23 @@ internal class PinnedWebFetchTransport(
         val redirect = response.code in REDIRECT_CODES
         val location = if (redirect) response.header("Location") else null
         if (redirect && location == null) throw WebFetchFailure("missing-redirect-location")
-        val bytes =
+        val limit = if (photo) MAX_KNOWLEDGE_ORIGINAL_BYTES else WEB_BODY_LIMIT
+        val buffer =
             if (redirect || !isReadable(response) || !response.isSuccessful) {
-                byteArrayOf()
+                okio.Buffer()
             } else {
                 checkWebFetchEncoding(response.headers.values("Content-Encoding"), allowGzip = false)
-                readBody(response.body.source(), deadline, cancel)
+                readBody(response.body.source(), deadline, cancel, limit)
             }
+        val truncated = buffer.size > limit
         return Hop(
             WebFetchPage(
                 url.toString(),
                 response.code,
                 type,
                 media?.parameter("charset"),
-                bytes.copyOf(minOf(bytes.size, WEB_BODY_LIMIT)),
-                bytes.size > WEB_BODY_LIMIT,
+                if (photo && truncated) byteArrayOf() else buffer.readByteArray(minOf(buffer.size, limit.toLong())),
+                truncated,
                 hop,
             ),
             location,
@@ -353,14 +391,15 @@ internal class PinnedWebFetchTransport(
         source: okio.BufferedSource,
         deadline: Long,
         cancel: CancelSignal,
-    ): ByteArray {
+        limit: Int = WEB_BODY_LIMIT,
+    ): okio.Buffer {
         val buffer = okio.Buffer()
-        while (buffer.size <= WEB_BODY_LIMIT) {
+        while (buffer.size <= limit) {
             checkWebFetchActive(deadline, cancel)
-            val count = source.read(buffer, minOf(8192L, WEB_BODY_LIMIT + 1L - buffer.size))
+            val count = source.read(buffer, minOf(8192L, limit + 1L - buffer.size))
             if (count == -1L) break
         }
-        return buffer.readByteArray()
+        return buffer
     }
 
     private data class Hop(

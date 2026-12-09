@@ -94,7 +94,6 @@ fun ChatScreen(
     referenceLabel: String? = null,
     pluginNames: List<String> = emptyList(),
     expertName: String? = null,
-    onSelectedPlugins: () -> Unit = intents.onConnectors,
     knowledgeReferenceContent: @Composable () -> Unit = {},
     messageReferenceContent: @Composable (MessageUi) -> Unit = {},
     onViewMetrics: ((String) -> Unit)? = null,
@@ -107,6 +106,7 @@ fun ChatScreen(
     onSkillSelect: suspend (
         ComposerSuggestionItem,
     ) -> Boolean = { false },
+    projectShortcut: @Composable () -> Unit = {},
     composerStatus: @Composable () -> Unit = {},
     composerFeedback: @Composable () -> Unit = {},
     composerOptions: @Composable () -> Unit = {},
@@ -567,7 +567,9 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.testTag("chat-turn-error$tagSuffix"),
                             )
-                            CopyTextButton(row.label, "chat-copy-error$tagSuffix")
+                            if (row.turn.id !in screen.recoveryPanels) {
+                                CopyTextButton(row.label, "chat-copy-error$tagSuffix")
+                            }
                             if (row.active) {
                                 row.turn.budgetDetail?.let {
                                     Text(
@@ -588,7 +590,12 @@ fun ChatScreen(
                             onGrantPermission = intents.onRecoveryGrantPermission,
                             onContinueGoal = intents.onRecoveryContinueGoal,
                             onRetry = intents.onRecoveryRetry,
-                        )
+                        ) {
+                            row.error?.let { error ->
+                                val suffix = if (error.active) "" else "-${error.turn.id}"
+                                CopyTextButton(error.label, "chat-copy-error$suffix")
+                            }
+                        }
                         humanControl(row.panel.turnId)
                     }
 
@@ -690,9 +697,9 @@ fun ChatScreen(
             hasAttachments = screen.pendingAttachments.isNotEmpty(),
             hasKnowledgeReferences = hasKnowledgeReferences,
             referenceLabel = referenceLabel,
+            projectShortcut = projectShortcut,
             pluginNames = pluginNames,
             expertName = expertName,
-            onSelectedPlugins = onSelectedPlugins,
             onRemoveReference = intents.onClearReference,
             goalMode = runControl.mode == AgentMode.GOAL,
             mode = runControl.mode,

@@ -51,7 +51,7 @@ Root, Shizuku and accessibility provide different capabilities and cannot operat
 ## Permissions and data
 
 - Remote model and voice services receive the messages, excerpts, images or tool results needed for the task. Tools with network access can also go online when you use an on-device model.
-- Notes and sources are stored in shared `Documents/Helix/library/`. Conversations and account credentials are private. Follow Android’s storage permission prompt when working with shared files.
+- New notes and sources are stored in `Documents/Hilex/library/`. The library also reads files owned by this app in `Documents/Helix/library/`. Conversations and account credentials are private. Follow Android’s storage permission prompt when working with shared files.
 - Native JavaScript access is on by default. Native scripts can use the app’s file and network permissions. Turn off native access in **Settings → Permissions & safety** to run new scripts in an isolated process. Tool calls from scripts have a separate switch and use the conversation’s permissions.
 - Stopping a task leaves any changes already made in place. Check the file or target app before retrying an uncertain action. Before upgrading, save important material and check [what a local backup covers (Chinese)](docs/adr/workspace/008-content-backup.md).
 

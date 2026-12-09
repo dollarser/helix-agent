@@ -27,11 +27,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
    也不让 adapter 读取 Android URI。图片在端上完成 bounds-only probe、像素/尺寸/请求
    字节上限、方向修正和元数据剥离；具体上限由 HXA-055 的 API 29/36 与真机内存测试
    固化，并取 Helix 上限与 Provider capability 中更严者。
-5. 附件在用户点击发送前只保留在本地。发送动作触发既有出网 Policy，而不是自动放行：
-   disclosure 必须展示 Provider、规范 origin、附件名称、类型、大小、数据类别和 scope，
-   并绑定 Provider ID、origin、消息、Artifact SHA-256 与本次 Turn。附件变化、Provider
-   变化或 origin 变化都重新评估；凭据类内容仍拒绝出网。该确认是模型请求的数据出网
-   决策，不是 Tool Approval Proof。
+5. 附件选择、分享导入和暂存只在本地准备材料。用户在会话中点击发送，授权将这次选择的普通附件交给当前选定模型。发送前核对本次输入、附件内容哈希和模型目的地；凭据类内容拒绝出网。附带会话引用、知识资料等单独授权范围时，沿用相应确认。工具主动上传或发布到其他服务按该工具操作裁决。
 6. `ProviderCapabilities.vision` 必须来自真实 probe 或用户可见的精确 Provider 配置，
    并随 Turn 保存快照。未确认视觉能力时允许本地导入/预览，但不得静默丢图、伪装成
    已发送或猜测式换协议。
@@ -64,6 +60,8 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 所有者接受的 [ADR-AGENT-011](011-tool-multimodal-vision-feedback.md) 扩展图片来源到可信工具产物：复用同一附件关系，以 `TOOL_OBSERVATION` 绑定 TOOL 消息，和用户 `REFERENCE` 分开。工具读取授权不等于图片出网授权；请求级哈希、目标与披露复核适用于两类来源。既有用户图片输入不是通用工具看图已交付的证明。
 
 ## Decision history
+
+- **2026-12-09**　普通附件由用户点击发送授权进入当前模型请求。选择附件、建立会话或恢复草稿均不触发发送。请求继续核对实际接收方和绑定快照；新请求独立裁决，无需搜索历史文件或批准记录。这使用户可以通过一次发送动作表达意图，同时保留投递前的内容校验。[OpenCode 附件](https://opencode.ai/v2/docs/attachments) · [Codex SDK 的本地图片输入](https://github.com/openai/codex/blob/main/sdk/typescript/README.md)
 
 - **2026-12-06**　文件管理器向当前或新会话交接选定文件时，只准备附件副本，待用户发送。浏览位置不参与聊天草稿的工作目录选择。[文件管理器契约](../workspace/002-manual-files-and-recovery.md)
 

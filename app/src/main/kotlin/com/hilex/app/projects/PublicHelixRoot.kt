@@ -70,21 +70,28 @@ internal class PublicHelixRoot(
     }
 
     /** Return the document URI inside the actual OS-authorized tree, not a fabricated exact-root grant. */
-    fun documentUri(relative: String = ""): Uri? {
-        require(FileScopePath("check", relative).relativePath == relative)
-        val target = listOf(ROOT_ID, relative).filter(String::isNotEmpty).joinToString("/")
-        return coveringTree(target, false)?.let { DocumentsContract.buildDocumentUriUsingTree(it, target) }
+    fun readableDocumentDirectory(path: FileScopePath): Uri? {
+        require(path.scopeId == SharedStorageAccess.SCOPE_ID)
+        val target = "primary:${path.relativePath}"
+        val tree = coveringTree(target, false) ?: return null
+        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, target)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE)
+        return available {
+            resolver.query(uri, columns, null, null, null)?.use { cursor ->
+                uri.takeIf {
+                    cursor.moveToFirst() && cursor.getString(0) == target &&
+                        cursor.getString(1) == Document.MIME_TYPE_DIR
+                }
+            }
+        }
     }
 
-    fun directDirectory(): Path? =
-        if (shared.isGranted()) {
-            resolveFileScopePath(
-                FileScopePath(SharedStorageAccess.SCOPE_ID, ROOT_PATH),
-                ScopeRootResolver(shared::resolveRoot),
-            ).takeIf { Files.isDirectory(it) && Files.isReadable(it) }
-        } else {
-            null
-        }
+    fun directDirectory(path: FileScopePath): Path? {
+        require(path.scopeId == SharedStorageAccess.SCOPE_ID)
+        if (!shared.isGranted()) return null
+        return resolveFileScopePath(path, ScopeRootResolver(shared::resolveRoot))
+            .takeIf { Files.isDirectory(it) && Files.isReadable(it) }
+    }
 
     /** Comparison only. A stored system tree locator never grants access to its corresponding volume. */
     fun primaryLocation(path: FileScopePath): FileScopePath? {

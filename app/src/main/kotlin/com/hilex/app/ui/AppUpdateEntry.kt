@@ -190,7 +190,7 @@ private fun UpdateCheckDialog(
                     if (release.versionCode <= installedCode) Text(stringResource(R.string.update_version_code_warning))
                     Text(stringResource(R.string.update_browser_handoff))
                     TextButton(
-                        onClick = { openUrl("${AboutHelixLink.PROJECT.url}/releases/tag/v${release.versionName}") },
+                        onClick = { openUrl(release.releaseNotesUrl) },
                         modifier = Modifier.testTag("update-details"),
                     ) { Text(stringResource(R.string.update_details)) }
                 } else {

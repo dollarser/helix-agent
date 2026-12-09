@@ -177,19 +177,33 @@ class SessionToolEffectClassifierTest {
         assertTrue(classification.footprint.undeterminedEffects.isEmpty())
     }
 
-    @Test fun imageReadingDoesNotBypassExternalFileClassification() {
+    @Test fun imageReadApprovalFollowsSessionModeAndWorkspaceBoundary() {
         val classifier = SessionToolEffectClassifier { "scope:ws-1:project" }
         val imageTool =
             com.hilex.tools.files.ViewImageTool
                 .descriptor()
+
+        fun classify(path: String) =
+            classifier.classify(request("""{"path":"$path"}""").copy(toolName = imageTool.name), imageTool)
+
+        val inside = classify("scope:ws-1:project/chart.png")
+        val outside = classify("scope:ws-1:project-other/photo.png")
+        assertEquals(setOf(OperationEffect.FILE_READ_WORKSPACE), inside.footprint.effects)
+        assertEquals(setOf(OperationEffect.FILE_READ_EXTERNAL), outside.footprint.effects)
+        val trusted = SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED)
+        val full = SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)
+        for (config in listOf(trusted, full)) {
+            assertEquals(
+                SessionPermissionResolution.AutoProceed,
+                SessionPermissionResolver.resolve(config, inside.footprint, inside.rmCommandHit),
+            )
+        }
         assertEquals(
-            setOf(OperationEffect.FILE_READ_WORKSPACE),
-            classifier.classify(request("""{"path":"scope:ws-1:project/chart.png"}"""), imageTool).footprint.effects,
+            SessionPermissionResolution.AutoProceed,
+            SessionPermissionResolver.resolve(full, outside.footprint, outside.rmCommandHit),
         )
-        assertEquals(
-            setOf(OperationEffect.FILE_READ_EXTERNAL),
-            classifier.classify(request("""{"path":"scope:ws-1:private/photo.png"}"""), imageTool).footprint.effects,
-        )
+        val outsideTrusted = SessionPermissionResolver.resolve(trusted, outside.footprint, outside.rmCommandHit)
+        assertTrue(outsideTrusted is SessionPermissionResolution.RequiresApproval)
     }
 
     @Test fun documentReferencesResolveTheirOriginalSourceUnderTheCurrentSession() {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,9 +32,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hilex.app.R
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
+import com.hilex.core.storage.knowledge.PostMediaKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName")
@@ -63,6 +64,7 @@ internal fun KnowledgeNavigation(
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "TooGenericExceptionCaught", "ThrowsCount")
 fun KnowledgeScreen(
     service: KnowledgeService,
+    onDistillAgent: suspend (com.hilex.core.model.input.KnowledgeReference) -> Boolean = { false },
     onReference: suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean,
 ) {
     val all by service.items.collectAsStateWithLifecycle(emptyList())
@@ -144,7 +146,7 @@ fun KnowledgeScreen(
         candidateHashes =
             ids.map { id ->
                 val source = all.first { it.id == id }
-                knowledgeHash(source.extracted.ifBlank { source.rawText })
+                knowledgeHash(source.readableText)
             }
     }
     if (candidateIds.isNotEmpty()) {
@@ -207,7 +209,11 @@ fun KnowledgeScreen(
             searchFailed = true
         }
     }
+    var editingSourceId by rememberSaveable { mutableStateOf<String?>(null) }
     val item = all.firstOrNull { it.id == selected }
+    editingSourceId?.let { id ->
+        KnowledgeSourceEditor(id, all.firstOrNull { it.id == id }, service) { editingSourceId = null }
+    }
     val storedNote = notes.firstOrNull { it.id == selectedNote }
     val isNew = storedNote == null && selectedNote != null && selectedNote == newNoteId
     val note =
@@ -265,6 +271,9 @@ fun KnowledgeScreen(
                 },
                 onReference = onReference,
                 referenceService = service.references,
+                onOpenSource = { id ->
+                    if (all.any { it.id == id }) service.openRequests.value = id else failed = true
+                },
             ) {
                 selectedNote = null
                 newNoteId = null
@@ -353,7 +362,18 @@ fun KnowledgeScreen(
                 modifier = Modifier.weight(1f),
             )
         } else {
-            KnowledgeDetail(item, service, onReference, { selected = null }) { createNote(listOf(item.id)) }
+            var distillRevision by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+            KnowledgeDetail(item, service, onReference, { selected = null }, { editingSourceId = item.id }) {
+                distillRevision = item.documentHash
+            }
+            distillRevision?.let { revision ->
+                KnowledgeDistillOptions(item, revision, service, onDistillAgent, { distillRevision = null }) { id ->
+                    distillRevision = null
+                    selected = null
+                    selectedNote = id
+                    section = "KNOWLEDGE"
+                }
+            }
         }
     }
 }
@@ -365,10 +385,23 @@ internal fun knowledgeStatus(item: CollectedSource): String =
             "READY" -> R.string.knowledge_ready
             "DELETING" -> R.string.knowledge_deleting
             "IMPORTING", "QUEUED", "EXTRACTING" -> R.string.knowledge_processing
+            "INCOMPLETE" -> knowledgeIncompleteStatus(item)
             "FAILED" -> R.string.knowledge_failed
             else -> R.string.knowledge_incomplete
         },
     )
+
+private fun knowledgeIncompleteStatus(item: CollectedSource): Int {
+    val reasons = item.detail.split(',')
+    return when {
+        "x-post-refresh-incomplete" in reasons -> R.string.knowledge_post_refresh_incomplete
+        "x-post-video-too-large" in reasons -> R.string.knowledge_post_video_too_large
+        "x-post-video-unavailable" in reasons -> R.string.knowledge_post_video_unavailable
+        "x-post-media-incomplete" in reasons -> R.string.knowledge_post_media_incomplete
+        "x-post-photos-incomplete" in reasons -> R.string.knowledge_post_photos_incomplete
+        else -> R.string.knowledge_incomplete
+    }
+}
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "TooGenericExceptionCaught")
@@ -377,6 +410,7 @@ private fun KnowledgeDetail(
     service: KnowledgeService,
     onReference: suspend (List<com.hilex.core.model.input.KnowledgeReference>) -> Boolean,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     onDistill: () -> Unit,
 ) {
     if (item.state == "DELETING") {
@@ -385,9 +419,6 @@ private fun KnowledgeDetail(
     }
     val scope = rememberCoroutineScope()
     var openFailed by remember { mutableStateOf(false) }
-    var summary by rememberSaveable(item.id) { mutableStateOf(item.summary) }
-    var summaryHash by rememberSaveable(item.id) { mutableStateOf(item.documentHash) }
-    var summaryFailed by remember { mutableStateOf(false) }
 
     suspend fun referenceSource() {
         try {
@@ -405,12 +436,9 @@ private fun KnowledgeDetail(
             openFailed = true
         }
     }
-    var details by rememberSaveable(item.id) { mutableStateOf(false) }
-    var original by rememberSaveable(item.id) { mutableStateOf(false) }
+    var editingNote by rememberSaveable(item.id) { mutableStateOf(false) }
     var menu by remember(item.id) { mutableStateOf(false) }
-    val readable = item.extracted
-    val canReference = readable.isNotBlank() || item.rawText.isNotBlank()
-    val incomplete = item.state == "INCOMPLETE" || item.state == "FAILED"
+    val canReference = item.readableText.isNotBlank()
     Column(Modifier.fillMaxSize()) {
         KnowledgeHeader(
             stringResource(R.string.knowledge_sources_tab),
@@ -433,119 +461,153 @@ private fun KnowledgeDetail(
                         menu = false
                         onDistill()
                     }
-                    KnowledgeDetailAction(R.string.knowledge_source_info, "knowledge-source-info-action") {
+                    KnowledgeDetailAction(R.string.knowledge_edit_source, "knowledge-edit-source") {
                         menu = false
-                        details = true
+                        onEdit()
+                    }
+                    KnowledgeDetailAction(R.string.knowledge_edit_source_note, "knowledge-edit-source-note") {
+                        menu = false
+                        editingNote = true
                     }
                 }
             },
         )
-        LazyColumn(
-            Modifier.weight(1f).padding(horizontal = 8.dp).testTag("knowledge-detail"),
-            contentPadding =
-                androidx.compose.foundation.layout
-                    .PaddingValues(top = 24.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item { Text(item.title, style = MaterialTheme.typography.headlineMedium) }
-            item { Text(knowledgeDate(item.receivedAt), style = MaterialTheme.typography.labelMedium) }
-            if (item.state != "READY") item { Text(knowledgeStatus(item)) }
-            item { KnowledgeExtractionSummary(item) }
-            if (incomplete) {
-                item {
-                    val reasons = item.detail.split(',')
-                    val reason =
-                        when {
-                            "x-post-unavailable" in reasons -> R.string.knowledge_post_unavailable
-                            "x-post-unverified" in reasons -> R.string.knowledge_post_unverified
-                            else -> R.string.knowledge_limits
-                        }
-                    Text(stringResource(reason))
-                }
-            }
-            item {
-                TextButton({ original = true }, Modifier.testTag("knowledge-view-original")) {
-                    Text(stringResource(R.string.knowledge_view_original))
-                }
-            }
-            if (readable.isNotBlank()) {
-                item {
-                    SelectionContainer {
-                        com.hilex.ui.shared
-                            .MarkdownText(readable, Modifier.fillMaxWidth().testTag("knowledge-source-body"))
-                    }
-                }
-            }
-            if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
-        }
+        KnowledgeSourceContent(item, service, Modifier.weight(1f))
         if (openFailed) Text(stringResource(R.string.knowledge_reference_failed))
     }
-    if (details) {
-        com.hilex.ui.shared.SharedSheet(
-            stringResource(R.string.knowledge_source_info),
-            "knowledge-source-info",
-            { details = false },
-            scrollContent = false,
-        ) {
-            LazyColumn(
-                Modifier.heightIn(max = 440.dp).testTag("knowledge-source-info-list"),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item { Text(item.title, style = MaterialTheme.typography.headlineSmall) }
-                item {
-                    SelectionContainer {
-                        Text(
-                            listOf(
-                                item.sourceUrl,
-                                item.source,
-                                java.time.Instant
-                                    .ofEpochMilli(item.receivedAt)
-                                    .toString(),
-                            ).joinToString("\n"),
-                        )
-                    }
-                }
-                item { Text(knowledgeStatus(item)) }
-                item { Text(stringResource(R.string.knowledge_source_disclosure)) }
-                if (item.state == "INCOMPLETE" || item.state == "FAILED") {
-                    item { Text(stringResource(R.string.knowledge_limits)) }
-                }
-                if (item.detail.split(',').any { it in setOf("original-only", "no-readable-text") }) {
-                    item { Text(stringResource(R.string.knowledge_visual_reading_hint)) }
-                }
-                if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
-                item {
-                    OutlinedTextField(
-                        summary,
-                        { summary = it.take(MAX_KNOWLEDGE_TEXT) },
-                        label = { Text(stringResource(R.string.knowledge_summary)) },
-                        modifier = Modifier.fillMaxWidth().testTag("knowledge-summary"),
+    if (editingNote) {
+        KnowledgeSourceNoteEditor(item, service) { editingNote = false }
+    }
+}
+
+private fun incompleteReason(detail: String): Int {
+    val reasons = detail.split(',')
+    return when {
+        "x-post-unavailable" in reasons -> R.string.knowledge_post_unavailable
+        "x-post-unverified" in reasons -> R.string.knowledge_post_unverified
+        else -> R.string.knowledge_limits
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod")
+internal fun KnowledgeSourceContent(
+    item: CollectedSource,
+    service: KnowledgeService,
+    modifier: Modifier,
+) {
+    var original by rememberSaveable(item.id) { mutableStateOf(false) }
+    val readable = item.extracted
+    val incomplete = item.state == "INCOMPLETE" || item.state == "FAILED"
+    LazyColumn(
+        modifier.padding(horizontal = 8.dp).testTag("knowledge-detail"),
+        contentPadding =
+            androidx.compose.foundation.layout
+                .PaddingValues(top = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { Text(item.title, style = MaterialTheme.typography.headlineMedium) }
+        item { Text(knowledgeDate(item.receivedAt), style = MaterialTheme.typography.labelMedium) }
+        if (item.state != "READY") item { Text(knowledgeStatus(item)) }
+        item { KnowledgeExtractionSummary(item) }
+        if (incomplete && knowledgeIncompleteStatus(item) == R.string.knowledge_incomplete) {
+            item {
+                val reason = incompleteReason(item.detail)
+                if (reason == R.string.knowledge_limits) {
+                    Text(stringResource(reason))
+                } else {
+                    Text(
+                        stringResource(reason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                item {
-                    TextButton(onClick = {
-                        scope.launch {
-                            try {
-                                val saved = service.saveSummary(item.copy(documentHash = summaryHash), summary)
-                                summaryHash = saved.documentHash
-                                summaryFailed = false
-                            } catch (cancel: CancellationException) {
-                                throw cancel
-                            } catch (_: Exception) {
-                                summaryFailed = true
-                            }
-                        }
-                    }, modifier = Modifier.testTag("knowledge-save-summary")) {
-                        Text(stringResource(R.string.knowledge_save_summary))
-                    }
-                }
-                if (summaryFailed) item { Text(stringResource(R.string.knowledge_note_save_failed)) }
-                item { KnowledgeDeleteSources(service, listOf(item)) }
             }
         }
+        if (item.detail.split(',').any { it == "original-only" || it == "no-readable-text" }) {
+            item { Text(stringResource(R.string.knowledge_visual_reading_hint)) }
+        }
+        item {
+            TextButton({ original = true }, Modifier.testTag("knowledge-view-original")) {
+                Text(stringResource(R.string.knowledge_view_original))
+            }
+        }
+        if (readable.isNotBlank()) {
+            item {
+                SelectionContainer {
+                    com.hilex.ui.shared
+                        .MarkdownText(readable, Modifier.fillMaxWidth().testTag("knowledge-source-body"))
+                }
+            }
+        }
+        items(item.postMedia.size) { index ->
+            if (item.postMedia[index].omittedFromBackup) {
+                Text(stringResource(R.string.knowledge_post_media_omitted, item.postMedia[index].index + 1))
+                return@items
+            }
+            when (item.postMedia[index].kind) {
+                PostMediaKind.VIDEO -> {
+                    KnowledgePostVideo(service, item, index)
+                }
+
+                PostMediaKind.IMAGE -> {
+                    androidx.compose.foundation.layout.Box(Modifier.testTag("knowledge-post-image-$index")) {
+                        KnowledgePostImage(service, item, index)
+                    }
+                }
+            }
+        }
+        if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
     }
     if (original) {
         KnowledgeOriginalSheet(item, service) { original = false }
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "TooGenericExceptionCaught")
+private fun KnowledgeSourceNoteEditor(
+    item: CollectedSource,
+    service: KnowledgeService,
+    onDismiss: () -> Unit,
+) {
+    var note by rememberSaveable(item.id) { mutableStateOf(item.summary) }
+    val expectedHash = rememberSaveable(item.id) { item.documentHash }
+    var failed by rememberSaveable(item.id) { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    com.hilex.ui.shared.SharedSheet(
+        stringResource(R.string.knowledge_edit_source_note),
+        "knowledge-source-note-editor",
+        { if (!saving) onDismiss() },
+        avoidIme = true,
+    ) {
+        OutlinedTextField(
+            note,
+            { note = it.take(MAX_KNOWLEDGE_TEXT) },
+            label = { Text(stringResource(R.string.knowledge_source_note)) },
+            modifier = Modifier.fillMaxWidth().testTag("knowledge-summary"),
+            enabled = !saving,
+            maxLines = 6,
+        )
+        if (failed) Text(stringResource(R.string.knowledge_note_save_failed))
+        TextButton(onClick = {
+            saving = true
+            scope.launch {
+                try {
+                    service.saveSummary(item.copy(documentHash = expectedHash), note)
+                    onDismiss()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    failed = true
+                } finally {
+                    saving = false
+                }
+            }
+        }, enabled = !saving, modifier = Modifier.testTag("knowledge-save-summary")) {
+            Text(stringResource(SharedR.string.common_save))
+        }
     }
 }
 
