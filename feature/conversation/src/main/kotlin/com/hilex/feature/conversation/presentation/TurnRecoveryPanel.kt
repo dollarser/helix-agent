@@ -33,11 +33,7 @@ import com.hilex.ui.shared.R as SharedR
 fun TurnRecoveryPanel(
     panel: TurnRecoveryPanelUi,
     busy: Set<String>,
-    onReconnect: (String) -> Unit,
-    onQueryResult: (String) -> Unit,
-    onGrantPermission: (String) -> Unit,
-    onContinueGoal: (String) -> Unit,
-    onRetry: (String) -> Unit,
+    intents: ConversationIntents,
     copyError: @Composable () -> Unit,
 ) {
     Column(
@@ -52,11 +48,7 @@ fun TurnRecoveryPanel(
         RecoveryOperationButtons(
             panel = panel,
             busy = busy,
-            onReconnect = onReconnect,
-            onQueryResult = onQueryResult,
-            onGrantPermission = onGrantPermission,
-            onContinueGoal = onContinueGoal,
-            onRetry = onRetry,
+            intents = intents,
             copyError = copyError,
         )
     }
@@ -124,11 +116,7 @@ private fun RecoveryPanelFacts(panel: TurnRecoveryPanelUi) {
 private fun RecoveryOperationButtons(
     panel: TurnRecoveryPanelUi,
     busy: Set<String>,
-    onReconnect: (String) -> Unit,
-    onQueryResult: (String) -> Unit,
-    onGrantPermission: (String) -> Unit,
-    onContinueGoal: (String) -> Unit,
-    onRetry: (String) -> Unit,
+    intents: ConversationIntents,
     copyError: @Composable () -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,11 +124,11 @@ private fun RecoveryOperationButtons(
             val operationBusy = "${panel.turnId}:${operation.name}" in busy
             val action =
                 when (operation) {
-                    RecoveryOperation.RECONNECT -> onReconnect
-                    RecoveryOperation.QUERY_RESULT -> onQueryResult
-                    RecoveryOperation.GRANT_PERMISSION -> onGrantPermission
-                    RecoveryOperation.CONTINUE_GOAL -> onContinueGoal
-                    RecoveryOperation.RETRY_NEW_CALL -> onRetry
+                    RecoveryOperation.RECONNECT -> intents.onRecoveryReconnect
+                    RecoveryOperation.QUERY_RESULT -> intents.onRecoveryQueryResult
+                    RecoveryOperation.GRANT_PERMISSION -> intents.onRecoveryGrantPermission
+                    RecoveryOperation.CONTINUE_GOAL -> intents.onRecoveryContinueGoal
+                    RecoveryOperation.RETRY_NEW_CALL -> intents.onRecoveryRetry
                 }
             if (operation == RecoveryOperation.RETRY_NEW_CALL) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +178,12 @@ private fun RecoveryOperationButton(
 
         RecoveryOperation.RETRY_NEW_CALL -> {
             if (panel.retryAllowed) {
-                val label = if (panel.summary.budgetContinuationEligible) R.string.budget_continue else SharedR.string.chat_retry
+                val label =
+                    if (panel.summary.budgetContinuationEligible) {
+                        R.string.budget_continue
+                    } else {
+                        SharedR.string.chat_retry
+                    }
                 RecoveryButton("chat-retry", label, busy) { onAction(turnId) }
             }
         }

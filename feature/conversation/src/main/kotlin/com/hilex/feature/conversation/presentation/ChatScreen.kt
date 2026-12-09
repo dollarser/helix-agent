@@ -585,11 +585,7 @@ fun ChatScreen(
                         TurnRecoveryPanel(
                             panel = row.panel,
                             busy = screen.recoveryBusy,
-                            onReconnect = intents.onRecoveryReconnect,
-                            onQueryResult = intents.onRecoveryQueryResult,
-                            onGrantPermission = intents.onRecoveryGrantPermission,
-                            onContinueGoal = intents.onRecoveryContinueGoal,
-                            onRetry = intents.onRecoveryRetry,
+                            intents = intents,
                         ) {
                             row.error?.let { error ->
                                 val suffix = if (error.active) "" else "-${error.turn.id}"
