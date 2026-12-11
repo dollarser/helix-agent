@@ -395,10 +395,7 @@
     <string name="tool_failure_mcp">MCP 工具执行失败</string>
     <string name="tool_failure_a2a">A2A 任务执行失败</string>
     <string name="tool_state_side_effect_pending">副作用待确认</string>
-    <string name="provider_models_available_count">后端可用模型 (%1$d)</string>
-    <string name="provider_models_filter_label">过滤模型</string>
     <string name="provider_models_no_match">无匹配模型</string>
-    <string name="provider_models_shown_summary">共 %1$d 个，显示前 %2$d</string>
     <string name="provider_subscription_experimental_notice">非官方接入。请使用具有相应权限的账号登录；可用性受服务方限制。</string>
     <string name="provider_subscription_manage_account">Manage subscription login</string>
     <string name="provider_subscription_runtime_unavailable">Hilex Subscriptions is unavailable, disabled, or signed by a different key.</string>

@@ -1,5 +1,6 @@
 package com.hilex.app.provider
 
+import com.hilex.app.infrastructure.conversation.conversationModelSource
 import com.hilex.app.internal.InMemoryLineStore
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ProviderProtocol
@@ -208,34 +209,23 @@ class ModelPurposeSelectionTest {
 
     @Test fun builtInFeedbackDistinguishesUnclassifiedEmptyAndFailedDirectories() {
         val missing = row(true).copy(builtInCatalog = BuiltInModelCatalog(1, listOf("unclassified")))
-        assertEquals(
-            com.hilex.feature.conversation.R.string.builtin_model_tasks_missing,
-            com.hilex.app.ui
-                .builtInCatalogMessage(missing),
-        )
-        assertEquals(
-            com.hilex.app.R.string.builtin_model_catalog_empty,
-            com.hilex.app.ui
-                .builtInCatalogMessage(missing.copy(builtInCatalog = BuiltInModelCatalog(1))),
-        )
-        assertEquals(
-            com.hilex.app.R.string.builtin_model_catalog_failed,
-            com.hilex.app.ui.builtInCatalogMessage(
-                missing.copy(builtInCatalog = BuiltInModelCatalog(failure = ModelErrorCode.TRANSPORT)),
-            ),
-        )
+
+        fun feedback(row: ProviderRowUi) =
+            row
+                .conversationModelSource()
+                .catalogFeedback
+                ?.label
+                ?.resourceId
+
+        assertEquals(com.hilex.feature.conversation.R.string.builtin_model_tasks_missing, feedback(missing))
+        val empty = missing.copy(builtInCatalog = BuiltInModelCatalog(1))
+        assertEquals(com.hilex.app.R.string.builtin_model_catalog_empty, feedback(empty))
+        val failed = missing.copy(builtInCatalog = BuiltInModelCatalog(failure = ModelErrorCode.TRANSPORT))
+        assertEquals(com.hilex.app.R.string.builtin_model_catalog_failed, feedback(failed))
         val known = missing.copy(builtInCatalog = BuiltInModelCatalog(1, listOf(BuiltInModel.MODEL_ID)))
-        assertEquals(
-            com.hilex.feature.conversation.R.string.builtin_model_tasks_missing,
-            com.hilex.app.ui
-                .builtInCatalogMessage(known),
-        )
+        assertEquals(com.hilex.feature.conversation.R.string.builtin_model_tasks_missing, feedback(known))
         assertFalse(known.modelSelectable(BuiltInModel.MODEL_ID))
-        assertEquals(
-            null,
-            com.hilex.app.ui
-                .builtInCatalogMessage(row()),
-        )
+        assertEquals(null, feedback(row()))
     }
 
     @Test fun unknownRefreshPreservesExplicitTasksUntilRedeclared() {

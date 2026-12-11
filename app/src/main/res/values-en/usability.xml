@@ -3,7 +3,6 @@
     <string name="subscription_setup_account">Sign in to continue.</string>
     <string name="subscription_setup_connection">Test the connection to continue.</string>
     <string name="subscription_setup_models">Select models to use in conversations.</string>
-    <string name="subscription_setup_ready">These models can now be selected in conversations.</string>
     <string name="subscription_setup_test_action">Test connection</string>
     <string name="about_helix_title">About Hilex</string>
     <string name="about_helix_project">Project homepage and source code</string>
