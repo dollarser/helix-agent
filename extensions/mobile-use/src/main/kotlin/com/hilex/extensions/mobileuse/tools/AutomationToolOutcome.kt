@@ -2,6 +2,7 @@ package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationWaitStatus
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +17,10 @@ internal fun AutomationActionResult.toToolOutcome(coordinateAction: Boolean = fa
         val failure = if (status in imeDispatchFailures) imeFailureOutcome() else otherFailureOutcome(coordinateAction)
         failure.copy(auditDetail = if (coordinateAction) gestureAuditDetail else clickAuditDetail)
     }
+
+/** Action receipt fields are public result facts, including when enriched after dispatch. */
+internal fun ToolExecutorResult.Completed.withActionOutput(receipt: JsonObject): ToolExecutorResult.Completed =
+    copy(output = receipt, modelContent = receipt)
 
 internal val AutomationActionResult.clickAuditDetail: JsonObject?
     get() = privilegedClickReason?.let { buildJsonObject { put("privilegedClickReason", JsonPrimitive(it.value)) } }
@@ -48,7 +53,7 @@ private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult.Faile
             }
 
             AutomationActionStatus.TEXT_SET_IME_UNKNOWN -> {
-                "Android acknowledged text insertion. IME submission acknowledgement was lost."
+                "Android acknowledged text insertion. IME submission acknowledgement was lost. Its effect is unknown."
             }
 
             else -> {
@@ -63,13 +68,22 @@ private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult.Faile
     )
 }
 
+private val uncertainReceipts =
+    mapOf(
+        AutomationActionStatus.ACTION_FAILED to "Android returned false for the attempted action.",
+        AutomationActionStatus.ACTION_OUTCOME_UNKNOWN to "No conclusive action receipt is available.",
+    )
+
 private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean): ToolExecutorResult.Failed {
-    val uncertain =
-        status in
-            setOf(
-                AutomationActionStatus.ACTION_FAILED,
-                AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
-            )
+    val receipt = uncertainReceipts[status]
+    if (receipt != null) {
+        return ToolExecutorResult.Failed(
+            "${status.name}: $receipt The effect is unknown. Do not replay the action. " +
+                "Use an authorized read (ui_snapshot, ui_find or ui_device) to check the requested result.",
+            sideEffectFree = false,
+            requiresReview = true,
+        )
+    }
     val inputHint = inputFailureHint(status)
     val message =
         if (status in missingServiceStatuses) {
@@ -94,7 +108,7 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
         } else if (inputHint != null) {
             inputHint
         } else if (status == AutomationActionStatus.STALE_TOKEN && coordinateAction) {
-            staleCoordinateFrameHint()
+            STALE_COORDINATE_FRAME_HINT
         } else if (status == AutomationActionStatus.STALE_TOKEN) {
             "STALE_TOKEN: This observation is no longer actionable; no action was dispatched. " +
                 "A later observation, attempted action or changed target can invalidate it. " +
@@ -109,7 +123,7 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
         } else {
             status.name
         }
-    return ToolExecutorResult.Failed(message, sideEffectFree = !uncertain, requiresReview = uncertain)
+    return ToolExecutorResult.Failed(message, sideEffectFree = true)
 }
 
 private val imeDispatchFailures =
@@ -200,7 +214,7 @@ private fun dispatchedActionPayload() =
         )
     }
 
-private fun staleCoordinateFrameHint(): String =
+private const val STALE_COORDINATE_FRAME_HINT =
     "STALE_TOKEN: This coordinate frame is unknown, consumed or changed; no gesture was dispatched. " +
         "Call ui_device and copy its exact opaque frame, then recheck the current target before acting. " +
         "ui_snapshot/ui_find tokens and generation numbers are not coordinate frames. " +
@@ -215,6 +229,17 @@ private fun unsupportedActionHint(): String =
         "are viewport directions, " +
         "not finger motion, and a horizontal edge may expose only right/forward or left/backward. " +
         "Do not repeat the same call or guess coordinates."
+
+internal val waitRecoveryHints =
+    mapOf(
+        AutomationWaitStatus.INVALID_ARGUMENT to
+            "For present, supply packageName or a selector. For absent, supply a selector. " +
+            "Use ui_snapshot to inspect the current screen immediately.",
+        AutomationWaitStatus.TIMED_OUT to
+            "The requested condition was not observed before the deadline. " +
+            "This does not prove the previous action failed; inspect the current state " +
+            "before selecting another action. Do not repeat unchanged waits or replay an uncertain effect.",
+    )
 
 private val missingServiceStatuses =
     setOf(AutomationActionStatus.SERVICE_NOT_CONNECTED, AutomationActionStatus.PRIVILEGED_SERVICE_UNAVAILABLE)

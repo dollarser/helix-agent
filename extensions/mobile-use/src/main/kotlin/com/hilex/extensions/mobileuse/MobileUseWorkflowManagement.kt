@@ -3,9 +3,12 @@ package com.hilex.extensions.mobileuse
 import android.content.Context
 import com.hilex.core.policy.ForbiddenContentGuard
 import com.hilex.extensions.mobileuse.automation.AndroidPackageName
+import com.hilex.extensions.skills.SkillDocument
+import com.hilex.extensions.skills.SkillLoader
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.security.MessageDigest
 import java.text.Normalizer
 
 interface MobileUseWorkflowManagement {
@@ -63,6 +66,20 @@ internal object MobileWorkflowFormat {
         body.codePointCount(0, body.length) in 1..MAX_MARKDOWN &&
             body.isNotBlank() && safeText(body, multiline = true)
 
+    fun skill(
+        name: String,
+        markdown: String,
+    ): SkillDocument? {
+        if (!validBody(markdown)) return null
+        val document =
+            try {
+                SkillLoader().loadReference(markdown, name)
+            } catch (_: com.hilex.extensions.skills.InvalidSkillException) {
+                null
+            }
+        return document?.takeIf { it.catalogEntry.name == name }
+    }
+
     private fun safeText(
         text: String,
         multiline: Boolean,
@@ -80,33 +97,54 @@ internal class MobileUseWorkflowStore(
     val directory: File,
 ) : MobileUseWorkflowManagement {
     override fun list(): List<MobileUseWorkflowEntry> {
-        if (Files.notExists(directory.toPath(), NOFOLLOW_LINKS)) return emptyList()
-        require(Files.isDirectory(directory.toPath(), NOFOLLOW_LINKS))
-        return Files.newDirectoryStream(directory.toPath()).use { packages ->
+        val root = directory.toPath()
+        if (Files.isSymbolicLink(root.parent) || !Files.isDirectory(root, NOFOLLOW_LINKS)) return emptyList()
+        return Files.newDirectoryStream(root).use { packages ->
             packages
                 .filter { AndroidPackageName.isValid(it.fileName.toString()) }
                 .flatMap { pkg ->
                     val name = pkg.fileName.toString()
                     synchronized(lock(name)) {
-                        require(Files.isDirectory(pkg, NOFOLLOW_LINKS))
+                        if (!Files.isDirectory(pkg, NOFOLLOW_LINKS)) return@synchronized emptyList()
                         Files.newDirectoryStream(pkg, "*.md").use { files ->
-                            files.map { file ->
-                                val title = file.fileName.toString().removeSuffix(".md")
-                                require(
-                                    MobileWorkflowPaths.document(name, title) ==
-                                        "${MobileWorkflowPaths.PREFIX}$name/$title.md",
-                                )
-                                require(
-                                    Files.isRegularFile(file, NOFOLLOW_LINKS) &&
-                                        Files.size(file) <= 4L * MobileWorkflowFormat.MAX_MARKDOWN,
-                                )
-                                MobileUseWorkflowEntry(name, title, file.toFile().readText())
+                            files.mapNotNull { file ->
+                                entry(name, file)
                             }
                         }
                     }
                 }.sortedWith(compareBy({ it.packageName }, { it.goal }))
         }
     }
+
+    private fun entry(
+        name: String,
+        file: java.nio.file.Path,
+    ): MobileUseWorkflowEntry? {
+        val title = file.fileName.toString().removeSuffix(".md")
+        val safe =
+            MobileWorkflowPaths.document(name, title) == "${MobileWorkflowPaths.PREFIX}$name/$title.md" &&
+                Files.isRegularFile(file, NOFOLLOW_LINKS) && Files.size(file) <= 4L * MobileWorkflowFormat.MAX_MARKDOWN
+        return if (safe) MobileUseWorkflowEntry(name, title, file.toFile().readText()) else null
+    }
+
+    fun skills(): List<SkillDocument> =
+        list().mapNotNull { entry ->
+            val document = MobileWorkflowFormat.skill(entry.goal, entry.markdown) ?: return@mapNotNull null
+            val path = requireNotNull(MobileWorkflowPaths.document(entry.packageName, entry.goal))
+            val suffix =
+                MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(path.toByteArray())
+                    .take(10)
+                    .joinToString("") { "%02x".format(it) }
+            document.copy(
+                catalogEntry =
+                    document.catalogEntry.copy(
+                        name = "mobile-workflow-${entry.goal.take(27).trimEnd('-')}-$suffix",
+                        description = "$path — ${document.catalogEntry.description}",
+                    ),
+            )
+        }
 
     override fun delete(entry: MobileUseWorkflowEntry): Boolean =
         synchronized(lock(entry.packageName)) {

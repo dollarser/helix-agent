@@ -209,3 +209,9 @@ open、navigate、snapshot 与历史/刷新共用有界展示字段的截断标�
 `browser_open` 和 `browser_navigate` 接受最长 65,536 个 Unicode 码点的 URL。schema 与执行器按同一单位检查，超限在调用浏览器前拒绝；预算内的完整目标交给原有 URL 策略和 WebView。回执仍按 2,048 个 UTF-16 单元展示 URL 前缀，必要时缩短以保留完整代理对，并标记 `urlTruncated`。长查询、签名链接和编码后的重定向目标因此可以超过旧的 2,048 上限。服务器、代理或 WebView 仍可能拒绝某个目标，取得页面内容须再次观察。
 
 Chrome DevTools MCP 的 `new_page` 和 `navigate_page` URL 字符串 schema 未声明长度上限，Playwright MCP 的导航参数也只公开字符串。RFC 9110 §4.1 建议至少支持 8,000 字节的 URI；Chromium 文档分别列出处理与展示限制，Chrome 的处理上限为 2 MB。Helix 的 65,536 码点是移动 Agent 本地预算，用于限制可能被复制、持久化并进入审批记录的单个目标，未编码的字符串最多占 256 KiB UTF-8；它不是 WebView 或 HTTP 的通用极限。未采集真实链接长度分布，不据此估算任务成功率。[DevTools MCP 源码](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/8c43179464d368a6a3c7f8ce2ee024e1e736b795/src/tools/pages.ts) · [Playwright MCP 接口](https://github.com/microsoft/playwright-mcp/blob/2337aff0213d28db41d3e3daf48cee19b3d0bd82/README.md#tools) · [RFC 9110 §4.1](https://www.rfc-editor.org/rfc/rfc9110#section-4.1) · [Chromium URL 指南](https://chromium.googlesource.com/chromium/src/+/main/docs/security/url_display_guidelines/url_display_guidelines.md)
+
+## Decision history — 2026-12-10：首页搜索与顶栏分别编辑
+
+首页搜索框和顶栏地址栏各自保留未提交的文字。在两框间切换焦点、输入或清空一框时，另一框保留原文。书签和历史建议使用当前焦点框的草稿。两个入口均提交各自的文字到既有搜索和导航流程，打开网页后顶栏显示该页地址。Chrome Android 的新标签页会将首页搜索交给地址栏；Helix 支持直接在首页输入，因此分别保存两处可见输入框的草稿。[Chromium 新标签页](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java)
+
+[浏览器输入设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserSearchInputUiDeviceTest.kt)覆盖两框保留不同草稿、焦点切换时重新匹配书签建议，以及提交首页草稿后实际导航到对应搜索地址。

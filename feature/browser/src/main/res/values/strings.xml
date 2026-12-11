@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="browser_open_new_tab">打开一个新标签页</string>
     <string name="browser_enter_address">输入地址开始浏览</string>
-    <string name="browser_url_placeholder">输入网址</string>
     <string name="browser_stop">停止</string>
     <string name="browser_go">前往</string>
     <string name="browser_retry">重试</string>
@@ -61,10 +59,7 @@
     <string name="browser_menu_reader_mode">阅读模式</string>
     <string name="browser_menu_copy_url">复制链接</string>
     <string name="browser_menu_settings">设置与清理</string>
-    <string name="browser_menu_add_bookmark">添加书签</string>
-    <string name="browser_menu_remove_bookmark">取消书签</string>
     <string name="browser_url_copied">链接已复制</string>
-    <string name="browser_bookmark_added">已添加书签</string>
     <string name="browser_tab_switcher_title">标签页管理</string>
     <string name="browser_tab_incognito">不记录历史（共享站点数据）</string>
     <string name="browser_tab_close_all">关闭全部</string>
@@ -87,14 +82,12 @@
     <string name="browser_script_code">JavaScript 代码</string>
     <string name="browser_save">保存</string>
     <string name="browser_cancel">取消</string>
-    <string name="browser_delete">删除</string>
     <string name="browser_clear_history_confirm">确定要清空全部浏览历史吗？</string>
     <string name="browser_confirm">确认</string>
     <string name="browser_empty_history">暂无历史记录</string>
     <string name="browser_empty_bookmarks">暂无书签</string>
     <string name="browser_reader_title">阅读模式</string>
     <string name="browser_source_title">网页源代码</string>
-    <string name="browser_search_engine">默认搜索引擎</string>
     <string name="browser_menu_share">分享</string>
     <string name="browser_context_open_in_new_tab">在新标签页打开</string>
     <string name="browser_context_copy_link">复制链接地址</string>
@@ -102,8 +95,6 @@
     <string name="browser_context_view_image">查看图片</string>
     <string name="browser_context_copy_image_url">复制图片链接</string>
     <string name="browser_context_download_image">下载图片</string>
-    <string name="browser_suggestion_bookmark">书签</string>
-    <string name="browser_suggestion_history">历史</string>
     <string name="browser_storage_failed">浏览器数据保存失败，已保留原有数据。</string>
     <string name="browser_search_saved">搜索书签或历史…</string>
     <string name="browser_saved_name">名称</string>

@@ -9,4 +9,7 @@
     <string name="background_preview_float">跨应用悬浮预览</string>
     <string name="background_preview_float_permission">允许 Hilex 显示在其他应用上层，即可在离开 Hilex 后继续观看当前预览。</string>
     <string name="background_preview_float_failed">未能打开悬浮预览</string>
+    <string name="background_preview_unavailable">后台屏画面暂不可用</string>
+    <string name="display_event_preview_first_frame">已收到预览首帧</string>
+    <string name="display_event_preview_frames_resumed">已恢复预览画面</string>
 </resources>

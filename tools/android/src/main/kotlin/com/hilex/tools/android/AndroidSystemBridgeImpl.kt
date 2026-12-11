@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Process
 import android.provider.Settings
+import com.hilex.tools.framework.ExecutableToolCall
 import java.net.URI
 import java.net.URISyntaxException
 
@@ -36,23 +37,62 @@ class AndroidSystemBridgeImpl(
     private val context: Context,
     private val foregroundProbe: ForegroundProbe = ActivityManagerForegroundProbe(context),
     private val launcher: IntentLauncher = ContextIntentLauncher(context),
+    private val navigation: ((ExecutableToolCall, Intent) -> RoutedNavigation?)? = null,
 ) : AndroidSystemBridge {
-    override fun openUri(url: String): OpenUriOutcome {
+    override fun openUri(url: String): OpenUriOutcome = launchUri(null, url)
+
+    override fun openUri(
+        call: ExecutableToolCall,
+        url: String,
+    ): OpenUriOutcome = launchUri(call, url)
+
+    private fun launchUri(
+        call: ExecutableToolCall?,
+        url: String,
+    ): OpenUriOutcome {
         // Scheme gate FIRST: a non-http(s) URL never reaches the launcher (只打开 http/https).
         if (!isHttpUrl(url)) {
             return OpenUriOutcome(OpenUriStatus.REFUSED, url, "scheme")
         }
         val intent =
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
-        return when (launcher.launch(intent)) {
-            LaunchResult.LAUNCHED -> OpenUriOutcome(OpenUriStatus.OPENED, url, "")
-            LaunchResult.NO_HANDLER -> OpenUriOutcome(OpenUriStatus.NO_HANDLER, url, "no app to open")
-            LaunchResult.ERROR -> OpenUriOutcome(OpenUriStatus.ERROR, url, "launch failed")
+        val result = launchNavigation(call, intent)
+        return when (result.status) {
+            LaunchResult.LAUNCHED -> {
+                OpenUriOutcome(OpenUriStatus.OPENED, url, result.reason, result.receipt)
+            }
+
+            LaunchResult.NO_HANDLER -> {
+                OpenUriOutcome(OpenUriStatus.NO_HANDLER, url, "no app to open")
+            }
+
+            LaunchResult.ERROR -> {
+                OpenUriOutcome(
+                    OpenUriStatus.ERROR,
+                    url,
+                    result.reason.ifEmpty {
+                        "launch failed"
+                    },
+                    requiresReview = result.requiresReview,
+                )
+            }
         }
     }
 
     override fun openSettings(
+        target: AndroidSettingsTarget,
+        packageName: String,
+    ): OpenSettingsOutcome = launchSettings(null, target, packageName)
+
+    override fun openSettings(
+        call: ExecutableToolCall,
+        target: AndroidSettingsTarget,
+        packageName: String,
+    ): OpenSettingsOutcome = launchSettings(call, target, packageName)
+
+    private fun launchSettings(
+        call: ExecutableToolCall?,
         target: AndroidSettingsTarget,
         packageName: String,
     ): OpenSettingsOutcome {
@@ -62,9 +102,10 @@ class AndroidSystemBridgeImpl(
                 AndroidSettingsTarget.APP_DETAILS -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
             }
         val intent = Intent(action, Uri.parse("package:$packageName"))
-        return when (launcher.launch(intent)) {
+        val result = launchNavigation(call, intent)
+        return when (result.status) {
             LaunchResult.LAUNCHED -> {
-                OpenSettingsOutcome(OpenSettingsStatus.OPENED, target, packageName, "")
+                OpenSettingsOutcome(OpenSettingsStatus.OPENED, target, packageName, result.reason, result.receipt)
             }
 
             LaunchResult.NO_HANDLER -> {
@@ -72,10 +113,21 @@ class AndroidSystemBridgeImpl(
             }
 
             LaunchResult.ERROR -> {
-                OpenSettingsOutcome(OpenSettingsStatus.ERROR, target, packageName, "settings launch failed")
+                OpenSettingsOutcome(
+                    OpenSettingsStatus.ERROR,
+                    target,
+                    packageName,
+                    result.reason.ifEmpty { "settings launch failed" },
+                    requiresReview = result.requiresReview,
+                )
             }
         }
     }
+
+    private fun launchNavigation(
+        call: ExecutableToolCall?,
+        intent: Intent,
+    ): RoutedNavigation = call?.let { navigation?.invoke(it, intent) } ?: RoutedNavigation(launcher.launch(intent))
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException", "ReturnCount") // stable outcomes, never a crash
     override fun clipboardRead(): ClipboardReadOutcome {
@@ -203,6 +255,13 @@ class ActivityManagerForegroundProbe(
         }
     }
 }
+
+data class RoutedNavigation(
+    val status: LaunchResult,
+    val receipt: NavigationReceipt = NavigationReceipt(),
+    val reason: String = "",
+    val requiresReview: Boolean = false,
+)
 
 /** The result of launching an [Intent] (a closed set; never a throw). */
 enum class LaunchResult { LAUNCHED, NO_HANDLER, ERROR }

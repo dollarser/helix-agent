@@ -44,7 +44,8 @@ object AndroidOpenSettingsTool {
         "Open a specific Android system Settings page for a package. " +
             "Use action='unknown_app_sources' when an APK install is blocked because the current source " +
             "(for example a browser) is not allowed to install unknown apps; opening Settings does not " +
-            "grant the permission, so continue with Mobile Use to change the visible toggle when the " +
+            "grant the permission. Check placement before proceeding. On main_display ask the user to take over; " +
+            "on unknown observe first. Only change a verified visible toggle when the " +
             "user's task and current session scope permit it. Treat Settings as a temporary detour: after " +
             "the setting changes, go back once and observe; if the interrupted surface is not restored, " +
             "retry the exact original action once. For APK installation, reopen the same verified APK URI. " +
@@ -81,16 +82,17 @@ object AndroidOpenSettingsTool {
                         "status",
                         enumSchema(
                             listOf(ST_OPENED, ST_NO_HANDLER),
-                            "opened, or no-handler when this Android build has no matching Settings page.",
+                            "opened means Android accepted the launch. See placement for the observed display.",
                         ),
                     )
+                    navigationSchema()
                     put("action", stringSchema(64, "The requested settings action."))
                     put("packageName", stringSchema(MAX_PACKAGE_NAME, "The requested package name."))
                     put("reason", stringSchema(128, "Stable note; empty on success."))
                     put(
                         "continuation",
                         enumSchema(
-                            listOf(CONTINUATION_RETURN_THEN_RETRY),
+                            listOf(CONTINUATION_RETURN_THEN_RETRY, "user_handoff", "observe_before_continuing", "none"),
                             "After changing the setting, return to the interrupted task and " +
                                 "retry its exact action once if needed.",
                         ),
@@ -118,7 +120,7 @@ object AndroidOpenSettingsTool {
                 ?: return ToolExecutorResult.Failed(
                     "invalid 'device_open_settings' arguments: expected a supported action and valid packageName",
                 )
-        return mapOutcome(bridge.openSettings(request.action, request.packageName))
+        return mapOutcome(bridge.openSettings(call, request.action, request.packageName))
     }
 
     private fun parseRequest(args: kotlinx.serialization.json.JsonObject): SettingsRequest? {
@@ -132,7 +134,7 @@ object AndroidOpenSettingsTool {
     private fun mapOutcome(out: OpenSettingsOutcome): ToolExecutorResult =
         when (out.status) {
             OpenSettingsStatus.ERROR -> {
-                ToolExecutorResult.Failed(bounded(out.reason))
+                ToolExecutorResult.Failed(bounded(out.reason), requiresReview = out.requiresReview)
             }
 
             OpenSettingsStatus.OPENED, OpenSettingsStatus.NO_HANDLER -> {
@@ -147,7 +149,15 @@ object AndroidOpenSettingsTool {
                         put("action", JsonPrimitive(out.action.wire))
                         put("packageName", JsonPrimitive(out.packageName))
                         put("reason", JsonPrimitive(out.reason))
-                        put("continuation", JsonPrimitive(CONTINUATION_RETURN_THEN_RETRY))
+                        navigationFields(out.receipt)
+                        val continuation =
+                            when {
+                                out.status == OpenSettingsStatus.NO_HANDLER -> "none"
+                                out.receipt.handoff -> "user_handoff"
+                                out.receipt.awaitingObservation -> "observe_before_continuing"
+                                else -> CONTINUATION_RETURN_THEN_RETRY
+                            }
+                        put("continuation", JsonPrimitive(continuation))
                     },
                 )
             }

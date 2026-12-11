@@ -1,6 +1,6 @@
 package com.hilex.extensions.mobileuse
 
-import com.hilex.core.policy.AutomationSessionScope
+import com.hilex.core.policy.PluginSelectionScope
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.PublicationCheckedRoot
 import com.hilex.core.workspace.WorkspaceArtifactStore
@@ -19,18 +19,10 @@ import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.time.Instant
 
-/** Built-in file bindings remain published independently of the plugin's registration lifecycle. */
-class MobileWorkflowAccess(
-    private val ready: () -> Boolean,
-    private val conversationScope: (String) -> AutomationSessionScope?,
-) {
-    fun scope(session: String): AutomationSessionScope? = if (ready()) conversationScope(session) else null
-}
-
 /** The built-in executors receive a private store only for this bound, authorized call. */
 class MobileWorkflowFiles(
     noBackup: File,
-    private val grant: (String) -> AutomationSessionScope?,
+    private val selection: (String) -> String?,
 ) {
     private val root = MobileUseWorkflowStore.open(noBackup).directory.toPath()
     private val trash = noBackup.resolve("mobile-use/document-metadata").toPath()
@@ -39,7 +31,7 @@ class MobileWorkflowFiles(
         val target = workflowTarget(call) ?: return denied()
         return synchronized(MobileUseWorkflowStore.lock(target.pkg)) {
             try {
-                val access = { authorized(call, target.pkg) }
+                val access = { authorized(call) }
                 ensureAccess(access())
                 val resolver = DocumentRoot(target, root, access)
                 resolver.prepare()
@@ -58,14 +50,10 @@ class MobileWorkflowFiles(
         }
     }
 
-    private fun authorized(
-        call: ExecutableToolCall,
-        pkg: String,
-    ): Boolean {
-        val live = call.sessionId?.let(grant) ?: return false
-        val now = Instant.now()
-        val active = !call.cancel.isCancelled() && now < call.deadline && now < live.expiresAt
-        return active && live.toScopeRef() == call.authorizationScopeRef && live.permitsPackage(pkg)
+    private fun authorized(call: ExecutableToolCall): Boolean {
+        val live = call.sessionId?.let(selection) ?: return false
+        return !call.cancel.isCancelled() && Instant.now() < call.deadline &&
+            PluginSelectionScope(live).toScopeRef() == call.authorizationScopeRef
     }
 
     private fun executor(
@@ -138,7 +126,7 @@ private class DocumentRoot(
     ) {
         ensureAccess(path == document.path && authorized())
         if (bytes.size > 4 * MobileWorkflowFormat.MAX_MARKDOWN ||
-            !MobileWorkflowFormat.validBody(bytes.toString(Charsets.UTF_8))
+            MobileWorkflowFormat.skill(path.name.removeSuffix(".md"), bytes.toString(Charsets.UTF_8)) == null
         ) {
             throw DocumentRefused("WORKFLOW_INVALID_CONTENT")
         }

@@ -339,6 +339,19 @@ class AutomationToolsTest {
     }
 
     @Test
+    fun waitWithoutTargetExplainsHowToObserveTheCurrentScreen() {
+        val input = buildJsonObject { put("timeoutMillis", JsonPrimitive(250)) }
+        val result = completed(execute(AutomationTools.WAIT, input))
+        assertEquals("INVALID_ARGUMENT", result["waitStatus"]?.jsonPrimitive?.content)
+        assertTrue(
+            result
+                .getValue("recoveryHint")
+                .jsonPrimitive.content
+                .contains("ui_snapshot"),
+        )
+    }
+
+    @Test
     fun waitReturnsImmediatelyWithRecoveryEvidenceInsteadOfPollingAPausedSession() {
         port.snapshotResult =
             AutomationSnapshotResult(
@@ -531,6 +544,28 @@ class AutomationToolsTest {
         assertEquals("false", output.getValue("truncated").jsonPrimitive.content)
         assertEquals(PARENT_TOKEN, output.getValue("suggestedClickToken").jsonPrimitive.content)
         assertWaitSchema(output)
+    }
+
+    @Test
+    fun oversizedFindAndWaitCapReturnedNodesAndPreserveMatchCount() {
+        val result = successfulSnapshot()
+        val snapshot = requireNotNull(result.snapshot)
+        val node = snapshot.nodes.single()
+        port.snapshotResult =
+            result.copy(snapshot = snapshot.copy(nodes = (1..62).map { node.copy(token = "%032x".format(it)) }))
+        val input =
+            buildJsonObject {
+                put("text", JsonPrimitive(node.text))
+                put("maxResults", JsonPrimitive(2147483648L))
+            }
+        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
+            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
+            val output = completed(execute(name, input))
+            assertEquals(50, output.getValue("nodes").jsonArray.size)
+            assertEquals("62", output.getValue("matchCount").jsonPrimitive.content)
+            assertEquals("true", output.getValue("truncated").jsonPrimitive.content)
+        }
     }
 
     @Test
@@ -1174,7 +1209,10 @@ class AutomationToolsTest {
             port.actionResult = AutomationActionResult(status)
             for (name in listOf(AutomationTools.CLICK, AutomationTools.BACK, AutomationTools.HOME)) {
                 val result = execute(name, args("token" to TOKEN)) as ToolExecutorResult.Failed
-                assertTrue(result.detail.startsWith("${status.name} Read-only observation:"))
+                assertTrue(result.detail.startsWith("${status.name}:"))
+                assertTrue("effect is unknown" in result.detail)
+                assertTrue("ui_snapshot" in result.detail)
+                assertTrue("Read-only observation:" in result.detail)
                 assertFalse(result.sideEffectFree)
                 assertTrue(result.requiresReview)
             }

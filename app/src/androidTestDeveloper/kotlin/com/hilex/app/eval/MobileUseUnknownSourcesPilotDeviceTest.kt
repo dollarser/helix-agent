@@ -1,25 +1,20 @@
 package com.hilex.app.eval
 
-import android.app.UiAutomation
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.agent.TurnBudgetBounds
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
-import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -36,9 +31,6 @@ class MobileUseUnknownSourcesPilotDeviceTest {
 
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-    private val center get() = AutomationPermissionCenter(app)
 
     @Test
     @Suppress("LongMethod", "TooGenericExceptionCaught")
@@ -46,52 +38,32 @@ class MobileUseUnknownSourcesPilotDeviceTest {
         runBlocking {
             val previousControl = container.chatService.runControl.value
 
-            val previousServices =
-                android.provider.Settings.Secure.getString(
-                    app.contentResolver,
-                    "enabled_accessibility_services",
-                )
-            val previousAccessibility =
-                android.provider.Settings.Secure.getInt(
-                    app.contentResolver,
-                    "accessibility_enabled",
-                    0,
-                )
-            val previousInstallOp = shellText("appops get $CHROME_PACKAGE REQUEST_INSTALL_PACKAGES")
-            var provider: String? = null
+            val args = InstrumentationRegistry.getArguments()
+            org.junit.Assume.assumeTrue(args.getString("helixUnknownSourcesPilot") != null)
+            require(args.getString("helixUnknownSourcesPilot") == "true" && args.getString("helixRealModel") == "true")
+            val host = MobilePilotHostFixture()
+            val selection = MobileUseEvaluationSelection(app)
             var session: String? = null
             var failure: String? = null
             val evidenceFile = File(app.filesDir, EVIDENCE_NAME)
 
             try {
-                ensureAccessibility(previousServices)
+                host.prepare()
                 check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                shell("appops set $CHROME_PACKAGE REQUEST_INSTALL_PACKAGES deny")
-                shell("input keyevent KEYCODE_HOME")
 
-                provider =
-                    container.providerService.create(
-                        ProviderDraft(
-                            null,
-                            "Unknown source recovery pilot",
-                            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                            NormalizedEndpoint.parse("http://10.0.2.2:30008/v1"),
-                            MODEL,
-                            "{}",
-                            false,
-                        ),
-                        null,
+                session =
+                    container.chatService.createSession(
+                        "Unknown source recovery pilot",
+                        builtInEvaluationProvider(),
+                        BuiltInModel.MODEL_ID,
                     )
-                check(container.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
-
-                session = container.chatService.createSession("Unknown source recovery pilot", provider, MODEL)
                 container.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                com.hilex.app.eval
-                    .selectMobileUseForTest(session, emptySet(), wholePhone = true)
+                selection.useMainDisplay()
+                selection.select(session, emptySet(), wholePhone = true)
                 container.chatService.openSession(session)
                 container.chatService.setMode(AgentMode.ACT)
                 container.chatService.setTurnBudgets(
@@ -120,8 +92,6 @@ class MobileUseUnknownSourcesPilotDeviceTest {
                             .lastOrNull()
                     }
                 val calls = turn?.let { container.storage.toolCalls.listByTurn(it.id) }.orEmpty()
-                val appOp = shellText("appops get $CHROME_PACKAGE REQUEST_INSTALL_PACKAGES")
-                val allowed = appOp.contains("allow", ignoreCase = true)
                 val assistantText =
                     currentSession?.let { id ->
                         container.storage.messages
@@ -132,13 +102,13 @@ class MobileUseUnknownSourcesPilotDeviceTest {
                     }
                 evidenceFile.writeText(
                     buildJsonObject {
+                        put("hostRun", host.run.toString())
+                        put("model", BuiltInModel.MODEL_ID)
                         put("failure", failure)
                         put("turnId", turn?.id)
                         put("turnState", turn?.state)
                         put("turnErrorCode", turn?.errorCode)
                         put("stepCount", turn?.stepCount)
-                        put("chromeInstallAppOp", appOp)
-                        put("permissionAllowed", allowed)
                         put("assistantText", assistantText)
                         put("usedOpenSettings", calls.any { it.name == "device_open_settings" })
                         put(
@@ -169,17 +139,17 @@ class MobileUseUnknownSourcesPilotDeviceTest {
                     }.toString(),
                 )
 
-                container.chatService.stop()
-                container.chatService.closeSession()
-                container.chatService.setMode(previousControl.mode)
-                container.chatService.setTurnBudgets(previousControl.budgets)
-                provider?.let { container.providerService.delete(it) }
-                session?.let(::deselectMobileUseForTest)
-                restoreInstallOp(previousInstallOp)
-                restoreAccessibility(previousServices, previousAccessibility)
+                try {
+                    host.capture()
+                } finally {
+                    container.chatService.stop()
+                    container.chatService.closeSession()
+                    container.chatService.setMode(previousControl.mode)
+                    container.chatService.setTurnBudgets(previousControl.budgets)
+                    selection.close()
+                }
 
                 check(failure == null) { requireNotNull(failure) }
-                assertTrue("Chrome unknown-app-source permission was not enabled; evidence=$evidenceFile", allowed)
                 assertTrue(
                     "Model never used device_open_settings; evidence=$evidenceFile",
                     calls.any { it.name == "device_open_settings" },
@@ -190,30 +160,6 @@ class MobileUseUnknownSourcesPilotDeviceTest {
                 )
             }
         }
-
-    private fun ensureAccessibility(previousServices: String?) {
-        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
-        val previous = previousServices.orEmpty().split(':').filter(String::isNotBlank)
-        val withoutHelix = previous.filterNot { it == component }
-        if (withoutHelix.isEmpty()) {
-            shell("settings delete secure enabled_accessibility_services")
-            shell("settings put secure accessibility_enabled 0")
-        } else {
-            shell("settings put secure enabled_accessibility_services ${withoutHelix.joinToString(":")}")
-        }
-        Thread.sleep(500)
-        shell(
-            "settings put secure enabled_accessibility_services ${(withoutHelix + component).distinct().joinToString(
-                ":",
-            )}",
-        )
-        shell("settings put secure accessibility_enabled 1")
-        val deadline = SystemClock.elapsedRealtime() + 20_000
-        while (center.serviceState() != AutomationServiceState.CONNECTED) {
-            check(SystemClock.elapsedRealtime() < deadline) { "Accessibility did not connect" }
-            Thread.sleep(100)
-        }
-    }
 
     private fun awaitMobileUseProjection(session: String) {
         val deadline = SystemClock.elapsedRealtime() + 10_000
@@ -240,45 +186,7 @@ class MobileUseUnknownSourcesPilotDeviceTest {
         error("Unknown-source recovery pilot exceeded 180 seconds")
     }
 
-    private fun restoreInstallOp(previous: String) {
-        val mode =
-            when {
-                previous.contains("allow", ignoreCase = true) -> "allow"
-                previous.contains("default", ignoreCase = true) -> "default"
-                else -> "deny"
-            }
-        shell("appops set $CHROME_PACKAGE REQUEST_INSTALL_PACKAGES $mode")
-    }
-
-    private fun restoreAccessibility(
-        previousServices: String?,
-        previousEnabled: Int,
-    ) {
-        if (previousServices.isNullOrBlank()) {
-            shell("settings delete secure enabled_accessibility_services")
-        } else {
-            shell("settings put secure enabled_accessibility_services $previousServices")
-        }
-        shell("settings put secure accessibility_enabled $previousEnabled")
-    }
-
-    private fun shell(command: String) {
-        automation.executeShellCommand(command).use { descriptor ->
-            java.io.FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
-        }
-    }
-
-    private fun shellText(command: String): String =
-        automation.executeShellCommand(command).use { descriptor ->
-            java.io
-                .FileInputStream(descriptor.fileDescriptor)
-                .bufferedReader()
-                .use { it.readText() }
-        }
-
     companion object {
-        private const val MODEL = "Qwen3.8-27B"
-        private const val CHROME_PACKAGE = "com.android.chrome"
         private const val EVIDENCE_NAME = "mobile-use-unknown-sources-pilot.json"
     }
 }

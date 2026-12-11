@@ -11,12 +11,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolAvailabilityScope
@@ -94,10 +92,9 @@ class AndroidWorldRemainingDeviceTest {
         private val previousSession = container.chatService.screen.value.openSessionId
         private val previous = container.chatService.runControl.value
         private val started = SystemClock.elapsedRealtime()
-        private val model = args.getString("model") ?: "Qwen3.8-27B"
-        private val endpoint = args.getString("endpoint") ?: "http://10.0.2.2:30008/v1"
+        private val model = BuiltInModel.MODEL_ID
+        private val endpoint = BuiltInModel.API_ROOT
         private var goal: String? = null
-        private var provider: String? = null
         private var session: String? = null
         private var pluginId: String? = null
         private var failure: String? = null
@@ -220,21 +217,8 @@ class AndroidWorldRemainingDeviceTest {
         }
 
         private suspend fun createSession() {
-            stage = "provider_creation"
-            provider =
-                container.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "AndroidWorld-$runId",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse(endpoint),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
-            val provider = requireNotNull(provider)
+            stage = "provider_catalog_refresh"
+            val provider = builtInEvaluationProvider()
             stage = "provider_connection_test"
             val probe = container.providerService.runConnectionTest(provider)
             check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
@@ -487,9 +471,6 @@ class AndroidWorldRemainingDeviceTest {
                 if (!ownedStopped) return@let
                 restoreOwnedSession(owned)
             }
-            if (ownedStopped) {
-                cleanup("delete owned provider") { provider?.let { container.providerService.delete(it) } }
-            }
             cleanup("restore preauthorized accessibility list") {
                 if (serviceRestarted) {
                     writeServices(requireNotNull(automation), requireNotNull(originalServices))
@@ -590,7 +571,7 @@ class AndroidWorldRemainingDeviceTest {
             put("task", task)
             put("attempt", attempt)
             put("goal", goal)
-            put("providerId", provider)
+            put("providerId", BuiltInModel.PROVIDER_ID)
             put("model", model)
             put("endpoint", endpoint)
             put("sessionId", session)
@@ -980,7 +961,7 @@ class AndroidWorldRemainingDeviceTest {
 
             name == "ui_launch" -> {
                 input["packageName"]?.jsonPrimitive?.content in
-                    setOf("com.google.android.documentsui", "com.helix.agent.developer")
+                    setOf("com.google.android.documentsui", app.packageName)
             }
 
             else -> {

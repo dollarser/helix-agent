@@ -936,3 +936,33 @@ Callstack agent-device 的有界选择器等待支持按应用限定匹配；And
 ### Decision history — 2026-12-09 工作区图片读取
 
 内置 `view_image` 沿用文件读取的会话权限。对已确定且平台可读的目标，`FULL_ACCESS` 允许工作区内外读取，`WORKSPACE_TRUSTED` 允许 `FILE_READ_WORKSPACE`，对 `FILE_READ_EXTERNAL` 请求逐次审批。工具禁用、策略拒绝和 Android 文件访问限制仍在各自层生效。若本次 `view_image` 执行审批同时展示读取路径与当前模型接收方，用户的一次允许可覆盖此次读取及其结果交付。执行后由宿主绑定源快照、规范化产物和原调用；发送前核对已消费的本次审批、产物哈希、接收方与有效期。普通文件读取许可不能授权上传。新调用重新按当前规则判断，无需按相同文件搜索历史批准记录。[ADR-AGENT-011 决定与一手依据](../agent/011-tool-multimodal-vision-feedback.md#decision-history--2026-12-09-view_image-文件读取审批)
+
+### Decision history — 2026-12-10 应用名称查询无匹配
+
+`ui_apps(query=…)` 在成功列举（`LISTED`）且子串过滤后无匹配时，随空数组返回 `recoveryHint`，提示模型用 `ui_apps({})` 查看当前授权和 Android 可见范围内的启动项及包名。列表仍可能截断。模型据此可以重新发现目标，安装状态仍由精确包查询核验。Appium MCP 在按名称解析无匹配时同样在工具结果中提示列举应用；Mobile MCP 的启动工具也引导模型从应用列表取得包名。[Appium 名称解析](https://github.com/appium/appium-mcp/blob/03578790961ccbc5936ecdf0c65c74f4c424fa38/src/tools/app-management/resolve-app-id.ts#L71-L75) · [Appium 返回工具结果](https://github.com/appium/appium-mcp/blob/03578790961ccbc5936ecdf0c65c74f4c424fa38/src/tools/app-management/app.ts#L112-L118) · [Mobile MCP 启动工具](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L653-L657)
+
+### Decision history — 2026-12-10 后台屏预览断帧
+
+会话内和悬浮预览在开始取帧时显示“等待画面”，连续两秒没有新画面时显示“后台屏画面暂不可用”。收到新帧后自动恢复显示。诊断按预览播放周期记录首帧、持续断帧和恢复，沿用已有显示释放、身份校验和窗口关闭流程。提示只反映本地预览状态，工具执行效果另由各次回执核验。
+
+宿主验收通过完整 `scripts/check-all.sh --debug`，Developer Debug 的设备测试 APK 构建通过。
+
+API 36 日用模拟器覆盖安装 Developer Debug 后，原执行中的 Bash 和回合均记录为中断。在同一会话发送“继续”创建了新回合。手机操作插件在后续请求中启用；该请求实际调用手机工具，同一后台显示代际先报告画面暂不可用，随后收到首帧。首次安装时间保留，已装 APK 摘要与候选一致。这次试验中，单独发送“继续”的回合没有首帧证据。
+
+随后在插件已启用的同一会话独立复测：按调用 ID 确认只读 `ui_wait` 已进入执行器，并在其仍为 `RUNNING` 时覆盖安装。系统记录旧进程因包更新退出；新进程中，原回合与该次调用均为 `INTERRUPTED`。重开原会话只发送中文“继续”，新回合的 `ui_launch` 成功；新后台屏的身份不同于旧屏，从预览挂载到收到首帧约 1.2 秒。已装 APK 与候选一致。该结果验证了更新后新回合能执行手机工具并显示新屏画面，不代表旧调用恢复执行，也不证明后续每帧连续。
+
+同一 API 36 候选通过两项设备回归（2/2）：会话预览断帧时清除旧像素、保持尺寸并显示暂不可用，恢复供帧后重新显示图像；跨应用悬浮窗在显示代际变化时关闭，关闭无需等待旧取帧请求返回。
+
+## Decision history — 2026-12-11：外部导航跟随原会话的操作屏
+
+`device_open_settings` 和 `device_open_url` 属于代理发起的外部导航。Mobile Use 选择后台屏时，导航应使用原会话当前获准的屏幕，返回启动派发和可核验的显示位置。系统改在主屏显示时提示用户接管；无法确认位置时保留未知。一次启动不会自动切换操作屏、建立主屏浮窗或重放。设置页由系统设置承载，被配置应用的包名只标识设置对象。网页处理器可见也不能单独证明 URL 已加载。`device_open_file`、`device_share_files` 和 `device_share_text` 依其契约向用户展示系统选择器；系统授权请求和 Hilex 内部页面采用各自的用户交互入口。
+
+scrcpy 在虚拟显示上启动应用，包括 Settings；Appium UiAutomator2 的 `currentDisplayId` 指定截图、查找元素等操作的显示。Helix 将现有会话选屏用于启动和后续观察，并保留 Android 对具体 Activity 的落屏决定。[scrcpy 虚拟显示](https://github.com/Genymobile/scrcpy/blob/master/doc/virtual-display.md#flex-display) · [Appium UiAutomator2 屏幕设置](https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md#currentdisplayid) · [Android ActivityOptions](https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int))
+
+API 36 Developer Debug 设备用例通过（1/1）。在 Shizuku 全应用会话中，Chrome 在原后台屏打开回环网址，服务端收到请求，随后同会话快照读到页面正文。Chrome 安装来源设置页也在该屏可见，开关保持关闭。Settings 启动回执为 `unknown`，并提示先观察；Android 任务记录和该会话随后的页面快照确认了实际落点。
+
+## Decision history — 2026-12-10：主屏手机操作的会话浮窗
+
+用户在主屏 Mobile Use 会话有任务进行时将 Hilex 退到后台，即显示原会话的浮窗入口，无需等待首次手机工具调用。空闲时按 Home（包括任务已经结束后）不创建入口。在同一次后台停留中，任务结束后保留已有入口，点击“查看会话”可查看最终回复。接管、停止和审批仅在对应任务或请求仍有效时展示。用户可关闭本次后台停留的入口；回到主界面时收起。窗口继续遵守 Android 的叠层授权、锁屏及输入让位约束。会话级入口沿用上文浮动聊天的设计依据。[Android 会话气泡](https://developer.android.com/develop/ui/views/notifications/bubbles)
+
+Developer Debug 在 API 36 模拟器上通过浮动聊天整组设备回归（5/5）。原任务入口在启动期间切换会话时报告启动失败，主动让位或退出本次后台停留时撤回对应请求。使用已授权的 Shizuku 和普通叠层权限，关闭 Hilex 无障碍服务。覆盖空闲或已完成才按 Home、首个工具前按 Home、后台完成后打开原会话并查看回复，以及关闭入口后保持收起。[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)

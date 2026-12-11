@@ -74,8 +74,8 @@ enum class HttpFetchStatus {
  * Outcome of [HttpFetchBridge.fetch]. On [HttpFetchStatus.FETCHED], [finalUrl] is the URL actually
  * fetched (after redirects), [httpStatus] the final HTTP status code, [contentType] the response
  * `Content-Type` (or ""), [body] the UTF-8 decoded body (bounded to the request's byte cap),
- * [bodyBytes] the declared Content-Length, or the observed decoded byte count when unknown.
- * With an unknown length and [truncated], this count is a lower bound, not a full response size.
+ * [bodyBytes] the decoded byte count. For an identity-encoded body this can come from Content-Length.
+ * When the decoded length is unknown and [truncated], the observed count is a lower bound.
  * [redirectCount] the number of hops followed, and [reason] "". On REFUSED the body fields are
  * empty/zero and [reason] is the stable refusal code; on TIMEOUT/ERROR [reason] is a bounded note.
  * All fields are non-null; logical absence is "" / 0 / false.

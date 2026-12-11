@@ -1,5 +1,6 @@
 package com.hilex.extensions.mobileuse.automation
 
+import com.hilex.extensions.mobileuse.automation.backend.navigationDisplayMatches
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +21,15 @@ class BackgroundDisplayIdentityTest {
                 assertTrue(flags and (1 shl 3) != 0)
             }
         }
+    }
+
+    @Test fun externalNavigationRequiresTheOriginalLiveOwnerAndDisplayGeneration() {
+        assertTrue(navigationDisplayMatches(null, null, false, false))
+        assertTrue(navigationDisplayMatches("original", "original", true, true))
+        assertFalse(navigationDisplayMatches("original", null, false, false))
+        assertFalse(navigationDisplayMatches("original", "replacement", true, true))
+        assertFalse(navigationDisplayMatches("original", "original", true, false))
+        assertFalse(navigationDisplayMatches(null, "original", false, true))
     }
 
     @Test fun reusedNumericDisplayAndWindowIdsCannotRetargetAnOldFrame() {

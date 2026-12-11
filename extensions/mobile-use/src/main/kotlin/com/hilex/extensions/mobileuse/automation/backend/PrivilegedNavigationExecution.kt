@@ -16,13 +16,37 @@ internal class PrivilegedNavigationExecution(
         require(AndroidPackageName.isValid(packageName))
         if (!allowed()) return AutomationActionStatus.ACTION_NOT_DISPATCHED
         val component = launcher(packageName) ?: return AutomationActionStatus.ACTION_NOT_SUPPORTED
-        val output = File.createTempFile("helix-launch-", ".log", File("/data/local/tmp"))
+        return execute(launchArguments(displayId, component.flattenToString()))
+    }
+
+    fun open(request: com.hilex.extensions.mobileuse.automation.ExternalNavigation): AutomationActionStatus {
+        val intent = request.intent()
+        if (intent.resolveActivity(packageManager) != request.handler) return AutomationActionStatus.TARGET_CHANGED
+        val args = mutableListOf("/system/bin/am", "start", "--display", displayId.toString(), "--user", "current")
+        args.addAll(listOf("-a", request.action, "-d", request.data, "-n", request.handler.flattenToString()))
+        if (request.action ==
+            android.content.Intent.ACTION_VIEW
+        ) {
+            args.addAll(listOf("-c", android.content.Intent.CATEGORY_BROWSABLE))
+        }
+        return execute(args)
+    }
+
+    @Suppress("ReturnCount", "TooGenericExceptionCaught") // A process failure can follow actual dispatch.
+    private fun execute(arguments: List<String>): AutomationActionStatus {
+        val output =
+            java.nio.file.Files
+                .createTempFile(
+                    File("/data/local/tmp").toPath(),
+                    "helix-launch-",
+                    ".log",
+                ).toFile()
         var process: Process? = null
         return try {
             if (!allowed()) return AutomationActionStatus.ACTION_NOT_DISPATCHED
             process =
                 ProcessBuilder(
-                    launchArguments(displayId, component.flattenToString()),
+                    arguments,
                 ).redirectErrorStream(true).redirectOutput(output).start()
             if (!awaitLaunchAcknowledgement(process, allowed)) return AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
             if (output.length() > 8192) return AutomationActionStatus.ACTION_OUTCOME_UNKNOWN

@@ -121,12 +121,14 @@ class AutomationPrivilegedDeviceTest {
         assertEquals(listOf(AutomationDeviceOperation.OBSERVE), backend.calls)
     }
 
-    @Test fun gestureDoesNotPerformAnImplicitCapture() {
+    @Test fun missingGestureReceiptKeepsEffectUnknownWithoutReplayOrImplicitCapture() {
         val authority = Authority()
         val backend = Backend(target)
         val host = AutomationPrivilegedDeviceHost(authority)
         val frame = requireNotNull(host.observe(authority.call, backend).frame)
-        host.execute(authority.call, frame.token, AutomationDeviceOperation.GESTURE, listOf(stroke))
+        backend.gestureReply = AutomationDeviceReply("INCOMPLETE_REPLY")
+        val reply = host.execute(authority.call, frame.token, AutomationDeviceOperation.GESTURE, listOf(stroke))
+        assertEquals(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN, reply.action?.status)
         assertEquals(listOf(AutomationDeviceOperation.OBSERVE, AutomationDeviceOperation.GESTURE), backend.calls)
         assertFalse(host.owns(frame.token))
     }
@@ -353,6 +355,11 @@ class AutomationPrivilegedDeviceTest {
     ) : AutomationPrivilegedBackend {
         override val deviceOperations = AutomationDeviceOperation.entries.toSet()
         val calls = mutableListOf<AutomationDeviceOperation>()
+        var gestureReply =
+            AutomationDeviceReply(
+                "OUTCOME_UNKNOWN",
+                action = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN),
+            )
         var captureTarget = target
         var targetAvailable = true
         var lastRequest: AutomationDeviceRequest? = null
@@ -395,11 +402,7 @@ class AutomationPrivilegedDeviceTest {
                 }
 
                 AutomationDeviceOperation.GESTURE -> {
-                    AutomationDeviceReply(
-                        "OUTCOME_UNKNOWN",
-                        action =
-                            AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN),
-                    )
+                    gestureReply
                 }
 
                 else -> {

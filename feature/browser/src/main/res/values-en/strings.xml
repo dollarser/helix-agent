@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="browser_open_new_tab">Open a new tab</string>
     <string name="browser_enter_address">Enter an address to browse</string>
-    <string name="browser_url_placeholder">Enter a URL</string>
     <string name="browser_stop">Stop</string>
     <string name="browser_go">Go</string>
     <string name="browser_retry">Retry</string>
@@ -61,10 +59,7 @@
     <string name="browser_menu_reader_mode">Reader Mode</string>
     <string name="browser_menu_copy_url">Copy Link</string>
     <string name="browser_menu_settings">Settings &amp; Clear</string>
-    <string name="browser_menu_add_bookmark">Bookmark Page</string>
-    <string name="browser_menu_remove_bookmark">Remove Bookmark</string>
     <string name="browser_url_copied">Link copied</string>
-    <string name="browser_bookmark_added">Bookmark added</string>
     <string name="browser_tab_switcher_title">Tabs</string>
     <string name="browser_tab_incognito">No history (shared site data)</string>
     <string name="browser_tab_close_all">Close All</string>
@@ -87,14 +82,12 @@
     <string name="browser_script_code">JavaScript Code</string>
     <string name="browser_save">Save</string>
     <string name="browser_cancel">Cancel</string>
-    <string name="browser_delete">Delete</string>
     <string name="browser_clear_history_confirm">Are you sure you want to clear browsing history?</string>
     <string name="browser_confirm">Confirm</string>
     <string name="browser_empty_history">No browsing history</string>
     <string name="browser_empty_bookmarks">No bookmarks</string>
     <string name="browser_reader_title">Reader Mode</string>
     <string name="browser_source_title">Page Source</string>
-    <string name="browser_search_engine">Default Search Engine</string>
     <string name="browser_menu_share">Share</string>
     <string name="browser_context_open_in_new_tab">Open in New Tab</string>
     <string name="browser_context_copy_link">Copy Link Address</string>
@@ -102,8 +95,6 @@
     <string name="browser_context_view_image">View Image</string>
     <string name="browser_context_copy_image_url">Copy Image URL</string>
     <string name="browser_context_download_image">Download Image</string>
-    <string name="browser_suggestion_bookmark">Bookmark</string>
-    <string name="browser_suggestion_history">History</string>
     <string name="browser_storage_failed">Could not save browser data. Previous data was kept.</string>
     <string name="browser_search_saved">Search bookmarks or history…</string>
     <string name="browser_saved_name">Name</string>

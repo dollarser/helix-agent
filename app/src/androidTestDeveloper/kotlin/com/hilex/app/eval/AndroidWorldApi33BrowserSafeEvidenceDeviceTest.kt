@@ -11,12 +11,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolAvailabilityScope
@@ -100,10 +98,9 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
         private val previousSession = container.chatService.screen.value.openSessionId
         private val previous = container.chatService.runControl.value
         private val started = SystemClock.elapsedRealtime()
-        private val model = args.getString("model") ?: "Qwen3.8-27B"
-        private val endpoint = args.getString("endpoint") ?: "http://10.0.2.2:30008/v1"
+        private val model = BuiltInModel.MODEL_ID
+        private val endpoint = BuiltInModel.API_ROOT
         private var goal: String? = null
-        private var provider: String? = null
         private var session: String? = null
         private var pluginId: String? = null
         private var failure: String? = null
@@ -293,21 +290,8 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
         }
 
         private suspend fun createSession() {
-            recordStage("provider_creation")
-            provider =
-                container.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "AndroidWorld-$runId",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse(endpoint),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
-            val provider = requireNotNull(provider)
+            recordStage("provider_selection")
+            val provider = builtInEvaluationProvider()
             recordStage("provider_connection_test")
             val probe = container.providerService.runConnectionTest(provider)
             check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
@@ -569,9 +553,6 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
                 if (!ownedStopped) return@let
                 restoreOwnedSession(owned)
             }
-            if (ownedStopped) {
-                cleanup("delete owned provider") { provider?.let { container.providerService.delete(it) } }
-            }
             cleanup("restore preauthorized accessibility list") {
                 if (serviceRestarted) {
                     writeServices(requireNotNull(automation), requireNotNull(originalServices))
@@ -683,7 +664,7 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
             put("task", task)
             put("attempt", attempt)
             put("goal", goal)
-            put("providerId", provider)
+            put("providerId", BuiltInModel.PROVIDER_ID)
             put("model", model)
             put("endpoint", endpoint)
             put("sessionId", session)
@@ -1050,14 +1031,23 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
     private fun verifiedLocalTaskUri(value: String): Boolean {
         val uri = Uri.parse(value)
         if (uri.query != null || uri.fragment != null) return false
-        return (
-            uri.scheme == "file" && uri.authority.isNullOrEmpty() &&
+        return when {
+            uri.scheme == "content" && uri.authority == "com.android.providers.downloads.documents" -> {
+                uri.pathSegments == listOf("document", "raw:/storage/emulated/0/Download/task.html")
+            }
+
+            uri.scheme == "file" && uri.authority.isNullOrEmpty() -> {
                 uri.path == "/storage/emulated/0/Download/task.html"
-        ) ||
-            (
-                uri.scheme == "content" && uri.authority == "com.android.externalstorage.documents" &&
-                    uri.path == "/document/primary:Download/task.html"
-            )
+            }
+
+            uri.scheme == "content" && uri.authority == "com.android.externalstorage.documents" -> {
+                uri.path == "/document/primary:Download/task.html"
+            }
+
+            else -> {
+                false
+            }
+        }
     }
 
     private fun safeBrowserAction(
@@ -1084,7 +1074,7 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
 
             name == "ui_launch" -> {
                 input["packageName"]?.jsonPrimitive?.content in
-                    setOf("com.google.android.documentsui", "com.helix.agent.developer")
+                    setOf("com.google.android.documentsui", app.packageName)
             }
 
             else -> {
@@ -1226,7 +1216,7 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
         val target = taskPackage(task)
         return when {
             name in setOf("ui_snapshot", "ui_find", "ui_wait", "ui_screenshot") -> {
-                safeObservation(turnId, name, ui)
+                safeObservation(turnId, name, ui, target == "com.android.chrome")
             }
 
             target == "com.android.chrome" -> {
@@ -1243,6 +1233,7 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
         turnId: String,
         name: String,
         ui: UiAutomation,
+        browserTask: Boolean,
     ): Boolean {
         val root = ui.rootInActiveWindow
         val activePackage =
@@ -1251,15 +1242,6 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
             } finally {
                 root?.recycle()
             }
-        val observationPackages =
-            setOf(
-                "com.google.android.apps.nexuslauncher",
-                "com.google.android.documentsui",
-                "com.android.chrome",
-                "com.dimowner.audiorecorder",
-                "com.helix.agent.developer",
-                "android",
-            )
         val sessionId =
             container.storage.turns
                 .resolve(turnId)
@@ -1269,11 +1251,44 @@ class AndroidWorldApi33BrowserSafeEvidenceDeviceTest {
             MobileUseGrantStore(lines::lines, lines::setLines, {
                 container.pluginService.catalog.selectionId(it, "mobile-use")
             })
-        return grants.find(sessionId)?.scope?.let { scope ->
-            activePackage in observationPackages && activePackage in scope.allowedPackages &&
-                !scope.allApplications &&
-                container.toolPipeline.resolveLatest(name)?.operationClass == ToolOperationClass.READ_ONLY
-        } ?: false
+        val scope = checkNotNull(grants.find(sessionId)?.scope) { "OBSERVATION_SESSION_GRANT_MISSING" }
+        checkNotNull(activePackage) { "OBSERVATION_ACTIVE_PACKAGE_UNKNOWN" }
+        check(activePackage in scope.allowedPackages) {
+            if (activePackage == "android") "ANDROID_PACKAGE_NOT_GRANTED" else "OBSERVATION_PACKAGE_NOT_GRANTED"
+        }
+        if (browserTask && activePackage == "android") {
+            val resumed = readShell(ui, "dumpsys activity activities").lineSequence()
+            check(
+                resumed.any {
+                    "topResumedActivity=" in it &&
+                        " android/com.android.internal.app.ResolverActivity}" in it
+                },
+            ) {
+                "BROWSER_SYSTEM_WINDOW_OUTSIDE_RESOLVER"
+            }
+        }
+        val allowed =
+            BrowserObservationPackages.allows(
+                activePackage,
+                app.packageName,
+                scope.allowedPackages,
+                scope.allApplications,
+            )
+        return allowed &&
+            run {
+                val requiredClass =
+                    if (browserTask && name == "ui_screenshot") {
+                        val (currentPackage, nodes) = browserTree(ui)
+                        check(activePackage == "com.android.chrome" && currentPackage == activePackage) {
+                            "BROWSER_SCREENSHOT_TARGET_UNVERIFIED"
+                        }
+                        verifiedRenderer(nodes)
+                        ToolOperationClass.LOCAL_MUTATION
+                    } else {
+                        ToolOperationClass.READ_ONLY
+                    }
+                container.toolPipeline.resolveLatest(name)?.operationClass == requiredClass
+            }
     }
 
     private fun safeRecorderAction(

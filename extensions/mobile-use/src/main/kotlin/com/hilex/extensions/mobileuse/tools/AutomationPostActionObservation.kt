@@ -21,7 +21,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CancellationException
 
-/** An optional read after a known dispatch never changes the action's effect or replays it. */
+/** A read after an attempted action reports current state independently of the action receipt. */
 internal class AutomationPostActionObservation(
     private val capture: () -> AutomationSnapshotResult,
     private val encode: (AutomationSnapshotResult) -> JsonObject,
@@ -35,7 +35,7 @@ internal class AutomationPostActionObservation(
         if (result is ToolExecutorResult.Failed && result.requiresReview) {
             val read = observe(call)
             val fact = read.observation?.let { observedFact(call, it) }.orEmpty()
-            return result.copy(detail = "${result.detail} Read-only observation: ${read.status}.$fact Effect unknown.")
+            return result.copy(detail = "${result.detail} Read-only observation: ${read.status}.$fact")
         }
         return if (result is ToolExecutorResult.Completed &&
             result.output.jsonObject["status"] == JsonPrimitive("DISPATCHED")
@@ -72,14 +72,16 @@ internal class AutomationPostActionObservation(
                         "maintain the Markdown route using the file tools when permitted. Do not save private values.",
                 )
         }
-        return result.copy(output = JsonObject(fields))
+        return result.withActionOutput(JsonObject(fields))
     }
 
     private fun observedFact(
         call: ExecutableToolCall,
         observation: JsonObject,
     ): String {
-        val nodes = observation["nodes"]?.jsonArray ?: return ""
+        val nodes =
+            observation["nodes"]?.jsonArray
+                ?: return observation["status"]?.let { " Snapshot status ${it.jsonPrimitive.content}." }.orEmpty()
         val requestedText = call.args["text"]
         return when {
             call.toolName == AutomationTools.SET_TEXT && requestedText != null &&
@@ -92,7 +94,7 @@ internal class AutomationPostActionObservation(
             }
 
             else -> {
-                ""
+                observation["packageName"]?.let { " Observed package ${it.jsonPrimitive.content}." }.orEmpty()
             }
         }
     }

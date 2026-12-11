@@ -2,7 +2,7 @@ package com.hilex.tools.android
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPInputStream
 
 @Suppress("TooManyFunctions")
 internal object HttpFetchResponseParser {
@@ -13,13 +13,37 @@ internal object HttpFetchResponseParser {
         val statusLine = readLine(input) ?: throw ProtocolError()
         val status = parseStatus(statusLine)
         val headers = readHeaders(input)
-        val (body, bodyBytes, truncated) =
-            if (request.method == "HEAD") {
-                Triple("", 0L, false)
-            } else {
-                readBody(input, headers.contentLength, headers.chunked, request.maxBodyBytes)
+        if (request.method == "HEAD" || status in 100..199 || status in setOf(204, 304)) {
+            return ParsedResponse(status, headers.location, headers.contentType, "", 0, false)
+        }
+        val cap = request.maxBodyBytes
+        require(cap in 0..Int.MAX_VALUE.toLong())
+        val body =
+            when (headers.encodings) {
+                emptyList<String>(), listOf("identity") -> readBody(input, headers.contentLength, headers.chunked, cap)
+                listOf("gzip") -> readGzip(input, headers, cap)
+                else -> throw ProtocolError()
             }
-        return ParsedResponse(status, headers.location, headers.contentType, body, bodyBytes, truncated)
+        return ParsedResponse(
+            status,
+            headers.location,
+            headers.contentType,
+            body.bytes.decodeToString(),
+            body.count,
+            body.truncated,
+        )
+    }
+
+    private fun readGzip(
+        input: InputStream,
+        headers: HeaderSet,
+        cap: Long,
+    ): Body {
+        // Bound the framed input as well as the inflated output. Allow space for gzip framing on small bodies.
+        val wireCap = (cap + 1024).coerceAtMost(Int.MAX_VALUE.toLong())
+        val encoded = readBody(input, headers.contentLength, headers.chunked, wireCap)
+        if (encoded.truncated) throw ProtocolError()
+        return GZIPInputStream(encoded.bytes.inputStream()).use { readClosedBody(it, cap.toInt()) }
     }
 
     private fun parseStatus(statusLine: String): Int =
@@ -30,6 +54,7 @@ internal object HttpFetchResponseParser {
         var location: String? = null
         var contentType = ""
         var contentLength = -1L
+        val encodings = mutableListOf<String>()
         var chunked = false
         while (true) {
             val line = readLine(input) ?: break
@@ -39,13 +64,14 @@ internal object HttpFetchResponseParser {
             val name = line.substring(0, colon).trim().lowercase()
             val value = line.substring(colon + 1).trim()
             when (name) {
+                "content-encoding" -> encodings += value.lowercase()
                 "location" -> location = value
                 "content-type" -> contentType = value
                 "content-length" -> contentLength = value.toLongOrNull() ?: -1L
                 "transfer-encoding" -> chunked = value.lowercase().contains("chunked")
             }
         }
-        return HeaderSet(location, contentType, contentLength, chunked)
+        return HeaderSet(location, contentType, contentLength, chunked, encodings)
     }
 
     /** Bounds decoded bytes, never the chunk framing. Unknown lengths are observed lower bounds. */
@@ -54,7 +80,7 @@ internal object HttpFetchResponseParser {
         contentLength: Long,
         chunked: Boolean,
         maxBodyBytes: Long,
-    ): Triple<String, Long, Boolean> {
+    ): Body {
         val cap = maxBodyBytes.toInt()
         require(maxBodyBytes in 0..Int.MAX_VALUE.toLong())
         return when {
@@ -65,7 +91,7 @@ internal object HttpFetchResponseParser {
             contentLength >= 0 -> {
                 val bytes = ByteArray(minOf(contentLength, maxBodyBytes).toInt())
                 readFully(input, bytes)
-                Triple(String(bytes, StandardCharsets.UTF_8), contentLength, contentLength > maxBodyBytes)
+                Body(bytes, contentLength, contentLength > maxBodyBytes)
             }
 
             else -> {
@@ -77,7 +103,7 @@ internal object HttpFetchResponseParser {
     private fun readClosedBody(
         input: InputStream,
         cap: Int,
-    ): Triple<String, Long, Boolean> {
+    ): Body {
         val output = ByteArrayOutputStream()
         val block = ByteArray(8192)
         while (output.size() < cap) {
@@ -86,19 +112,19 @@ internal object HttpFetchResponseParser {
             output.write(block, 0, count)
         }
         val truncated = output.size() == cap && input.read() != -1
-        return Triple(output.toString("UTF-8"), output.size().toLong() + if (truncated) 1 else 0, truncated)
+        return Body(output.toByteArray(), output.size().toLong() + if (truncated) 1 else 0, truncated)
     }
 
     private fun readChunks(
         input: InputStream,
         cap: Int,
-    ): Triple<String, Long, Boolean> {
+    ): Body {
         val output = ByteArrayOutputStream()
         while (true) {
             val size = readChunkSize(input)
             if (size == 0L) {
                 readTrailers(input)
-                return Triple(output.toString("UTF-8"), output.size().toLong(), false)
+                return Body(output.toByteArray(), output.size().toLong(), false)
             }
             val remaining = cap - output.size()
             val bytes = ByteArray(minOf(size, remaining.toLong()).toInt())
@@ -106,7 +132,7 @@ internal object HttpFetchResponseParser {
             output.write(bytes)
             if (size > remaining) {
                 if (input.read() == -1) throw ProtocolError()
-                return Triple(output.toString("UTF-8"), output.size().toLong() + 1, true)
+                return Body(output.toByteArray(), output.size().toLong() + 1, true)
             }
             if (input.read() != '\r'.code || input.read() != '\n'.code) throw ProtocolError()
         }
@@ -151,6 +177,12 @@ internal object HttpFetchResponseParser {
         }
     }
 
+    private data class Body(
+        val bytes: ByteArray,
+        val count: Long,
+        val truncated: Boolean,
+    )
+
     private class ProtocolError : Exception()
 
     data class ParsedResponse(
@@ -167,5 +199,6 @@ internal object HttpFetchResponseParser {
         val contentType: String,
         val contentLength: Long,
         val chunked: Boolean,
+        val encodings: List<String>,
     )
 }

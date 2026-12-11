@@ -61,6 +61,7 @@ WORKLOADS = {
     "mobile-model": {
         "measure_pkg": APPLICATION_IDS["developer"],
         "component": instrumentation_runner(APPLICATION_IDS["developer"]),
+        "live_args": ("-e", "helixRealModel", "true"),
         "test": "com.hilex.app.diagnostics.ContinuousMobileModelResourceDeviceTest#continuousMobileModelResourceSoak",
     },
 }
@@ -92,22 +93,6 @@ def workload_identity(workload, flavor="consumer"):
         identity["component"] = instrumentation_runner(APPLICATION_IDS["developer"])
     return identity
 
-
-def instrument_arguments(values):
-    """Only live model profile inputs; never let caller arguments replace fixture or resource gates."""
-    allowed = {"pluginSkillPort", "pluginSkillModel"}
-    result, seen = [], set()
-    for value in values:
-        key, separator, item = value.partition("=")
-        if not separator or key not in allowed or key in seen or not item:
-            raise ValueError("invalid or duplicate live model instrumentation argument")
-        if key == "pluginSkillPort" and (not item.isdigit() or not 1 <= int(item) <= 65535):
-            raise ValueError("invalid live model port")
-        if key == "pluginSkillModel" and not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", item):
-            raise ValueError("invalid live model identifier")
-        seen.add(key)
-        result.extend(["-e", key, item])
-    return result
 
 
 def validate_device_serial(serial, physical=False):
@@ -276,7 +261,7 @@ class Soak:
             "preset": self.args.preset, "runId": self.args.run_id, "serial": self.args.serial,
             "workload": self.args.workload, "flavor": getattr(self.args, "flavor", "consumer"),
             "seconds": self.seconds,
-            "liveModelArguments": getattr(self.args, "instrument_arg", []),
+            "liveModelArguments": self.wl.get("live_args", ()),
             "deviceKind": "physical" if physical else "emulator",
             "avd": self.shell_ok("getprop", "ro.boot.qemu.avd_name"),
             "api": api,
@@ -411,7 +396,7 @@ class Soak:
                          "-e", "class", self.wl["test"],
                          "-e", "helix.soak.seconds", str(self.seconds),
                          "-e", "helix.soak.observe", str(self.observe).lower(),
-                         *instrument_arguments(getattr(getattr(self, "args", None), "instrument_arg", [])),
+                         *self.wl.get("live_args", ()),
                          self.wl["component"]],
             stdout=inst_fh, stderr=subprocess.STDOUT)
 
@@ -555,7 +540,6 @@ def main():
     parser.add_argument("--detach", action="store_true", help="start an independent background session")
     parser.add_argument("--detached-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--workload", choices=list(WORKLOADS), default="app")
-    parser.add_argument("--instrument-arg", action="append", default=[])
     parser.add_argument("--flavor", choices=["consumer", "developer"], default="consumer")
     parser.add_argument("--preset", choices=list(PRESETS), default="pilot",
                         help="pilot=900s / precheck=7200s / p24h=86400s (default pilot)")
@@ -575,7 +559,6 @@ def main():
 
     try:
         validate_device_serial(args.serial, args.physical_device)
-        instrument_arguments(args.instrument_arg)
         workload_identity(args.workload, args.flavor)
     except ValueError as error:
         parser.error(str(error))

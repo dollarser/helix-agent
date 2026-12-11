@@ -19,7 +19,7 @@ class MobileUsePluginRegistrationDeviceTest {
 
     private val backend = OwnedAccessibilityBackend(app)
 
-    @Before fun requireBackend() = runBlocking { backend.connect() }
+    @Before fun requireBackend() = runBlocking { backend.connectForMobileTools() }
 
     @After fun restoreBackend() = backend.close()
 

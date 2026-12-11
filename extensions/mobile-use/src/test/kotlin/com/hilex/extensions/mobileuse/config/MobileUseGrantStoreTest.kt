@@ -78,14 +78,18 @@ class MobileUseGrantStoreTest {
         store.configureGlobal(setOf("fixture.app"), false)
         selections["a"] = "selection-a"
         val main = requireNotNull(store.find("a"))
+        assertNull(store.navigationScope("a"))
         store.configureExecution(background = true, allowMoveFromMain = false)
         val background = requireNotNull(store.find("a"))
+        assertEquals(background.scope, store.navigationScope("a"))
+        assertNull(store.navigationScope("unselected"))
         assertTrue(background.backgroundDisplay)
         assertFalse(background.allowMoveFromMain)
         assertEquals(main.scope.allowedPackages, background.scope.allowedPackages)
         assertFalse(store.matches("a", main.scope.toScopeRef()))
         store.configureExecution(background = true, allowMoveFromMain = true)
         assertFalse(store.matches("a", background.scope.toScopeRef()))
+        assertNotEquals(background.scope, store.navigationScope("a"))
         assertTrue(requireNotNull(store.find("a")).allowMoveFromMain)
     }
 
@@ -123,6 +127,7 @@ class MobileUseGrantStoreTest {
         fail = true
         assertThrows(IllegalStateException::class.java) { store.configureGlobal(setOf("com.allowed"), false) }
         assertNull(store.find("a"))
+        assertThrows(MobileUseConfigurationUnreadable::class.java) { store.navigationScope("a") }
         fail = false
         store.configureGlobal(setOf("com.allowed"), false)
         assertEquals(setOf("com.allowed"), store.find("a")!!.scope.allowedPackages)

@@ -7,12 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderId
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
@@ -53,22 +51,11 @@ class MobileTaskContractModelDeviceTest {
             val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
             val evidence = File(app.filesDir, "mobile-task-contract").apply { mkdirs() }
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Synthetic task contract",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://10.0.2.2:30008/v1"),
-                        "Qwen3.8-27B",
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val outcomes = mutableListOf<Boolean>()
             try {
-                val probe = c.providerService.runConnectionTest(provider)
+                val probe = c.providerService.runConnectionTest(provider, model)
                 File(evidence, "provider-probe.txt").writeText(probe.toString())
                 check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Configured model probe failed: $probe" }
                 store.configureGlobal(setOf(target), wholePhone = false)
@@ -86,7 +73,7 @@ class MobileTaskContractModelDeviceTest {
                     )
                 for ((index, prompt) in prompts.withIndex()) {
                     launch(index + 1)
-                    val session = c.chatService.createSession("Synthetic contract $index", provider, "Qwen3.8-27B")
+                    val session = c.chatService.createSession("Synthetic contract $index", provider, model)
                     c.pluginService.catalog.select(session, plugin.id, true)
                     c.sessionPermissionEdit.saveSessionConfig(
                         session,

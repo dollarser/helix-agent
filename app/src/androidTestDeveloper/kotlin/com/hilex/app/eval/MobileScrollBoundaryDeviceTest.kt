@@ -7,8 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.core.model.ToolDispatchOutcome
-import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -31,8 +30,13 @@ class MobileScrollBoundaryDeviceTest {
 
     private fun exercise(negativeAck: Boolean) {
         require(InstrumentationRegistry.getArguments().getString("helixScrollBoundary") == "true")
-        val center = AutomationPermissionCenter(app)
-        fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
+        OwnedAccessibilityBackend(app).use { backend ->
+            runBlocking { backend.connectAccessibilityOnly() }
+            verifyScroll(negativeAck)
+        }
+    }
+
+    private fun verifyScroll(negativeAck: Boolean) {
         val report = JSONObject()
         try {
             MobileInteractionSession(app, setOf(targetPackage)).use { session ->
@@ -62,7 +66,8 @@ class MobileScrollBoundaryDeviceTest {
                 val result = session.dispatch("ui_scroll", args(target(session), "backward"))
                 if (negativeAck) {
                     val uncertain = result as ToolDispatchOutcome.ExecutionFailed
-                    assertEquals("ACTION_FAILED", uncertain.detail)
+                    assertTrue(uncertain.detail.startsWith("ACTION_FAILED: Android returned false"))
+                    assertTrue(uncertain.detail.contains("The effect is unknown."))
                     assertFalse(uncertain.sideEffectFree)
                     assertTrue(uncertain.requiresReview)
                     report.put(
@@ -90,11 +95,15 @@ class MobileScrollBoundaryDeviceTest {
 
     private fun awaitBottom(session: MobileInteractionSession): JsonObject {
         var before = JsonObject(emptyMap())
-        fixture.await("native bottom edge") {
-            before = session.output("ui_snapshot")
-            before["nodes"]?.jsonArray?.any {
-                it.jsonObject["text"]?.jsonPrimitive?.content == "y=3500;calls=0"
-            } == true
+        try {
+            fixture.await("native bottom edge") {
+                before = session.output("ui_snapshot")
+                before["nodes"]?.jsonArray?.any {
+                    it.jsonObject["text"]?.jsonPrimitive?.content == "y=3500;calls=0"
+                } == true
+            }
+        } catch (failure: IllegalStateException) {
+            throw AssertionError("Could not observe fixture bottom edge. Last fixture snapshot: $before", failure)
         }
         return before
     }

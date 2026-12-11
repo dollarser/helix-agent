@@ -8,6 +8,8 @@ import com.hilex.core.policy.UserScope
 import com.hilex.extensions.plugin.PluginRegistry
 
 internal object AutomationModule {
+    fun observeBackgroundConversations(application: com.hilex.app.HelixApplication) = Unit
+
     fun backgroundApplicationName(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi): String? = null
 
     fun backgroundPreview(
@@ -33,7 +35,16 @@ internal object AutomationModule {
 
     fun capabilityState() = com.hilex.core.policy.GrantState.UNAVAILABLE
 
-    fun workflowScope(session: String): UserScope? = null
+    object Navigation {
+        fun scope(session: String): UserScope? = null
+
+        fun route(
+            call: com.hilex.tools.framework.ExecutableToolCall,
+            intent: android.content.Intent,
+        ): com.hilex.tools.android.RoutedNavigation? = null
+    }
+
+    fun workflowSelectionId(session: String): String? = null
 
     fun workflowFile(call: com.hilex.tools.framework.ExecutableToolCall): com.hilex.tools.framework.ToolExecutorResult =
         com.hilex.tools.framework.ToolExecutorResult

@@ -55,6 +55,9 @@ internal class HostDisplayLease(
     }
 
     @Synchronized
+    fun boundIdentity(): String? = identity.takeIf { displayId > 0 }
+
+    @Synchronized
     fun bound(
         id: Int,
         resource: String,

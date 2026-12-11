@@ -106,9 +106,11 @@ fun BrowserScreen(
         mutableStateOf(if (isHomeVisible) "" else selected?.url.orEmpty())
     }
 
-    val submitAddress = {
+    var homeQuery by remember(selected?.id, isHomeVisible) { mutableStateOf("") }
+
+    val submitAddress = { text: String ->
         val tabId = selected?.id ?: controller.tryNewTab()
-        tabId?.let { controller.smartNavigate(it, urlText) }
+        tabId?.let { controller.smartNavigate(it, text) }
         Unit
     }
 
@@ -159,16 +161,21 @@ fun BrowserScreen(
         }
     }
 
+    val suggestionText =
+        when {
+            addressFocused -> urlText
+            isHomeVisible && homeSearchFocused -> homeQuery
+            else -> ""
+        }
     val isTyping =
-        (addressFocused || (isHomeVisible && homeSearchFocused)) &&
-            urlText.isNotBlank() && urlText != selected?.url &&
-            urlText != BrowserTabController.ABOUT_BLANK
+        suggestionText.isNotBlank() && suggestionText != selected?.url &&
+            suggestionText != BrowserTabController.ABOUT_BLANK
     val suggestions =
-        remember(urlText, bookmarks, history, isTyping) {
+        remember(suggestionText, bookmarks, history, isTyping) {
             if (!isTyping) {
                 emptyList()
             } else {
-                val q = urlText.trim().lowercase()
+                val q = suggestionText.trim().lowercase()
                 val bms =
                     bookmarks
                         .filter { it.title.lowercase().contains(q) || it.url.lowercase().contains(q) }
@@ -216,7 +223,7 @@ fun BrowserScreen(
                 addressFieldModifier = Modifier.onFocusChanged { addressFocused = it.isFocused },
                 urlText = urlText,
                 onUrlChange = { urlText = it },
-                onSubmitUrl = submitAddress,
+                onSubmitUrl = { submitAddress(urlText) },
                 onReload = { selected?.let { controller.reload(it.id) } },
                 onStop = { selected?.let { controller.stop(it.id) } },
                 onHome = {
@@ -278,9 +285,9 @@ fun BrowserScreen(
                             },
                             onAddSpeedDial = { title, url -> controller.addSpeedDial(title, url) },
                             onRemoveSpeedDial = { controller.removeSpeedDial(it) },
-                            query = urlText,
-                            onQueryChange = { urlText = it },
-                            onSubmit = submitAddress,
+                            query = homeQuery,
+                            onQueryChange = { homeQuery = it },
+                            onSubmit = { submitAddress(homeQuery) },
                             searchFieldModifier = Modifier.onFocusChanged { homeSearchFocused = it.isFocused },
                             searchSuggestions = { if (homeSearchFocused) renderSuggestions() },
                         )

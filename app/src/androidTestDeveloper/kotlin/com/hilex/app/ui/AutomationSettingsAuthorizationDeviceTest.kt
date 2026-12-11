@@ -29,6 +29,7 @@ import com.hilex.app.automation.MobileUseWorkflowSettings
 import com.hilex.app.automation.MobileUseWorkflowSettingsState
 import com.hilex.app.eval.OwnedAccessibilityBackend
 import com.hilex.app.eval.WorkflowIsolationFixture
+import com.hilex.app.eval.workflowSkillMarkdown
 import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import kotlinx.coroutines.Dispatchers
@@ -184,8 +185,13 @@ class AutomationSettingsAuthorizationDeviceTest {
     @Test fun youTubeMarkdownIsIdenticalAcrossAuthorizedSessionsAndSettings() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val pkg = "com.google.android.youtube"
-        val goal = "查找热门视频"
-        val markdown = "# 查找热门视频\n\n1. 点按搜索。\n2. 输入本次请求的关键词。\n3. 提交搜索。\n\n**成功标志：** 搜索结果可见。"
+        val goal = "find-trending-videos"
+        val markdown =
+            workflowSkillMarkdown(
+                goal,
+                "查找热门视频。",
+                "# 查找热门视频\n\n1. 点按搜索。\n2. 输入本次请求的关键词。\n3. 提交搜索。\n\n**成功标志：** 搜索结果可见。",
+            )
         val plugins = app.appContainer.pluginService
         runBlocking { app.runtimeRecoveryReady.await() }
         val plugin = plugins.list().single { it.native?.pluginId == "mobile-use" }
@@ -194,7 +200,7 @@ class AutomationSettingsAuthorizationDeviceTest {
             WorkflowIsolationFixture(app, pkg, goal, markdown).use { fixture ->
                 runBlocking(Dispatchers.IO) {
                     OwnedAccessibilityBackend(app).use { backend ->
-                        backend.connect()
+                        backend.connectAccessibilityOnly()
                         fixture.prepare(JSONObject())
                     }
                 }

@@ -84,6 +84,17 @@ internal class ShellBackgroundDisplays(
         ) {
             "BACKGROUND_DISPLAY_UNAVAILABLE"
         }
+        request.navigation?.let { navigation ->
+            val existing = entries[route.key]
+            check(
+                navigationDisplayMatches(
+                    navigation.displayIdentity,
+                    existing?.display?.identity,
+                    existing?.owner == route.owner,
+                    existing?.display?.valid == true,
+                ),
+            ) { "BACKGROUND_DISPLAY_STALE" }
+        }
         entries[route.key]?.takeUnless { it.display.valid }?.let {
             check(request.target == null) { "BACKGROUND_DISPLAY_STALE" }
             it.display.detach()
@@ -145,3 +156,18 @@ internal class ShellBackgroundDisplays(
         }
     }
 }
+
+/** A fresh route may create a display. An existing route must still refer to its live owner and resource. */
+internal fun navigationDisplayMatches(
+    expected: String?,
+    existing: String?,
+    sameOwner: Boolean,
+    valid: Boolean,
+): Boolean =
+    if (existing ==
+        null
+    ) {
+        expected == null
+    } else {
+        sameOwner && valid && (expected == null || expected == existing)
+    }

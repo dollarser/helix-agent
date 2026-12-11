@@ -30,7 +30,7 @@ internal object AppAndroidTools {
         // External actions use the ordinary dispatcher/policy path; opening Settings never toggles it itself.
         AndroidSystemTools.registerAll(
             toolRegistry,
-            AndroidSystemBridgeImpl(context),
+            AndroidSystemBridgeImpl(context, navigation = com.hilex.app.automation.AutomationModule.Navigation::route),
         )
         // HXA-065: the device_notifications_query / device_prepare_calendar_event / device_create_calendar_event tools.
         // The production ports are Context-backed: NotificationsBridgeImpl reads the live snapshot

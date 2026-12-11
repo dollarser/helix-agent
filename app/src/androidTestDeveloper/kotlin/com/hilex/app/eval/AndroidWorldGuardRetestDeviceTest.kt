@@ -9,12 +9,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolAvailabilityScope
@@ -102,10 +100,9 @@ class AndroidWorldGuardRetestDeviceTest {
         private val previousSession = container.chatService.screen.value.openSessionId
         private val previous = container.chatService.runControl.value
         private val started = SystemClock.elapsedRealtime()
-        private val model = args.getString("model") ?: "Qwen3.8-27B"
-        private val endpoint = args.getString("endpoint") ?: "http://10.0.2.2:30008/v1"
+        private val model = BuiltInModel.MODEL_ID
+        private val endpoint = BuiltInModel.API_ROOT
         private var goal: String? = null
-        private var provider: String? = null
         private var session: String? = null
         private var pluginId: String? = null
         private var failure: String? = null
@@ -195,7 +192,7 @@ class AndroidWorldGuardRetestDeviceTest {
             validateInputs()
             connectAutomation()
             validateScope()
-            createProviderAndSession()
+            createSession()
             configureSessionTools()
             installExecutionGuard()
             projectSession()
@@ -319,22 +316,9 @@ class AndroidWorldGuardRetestDeviceTest {
             ) { "BLOCKED: exact preauthorized package/screen/main-display scope required" }
         }
 
-        private suspend fun createProviderAndSession() {
-            recordStage("provider_creation")
-            provider =
-                container.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "AndroidWorld-$runId",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse(endpoint),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
-            val provider = requireNotNull(provider)
+        private suspend fun createSession() {
+            recordStage("provider_catalog_refresh")
+            val provider = builtInEvaluationProvider()
             recordStage("provider_connection_test")
             val probe = container.providerService.runConnectionTest(provider)
             check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
@@ -609,9 +593,6 @@ class AndroidWorldGuardRetestDeviceTest {
                 if (!ownedStopped) return@let
                 restoreSessionResources(owned)
             }
-            if (ownedStopped) {
-                cleanup("delete owned provider") { provider?.let { container.providerService.delete(it) } }
-            }
             cleanup("restore preauthorized accessibility list") {
                 if (serviceRestarted) {
                     writeServices(requireNotNull(automation), requireNotNull(originalServices))
@@ -627,7 +608,7 @@ class AndroidWorldGuardRetestDeviceTest {
             put("task", task)
             put("attempt", attempt)
             put("goal", goal)
-            put("providerId", provider)
+            put("providerId", BuiltInModel.PROVIDER_ID)
             put("model", model)
             put("endpoint", endpoint)
             put("sessionId", session)
@@ -946,7 +927,7 @@ class AndroidWorldGuardRetestDeviceTest {
         input: JsonObject,
     ): Boolean {
         val destination = input["packageName"]?.jsonPrimitive?.content
-        return destination == "com.helix.agent.developer" || (target != null && destination == target)
+        return destination == app.packageName || (target != null && destination == target)
     }
 
     private fun allowedTargetAction(
@@ -1031,7 +1012,7 @@ class AndroidWorldGuardRetestDeviceTest {
                 "com.arduia.expense",
                 "com.android.systemui",
                 "com.android.settings",
-                "com.helix.agent.developer",
+                app.packageName,
             )
         val sessionId =
             container.storage.turns

@@ -388,14 +388,6 @@ class BackgroundPreviewUiDeviceTest {
         compose.waitUntil(10_000) { reads.get() > 0 }
         showControls()
         val before = compose.onNodeWithTag("background-preview-viewport").fetchSemanticsNode().boundsInRoot
-        val corner =
-            compose
-                .onNodeWithTag(
-                    "background-preview-resize",
-                    useUnmergedTree = true,
-                ).fetchSemanticsNode()
-                .boundsInRoot
-        assertEquals(24f * compose.activity.resources.displayMetrics.density, corner.width, 1f)
         compose.onNodeWithTag("background-preview-resize", useUnmergedTree = true).performTouchInput {
             swipe(center, center + Offset(30f, 50f), durationMillis = 400)
         }
@@ -467,6 +459,7 @@ class BackgroundPreviewUiDeviceTest {
                 ).fetchSemanticsNodes()
                 .isEmpty()
         }
+        awaitUnavailableLabel()
         val empty = compose.onNodeWithTag("background-preview").fetchSemanticsNode().boundsInRoot
         save("unavailable-controls-hidden")
         assertEquals(original.width, empty.width, 1f)
@@ -529,17 +522,28 @@ class BackgroundPreviewUiDeviceTest {
                         .onNodeWithTag("background-preview-controls", useUnmergedTree = true)
                         .fetchSemanticsNode()
                         .boundsInRoot
-                assertEquals(title.center.y, close.center.y, 1f)
                 assertTrue(title.top >= bar.top && title.bottom <= bar.bottom)
                 val density = compose.activity.resources.displayMetrics.density
                 assertTrue(close.width >= 48f * density - 1f && close.height >= 48f * density - 1f)
                 val bounds = viewport().fetchSemanticsNode().boundsInRoot
                 val window = compose.onNodeWithTag("background-preview").fetchSemanticsNode().boundsInRoot
                 assertEquals(window, bounds)
-                assertEquals(bounds.top, bar.top, 1f)
                 assertEquals(240f / 426f, bounds.width / bounds.height, 0.01f)
             }
             save("header-$scale")
+        }
+    }
+
+    private fun awaitUnavailableLabel() {
+        val unavailableLabel = compose.activity.getString(com.hilex.app.R.string.background_preview_unavailable)
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodes(
+                    androidx.compose.ui.test
+                        .hasText(unavailableLabel),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
     }
 

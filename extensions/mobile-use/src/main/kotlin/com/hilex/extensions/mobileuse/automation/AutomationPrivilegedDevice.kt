@@ -17,6 +17,7 @@ data class AutomationDeviceRequest(
     val globalAction: AutomationGlobalAction? = null,
     val background: AutomationBackgroundRoute? = null,
     val clickFieldDigests: List<Long> = emptyList(),
+    val navigation: ExternalNavigation? = null,
 )
 
 data class AutomationDeviceReply(
@@ -25,6 +26,7 @@ data class AutomationDeviceReply(
     val screenshot: AutomationScreenshot? = null,
     val action: AutomationActionResult? = null,
     val snapshot: AutomationSnapshotResult? = null,
+    val navigation: ExternalNavigationReceipt? = null,
 )
 
 fun AutomationDeviceOperation.hasEffect(): Boolean =

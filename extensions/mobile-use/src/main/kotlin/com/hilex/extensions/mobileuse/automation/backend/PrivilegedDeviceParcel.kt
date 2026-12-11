@@ -89,6 +89,14 @@ internal object PrivilegedDeviceParcel {
             }
         }
         parcel.writeString(request.launchPackage)
+        if (request.operation == AutomationDeviceOperation.LAUNCH) {
+            parcel.writeString(request.navigation?.action)
+            request.navigation?.let {
+                parcel.writeString(it.data)
+                parcel.writeString(it.handler.flattenToString())
+                parcel.writeString(it.displayIdentity)
+            }
+        }
         parcel.writeString(request.globalAction?.name)
         parcel.writeString(request.nodeFingerprint)
         parcel.writeString(request.nodeAction?.action?.name)
@@ -147,21 +155,21 @@ internal object PrivilegedDeviceParcel {
             ]
         val target = readTarget(parcel)
         val whole = parcel.readInt() == 1
-        val count = parcel.readInt().also { require(it in 0..10) }
-        val strokes =
-            List(count) {
-                val start = parcel.readLong()
-                val duration = parcel.readLong()
-                val points = parcel.readInt().also { require(it in 1..512) }
-                val coordinates = List(points) { AutomationPoint(parcel.readFloat(), parcel.readFloat()) }
-                AutomationStroke(coordinates, start, duration)
-            }
+        val strokes = readStrokes(parcel)
         val launchPackage =
             parcel.readString()?.also {
                 require(
                     com.hilex.extensions.mobileuse.automation.AndroidPackageName
                         .isValid(it),
                 )
+            }
+        val navigation =
+            if (operation ==
+                AutomationDeviceOperation.LAUNCH
+            ) {
+                readNavigation(parcel, background, launchPackage)
+            } else {
+                null
             }
         val globalAction =
             parcel.readString()?.let {
@@ -190,6 +198,7 @@ internal object PrivilegedDeviceParcel {
             globalAction,
             background,
             if (action?.action == AutomationNodeAction.CLICK) readClickFieldDigests(parcel) else emptyList(),
+            navigation,
         )
     }
 
@@ -199,5 +208,31 @@ internal object PrivilegedDeviceParcel {
         require(count == 0 || count == privilegedClickFieldNames.size)
         require(parcel.dataAvail() >= count * Long.SIZE_BYTES)
         return List(count) { parcel.readLong() }
+    }
+}
+
+private fun readNavigation(
+    parcel: Parcel,
+    background: com.hilex.extensions.mobileuse.automation.AutomationBackgroundRoute?,
+    launchPackage: String?,
+): com.hilex.extensions.mobileuse.automation.ExternalNavigation? {
+    val action = parcel.readString() ?: return null
+    require(background != null)
+    val data = requireNotNull(parcel.readString())
+    val component =
+        requireNotNull(android.content.ComponentName.unflattenFromString(requireNotNull(parcel.readString())))
+    require(component.packageName == launchPackage)
+    return com.hilex.extensions.mobileuse.automation
+        .ExternalNavigation(action, data, component, parcel.readString())
+}
+
+private fun readStrokes(parcel: Parcel): List<AutomationStroke> {
+    val count = parcel.readInt().also { require(it in 0..10) }
+    return List(count) {
+        val start = parcel.readLong()
+        val duration = parcel.readLong()
+        val points = parcel.readInt().also { require(it in 1..512) }
+        val coordinates = List(points) { AutomationPoint(parcel.readFloat(), parcel.readFloat()) }
+        AutomationStroke(coordinates, start, duration)
     }
 }

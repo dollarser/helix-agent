@@ -26,6 +26,17 @@ interface AndroidSystemBridge {
         packageName: String,
     ): OpenSettingsOutcome
 
+    fun openUri(
+        call: com.hilex.tools.framework.ExecutableToolCall,
+        url: String,
+    ): OpenUriOutcome = openUri(url)
+
+    fun openSettings(
+        call: com.hilex.tools.framework.ExecutableToolCall,
+        target: AndroidSettingsTarget,
+        packageName: String,
+    ): OpenSettingsOutcome = openSettings(target, packageName)
+
     /** Reads the system clipboard (roadmap HXA-064: gated by visible-foreground). */
     fun clipboardRead(): ClipboardReadOutcome
 
@@ -59,6 +70,8 @@ data class OpenUriOutcome(
     val status: OpenUriStatus,
     val url: String,
     val reason: String,
+    val receipt: NavigationReceipt = NavigationReceipt(),
+    val requiresReview: Boolean = false,
 )
 
 enum class OpenSettingsStatus { OPENED, NO_HANDLER, ERROR }
@@ -68,6 +81,8 @@ data class OpenSettingsOutcome(
     val action: AndroidSettingsTarget,
     val packageName: String,
     val reason: String,
+    val receipt: NavigationReceipt = NavigationReceipt(),
+    val requiresReview: Boolean = false,
 )
 
 enum class ClipboardReadStatus { READ, REFUSED, ERROR }

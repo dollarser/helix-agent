@@ -41,7 +41,7 @@ class MobileUseDeadlineDeviceTest {
 
     @Test fun registeredSnapshotAndClickReportTimeoutAtTheObservedStage() {
         OwnedAccessibilityBackend(app).use { backend ->
-            runBlocking { backend.connect() }
+            runBlocking { backend.connectForMobileTools() }
             MobileInteractionSession(app, setOf(app.packageName)).use {
                 // This fixture requires no active turn on entry and owns exactly one while open.
                 val turn =

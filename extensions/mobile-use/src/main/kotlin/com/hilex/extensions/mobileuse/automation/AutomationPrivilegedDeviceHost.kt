@@ -223,7 +223,9 @@ internal class AutomationPrivilegedDeviceHost(
                     saved.backend.device(
                         AutomationDeviceRequest(operation, saved.frame.target, strokes, wholeDisplay(grant.scope)),
                     ) { center.liveDeviceGrant(call) == grant }
-                if (center.liveDeviceGrant(call) != grant && operation == AutomationDeviceOperation.SCREENSHOT) {
+                if (operation == AutomationDeviceOperation.GESTURE && reply.action == null) {
+                    reply.copy(action = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN))
+                } else if (center.liveDeviceGrant(call) != grant && operation == AutomationDeviceOperation.SCREENSHOT) {
                     AutomationDeviceReply("AUTHORIZATION_CHANGED")
                 } else {
                     publishCapture(call, saved, reply)

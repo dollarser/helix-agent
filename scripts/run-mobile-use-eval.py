@@ -1,7 +1,6 @@
 """Owner-authorized emulator/real-model evaluation; never runs on import or by default."""
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -63,9 +62,6 @@ def arguments(argv=None):
 
 
 def evaluate(args):
-    provider, model = os.environ['HELIX_EVAL_PROVIDER'], os.environ['HELIX_EVAL_MODEL']
-    if not provider.strip() or not model.strip():
-        raise ValueError('Provider and model must be supplied')
     out = Path('build/model-capability-eval')
     out.mkdir(parents=True, exist_ok=True)
     if any(out.glob(args.trial + '-*')):
@@ -98,8 +94,7 @@ def evaluate(args):
             run('shell', 'run-as', APP, 'rm', '-f', remote)
             command = base + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
                               'com.hilex.app.eval.CurrentModelCapabilityDeviceTest#solveOwnedTask',
-                              '-e', 'helixRealModel', 'true', '-e', 'helixProvider', provider,
-                              '-e', 'helixModel', model, '-e', 'helixTrial', args.trial,
+                              '-e', 'helixRealModel', 'true', '-e', 'helixTrial', args.trial,
                               '-e', 'helixCase', case, RUNNER]
             log_path = out / f'{args.trial}-{case}.log'
             with log_path.open('w') as log:

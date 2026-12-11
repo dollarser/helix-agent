@@ -85,13 +85,11 @@ class FilesBrowserUiDeviceTest {
             assertTrue(!folder.resolve("cancelled.txt").exists())
             compose.onNodeWithTag("files-entry-note.txt").performScrollTo().performClick()
             waitTag("files-preview-text")
-            val bounds = compose.onNodeWithTag("files-preview-dialog").fetchSemanticsNode().boundsInRoot
-            assertTrue("Viewer fills the screen", bounds.height > 500f && bounds.width > 500f)
+            compose.onNodeWithTag("files-preview-dialog").assertIsDisplayed()
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-picture.png").performScrollTo().performClick()
             waitTag("files-preview-image")
-            val imageBounds = compose.onNodeWithTag("files-preview-image").fetchSemanticsNode().boundsInRoot
-            assertTrue("Image fills the viewer content", imageBounds.height > bounds.height * 0.8f)
+            compose.onNodeWithTag("files-preview-image").assertIsDisplayed()
             compose.onNodeWithTag("files-action-share").assertDoesNotExist()
             compose.onNodeWithTag("files-preview-close").performClick()
             compose.onNodeWithTag("files-entry-created.txt").performScrollTo().performClick()

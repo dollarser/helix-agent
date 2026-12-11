@@ -30,18 +30,31 @@ class MobileUseGrantStore(
 
     fun find(conversationId: String): MobileUseGrant? {
         val selection = selectionId(conversationId) ?: return null
-        return globalConfiguration()?.let { global ->
-            val identity =
-                MessageDigest
-                    .getInstance("SHA-256")
-                    .digest(
-                        (
-                            "$conversationId:$selection:${global.scope.grantId}:" +
-                                "${global.backgroundDisplay}:${global.allowMoveFromMain}"
-                        ).toByteArray(),
-                    ).joinToString("") { "%02x".format(it) }
-            global.copy(conversationId = conversationId, scope = global.scope.copy(grantId = identity))
-        }
+        return globalConfiguration()?.let { bind(conversationId, selection, it) }
+    }
+
+    /** Read the user's route even if the plugin is unavailable; capability admission runs afterwards. */
+    fun navigationScope(conversationId: String): AutomationSessionScope? {
+        val selection = selectionId(conversationId) ?: return null
+        val global = globalConfiguration() ?: throw MobileUseConfigurationUnreadable()
+        return if (global.backgroundDisplay) bind(conversationId, selection, global).scope else null
+    }
+
+    private fun bind(
+        conversationId: String,
+        selection: String,
+        global: MobileUseGrant,
+    ): MobileUseGrant {
+        val identity =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(
+                    (
+                        "$conversationId:$selection:${global.scope.grantId}:" +
+                            "${global.backgroundDisplay}:${global.allowMoveFromMain}"
+                    ).toByteArray(),
+                ).joinToString("") { "%02x".format(it) }
+        return global.copy(conversationId = conversationId, scope = global.scope.copy(grantId = identity))
     }
 
     @Synchronized

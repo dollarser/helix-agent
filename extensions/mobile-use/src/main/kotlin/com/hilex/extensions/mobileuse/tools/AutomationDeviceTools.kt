@@ -215,15 +215,15 @@ class AutomationDeviceTools(
             } catch (_: RuntimeException) {
                 null
             }
-        val target = observed?.frame?.target
+        val target = observed?.takeIf { it.status == "READY" }?.frame?.target
         val fact =
             when {
-                target == null -> "Current target unavailable."
+                target == null -> "Current target unavailable (${observed?.status ?: "UNAVAILABLE"})."
                 call.args["packageName"] == JsonPrimitive(target.packageName) -> "The requested package is visible."
-                else -> "An authorized display target is visible."
+                else -> "Observed package ${target.packageName} on display ${target.displayId}."
             }
         return if (AutomationTermination.beforeDispatch(call) == null) {
-            failure.copy(detail = "${failure.detail} $fact Effect unknown.")
+            failure.copy(detail = "${failure.detail} Read-only observation: $fact")
         } else {
             failure
         }
@@ -262,6 +262,15 @@ class AutomationDeviceTools(
                 listing.queriedPackage?.let { put("packageName", JsonPrimitive(it)) }
                 query?.let { put("query", JsonPrimitive(it)) }
                 put("apps", JsonArray(items))
+                if (query != null && listing.status == "LISTED" && items.isEmpty()) {
+                    put(
+                        "recoveryHint",
+                        JsonPrimitive(
+                            "No label or package in the returned list matched this substring. " +
+                                "Call ui_apps with {} to see visible authorized launcher apps and their package names.",
+                        ),
+                    )
+                }
             },
         )
     }
@@ -344,14 +353,7 @@ class AutomationDeviceTools(
                 put("status", JsonPrimitive(status))
                 put(
                     "actionHint",
-                    JsonPrimitive(
-                        missingTargetHint(status) ?: "No image was captured. Discover ui_device if needed, " +
-                            "call it and copy its exact frame " +
-                            "before a new screenshot. A node token, page label or invented frame is invalid. " +
-                            "Inspect readiness/scope; fresh observation does not grant permission. " +
-                            "TARGET_CHANGED does not establish FLAG_SECURE or a login requirement. " +
-                            "Do not infer pixels or replay an action from this failed capture.",
-                    ),
+                    JsonPrimitive(screenshotFailureHint(status)),
                 )
             },
         )
@@ -364,7 +366,11 @@ class AutomationDeviceTools(
                 "screen" -> strokes
                 null -> if (isScreenshotToken(frame)) imageMapping?.resolve(call, frame, strokes) else strokes
                 else -> throw IllegalArgumentException("Unknown coordinate space")
-            } ?: return ToolExecutorResult.Failed("STALE_SCREENSHOT_MAPPING", sideEffectFree = true)
+            } ?: return ToolExecutorResult.Failed(
+                "STALE_SCREENSHOT_MAPPING: No gesture was dispatched. To act on image coordinates, " +
+                    "inspect a fresh single ui_screenshot and use its returned frame and matching coordinates.",
+                sideEffectFree = true,
+            )
         return port.forCall(call).gesture(frame, physical, call).toToolOutcome(coordinateAction = true)
     }
 
@@ -564,6 +570,7 @@ class AutomationDeviceTools(
                 "packageName" to str(255),
                 "query" to str(256),
                 "apps" to array(entry, 1_000),
+                "recoveryHint" to str(512),
             ),
             "status",
             "apps",

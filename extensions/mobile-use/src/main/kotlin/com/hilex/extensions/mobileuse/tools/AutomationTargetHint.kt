@@ -83,3 +83,21 @@ private fun backgroundPreflightHint(status: String): String {
         }
     return "$fact No input dispatched. Launching the app cannot fix this refusal. Do not switch to the main screen."
 }
+
+internal fun screenshotFailureHint(status: String): String =
+    when (status) {
+        "STALE_TOKEN", "STALE_FRAME", "FRAME_STALE", "TARGET_CHANGED", "CAPTURE_MAPPING_CHANGED" -> {
+            "The capture frame or target changed or is no longer valid. Call ui_device, inspect the current target " +
+                "and copy its exact frame if a screenshot is still needed."
+        }
+
+        "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT", "WINDOW_CAPTURE_REQUIRES_ACCESSIBILITY_API_34" -> {
+            "Scoped window capture requires Android 14 or later and a connected Accessibility service. " +
+                "Use authorized ui_snapshot or ui_find for semantic evidence. If pixels are essential, " +
+                "report that visual verification is unavailable."
+        }
+
+        else -> {
+            missingTargetHint(status) ?: "No image was returned. Use authorized semantic observations if available."
+        }
+    }

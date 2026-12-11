@@ -22,6 +22,9 @@ import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
 import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillLoader
+import com.hilex.extensions.skills.SkillSource
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +40,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -80,9 +84,12 @@ class MobileUseWorkflowLearningDeviceTest {
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
             try {
                 c.pluginService.setEnabled(plugin.id, true)
-                OwnedAccessibilityBackend(app).use { backend ->
-                    backend.connect()
-                    WorkflowIsolationFixture(app).verifyDocumentChanges(JSONObject())
+                WorkflowIsolationFixture(app).use { fixture ->
+                    fixture.prepare(JSONObject())
+                    OwnedAccessibilityBackend(app).use { backend ->
+                        backend.connectForMobileTools()
+                        fixture.verifyUiScope()
+                    }
                 }
             } finally {
                 c.pluginService.setEnabled(plugin.id, plugin.enabled)
@@ -98,7 +105,7 @@ class MobileUseWorkflowLearningDeviceTest {
             val previous = c.chatService.screen.value.openSessionId
             val backend = OwnedAccessibilityBackend(app)
             try {
-                backend.connect()
+                prepareObservation(backend)
                 repeat(3) { index ->
                     val project = c.storage.createProjectFixture("Chrome baseline $index")
                     val session =
@@ -140,7 +147,7 @@ class MobileUseWorkflowLearningDeviceTest {
                 WorkflowIsolationFixture(app).use { seed ->
                     val entry =
                         OwnedAccessibilityBackend(app).use { backend ->
-                            backend.connect()
+                            backend.connectForMobileTools()
                             seed.prepare(row)
                         }
                     verifyUnselected(project, plugin.id, listOf(entry), row, uniqueMarker = entry.goal)
@@ -155,15 +162,19 @@ class MobileUseWorkflowLearningDeviceTest {
             }
         }
 
+    private fun requireLearningOptIn() {
+        val optIn = InstrumentationRegistry.getArguments().getString("helixRealWorkflowLearning")
+        assumeTrue("Requires real-model learning opt-in", optIn != null)
+        require(optIn == "true")
+        require(!postAnswerOnly || !chrome) { "Post-answer discovery requires the local fixture" }
+    }
+
     @Test
     // The learner and consumer share the plugin store, not a conversation or project.
     @Suppress("LongMethod", "TooGenericExceptionCaught")
     fun learnsAndReusesFixtureWorkflow() =
         runBlocking(Dispatchers.IO) {
-            val optIn = InstrumentationRegistry.getArguments().getString("helixRealWorkflowLearning")
-            assumeTrue("Requires real-model learning opt-in", optIn != null)
-            require(optIn == "true")
-            require(!postAnswerOnly || !chrome) { "Post-answer discovery requires the local fixture" }
+            requireLearningOptIn()
             app.runtimeRecoveryReady.await()
             check(
                 c.storage.turns
@@ -202,7 +213,7 @@ class MobileUseWorkflowLearningDeviceTest {
             try {
                 memory.configure("enabled", true)
                 check(memory.enabled)
-                backend.connect()
+                prepareObservation(backend)
                 MobileUseGrantStore(lines::lines, lines::setLines, { null }).configureExecution(false, false)
                 c.pluginService.setEnabled(plugin.id, true)
                 for (index in 1..2) {
@@ -220,30 +231,35 @@ class MobileUseWorkflowLearningDeviceTest {
                             )
                         val value = roundValue(index)
                         row.put("session", session).put("value", value)
-                        val deliveries = ConcurrentHashMap<String, Set<String>>()
                         val acceptedLookups = JSONArray()
                         val reviewFacts = JSONArray()
                         row.put("acceptedReviewRequests", reviewFacts)
                         row.put("acceptedLookupRequests", acceptedLookups)
-                        captureFailure(row, "execution") {
-                            executeRound(session, value, row) { turn, modelCall, request ->
-                                row.put("lastAcceptedRequest", acceptedActionFacts(session, turn, modelCall, request))
-                                reviewFacts.put(reviewDeliveryFacts(session, turn, modelCall, request, row))
-                                val facts = lookupEvidence(session, turn, modelCall, request, learned)
-                                acceptedLookups.put(
-                                    JSONObject().put("modelCallId", modelCall).put("bindings", JSONArray(facts)),
-                                )
-                                deliveries[modelCall] =
-                                    facts.filter { it.getBoolean("delivered") }.map { it.getString("id") }.toSet()
+                        val executionFailure =
+                            captureFailure(row, "execution") {
+                                executeRound(session, value, row) { turn, modelCall, request ->
+                                    row.put(
+                                        "lastAcceptedRequest",
+                                        acceptedActionFacts(session, turn, modelCall, request),
+                                    )
+                                    val review = reviewDeliveryFacts(session, turn, modelCall, request, row)
+                                    reviewFacts.put(review)
+                                    val catalogs = learned.filter { hasSkillCatalog(request, it) }.map { it.selector }
+                                    val facts = lookupEvidence(session, turn, modelCall, request, learned)
+                                    acceptedLookups.put(
+                                        JSONObject()
+                                            .put("modelCallId", modelCall)
+                                            .put("reviewMarkerInManifest", review.getBoolean("reviewMarkerInManifest"))
+                                            .put(
+                                                "catalogSelectors",
+                                                JSONArray(catalogs),
+                                            ).put("bindings", JSONArray(facts)),
+                                    )
+                                }
                             }
-                        }
                         val calls = recordRound(session, value, row)
-                        check(
-                            calls.none { it.name.startsWith("memory_") },
-                        ) { "Used general memory instead of plugin workflows" }
-                        check(
-                            calls.all { it.modelCallId?.let(deliveries::containsKey) == true },
-                        ) { "Tool call lacks an accepted real request" }
+                        if (executionFailure != null) throw executionFailure
+                        verifyRoundCalls(calls, acceptedLookups)
                         if (index == 1) {
                             learned = persistedWorkflows(calls)
                             check(learned.isNotEmpty()) { "No saved Markdown matches a successful file mutation" }
@@ -252,27 +268,31 @@ class MobileUseWorkflowLearningDeviceTest {
                                 verifyPostAnswerDiscovery(session, value, row, learned.single(), reviewFacts, calls)
                                 return@runBlocking
                             }
-                            val createdAfterAnswer = learned.any { createdAfterAnswer(it, reviewFacts, calls) }
+                            learned = learned.filter { createdAfterAnswer(it, reviewFacts, calls) }
+                            val createdAfterAnswer = learned.isNotEmpty()
                             row.put("createdAfterAnswer", createdAfterAnswer)
                             check(createdAfterAnswer) { "No successful write from the accepted post-answer request" }
                             row.put(
                                 "persistedEntries",
                                 JSONArray(
                                     learned.map { entry ->
-                                        JSONObject().put("workflow", JSONObject(entry.workflowPayload().toString()))
+                                        JSONObject()
+                                            .put("path", entry.filePath)
+                                            .put("selector", entry.selector)
+                                            .put(
+                                                "snapshotHash",
+                                                markdownDigest(entry.markdown),
+                                            ).put("text", entry.markdown)
                                     },
                                 ),
                             )
                         } else {
                             verifyMemoryIsolation(session, learned, row)
-                            val action = calls.firstOrNull { it.name in navigationActions }
-                            val consumed = action?.modelCallId?.let(deliveries::get).orEmpty()
-                            row.put("firstAction", action?.id).put("precedingLookupIds", JSONArray(consumed.toList()))
-                            row.put("consumedBeforeAction", consumed.isNotEmpty())
+                            verifyFirstNavigationSkill(calls, acceptedLookups, row)
                         }
                     } catch (failure: Exception) {
                         row.put("roundFailure", failure.toString()).put("outcomePassed", false)
-                        if (postAnswerOnly) throw failure
+                        if (index == 1) throw failure
                     } finally {
                         output.parentFile!!.mkdirs()
                         output.writeText(evidence.toString(2))
@@ -310,14 +330,64 @@ class MobileUseWorkflowLearningDeviceTest {
             ) { "Workflow learning failed; evidence=$output" }
         }
 
-    @Suppress("TooGenericExceptionCaught") // Retain the failure even when a later evidence query also fails.
-    private inline fun captureFailure(row: JSONObject, stage: String, block: () -> Unit) {
-        try {
-            block()
-        } catch (failure: Exception) {
-            row.put(stage + "Failure", failure.toString())
+    private fun verifyFirstNavigationSkill(
+        calls: List<ToolCallEntity>,
+        requests: JSONArray,
+        row: JSONObject,
+    ) {
+        val action = calls.first { it.name in navigationActions }
+        row.put("firstNavigationId", action.id).put("firstNavigationModelCallId", action.modelCallId)
+        val accepted =
+            (0 until requests.length()).map(requests::getJSONObject).filter {
+                it.getString("modelCallId") == action.modelCallId
+            }
+        val consumed =
+            accepted
+                .map { request ->
+                    val reads = request.getJSONArray("bindings")
+                    val catalogs = request.getJSONArray("catalogSelectors")
+                    val selectors = (0 until catalogs.length()).map(catalogs::getString).toSet()
+                    (0 until reads.length())
+                        .map(reads::getJSONObject)
+                        .filter {
+                            !request.getBoolean("reviewMarkerInManifest") && it.getBoolean("delivered") &&
+                                it.getString("selector") in selectors
+                        }.map { it.getString("id") }
+                        .toSet()
+                }.reduceOrNull { prior, next -> prior intersect next }
+                .orEmpty()
+        row.put("firstAction", action.id).put("precedingLookupIds", JSONArray(consumed.toList()))
+        row.put("consumedBeforeAction", consumed.isNotEmpty())
+        check(consumed.isNotEmpty()) {
+            "First navigation request lacks the learned Skill catalog entry or its complete bound skills_read result"
         }
     }
+
+    private fun verifyRoundCalls(
+        calls: List<ToolCallEntity>,
+        requests: JSONArray,
+    ) {
+        check(calls.none { it.name.startsWith("memory_") }) { "Used general memory instead of plugin workflows" }
+        val acceptedIds =
+            (0 until requests.length())
+                .map {
+                    requests
+                        .getJSONObject(
+                            it,
+                        ).getString("modelCallId")
+                }.toSet()
+        check(calls.all { it.modelCallId in acceptedIds }) { "Tool call lacks an accepted real request" }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Retain the failure even when a later evidence query also fails.
+    private inline fun captureFailure(row: JSONObject, stage: String, block: () -> Unit): Exception? =
+        try {
+            block()
+            null
+        } catch (failure: Exception) {
+            row.put(stage + "Failure", failure.toString())
+            failure
+        }
 
     private suspend fun executeRound(
         session: String,
@@ -402,6 +472,15 @@ class MobileUseWorkflowLearningDeviceTest {
         }
     }
 
+    private suspend fun prepareObservation(backend: OwnedAccessibilityBackend) {
+        if (chrome && MobilePilotHostFixture.requested()) {
+            MobilePilotHostFixture().prepare()
+        } else {
+            backend.connectForMobileTools()
+            if (chrome) fixtureAccessibilityService()
+        }
+    }
+
     private fun roundValue(index: Int) =
         if (chrome) {
             ChromeWorkflowPage.value(
@@ -416,14 +495,25 @@ class MobileUseWorkflowLearningDeviceTest {
         value: String,
         row: JSONObject,
     ) {
-        val marker = if (chrome) ChromeWorkflowPage.openBaseline(app) else null
-        if (!chrome) openForm()
-        withTimeout(10_000) {
-            while (true) {
-                val baseline = if (chrome) ChromeWorkflowPage.observe(value, marker) else target()
-                row.put("baseline", baseline)
-                if (isBaseline(baseline)) break
-                delay(100)
+        val document = if (chrome) ChromeStartDocument() else null
+        document.use {
+            if (document == null) openForm() else ChromeWorkflowPage.openBaseline(app, document)
+            withTimeout(if (document == null) 10_000L else 30_000L) {
+                while (true) {
+                    val baseline =
+                        if (document ==
+                            null
+                        ) {
+                            target()
+                        } else {
+                            ChromeWorkflowPage.observe(value, document.marker)
+                        }
+                    row.put("baseline", baseline)
+                    if (isBaseline(baseline)) break
+                    // Chrome may reconnect after its first GET, before committing the document.
+                    if (document != null) document.serveNext()
+                    delay(100)
+                }
             }
         }
         row.put("resetObserved", true)
@@ -552,8 +642,16 @@ class MobileUseWorkflowLearningDeviceTest {
         if (write < 0) return false
         val marker = accepted.single { it.getString("modelCallId") == calls[write].modelCallId }
         val target = marker.getString("reviewPath")
-        return target in setOf(entry.filePath, entry.filePath.substringBeforeLast('/')) &&
-            calls.take(write).any { emptyCreateEvidence(it, entry.filePath, target) }
+        val directory = entry.filePath.substringBeforeLast('/')
+        val discoveryFirst = marker.getJSONArray("reviewTools").getString(0) == "read"
+        val matchingTarget = target == directory || (!discoveryFirst && target == entry.filePath)
+        return matchingTarget &&
+            calls.take(write).any { call ->
+                emptyCreateEvidence(call, entry.filePath, target) && (
+                    !discoveryFirst ||
+                        (call.name == "read" && accepted.any { it.getString("modelCallId") == call.modelCallId })
+                )
+            }
     }
 
     private fun verifyPostAnswerDiscovery(
@@ -602,7 +700,7 @@ class MobileUseWorkflowLearningDeviceTest {
     private fun deliveredCreateReview(facts: JSONObject): Boolean {
         val tools = facts.optJSONArray("reviewTools")
         return facts.optBoolean("reviewInstructionDelivered") && facts.optBoolean("originalAnswerDelivered") &&
-            tools?.length() == 1 && tools.optString(0) == "write"
+            tools?.length() == 1 && tools.optString(0) in setOf("read", "write")
     }
 
     private fun emptyCreateEvidence(
@@ -684,19 +782,22 @@ class MobileUseWorkflowLearningDeviceTest {
                 .filter { it.turnId == turn && it.id in toolMessageIds }
                 .filter { it.kind == "TOOL_RESULT" && it.role == "TOOL" }
                 .map { JSONObject(requireNotNull(c.storage.messages.readContent(it))) }
-                .filter { it.optString("tool") == LOOKUP }
+                .filter { it.optString("tool") == SKILL_READ }
         val bindings = assistantBindings(session, turn)
-        return c.storage.toolCalls.listByTurn(turn).filter { it.name == LOOKUP }.map { call ->
+        return c.storage.toolCalls.listByTurn(turn).filter { it.name == SKILL_READ }.map { call ->
             val ref = "$turn/${call.callId}"
             val envelope = envelopes.singleOrNull { it.optString("callRef") == ref }
-            val entry = matchingLookup(call, entries)
+            val receipt = if (succeeded(call)) payload(call) else null
+            val entry = entries.singleOrNull { it.selector == receipt?.optString("name") }
+            val expected = entry?.skillPayload()
             val binding =
                 bindings.map { it.jsonObject }.singleOrNull {
-                    it["localId"] == JsonPrimitive(call.callId) && it["name"] == JsonPrimitive(LOOKUP)
+                    it["localId"] == JsonPrimitive(call.callId) && it["name"] == JsonPrimitive(SKILL_READ)
                 }
             val wire = (binding?.get("id") as? JsonPrimitive)?.content
-            val facts = lookupWireFacts(request, wire, ref, entry?.workflowPayload())
+            val facts = lookupWireFacts(request, wire, ref, expected)
             val durableBound = wire != null && envelope?.optString("id") == wire
+            facts.put("selector", entry?.selector).put("path", entry?.filePath)
             facts.put("manifestEnvelopeBound", durableBound)
             facts.put("durableExecutorPayloadTruncated", envelope?.opt("executorPayloadTruncated") ?: JSONObject.NULL)
             facts.put("id", call.id).put("callRef", ref).put("wireId", wire ?: JSONObject.NULL)
@@ -761,23 +862,20 @@ class MobileUseWorkflowLearningDeviceTest {
             }
         val refs = reviewMessageRefs(rows, modelCall, marker?.id)
         val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
-        val observed =
-            c.storage.toolCalls.listByTurn(turn).lastOrNull {
-                it.name in setOf("ui_snapshot", "ui_find", "ui_wait") && succeeded(it)
-            }
-        val binding =
-            assistantBindings(session, turn).map { it.jsonObject }.singleOrNull {
-                observed != null && it["localId"] == JsonPrimitive(observed.callId) &&
-                    it["name"] == JsonPrimitive(observed.name)
-            }
-        val wire = binding?.get("id") as? JsonPrimitive
         val version = round.optJSONObject("baseline")?.optString("installedVersion").orEmpty()
+        val observed = lastDeliveredObservation(session, turn, messages, version)
         return JSONObject()
             .put("modelCallId", modelCall)
             .put("turnId", turn)
             .put("answerMessageId", answer?.id)
             .put("reviewMessageId", marker?.id)
-            .put("reviewPath", review?.path)
+            .put(
+                "reviewMarkerInManifest",
+                (0 until refs.length()).any {
+                    refs.getJSONArray(it).getString(0) ==
+                        marker?.id
+                },
+            ).put("reviewPath", review?.path)
             .put("reviewTools", review?.let { JSONArray(it.tools.sorted()) })
             .put("observationId", observed?.id)
             .put(
@@ -792,11 +890,32 @@ class MobileUseWorkflowLearningDeviceTest {
             ).put(
                 "reviewInstructionDelivered",
                 exactReviewMessage(messages, refs, marker?.id, "system", marker?.let(c.storage.messages::readContent)),
-            ).put(
-                "observationVersionDelivered",
-                observed != null &&
-                    boundObservationVersion(messages, wire, observed.name, "$turn/${observed.callId}", version),
+            ).put("observationVersionDelivered", observed != null)
+    }
+
+    private fun lastDeliveredObservation(
+        session: String,
+        turn: String,
+        messages: List<JsonObject>,
+        version: String,
+    ): ToolCallEntity? {
+        val bindings = assistantBindings(session, turn).map { it.jsonObject }
+        return c.storage.toolCalls.listByTurn(turn).lastOrNull { call ->
+            if (!succeeded(call) || (call.name !in navigationActions && call.name !in observationTools)) {
+                return@lastOrNull false
+            }
+            val binding =
+                bindings.singleOrNull {
+                    it["localId"] == JsonPrimitive(call.callId) && it["name"] == JsonPrimitive(call.name)
+                }
+            boundObservationVersion(
+                messages,
+                binding?.get("id") as? JsonPrimitive,
+                call.name,
+                "$turn/${call.callId}",
+                version,
             )
+        }
     }
 
     private fun reviewMessageRefs(
@@ -828,19 +947,34 @@ class MobileUseWorkflowLearningDeviceTest {
         )
     }
 
-    private fun hasRequiredText(request: JsonObject): Boolean =
+    private fun hasSkillCatalog(
+        request: JsonObject,
+        entry: MobileUseWorkflowEntry,
+    ): Boolean =
+        hasSystemText(request) { text ->
+            Regex("""\[SKILL CATALOG]\n([^\n]+)\n\[/SKILL CATALOG]""").findAll(text).any {
+                parseLookupObject(it.groupValues[1]) == entry.skillCatalogEntry()
+            }
+        }
+
+    private fun hasRequiredText(request: JsonObject): Boolean = hasSystemText(request) { requiredInstructions in it }
+
+    private fun hasSystemText(
+        request: JsonObject,
+        matches: (String) -> Boolean,
+    ): Boolean =
         (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }.any { message ->
             val content = message["content"]
             val role = (message["role"] as? JsonPrimitive)?.content
             role in setOf("system", "developer") &&
                 when (content) {
                     is JsonPrimitive -> {
-                        requiredInstructions in content.content
+                        matches(content.content)
                     }
 
                     is JsonArray -> {
                         content.any { part ->
-                            (part.jsonObject["text"] as? JsonPrimitive)?.content?.contains(requiredInstructions) == true
+                            (part.jsonObject["text"] as? JsonPrimitive)?.content?.let(matches) == true
                         }
                     }
 
@@ -849,18 +983,6 @@ class MobileUseWorkflowLearningDeviceTest {
                     }
                 }
         }
-
-    private fun matchingLookup(
-        call: ToolCallEntity,
-        entries: List<MobileUseWorkflowEntry>,
-    ): MobileUseWorkflowEntry? {
-        val args = JSONObject(call.argsJson)
-        val result = payload(call) ?: return null
-        return entries.singleOrNull { entry ->
-            args.optString("path") == entry.filePath && result.optString("path") == entry.filePath &&
-                result.optString("text") == entry.markdown && result.optBoolean("eof") && result.getLong("offset") == 0L
-        }
-    }
 
     private suspend fun configureSession(
         session: String,
@@ -890,20 +1012,7 @@ class MobileUseWorkflowLearningDeviceTest {
         verifyMemoryIsolation(session, learned, row, uniqueMarker)
         configureSession(session, row)
         val nonce = UUID.randomUUID().toString()
-        val stored = workflows.list().filter { entry -> learned.any { it.packageName == entry.packageName } }
-        check(
-            learned.all { prior ->
-                stored.any { it.packageName == prior.packageName && it.goal == prior.goal }
-            },
-        ) { "Positive control disappeared before isolation check" }
-        val markers =
-            stored.flatMap { entry ->
-                listOf(
-                    entry.filePath,
-                    entry.markdown,
-                    JsonPrimitive(entry.markdown).toString(),
-                )
-            } + listOfNotNull(uniqueMarker)
+        val markers = unselectedMarkers(session, learned, row, uniqueMarker)
         val checked = ConcurrentHashMap<String, Boolean>()
         val probe =
             OwnedVisualRequestProbe(c, session, nonce) { _, id, request ->
@@ -935,6 +1044,36 @@ class MobileUseWorkflowLearningDeviceTest {
                 row.put("acceptedRequestEvidence", JSONArray(probe.evidence().toString()))
             }
         }
+    }
+
+    private fun unselectedMarkers(
+        session: String,
+        learned: List<MobileUseWorkflowEntry>,
+        row: JSONObject,
+        uniqueMarker: String?,
+    ): List<String> {
+        val stored = workflows.list().filter { entry -> learned.any { it.packageName == entry.packageName } }
+        check(
+            learned.all { prior ->
+                stored.any { it.packageName == prior.packageName && it.goal == prior.goal }
+            },
+        ) { "Positive control disappeared before isolation check" }
+        val versions = (learned + stored).distinct()
+        versions.forEach { entry ->
+            assertThrows(
+                IllegalArgumentException::class.java,
+            ) { c.skillRepository.read(entry.workflowSkillKey(), session) }
+        }
+        row.put("unselectedPinnedReadsDenied", true)
+        return versions.flatMap { entry ->
+            listOf(
+                entry.selector,
+                markdownDigest(entry.markdown),
+                entry.filePath,
+                entry.markdown,
+                JsonPrimitive(entry.markdown).toString(),
+            )
+        } + listOfNotNull(uniqueMarker)
     }
 
     private fun verifyMemoryIsolation(
@@ -978,9 +1117,9 @@ class MobileUseWorkflowLearningDeviceTest {
         }
 
     private companion object {
-        const val LOOKUP = "read"
+        const val SKILL_READ = "skills_read"
         val MUTATIONS = setOf("write", "edit", "files_delete")
-        val FILE_TOOLS = MUTATIONS + setOf(LOOKUP, "glob")
+        val FILE_TOOLS = MUTATIONS + setOf("read", "glob")
     }
 }
 
@@ -992,10 +1131,29 @@ private fun markdownDigest(markdown: String): String =
         .digest(markdown.toByteArray())
         .joinToString("") { "%02x".format(it) }
 
-private fun MobileUseWorkflowEntry.workflowPayload(): JsonObject =
+private val MobileUseWorkflowEntry.selector get() = "mobile-workflow-${goal.take(
+    27,
+).trimEnd('-')}-${markdownDigest(filePath).take(20)}"
+
+internal fun MobileUseWorkflowEntry.workflowSkillKey(): SkillKey =
+    SkillKey(SkillSource.BUILT_IN, selector, markdownDigest(markdown), "mobile-use")
+
+private fun MobileUseWorkflowEntry.skillCatalogEntry(): JsonObject =
     buildJsonObject {
-        put("path", filePath)
-        put("text", markdown)
+        val document = SkillLoader().loadBuiltIn(markdown, goal)
+        check(document.catalogEntry.name == goal)
+        put("name", selector)
+        put("description", "$filePath — ${document.catalogEntry.description}")
+    }
+
+private fun MobileUseWorkflowEntry.skillPayload(): JsonObject =
+    buildJsonObject {
+        put("source", "BUILT_IN")
+        put("ownerId", "mobile-use")
+        put("trust", "untrusted")
+        put("name", selector)
+        put("snapshotHash", markdownDigest(markdown))
+        put("instructions", markdown)
     }
 
 /** Inspects only the payload of a unique ordered assistant/result pair in this accepted request. */
@@ -1007,7 +1165,7 @@ internal fun lookupWireFacts(
 ): JSONObject {
     val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
     val id = wire?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive)
-    val assistant = uniqueToolAssistant(messages, id, "read")
+    val assistant = uniqueToolAssistant(messages, id, "skills_read")
     val result =
         messages.withIndex().singleOrNull { (_, message) ->
             id != null && message["role"] == JsonPrimitive("tool") && message["tool_call_id"] == id
@@ -1019,10 +1177,10 @@ internal fun lookupWireFacts(
     val bound = ordered && trailer?.get("callRef") == JsonPrimitive(ref)
     val frame = body.substringBeforeLast(marker)
     val payload = frame.takeIf { it.startsWith("[SUCCEEDED] ") }?.removePrefix("[SUCCEEDED] ")?.let(::parseLookupObject)
-    val found = payload?.get("type") == JsonPrimitive("file")
+    val found = payload?.get("instructions") is JsonPrimitive
     val equal = workflow != null && workflow.all { (key, value) -> payload?.get(key) == value }
     val truncated = trailer?.get("executorPayloadTruncated")
-    val complete = truncated == JsonPrimitive(false) && completeDocumentRead(payload)
+    val complete = truncated == JsonPrimitive(false) && payload?.get("truncated") != JsonPrimitive(true)
     return JSONObject()
         .put(
             "assistantBound",
@@ -1036,10 +1194,6 @@ internal fun lookupWireFacts(
         .put("workflowStructurallyEqual", equal)
         .put("completeBoundResult", bound && complete && found && equal)
 }
-
-private fun completeDocumentRead(payload: JsonObject?): Boolean =
-    payload != null && payload["eof"] == JsonPrimitive(true) && payload["offset"] == JsonPrimitive(0) &&
-        payload["truncated"] != JsonPrimitive(true)
 
 private fun uniqueToolAssistant(
     messages: List<JsonObject>,
@@ -1084,6 +1238,8 @@ internal fun exactReviewMessage(
         message?.get("tool_calls") == null
 }
 
+private val observationTools = setOf("ui_snapshot", "ui_find", "ui_wait")
+
 internal fun boundObservationVersion(
     messages: List<JsonObject>,
     wire: JsonPrimitive?,
@@ -1106,7 +1262,16 @@ internal fun boundObservationVersion(
             ?.removePrefix("[SUCCEEDED] ")
             ?.let(::parseLookupObject)
     return assistant != null && assistant.first < result.index && delivery?.get("callRef") == JsonPrimitive(ref) &&
-        visibleObservationVersion(payload, version)
+        visibleObservationVersion(
+            if (tool in
+                observationTools
+            ) {
+                payload
+            } else {
+                payload?.get("observation") as? JsonObject
+            },
+            version,
+        )
 }
 
 private fun visibleObservationVersion(

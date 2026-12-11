@@ -288,6 +288,12 @@ class AutomationDeviceToolsTest {
         )) {
             val failure = tools.executor("ui_gesture").execute(invalid) as ToolExecutorResult.Failed
             assertTrue(failure.sideEffectFree)
+            if (invalid.args
+                    .getValue("frame")
+                    .jsonPrimitive.content == "s-unknown"
+            ) {
+                assertTrue("single ui_screenshot" in failure.detail)
+            }
             assertTrue(port.strokes.isEmpty())
         }
         assertTrue(
@@ -385,6 +391,27 @@ class AutomationDeviceToolsTest {
         assertTrue(missing.getValue("apps").jsonArray.isEmpty())
         assertEquals("LISTED", missing.getValue("status").jsonPrimitive.content)
         assertEquals(true, missing.getValue("truncated").jsonPrimitive.boolean)
+        assertTrue(
+            missing
+                .getValue("recoveryHint")
+                .jsonPrimitive.content
+                .contains("ui_apps with {}"),
+        )
+        assertEquals(
+            ToolSchemaValidation.Valid,
+            ToolSchemaValidator.validate(descriptor("ui_apps").outputSchema, missing),
+        )
+        assertFalse(found.containsKey("recoveryHint"))
+    }
+
+    @Test fun appDiscoveryHintIsLimitedToSuccessfulFilteredMisses() {
+        fun lookup(args: String) = (execute("ui_apps", args) as ToolExecutorResult.Completed).output.jsonObject
+        port.catalog = AutomationAppListing("LISTED")
+        assertTrue(lookup("""{"query":"example"}""").containsKey("recoveryHint"))
+        assertFalse(lookup("{}").containsKey("recoveryHint"))
+        assertFalse(lookup("""{"packageName":"com.example.missing"}""").containsKey("recoveryHint"))
+        port.catalog = AutomationAppListing("NO_ACTIVE_SESSION")
+        assertFalse(lookup("""{"query":"example"}""").containsKey("recoveryHint"))
     }
 
     @Test fun invalidAppQueryStopsBeforeCallingThePackageCatalog() {
@@ -520,7 +547,9 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun failedCapturePreservesStatusAndExplainsOpaqueFrameRecoveryWithoutPublishing() {
-        for (status in listOf("NO_ACTIVE_SESSION", "STALE_FRAME", "TARGET_CHANGED", "SCOPE_DENIED")) {
+        val refresh = setOf("STALE_TOKEN", "FRAME_STALE", "STALE_FRAME", "TARGET_CHANGED", "CAPTURE_MAPPING_CHANGED")
+        val scoped = "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT"
+        for (status in refresh + listOf("NO_ACTIVE_SESSION", "SCOPE_DENIED", scoped, "CAPTURE_FAILED")) {
             port.capture = AutomationScreenshot(status)
             val result = execute("ui_screenshot", """{"frame":"page"}""") as ToolExecutorResult.Completed
             assertEquals(
@@ -529,12 +558,16 @@ class AutomationDeviceToolsTest {
                     .getValue("status")
                     .jsonPrimitive.content,
             )
-            assertTrue(
+            val hint =
                 result.output.jsonObject
                     .getValue("actionHint")
                     .jsonPrimitive.content
-                    .contains("ui_device"),
-            )
+            assertEquals(status in refresh, "ui_device" in hint)
+            if (status == scoped) {
+                assertTrue("ui_snapshot" in hint)
+                assertTrue("visual verification is unavailable" in hint)
+                assertFalse("grant" in hint || "whole-phone" in hint)
+            }
             assertEquals(null, publishedCall)
             assertEquals(null, result.visualArtifact)
             assertFalse(result.output.jsonObject.containsKey("reference"))
@@ -601,7 +634,8 @@ class AutomationDeviceToolsTest {
         val observations = port.observations
         val failed = execute("ui_gesture", args) as ToolExecutorResult.Failed
         assertEquals(observations + 1, port.observations)
-        assertTrue(failed.detail.endsWith("Effect unknown."))
+        assertTrue(failed.detail.contains("Observed package com.example.app on display 0."))
+        assertTrue("effect is unknown" in failed.detail)
         assertFalse(failed.sideEffectFree)
         assertTrue(failed.requiresReview)
     }

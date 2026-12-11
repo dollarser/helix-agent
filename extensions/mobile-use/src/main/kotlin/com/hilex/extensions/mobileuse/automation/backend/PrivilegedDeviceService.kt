@@ -12,6 +12,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationDisplayIssue
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
+import com.hilex.extensions.mobileuse.automation.ExternalNavigationReceipt
 import com.hilex.extensions.mobileuse.automation.PrivilegedClickStage
 import com.hilex.extensions.mobileuse.automation.changedPrivilegedClickFields
 import com.hilex.extensions.mobileuse.automation.hasEffect
@@ -27,6 +28,8 @@ internal class PrivilegedDeviceService(
     private val permissionControllerPackage: String?,
     private val packageManager: android.content.pm.PackageManager,
 ) {
+    private val launcher = PrivilegedDeviceLaunch(screen, packageManager, ::allowed)
+
     @Suppress("CyclomaticComplexMethod") // Closed protocol dispatch keeps payload ownership and publication together.
     fun execute(
         request: AutomationDeviceRequest,
@@ -38,6 +41,7 @@ internal class PrivilegedDeviceService(
             mobileUseStageTiming("target_${request.operation.name.lowercase()}") {
                 targetFor(request) { missingTarget = it }
             }
+        var navigation: ExternalNavigationReceipt? = null
         var responseTarget = target
         var image: SharedMemory? = null
         var gestureReply: PrivilegedGestureReply? = null
@@ -45,7 +49,7 @@ internal class PrivilegedDeviceService(
         val status =
             when (request.operation) {
                 AutomationDeviceOperation.LAUNCH -> {
-                    launch(request)
+                    launcher.launch(request) { navigation = it }
                 }
 
                 AutomationDeviceOperation.GLOBAL_ACTION -> {
@@ -89,6 +93,7 @@ internal class PrivilegedDeviceService(
             PrivilegedDeviceParcel.writeTarget(reply, if (published == status) responseTarget else null)
             reply.writeParcelable(if (published == "SAVED") it else null, 0)
             PrivilegedSemanticParcel.write(reply, if (published == status) semanticReply?.snapshot else null)
+            navigation?.let { reply.writeNavigationReceipt(it) }
             gestureReply?.writeReason(reply)
             if (request.nodeAction?.action == AutomationNodeAction.CLICK) reply.writeString(semanticReply?.diagnostic)
         }
@@ -130,16 +135,6 @@ internal class PrivilegedDeviceService(
                 (if (image == null) "TARGET_CHANGED" else "SAVED") to image
             }
         }
-
-    private fun launch(request: AutomationDeviceRequest): String {
-        val name = requireNotNull(request.launchPackage)
-        return screen.retainedLaunch(name, request.background?.allowMoveFromMain == true, ::allowed)
-            ?: if (request.background?.allowMoveFromMain == false && screen.visibleOnMain(name)) {
-                "MAIN_DISPLAY_IN_USE"
-            } else {
-                PrivilegedNavigationExecution(::allowed, packageManager, screen.displayId).launch(name).name
-            }
-    }
 
     private data class SemanticReply(
         val status: String,
@@ -324,4 +319,9 @@ private class BoundedCaptureOutput(
         count += length
         if (count > VisionLimits.MAX_INPUT_BYTES) throw IOException("SCREENSHOT_TOO_LARGE")
     }
+}
+
+private fun Parcel.writeNavigationReceipt(receipt: ExternalNavigationReceipt) {
+    writeInt(receipt.requestedDisplayId)
+    writeInt(receipt.observedDisplayId ?: -1)
 }

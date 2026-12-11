@@ -12,6 +12,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationScreenshot
+import com.hilex.extensions.mobileuse.automation.ExternalNavigationReceipt
 import com.hilex.extensions.mobileuse.automation.PrivilegedClickReason
 import com.hilex.extensions.mobileuse.automation.hasEffect
 import java.util.concurrent.atomic.AtomicBoolean
@@ -50,6 +51,11 @@ internal object PrivilegedDeviceTransactions {
                 screenshot,
                 readAction(reply, request, status),
                 snapshot,
+                if (request.navigation != null && status == AutomationActionStatus.SUCCEEDED.name) {
+                    readNavigationReceipt(reply)
+                } else {
+                    null
+                },
             )
         } catch (error: Exception) {
             android.util.Log.w("HelixPrivileged", "Device ${request.operation} failed", error)
@@ -67,6 +73,14 @@ internal object PrivilegedDeviceTransactions {
             data.recycle()
             reply.recycle()
         }
+    }
+
+    private fun readNavigationReceipt(reply: Parcel): ExternalNavigationReceipt {
+        require(reply.dataAvail() == 2 * Int.SIZE_BYTES)
+        val requested = reply.readInt()
+        val observed = reply.readInt()
+        require(requested > 0 && observed in setOf(-1, 0, requested))
+        return ExternalNavigationReceipt(requested, observed.takeIf { it >= 0 })
     }
 
     private fun readAction(

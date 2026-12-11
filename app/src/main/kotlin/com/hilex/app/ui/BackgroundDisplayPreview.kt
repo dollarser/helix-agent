@@ -76,6 +76,7 @@ internal fun BackgroundDisplayPreview(
     var xFraction by rememberSaveable { mutableStateOf(1f) }
     var yFraction by rememberSaveable { mutableStateOf(0.75f) }
     var frame by remember(display.sessionId, display.turnId, display.generation) { mutableStateOf<Bitmap?>(null) }
+    var unavailable by remember { mutableStateOf(false) }
     var targetWidth by remember { mutableStateOf(240) }
     var frameRatio by remember(display.sessionId, display.turnId, display.generation) { mutableStateOf(240f / 426f) }
     var appName by remember(display.lastObservedPackage, display.generation) { mutableStateOf<String?>(null) }
@@ -96,13 +97,18 @@ internal fun BackgroundDisplayPreview(
         if (!hidden) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 try {
-                    while (true) {
-                        paceBackgroundPreviewFrame {
-                            val next = readFrame(display, targetWidth)
-                            if (next != null) frameRatio = next.width.toFloat() / next.height
-                            frame = next
-                            next != null
+                    unavailable = false
+                    playBackgroundPreview(display.generation, onUnavailable = {
+                        frame = null
+                        unavailable = true
+                    }) {
+                        val next = readFrame(display, targetWidth)
+                        if (next != null) {
+                            unavailable = false
+                            frameRatio = next.width.toFloat() / next.height
                         }
+                        frame = next
+                        next != null
                     }
                 } finally {
                     frame = null
@@ -208,8 +214,14 @@ internal fun BackgroundDisplayPreview(
                                 .testTag("background-preview-image"),
                         )
                     } else {
+                        val label =
+                            if (unavailable) {
+                                R.string.background_preview_unavailable
+                            } else {
+                                R.string.background_preview_waiting
+                            }
                         Text(
-                            stringResource(R.string.background_preview_waiting),
+                            stringResource(label),
                             Modifier.padding(8.dp),
                             style = MaterialTheme.typography.labelSmall,
                         )

@@ -17,7 +17,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.hilex.app.R
 import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
-import com.hilex.app.ui.paceBackgroundPreviewFrame
+import com.hilex.app.ui.playBackgroundPreview
 import com.hilex.feature.conversation.presentation.DisplayExecutionUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,17 +132,23 @@ internal class CrossAppPreviewWindow(
                     if (active == null) finish(remove = true, reason = "display_inactive_or_replaced")
                 }.collectLatest { active ->
                     if (active != null) {
-                        while (permitted()) {
-                            paceBackgroundPreviewFrame {
-                                val width = panel.captureWidth
-                                val frame =
-                                    if (panel.isShown) withContext(Dispatchers.IO) { read(active, width) } else null
-                                val valid = original.activePreviewIn(displays.value) == active && permitted()
-                                panel.render(frame.takeIf { valid })
-                                valid && frame != null
-                            }
+                        playBackgroundPreview(
+                            active.generation,
+                            onUnavailable = { panel.render(null, unavailable = true) },
+                        ) {
+                            val width = panel.captureWidth
+                            val frame =
+                                if (panel.isShown &&
+                                    permitted()
+                                ) {
+                                    withContext(Dispatchers.IO) { read(active, width) }
+                                } else {
+                                    null
+                                }
+                            val valid = original.activePreviewIn(displays.value) == active && permitted()
+                            panel.render(frame.takeIf { valid }, unavailable = panel.unavailable && frame == null)
+                            valid && frame != null
                         }
-                        finish(remove = true, reason = "eligibility_lost")
                     }
                 }
         }

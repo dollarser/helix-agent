@@ -38,6 +38,8 @@ internal class ShizukuHierarchy : AutoCloseable {
         capture = display?.let { it::screenshot }
     }
 
+    fun backgroundValid(): Boolean = background?.valid == true
+
     fun retainedLaunch(
         packageName: String,
         allowMoveFromMain: Boolean,

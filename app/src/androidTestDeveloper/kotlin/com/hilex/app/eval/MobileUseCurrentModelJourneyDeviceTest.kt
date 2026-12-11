@@ -55,9 +55,8 @@ class MobileUseCurrentModelJourneyDeviceTest {
                     .isEmpty(),
             ) { "Daily package has active work" }
             val previous = c.chatService.screen.value.openSessionId
-            val source = args.getString("helixSourceSession")?.let { requireNotNull(c.storage.sessions.find(it)) }
-            val provider = source?.let { requireNotNull(it.providerId) } ?: BuiltInModel.PROVIDER_ID
-            val model = source?.let { requireNotNull(it.modelId) } ?: BuiltInModel.MODEL_ID
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             check(
                 c.providerService.rows.value.any {
                     it.id == provider && it.chatSelectable &&

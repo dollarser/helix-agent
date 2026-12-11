@@ -32,7 +32,8 @@ object AndroidOpenUriTool {
                 "Open a known/verified http/https URL via Android's system handler; Android chooses the app. " +
                     "Installation alone does not ensure app routing: URL paths, domain approval and user defaults " +
                     "matter. A homepage may open in a browser. opened only means launch accepted; observe the actual " +
-                    "app/page before claiming success. To open an installed app itself, use available authorized " +
+                    "app/page before claiming success. On main_display ask the user to take over. " +
+                    "To open an installed app itself, use available authorized " +
                     "ui_apps then ui_launch. Only opens the link; no navigation or follow-on app control. " +
                     "Prefer known links over browser typing. Never invent download URLs; prefer an installed app " +
                     "store, otherwise verify the official download URL with fetch/browser first. If unknown-source " +
@@ -57,6 +58,7 @@ object AndroidOpenUriTool {
                                     "opened (launch accepted; app/page unverified), refused (scheme) or no-handler.",
                                 ),
                             )
+                            navigationSchema()
                             put("url", stringSchema(MAX_URL, "The URL that was opened (or requested)."))
                             put("reason", stringSchema(128, "Refusal category or stable note; empty on success."))
                         },
@@ -82,17 +84,24 @@ object AndroidOpenUriTool {
                         ?: return ToolExecutorResult.Failed(
                             "invalid 'device_open_url' arguments: 'url' must be a non-empty string",
                         )
-                val out = bridge.openUri(url)
+                val out = bridge.openUri(call, url)
                 val status =
                     when (out.status) {
                         OpenUriStatus.OPENED -> ST_OPENED
+
                         OpenUriStatus.REFUSED -> ANDROID_SYSTEM_REFUSED
+
                         OpenUriStatus.NO_HANDLER -> ST_NO_HANDLER
-                        OpenUriStatus.ERROR -> return ToolExecutorResult.Failed(bounded(out.reason))
+
+                        OpenUriStatus.ERROR -> return ToolExecutorResult.Failed(
+                            bounded(out.reason),
+                            requiresReview = out.requiresReview,
+                        )
                     }
                 return ToolExecutorResult.Completed(
                     buildJsonObject {
                         put("status", JsonPrimitive(status))
+                        navigationFields(out.receipt)
                         put("url", JsonPrimitive(out.url))
                         put("reason", JsonPrimitive(out.reason))
                     },

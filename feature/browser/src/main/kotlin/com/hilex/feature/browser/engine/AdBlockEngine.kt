@@ -21,10 +21,6 @@ class AdBlockEngine(
     private val _blockedCount = MutableStateFlow(0L)
     val blockedCount: StateFlow<Long> = _blockedCount.asStateFlow()
 
-    fun resetCount() {
-        _blockedCount.value = 0L
-    }
-
     /**
      * Determines whether [url] should be blocked.
      */

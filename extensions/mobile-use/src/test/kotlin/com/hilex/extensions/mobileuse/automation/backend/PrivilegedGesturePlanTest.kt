@@ -3,8 +3,6 @@ package com.hilex.extensions.mobileuse.automation.backend
 import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test

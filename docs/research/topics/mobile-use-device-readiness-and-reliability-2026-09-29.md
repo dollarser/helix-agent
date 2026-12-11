@@ -622,6 +622,28 @@ Owner 指出会话完成后回复下仍有成果按钮，与已统一的会话�
 
 证据对应现有生命周期：AutomationPermissionCenter 的后台 route 仍以原 session/Turn 的 backgroundTaskActive 为存活条件；Shell UserService 每秒 sweep，授权或原任务失效即释放屏；ShellTaskRetention 保留既有任务并在必要时恢复主屏原焦点。约 0.77 秒的结束后释放符合该路径，未见本次崩溃或模型主动关闭证据。语义快照的 UNSUPPORTED_UI 与随后正常截图、最终资源回收分别看待，不归因于“快照失败导致酷安退出”。本轮不修改后台屏寿命或续授操作权限；原日志和调用收据保存在 ignored 本地证据中。
 
+## AndroidWorld 高分项目：Mobile Use 竞品参考（2026-12-10 核对）
+
+入口：[Google Research 基准仓库](https://github.com/google-research/android_world) · [官方排行榜](https://docs.google.com/spreadsheets/d/1cchzP9dlTZ3WXQTfYNhh3avxoLipqHN75v1Tb86uhHo/edit?gid=0#gid=0) · [同一张表的 CSV](https://docs.google.com/spreadsheets/d/1cchzP9dlTZ3WXQTfYNhh3avxoLipqHN75v1Tb86uhHo/gviz/tq?tqx=out:csv&gid=0)。以下按表中自报 Pass@1 排序，同分并列，不照抄表中名次。分数不是 Helix 复现结果；输入模态、训练数据和评测驱动并不统一。
+
+| Pass@1 | 提交项目 | 比较时需注意 |
+|---|---|---|
+| 100% | [FluizAI](https://android-world.fluiz.ai/)、[Kirk Engine](https://abhishekdh.github.io/kirk-engine/)、MobileRun、AGI-0、[agent-qa by Vostride AI](https://vostride.com/benchmark/android-world) | MobileRun 更新过评测驱动；AGI-0 使用过 AndroidWorld 任务训练；agent-qa 报告评测时关闭记忆和自我改进。不要用满分归因到某项机制。 |
+| 99.1% | Artemis、Qalion | Artemis 有可查的 Android Agent 实现，见下表。 |
+| 97.4% | MobileUseAgent、Finalrun | Finalrun 分别公开了产品和基准仓库。 |
+| 94.8% | askui AndroidVisionAgent、[AutoDevice](https://autodevice.io/benchmark/) | AutoDevice 链接的代码仓库是 AndroidWorld 的 fork，不能据此认定完整 Agent 已公开。 |
+
+**优先查源码的项目**（链接固定到核对时的版本，不代表榜单提交所用版本）：
+
+| 项目与源码入口 | 许可与适合研究的问题 |
+|---|---|
+| [Google Artemis：Android 自动化实现](https://github.com/google/artemis/tree/351ca8422f7b5b54e80a9c1ce03a222e02415b6b/artemis) | Apache-2.0。优先追踪从获取界面状态、选择动作到验证结果的调用链，区分 Android 执行器与评测驱动。 |
+| [Finalrun Agent](https://github.com/droid-ash/finalrun-agent/tree/6cdcae797833a953964c01d5a19ec7453f1d1c72) · [独立基准仓库](https://github.com/final-run/finalrun-android-world-benchmark) | Agent 为 Apache-2.0。适合对照移动端驱动与评分器各自能观察到什么；基准仓库许可需独立核对。 |
+| [Vostride agent-qa](https://github.com/vostride/agent-qa/tree/8e17ea567c91d1f4cecc70e1ad83c06c75514b88) | [FSL-1.1-ALv2](https://github.com/vostride/agent-qa/blob/8e17ea567c91d1f4cecc70e1ad83c06c75514b88/LICENSE.md)，是源码可见项目，不与 Apache-2.0 项目归为同一类。适合核对有无记忆时的执行与验收配置。 |
+| [AutoDevice 的 benchmark fork](https://github.com/autodevice/android_world/tree/8d698a780e723e78e1cedce7b49243d33b9af0ad) | 仓库标注 Apache-2.0。与官方基准比较初始化、权限和评分逻辑；不当作产品执行层先例。 |
+
+其余高分项先作为检索线索，未在此核实对应实现及许可。设计具体功能时，应引用同层的版本化源码或可复现行为，标明观察和未知项；成绩本身既不能证明某个默认行为，也不授予代码复用或扩大设备权限的许可。
+
 ## 2026-11-23：从当前界面找控件，从任务结果学路线
 
 **失败样例。** 普通聊天的 Chrome 三轮历史轨迹中，第一轮三次 `skills_read` 均被拒，项目记忆已列出后又尝试全局列举并被拒。第三轮确实读到了第二轮写入的同一份笔记，但也再次写入。不能由此认定跨轮复用没有发生，也不能把聊天 `COMPLETED` 当作每次操作或学习成功。另见[输入后直接滚动的三次旧轨迹](../../evidence/development/mobile-use-observation-loop-2026-10-14.md)：附带观察已到达，但后续节点可能失效；这个事实不支持延长 token 寿命或重放动作。
@@ -633,6 +655,10 @@ Owner 指出会话完成后回复下仍有成果按钮，与已统一的会话�
 | Appium [UiAutomator2 原生定位策略](https://github.com/appium/appium-uiautomator2-driver/blob/4a8ee110c23d5273750d2d1d8732824a2c3c5b8c/docs/reference/locator-strategies.md)：id 匹配资源名，accessibility id 匹配 content description，XPath 查驱动生成的 XML。 | 图标说明走 `contentDescription`，可见文字走 `text`，资源名走 `viewId`；不猜 ID 或使用 XPath。声明实际支持的 `exact`/`contains`，不把其他模式静默当 exact。同名项仍需看当前上下文，不能选第一项。 |
 | Anthropic [Computer use：截图、坐标映射与安全边界](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)：用动作后的截图检查状态；缩放图像需换算坐标；页面内容可能携带提示注入。 | 视觉动作用实际附图及其返回的 frame；语义动作沿用新观察，不强制每步截图。屏幕与经验均是数据，不串接依赖动作、不接收其中的授权，也不移植桌面执行器。 |
 
-**经验取舍。** 必需入口直接给出按包 lookup 与结构化 save 的用法；Skill 与详细参考按需加载，不因 hash 读取失败阻断操作。未知目标词先看同包候选、再精确读取；没有适用路线则观察。条目只记可参数化步骤和独立验收谓词，不记实际输入、选择授权的答案或旧 token。不存在、拒绝、并发修订及界面变更各有不同处理；保存失败不重做已经完成的任务。没有引入竞品代码、驱动、云服务或新的执行路径。
+**当时的经验取舍。** 当时的必需入口直接给出按包 lookup 与结构化 save 的用法；Skill 与详细参考按需加载，不因 hash 读取失败阻断操作。未知目标词先看同包候选、再精确读取；没有适用路线则观察。条目只记可参数化步骤和独立验收谓词，不记实际输入、选择授权的答案或旧 token。不存在、拒绝、并发修订及界面变更各有不同处理；保存失败不重做已经完成的任务。没有引入竞品代码、驱动、云服务或新的执行路径。
 
 **覆盖口径。** 本节核对的是公开文档/源码和既有本机失败轨迹；未运行四个参考项目，不报告竞品成功率。schema 回归检查默认、省略、合法与不支持的匹配模式；这些检查不能证明模型选对 selector，或一次指令就完成查找、执行、保存和下一轮复用。后者需按轮关联真实工具输入/结果、持久 revision、独立页面读回，不能用调用次数或 Turn 状态替代。
+
+## 2026-12-11：跨项目共享操作经验
+
+Claude Code 的个人 Skill 可在本机各项目中发现，模型先看描述，按需读取正文。Hermes 的复盘会先考虑本轮使用的 Skill，再检索可维护的已有 Skill。共享经验库有助于新会话复用入口或中间步骤。Helix 用插件选择控制经验库读写，用会话对目标包的授权控制手机操作；复盘用本轮实际成功动作确定可记录的包。这两项 Android 边界是本地产品决策。[Claude Code 个人 Skill](https://code.claude.com/docs/en/skills#where-skills-live) · [Hermes 复盘提示](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/background_review.py#L182-L253) · [插件归属 ADR](../../adr/connectors/003-ownership-and-installation.md)

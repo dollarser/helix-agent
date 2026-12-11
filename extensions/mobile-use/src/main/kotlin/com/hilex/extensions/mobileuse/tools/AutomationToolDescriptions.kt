@@ -94,7 +94,7 @@ private const val FIND_DESCRIPTION =
         "An actionable unique match supplies suggestedClickToken: if intended, call ui_click immediately. " +
         "This observation replaces all earlier node tokens. Offscreen matches are not clickable: " +
         "find a fresh container with scrollable=true, scroll its token and read the returned observation. " +
-        "maxResults limits returned nodes (1..50, default 20)."
+        "maxResults requests returned nodes (default 20); at most 50 are returned."
 
 private const val SCROLL_DESCRIPTION =
     "Scroll a fresh scrollable node token using its advertised scrollDirections. " +
@@ -109,15 +109,15 @@ private const val SCROLL_DESCRIPTION =
         "For coordinate/canvas gestures use ui_device, ui_screenshot and ui_gesture instead."
 
 private const val WAIT_DESCRIPTION =
-    "Read-only wait. With packageName alone, present waits for its window. Reuse tokens from observation. " +
+    "With packageName alone, present waits for its window. Timeout alone is invalid; use ui_snapshot. " +
         "FOUND does not prove task success. With a selector or other condition, a different package stops the wait: " +
         "status and waitStatus are PACKAGE_MISMATCH; no screen content or actions. " +
         "Use present/absent with an expected selector. changed/stable may use the whole screen; on dynamic pages " +
         "scope stable to a selector. changed compares to this wait's first read, not the pre-action screen. " +
         "Set timeoutMillis (max 60000); normally omit pollMillis (default 100, range 50..1000). " +
         "Stability does not prove success; TIMED_OUT does not prove failure. Do not repeat unchanged waits. " +
-        "matchCount counts all captured matches before maxResults (default 20, max 50). captureTruncated means " +
-        "incomplete capture; queryTruncated means limited returned nodes. " +
+        "matchCount counts all captured matches. maxResults defaults to 20; at most 50 nodes are returned. " +
+        "captureTruncated means incomplete capture; queryTruncated means limited returned nodes. " +
         "Narrow with ui_find or inspect ui_snapshot. " +
         "For a unique intended match in a complete result, pass suggestedClickToken to ui_click."
 

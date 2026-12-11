@@ -1,6 +1,5 @@
 package com.hilex.app.eval
 
-import android.app.UiAutomation
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
@@ -28,8 +27,11 @@ class MobileSelectionMenuDeviceTest {
 
     @Test fun selectedFileExposesItsVisibleContextMenu() {
         require(InstrumentationRegistry.getArguments().getString("helixSelectionMenu") == "true")
+        if (MobilePilotHostFixture.requested()) MobilePilotHostFixture().prepare()
         val center = AutomationPermissionCenter(app)
-        fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
+        fixture.await("Helix accessibility connection (scripts/run-mobile-pilot.py documents)") {
+            center.serviceState() == AutomationServiceState.CONNECTED
+        }
         val report = JSONObject()
         try {
             MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
@@ -108,28 +110,21 @@ class MobileSelectionMenuDeviceTest {
         app.startActivity(
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(
-                    Uri.parse("content://com.android.externalstorage.documents/root/primary"),
-                    "vnd.android.document/root",
+                    Uri.parse("content://com.android.externalstorage.documents/document/primary%3APodcasts"),
+                    "vnd.android.document/directory",
                 ).setPackage("com.google.android.documentsui")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
-        SystemClock.sleep(1000)
-        LongPressReferenceInput.openFixtureDirectory()
-        SystemClock.sleep(1000)
-        scrollFolderOnce()
+        fixture.await("scrollable Podcasts fixture directory", ::scrollFolderOnce)
         SystemClock.sleep(1000)
     }
 
-    private fun scrollFolderOnce() {
-        val automation =
-            InstrumentationRegistry
-                .getInstrumentation()
-                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-        val root = checkNotNull(automation.rootInActiveWindow)
-        try {
+    private fun scrollFolderOnce(): Boolean {
+        val root = fixtureAccessibilityService().rootInActiveWindow ?: return false
+        return try {
             val lists = root.findAccessibilityNodeInfosByViewId("com.google.android.documentsui:id/dir_list")
             try {
-                check(lists.single().performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+                lists.singleOrNull()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
             } finally {
                 lists.forEach { it.recycle() }
             }
@@ -139,10 +134,6 @@ class MobileSelectionMenuDeviceTest {
     }
 
     private fun inspect(): JSONArray {
-        val automation =
-            InstrumentationRegistry
-                .getInstrumentation()
-                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         val output = JSONArray()
 
         fun visit(
@@ -167,7 +158,7 @@ class MobileSelectionMenuDeviceTest {
                 node.recycle()
             }
         }
-        visit(checkNotNull(automation.rootInActiveWindow), emptyList())
+        visit(checkNotNull(fixtureAccessibilityService().rootInActiveWindow), emptyList())
         return output
     }
 }

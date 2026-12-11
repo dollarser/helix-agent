@@ -157,7 +157,10 @@ class AutomationToolOutcomeTest {
     @Test fun uncertainActionsKeepReviewAndNeverSuggestReplay() {
         listOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN).forEach { status ->
             val result = AutomationActionResult(status).toToolOutcome() as ToolExecutorResult.Failed
-            assertEquals(status.name, result.detail)
+            assertTrue(result.detail.startsWith("${status.name}:"))
+            assertEquals(status == AutomationActionStatus.ACTION_FAILED, "returned false" in result.detail)
+            assertTrue("effect is unknown" in result.detail)
+            assertTrue("Do not replay" in result.detail)
             assertFalse(result.sideEffectFree)
             assertTrue(result.requiresReview)
         }

@@ -15,6 +15,7 @@ internal data class VisualTask(
     val id: Int,
     val displayId: Int,
     val packageName: String,
+    val component: ComponentName? = null,
 )
 
 internal data class VisualDisplay(
@@ -77,10 +78,12 @@ internal fun visibleDisplayTasks(displayId: Int): List<VisualTask> {
             .getMethod("getAllRootTaskInfosOnDisplay", Int::class.javaPrimitiveType)
             .invoke(service, displayId) as List<*>
     return tasks.filterNotNull().filter { it.javaClass.getField("visible").getBoolean(it) }.map {
+        val component = it.javaClass.getField("topActivity").get(it) as? ComponentName
         VisualTask(
             it.javaClass.getField("taskId").getInt(it),
             it.javaClass.getField("displayId").getInt(it),
-            (it.javaClass.getField("topActivity").get(it) as? ComponentName)?.packageName.orEmpty(),
+            component?.packageName.orEmpty(),
+            component,
         )
     }
 }

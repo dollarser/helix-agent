@@ -12,16 +12,17 @@ import java.time.Instant
 class WorkflowReviewTest {
     private val pkg = "org.example.app"
     private val dir = "scope:mobile-use:$pkg"
-    private val path = "$dir/Open list.md"
+    private val path = "$dir/open-list.md"
     private val grant = AutomationSessionScope(setOf(pkg), emptySet(), 0, Instant.MAX)
     private val action = PluginReviewCall("ui_click_match", true, """{"packageName":"$pkg"}""") { null }
     private val miss =
-        PluginReviewCall("glob", true, """{"path":"$dir","pattern":"Open list.md"}""") {
+        PluginReviewCall("glob", true, """{"path":"$dir","pattern":"open-list.md"}""") {
             """{"path":"$dir","offset":0,"complete":true,"matches":[],"truncated":false}"""
         }
     private val read =
         PluginReviewCall("read", true, """{"path":"$path"}""") {
-            """{"path":"$path","type":"file","offset":0,"eof":true,"text":"# Open list"}"""
+            """{"path":"$path","type":"file","offset":0,"eof":true,""" +
+                """"text":"---\nname: open-list\ndescription: Open the list\n---\nOpen the list."}"""
         }
 
     @Test fun exactEmptySearchOnlyOffersCreationAndFullReadOffersMaintenance() {
@@ -39,18 +40,18 @@ class WorkflowReviewTest {
 
     @Test fun partialOrAmbiguousEvidenceDoesNotIdentifyADocument() {
         for (invalid in listOf(
-            miss.copy(arguments = miss.arguments.replace("Open list", "Open*")),
+            miss.copy(arguments = miss.arguments.replace("open-list", "Open*")),
             miss.copy(arguments = miss.arguments.dropLast(1) + ",\"offset\":2}"),
             miss.copy(result = { miss.result()!!.replace("\"complete\":true", "\"complete\":false") }),
             read.copy(result = { read.result()!!.replace("\"eof\":true", "\"eof\":false") }),
-            read.copy(result = { read.result()!!.replace("Open list.md", "Other.md") }),
+            read.copy(result = { read.result()!!.replace("open-list.md", "other.md") }),
             read.copy(succeeded = false),
         )) {
             assertDirectoryOffer(listOf(invalid, action))
         }
         val other =
-            read.copy(arguments = read.arguments.replace("Open list", "Other"), result = {
-                read.result()!!.replace("Open list", "Other")
+            read.copy(arguments = read.arguments.replace("open-list", "other"), result = {
+                read.result()!!.replace("open-list", "other")
             })
         assertNull(workflowReviewInstructions(grant, listOf(miss, other, action)))
         assertNull(workflowReviewInstructions(grant.copy(expiresAt = Instant.EPOCH), listOf(miss, action)))
@@ -72,7 +73,7 @@ class WorkflowReviewTest {
             assertNull(workflowReviewInstructions(grant, listOf(empty, action, read.copy(name = "write"))))
         }
         for (invalid in listOf(
-            directory.copy(result = { directory.result()!!.replace("[]", "[\"Existing.md\"]") }),
+            directory.copy(result = { directory.result()!!.replace("[]", "[\"existing.md\"]") }),
             directory.copy(result = { directory.result()!!.replace("true", "false") }),
             directory.copy(result = { directory.result()!!.replace("\"offset\":0", "\"offset\":1") }),
             glob.copy(arguments = glob.arguments.dropLast(1) + ",\"exclude\":[\"*.md\"]}"),
@@ -102,6 +103,9 @@ class WorkflowReviewTest {
     @Test fun discoveryRequiresOneCurrentlyAuthorizedProvenPackage() {
         val receipt = action.copy(arguments = "{}", result = { """{"actionPackage":"$pkg"}""" })
         assertDirectoryOffer(listOf(action, receipt))
+        val rootRead = read.copy(arguments = """{"path":"scope:mobile-use:."}""", succeeded = false)
+        assertNull(workflowReviewInstructions(grant, listOf(rootRead)))
+        assertDirectoryOffer(listOf(rootRead, action))
         val other = "org.example.other"
         for (unbound in listOf(
             action.copy(arguments = "{}"),

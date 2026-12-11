@@ -36,6 +36,20 @@ internal class MobileUseOverlay(
     private var displayed: PluginTaskIdentity? = null
     private var closed = false
     private val tick = Runnable { render() }
+    private var backgroundSessionId: String? = null
+    private var backgroundEntry: PluginConversationReturn? = null
+    private var displayedEntry: PluginConversationReturn? = null
+
+    fun backgroundConversation(
+        sessionId: String?,
+        open: PluginConversationReturn?,
+    ) {
+        check(Looper.myLooper() == Looper.getMainLooper())
+        backgroundSessionId = sessionId
+        backgroundEntry = open
+        navigation.reset()
+        render()
+    }
 
     fun showApproval(task: PluginTaskIdentity) {
         if (state.bind(task)) handler.post { render() }
@@ -76,13 +90,17 @@ internal class MobileUseOverlay(
         handler.removeCallbacks(tick)
         // The suppression handler owns clear/commit/detach; a queued UI refresh must not cut it short.
         if (closed || state.suppressing()) return
-        val owner = state.owner
+        val owner =
+            state.owner?.takeIf {
+                backgroundSessionId == null || (backgroundEntry != null && it.conversationId == backgroundSessionId)
+            }
         val snapshot = owner?.let(host::snapshot)
         try {
             val available =
                 enabled() && !service.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
             val source = if (available) surface() else null
             if (source == null) {
+                backgroundEntry = null
                 navigation.reset()
                 if (floatingConversationOpen) host.dismissFloatingConversation()
             }
@@ -93,9 +111,8 @@ internal class MobileUseOverlay(
             Log.w("MobileUseOverlay", "Presentation unavailable: ${error.javaClass.simpleName}")
             detach()
         }
-        if (floatingConversationOpen || navigation.resume != null ||
-            snapshot?.active == true
-        ) {
+        val hasEntry = backgroundEntry != null || navigation.resume != null
+        if (hasEntry || floatingConversationOpen || snapshot?.active == true) {
             handler.postDelayed(tick, 500)
         }
     }
@@ -105,6 +122,8 @@ internal class MobileUseOverlay(
         snapshot: com.hilex.extensions.plugin.PluginTaskSnapshot?,
     ) {
         displayed = null
+        displayedEntry = null
+        val entry = backgroundEntry ?: navigation.resume
         if (host.conversationVisible || floatingConversationOpen || physicalInputOccupied()) {
             detach()
         } else if (owner != null && state.visible(owner, snapshot)) {
@@ -116,15 +135,17 @@ internal class MobileUseOverlay(
                 snapshot?.approvals.orEmpty(),
                 openFailed = navigation.failed(owner),
             )
-        } else if (navigation.resume != null && state.canResume()) {
+        } else if (entry != null && state.canResume()) {
+            displayedEntry = entry
             windows?.show(
                 R.string.mobile_overlay_view_chat,
                 false,
                 dismissResume = {
+                    backgroundEntry = null
                     navigation.reset()
                     render()
                 },
-                openFailed = navigation.failed(navigation.resume),
+                openFailed = navigation.failed(entry),
             )
         } else {
             detach()
@@ -166,7 +187,7 @@ internal class MobileUseOverlay(
         synchronized(focusGate) {
             if (compactReads > 0 || physicalInputOccupied()) return
             val owner = displayed
-            val resume = navigation.resume
+            val resume = displayedEntry
             if (owner != null && state.canNavigate(owner)) {
                 host.openConversation(owner, navigation.begin(owner))
             } else if (resume != null && state.canResume()) {

@@ -111,6 +111,42 @@ class AutomationPermissionCenter(
         }
     }
 
+    /** Execute on the original conversation route, with the same live checks as ui_launch. */
+    fun openExternal(
+        call: com.hilex.tools.framework.ExecutableToolCall,
+        intent: Intent,
+        handler: ComponentName,
+        received: (ExternalNavigationReceipt) -> Unit,
+    ): AutomationActionResult {
+        val grant =
+            liveDeviceGrant(call)?.takeIf { it.backgroundDisplay }
+                ?: return AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        val data = requireNotNull(intent.data)
+        val configuredPackage = data.schemeSpecificPart.takeIf { data.scheme == "package" }
+        return when {
+            configuredPackage != null && !AndroidPackageName.isValid(configuredPackage) -> {
+                AutomationActionResult(AutomationActionStatus.INVALID_ARGUMENT)
+            }
+
+            !grant.scope.permitsPackage(handler.packageName) ||
+                (configuredPackage != null && !grant.scope.permitsPackage(configuredPackage)) -> {
+                AutomationActionResult(AutomationActionStatus.TARGET_NOT_ALLOWLISTED)
+            }
+
+            else -> {
+                val identity = displayLeases[backgroundKey(call)]?.boundIdentity()
+                val request = ExternalNavigation(requireNotNull(intent.action), data.toString(), handler, identity)
+                privilegedNavigation.execute(
+                    call,
+                    backgroundBackend(call),
+                    launchPackage = handler.packageName,
+                    navigation = request,
+                    received = received,
+                )
+            }
+        }
+    }
+
     internal fun globalAction(
         call: com.hilex.tools.framework.ExecutableToolCall,
         action: AutomationGlobalAction,
@@ -198,17 +234,19 @@ class AutomationPermissionCenter(
         }
     }
 
+    private fun backgroundKey(call: com.hilex.tools.framework.ExecutableToolCall): String =
+        java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest("${call.sessionId}:${call.authorizationScopeRef}".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
     private fun backgroundBackend(call: com.hilex.tools.framework.ExecutableToolCall): AutomationPrivilegedBackend {
         val session = call.sessionId
         val turn = call.turnId
         val original = session?.let(::conversationGrant)
         // Resource ownership survives individual Turns. The per-request backend guard still
         // checks the current call's authorization, cancellation and deadline before input.
-        val key =
-            java.security.MessageDigest
-                .getInstance("SHA-256")
-                .digest("${call.sessionId}:${call.authorizationScopeRef}".toByteArray())
-                .joinToString("") { "%02x".format(it) }
+        val key = backgroundKey(call)
         if (original == null || turn == null) {
             return AutomationBackgroundBackend(
                 backgroundBindings.available(),
@@ -497,8 +535,6 @@ class AutomationPermissionCenter(
 
     fun replaceAllowlist(packages: Set<String>): Set<String> =
         AutomationServiceController.replaceAllowlist(appContext, packages)
-
-    fun systemSettingsPackages(): Set<String> = SystemSettingsTargets.installed(appContext)
 
     fun requestResumeOnTarget(packageName: String): Boolean =
         hasLiveSystemGrant() && AutomationServiceController.requestResumeOnTarget(packageName)

@@ -24,8 +24,6 @@ interface AutomationPrivilegedBackend {
     /** Declared operations, independent of live authorization/connection. */
     val deviceOperations: Set<AutomationDeviceOperation> get() = emptySet()
 
-    val supportsDevice: Boolean get() = AutomationDeviceOperation.OBSERVE in deviceOperations
-
     val supportsScopedCapture: Boolean get() = false
 
     fun supportsGlobalAction(action: AutomationGlobalAction): Boolean = true

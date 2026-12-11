@@ -81,7 +81,9 @@ class AutomationPostActionObservationTest {
             plain.copy(
                 args = JsonObject(plain.args + ("observeAfter" to kotlinx.serialization.json.JsonPrimitive(true))),
             )
-        val output = completed(optedIn)
+        val result = execute(optedIn) as ToolExecutorResult.Completed
+        assertEquals(result.output, result.modelContent)
+        val output = result.modelContent.jsonObject
         val hint = output.getValue("actionHint").jsonPrimitive.content
         assertTrue(hint.contains("file tools"))
         assertFalse(hint.contains("memory_write"))
@@ -105,7 +107,21 @@ class AutomationPostActionObservationTest {
         assertTrue(output.requiresReview)
         assertEquals(1, port.actions)
         assertTrue(port.observations > 0)
-        assertTrue(output.detail.endsWith("Effect unknown."))
+        assertTrue(output.detail.contains("Observed package fixture."))
+        assertFalse(output.detail.contains("ScrollView"))
+        assertTrue("effect is unknown" in output.detail)
+    }
+
+    @Test fun refusedUnknownActionObservationPreservesReasonAndReview() {
+        port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
+        port.result = port.result.copy(status = AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED)
+        val args = Json.parseToJsonElement("""{"token":"original"}""").jsonObject
+        val result = execute(call(AutomationTools.CLICK).copy(args = args)) as ToolExecutorResult.Failed
+        assertEquals(1, port.actions)
+        assertTrue(result.requiresReview)
+        assertFalse(result.sideEffectFree)
+        assertTrue("TARGET_NOT_ALLOWLISTED" in result.detail)
+        assertFalse("fixture" in result.detail)
     }
 
     @Test fun lostImeReceiptObservesFieldWithoutDisclosingTextOrInferringSubmission() {

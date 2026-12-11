@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.app.ui.dismissFirstLaunchIfNeeded
 import com.hilex.core.model.AgentMode
@@ -42,8 +43,8 @@ class MobileUseCompletionModelDeviceTest {
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
             assumeTrue(args.getString("helixRealModel") == "true")
-            val provider = requireNotNull(args.getString("helixProvider"))
-            val model = requireNotNull(args.getString("helixModel"))
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val requireScreenshot = args.getString("helixRequireScreenshot") == "true"
             compose.dismissFirstLaunchIfNeeded()
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
@@ -62,7 +63,7 @@ class MobileUseCompletionModelDeviceTest {
             val session = c.chatService.createSession(title, provider, model)
             try {
                 check(c.profileStore.profile == SafetyProfile.ADVANCED)
-                accessibility.connect()
+                accessibility.connectForMobileTools()
                 c.pluginService.setEnabled(plugin.id, true)
                 selection.useMainDisplay()
                 selection.select(session, setOf(app.packageName, "${app.packageName}.test"), false)

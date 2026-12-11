@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
 
 class HttpFetchResponseParserTest {
     @Test
@@ -61,6 +63,39 @@ class HttpFetchResponseParserTest {
         val result = parse("Transfer-Encoding: chunked", "2;foo=bar\r\nab\r\n0\r\nX-Test: yes\r\n\r\n", 10)
         assertEquals("ab", result.body)
         assertFalse(result.truncated)
+    }
+
+    @Test
+    fun gzipHtmlIsDecodedAfterChunkFramingAndBeforeTextConversion() {
+        val text = "<p>视频简介</p>"
+        val bytes =
+            ByteArrayOutputStream()
+                .apply {
+                    GZIPOutputStream(
+                        this,
+                    ).use { it.write(text.toByteArray()) }
+                }.toByteArray()
+        val headers = "HTTP/1.1 200 OK\r\nContent-Encoding: GZip\r\nTransfer-Encoding: chunked\r\n\r\n"
+        val prefix = "$headers${bytes.size.toString(16)}\r\n"
+        val response = prefix.toByteArray() + bytes + "\r\n0\r\n\r\n".toByteArray()
+
+        fun read(cap: Long) =
+            HttpFetchResponseParser.read(
+                response.inputStream(),
+                HttpFetchRequest("https://example.com", "GET", cap, Long.MAX_VALUE),
+            )
+        assertEquals(text, read(100).body)
+        assertEquals(text.toByteArray().size.toLong(), read(100).bodyBytes)
+        assertFalse(read(100).truncated)
+        assertEquals("<p>", read(3).body)
+        assertTrue(read(3).truncated)
+    }
+
+    @Test
+    fun unsupportedOrInvalidEncodingNeverReturnsBodyText() {
+        for (coding in listOf("br", "gzip", "gzip, identity", "identity\r\nContent-Encoding: identity")) {
+            assertThrows(Exception::class.java) { parse("Content-Encoding: $coding", "invalid", 100) }
+        }
     }
 
     private fun parse(

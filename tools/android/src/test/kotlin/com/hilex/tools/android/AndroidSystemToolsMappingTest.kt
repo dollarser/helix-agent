@@ -98,6 +98,7 @@ class AndroidSystemToolsMappingTest {
             )
         assertEquals("opened", out.getValue("status").jsonPrimitive.content)
         assertEquals("https://example.com/", out.getValue("url").jsonPrimitive.content)
+        assertEquals("unknown", out.getValue("placement").jsonPrimitive.content)
         assertEquals("", out.getValue("reason").jsonPrimitive.content)
     }
 
@@ -182,6 +183,70 @@ class AndroidSystemToolsMappingTest {
             "return_then_retry_original_action",
             out.getValue("continuation").jsonPrimitive.content,
         )
+    }
+
+    @Test
+    fun mainDisplayRedirectRequiresUserHandoff() {
+        bridge.settingsResult =
+            OpenSettingsOutcome(
+                OpenSettingsStatus.OPENED,
+                AndroidSettingsTarget.UNKNOWN_APP_SOURCES,
+                "com.android.chrome",
+                "",
+                NavigationReceipt(16, 0, "com.android.settings"),
+            )
+        val output =
+            json(
+                run(
+                    AndroidOpenSettingsTool.NAME,
+                    AndroidOpenSettingsTool.executor(bridge),
+                    buildJsonObject {
+                        put("action", JsonPrimitive("unknown_app_sources"))
+                        put("packageName", JsonPrimitive("com.android.chrome"))
+                    },
+                ),
+            )
+        assertEquals("main_display", output.getValue("placement").jsonPrimitive.content)
+        assertEquals("user_handoff", output.getValue("continuation").jsonPrimitive.content)
+        assertEquals("com.android.settings", output.getValue("handlerPackage").jsonPrimitive.content)
+    }
+
+    @Test
+    fun routedSettingsPassesTheOriginalCallAndNeverReplaysAnUnknownLaunch() {
+        val original =
+            call(
+                AndroidOpenSettingsTool.NAME,
+                buildJsonObject {
+                    put("action", JsonPrimitive("app_details"))
+                    put("packageName", JsonPrimitive("com.example.app"))
+                },
+            ).copy(
+                sessionId = "original-session",
+                turnId = "original-turn",
+                authorizationScopeRef = "original-scope",
+            )
+        val seen = mutableListOf<ExecutableToolCall>()
+        val routed =
+            object : AndroidSystemBridge by bridge {
+                override fun openSettings(
+                    call: ExecutableToolCall,
+                    target: AndroidSettingsTarget,
+                    packageName: String,
+                ): OpenSettingsOutcome {
+                    seen += call
+                    return OpenSettingsOutcome(
+                        OpenSettingsStatus.ERROR,
+                        target,
+                        packageName,
+                        "ACTION_OUTCOME_UNKNOWN",
+                        requiresReview = true,
+                    )
+                }
+            }
+        val failure = failed(AndroidOpenSettingsTool.executor(routed).execute(original))
+        assertTrue(failure.requiresReview)
+        assertEquals(listOf(original), seen)
+        assertEquals(0, bridge.settingsCalls)
     }
 
     @Test

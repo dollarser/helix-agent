@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor") // Programmatic window only; its owner supplies the live LayoutParams.
 internal class CrossAppPreviewViewport(
     context: Context,
-    labels: Context,
+    private val labels: Context,
     private val manager: WindowManager,
     private val params: WindowManager.LayoutParams,
     close: () -> Unit,
@@ -154,7 +154,20 @@ internal class CrossAppPreviewViewport(
         return span
     }
 
-    fun render(frame: Bitmap?) {
+    var unavailable = false
+        private set
+
+    fun render(
+        frame: Bitmap?,
+        unavailable: Boolean = false,
+    ) {
+        if (this.unavailable != unavailable) {
+            this.unavailable = unavailable
+            waiting.text =
+                labels.getString(
+                    if (unavailable) R.string.background_preview_unavailable else R.string.background_preview_waiting,
+                )
+        }
         image.setImageBitmap(frame)
         waiting.isVisible = frame == null
         if (frame != null && ratio != frame.width.toFloat() / frame.height) {

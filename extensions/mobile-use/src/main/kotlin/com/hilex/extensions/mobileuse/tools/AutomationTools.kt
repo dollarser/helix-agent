@@ -8,7 +8,6 @@ import com.hilex.core.model.ToolVersion
 import com.hilex.extensions.mobileuse.AutomationTermination
 import com.hilex.extensions.mobileuse.automation.AUTOMATION_MAX_SET_TEXT
 import com.hilex.extensions.mobileuse.automation.AutomationActionResult
-import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationFindQuery
 import com.hilex.extensions.mobileuse.automation.AutomationFindResult
 import com.hilex.extensions.mobileuse.automation.AutomationFindStatus
@@ -51,8 +50,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
@@ -222,7 +219,7 @@ class AutomationTools(
         backend: String,
     ): ToolExecutorResult =
         if (result is ToolExecutorResult.Completed) {
-            result.copy(output = JsonObject((result.output as JsonObject) + ("backend" to JsonPrimitive(backend))))
+            result.withActionOutput(JsonObject((result.output as JsonObject) + ("backend" to JsonPrimitive(backend))))
         } else {
             result
         }
@@ -262,6 +259,7 @@ class AutomationTools(
                     ),
                 )
                 put("waitStatus", JsonPrimitive(result.status.name))
+                waitRecoveryHints[result.status]?.let { put("recoveryHint", JsonPrimitive(it)) }
                 val nodeIndex =
                     observation
                         ?.snapshot
@@ -269,17 +267,6 @@ class AutomationTools(
                         .orEmpty()
                         .associateBy { it.token }
                 put("nodes", JsonArray(result.matches.map { AutomationNodeJson.full(it, nodeIndex) }))
-                if (result.status == AutomationWaitStatus.TIMED_OUT) {
-                    put(
-                        "recoveryHint",
-                        JsonPrimitive(
-                            "The requested condition was not observed before the deadline. " +
-                                "This does not prove the previous action failed; inspect the current state " +
-                                "before selecting another action. Do not repeat unchanged waits " +
-                                "or replay an uncertain effect.",
-                        ),
-                    )
-                }
                 observation?.let { recoveryJson(it, query.packageName).forEach { (key, value) -> put(key, value) } }
                 waitScopeJson(result, query, nodeIndex).forEach { (key, value) -> put(key, value) }
             },
@@ -684,7 +671,7 @@ class AutomationTools(
                 "checked" to bool(),
                 "maxResults" to
                     JsonObject(
-                        integer(1, 50) +
+                        integer(1) +
                             mapOf(
                                 "default" to JsonPrimitive(20),
                                 "description" to
@@ -827,7 +814,12 @@ private fun query(args: JsonObject) =
             } else {
                 AutomationTextMatch.EXACT
             },
-        maxResults = optionalInt(args, "maxResults", 20),
+        maxResults =
+            args["maxResults"]?.let {
+                requireNotNull(
+                    ToolJsonNumbers.positiveWindowOrNull(it, 50),
+                ) { "AUTOMATION_ARGUMENT_INVALID_maxResults" }
+            } ?: 20,
     )
 
 private fun requiredString(

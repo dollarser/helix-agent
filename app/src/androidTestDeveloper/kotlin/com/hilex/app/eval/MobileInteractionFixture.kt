@@ -1,10 +1,12 @@
 package com.hilex.app.eval
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -63,5 +65,12 @@ internal class MobileInteractionFixture {
             SystemClock.sleep(50)
         }
         error("Timed out waiting for $label")
+    }
+}
+
+internal fun fixtureAccessibilityService(): AccessibilityService {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    return checkNotNull(AutomationPermissionCenter(context).accessibilityOverlayContext() as? AccessibilityService) {
+        "Use scripts/run-mobile-pilot.py to prepare and restore the Helix accessibility service"
     }
 }

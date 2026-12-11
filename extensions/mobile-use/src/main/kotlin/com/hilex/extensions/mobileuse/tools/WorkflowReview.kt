@@ -52,9 +52,9 @@ private fun documentOffer(
         if (existing) {
             "Only maintain the document $path. $EDIT_GUIDANCE Delete it only if the whole route is verified obsolete"
         } else if ('/' in path) {
-            "Only maintain the Markdown document $path"
+            "Only create the Markdown document $path. $CREATE_GUIDANCE"
         } else {
-            "Choose a title and create one file at $path/<title>.md with write (no overwrite or append)"
+            "Create one file at $path/<name>.md with write (no overwrite or append). $CREATE_GUIDANCE"
         }
     return PluginReviewOffer(
         "The answer was already delivered. Verify it against this turn's actual observations. " +
@@ -65,6 +65,11 @@ private fun documentOffer(
         tools,
     )
 }
+
+private const val CREATE_GUIDANCE =
+    "Start with YAML frontmatter delimited by --- lines, containing only name (the filename without .md, " +
+        "using lowercase letters, digits and single hyphens) and description (when the route applies). " +
+        "Follow the closing --- with the verified Markdown steps and success check"
 
 private const val EDIT_GUIDANCE =
     "Use edit to add verified steps or success checks, or correct changed steps. Preserve the rest."
@@ -83,7 +88,8 @@ private fun discoveryOffer(
     val conflicting =
         calls.any { call ->
             val ref = call.argsString("path").orEmpty()
-            ref.startsWith(MobileWorkflowPaths.PREFIX) &&
+            val deniedRootRead = !call.succeeded && call.name == "read" && ref == "${MobileWorkflowPaths.PREFIX}."
+            !deniedRootRead && ref.startsWith(MobileWorkflowPaths.PREFIX) &&
                 (call.name in mutations || (call.name in setOf("read", "glob") && ref.substringBefore('/') != path))
         }
     return if (conflicting) {
@@ -91,7 +97,7 @@ private fun discoveryOffer(
     } else {
         PluginReviewOffer(
             "The answer was already delivered. Skip if there is no reusable, verified route, or read $path. " +
-                "If the listing is complete and empty, write one new .md file directly. " +
+                "If the listing is complete and empty, write one new .md file directly. $CREATE_GUIDANCE. " +
                 "Otherwise read a matching listed file. $EDIT_GUIDANCE " +
                 "For a distinct route, glob the exact new " +
                 "Markdown filename and write only after a complete miss. " +

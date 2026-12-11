@@ -1,16 +1,14 @@
 package com.hilex.extensions.mobileuse
 
 import android.content.Context
-import com.hilex.core.policy.AutomationSessionScope
 import com.hilex.core.policy.UserScope
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.PermissionCenterAutomationToolPort
 import com.hilex.extensions.mobileuse.tools.AutomationTools
 import com.hilex.extensions.mobileuse.tools.workflowReviewInstructions
-import com.hilex.extensions.plugin.HelixPlugin
 import com.hilex.extensions.plugin.PluginManifest
 import com.hilex.extensions.plugin.PluginManifestReader
-import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.extensions.plugin.PluginSessionReferences
 import com.hilex.tools.framework.ToolBinding
 import com.hilex.tools.framework.ToolOrigin
 
@@ -29,7 +27,7 @@ class MobileUsePlugin(
     private val callActive: (String, String) -> Boolean = { _, _ -> false },
     private val overlayLocales: () -> android.os.LocaleList = { context.resources.configuration.locales },
     private val enabled: () -> Boolean = { true },
-) : HelixPlugin,
+) : PluginSessionReferences,
     com.hilex.extensions.plugin.PluginApprovalPresentation,
     com.hilex.extensions.plugin.PluginResponseReview {
     override fun reviewInstructions(
@@ -62,6 +60,15 @@ class MobileUsePlugin(
                 },
             ),
         )
+
+    override fun sessionReferences(sessionId: String): List<com.hilex.extensions.skills.SkillDocument> =
+        try {
+            MobileUseWorkflowStore.open(appContext.noBackupFilesDir).skills()
+        } catch (_: java.io.IOException) {
+            emptyList()
+        } catch (_: java.nio.file.DirectoryIteratorException) {
+            emptyList()
+        }
 
     override val requiredInstructions =
         context.assets
@@ -218,6 +225,15 @@ class MobileUsePlugin(
     override fun showApproval(task: com.hilex.extensions.plugin.PluginTaskIdentity) {
         presentationResource?.borrow()?.use { lease ->
             (lease.value as MobileUseOverlay).showApproval(task)
+        }
+    }
+
+    fun backgroundConversation(
+        sessionId: String?,
+        open: com.hilex.extensions.plugin.PluginConversationReturn?,
+    ) {
+        presentationResource?.borrow()?.use { lease ->
+            (lease.value as MobileUseOverlay).backgroundConversation(sessionId, open)
         }
     }
 

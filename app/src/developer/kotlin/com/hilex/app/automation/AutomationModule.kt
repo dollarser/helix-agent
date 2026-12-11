@@ -5,14 +5,17 @@ import androidx.compose.runtime.Composable
 import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
 import com.hilex.core.policy.UserScope
 import com.hilex.extensions.mobileuse.MobileUsePlugin
-import com.hilex.extensions.mobileuse.MobileWorkflowAccess
 import com.hilex.extensions.mobileuse.MobileWorkflowFiles
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayLifecycle
 import com.hilex.extensions.mobileuse.automation.AutomationPrivilegedBackend
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuAutomationBackend
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.extensions.plugin.PluginRegistry
 import com.hilex.feature.conversation.presentation.DisplayExecutionIssue
+import com.hilex.tools.android.LaunchResult
+import com.hilex.tools.android.NavigationReceipt
+import com.hilex.tools.android.RoutedNavigation
 import com.hilex.tools.framework.ToolExecutorResult
 
 /** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
@@ -24,9 +27,14 @@ internal object AutomationModule {
         error is com.hilex.extensions.mobileuse.config.MobileUseConfigurationUnreadable
 
     private var appContext: Context? = null
-    private var runtime: MobileUsePlugin? = null
 
-    @Volatile private var workflowAccess: MobileWorkflowAccess? = null
+    @Volatile private var runtime: MobileUsePlugin? = null
+
+    fun observeBackgroundConversations(application: com.hilex.app.HelixApplication) {
+        application.registerActivityLifecycleCallbacks(BackgroundConversationLifecycle(application) { runtime })
+    }
+
+    @Volatile private var workflowSelection: ((String) -> String?)? = null
     private var settingsStore: MobileUseGrantStore? = null
 
     private fun permissionCenter(context: Context) =
@@ -150,10 +158,9 @@ internal object AutomationModule {
             )
         }
         plugin.permissionCenter.configureConversations(grants, conversationExists, plugin::isAvailable)
-        workflowAccess =
-            MobileWorkflowAccess({ plugins.ready(MobileUsePlugin.PLUGIN_ID) }) { session ->
-                plugin.permissionCenter.conversationGrant(session)?.scope
-            }
+        workflowSelection = { session ->
+            if (plugins.ready(MobileUsePlugin.PLUGIN_ID)) selectionId(session) else null
+        }
         if (plugins.find(com.hilex.extensions.chatreply.ChatReplyPlugin.PLUGIN_ID) == null) {
             plugins.register(
                 com.hilex.extensions.chatreply
@@ -171,10 +178,77 @@ internal object AutomationModule {
             com.hilex.core.policy.GrantState.UNAVAILABLE
         }
 
-    fun workflowScope(session: String) = workflowAccess?.scope(session)
+    object Navigation {
+        fun scope(session: String): UserScope? = settingsStore?.navigationScope(session)
+
+        @Suppress("ReturnCount") // Refuse a changed session scope or unavailable handler before dispatch.
+        fun route(
+            call: com.hilex.tools.framework.ExecutableToolCall,
+            intent: android.content.Intent,
+        ): RoutedNavigation? {
+            val scope = call.sessionId?.let(::scope)
+            if (scope == null && call.authorizationScopeRef == null) return null
+            if (scope == null || scope.toScopeRef() != call.authorizationScopeRef) {
+                return RoutedNavigation(LaunchResult.ERROR, reason = "MOBILE_USE_SCOPE_CHANGED")
+            }
+            val context = checkNotNull(appContext)
+            val pm = context.packageManager
+            val handler = intent.resolveActivity(pm) ?: return RoutedNavigation(LaunchResult.NO_HANDLER)
+            if (!isCallable(context, intent, handler)) {
+                return RoutedNavigation(
+                    LaunchResult.ERROR,
+                    reason = "Handler unavailable within scope; ask the user to open it.",
+                )
+            }
+            var receipt = NavigationReceipt(handlerPackage = handler.packageName)
+            val result =
+                checkNotNull(runtime).permissionCenter.openExternal(call, intent, handler) { actual ->
+                    receipt =
+                        NavigationReceipt(actual.requestedDisplayId, actual.observedDisplayId, handler.packageName)
+                }
+            return if (result.status == AutomationActionStatus.SUCCEEDED) {
+                val reason =
+                    when {
+                        receipt.handoff -> "Android opened the handler on the main display. Ask the user to take over."
+                        receipt.observedDisplayId == null -> "Placement unknown. Observe before continuing."
+                        else -> "Handler observed on the requested display. Verify the page before continuing."
+                    }
+                RoutedNavigation(LaunchResult.LAUNCHED, receipt, reason)
+            } else {
+                RoutedNavigation(
+                    LaunchResult.ERROR,
+                    reason = result.status.name,
+                    requiresReview =
+                        result.status == AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
+                )
+            }
+        }
+
+        private fun isCallable(
+            context: Context,
+            intent: android.content.Intent,
+            handler: android.content.ComponentName,
+        ): Boolean {
+            val candidates =
+                context.packageManager.queryIntentActivities(
+                    intent,
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+                )
+            val activity =
+                candidates
+                    .firstOrNull {
+                        it.activityInfo.packageName == handler.packageName && it.activityInfo.name == handler.className
+                    }?.activityInfo ?: return false
+            return activity.exported && activity.permission?.let {
+                context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } != false
+        }
+    }
+
+    fun workflowSelectionId(session: String): String? = workflowSelection?.invoke(session)
 
     fun workflowFile(call: com.hilex.tools.framework.ExecutableToolCall): com.hilex.tools.framework.ToolExecutorResult =
-        appContext?.let { MobileWorkflowFiles(it.noBackupFilesDir, ::workflowScope).execute(call) }
+        appContext?.let { MobileWorkflowFiles(it.noBackupFilesDir, ::workflowSelectionId).execute(call) }
             ?: ToolExecutorResult.Failed("WORKFLOW_TARGET_NOT_AUTHORIZED", sideEffectFree = true)
 
     fun scopeFor(

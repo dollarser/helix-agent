@@ -1,5 +1,7 @@
 """Host source invariants; not a substitute for emulator behavior acceptance."""
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -9,6 +11,18 @@ EVAL = ROOT / 'app/src/androidTestDeveloper/kotlin/com/hilex/app/eval'
 class AndroidWorldGuardContract(unittest.TestCase):
     def source(self, name):
         return (EVAL / name).read_text()
+
+    def test_real_model_sessions_use_the_built_in_provider(self):
+        for name in ('AndroidWorldPilot', 'AndroidWorldRemaining', 'AndroidWorldGuardRetest',
+                     'AndroidWorldApprovalRetest', 'AndroidWorldApi33Browser',
+                     'AndroidWorldApi33BrowserSafeEvidence', 'BfclPilot', 'BfclFullAccess'):
+            with self.subTest(name=name):
+                source = self.source(name + 'DeviceTest.kt')
+                self.assertIn('val provider = builtInEvaluationProvider()', source)
+                self.assertIn('private val model = BuiltInModel.MODEL_ID', source)
+                self.assertRegex(source, r'chatService\.createSession\([^\n]+, provider, model\)')
+                self.assertNotIn('providerService.delete(', source)
+                self.assertNotIn('providerService.create(', source)
 
     def test_existing_grant_binds_before_scoped_reconnect(self):
         for name in ('AndroidWorldGuardRetestDeviceTest.kt',
@@ -44,16 +58,42 @@ class AndroidWorldGuardContract(unittest.TestCase):
 
     def test_browser_completion_observation_retains_scope_boundary(self):
         source = self.source('AndroidWorldApi33BrowserSafeEvidenceDeviceTest.kt')
-        observation = source.split('val observationPackages =', 1)[1].split('val sessionId =', 1)[0]
-        self.assertIn('"com.helix.agent.developer"', observation)
-        self.assertIn('activePackage in scope.allowedPackages', source)
-        self.assertIn('!scope.allApplications', source)
+        self.assertRegex(source, r'BrowserObservationPackages\.allows\(\s*activePackage,\s*app\.packageName,'
+                                 r'\s*scope\.allowedPackages,\s*scope\.allApplications,?\s*\)')
+        self.assertIn('container.toolPipeline.resolveLatest(name)?.operationClass == ToolOperationClass.READ_ONLY', source)
         self.assertIn('depth <= 100', source)
         self.assertIn('visit(child, inside, depth + 1, path + index)', source)
         self.assertIn('BROWSER_TREE_CHILD_UNAVAILABLE', source)
         self.assertIn('BrowserTaskFileTarget.allowed(selected.fileIdentity(), fileNodes)', source)
         self.assertIn('BROWSER_LOCAL_URI_UNVERIFIED', source)
         self.assertIn('BROWSER_NATIVE_OVERLAY_PRESENT', source)
+
+    def test_browser_observation_checks_both_task_and_session_packages(self):
+        policy = ROOT / 'app/src/androidTestDeveloper/java/com/hilex/app/eval/BrowserObservationPackages.java'
+        with tempfile.TemporaryDirectory() as directory:
+            runner = Path(directory) / 'ObservationProbe.java'
+            runner.write_text("""package com.hilex.app.eval;
+import java.util.Set;
+class ObservationProbe {
+    public static void main(String[] args) {
+        for (int i = 0; i < args.length; i += 3) {
+            System.out.println(BrowserObservationPackages.allows(args[i], "fixture.host",
+                    Set.of(args[i + 1]), Boolean.parseBoolean(args[i + 2])));
+        }
+    }
+}
+""")
+            cases = [
+                ('fixture.host', 'fixture.host', 'false', 'true'),
+                ('fixture.host', 'com.android.chrome', 'false', 'false'),
+                ('other.app', 'other.app', 'false', 'false'),
+                ('com.android.chrome', 'com.android.chrome', 'false', 'true'),
+                ('fixture.host', 'fixture.host', 'true', 'false'),
+            ]
+            subprocess.run(['javac', '-d', directory, policy, runner], check=True)
+            args = [arg for case in cases for arg in case[:3]]
+            result = subprocess.check_output(['java', '-cp', directory, 'com.hilex.app.eval.ObservationProbe', *args], text=True)
+            self.assertEqual([case[3] for case in cases], result.splitlines())
 
     def test_resolver_uses_live_package_and_exact_row_ancestry(self):
         source = self.source('AndroidWorldApi33BrowserSafeEvidenceDeviceTest.kt')

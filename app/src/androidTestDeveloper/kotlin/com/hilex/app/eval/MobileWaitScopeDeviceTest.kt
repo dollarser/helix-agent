@@ -36,14 +36,23 @@ class MobileWaitScopeDeviceTest {
         kotlinx.coroutines.runBlocking {
             app.runtimeRecoveryReady.await()
             OwnedAccessibilityBackend(app).use { backend ->
-                backend.connect()
+                backend.connectForMobileTools()
                 androidx.test.core.app.ActivityScenario.launch(com.hilex.app.MainActivity::class.java).use {
                     MobileInteractionSession(app, setOf(app.packageName, target)).use { session ->
                         val scope = buildJsonObject { put("packageName", target) }
                         val launch = session.output("ui_launch", scope)
                         assertEquals("DISPATCHED", launch.getValue("status").jsonPrimitive.content)
-                        val visible = session.output("ui_wait", scope)
+                        val visible =
+                            session.output(
+                                "ui_wait",
+                                buildJsonObject {
+                                    put("packageName", target)
+                                    put("maxResults", 51)
+                                    put("timeoutMillis", 10_000)
+                                },
+                            )
                         assertWaitSchema(visible)
+                        assertEquals(50, visible.getValue("maxResults").jsonPrimitive.int)
                         assertEquals(
                             visible["status"].toString(),
                             "FOUND",
@@ -59,6 +68,47 @@ class MobileWaitScopeDeviceTest {
                         val missing = session.output("ui_wait", selector)
                         assertEquals("TIMED_OUT", missing.getValue("waitStatus").jsonPrimitive.content)
                     }
+                }
+            }
+        }
+
+    @Test fun oversizedWaitWindowReturnsBothFixtureMatches() =
+        kotlinx.coroutines.runBlocking {
+            app.runtimeRecoveryReady.await()
+            OwnedAccessibilityBackend(app).use { backend ->
+                backend.connectForMobileTools()
+                MobileInteractionSession(app, setOf(target)).use { session ->
+                    val visibleTargets = java.util.concurrent.CompletableFuture<Int>()
+                    launchWaitFixture(
+                        object : android.os.ResultReceiver(null) {
+                            override fun onReceiveResult(
+                                resultCode: Int,
+                                resultData: android.os.Bundle?,
+                            ) {
+                                visibleTargets.complete(resultCode)
+                            }
+                        },
+                    )
+                    assertEquals(2, visibleTargets.get(20, java.util.concurrent.TimeUnit.SECONDS).toInt())
+                    val output =
+                        session.output(
+                            "ui_wait",
+                            buildJsonObject {
+                                put("packageName", target)
+                                put("text", "Wait duplicate target")
+                                put("maxResults", 51)
+                            },
+                        )
+                    assertWaitSchema(output)
+                    InstrumentationRegistry.getArguments().getString("helixBackend")?.let { expected ->
+                        assertEquals(expected, output.getValue("backend").jsonPrimitive.content)
+                    }
+                    assertEquals(50, output.getValue("maxResults").jsonPrimitive.int)
+                    assertEquals(output.toString(), "FOUND", output.getValue("waitStatus").jsonPrimitive.content)
+                    assertEquals(target, output.getValue("targetPackage").jsonPrimitive.content)
+                    assertEquals(2, output.getValue("matchCount").jsonPrimitive.int)
+                    assertEquals(2, output.getValue("returnedNodeCount").jsonPrimitive.int)
+                    assertEquals(2, output.getValue("nodes").jsonArray.size)
                 }
             }
         }
@@ -194,6 +244,17 @@ class MobileWaitScopeDeviceTest {
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
     }
 
+    private fun launchWaitFixture(ready: android.os.ResultReceiver? = null) {
+        app.startActivity(
+            Intent()
+                .setComponent(ComponentName(target, ScrollBoundaryFixtureActivity::class.java.name))
+                .putExtra("densePreview", true)
+                .putExtra("waitScopeTargets", true)
+                .putExtra("waitScopeReady", ready)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+    }
+
     private fun exercise(
         name: String,
         verify: (MobileInteractionSession, JSONObject) -> Unit,
@@ -204,13 +265,7 @@ class MobileWaitScopeDeviceTest {
         val evidence = JSONObject()
         try {
             MobileInteractionSession(app, setOf(target)).use { session ->
-                app.startActivity(
-                    Intent()
-                        .setComponent(ComponentName(target, ScrollBoundaryFixtureActivity::class.java.name))
-                        .putExtra("densePreview", true)
-                        .putExtra("waitScopeTargets", true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-                )
+                launchWaitFixture()
                 fixture.await("dense native fixture ready") {
                     session.output("ui_snapshot")["nodes"]?.jsonArray?.any {
                         it.jsonObject["contentDescription"]?.jsonPrimitive?.content == "Preview label 39"

@@ -33,6 +33,12 @@ class AutomationWaiter(
                 query.checkable == null &&
                 query.checked == null && query.scrollable == null && query.editable == null
         val packagePresence = emptyQuery && query.packageName != null && condition == AutomationWaitCondition.PRESENT
+        val needsQuery = condition == AutomationWaitCondition.PRESENT || condition == AutomationWaitCondition.ABSENT
+        if (needsQuery && emptyQuery &&
+            !packagePresence
+        ) {
+            return AutomationWaitResult(AutomationWaitStatus.INVALID_ARGUMENT)
+        }
         var baseline: String? = null
         var previous: String? = null
         var stableSince = clock.now()
@@ -76,7 +82,6 @@ class AutomationWaiter(
                     return AutomationWaitResult(AutomationWaitStatus.FOUND, observation = latest, pollCount = polls)
                 }
                 val found = AutomationFinder.findAll(snapshot, query)
-                val needsQuery = condition in setOf(AutomationWaitCondition.PRESENT, AutomationWaitCondition.ABSENT)
                 if (found == null && (needsQuery || !emptyQuery)) {
                     return AutomationWaitResult(
                         AutomationWaitStatus.INVALID_ARGUMENT,

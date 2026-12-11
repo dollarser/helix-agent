@@ -91,8 +91,11 @@ class MobileUseToolContractsTest {
                 .findAll(reference)
                 .map { Json.parseToJsonElement(it.groupValues[1]).jsonObject }
                 .first { "content" in it }
-        assertTrue(example["path"]?.jsonPrimitive?.content?.startsWith(MobileWorkflowPaths.PREFIX) == true)
-        assertTrue(MobileWorkflowFormat.validBody(example.getValue("content").jsonPrimitive.content))
+        val path = example.getValue("path").jsonPrimitive.content
+        val name = path.substringAfterLast('/').removeSuffix(".md")
+        val pkg = path.removePrefix(MobileWorkflowPaths.PREFIX).substringBefore('/')
+        assertTrue(path == MobileWorkflowPaths.document(pkg, name))
+        assertTrue(MobileWorkflowFormat.skill(name, example.getValue("content").jsonPrimitive.content) != null)
     }
 
     @Test fun displayReleaseGuidanceDoesNotPromiseActivityDestructionOrConfirmedRetention() {
@@ -118,6 +121,7 @@ class MobileUseToolContractsTest {
             "current request",
             "scope:mobile-use:",
             "first app action",
+            "skills_read",
             "unchanged",
             "ACTION_OUTCOME_UNKNOWN",
             "actual attached pixels",

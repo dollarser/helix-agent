@@ -14,6 +14,8 @@ internal class AutomationPrivilegedNavigation(
         backend: AutomationPrivilegedBackend,
         launchPackage: String? = null,
         globalAction: AutomationGlobalAction? = null,
+        navigation: ExternalNavigation? = null,
+        received: (ExternalNavigationReceipt) -> Unit = {},
     ): AutomationActionResult =
         AutomationServiceController.withPhysicalOperation {
             require((launchPackage != null) != (globalAction != null))
@@ -56,8 +58,10 @@ internal class AutomationPrivilegedNavigation(
                             target = target,
                             launchPackage = launchPackage,
                             globalAction = globalAction,
+                            navigation = navigation,
                         ),
                     ) { grantFor(call) == grant }
+                    .also { it.navigation?.let(received) }
                     .action ?: result(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
             } finally {
                 invalidate()
