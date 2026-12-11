@@ -286,7 +286,6 @@ class McpOAuthCoordinator(
 
     companion object {
         private val ADMISSION_LOCK = Any()
-        const val DEFAULT_REDIRECT_URI = "helix://oauth/mcp/callback"
 
         fun tokenAlias(serverId: String): String = "mcp.$serverId.oauth.token"
     }

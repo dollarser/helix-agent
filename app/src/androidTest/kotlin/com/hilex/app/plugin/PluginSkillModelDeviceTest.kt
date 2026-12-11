@@ -2,18 +2,16 @@ package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -21,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Explicit loopback model profile; reads synthetic/native guidance only, no phone actions. */
+/** Built-in inference on synthetic and native guidance. */
 class PluginSkillModelDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
@@ -29,26 +27,12 @@ class PluginSkillModelDeviceTest {
     @Suppress("LongMethod") // One explicit profile, bounded real task, assertions and owned cleanup.
     fun modelReadsTheSelectedNativeGuideThroughNormalSkillTools() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Plugin skill fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var session: String? = null
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 val id = c.chatService.createSession("Native guide model fixture", provider, model)
                 session = id
                 c.pluginService.selectFromUser(id, "bundled-plugin:chat-reply", true)
@@ -88,7 +72,6 @@ class PluginSkillModelDeviceTest {
                     c.chatService.closeSession()
                     c.storage.deleteSessionPermanently(it)
                 }
-                c.providerService.delete(provider)
             }
         }
 }

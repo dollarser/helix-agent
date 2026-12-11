@@ -12,11 +12,11 @@ internal suspend fun resourcePage(
     sourceBinding: String,
     checkCurrent: () -> Unit,
 ): McpResourcePage {
-    val sourceHash = hashFields(listOf(sourceBinding, templates.toString()))
-    val token = resourceContinuation(continuation, sourceBinding, templates)
+    val sourceHash by lazy(LazyThreadSafetyMode.NONE) { resourceSourceHash(sourceBinding, templates) }
+    val token = resourceContinuation(continuation) { sourceHash }
     val target = token?.page ?: 0
     var cursor: String? = null
-    var hash = hashFields(listOf(sourceHash))
+    var hash: String? = null
     val cursors = mutableSetOf<String>()
     var scannedBytes = 0L
     for (index in 0..target) {
@@ -31,15 +31,12 @@ internal suspend fun resourcePage(
                     .toLong()
             }
         requireResourcePage(scannedBytes <= 1048576, ResourceListingFailure.LIMIT_EXCEEDED)
-        hash = hashFields(listOf(hash, page.entries.toString()))
+        if (index == target && page.nextCursor == null) return page
+        hash = hashFields(listOf(hash ?: hashFields(listOf(sourceHash)), page.entries.toString()))
         if (index == target) {
-            val next =
-                page.nextCursor?.let {
-                    requireResourcePage(it !in cursors, ResourceListingFailure.CURSOR_CYCLE)
-                    requireResourcePage(target < 15, ResourceListingFailure.LIMIT_EXCEEDED)
-                    "1:${target + 1}:$hash:$sourceHash"
-                }
-            return page.copy(nextCursor = next)
+            requireResourcePage(page.nextCursor !in cursors, ResourceListingFailure.CURSOR_CYCLE)
+            requireResourcePage(target < 15, ResourceListingFailure.LIMIT_EXCEEDED)
+            return page.copy(nextCursor = "1:${target + 1}:$hash:$sourceHash")
         }
         if (index == target - 1) {
             requireResourcePage(hash == token?.precedingHash, ResourceListingFailure.LISTING_CHANGED)
@@ -52,6 +49,11 @@ internal suspend fun resourcePage(
 
 /** One source identity for both host-token admission and production page generation. */
 internal fun resourceSourceBinding(config: McpServerConfig): String = config.id.value + "\n" + config.endpoint.full
+
+internal fun resourceSourceHash(
+    sourceBinding: String,
+    templates: Boolean,
+): String = hashFields(listOf(sourceBinding, templates.toString()))
 
 internal data class ResourceContinuation(
     val page: Int,
@@ -75,8 +77,7 @@ internal class ResourceCursorException(
 /** Only the model-facing host token accepts empty as first page; remote cursors remain opaque. */
 internal fun resourceContinuation(
     continuation: String?,
-    sourceBinding: String,
-    templates: Boolean,
+    sourceHash: () -> String,
 ): ResourceContinuation? {
     if (continuation == null || continuation.isEmpty()) return null
     val token = continuation.split(':')
@@ -86,7 +87,7 @@ internal fun resourceContinuation(
     requireHostContinuation(syntaxValid && page in 1..15 && token[1] == page.toString())
     requireHostContinuation(hash.matches(token[2]) && hash.matches(token[3]))
     requireHostContinuation(
-        token[3] == hashFields(listOf(sourceBinding, templates.toString())),
+        token[3] == sourceHash(),
         ResourceCursorFailure.SOURCE_CHANGED,
     )
     return ResourceContinuation(requireNotNull(page), token[2])

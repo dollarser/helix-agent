@@ -21,6 +21,53 @@ class McpToolCancellationTest {
     @Test
     fun deadlineReleasesInFlightToolStream() = verifyCancellation(interrupt = false)
 
+    @Test fun remoteWriteRepliesAfterCallerHasSettledCancellation() {
+        val writes =
+            java.util.concurrent.atomic
+                .AtomicInteger()
+        val written = CountDownLatch(1)
+        val releaseReply = CountDownLatch(1)
+        val attemptedReply = CountDownLatch(1)
+        McpFixture(
+            beforeToolReply = {
+                writes.incrementAndGet()
+                written.countDown()
+                check(releaseReply.await(15, TimeUnit.SECONDS))
+            },
+            afterToolReplyAttempt = attemptedReply::countDown,
+        ).use { fixture ->
+            val executor = Executors.newSingleThreadExecutor()
+            val settled = CountDownLatch(1)
+            val failure = AtomicReference<Exception?>()
+            try {
+                val worker =
+                    executor.submit {
+                        try {
+                            caller(fixture).call(call(30), "write")
+                        } catch (error: Exception) {
+                            failure.set(error)
+                        } finally {
+                            settled.countDown()
+                        }
+                    }
+                assertTrue(written.await(5, TimeUnit.SECONDS))
+                assertTrue(worker.cancel(true))
+                assertTrue(settled.await(5, TimeUnit.SECONDS))
+                releaseReply.countDown()
+                assertTrue(attemptedReply.await(5, TimeUnit.SECONDS))
+                val interrupted = failure.get() as McpCallInterruption
+                assertTrue(interrupted.requestSent)
+                assertEquals(1, interrupted.connectionAttempts)
+                assertEquals(1, fixture.toolRequestBodies.size)
+                assertEquals(1, writes.get())
+            } finally {
+                releaseReply.countDown()
+                executor.shutdownNow()
+                assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+            }
+        }
+    }
+
     private fun verifyCancellation(interrupt: Boolean) {
         McpFixture(holdToolStream = true).use { fixture ->
             val executor = Executors.newSingleThreadExecutor()

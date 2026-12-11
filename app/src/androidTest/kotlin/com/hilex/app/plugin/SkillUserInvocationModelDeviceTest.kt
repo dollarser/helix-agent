@@ -2,20 +2,18 @@ package com.hilex.app.plugin
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.extensions.plugin.PluginPackageReader
 import com.hilex.feature.conversation.input.ChatSubmission
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,26 +27,13 @@ class SkillUserInvocationModelDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
     @Test
-    @Suppress("LongMethod") // Explicit bounded loopback profile and synthetic package ownership.
+    @Suppress("LongMethod") // Bounded built-in evaluation with an owned synthetic package.
     fun onlyTrustedAcceptedInputMakesUserOnlySkillReadable() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Invocation fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             val name = "user-flow-${UUID.randomUUID()}"
             val bundle =
                 PluginPackageReader().parse(
@@ -62,7 +47,6 @@ class SkillUserInvocationModelDeviceTest {
                             ).toByteArray(),
                     ),
                 )
-            check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
             val installed = c.pluginService.install(bundle, "fixture:$name")
             val id = c.chatService.createSession("Invocation model fixture", provider, model)
             val key = installed.skills.single()
@@ -110,7 +94,6 @@ class SkillUserInvocationModelDeviceTest {
                     .filter { it.id == installed.id }
                     .forEach(c.pluginService::remove)
                 c.storage.deleteSessionPermanently(id)
-                c.providerService.delete(provider)
             }
         }
 }

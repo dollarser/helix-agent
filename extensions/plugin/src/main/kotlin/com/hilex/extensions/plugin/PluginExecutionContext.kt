@@ -2,6 +2,7 @@ package com.hilex.extensions.plugin
 
 import com.hilex.core.policy.DataOrigin
 import com.hilex.core.policy.UserScope
+import com.hilex.extensions.skills.SkillSource
 import com.hilex.tools.framework.ToolDescriptor
 
 /** Trusted native contributions. Actual execution must still pass the normal Dispatcher. */
@@ -51,12 +52,11 @@ fun PluginRegistry.contentContributions(
     sessionId: String,
     turnId: String? = null,
 ): List<PluginContentContribution> {
-    val eligible =
+    val eligibleItems =
         repository
             .listForModel(sessionId, turnId)
             .filter { it.enabled }
-            .map { it.key }
-            .toSet()
+    val eligible = eligibleItems.map { it.key }.toSet()
     val owners = selectedContentOwners(sessionId)
 
     fun key(document: com.hilex.extensions.skills.SkillDocument) =
@@ -79,10 +79,14 @@ fun PluginRegistry.contentContributions(
             val document = repository.inspect(item.key)
             item.catalogContribution(document)?.let(::add)
         }
-        owners.forEach { (owner, plugin) ->
-            plugin.scopedSkills().filter { key(it) in eligible }.forEach { document ->
-                add(PluginContentContribution.SkillCatalog(key(document), document.catalogEntry.description, owner))
-            }
+        owners.forEach { (owner, _) ->
+            eligibleItems
+                .filter {
+                    it.key.source == SkillSource.BUILT_IN &&
+                        it.key.ownerId == owner.pluginId
+                }.forEach { item ->
+                    add(PluginContentContribution.SkillCatalog(item.key, item.description, owner))
+                }
         }
         turnId?.let { turn ->
             repository

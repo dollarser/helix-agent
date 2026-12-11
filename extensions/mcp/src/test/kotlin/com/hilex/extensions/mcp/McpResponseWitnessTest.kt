@@ -34,6 +34,7 @@ class McpResponseWitnessTest {
                     }.exceptionOrNull()
                 assertTrue(result is McpProtocolResponseException)
                 assertEquals(code, (result as McpProtocolResponseException).code)
+                assertEquals("tools/call", result.method)
                 assertSame(failure, result.cause)
                 assertFalse(result.message!!.contains("server-secret"))
             }

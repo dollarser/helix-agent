@@ -11,12 +11,12 @@ import com.hilex.app.MainActivity
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.eval.AutomationEvaluationActivity
 import com.hilex.app.eval.MobileUseEvaluationSelection
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
@@ -87,8 +87,8 @@ class ProgressiveSkillModelDeviceTest {
     ) =
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
-            val providerProfile = args.getString("progressiveProfile") ?: "qwen"
-            require(providerProfile in setOf("qwen", "codex"))
+            val providerProfile = args.getString("progressiveProfile") ?: "builtin"
+            require(providerProfile in setOf("builtin", "codex"))
             val backend = args.getString("pluginSkillBackend") ?: "accessibility"
             require(backend in setOf("accessibility", "root", "shizuku"))
             require(backend == "accessibility" || kind == "mobile")
@@ -104,37 +104,21 @@ class ProgressiveSkillModelDeviceTest {
                     ) { "Hint comparison requires the same observation verifier" }
                     it == "true"
                 } ?: postObservation
-            val port =
-                if (providerProfile ==
-                    "qwen"
-                ) {
-                    requireNotNull(args.getString("pluginSkillPort")).toInt()
-                } else {
-                    null
-                }
-            val model = requireNotNull(args.getString("pluginSkillModel"))
-            val provider =
-                if (providerProfile == "codex") {
-                    com.hilex.app.provider.SubscriptionProviderModule.CODEX_ID
-                } else {
-                    c.providerService.create(
-                        ProviderDraft(
-                            "generic-openai",
-                            "Progressive fixture",
-                            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                            NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                            model,
-                            "{}",
-                            false,
-                        ),
-                        null,
-                    )
-                }
+            val model: String
+            val provider: String
+            if (providerProfile == "codex") {
+                model = requireNotNull(args.getString("pluginSkillModel"))
+                provider = com.hilex.app.provider.SubscriptionProviderModule.CODEX_ID
+            } else {
+                requireLiveEvaluation()
+                model = BuiltInModel.MODEL_ID
+                provider = builtInEvaluationProvider()
+            }
 
             val controls = c.runControlStore.current
             val outcomes = mutableListOf<Boolean>()
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+                if (providerProfile == "codex") check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.firstLaunch.markSeen()
                 try {
@@ -234,7 +218,7 @@ class ProgressiveSkillModelDeviceTest {
                                             backend,
                                             center.preferredClickBackend().name.lowercase(),
                                         )
-                                        if (backend == "accessibility") ownedBackend.connect()
+                                        if (backend == "accessibility") ownedBackend.connectAccessibilityOnly()
                                         println("PROGRESSIVE_BACKEND_CONFIRMED=$backend")
                                         val packages = setOf(app.packageName, "${app.packageName}.test")
                                         check(selection.select(session, packages, false))
@@ -498,7 +482,6 @@ class ProgressiveSkillModelDeviceTest {
             } finally {
                 if (backend == "root") DeviceAccess.disconnectRoot("mobile-use")
                 ownedBackend.close()
-                if (providerProfile == "qwen") c.providerService.delete(provider)
                 c.runControlStore.setMode(controls.mode)
                 c.runControlStore.setReasoning(controls.reasoning)
                 c.runControlStore.setBudgets(controls.budgets)

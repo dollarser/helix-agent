@@ -3,7 +3,9 @@ package com.hilex.app.mcp.oauth
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.openTestSessionControl
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SecretAlias
@@ -114,27 +116,11 @@ class PublicRemoteNotesOAuthDeviceTest {
         pluginId: String,
         serverId: String,
     ) {
-        val args = InstrumentationRegistry.getArguments()
-        val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-        val model = requireNotNull(args.getString("pluginSkillModel"))
-        val provider =
-            c.providerService.create(
-                com.hilex.app.provider.ProviderDraft(
-                    null,
-                    "Owned public MCP fixture",
-                    com.hilex.core.model.ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                    com.hilex.core.model.NormalizedEndpoint
-                        .parse("http://127.0.0.1:$port/v1"),
-                    model,
-                    "{}",
-                    false,
-                ),
-                null,
-            )
+        val model = BuiltInModel.MODEL_ID
+        val provider = builtInEvaluationProvider()
         var ownedSession: String? = null
         val controls = c.runControlStore.current
         try {
-            check(c.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
             val session = c.chatService.createSession("Owned public MCP read", provider, model)
             ownedSession = session
             c.pluginService.selectFromUser(session, pluginId, true)
@@ -194,7 +180,6 @@ class PublicRemoteNotesOAuthDeviceTest {
                 c.chatService.closeSession()
                 c.storage.deleteSessionPermanently(session)
             }
-            c.providerService.delete(provider)
             c.runControlStore.setMode(controls.mode)
             c.runControlStore.setReasoning(controls.reasoning)
             c.runControlStore.setBudgets(controls.budgets)

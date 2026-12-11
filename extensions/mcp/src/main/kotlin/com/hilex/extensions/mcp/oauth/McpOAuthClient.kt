@@ -15,7 +15,6 @@ import okhttp3.Dns
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
 import java.net.Proxy
 import java.net.URLEncoder
 import java.net.UnknownHostException
@@ -511,7 +510,6 @@ class McpOAuthClient(
 
     companion object {
         const val MAX_TOKEN_RESPONSE_BYTES = 65_536
-        const val MAX_ERROR_BYTES = 1_024
 
         fun defaultHttpClient(): OkHttpClient =
             OkHttpClient

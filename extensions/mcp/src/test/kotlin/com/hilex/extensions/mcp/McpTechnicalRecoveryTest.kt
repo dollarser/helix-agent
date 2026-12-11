@@ -65,6 +65,7 @@ class McpTechnicalRecoveryTest {
                             override suspend fun connect(endpointUrl: String): McpClientSession {
                                 attempts++
                                 throw McpProtocolResponseException(
+                                    "initialize",
                                     -32602,
                                     java.net.SocketException("not a retry signal"),
                                 )

@@ -5,12 +5,12 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
@@ -19,7 +19,6 @@ import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.extensions.plugin.PluginPackageReader
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -44,23 +43,11 @@ class PluginFileWorkflowModelDeviceTest {
     fun selectedWorkflowRecoversMissingInputAndVerifiesSavedTotals() =
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             val manifestPath = manifestPath(args.getString("pluginFileFormat"))
             val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "File workflow fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             val name = "file-flow-${UUID.randomUUID()}"
             val bundle =
                 PluginPackageReader().parse(
@@ -88,7 +75,6 @@ class PluginFileWorkflowModelDeviceTest {
             var session: String? = null
             var directory: File? = null
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 val installed = c.pluginService.install(bundle, "fixture:$name")
                 installedId = installed.id
                 val id = c.chatService.createSession("File workflow fixture", provider, model)
@@ -185,7 +171,6 @@ class PluginFileWorkflowModelDeviceTest {
                     .filter { it.id == installedId }
                     .forEach(c.pluginService::remove)
                 directory?.deleteRecursively()
-                c.providerService.delete(provider)
             }
         }
 

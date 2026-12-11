@@ -1,8 +1,6 @@
 <resources>
     <string name="plugin_origin_bundled">内置插件</string>
     <string name="plugin_origin_installed">已安装插件</string>
-    <string name="plugin_status_enabled">已启用</string>
-    <string name="plugin_status_disabled">已停用</string>
     <string name="plugins_empty">尚未安装插件，可在市场查找或导入自己的插件。</string>
     <string name="plugins_no_matches">没有匹配的插件</string>
     <string name="plugin_components_summary">%1$d 个技能 · %2$d 个连接</string>
@@ -16,7 +14,6 @@
     <string name="plugin_required_guidance">必要指导</string>
     <string name="plugin_version">版本：%1$s</string>
     <string name="plugin_remove_title">移除“%1$s”？</string>
-    <string name="plugin_component_status">组件状态</string>
     <string name="plugin_technical_details">诊断信息</string>
     <string name="plugin_package_hash">安装指纹：%1$s</string>
     <string name="plugin_component_identifier">组件标识：%1$s</string>

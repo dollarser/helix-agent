@@ -41,6 +41,11 @@ interface HelixPlugin {
     fun tools(): List<com.hilex.tools.framework.ToolBinding>
 }
 
+/** Optional, model-readable content. The implementation must recheck its session scope on every lookup. */
+interface PluginSessionReferences : HelixPlugin {
+    fun sessionReferences(sessionId: String): List<SkillDocument>
+}
+
 data class PluginContents(
     val tools: List<Pair<String, String>>,
     val skills: List<SkillDocument>,
@@ -58,20 +63,48 @@ class PluginRegistry(
     private val registrations = LinkedHashMap<String, AutoCloseable>()
 
     /** Capture anew for each display request; ready()/execution entry points remain live and uncached. */
-    fun nativeContentSnapshot(sessionId: String): List<NativeContentSnapshot> =
+    fun nativeContentSnapshot(
+        sessionId: String,
+        references: List<SkillDocument> = sessionReferences(sessionId),
+    ): List<NativeContentSnapshot> =
         synchronized(catalog.mutationLock) {
             factories.mapNotNull { (id, plugin) ->
                 val owner = catalog.find(id) ?: return@mapNotNull null
+                val available = ready(id)
+                val selected = catalog.selectionId(sessionId, id) != null
+                val extra = references.filter { available && selected && it.catalogEntry.ownerId == id }
                 NativeContentSnapshot(
                     owner,
-                    ready(id),
-                    catalog.selectionId(sessionId, id) != null,
+                    available,
+                    selected,
                     selectionError(id),
                     plugin.requiredInstructions,
-                    plugin.scopedSkills(),
+                    plugin.scopedSkills() + extra,
                 )
             }
         }
+
+    /** Mutable reference data is scoped to a selected runtime and excluded from its registration fingerprint. */
+    fun sessionReferences(sessionId: String): List<SkillDocument> {
+        val selected =
+            synchronized(catalog.mutationLock) {
+                factories.values.filterIsInstance<PluginSessionReferences>().mapNotNull { provider ->
+                    val id = provider.manifest.name
+                    catalog.selectionId(sessionId, id)?.takeIf { ready(id) }?.let { provider to it }
+                }
+            }
+        return selected.flatMap { (plugin, selection) ->
+            val docs = plugin.sessionReferences(sessionId)
+            val id = plugin.manifest.name
+            synchronized(catalog.mutationLock) {
+                if (docs.isNotEmpty() && selection == catalog.selectionId(sessionId, id) && ready(id)) {
+                    plugin.scopedSkills(docs)
+                } else {
+                    emptyList()
+                }
+            }
+        }
+    }
 
     private data class ExposureProjection(
         val state: NativePluginState,
@@ -409,9 +442,9 @@ class PluginRegistry(
 }
 
 /** Owner identity is supplied by the trusted host, never by shared raw document metadata. */
-internal fun HelixPlugin.scopedSkills(): List<SkillDocument> {
+internal fun HelixPlugin.scopedSkills(documents: List<SkillDocument> = skills): List<SkillDocument> {
     require(PortablePluginManifest.validName(manifest.name)) { "PLUGIN_NAME_INVALID" }
-    return skills.map { document ->
+    return documents.map { document ->
         require(document.catalogEntry.source == com.hilex.extensions.skills.SkillSource.BUILT_IN) {
             "PLUGIN_NATIVE_SKILL_SOURCE_INVALID"
         }

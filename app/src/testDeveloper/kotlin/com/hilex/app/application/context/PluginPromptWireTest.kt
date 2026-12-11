@@ -117,11 +117,11 @@ class PluginPromptWireTest {
     ) {
         val cues =
             listOf(
-                "reuse a relevant note already in context",
-                "scope:mobile-use:",
-                "Once verified, edit a related note you read",
-                "correct changed steps",
-                "Write distinct routes separately",
+                "Before the first app action, check the shared Skill catalog",
+                "load a match with skills_read",
+                "Read the original scope:mobile-use: note before editing steps or checks",
+                "Preserve the rest",
+                "Write distinct reusable routes separately",
             )
         for (cue in cues) {
             assertEquals("$state: $cue", enabled, cue in system)

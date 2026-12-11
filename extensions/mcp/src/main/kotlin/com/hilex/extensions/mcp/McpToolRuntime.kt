@@ -58,11 +58,12 @@ class McpToolRuntime(
             try {
                 ensureNotCancelled(call.cancel.isCancelled(), "network start")
                 if (resourceOperation && serverToolName in setOf("list_mcp_resources", "list_mcp_resource_templates")) {
-                    resourceContinuation(
-                        call.args["cursor"]?.jsonPrimitive?.content,
-                        resourceSourceBinding(config),
-                        serverToolName == "list_mcp_resource_templates",
-                    )
+                    resourceContinuation(call.args["cursor"]?.jsonPrimitive?.content) {
+                        resourceSourceHash(
+                            resourceSourceBinding(config),
+                            serverToolName == "list_mcp_resource_templates",
+                        )
+                    }
                 }
                 val remainingMillis = Duration.between(java.time.Instant.now(), call.deadline).toMillis()
                 require(remainingMillis > 0)

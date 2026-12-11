@@ -2,26 +2,24 @@ package com.hilex.app.marketplace
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.plugin.PluginService
 import com.hilex.app.profile.ChannelCapabilities
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.InAppMcpServer
-import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.repository.MessageRepository
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -33,7 +31,7 @@ import org.junit.Test
 import java.nio.file.Files
 import java.util.UUID
 
-/** Explicit live model profile, foreign Skill guidance and real loopback MCP; no user accounts. */
+/** Built-in model with imported Skill guidance and a loopback MCP fixture. */
 class MarketplaceReuseModelDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
@@ -41,25 +39,11 @@ class MarketplaceReuseModelDeviceTest {
     @Suppress("LongMethod", "NestedBlockDepth") // One owned import/model journey and complete cleanup.
     fun modelUsesImportedGuideAndCurrentMcpName() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
+            requireLiveEvaluation()
             require(ChannelCapabilities.ADVANCED_AVAILABLE) { "Loopback MCP fixture requires Developer" }
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            val model = BuiltInModel.MODEL_ID
             val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
-            removeInterruptedFixtureProvider(c, args.getString("marketOrphanProviderId"))
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Market reuse fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             val root =
                 Files.createTempDirectory(
                     ApplicationProvider.getApplicationContext<HelixApplication>().cacheDir.toPath(),
@@ -74,7 +58,6 @@ class MarketplaceReuseModelDeviceTest {
                 server.start()
                 val origin = "http://127.0.0.1:${server.port}"
                 try {
-                    check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                     val entries =
                         mapOf(
                             ".claude-plugin/marketplace.json" to
@@ -166,22 +149,10 @@ class MarketplaceReuseModelDeviceTest {
                     stopOwnedSession(c, session)
                     removeOwnedPlugin(c.pluginService, installedId)
                     c.lanScopeStore.remove(origin)
-                    c.providerService.delete(provider)
                     Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
                 }
             }
         }
-
-    private suspend fun removeInterruptedFixtureProvider(
-        c: AppContainer,
-        id: String?,
-    ) {
-        if (id == null) return
-        val owned = requireNotNull(c.storage.providerConfigs.find(id))
-        require(owned.displayName == "Market reuse fixture" && owned.secretAlias == null)
-        require(owned.endpoint == "http://127.0.0.1:30008/v1")
-        c.providerService.delete(id)
-    }
 
     private fun verifyCalls(
         calls: List<ToolCallEntity>,

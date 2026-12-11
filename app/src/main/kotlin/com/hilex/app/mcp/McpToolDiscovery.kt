@@ -374,6 +374,7 @@ internal class McpToolDiscovery(
                 version = ToolVersion(1),
                 description =
                     "Find a missing tool by purpose (e.g. {\"query\":\"create issue\"}) or exact registered name. " +
+                        "Results are ranked matches, not a catalog listing; narrow the query for a missing tool. " +
                         "Keep any requested service in the query. Choose a matching source and use its returned name " +
                         "with the schema exposed in the next model request.",
                 inputSchema = Json.parseToJsonElement(INPUT).jsonObject,
@@ -386,7 +387,7 @@ internal class McpToolDiscovery(
                 executionTarget = ExecutionTargetType.LOCAL_ANDROID,
                 origin = ToolOrigin.BuiltInOrigin,
                 discovery = ToolDiscoveryHints(category = "tools"),
-            ).withModelInputShape("additionalProperties", fieldDescriptions = true)
+            ).withModelInputShape("additionalProperties", "limit.minimum", fieldDescriptions = true)
 
         registry.register(
             descriptor,
@@ -405,7 +406,7 @@ internal class McpToolDiscovery(
                             if ("limit" !in call.args) {
                                 8
                             } else {
-                                ToolJsonNumbers.intOrNull(call.args["limit"])
+                                ToolJsonNumbers.positiveWindowOrNull(call.args["limit"], WINDOW)
                                     ?: return ToolExecutorResult.Failed(
                                         "MCP_DISCOVERY_LIMIT_INVALID",
                                         sideEffectFree = true,
@@ -455,7 +456,7 @@ internal class McpToolDiscovery(
         private const val CATALOG_BYTES = 4096
 
         @Suppress("ktlint:standard:max-line-length", "MaxLineLength")
-        private const val INPUT = """{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":200},"limit":{"type":"integer","minimum":1,"maximum":16},"source":{"type":"string","minLength":1,"maxLength":200,"description":"Exact catalog owner filter (e.g. mcp:<id>). Omit unless known. For saved/live log storage use read_log."},"category":{"type":"string","minLength":1,"maxLength":200,"description":"Exact category copied from the tool catalog. Omit to search all categories."}},"required":["query"],"additionalProperties":false}"""
+        private const val INPUT = """{"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":200},"limit":{"type":"integer","minimum":1,"description":"Requested result count (default 8); at most $WINDOW matches are returned."},"source":{"type":"string","minLength":1,"maxLength":200,"description":"Exact catalog owner filter (e.g. mcp:<id>). Omit unless known. For saved/live log storage use read_log."},"category":{"type":"string","minLength":1,"maxLength":200,"description":"Exact category copied from the tool catalog. Omit to search all categories."}},"required":["query"],"additionalProperties":false}"""
 
         @Suppress("ktlint:standard:max-line-length", "MaxLineLength")
         private const val OUTPUT = """{"type":"object","properties":{"schemaAvailability":{"type":"string","enum":["next_request"]},"status":{"type":"string","enum":["matched","no_matches"]},"retryHint":{"type":"string","maxLength":512},"tools":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"source":{"type":"string"},"category":{"type":"string"}},"required":["name","description","source","category"],"additionalProperties":false}}},"required":["schemaAvailability","status","tools"],"additionalProperties":false}"""

@@ -8,11 +8,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 
-internal fun ToolSchema.sha256(maxBytes: Int): String {
-    val canonical = toBoundedJson(maxBytes).canonicalJson()
-    return canonical.toByteArray(Charsets.UTF_8).sha256()
-}
-
 internal fun ToolSchema.toBoundedJson(maxBytes: Int): JsonObject {
     val json = McpJson.encodeToJsonElement(ToolSchema.serializer(), this) as JsonObject
     val canonical = json.canonicalJson()

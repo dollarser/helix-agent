@@ -71,9 +71,6 @@ class McpStorageBridge(
         return load(id)
     }
 
-    fun enabledToolNames(id: String): Set<String> =
-        capabilities.listByServer(id).filter { it.kind == "tool" && it.enabled }.mapTo(linkedSetOf()) { it.name }
-
     fun setEnabledTools(
         id: String,
         names: Set<String>,

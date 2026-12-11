@@ -55,7 +55,7 @@ internal fun resourceFailureFeedback(
 
         protocol != null -> {
             code = "JSON_RPC_ERROR"
-            guidance = protocolGuidance(protocol.code)
+            guidance = protocol.guidance()
         }
 
         else -> {
@@ -78,9 +78,29 @@ internal fun resourceFailureFeedback(
     )
 }
 
-private fun protocolGuidance(code: Int): String =
+private fun McpProtocolResponseException.guidance(): String =
     when (code) {
-        -32602 -> "Server rejected parameters (-32602). Correct arguments; omit cursor to restart listing."
-        -32601 -> "Server does not support this method (-32601). Inspect its supported capabilities."
-        else -> "Server returned JSON-RPC error $code. Check server configuration and request before retrying."
+        -32602 -> {
+            when (method) {
+                "resources/list", "resources/templates/list" -> {
+                    "Server rejected parameters (-32602). Correct arguments; omit cursor to restart listing."
+                }
+
+                "tools/call" -> {
+                    "Server rejected parameters (-32602). Check arguments against the tool input schema."
+                }
+
+                else -> {
+                    "Server rejected parameters (-32602). Check the parameters for this method."
+                }
+            }
+        }
+
+        -32601 -> {
+            "Server does not support this method (-32601). Inspect its supported capabilities."
+        }
+
+        else -> {
+            "Server returned JSON-RPC error $code. Check server configuration and request before retrying."
+        }
     }

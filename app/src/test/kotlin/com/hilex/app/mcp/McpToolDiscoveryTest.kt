@@ -22,7 +22,10 @@ import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -509,6 +512,30 @@ class McpToolDiscoveryTest {
         assertEquals(listOf("mcp_catalog_tool_499"), found.map { it.name.value })
         assertEquals(listOf(search) + found, discovery.visible("session", registry.all()))
         assertEquals(listOf(search), discovery.visible("other", registry.all()))
+    }
+
+    @Test
+    fun requestedLimitCapsResultsWithoutRejectingLargerIntegers() {
+        catalog(24)
+
+        fun tools(limit: String = ""): JsonArray {
+            val args = """{"query":"catalog"$limit}"""
+            val validation = ToolSchemaValidator.validate(search.inputSchema, Json.parseToJsonElement(args))
+            assertEquals(ToolSchemaValidation.Valid, validation)
+            return executeSearch(registry, args).getValue("tools").jsonArray
+        }
+
+        val full = tools(",\"limit\":16")
+        assertEquals(16, full.size)
+        assertEquals(full.take(8), tools().toList())
+        assertEquals(full.take(5), tools(",\"limit\":5").toList())
+        for (number in listOf("20", "1e100")) {
+            assertEquals(full, tools(",\"limit\":$number"))
+        }
+        for (invalid in listOf("0", "-1", "1.5", "\"20\"")) {
+            val args = Json.parseToJsonElement("""{"query":"catalog","limit":$invalid}""")
+            assertFalse(ToolSchemaValidator.validate(search.inputSchema, args) == ToolSchemaValidation.Valid)
+        }
     }
 
     @Test

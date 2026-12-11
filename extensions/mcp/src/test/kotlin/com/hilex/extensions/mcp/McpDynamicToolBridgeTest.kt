@@ -65,10 +65,15 @@ class McpDynamicToolBridgeTest {
 
     @Test fun correlatedProtocolErrorIsRepliedButUnwitnessedSdkErrorRemainsUnknown() {
         val wire =
-            McpCallException(true, 1, McpProtocolResponseException(-32602, IllegalStateException("private body")))
+            McpCallException(
+                true,
+                1,
+                McpProtocolResponseException("tools/call", -32602, IllegalStateException("private body")),
+            )
         val result = executeFailure(wire) as ToolExecutorResult.Failed
         assertTrue(result.detail.contains("request=REPLIED"))
-        assertTrue(result.detail.contains("Correct arguments"))
+        assertTrue(result.detail.contains("tool input schema"))
+        assertFalse(result.detail.contains("cursor"))
         assertFalse(result.detail.contains("private body"))
         assertFalse(result.sideEffectFree)
         assertFalse(result.requiresReview)
@@ -85,6 +90,15 @@ class McpDynamicToolBridgeTest {
             ) as ToolExecutorResult.Failed
         assertTrue(noWitness.requiresReview)
         assertTrue(noWitness.detail.contains("request=UNKNOWN"))
+    }
+
+    @Test fun paginationGuidanceIsScopedToResourceListingMethods() {
+        for (method in listOf("resources/list", "resources/templates/list", "resources/read")) {
+            val response = McpProtocolResponseException(method, -32602, IllegalStateException())
+            val result = executeFailure(McpCallException(true, 1, response)) as ToolExecutorResult.Failed
+            assertEquals(method.endsWith("/list"), result.detail.contains("omit cursor"))
+            assertTrue(result.detail.contains("-32602"))
+        }
     }
 
     @Test fun localAdmissionFailureCarriesNotSentWithoutChangingUnknownFallback() {

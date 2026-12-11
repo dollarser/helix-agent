@@ -426,6 +426,8 @@ internal class McpFixture(
     private val dropInitializeResponses: Int = 0,
     private val dropToolResponse: Boolean = false,
     private val toolStatus: Int? = null,
+    private val beforeToolReply: (() -> Unit)? = null,
+    private val afterToolReplyAttempt: (() -> Unit)? = null,
 ) : AutoCloseable {
     private val executor = Executors.newCachedThreadPool()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -540,13 +542,18 @@ internal class McpFixture(
             }
 
             else -> {
-                respondJson(
-                    exchange,
-                    200,
-                    """{"jsonrpc":"2.0","id":$id,"result":{"content":[""" +
-                        """{"type":"text","text":"$toolResultText"}],""" +
-                        """"structuredContent":{"count":1},"isError":false}}""",
-                )
+                beforeToolReply?.invoke()
+                try {
+                    respondJson(
+                        exchange,
+                        200,
+                        """{"jsonrpc":"2.0","id":$id,"result":{"content":[""" +
+                            """{"type":"text","text":"$toolResultText"}],""" +
+                            """"structuredContent":{"count":1},"isError":false}}""",
+                    )
+                } finally {
+                    afterToolReplyAttempt?.invoke()
+                }
             }
         }
     }

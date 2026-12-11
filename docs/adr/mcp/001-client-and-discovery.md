@@ -23,7 +23,7 @@ Client 不声明未实现的 sampling、elicitation 或 roots。initialize resul
 
 工具检索元数据由已注册 `ToolDescriptor.discovery` 声明：`category` 是可选用途分类，`keywords` 是有界检索短语；未声明分类时才按名称命名空间推导。独立短名由工具本身声明用途，不再由 App 维护另一份名称例外表。发布时冻结关键词集合，检索元数据不进入执行授权契约，也不能扩展能力或可调用范围。搜索索引同时读取输入 schema 的嵌套参数名称与描述；不索引用户参数值、默认值或任意扩展元数据。来源目录修订覆盖名称、版本、描述、schema 与检索提示，而非只看版本号。
 
-全局检索是默认路径。模型可用用途、动作或注册名作 `query`，可选 `source`、`category` 精确筛选和 `limit`（默认 8，最大 16）。外部限定名 `mcp__<server>__<action>` 必须同时匹配已安装端点的别名或 ID 和完整动作。不同完整命名空间的插件共享端点简称时，先按当前会话准入、实时可用性和显式筛选排除不可用项，再按注册名稳定排序并应用 `limit`。所有命中使用同一 `matched/tools` 列表，每项包含执行注册名及来源。`limit=1` 仅限定返回数量，不证明唯一性。下一次模型请求按既有工作集预算暴露 schema；实际调用沿用原绑定、策略与审批。当前会话零命中返回 `no_matches` 和重试提示，保留仍有效的工作集。重试保留用户指定的服务；用途或动作词可以改写，可省略仅用于检索的类别。
+全局检索是默认路径。模型可用用途、动作或注册名作 `query`，可选 `source`、`category` 精确筛选和 `limit`（可选正整数，默认 8；实际最多返回 16 项）。外部限定名 `mcp__<server>__<action>` 必须同时匹配已安装端点的别名或 ID 和完整动作。不同完整命名空间的插件共享端点简称时，先按当前会话准入、实时可用性和显式筛选排除不可用项，再按注册名稳定排序并应用 `limit`。所有命中使用同一 `matched/tools` 列表，每项包含执行注册名及来源。`limit=1` 仅限定返回数量，不证明唯一性。下一次模型请求按既有工作集预算暴露 schema；实际调用沿用原绑定、策略与审批。当前会话零命中返回 `no_matches` 和重试提示，保留仍有效的工作集。重试保留用户指定的服务；用途或动作词可以改写，可省略仅用于检索的类别。
 
 近期成员采用64KiB估计schema预算，本次匹配和前置契约不因该软预算丢弃，超出实际上下文或manifest字节容量仍明确失败。MCP按来源组在16KiB估计schema预算内提前提供，超过成本的来源继续可搜索；不再有合计16/17个工具的数量突变。成本使用与请求相同的最终路径说明、展示元数据及规范化schema投影，加现有每工具32-token包络估算，不再按未增强的descriptor计费；MCP组先以含名称的原始字节下界跳过已超预算目录，避免为未选中契约提前触发模型投影验证。这些预算只决定哪些工具提前曝光。请求的输入占用、自动压缩触发条件和回复空间预留遵循[上下文压缩契约](../agent/002-context-compaction.md)。近期预算包含本次匹配成本，超过64KiB的单工具或能力组可能在下一次搜索后需要重新发现；该静态缓存不随256K上下文扩大，不应称作大窗口自适应优化。以上是当前有界启发式，不是模型精确token容量、权限规则或普遍最优值；基于真实任务对照和当前上下文约束继续评估。Byte估计与最终Provider/token口径区别保留，动态缓存不是Room恢复事实。进程重开重新发现；搜索和加载从不授予执行许可。
 
@@ -70,6 +70,8 @@ Standard 与 Pro 均包含远端 MCP 客户端。Pro 的 `developer` 源集另�
 - [主题入口](README.md)
 
 ## Decision history
+
+- 2026-12-10：`tools_search.limit` 表示模型希望获得的最多项数；省略时为 8，正整数超过 16 仍执行搜索，实际最多返回 16 项。零、负数和非整数仍拒绝。沿用 [Codex 的可选正数 limit 与按需工具发现调研](../../research/topics/agent-design-practice-2026-11-25.md)，16 是 Helix 的返回预算而非输入上界。这样请求 20 项不必重试，也不扩大会话工具曝光或授权范围。
 
 - 2026-12-04：当用途搜索返回的工具不能完成任务时，基础提示引导模型按实现方式查找。Android 公共 API 对应 `code_javascript_run`，Linux 环境的命令对应 `bash`。模型沿用精确名称搜索，再按当前请求提供的 schema、执行环境和权限行动。依据是 Gemini CLI 在系统提示中点名通用 shell 的适用环境，以及 Claude Code 分别提供通用命令执行和延迟工具发现。两个运行环境的映射是 Helix 本地选择。此前两次真实会话连续搜索专用设备工具共七次，均未发现可用的原生脚本入口。[Gemini CLI 系统提示](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/core/prompts.ts) · [Claude Code 工具参考](https://code.claude.com/docs/en/tools-reference)
 
@@ -144,3 +146,7 @@ Owner 要求参考近期真实故障和竞品优化，不维护旧实现兼容�
 验收以生产 `McpToolRuntime.caller` 加实际 HTTP SDK 夹具覆盖双列表三页、上游空串/空格、空页继续、跨来源/endpoint/类别、元数据变化和防循环；Bridge 回归区分本地未发送、服务明确失败和传输未知。先前真实 Luna 二进制消费通过仅证明其对应候选，不替代本次重构的集成门禁或设备验收；最终候选事实由当前验收记录给出。
 
 - 2026-11-25（安装约束）：完整插件服务命名空间由[安装 ADR](../connectors/003-ownership-and-installation.md)保证唯一。搜索处理合法来源之间的简称和动作重合，不负责让相同完整命名空间并存；服务上线后才公布的重复动作在注册时拒绝。
+
+### 2026-12-10 · 按请求方法返回参数修正建议
+
+对已通过请求 ID 关联的 JSON-RPC `-32602`，客户端保留数值和原工具调用身份。`tools/call` 指引模型核对该工具的输入 schema；只有 `resources/list` 和 `resources/templates/list` 提示省略 cursor 以重新列举。其他方法提示检查本次请求的参数。依据来自本地发出的请求方法，服务端错误文本不参与分类。Gemini CLI 同样将工具错误送回对应函数调用，Helix 在本地补充方法相关的修正提示。JSON-RPC 定义该码为参数无效，MCP 的分页规范把无效 cursor 列为其中一种情形。[JSON-RPC 错误码](https://www.jsonrpc.org/specification#error_object) · [MCP 分页错误](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/2025-06-18/docs/specification/2025-06-18/server/utilities/pagination.mdx) · [Gemini CLI 调用适配器](https://github.com/google-gemini/gemini-cli/blob/b05fb545ef78e1ce2a0a1680b095542011640b0a/packages/core/src/tools/mcp-client.ts#L778-L818)

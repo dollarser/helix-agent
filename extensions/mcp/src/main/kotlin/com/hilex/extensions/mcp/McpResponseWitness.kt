@@ -14,6 +14,7 @@ import java.util.IdentityHashMap
 
 /** A correlated wire error response, not a diagnosis inferred from an SDK exception or error code. */
 internal class McpProtocolResponseException(
+    val method: String,
     val code: Int,
     cause: Exception,
 ) : IOException("MCP server returned a JSON-RPC error response", cause)
@@ -80,7 +81,7 @@ internal class McpResponseWitness {
             throw failure
         } catch (failure: Exception) {
             val code = synchronized(lock) { exchange.errorCode }
-            if (code != null) throw McpProtocolResponseException(code, failure)
+            if (code != null) throw McpProtocolResponseException(method, code, failure)
             throw failure
         } finally {
             synchronized(lock) {

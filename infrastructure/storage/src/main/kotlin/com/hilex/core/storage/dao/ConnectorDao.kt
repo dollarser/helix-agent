@@ -57,12 +57,6 @@ interface ConnectorDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun select(row: SessionConnectorEntity)
 
-    @Query(
-        "INSERT OR IGNORE INTO session_connectors(sessionId, connectorId, selectionId) " +
-            "SELECT id, :connectorId, lower(hex(randomblob(16))) FROM sessions",
-    )
-    fun selectExistingBundledCapability(connectorId: String)
-
     @Query("DELETE FROM session_connectors WHERE sessionId = :sessionId AND connectorId = :connectorId")
     fun deselect(
         sessionId: String,

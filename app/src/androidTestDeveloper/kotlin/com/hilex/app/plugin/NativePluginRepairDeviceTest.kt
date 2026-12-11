@@ -27,7 +27,7 @@ class NativePluginRepairDeviceTest {
                 com.hilex.app.eval
                     .OwnedAccessibilityBackend(app)
             try {
-                backend.connect()
+                backend.connectForMobileTools()
                 MobileUseGrantStore(lines::lines, lines::setLines, { null })
                     .configureGlobal(setOf(app.packageName), false)
                 val configuration = lines.lines(MobileUseGrantStore.CONFIG_KEY)

@@ -164,8 +164,6 @@ class McpAppService(
     fun configurationLoaded(serverId: String): Boolean =
         activeBridges[serverId]?.matchesConfiguration(storage.load(serverId)) == true
 
-    fun loadedServerIdentity(serverId: String) = activeBridges[serverId]?.serverIdentity()
-
     fun disable(serverId: String) {
         synchronized(callGate) {
             registry.replaceMcpServer(serverId, emptyList()) {

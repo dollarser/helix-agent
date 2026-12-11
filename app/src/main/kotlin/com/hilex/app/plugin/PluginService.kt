@@ -234,9 +234,10 @@ class PluginService(
         turnId: String?,
     ): PluginPromptContext {
         // Deliberately outside mutationLock: accepted input lookup may acquire a Room transaction.
+        val references = nativeRegistry?.sessionReferences(sessionId).orEmpty()
         val activations = skills.presentationActivations(sessionId, turnId)
         return synchronized(catalog.mutationLock) {
-            val native = nativeRegistry?.nativeContentSnapshot(sessionId).orEmpty()
+            val native = nativeRegistry?.nativeContentSnapshot(sessionId, references).orEmpty()
             val skillFacts =
                 skills.presentationSnapshot(
                     sessionId,
