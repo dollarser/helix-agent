@@ -4,11 +4,9 @@
 
 ## 1. 当前范围
 
-近期保持一个 Android 本机产品、一条执行管线。R1 已由 [HXA-231](../completion-records/HXA-231.md) 交付，当前对话决定实施范围，[status](status.md) 与对应 HXA 提供事实及合同；本页不自行启动内测、设备或发行工作。[roadmap](roadmap.md) 仅作任务索引，不承担实时排期。
+近期保持一个 Android 本机产品、一条执行管线。R1 已由 [HXA-231](../completion-records/HXA-231.md) 交付，当前对话决定实施范围，[status](status.md) 与对应 HXA 提供能力说明与合同；本页不自行启动内测、设备或发行工作。[roadmap](roadmap.md) 仅作任务索引，不承担实时排期。
 
-模型下载配置、Memory/Workspace 增量设备验收、首次成功旅程、恢复 UI、脱敏诊断、分类空间与发布残留管理已有交付证据，不再列为从零开发任务。这里的“已有交付”不代表所有 OEM、真实账号或发行版本通过。
-
-2026-10-01 的[收尾快照](../evidence/development/phase-closeout-2026-10-01.md)记录当时回放/OAuth/R2-A/R3/基础 J1 候选的本地主机复验及未提交边界，不代表当前源码状态。后续 J1/AUTO、Project Memory 和插件交付以 [status](status.md) 及原 HXA 为准，不继续把当时缺口列为当前待开发项。任何历史源码/APK 指纹均不能代替拟验候选自身的冻结、回归、独立内测或签名发行验收。
+冻结拟验候选的源码和 APK，并针对该候选执行回归、独立内测或签名发行验收。
 
 发布页及中英文 README 应说明当前版本的安装方式、支持的升级路径和原有数据的去向。[0.1.0 首个正式版](../product/releases/v0.1.0.md)与预览版独立安装，原有对话和设置留在预览版。后续版本的升级说明以该版本的安装身份、数据策略和验收结果为准。
 
@@ -16,7 +14,7 @@
 
 下列是所选版本需要满足的条件，不是一条自动串行的新任务链。是否执行及哪些范围已通过，由当前任务和证据决定。
 
-预览版不要求旧库迁移或无损升级验收；不兼容数据库的重建须遵循 [ADR-PLATFORM-003 的预览升级确认](../adr/platform/003-storage-encoding.md#decision-history--2026-10-17-预览升级确认)与 [HXA-304 验收](../evidence/development/preview-upgrade-confirmation-2026-10-17.md)：容器和恢复启动前只读检查，前台说明删除范围，明确确认并复核原数据库身份后才重建。取消、重启、后台入口、普通读取错误或腐败不能触发自动清库；分发说明不能代替现场确认。签名、版本编号、安装成功和当前版本的会话/授权恢复仍须验证，数据库外文件及无关日常数据保留。正式发行的长期升级承诺另按 HXA-122 决定。
+预览版不要求旧库迁移或无损升级验收；不兼容数据库的重建须遵循 [ADR-PLATFORM-003 的预览升级确认](../adr/platform/003-storage-encoding.md#decision-history--2026-10-17-预览升级确认)：容器和恢复启动前只读检查，前台说明删除范围，明确确认并复核原数据库身份后才重建。取消、重启、后台入口、普通读取错误或腐败不能触发自动清库；分发说明不能代替现场确认。签名、版本编号、安装成功和当前版本的会话/授权恢复仍须验证，数据库外文件及无关日常数据保留。正式发行的长期升级承诺另按 HXA-122 决定。
 
 | 检查面 | 工作 | 可执行内容与退出条件 | 所需输入 |
 | --- | --- | --- | --- |
@@ -53,14 +51,14 @@ Release `basic` 已包含 `core` 的同一条会话方法。同一渠道、同�
 
 选择变更专项时，以用户可验证的最终结果为准。对 0.0.13，Office 编辑检查覆盖或另存后重新打开的内容，PDF 导出检查渲染后的页面，知识库检查搜索命中后引用能否读回对应原文，Advanced 浮窗检查切换会话后回答与审批是否仍属于目标会话。优先复用同一候选已有的对应旅程；按应用保存的操作经验有改动时，覆盖保存后重新打开和复用。上述专项按本版改动选择，后续版本按各自变化取舍。
 
-这些是候选退出条件，不是本页宣称已经通过。具体命令、源码/APK 身份、已执行和未执行项仍归本次 evidence。任一核心项未执行即为 `pending`，不能以“只剩 UI”或“主机全绿”宣布可以发布。
+核心项未执行时标为 `pending`。按本次候选的源码和 APK 身份区分已执行与待验项目。
 
 ## 3. 已知问题的关闭规则
 
 | 项目 | 当前处置入口 | 何时继续、何时停止 |
 | --- | --- | --- |
-| SAF 来源 UI | [2026-09-29 修复与双渠道验收](../evidence/development/intermittent-closeout-2026-09-28.md) | 已修路径不再作为待实现项；后续若有新失败，记录 scope 是否存在、实时查询与 UI 状态，不能缓存旧授权放行 |
-| 历史输出截断 | 同一记录的逐模型调用 usage 与 probe 计数 | 遇到新 length/OUTPUT_TOKEN_LIMIT，区分每次输出预算、推理、重复调用；保持失败终态，不执行截断 ToolCall。没有新样本不重复刷结果 |
+| SAF 来源 UI | 当前授权范围、实时查询与 UI 状态 | 已修路径不再作为待实现项；后续若有新失败，记录 scope 是否存在、实时查询与 UI 状态，不能缓存旧授权放行 |
+| 历史输出截断 | 当前请求的逐模型调用 usage 与 probe 计数 | 遇到新 length/OUTPUT_TOKEN_LIMIT，区分每次输出预算、推理、重复调用；保持失败终态，不执行截断 ToolCall。没有新样本不重复刷结果 |
 | 能力探测偶发失败 | 阶段/错误码、fixture 和无正文计数 | 新失败时先分协议、能力与连接；连接成功不升级成能力通过；不按模型名猜能力 |
 | 多余只读工具调用 | 固定 skill-003 与真实任务轨迹 | 按具体运行保留失败和成功；只有影响完成率、预算或时延才做同条件对照，不以一次 0 调用关闭所有重复调用问题 |
 | JNI/Binder/FD、OEM 长稳 | [当前限制](status.md#仍开放与未启动) | 按实际进程核实单设备失败与恢复；Owner 已关闭本轮 OEM 扩展与长期稳定性补测，未覆盖组合保留原状 |
@@ -70,9 +68,9 @@ Release `basic` 已包含 `core` 的同一条会话方法。同一渠道、同�
 - 设备内模型继续聚焦 **Qwen3 4B Instruct 2507 Q4_K_M**，复用现有 ModelScope/Hugging Face 精选入口及高级导入。0.6B/1.7B 只留历史对照，不重新投入主动验收。
 - 本地模型优化先测 load、prefill、decode、首响应、PSS/RSS 与 cancel-to-exit；模拟器固定任务不定义手机最低配置。KV/prefix、线程/batch、逐 token 输出及 GPU/NPU 仅在存在瓶颈证据后另行决定，不是本轮缺失功能。
 - Harness 回归沿用固定任务方法，实际模型/服务由当前任务选择并冻结身份，证据与统计口径见[公共评测与产品基线的分工](agent-eval.md#公共-benchmark-与产品基线的分工)。BFCL/AndroidWorld 是诊断，不是官方榜单结果或扩大权限的理由。
-- Global/Project Memory 的生产接线及 HXA-246 本地主机、API36 双渠道 UI/Memory 和项目记忆进程恢复已交付，范围见[原任务](../completion-records/HXA-246.md)。[HXA-293 的固定样本实验](../completion-records/HXA-293.md)未证明候选优于默认策略。真实任务中的过时信息与跨会话污染仍须据实核验；其他设备和长稳保留为未覆盖边界。
-- 统一 PDF/DOCX 阅读由 [HXA-284](../completion-records/HXA-284.md)交付，已有 API36 及 OnePlus/API34 原生读取与真实模型切片，见[重构前收尾](../evidence/development/pre-refactor-closeout-2026-10-15.md)和[真机记录](../evidence/development/device-ui-model-validation-2026-10-15.md)。完整 R8 文档矩阵、大文档资源峰值、其他格式、编辑/生成、OCR 与完整 Office 排版不由这些切片推导通过。
-- `hilex-docs` 使用内置 Skill 与按需离线章节。2026-10-15 后续优化补齐八章中文资源，版本/编号/applicationId/渠道/可调试状态由安装宿主提供；未知事实为 null，不再硬编码旧版本或声称通用 Release 签名。构建 commit/dirty、签名证书、静态帮助 UI 和源文档自动生成未包含，验证边界见[本轮记录](../evidence/development/preview-polish-2026-10-15.md)。
+- 验证 Global/Project Memory 的作用域与进程恢复。比较策略时使用同一组固定样本，在真实任务中独立核对过时信息与跨会话污染。
+- PDF/DOCX 阅读按候选变更覆盖原生解析与模型读取。R8 文档矩阵、大文档资源峰值、其他格式、编辑/生成、OCR 和 Office 排版按各自范围验收。
+- `hilex-docs` 使用内置 Skill 与按需离线章节。提供八章中文资源，版本/编号/applicationId/渠道/可调试状态由安装宿主提供；未知事实为 null，不再硬编码旧版本或声称通用 Release 签名。构建 commit/dirty、签名证书、静态帮助 UI 和源文档自动生成未包含。
 - Connector/订阅按实际选定供应商验收，不承诺任意服务兼容；未选或暂缓供应商不形成无限开发义务。
 
 ## 5. 正式发行任务与外部输入
@@ -95,7 +93,7 @@ Release `basic` 已包含 `core` 的同一条会话方法。同一渠道、同�
 
 ## 7. 发布附件与开发归档
 
-已获推送/发布授权时，核对目标仓库/分支、完整 outgoing 提交与敏感信息、远端并发及最终 SHA；只检查 HEAD diff 不足以覆盖整段待推历史。成功与否以远端读回为准，相关实践见 [v0.0.6 发行记录](../evidence/development/v0.0.6-publication-2026-10-18.md)。本段是适用场景参考，不授予推送/发布权限。
+已获推送/发布授权时，核对目标仓库/分支、完整 outgoing 提交与敏感信息、远端并发及最终 SHA；只检查 HEAD diff 不足以覆盖整段待推历史。成功与否以远端读回为准。本段是适用场景参考，不授予推送/发布权限。
 
 2026-10-18 的预览版发布要求是：应用版本 Release 只上传可安装的可执行程序；Helix 对应源码使用 GitHub 按标签自动提供的 ZIP/TAR。更新说明、准确构建提交、对应 CI、APK SHA-256 和必要的第三方源码/许可链接写在正文，不再上传 ASSETS、BUILDINFO、校验清单或 mapping 等配套附件，不另建“资料 Release”。
 
@@ -107,11 +105,11 @@ CI 真正依赖的固定运行时二进制保留在既有资源 Release，保持
 
 ## 8. 状态维护
 
-当前状态写 status，任务范围写 HXA，长期合同写主题 ADR，历史结果写 evidence/completion。新的验证只替代对应版本和范围，不重写旧失败。优先关闭明确的缺陷和证据缺口；账户、设备、发行决策和研究候选分别维护，不混成“继续收尾”一个无限任务。
+当前能力与开放条件写入 [status](status.md)，任务范围写入 HXA，长期合同写入主题 ADR。候选验证按本次版本、设备、账号和执行范围作结论。
 
 ### ModelScope 命令行发布
 
-使用官方 [ModelScope Hub CLI](https://github.com/modelscope/modelscope_hub#ms-hub-upload)，无需克隆数据集或配置 Git/LFS 上传凭据。本机发布前先核对 `modelscope --version`、`modelscope upload --help` 与 `modelscope whoami`；本次确认的 CLI 为 modelscope-hub 0.7.1。认证由 CLI 本地登录管理，令牌不写进文档、脚本或日志。
+使用官方 [ModelScope Hub CLI](https://github.com/modelscope/modelscope_hub#ms-hub-upload)，无需克隆数据集或配置 Git/LFS 上传凭据。本机发布前先核对 `modelscope --version`、`modelscope upload --help` 与 `modelscope whoami`。认证由 CLI 本地登录管理，令牌不写进文档、脚本或日志。
 
 以下以 `0.1.0` 为例。经授权发布时，从本轮已验签的暂存树上传；`stage` 指向该树的根。先核对 `releases/v0.1.0/` 包含许可附件 `helix-v0.1.0-third-party-notices.zip` 和以下两个 ARM64 APK：`helix-v0.1.0-consumer-arm64-v8a.apk`（`com.hilex.agent`）、`helix-v0.1.0-developer-arm64-v8a.apk`（`com.hilex.agent.pro`）。
 
@@ -134,4 +132,4 @@ modelscope upload dollars/Helix "${stage:?}/README.md" README.md \
 
 清单按当前分发协议保持 schemaVersion 1，填写真实包名、ABI、versionName/versionCode、公开地址、校验值与大小。再次公开读取清单并检查其每个新下载项；CLI 成功返回不代替下载核验或应用内更新检查。0.1.0 的 GitHub Release 附两个 APK、第三方许可 ZIP 和覆盖这三个文件的 `SHA256SUMS`；项目源码由标签归档提供。认证失败时保留已完成步骤，不把 Git 凭据缺失等同于 CLI 未登录。[发布附件与签名指纹](../product/releases/v0.1.0.md#核验下载文件)
 
-Owner 对 v0.0.12 发布页要求精简：面向用户只保留核心更新、下载与升级提醒，不单列源码/验证或第三方源码/许可长章节。详细提交、CI、签名与验收边界放开发证据；第三方材料及必要直接链接放仓库 README/第三方声明，不放发布页，不删随包许可。
+Owner 对 v0.0.12 发布页要求精简：面向用户只保留核心更新、下载与升级提醒，不单列源码/验证或第三方源码/许可长章节。详细提交、CI 与签名信息可从发行材料查阅；第三方材料及必要直接链接放仓库 README/第三方声明，不放发布页，不删随包许可。

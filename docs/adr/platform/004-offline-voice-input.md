@@ -148,7 +148,7 @@ Owner 进一步要求全部候选的准确率、速率与真机比较；十个�
 
 ### Decision history — 2026-10-21：账号语音双头核验
 
-Owner授权测试账号在一次性模拟器及官方语音服务验证。已认证ASR/TTS文档确认固定ClientID与Bearer，官方账号语音统一经AccountSession发送两者；应用不接受管理员Key或单独ClientID模式。HTTP仍为整段上传与完整WAV响应。真实主机串行成功、并发409及固定样本开头多字分别记录传输、容量与质量边界；缺失WS协议不能由HTTP成功推断。
+Owner授权测试账号在一次性模拟器及官方语音服务验证。已认证ASR/TTS文档确认固定ClientID与Bearer，官方账号语音统一经AccountSession发送两者；应用不接受管理员Key或单独ClientID模式。HTTP仍为整段上传与完整WAV响应。验证应区分串行传输、并发容量拒绝及转写质量；HTTP 无法验证 WS 协议。
 
 ### Decision history — 2026-10-21：持续 WebSocket 语音
 

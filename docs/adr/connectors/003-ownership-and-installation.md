@@ -191,7 +191,7 @@ HXA-274 同时覆盖无订阅与页面重建、重复读取不自动导航、旧
 
 - 2026-10-22：删除正文中过时的“待实施”状态，统一由实施状态与各任务记录表达交付事实；安装和授权契约不变。
 
-- 2026-10-11：HXA-275已统一标准/外部包支持诊断、预览/安装版本2输出和默认折叠展示，交付三类生产路径作者样例；全仓主机、Developer API36含Qwen8项及Standard窄屏13项通过，见[275证据](../../evidence/development/hxa275-component-diagnostics-2026-10-11.md)。不执行桌面脚本、hooks、LSP、Agent定义或自动依赖安装，不改变原权限/账号和安装事务；后续276～279独立推进。
+- 2026-10-11：HXA-275已统一标准/外部包支持诊断、预览/安装版本2输出和默认折叠展示，交付三类生产路径作者样例。
 
 - 2026-10-11：HXA-274已实现同源原因/保存加载/请求资格投影与数据化恢复目标，删除服务持有页面导航回调；主机、API36和Qwen有界证据见[274记录](../../evidence/development/hxa274-plugin-readiness-2026-10-11.md)。不改变原Room准入、权限或重试身份；275及后续增量仍独立验收。
 
@@ -408,7 +408,7 @@ YouTube 实际会话首次保存因缺少 `versionCode` 被拒，补 `unknown` �
 
 Claude Code 用按需读取的 Markdown 笔记积累经验，Codex 与 Agent Skills 将通用技能和按需参考分开。AppAgent 在手机探索后复用对控件的观察。Helix 把通用操作指导保留在 `android-ui-task`，由插件私有目录保存各应用的路线，以便在不同项目中按当前会话对该包的授权读取。正文作为不可信参考，每一步仍要在当前界面核验。跳过敏感路线，避免写入真实输入、账户信息、令牌和授权选择。[Claude Code memory](https://code.claude.com/docs/en/memory) · [Codex skills](https://learn.chatgpt.com/docs/build-skills) · [Agent Skills 规范](https://agentskills.io/specification) · [AppAgent](https://github.com/mnotgod96/AppAgent)
 
-验收：完整 Debug 门禁通过。Developer Debug 在 API 36 模拟器实跑 7 项，全部通过、无跳过：覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。日用模拟器覆盖安装了与验收包 SHA-256 相同的 APK，主页面启动成功；已有 YouTube 三步搜索路线经一次性外部转换并读回核对，旧快照保留。此次验证的是经验保存和复用，不是实时 YouTube 搜索或热度排序。
+验收覆盖中文路线跨授权会话读取与设置页原文一致、按包隔离、按修订删除、结果绑定，以及学习取消、重启和无回执恢复。
 
 ## Decision history — 2026-12-03：创建操作经验时省略修订
 
@@ -428,7 +428,7 @@ Helix 的文件执行器按原会话授权包划定可访问范围。派发及�
 
 宿主在 Room 固定包目录及唯一工具 `write`。模型可为一个直接 `.md` 子文档命名，`overwrite` 和 `append` 必须省略或为 `false`。首次调用后，只有原调用的框架审计证明执行前因 `INVALID_ARGUMENTS` 拒绝时，才可更正一次，且仅限原调用选定的文件和工具。效果未知时沿原调用身份只读复核具体文件，不自动重放。
 
-API 36 Developer Debug 诊断候选的内置模型实测通过：首轮操作后用 `write` 新建经验，第二轮在新会话中用 `read` 读取；首次应用操作对应的模型请求包含原读取调用、文档路径及完整正文。两轮页面结果均与当轮输入一致。未选插件的对照请求未携带经验正文。
+模型评测分别检查首轮保存、第二轮读取，以及首次操作前的模型请求是否包含路径与完整正文；未选插件的请求应排除经验正文。
 
 ## Decision history — 2026-12-04：插件私有命名空间更名
 
@@ -454,7 +454,7 @@ Hermes 在已有最终答复、未中断且达到复盘触发条件时，可以�
 
 ## Decision history — 2026-12-09：从随包帮助查阅 FFmpeg 指南
 
-`helix-docs` 的中英文索引都公开 `references/ffmpeg.md`，模型可通过现有 `skills_read_resource` 按需读取。中文索引标明正文为英文。构建从[媒体指南](../../../runtime/proot-app/src/main/assets/runtime/media/README.md)生成该资源，Developer 的 Linux 终端继续通过 `/data/helix-media/bin/README.md` 读取同一正文。API 36 Developer Debug 已通过[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)，从两个索引定位资源，并将技能工具读出的全文与终端使用的随包资产比对。
+`helix-docs` 的中英文索引都公开 `references/ffmpeg.md`，模型可通过现有 `skills_read_resource` 按需读取。中文索引标明正文为英文。构建从[媒体指南](../../../runtime/proot-app/src/main/assets/runtime/media/README.md)生成该资源，Developer 的 Linux 终端继续通过 `/data/helix-media/bin/README.md` 读取同一正文。 [设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)
 
 ## Decision history — 2026-12-09：统一内置帮助命名
 
@@ -492,13 +492,13 @@ Claude Code 根据描述决定是否调用 Skill，调用时才载入正文；�
 
 Helix 的 Chrome 设置实测中，模型在第一次点击前读取了通用 Skill，却在答复后才看到已有笔记；接入已有发现入口旨在让模型可在决定首次动作时选择相关流程。[Claude Code 自动记忆](https://code.claude.com/docs/en/memory#how-it-works) · [Codex 记忆读取模板](https://github.com/openai/codex/blob/42c3109a4ca523391f6e78d705031068bfab1b23/codex-rs/ext/memories/templates/memories/read_path.md)
 
-API 36 模拟器的 Developer Debug 双轮用例使用内置模型。第一轮核实 Chrome 主题选项后保存经验。第二轮在新项目和新会话中查找搜索引擎，用户提示只给出页面目标。首次点击对应的模型请求已包含第一轮经验的目录条目与 `skills_read` 完整正文，随后设备核实了目标页及其选项。未选择 Mobile Use 的对照会话通过隔离检查。[双轮设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseWorkflowLearningDeviceTest.kt)
+双轮设备用例在首轮核实页面后保存经验，第二轮只提供页面目标。在新项目和会话中核对首次点击对应的模型请求包含经验目录项及 `skills_read` 正文；未选择插件的会话应保持隔离。 [双轮设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseWorkflowLearningDeviceTest.kt)
 
 ## Decision history — 2026-12-11：读取同一路径的最新经验
 
 目录曝光后更新经验时，`skills_read` 按请求已绑定的来源、插件和稳定名称，在当前会话授权内读取唯一匹配的最新正文。`skills_list` 按相同身份报告可调用性，读取回执记录实际正文版本。已安装资源包仍按请求绑定的快照读取。经验文件的编辑沿用写入冲突检查。此选择沿用上节引用的 Claude Code Skill 内容生命周期。
 
-同路径改写的工具回归通过：原目录绑定可读取更新后的正文和对应哈希，更换所有者后原绑定失效。完整 Debug 门禁通过。API 36 Developer Debug 内置模型双轮复测通过：第一轮验证 Chrome 主题页并在答复后保存经验，第二轮在独立项目和会话中于首次导航前收到该经验全文，随后验证搜索引擎页；未选插件的会话通过隔离检查。
+同路径改写后，原目录绑定应能读取新正文及对应哈希；更换所有者后，原绑定必须失效。
 
 ## Decision history — 2026-12-11：选用 Mobile Use 即共享全部操作经验
 
@@ -506,4 +506,4 @@ API 36 模拟器的 Developer Debug 双轮用例使用内置模型。第一轮�
 
 Claude Code 的个人 Skill 可供本机各项目发现，模型按需载入正文。Hermes 的复盘先检查本轮用过的 Skill，再到共享库中寻找适合修订的已有条目。两者分别支持跨项目发现和维护共享经验。以会话选择插件作为共享入口、以 Android 目标包授权控制实际动作，是 Helix 对本机权限的选择。[Claude Code Skill 作用域](https://code.claude.com/docs/en/skills#where-skills-live) · [Hermes 复盘实现](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/background_review.py#L182-L253)
 
-API 36 Developer Debug 验收中，只获准操作 Helix 的会话通过 Skill 和普通文件工具访问了另一应用的经验，跨会话编辑和删除均已核实；对该应用调用 `ui_launch` 返回 `TARGET_NOT_ALLOWLISTED`。取消选用插件后，QuickJS、Python 和 Node 均无法再读取经验。内置模型首次运行到达主题页但跳过保存；同一候选复测时，第一轮答复后保存经验，第二轮独立会话首次导航前收到完整正文并到达搜索引擎页。未选插件的对照会话通过隔离检查。完整 Debug 门禁通过。[设备边界用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/WorkflowIsolationFixture.kt) · [运行时桥接用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/runtimebridge/MobileUseScriptBridgeDeviceTest.kt)
+设备用例分别检查经验文件访问、目标应用操作授权、取消选用插件后的脚本隔离，以及独立会话首次导航前的经验读取。 [设备边界用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/WorkflowIsolationFixture.kt) [运行时桥接用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/runtimebridge/MobileUseScriptBridgeDeviceTest.kt)

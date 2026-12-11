@@ -40,7 +40,7 @@ Memory 支持受控 list/search/read。默认上下文取摘要前缀，详细�
 
 ## Verification
 
-覆盖 UI/模型投影分离、Unicode 分页完整性、未知格式保留、会话归属、取消/期限/缺失结果、重开数据库、预算维度、估算一致性、真实 ChatService 继续后的出站请求和高级设置保存。实际结果见[修复记录](../../bug-fixes/2026-09-17-context-budget-tool-projection.md)；专项通过不替代完整真机 P0、OEM/Doze 或付费模型验收。
+覆盖 UI/模型投影分离、Unicode 分页完整性、未知格式保留、会话归属、取消/期限/缺失结果、重开数据库、预算维度、估算一致性、真实 ChatService 继续后的出站请求和高级设置保存。
 
 ## Reconsider when
 

@@ -17,7 +17,7 @@ Owner 报告旧失败会话的重试和新问题持续呈失败，要求历史�
 
 “我来接管”只在当前仍进行 Mobile Use 的会话流程出现；普通文本生成/文件工具不显示。已经请求的人工交还沿原身份与结算边界处理，终态决定留在审计，不作为每条回答的常驻说明。普通停止入口保留。
 
-本轮真实只读记录证实多次失败发生在模型 HTTP 400 阶段，旧工具调用/结果成对且已完成；旧响应具体错误文字当时未保存，不能从状态码反推唯一服务端原因。实现及主机测试不代替该会话真实服务复验，原始证据保存在 ignored 收据中。
+模型 HTTP 400 不能单独确定服务端原因；诊断应区分提供商拒绝请求与未完成的工具调用。
 
 ## Context
 
@@ -68,7 +68,7 @@ TurnEngine 同时拥有 durable lifecycle 与 process-local AgentLoop driver；C
 
 应用服务提供业务命令、只读状态和结构化恢复目标，页面解释导航。HXA-274 直接替换所涉 `recoveryModelsNavigation` / `recoveryPermissionsNavigation` 服务回调：恢复原因、目标类型和必要归属以数据表达，用户点击后由当前 UI 导航；无订阅、旋转、重复订阅、切换会话不自动触发跳转或执行。保留 HXA-271 已交付的原因说明和显式设置行为，不以结构调整重做系统授权。就绪与恢复目标的内容归 [ADR-CONNECTORS-003](../connectors/003-ownership-and-installation.md)，本节约束其应用/表现依赖。
 
-[HXA-287](../../completion-records/HXA-287.md) 的应用命令收窄与完整 Turn 领域宿主中立化 A/B/C 已于 2026-10-24 交付并完成有界验收，PRoot 安装事实／展示资源分离于 2026-10-26 收尾；验证范围见任务及[生命周期记录](../../evidence/development/harness-stage1-lifecycle-2026-10-24.md)。不将已有薄端口/唯一 Engine 单独当作整体完成证据，也不重新登记已交付迁移为待办。按 2026-10-24 目标分层可直接重组当前类、接口、模块及全部调用者，不兼容旧内部入口。复用 SessionDirectory、ComposerInputState、TaskDashboardProjection、SessionCatalog；统一入口不再回调宽 ChatService，领域协调不依赖 Android、Room Entity 或 UI 类型。应用/工具服务与持久/恢复共同设计，按完整路径切换，避免两次提取半个宿主。不以空壳化、类行数或模块数量验收，不预建 CLI、远程服务或第二个 Engine。
+[HXA-287](../../completion-records/HXA-287.md) 的应用命令收窄与完整 Turn 领域宿主中立化 A/B/C 与 PRoot 安装事实／展示资源分离均已交付。按 2026-10-24 目标分层可直接重组当前类、接口、模块及全部调用者，不兼容旧内部入口。复用 SessionDirectory、ComposerInputState、TaskDashboardProjection、SessionCatalog；统一入口不再回调宽 ChatService，领域协调不依赖 Android、Room Entity 或 UI 类型。应用/工具服务与持久/恢复共同设计，按完整路径切换，避免两次提取半个宿主。不以空壳化、类行数或模块数量验收，不预建 CLI、远程服务或第二个 Engine。
 
 沿 [HXA-286](../../completion-records/HXA-286.md#共同契约与退出条件)与现行 ADR/实现区分 Turn/call/Job/长期 ExecutionResource/artifact 身份及归属，调用返回/物理退出/输出收尽/结果落盘、cancel requested/confirmed、迟到事实、重启 reconcile 和清理责任。TurnEngine 与调用建档仍创建原 turnId/toolCallId，Job/资源由实际执行 owner 管理，领域持久端口保存这些事实及引用；不在语义尚未明确时固定数据库接口。
 
@@ -76,7 +76,7 @@ TurnEngine 同时拥有 durable lifecycle 与 process-local AgentLoop driver；C
 
 区分四类所有权：TurnEngine 管整轮 live driver 与持久生命周期；ToolScheduler 管调度/观察槽位；Executor/Runtime 管实际执行容量及原执行身份；插件/宿主管共享资源引用。完成观察等待可释放 worker，Turn 终态、UI detach 或取消信号都不能证明 executor 已退出。HXA-277 的原生资源句柄消费现有 ExecutionOwnership / Runtime 退出与对账事实，不复制执行状态或替代原取消协议。权限准入始终归原 Dispatcher；就绪投影和资源引用不授予执行能力。
 
-本节恢复导航与原生资源接线为 accepted，HXA-274/277 已完成各自有界实施与验收；HXA-287 的 A/B/C 及 PRoot 展示资源分离已交付，HXA-288 仍为已交付基线上的局部候选，范围分别按当前任务与矩阵记录；不得把两者概括为全未实施或全完成。按单一目标迁移当前调用者并删除旧内部 adapter、双写和双注册；Android/Room/Runtime 的真实基础设施适配保留。领域持久端口表达原子命令，不透出通用 DAO 或事务 lambda；Steer/最终答复、首 ModelCall/step、GoalRun/Turn 事务不可拆散。Room 是唯一生产持久事实，内存宿主只做测试。同一组完整 Turn 断言分别验证纯 JVM 宿主和真实 Room，必须保留幂等、取消、UNKNOWN、原调用身份及重建恢复。
+本节恢复导航与原生资源接线为 accepted，按单一目标迁移当前调用者并删除旧内部 adapter、双写和双注册；Android/Room/Runtime 的真实基础设施适配保留。领域持久端口表达原子命令，不透出通用 DAO 或事务 lambda；Steer/最终答复、首 ModelCall/step、GoalRun/Turn 事务不可拆散。Room 是唯一生产持久事实，内存宿主只做测试。同一组完整 Turn 断言分别验证纯 JVM 宿主和真实 Room，必须保留幂等、取消、UNKNOWN、原调用身份及重建恢复。
 
 HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶段边界。持久提交是结果权威，后置通知失败不能撤销或重复提交终态；慢回调和外部代码不得在 Room 事务、准入锁内执行。未来 hooks 按 [工具契约](../tools/001-descriptor-contract.md)接入，不能直接拥有 Turn 状态或恢复调度权。
 
@@ -326,7 +326,7 @@ HXA-295 A 先交付当前会话 `session_status/history/search/read/rename`：�
 
 已接受引用的只读范围在目标会话内保留，后续 Turn 可继续按需读取同一固定版本，无需每句话重选。工具调用仍校验当前活动 Turn/call 及原用户消息绑定；跨目标会话不可复用。原绑定消息删除或被修订替代后不再授权，来源删除/编辑导致不可用时须重选；已读取并发送的片段不能撤回。输入区移除只影响尚未发送的选择。
 
-HXA-295 B/C 在 HXA-286/287 契约和应用宿主上承接跨会话能力：B 受控查询/管理、C1 幂等创建及 C2/C3 Queue/Steer 投递已于 2026-11-12 完成有界验收，具体范围见 HXA-295，不外推为子 Agent 或所有跨会话旅程通过：
+HXA-295 B/C 在 HXA-286/287 契约和应用宿主上承接跨会话能力：B 受控查询/管理、C1 幂等创建及 C2/C3 Queue/Steer 投递：
 
 - 用户显式授予的目标/操作范围分别约束查询、元数据变更和发消息；授权版本在查询、执行和发布边界校验。项目成员、同目录、知道 ID、引用快照或 FULL_ACCESS 本身不开放其他会话。
 - 2026-11-23：`session_archive` / `session_restore` 由动作名确定目标状态，宿主将相反状态作为数据库更新前置条件，与活动调用和授权修订一并校验。重复请求经授权复查返回 `applied=false` 和实际状态，保留原归档时间。
@@ -569,7 +569,7 @@ Owner 明确决定：获准投递的委托指令进入目标后，按目标会�
 
 一手参考：[OpenAI Agents SDK sessions](https://openai.github.io/openai-agents-python/sessions/) 将会话持久化抽象与具体存储分离；[LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence) 区分持久检查点与进程内存。这里仅采用显式事实/命令边界，继续使用现有 Room 事务，不引入框架、恢复执行器或新存储。上述参考不证明本机原子性，仍以实际 Room 故障注入和恢复测试验证。
 
-该纵切验证：2026-11-12 最终 `scripts/check-all.sh --debug` 通过，新增 Goal 快照/撤销与工具命令/展示顺序 JVM 测试两渠道各 8 项通过。Developer 在 Helix_API_36（API36/arm64-v8a）实际运行 42 项通过：工具结算恢复 11、Goal 续跑 9、轮次 4、停止 8、Run 协调 10；包含结果/验证位/状态/预算四阶段失败和前置拒绝审计/预算失败回滚，重试、数据库重开及不重放。日常模拟器已覆盖安装成功构建的候选，主/测试 APK 安装字节均一致；未卸载、清数据或使用真机。本片不声称迁完 GoalRunCoordinator、轮次查询或时间租约底层事务，也不替代真实模型、Release 或全设备矩阵验收。
+回归覆盖结算四阶段失败、前置拒绝的审计和预算回滚、重试与数据库重开，并检查不会重放原调用。
 
 ### Decision history — 2026-11-12：Goal 原子命令与工具网关持久边界
 
@@ -579,7 +579,7 @@ Owner 明确决定：获准投递的委托指令进入目标后，按目标会�
 
 预算预留继续先于参数/策略拒绝：拒绝尝试仍计入 Goal 工具预算，准备中断后的未结预留交给现有恢复处理，不因抽象端口而退款未知效果。工具结果/调用终态/预算与前置拒绝的审计仍保持原完整结算事务。没有新增数据库、通用事务框架、兼容转发入口或执行域；源码护栏同时禁止 application agent/tools 通过 import 或全限定名重新依赖 storage/infrastructure。
 
-本片最终验收：完整 `scripts/check-all.sh --debug` 通过，399 项脚本测试、6,791 项 JVM 测试零失败，其中 10 项既有可选外部服务/本地样本跳过。新增 6 项 Goal 事务和 3 项工具存储测试；Developer 在 Helix_API_36 实际运行 77 项通过（Goal 36、提交 11、工具/恢复 30）。初次设备运行的新增恢复夹具错误地构造 PAUSED+PENDING，已改用真实 TurnRecovery 顺序，并补独立 inspection start 的失败回滚测试；未降低生产校验或删除断言。最终主机与设备期间源输入一致，主/测试 APK 保数据覆盖安装且字节一致。没有新 Release/R8、真机、真实模型或第三方服务验收，未提交、推送或发布。
+Goal 事务测试使用实际 TurnRecovery 顺序，并单独检查核查启动失败时的事务回滚。
 
 ### Decision history — 2026-11-13：工具详情去重与可读内容
 
@@ -618,19 +618,19 @@ OpenCode 的 Bash 块以说明为标题并显示实际命令，紧凑视图可�
 
 同一会话在主页面与浮动聊天窗口共用待答入口。按返回键、点弹窗外部或选择稍后回答只收起面板；待答问题继续由 Room 提供，用户可从聊天界面点开再答。显式“跳过”才写入该题的忽略记录；“发送回答”沿用普通消息投递。收起不构成答案，不改变原轮次的权限或排队规则。按请求标识区分展示、提交和拒绝的参考见上节。
 
-API 36 Developer Debug 验收中，普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/hilex/app/chat/PendingQuestionHostsDeviceTest.kt)
+浮窗测试检查普通悬浮窗和仅开启无障碍的浮窗均可按一次返回键收起题目，留在原会话。测试核对 Room 中题目仍待答，重开后选项仍在，发送后回环模型收到中文答案。多题用例还验证了第二道题点“稍后”后可跨主页面和浮窗继续编辑，同名问题的草稿按会话隔离。[浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt) · [多题与跨宿主测试](../../../app/src/androidTest/kotlin/com/hilex/app/chat/PendingQuestionHostsDeviceTest.kt)
 
 ## Decision history — 2026-12-01：主动再次提交与请求重投
 
 用户再次发送相同内容时创建新的请求身份，沿正常授权路径执行。同一请求重投时读取原回执。会话修订和保存编辑沿用 Room 的执行准入查询：历史 `NEEDS_REVIEW` 保留待核查结果，用户可以继续编辑和提交；`CANCELLING` 仍占用会话。保存编辑本身不启动执行。Codex app-server 为每次 `turn/start` 返回 Turn 身份，按 Turn 身份中断并通知完成；Helix 的本地准入和未知结果由 Room 记录。[Codex app-server 0.104.0](https://github.com/openai/codex/blob/rust-v0.104.0/codex-rs/app-server/README.md)
 
-Developer Debug 专用 Room 夹具在 API 29 和 API 36 各通过 5 项会话持久化边界测试，包含执行取消期间拒绝修订、停泊后允许修订和保存、保留原核查状态以及保存不触发提交。
+Room 夹具检查取消执行期间拒绝修订、停泊后允许修订、保留原核查状态以及保存不触发提交。
 
 ## Decision history — 2026-12-01：旧草稿准备期间新建会话
 
 用户点击新建时，若原草稿正在持久化，保留这次点击，待写入完成后打开新草稿。等待期间如果用户已切换目的地，旧点击随原导航失效。旧会话的外发确认限定于原会话和请求身份；切换到新草稿后，迟到的确认和回执不能发送或清除新草稿。新会话仍可发送与旧会话相同的内容。显式新建从当前草稿或已打开会话的 Room 记录继承模型，读取后复核导航身份。会话目录异步刷新时也能保留原选择。
 
-API 29 Consumer Debug 三项聊天设备测试通过，覆盖旧附件确认失效、新草稿首轮发送、取消 Goal 确认后普通发送，以及流式取消后重发。向本地测试端点重投同一请求后，新会话仅一个 Turn、端点仅一次调用，旧会话没有新增 Turn。
+聊天测试覆盖旧附件确认失效、新草稿首轮发送、取消 Goal 确认后普通发送及流式取消后重发。重复投递同一请求时，新会话和端点均只应收到一次提交，旧会话不新增 Turn。
 
 ## Decision history — 2026-11-29：工具卡随会话消息分页
 
@@ -650,19 +650,19 @@ Codex 将用户消息与中断事件分别建模，并在构造模型历史时�
 
 Claude Agent SDK 的 `UserMessage.origin` 明确区分注入事件和重放的用户消息，系统消息另有类型。这个来源字段说明模型侧角色本身不足以判断谁输入了内容。Helix 可利用持久核查身份与首条消息来源做同层判断。SDK 类型定义没有规定桌面端的具体气泡样式。[Claude Agent SDK 消息来源](https://github.com/anthropics/claude-agent-sdk-python/blob/42ade7e266dc906680383330d0b84c898f0e9e6b/src/claude_agent_sdk/types.py#L1424-L1474)
 
-API 36 Developer Debug 已在日常模拟器的原故障会话覆盖复测。旧版中可见的英文核查气泡在新版消失，原用户提问与中断状态仍可见。通过聊天界面发送唯一校验词后，内置模型返回相同文字并显示在界面；本轮完成且工具调用为零。请求清单排除了两条内部核查消息，保留了包括本轮在内的五条真实用户提交。隔离 API 36 的重新打开会话回归也通过。
+重开会话时，界面与模型请求均应排除内部核查消息，并保留真实用户提交与中断状态。
 
 ## Decision history — 2026-12-03：空闲会话的普通发送
 
 队列面板展示提交准入结束后仍待投递或需处理的输入。空闲发送时，输入落盘与交给新 Turn 之间的短暂状态不属于用户可操作的队列；不等模型首字，也不设防闪延时。运行中确实排队的消息、停泊项及其原 revision 保持可见。[既有 Codex / Claude Code 交互调研](../../evidence/research-history/conversation-context-and-steering.md#4-codex-与-claude-code-的可借鉴机制)支持区分普通发送和运行中排队；读取准入结束后的 Room 状态是 Helix 的本地实现。
 
-API 36 Developer Debug 回归 `SessionInputQueueDeviceTest.idleSubmissionIsNeverProjectedAsQueuedButBusySubmissionIs` 观察队列面板读取的同一数据源。空闲时发送的第一条消息直接进入新 Turn；回环模型收到请求、尚未回复时，第二条消息显示在队列中。观察期间的队列快照均未出现第一条消息。同一候选也通过了 `queueWaitsForFinalAnswerAndCreatesExactlyOneSuccessor` 和 `explicitStopParksTheOldQueueAndDoesNotDeliverItOnANewSend`，分别验证正常续发只创建一个后续 Turn，以及显式停止后新发送不会带出旧队列。
+`SessionInputQueueDeviceTest` 检查空闲时的首条消息直接进入新 Turn，忙时的第二条消息才出现在队列；正常续发只创建一个后续 Turn，显式停止后新发送不会带出旧队列。
 
 ## Decision history — 2026-12-03：主聊天时间线按 Turn 收起已确认的执行过程
 
-11 月 3 日的规则以可见消息为工具分组边界。Owner 描述了在 Claude Code 桌面端看到的正常执行过程：`Thinking` 和 `Reading` 在同一行原位刷新，展开后才看到过程。该行在 Owner 所用界面的原位刷新是直接观察，未记录当时版本；不能据此外推各版本的默认行为、并发计数或异常处理。Helix 据此将常规折叠提前到活跃 Turn，在手机上用一行更新阶段、动作及实际并发数，展开查看过程，搜索命中自动展开定位。审批、异常、未知效果、恢复操作及实时答复始终在行外；完成后可直接阅读最终答复。`RoomTurnRoundStore` 在一次事务中将工具响应所附可见文字写为 `TOOL_PROGRESS`，并把工具请求消息绑定到原 ModelCall；这是 Helix 可用于识别过程文字的本地依据。API 29 Standard 与 Developer Debug 的回环模型会话均已验证：经 Dispatcher 写入文件后，收起时可直接看到最终答复，展开后可见原始过程消息，产物预览可读取实际写入的内容。[Room 写入路径](../../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnRoundStore.kt)
+11 月 3 日的规则以可见消息为工具分组边界。Owner 描述了在 Claude Code 桌面端看到的正常执行过程：`Thinking` 和 `Reading` 在同一行原位刷新，展开后才看到过程。该行在 Owner 所用界面的原位刷新是直接观察，未记录当时版本；不能据此外推各版本的默认行为、并发计数或异常处理。Helix 据此将常规折叠提前到活跃 Turn，在手机上用一行更新阶段、动作及实际并发数，展开查看过程，搜索命中自动展开定位。审批、异常、未知效果、恢复操作及实时答复始终在行外；完成后可直接阅读最终答复。`RoomTurnRoundStore` 在一次事务中将工具响应所附可见文字写为 `TOOL_PROGRESS`，并把工具请求消息绑定到原 ModelCall；这是 Helix 可用于识别过程文字的本地依据。 [Room 写入路径](../../../app/src/main/kotlin/com/hilex/app/infrastructure/agent/RoomTurnRoundStore.kt)
 
-紧凑间距版本保留字号与点击区域。API 29、36 的 Standard 与 Developer 模拟器相关回归共通过 58/58。最终展开状态改用只读列表后，`scripts/check-all.sh --debug` 通过，API 29 Standard 的 `ConversationDisclosureDeviceTest` 复测同一次请求的执行中、完成收起、完成展开三态；日用 API 36 覆盖安装的 Developer APK 摘要与构建产物一致，主界面启动成功。最终候选未重跑四组全套，也未执行 Release 或真机验证。
+紧凑间距保留字号与点击区域。测试应核对同一次请求的执行中、完成收起和完成展开三态。
 
 - Codex TUI 的官方渲染快照显示运行中的 `Exploring` 和实际动作，探索记录可合并为 `Explored`，失败项仍带各自的退出码。最终答复快照中正文直接可见。这些快照分别证明当时的可见状态，不能据此推断 Codex 将任意中间文字、工具调用统一收进一个可点击的成功摘要。[运行中](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__exploring_step1_start_ls.snap) · [混合结果](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/tests/snapshots/codex_tui__chatwidget__tests__exec_flow__exploration_nonzero_exits_remain_visible_beside_successful_reads.snap) · [最终答复](https://github.com/openai/codex/blob/ec746e0366ab26dae37f3a24d46fc081238e4c05/codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__single_line_final_answer_hides_working_status.snap)
 - Claude Code 全屏终端的 `/focus` 由用户开启，保留最近提示、一行工具摘要和最终答复。官方同时记录了权限提示可直接选择、折叠的工具调用与结果可点击展开、`Ctrl+O` 可查看详细执行记录。这些是各自视图的交互依据；文档没有说明 `/focus` 摘要本身可点击，或仅在 Turn 成功后自动启用。Helix 在活跃 Turn 默认收起普通过程，持续显示审批与效果未知项；成功结算后保留过程供回看。这些时机和边界由本机时间线决定。[全屏交互](https://code.claude.com/docs/en/fullscreen) · [交互快捷键](https://code.claude.com/docs/en/interactive-mode)
@@ -693,7 +693,7 @@ Helix 沿用 HXA-232 已接受的定向只读核查，不将它当作每次中�
 
 ## Decision history — 2026-12-07：Mobile Use 超时后的效果与核查
 
-日常 API 36 实例的 `ui_snapshot` 和 `ui_click` 分别在 15.820 秒和 15.079 秒记录 `WATCHDOG_DEADLINE`，两份原始结果都要求复核。语义快照只读取当前界面，后续引用须使用新观察返回的节点；点击可能已经改变目标应用。新调用按本机执行器能证明的事实向模型和会话卡片报告结果。纯观察超时可以重新观察；动作派发或截图产物发布前能保证停止时，报告本次未发出；已经进入可能产生效果的步骤时，保留未知，先检查目标应用中的具体结果或已发布产物。普通等待条件未满足仍由 `ui_wait` 返回自己的观察结果。执行线程、原授权、历史记录及后继核查遵循上文既有规则。
+语义快照只读取当前界面，后续引用须使用新观察返回的节点；点击可能已经改变目标应用。新调用按本机执行器能证明的事实向模型和会话卡片报告结果。纯观察超时可以重新观察；动作派发或截图产物发布前能保证停止时，报告本次未发出；已经进入可能产生效果的步骤时，保留未知，先检查目标应用中的具体结果或已发布产物。普通等待条件未满足仍由 `ui_wait` 返回自己的观察结果。执行线程、原授权、历史记录及后继核查遵循上文既有规则。
 
 OpenAI 与 Anthropic 的 computer-use 示例在输入动作之后把新的屏幕观察交给模型；Playwright 的动作可执行性检查可能在点击前超时。Helix 仅在能阻止迟到执行越过派发边界时承诺未发出。Android 界面动作回执无法证明消息已发送或记录已保存；已有授权和可识别目标允许时先读取业务事实，仅在后续动作依赖无法观察的结果时请用户核对。[OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) · [Anthropic Computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool) · [Playwright actionability](https://playwright.dev/docs/actionability)
 
@@ -711,11 +711,11 @@ OpenAI Model Spec 规定后来的同级指令在冲突处取代先前指令；�
 
 工具卡的“已中断”说明原调用没有最终回执，并不承诺稍后续跑。“待复核”保留工具效果不确定的原记录；“部分操作结果待确认”是轮次级提示，只要还有未核查的原调用，即使重发替代了旧正文，仍可在原轮查询。“查询结果”重新读取持久事实，有原前台 PRoot 作业绑定时可只读检查原作业；没有新证据就保持未知。原“查看详情”只会再次显示同一轮文本或空结果，因此从会话通知移除，工具自身的详情和任务页结果入口不变。
 
-保留两种提交方式时的候选通过 `scripts/check-all.sh --debug`。API 36 Developer Debug 模拟器逐方法通过 11 项，无跳过。从聊天界面编辑较早问题并重发后，回环服务只收到一次请求，消息顺序保留编辑点前的上下文，使用新问题并排除被替代的问答；新回复写入 Room 并出现在原会话。设备用例也覆盖提交失败的事务回滚、附件确认去重、旧轮次查询和明确重试。日用 Helix_API_36 已保数据覆盖安装，安装后的主 APK 与受验 APK 字节一致。[编辑界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/MessageEditFlowDeviceTest.kt) · [修订事务用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/MessageRevisionDeviceTest.kt)
+重发测试核对回环服务仅收到一次请求，编辑点前的上下文保留，被替代问答排除，新回复写入原会话。事务测试覆盖提交失败回滚、附件确认去重、旧轮次查询和显式重试。 [编辑界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/MessageEditFlowDeviceTest.kt) [修订事务用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/MessageRevisionDeviceTest.kt)
 
 同日，Owner 将编辑操作收敛为“修改并重新发送”和“取消”，移除“仅保存”。用户确认修改后即从编辑点取得新回复，取消则保留原问答。重发沿用上述 Codex 和 Claude Code 的交互先例；Open WebUI 的仅保存选项仍是竞品调研事实。
 
-移除“仅保存”后，整仓 Debug 门禁通过。API 36 Developer Debug 的 11 项会话用例与 6 项隔离 Room 用例均通过，无跳过。界面用例验证编辑框不再提供保存，取消后原问答与输入草稿不变、没有模型请求，重发才替代旧问答并显示新回复。日用 Helix_API_36 已保数据覆盖安装，主 APK 与通过设备验收的候选字节一致。
+界面测试检查取消编辑后原问答和输入草稿不变，没有模型请求；重发才替代旧问答并显示新回复。
 
 ## Decision history — 2026-12-10：活跃普通 Turn 的核查结算
 

@@ -93,12 +93,6 @@
 | logcat 是否仅供实时查看？ | 页面打开时验证当前 PID 的新行可见，离开或切后台后读取结束。重启后检查应用私有存储、日志索引及导出均无此次查看的 logcat 内容。 |
 | 手机是否可用？ | 两变体完整 Debug 门禁；API 29/36 跑关键存储、性能及中文/英文导航；日常 API 36 安装与已测 APK 对应。记录具体候选、实际收据和未覆盖边界。以上为已确认的交付门槛。 |
 
-### 2026-12-06 Debug 验收
-
-`scripts/check-all.sh --debug` 通过。两变体的应用与 instrumentation APK 在同一次成功构建后冻结。普通包按变体和 API 分开安装，每次对照设备上的 APK 与冻结文件。Consumer、Developer 在 API 29 和 36 四组各通过 77 项，均为零失败、零忽略。API 29 两变体各另通过 5 项英文导航。隔离 Consumer 包在两代 API 各通过完整备份恢复和导出强杀恢复两项；在新 PID 下确认部分文档得到清理、会话消息保留。以上共 322 次设备用例执行。日常 `Helix_API_36` 已覆盖安装 `com.hilex.agent.pro`，设备上的 `base.apk` 与冻结的 Developer Debug APK 的 SHA-256 相同。清理用例从操作记录筛选本次工具调用，清理后核对归档、列表空态和原会话。受保护的轮次另有独立用例。
-
-256 MiB 归档使用可重建分段摘要；摘要缺失、损坏或过期时回读原始分段。Consumer 在 API 29 和 36 上加载首屏分别耗时 164.34 和 113.96 毫秒，按原始调用 ID 精确查找分别耗时 80.67 和 53.07 毫秒。这些是本次模拟器测量值。
-
-现有独立专项还覆盖 API 36 两变体中英文导航、Developer 后台屏撤权与主动断连后的跨进程 UI 回读。以下整链场景尚缺直接证据：同轮首次超时后成功并从最终消息查看两次尝试、归档真实写满返回 `ENOSPC`、清理后经新进程确认原事件没有再生成、重启后在私有存储和导出中同时检查实时 logcat 标记。Release/R8 与物理设备不在本轮范围内。
+256 MiB 归档使用可重建分段摘要。摘要缺失、损坏或过期时，查询回读原始分段。
 
 **参考依据。** Claude Code 分开提供本地会话历史、调试输出与可配置遥测；Codex 分开提供 thread/turn 历史读取、API 尝试和工具决定/结果事件；Gemini CLI 同时记录会话历史与带会话标识的遥测。OpenTelemetry 的时间、级别及可选上下文为字段参考。Android 的 logcat 为系统维护的循环缓冲区。选用本地分段 JSONL、上述容量目标和删除策略均为 Hilex 的 Android 设计取舍。[Claude Code 会话](https://code.claude.com/docs/en/how-claude-code-works) · [Claude Code 调试](https://code.claude.com/docs/en/cli-reference) · [Claude Code 遥测](https://code.claude.com/docs/en/monitoring-usage) · [Codex 会话](https://developers.openai.com/codex/app-server/) · [Codex 遥测](https://developers.openai.com/codex/config-advanced/) · [Gemini CLI 会话](https://geminicli.com/docs/cli/session-management/) · [Gemini CLI 遥测](https://geminicli.com/docs/cli/telemetry/) · [OTel 日志模型](https://opentelemetry.io/docs/specs/otel/logs/data-model/) · [Android logcat](https://developer.android.com/tools/logcat)

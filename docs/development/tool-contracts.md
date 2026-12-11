@@ -47,18 +47,6 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 
 本轮新增测试覆盖新旧目录边界、空参数查询拒绝写入/导航参数、取消/过期前不访问应用、设置未来输入结果、记忆版本 sentinel、真实文件记忆输出的 schema，以及成组/独立工具中文发现；页面测试校验补齐的权限页/会话设置页目标与现有原生路由一致。既有 Unicode 无损分页测试同时验证新结果 schema 与返回的读取工具名。
 
-10 月命名整理的验收限于主机检查和两渠道 AndroidTest APK 编译。后续真实模型的自然选用按任务查证：[文件定位](../completion-records/HXA-289.md)、[跨会话找回](../completion-records/HXA-295.md)。两者各有成功样本，跨任务的稳定性仍缺少证据。Job 原身份观察、等待与取消的结果见 [HXA-236](../completion-records/HXA-236.md) 和 [HXA-248](../completion-records/HXA-248.md)。执行角色识别与屏幕产物披露的评估均已结束，保留现有可信边界，见 [HXA-288 完成记录](../completion-records/HXA-288.md#范围与验收要求)。
-
-2026-11-26 的文件与 Goal 契约已通过完整 Debug 门禁及 Developer Debug 的 9 项 API 36 定向回归，日用模拟器已覆盖安装同一候选。浏览器导航上限与回执截断在独立候选上完成验收。各批覆盖与剩余验证见[随包能力审查收尾](../research/topics/builtin-host-model-boundaries-2026-11-26.md#当前契约验收与剩余验证)。
-
-### 2026-10-22 命名整理的主机结果
-
-- `GRADLE_OPTS='-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false' scripts/check-all.sh --all`：通过，含格式、detekt、Debug/Release lint、全量 JVM 测试、两渠道 Debug/Release APK、release-smoke 测试 APK 编译、依赖锁、渠道/运行时边界及文档/ADR/i18n/秘密扫描。
-- `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest --max-workers=1 -Dorg.gradle.parallel=false`：通过，未运行设备 instrumentation。
-- 新增 10 个测试方法，应用层方法分别在两渠道执行；Consumer Debug 1427 项、Developer Debug 1562 项，各有 5 项既有条件跳过，均零失败/错误。Android 工具模块 63 项、存储模块 243 项，均零失败/错误/跳过。
-- `DevicePageToolTest` 曾触发 Lint 内部 FIR 错误，根因未确定。相同源码下 `:app:lintConsumerDebug` 和完整门禁均通过，原有规则与基线保持有效。
-- 主机验收通过后，将最终候选的构建指纹与对应源码绑定。后续只补充文档，没有修改应用/测试源码。
-
 ## 2026-11-23 模型接口审查范围
 
 按生产装配而非 UI 名称盘点：`DefaultAppContainer` 与 `AppWorkspaceTools`、`AppAndroidTools`、`registerSessionRuntimeTools`，以及各渠道模块和本轮已交付的插件绑定。注册≠当前选中、就绪、暴露或获权。以下为族级检查和需要保留的差异，不是所有工具的真机通过记录。

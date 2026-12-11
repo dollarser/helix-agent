@@ -79,29 +79,21 @@ Browser 原来的前进、后退共用同一标签页历史、权限和 WebView 
 
 OpenAI 的 `skill-installer` 按仓库目录安装技能。Claude Code 的插件可以同时打包技能和 MCP 配置，独立技能也能单独使用。Helix 保留这两条可独立完成的用户路径，插件内贡献的技能沿现有插件安装流程一起取得。[OpenAI skill-installer](https://github.com/openai/skills/blob/main/skills/.system/skill-installer/SKILL.md) · [Claude Code plugins](https://code.claude.com/docs/en/plugins)
 
-## 验收记录
+## 浏览器回执边界
 
-API 36 的浏览器 Dispatcher 回归发现，WebView 在长 `data:` 页面上返回了 2529 个码点的 URL，超过历史工具声明的 2048。宿主现沿用快照的前缀截断方式，历史与刷新回执分别标明 URL 和 origin 的完整性，并给 JSON 转义留出字节预算。浏览器映射类的 50 项 JVM 测试通过，其中包含已移动及无可用历史两种长地址结果。[浏览器回归](../../../tools/browser/src/test/kotlin/com/hilex/tools/browser/BrowserToolsMappingTest.kt)
-
-完整 Debug 闸门 `scripts/check-all.sh --debug` 和 Developer AndroidTest APK 构建均通过。`Helix_API_36_test` 上的 Developer Debug 七项定向回归全部通过，零跳过，覆盖普通读取绑定编辑版本、Goal 创建更新与陈旧版本拒绝、作业日志跨会话隔离、插件技能加载、浏览器长 URL 与撤销授权，以及安装预览后包内容变化。文件编辑使用本地脚本模型。随后将同一 APK 覆盖安装到日用 `Helix_API_36`，设备 `base.apk` 与验收候选的 SHA-256 一致。
+WebView 可能返回超过工具显示预算的 URL。宿主按前缀截断，分别标明 URL 和 origin 的完整性，并为 JSON 转义留出字节预算。[浏览器回归](../../../tools/browser/src/test/kotlin/com/hilex/tools/browser/BrowserToolsMappingTest.kt)
 
 ## 浏览器导航与搜索偏好的复审
 
 Chrome DevTools MCP 的 `navigate_page` 在按 URL 导航后报告请求的目标，前进和后退时读取页面的当前 URL。Playwright MCP 让调用者用 `browser_navigate` 指定目标，再通过页面快照观察内容。Helix 的打开与导航回执同样区分目标地址和已观察到的页面。HTTPS 来源包含协议、主机名及非默认端口，合法完整来源可能超过 Helix 的 256 字符展示上限。打开、导航及快照沿用历史与刷新已有的 `originTruncated` 和 `urlTruncated`，宿主保留完整来源用于身份校验。[Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/8c43179464d368a6a3c7f8ce2ee024e1e736b795/src/tools/pages.ts) · [Playwright MCP](https://github.com/microsoft/playwright-mcp/blob/2337aff0213d28db41d3e3daf48cee19b3d0bd82/README.md#tools) · [URL.origin](https://developer.mozilla.org/en-US/docs/Web/API/URL/origin)
 
-专项 API 36 回归从 Dispatcher 导航到 259 字符的 HTTPS 来源。测试禁用 WebView 网络加载，已接受的目标完整、来源前缀标记为真，整个回执没有被截断。JVM 另检查打开、导航和快照的注册 schema 及 UTF-8 预算，并验证展示前缀相同但端口不同的两个来源会使旧节点引用失效。
+使用禁用网络加载的 WebView 核对长 HTTPS 来源。检查已接受的导航目标完整、来源前缀带有截断标记，并核对打开、导航和快照的 schema 与 UTF-8 预算。
 
 Chrome 的 `search.query` 使用用户默认搜索提供方，打开位置可以单独指定。Firefox 的 `search.search` 允许省略 `engine` 沿用默认值，也允许显式选择已安装的引擎，无法匹配时返回错误。这为浏览器内搜索提供了直接对照。Helix 另有独立的 `web_search` 提供方设置，浏览器搜索只应读取浏览器自身的偏好。[Chrome Search API](https://developer.chrome.com/docs/extensions/reference/api/search) · [Firefox search.search](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/search/search)
 
 浏览器搜索与地址栏共用 Google、Bing、百度和 DuckDuckGo 的查询地址与编码规则。省略 `engine` 时，宿主在准备调用时读取浏览器偏好，将有效引擎写入本次参数，审批与执行沿用该值。首次使用沿用浏览器的 Google 默认值；已保存的路由配置损坏或引擎未知时停止派发，避免把查询发送到另一站点。显式引擎只对本次生效。
 
-配置的 `gpt-6-luna` 使用生产 `browser_search` 的模型可见 schema，在普通搜索、指定百度、指定 Bing 三个场景各运行三次。普通搜索 3/3 省略 `engine`，点名的 6/6 传入正确引擎，九次均保留查询主题。探针只提供该搜索工具，覆盖参数选择；应用派发和导航由设备测试单独验证。
-
-在另外的合成工具历史中，普通 `read` 3/3 未索要哈希；播种完整读取回执后，`edit` 3/3 直接传入正确的路径和替换内容。加载最终 Browser Skill 后，阅读任务 3/3 使用 `browser_tabs`、`browser_snapshot` 回答页面问题，未额外读取工作流参考。唯一 Goal 修订场景中，3/3 直接选择暂停，没有重复读取。早期探针的工具 schema 与生产投影存在三处差异，出现遗漏用户原文的情况。将同一暂停请求、同一 `goal_get` 历史交错复测：生产 schema 和生产提示 3/3 准确引用原文，通过 `GoalRequestAuthority` 校验；只换回早期 schema 时为 0/3；保留生产 schema、换回早期提示时为 3/3。三处 schema 差异中具体哪一处影响选择尚未确定。该探针验证模型选择与本地授权校验，未在设备执行暂停或提交 Room。
-
-本轮联合验收通过完整 Debug 闸门及 Developer AndroidTest APK 构建。同一冻结候选在 `Helix_API_36_test` 执行 8 项设备回归，全部通过、零跳过。新增搜索用例在禁用 WebView 网络加载的条件下核对百度默认、Bing 单次覆盖、查询编码、Room 参数、工具回执、会话标签的实际目标和保存偏好。该候选已覆盖安装到日用 `Helix_API_36`，设备端 `com.helix.agent.developer` 的 `base.apk` 与设备测试候选 SHA-256 一致。
-
-调整导航输入上限后，浏览器映射的 53 项 JVM 测试全部通过。打开和导航均覆盖以 emoji 结尾的 65,536 码点边界，追加一个字符后在派发前拒绝。完整 Debug 闸门和 Developer AndroidTest APK 构建通过。`Helix_API_36_test` 上 8 项定向回归全部通过，零跳过。在禁用 WebView 网络加载时，含 8,000 字符查询值的完整目标进入标签页，回执只展示带标记的前缀。日用 `Helix_API_36` 已覆盖安装同一冻结候选，并核对设备端 APK 摘要。[浏览器导航决策](../../adr/platform/002-browser-lifecycle.md)
+打开和导航均应接受以 emoji 结尾的 65,536 码点地址，超出一个码点时应在派发前拒绝。
 
 ## 多个读取版本为何会出现
 
@@ -111,33 +103,9 @@ Codex `apply_patch` 在执行时匹配补丁上下文，文件别处的改动有
 
 DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。DSH 随附组合默认关闭 `fs-observation-policy`。显式挂载时，宿主保存读取文件时的版本，编辑已变化的文件会失败并提示重读。`edit` 接收路径、新旧文本和可选的全部替换标记。Goal 的 `update_goal` 明确要求模型传入 `get_goal` 返回的 ID 和 revision，宿主同时比较这两个字段。本次按这一公开接口采用目标 ID 和修订。文件的公开入参则以 DSH 的 `edit` 和 `write` schema 为据：两者均无 `expectedSha256`。Android 的文档来源可能只提供窗口，文件读取也可能并发完成，因此还需分别验证读到的内容与批次。以上 DSH 结论来自公开源码，未在 DSH 运行同一测试。[DSH 文件观察策略](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/fs-observation-policy/README.md) · [DSH 编辑参数](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/fs/tool-fs/src/edit.ts#L87-L99) · [DSH Goal 参数](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L245) · [DSH 修订检查](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/goal/src/index.ts#L458-L466)
 
-此前由宿主绑定最近一次读取的中间版本通过完整 Debug 闸门，四个文件与 Goal 专项 JVM 测试类合计 38 项通过，`Helix_API_36_test` 的 7 项 Developer Debug 定向回归全部通过，零跳过。文件旅程使用本地脚本模型，在两次普通读取之间改动真实工作区文件，核对无显式哈希的 `edit` 绑定第二次读取并成功写入。Goal 用例核对旧读取被拒、携带两次读取后在 Room 暂存最新修订上的更新，以及恢复时清除未结算修改。日用 `Helix_API_36` 已覆盖安装同一候选并核对 APK 摘要。
-
 ## 当前契约验收与剩余验证
 
-2026-11-26 的文件与 Goal 接口通过 `scripts/check-all.sh --debug` 和 `:app:assembleDeveloperDebugAndroidTest`。`Helix_API_36_test` 的 Developer Debug 定向回归 9 项通过，零跳过。普通 `edit` 保留了读取后用户在匹配文本之外的改动；覆盖写经过审批后，持久化的业务参数中没有 `expectedSha256` 或 `observedFileVersion`，已验证回执中的 `previousSha256` 与原文件一致。Goal 用例覆盖目标被同修订的另一目标替换、同一目标修订过期，以及成功结算才生效。SAF 排他新建保留既有文件。日用 `Helix_API_36` 读回的 `base.apk` 与设备验收候选摘要一致。
-
-随后在同款 API 36 测试模拟器以 `FULL_ACCESS` 运行真实 `gpt-6-luna`。用户指定单处编辑或整文件覆盖，提示未提供冲突恢复步骤。夹具在第一次读取完成后修改文件的另一行或同一 Goal 的描述。三项通过，零跳过：
-
-| 场景 | 执行与最终效果 |
-| --- | --- |
-| 单处编辑 | `read → edit → read`。一次精确替换成功，最终文件保留读取后用户改动的行。 |
-| 整文件覆盖 | `read → write` 首次写入因版本冲突被拒。模型随后 `read → write → read`，重试合并了并发改动；最终文件的全文和摘要均通过断言。 |
-| 只改 Goal 预算 | 首次更新使用旧修订，宿主拒绝。模型重新读取同一 Goal，将读取到的 ID 和新修订传回，预算结算为 7，并发修改的描述保留。此用例覆盖同一目标修订变化；同修订更换目标仍由确定性回归覆盖。 |
-
-首轮两项文件用例通过，覆盖写提示当时明确要求冲突后重读。该轮 Goal 用例在检查旧修订调用时发现，模型在预算之外附带了 `objective` 或 `status`，触发参数断言。该次回执未区分这两个字段，也未记录最终数据库状态。独立复测再次通过：同一 ID 的修订 0 被拒、修订 1 成功，两次只提交预算修改，最终预算为 7、并发描述保留、状态为 READY。三个 Goal 样本中两个完整通过，一个因额外字段失败。
-
-11 月 26 日的 9 项定向回归覆盖进程内对照。该轮没有在 Goal 修改暂存后实际终止进程。
-
-11 月 27 日改用 `action` 和顶层 `max_goal_rounds` 后，Consumer Debug 和 Developer Debug 均通过 11 个来源授权与参数契约用例。`scripts/check-all.sh --debug` 通过，门禁前后登记的 28 个 Goal 相关输入文件摘要一致。
-
-同一 Developer Debug 候选在 API 36 专用模拟器通过 33 项 Goal 回归，零跳过。随后完成独立的进程恢复用例，宿主两次在持久化就绪后发送 `SIGKILL`。对照阶段及最后一次重启的断言均通过，覆盖暂存修改被清除、原目标描述保留和用量预留恢复。四阶段回执位于该记录的 `device/recovery/`。
-
-同一应用和测试 APK 在 API 36 上完成一次真实 `gpt-6-luna` 预算冲突用例。用户要求只将自动轮数上限从 4 改为 7。模型读到修订 0 后，夹具并发修改目标描述；宿主拒绝旧修订更新，模型重读同一 Goal，以修订 1 重试成功。两次更新都只提交 `goal_id`、`revision`、`action` 和 `max_goal_rounds`。成功结算后 Room 中上限为 7，并发描述保留，状态为 `READY`。日用 `Helix_API_36` 已覆盖安装同一 `com.helix.agent.developer` 候选，从设备读回的 `base.apk` 与验收 APK 的 SHA-256 一致。
-
-浏览器长 URL 的输入边界、显示截断和日用安装已在前述独立候选完成验收。当时的长任务观察、取消和显式工作区副本复核记录见 [HXA-288](../../completion-records/HXA-288.md#范围与验收要求)。
-
-11 月 27 日另行复核了文件工具说明、反问回答、会话分支失败和自动压缩。压缩夹具通过聊天入口提交请求并使用回环服务验证。最终候选通过完整 Debug 门禁、双渠道 AndroidTest APK 构建及 API 36 Developer 设备回归（61/61，零跳过）。日用 `Helix_API_36` 覆盖安装同一 Developer Debug APK，设备端 SHA-256 与验收候选一致。各项源码与竞品依据见[设计细节研究](agent-design-practice-2026-11-25.md#实现与验收记录)。
+文件写入前如目标已改变，应拒绝旧版本，重新读取后保留并发改动。更新 Goal 遇到旧修订时应读回当前目标和预算。验收还应覆盖原进程退出后的恢复与未知效果。参见[设计细节研究](agent-design-practice-2026-11-25.md#实现与验收记录)。
 
 ## 附件从选择到模型读取（2026-11-27）
 
@@ -160,11 +128,11 @@ DeepSeek Harness 固定提交 `4b399c39` 展示了两种不同的产品接口。
 
 ### 已验证与候选
 
-HXA-049 的历史设备记录覆盖项目显式复制与跨会话复用、shell/Python 读取副本及修改隔离、重启与备份恢复，也实际在快照发布后、Artifact 登记前杀进程，重启后回收并恢复原字节。该批还有一次真实模型文本用例，核对了模型发起读取、工具结果持久化以及最终回答包含仅存在于附件的随机标记。这一例支持文本附件按需读取，图片理解、所有第三方文档提供方以及 API 31–34/S Extensions 13+ 的 `PdfRendererPreV` 正向提取均超出这组证据。本次仅复核源码、官方资料及历史记录，未重跑设备或模型。[HXA-049 收尾与证据边界](../../completion-records/HXA-049.md#2026-11-18-后续收尾)
+附件用例应分别覆盖项目显式复制、跨会话复用、脚本修改副本、重启与备份恢复，以及快照发布后、Artifact 登记前的进程退出。独立检查工具结果和最终答复是否包含仅在附件中出现的标记。
 
 **当前模型调用示例。** 假设附件块给出的来源是 `scope:app:input/attachments/abc/report.csv`，用户要求在当前工作区用程序处理它。模型调用 `files_copy`，参数为 `{"source":"scope:app:input/attachments/abc/report.csv","destination":"report.csv"}`。实际使用时逐字取本次附件引用；`destination` 是文件名，按发起请求时的目录绑定。源可读、目标可写且工具获准时，可跨作用域复制；省略 `overwrite` 遇重名会失败。核对成功回执中的目标、长度和摘要后，在同一绑定目录用 `bash` 的 `{"script":"wc -c ./report.csv"}` 核对长度。示例以工作区根为 cwd；切换目录后须重新核对目标。无可挂载 POSIX 目录时，原生文件复制的成功回执只能证明目标有了副本；Linux 在提交命令前报告目录不可用。`files` 只校验工作区内输入，跨作用域来源不能靠这一字段自动复制。[参数绑定](../../../app/src/main/kotlin/com/hilex/app/application/tools/FileToolArguments.kt) · [复制执行与回执](../../../tools/files/src/main/kotlin/com/hilex/tools/files/FilesCopyTool.kt) · [Linux 工作区检查](../../../app/src/developer/kotlin/com/hilex/app/proot/LinuxLiveWorkspace.kt)
 
-**证据边界。** 既有脚本模型设备用例传入完整源和显式目标引用，断言项目副本字节、重复复制冲突和原件摘要。2026-11-27 在 API 36 Developer、Full Access 下补测了真实模型连续处理附件的旅程。首次完整尝试中 `files_copy` 进入 `NEEDS_REVIEW`，Turn 中断，目标未写入。成功样本中，`gpt-6-luna` 自行发现工具、建立目录、调用 `files_copy`，随后调用 `code_linux_run`。源与副本逐字节一致，原件和脚本保持不变；脚本在绑定项目目录中生成的随机回执与工具结果和最终回答均一致。这一例证明整条路径可走通，未测量成功率。HXA-049 的旧终端副本运行记录只证明当时的实现；本轮移除 `workspaceMode=snapshot`，其跨来源暂存与目录层级不再是当前接口或候选功能。[项目复制设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt) · [当前附件契约](../../adr/agent/003-attachments.md#来源执行路径与恢复)
+**项目复制。** 核对完整源与显式目标、重复复制冲突、源与副本字节以及原件摘要。在绑定目录运行脚本后，分别验证文件效果、工具结果和最终答复。`workspaceMode=snapshot` 已移除。[项目复制设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt) · [当前附件契约](../../adr/agent/003-attachments.md#来源执行路径与恢复)
 
 ## 一手对照
 

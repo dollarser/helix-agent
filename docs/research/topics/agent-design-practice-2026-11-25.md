@@ -49,12 +49,4 @@ HXA-232 的教训是先问“谁能知道这件事”。普通聊天的停止操
 
 ## 实现与验收记录
 
-初版跨会话分支确认和 MCP 限定来源搜索已完成 Debug 验收。以下数字对应初版。Consumer 与 Developer 通过完整 Debug 主机门禁；Developer 的 `McpToolDiscoveryTest` 通过 50/50，覆盖安装时生成的端点 ID、显示名歧义和显式来源消歧。隔离 API 36 模拟器上的分支与工具发现回归通过 26/26，无跳过。日用 `Helix_API_36` 已覆盖安装同一 Developer Debug APK，设备端 `base.apk` 的 SHA-256 与验收候选一致。
-
-安装约束变更前的搜索修订版另经完整 Debug 主机门禁。Developer 的 `McpToolDiscoveryTest` 通过 52/52，含同名安装的独立回查、筛选和撤销；隔离 API 36 Developer 的工具发现与分支回归通过 26/26。日用 `Helix_API_36` 已覆盖安装本轮隔离回归使用的 Developer Debug APK，设备端 `base.apk` 的 SHA-256 与该候选一致。该设备回归未使用真实外部账户，亦不证明模型能根据缺失的账户信息还原用户意图。
-
-完整命名空间冲突拒装已通过 Debug 验收。市场安装提示通过 `LocalResources` 随配置更新。最终候选通过完整 Debug 主机门禁（包括 Consumer 与 Developer Lint），并在隔离 API 36 Developer 上重新通过九组设备回归 47/47，覆盖本地导入的冲突提示、市场安装与更新、`plugins_install` 已获批准仍拒绝冲突，以及工具发现和会话分支。日用 `Helix_API_36` 已覆盖安装最终设备回归所用 APK，设备端 `base.apk` 的 SHA-256 与该候选一致。
-
-11 月 27 日按源码重新审查的四条路径为自动压缩、分支失败、反问回答和整文件操作。定向 JVM 回归中，自动压缩通过 55 项、分支通过 37 项、反问通过 13 项、文件通过 10 项。压缩专项覆盖两条实际调度结果：原历史仍满足准入时发送普通请求，Goal 预算不足时在下一次 Provider 调用前停止。设备测试从聊天输入框提交 `/compact`，在回环服务注入一次 503，并分别验证累计用量超过单次窗口时可继续、当前请求确实超窗时停止。最终候选重新通过完整 Debug 门禁及双渠道 AndroidTest APK 构建，API 36 Developer 的 61 项联合设备回归全部通过，零跳过。日用 `Helix_API_36` 已覆盖安装设备回归所用 APK，读回摘要与候选一致。
-
-文件与 Goal 之前的设备及真实模型验收见[随包能力专题](builtin-host-model-boundaries-2026-11-26.md#当前契约验收与剩余验证)。
+检查跨会话分支确认、MCP 来源消歧和完整命名空间冲突拒装。市场安装提示应随配置更新。对压缩、分支失败、反问和整文件操作分别核对恢复路径。通过聊天入口提交 `/compact` 时，应区分累计用量和当前窗口，Goal 预算不足须在下一次 Provider 调用前停止。参见[文件与 Goal 行为](builtin-host-model-boundaries-2026-11-26.md#当前契约验收与剩余验证)。

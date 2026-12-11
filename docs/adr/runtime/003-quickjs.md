@@ -32,9 +32,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 ## Verification
 
-本次为现行决策整理，不新增功能通过结论。实现范围与实际命令结果以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
-
-历次实测范围见[QuickJS 与模型评测验收](../../evidence/development/quickjs-and-agent-eval-closeout.md)及[异步执行专项结果](../../evidence/development/quickjs-file-processing-closeout-2026-11-30.md#quickjs-真正异步执行)。
+修改本契约后须覆盖成功、失败、取消、边界和恢复，并按涉及的功能执行相应设备检查。
 
 ### JavaScript 异步执行的验收条件
 
@@ -127,9 +125,9 @@ Codex app-server 分开处理新建 Turn 与针对已有 Turn 的中断。Helix 
 
 `code_javascript_run` 的工具说明分别示范两种调用。在已启用原生访问时，脚本可用 `native.java.staticField` 读取静态字段，用 `native.java.call` 调用不透明 Java 句柄的方法。需要另一个 Helix 工具时，用 `hilex.call` 或 `hilex.callAsync` 委托宿主调度，并检查返回状态。文件读取示例保留分页与结果检查。这样模型可以按所需操作选择调用方式；只有委托工具才会产生子工具回执。[工具说明](../../../runtime/quickjs/src/main/kotlin/com/hilex/runtime/quickjs/tool/CodeJavascriptRunTool.kt) · [Anthropic 程序化工具调用](https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling)
 
-Developer Debug 在 API 36 的设备回归直接读取示例以外的 `Build.HARDWARE`，返回值与同设备 Android API 一致。完整 Debug 门禁和 Developer AndroidTest 构建通过。[设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/chat/NativeJavascriptDeviceTest.kt)
+设备回归读取示例以外的 `Build.HARDWARE`，与同设备 Android API 比对。 [设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/chat/NativeJavascriptDeviceTest.kt)
 
-同一候选在日常 API 36 上另开两个完全访问会话，发送前及入库后逐字核对英文问题。询问手机型号和 Android 版本时模型搜索三次，询问硬件平台时搜索四次，两轮均回答无法读取。七份搜索结果和两轮逐次模型请求的工具清单均未出现 `code_javascript_run`。这两个问题均停在工具发现阶段，无法据此判断新示例对模型编写脚本的效果。
+模型评测应检查脚本工具是否实际出现在请求中，再判定示例对脚本编写的影响。
 
 ## Decision history — 2026-12-04 脚本权限的设置入口
 

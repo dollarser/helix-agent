@@ -218,7 +218,7 @@
 
 ## MCP 回执的证据与处置
 
-2026-12-11 的 MCP 回归覆盖两个容易混淆的窗口。宿主测试先观察到一次远端写入，随后客户端以 `requestSent=true` 取消退出，服务端才尝试回复；业务请求共一次。API 36 Developer Debug 设备测试中，客户端已经读到写入回执，SQLite 拒绝插入结果行。此时工具仍为 `RUNNING`；重开 Room 并恢复两次后，原工具和 Turn 均为 `INTERRUPTED`，结果行仍为空，远端写入总数仍为一次。[取消后的回执](../../../extensions/mcp/src/test/kotlin/com/hilex/extensions/mcp/McpToolCancellationTest.kt) · [回执入库失败](../../../app/src/androidTest/kotlin/com/hilex/app/chat/ToolSettlementRecoveryDeviceTest.kt)
+MCP 回归需区分两个窗口：远端已写入但客户端取消等待回执，以及客户端已收到回执但本地结算未持久化即退出。分别核对远端执行次数、原调用身份和重启后可知的效果。
 
 以下是动态 `tools/call` 的当前映射。`NOT_SENT`、`REPLIED` 和 `UNKNOWN` 描述工具请求的证据；`requiresReview` 决定是否需要效果核查。建议保留这两个维度以及原调用 ID，避免从异常名直接推导 Turn 或 Goal 的终态。[竞品、策略与验收](agent-turn-stop-behavior-2026-12-10.md#mcp-工具调用失败和超时)
 

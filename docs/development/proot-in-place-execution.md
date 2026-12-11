@@ -15,34 +15,15 @@ Owner 于 2026-10-21 要求在已授权真实工作区运行，代码和文档�
 
 ## 验证边界
 
-原位执行主体已通过 `scripts/check-all.sh --all`。首次最终复核遇到长驻 Gradle JVM 堆内存耗尽、结果转发挂起；确认仅涉及本轮进程后终止，并以单次 daemon、单 worker 重跑通过，没有将挂起记为成功。内部归档展示分类的最后修正另以 Debug 门禁验证，不重复运行 R8。
+日常默认 `scripts/check-all.sh` 运行 Debug 主机门禁；显式 `--all` 保留 Release/R8、发布烟测和产物检查，CI 发布检查不变。Debug 通过不代表发布验收。
 
-日常默认 `scripts/check-all.sh` 运行 Debug 主机门禁；显式 `--all` 保留 Release/R8、发布烟测和产物检查，CI 发布检查不变。Debug 通过不代表发布验收。门禁入口的 7 项测试已通过，覆盖默认 Debug、失败传播与显式完整检查。受影响 JVM 测试及 AndroidTest APK 编译结果记录在本地 `build/` 日志。构建与测试结果以当前实际命令结束状态为准。原位实现阶段未请求设备验证，当时未操作设备、账号或 Git 提交；后续所有者授权的补充验收与提交见下方收尾记录。
+主机检查与 Android 实际挂载、Binder、Room 和进程恢复分别验收，设备边界见 [AGENTS](../../AGENTS.md#verification-and-device-authorization)。
 
-主机检查与 Android 实际挂载、Binder、Room 和进程恢复分别验收，设备边界见 [AGENTS](../../AGENTS.md#verification-and-device-authorization)。日志读取的验证范围见下节。
+回归覆盖目录身份、原文件操作、链接与越界、引用大小与传输大小、取消及恢复。
 
-## 本轮主机结果
+Goal 恢复测试在准备和复核阶段限时等待 `runtimeRecoveryReady`，随后从 Room 核对原 run 的结束时间、租约中断、Goal 暂停和重复收取结果。
 
-- `GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=1" scripts/check-all.sh`：最终 Debug 门禁通过，包含源检查、静态分析、测试、Debug 打包和产物边界。没有运行应用 R8/Release 打包。
-- `./gradlew spotlessApply :runtime:proot-app:assembleDebugAndroidTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`：编译通过；测试 APK 未安装、未执行。最终另由 Debug 门禁验证格式检查。
-- App Consumer/Developer JVM 报告分别为 1453/1609 项，各有 5 项条件跳过，失败和错误均为零；PRoot core/IPC/app 分别为 189/45/31 项，全部通过。两个 App 变体存在共享用例，不将总和当作独立行为数量。
-- 核心新增覆盖目录身份、原文件操作、链接与越界、引用大小与传输大小区分、取消、观察超时、缺失文件、冻结工作区和产物声明边界；真实 Android 挂载与 Room/Binder 链路仍未做设备验收。
-
-## 后续补充验收
-
-Owner 后续授权完成结果日志、模拟器与真实模型收尾，验证中修复 Android 可变目录 creationTime 见证及取消后日志交付问题。原位/Binder/Room、失败日志和原调用不重发等已执行范围见[结果日志收尾](result-log-closeout.md)；上文的“未做设备”只描述原位实现阶段，不覆盖这次后续验收。
-
-## 2026-11-27 移除快照模式后的回归
-
-在 API 36 Developer 上，修正验收包选择、首次准备参数和路径别名夹具后，常规组 40/40、独立验收包组 8/8 通过，零跳过。独立的 Owner 与双 Owner 进程终止、Runtime 进程终止和模拟器重启恢复检查通过。
-
-该候选有两项宿主驱动检查失败。普通后台 Job 的设备准备步骤通过，但随后从界面提交的旅程没有取得唯一的 Job 接受回执。Goal 恢复检查重启后读到的 `run.endedAt` 为空。另一个 Goal 进程终止用例修正了 `ORPHANED` 分支的断言，要求拒绝确认并保留原记录。
-
-普通后台 Job 测试服务显式发送 `Connection: close` 后，API 36 单项复验通过。测试模型共收到三次请求，主进程 PID 改变后原 Job 达到 `SUCCEEDED`，结果收取成功。Goal 恢复测试在准备和复核阶段均限时等待 `runtimeRecoveryReady`，随后读取 Room，核对原 run 的结束时间、租约中断、Goal 暂停和重复收取的结果。最终候选通过完整 Debug 门禁及双渠道 AndroidTest 构建。API 36 Developer 常规组 40/40、隔离组 8/8 通过。普通后台 Job、Owner / 双 Owner / Goal 进程终止、Job 完成后的 Goal 恢复、Runtime 终止和模拟器重启恢复均通过。
-
-运行中 Goal 的准备阶段先结束 instrumentation，再从普通应用界面启动 Job，避免 Android 在 instrumentation 退出时连带终止 `:proot`。实测主进程更替后原 Runtime PID 持续存活，原 Job 达到 `SUCCEEDED`，按原终态提交两次收取后，输出仅写入一次，租约与计费记录一致。
-
-日用 `Helix_API_36` 原先没有安装 Developer 包。一次重试因端口占用在启动前退出。换用空闲端口后，先安装已通过回归的候选，再用同一 APK 执行 `adb install -r`。安装回执为 `Success`，设备端 `base.apk` 的 SHA-256 与宿主候选一致。本次覆盖首次安装和同版本覆盖安装。
+运行中 Goal 的准备阶段先结束 instrumentation，再从普通应用界面启动 Job，避免 Android 在 instrumentation 退出时连带终止 `:proot`。更换主进程后核对原 Runtime PID、Job 终态、重复收取只写入一次，以及租约与计费记录一致。
 
 ## 原位能力与 URI 边界
 

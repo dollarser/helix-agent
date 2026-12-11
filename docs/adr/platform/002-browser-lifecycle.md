@@ -9,7 +9,7 @@ Deciders: Project owner（2026-10-11 要求同步 Browser 插件贡献、资源�
 
 WebView 必须由正确的 Activity 生命周期持有，逻辑标签与页面实例不能混为一个跨 Activity 单例。
 
-HXA-276/277/279 将 Browser 接入插件贡献，并增加标签发现、有界条件等待；这些能力必须复用现有 Activity owner、页面身份和观察链。目标设计已接受；HXA-276 单一贡献已交付并完成授权有界验收，277 资源接线已完成有界验收，279 增量已实现，有界验收按对应证据结算。
+HXA-276/277/279 将 Browser 接入插件贡献，并增加标签发现、有界条件等待；这些能力必须复用现有 Activity owner、页面身份和观察链。
 
 ## Decision
 
@@ -79,11 +79,11 @@ Browser 进入统一插件选择与工具治理，手动浏览继续按 Activity
 
 ## Verification
 
-HXA-276 已完成单一贡献、选择与手动浏览的主机/API36 有界验收，见[276证据](../../evidence/development/hxa276-browser-contribution-2026-10-12.md)。HXA-277 资源接线与授权 API36 有界验收见[277证据](../../evidence/development/hxa277-native-resource-lifetime-2026-10-12.md)；HXA-279已接入14工具，实际验收见[279证据](../../evidence/development/hxa279-browser-observation-2026-10-12.md)；覆盖工具唯一来源、选择撤销、无 host、空列表与 scope 过滤、等待 deadline/取消、导航失效、owner 替换、迟到回调、共享引用及清理失败。设备/模型对照固定已有标签、延迟条件、旧 token、同名控件歧义、截图未披露、动作结果未知六类旅程，并记录手动浏览及图像回流是否保持；具体授权和入口由对应 HXA 管理。
+验收覆盖工具唯一来源、选择撤销、无 host、空列表与 scope 过滤、等待 deadline 与取消、导航失效、owner 替换、迟到回调、共享引用及清理失败。设备和模型对照应核对已有标签、延迟条件、旧 token、同名控件歧义、截图未披露和动作结果未知，并检查手动浏览与图像回流。
 
-2026-11-04 的首页预热、明确关闭和普通标签恢复通过 `scripts/check-all.sh --debug` 与本地 `Helix_API_36` / API 36 / arm64 Developer Debug 有界验收。[界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserLifecycleUiDeviceTest.kt)覆盖原生首页、保留实际页面及未提交输入、关闭/取消、历史与 Cookie 保留、只保存普通标签、内存回收和保存失败；[进程用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserSessionRestartDeviceTest.kt)分三次进程验证普通恢复、关闭后恢复、新身份及不自动重放。真实 MainActivity 后台/锁屏返回、重建、任务页面像素与旧 owner 回调回归通过。设备测试等待异步会话读取及 owner 绑定，并以系统返回键验证新弹窗取消，不把发出输入事件当作界面已处理。
+[界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserLifecycleUiDeviceTest.kt)覆盖原生首页、保留实际页面及未提交输入、关闭/取消、历史与 Cookie 保留、只保存普通标签、内存回收和保存失败；[进程用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserSessionRestartDeviceTest.kt)分三次进程验证普通恢复、关闭后恢复、新身份及不自动重放。回归还检查 MainActivity 后台或锁屏返回、重建、任务页面像素与旧 owner 回调。设备测试等待异步会话读取及 owner 绑定，并以系统返回键验证新弹窗取消，不把发出输入事件当作界面已处理。
 
-此结论不包含真机、其他 API/OEM、Release/R8、外部账号或固定性能增益；没有把页面销毁解释为进程 RSS 归零。其他实现范围仍以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
+页面销毁不能单独证明进程 RSS 归零。修改契约后须覆盖成功、失败、取消、边界和恢复。
 
 ## Reconsider when
 
@@ -108,11 +108,11 @@ HXA-276 已完成单一贡献、选择与手动浏览的主机/API36 有界验�
 
 ## Decision history — 2026-10-12：单一 Browser 贡献交付
 
-按所有者授权完成 HXA-276：Browser 贡献与 Activity-owned WebView 分离，选择不创建页面或授予网站权限；API36 两渠道实际工具、手动标签和像素披露回流通过。资源释放及新增标签/等待由 277/279 独立验收，不由本轮结果推导完成。
+按所有者授权完成 HXA-276：Browser 贡献与 Activity-owned WebView 分离，选择不创建页面或授予网站权限。
 
 ## Decision history — 2026-10-12：Browser 观察引用与宿主退休
 
-HXA-277 保留 Activity 的 View 所有权和手动浏览；独立观察回调不互相取消，销毁时明确结算原请求，旧 owner/导航结果不更新新页面。观察注册结束不表示渲染器执行退出；插件停用不关闭手动标签。API36 共享引擎与双渠道应用有界验收通过，新增 tabs/wait 仍由 279 承接。
+HXA-277 保留 Activity 的 View 所有权和手动浏览；独立观察回调不互相取消，销毁时明确结算原请求，旧 owner/导航结果不更新新页面。观察注册结束不表示渲染器执行退出；插件停用不关闭手动标签。
 
 ## Decision history — 2026-10-12：有界标签发现与条件等待
 
@@ -149,7 +149,7 @@ Append 只追加可编辑文本 input/textarea；select 只接受唯一、启用
 
 同轮增加 `browser_upload`：只接受单个不超过 1 MiB 的 `scope:` 文件、预读 SHA-256、精确 HTTP(S) pageUrl 和短期节点 token。Workspace 读取与远端副作用共同进入既有授权分类；读取后的实际内容 hash 必须匹配请求。派发前重新提取 DOM 由宿主复验指纹，并用随机的一次性 document→节点标记防止同 URL 导航或节点重排后重定向数据。标记不携带字节或宿主权限，最多保留十秒。文件作为有界不可变副本进入固定脚本，不开放裸路径、任意 content URI 或永久特权桥。input/change 可能立即外发，因此授权覆盖接收页面和文件；attached 仅代表赋给字段及事件派发，不代表服务器接收，未知结果不得自动重放。
 
-验证分别记录 host、真实 WebView 合成页面和外部网站；离线夹具不证明真实账号业务成功。2026-11-11 API36 合成页面专项 15 项通过，涵盖四项动作、上传来源/页面反例及未知效果；最终集成门禁另行记录，不继承旧 Release 或真实网站结论。
+验证区分 host、真实 WebView 合成页面和外部网站。合成页面覆盖动作、上传来源、页面反例及未知效果；真实账号业务需要独立验收。
 
 ### Decision history — 2026-11-11：现有浏览器搜索导航
 

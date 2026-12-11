@@ -112,11 +112,9 @@ request manifest 的详情 UI 可以后续增加，但持久字段存在不等�
 
 会话执行具有稳定的只读分析接口，又不增加第二套运行时事实源。代价是需要维护格式版本、快照一致性、内容引用、缺失语义和 manifest 兼容性。
 
-HXA-211/217 的完成记录保留当时实际验证；本 ADR 只维护当前功能契约。
-
 ## Verification
 
-实际交付证据见 HXA-211、HXA-217。长期验收至少覆盖：
+验收覆盖以下行为。
 
 - 多 ModelCall 与并行 ToolCall 的 identity/顺序；
 - review/unknown/failed/cancelled 状态；

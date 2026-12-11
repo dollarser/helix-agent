@@ -64,7 +64,7 @@ MCP 原始 headers/环境变量不进入持久记录。首版仅迁移无 userin
 
 QwenWork 用户参考包已支持 `qwenwork.mcp/v1 → dynamic.servers`；新增元数据适配保留 `references/helix-import/original-SKILL.md.txt`，普通 Skill metadata 字符串约定不变。源 policy 不转为本地授权，CLI 依赖只展示。
 
-HXA-125 模拟器实测补充：MCP 注册适配允许已知的根 JSON Schema 2020-12 声明，剩余 schema 必须通过原有 ToolSchema 子集校验；保留原始来源 hash。API 29/36 的匿名真实服务调用与跨进程恢复已验证，详见[验收进展](../evidence/development/hxa-125-progress.md)。
+MCP 注册适配允许已知的根 JSON Schema 2020-12 声明。剩余 schema 必须通过原有 ToolSchema 子集校验，并保留原始来源 hash。
 
 ## 5. 阶段追溯（2026-09-25）
 

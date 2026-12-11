@@ -92,7 +92,7 @@ flowchart TD
 - `test_cli_result_owner_runner.py`：组件状态解析与 Android user 隔离。
 - `test_summarize_android_tests.py`：空结果、失败、skip 和重复尝试不能当成功。
 
-它们不是过期测试。2026-10-10 本轮执行 `python3 -m unittest discover -s scripts/tests -p 'test_*.py'`，**143 项通过**，没有启动设备、读取真实配置或调用模型。建议统一 discovery（保留独立 `test-review-gates.py`），或让明确清单对遗漏文件 fail closed。CI 只执行这些 host fixture 测试，不执行实际设备 runner。不要为了避免新增测试被发现而维持易遗漏的长清单。
+建议统一 discovery（保留独立 `test-review-gates.py`），或让明确清单对遗漏文件 fail closed。CI 只执行 host fixture 测试。
 
 ### E. 构建接线与复杂执行类（次优先）
 
@@ -146,22 +146,20 @@ flowchart TD
 4. **有证明的历史整理**：对一次性编辑器/兼容 shim 形成路径级清单、引用检查、保留来源和恢复办法，再清理；共享测试夹具和报告实现独立验证。
 5. **结构之外的性能验收**：主线程/渲染、启动、长会话投影、资源回放与并发执行需要专门测量。已报告真机卡顿/黑屏仍是真实缺陷，当前没有实体设备证据，不能归因于长文件，也不能用本报告或模拟器旧结果关闭。
 
-本轮主机 `scripts/tests` 全量 143 项通过；`./scripts/check-all.sh --source` 通过，覆盖既有 Python 选择入口、文档、ADR、国际化和秘密扫描；`git diff --check` 通过。本轮只涉及研究与导航文档，不重跑全仓 Gradle/协议/设备验收。设备状态 **not requested**，真实模型 **not requested**；没有确认所有函数不可达、所有历史脚本无引用、所有功能正确或所有 OEM 性能通过。
-
 ## 7. 后续实施承接（2026-10-10）
 
-上文的行数、143项及not requested是原审查基线，不覆盖随后授权的实施/验证。当前交付由[status](../../development/status.md)索引；本表仅把本报告建议与后续具体交付对应，不另建计划权威。
+本表将研究建议映射到对应交付。
 
 | 建议 | 当前承接 | 仍开放的部分 |
 | --- | --- | --- |
-| D 主机入口 | [HXA-253](../../completion-records/HXA-253.md)统一发现、防空/漏测；HXA-256之后153项host回归 | 原独立断言保留，没有按日期删除测试 |
+| D 主机入口 | [HXA-253](../../completion-records/HXA-253.md)统一发现、防空/漏测 | 原独立断言保留，没有按日期删除测试 |
 | B 项目及权限应用接口 | [HXA-254](../../completion-records/HXA-254.md)项目会话读模型；[HXA-255](../../completion-records/HXA-255.md)外发规则应用服务及permissions/ui；[HXA-259](../../completion-records/HXA-259.md)22个项目/Provider页面按功能包归属、主机通过 | [HXA-262](../../completion-records/HXA-262.md)本轮API36双渠道页面各17/17；其他OEM/IME和全产品范围不由此关闭 |
 | C 生产测试桥 | [HXA-256](../../completion-records/HXA-256.md)：32文件原163项保留，桥仅在AndroidTest，真实Engine/clock/ID保持；双渠道原受影响回归与真实进程恢复有限交付 | 不把此次范围称所有设备或完整产品验收 |
 | A 会话应用层 | [HXA-257](../../completion-records/HXA-257.md)已交付目录/搜索、原draft与附件锁、任务面板完整状态owner及历史页窄接口；[HXA-258](../../completion-records/HXA-258.md)集中元数据与模型默认原子事务 | ChatService尚未成为最终薄facade；不凭行数继续拆文件，不将职责收敛称性能收益 |
 | D 历史路径整理 | [HXA-260](../../completion-records/HXA-260.md)删除一份失效编辑器并保存Git来源/哈希/恢复指针；仍被引用的shim和独有协议保留，两个实际入口路径修正 | 不推导所有日期目录均已逐文件审计，不批量清目录 |
-| E 大类/构建与性能 | HXA-260逐项核对构建及Dispatcher/PRoot/产物/Provider，保留已有状态owner；修正取消容量说明；[HXA-261](../../completion-records/HXA-261.md)完成API36双渠道基线/候选四组600会话/1000消息及20次真实新PID启动 | 5次有限debug样本未证明普遍收益；真机黑屏仍缺实体设备，其他OEM/长稳开放 |
-| D/E 验证收尾 | [HXA-263](../../completion-records/HXA-263.md)持续日志保留；[HXA-264](../../completion-records/HXA-264.md)双渠道各42项及14个实际死亡边界；[HXA-265](../../completion-records/HXA-265.md)双900秒资源pilot；[HXA-266](../../completion-records/HXA-266.md)真实Qwen Goal/Skill完整9项通过，原256轮/取消/权限断言保留 | source172项；旧1-token/会话投影/遗漏启用审批等夹具原因与历史未知截断分开，完整矩阵/2h24h/真机/账号仍开放 |
+| E 大类/构建与性能 | HXA-260 核对构建与资源所有者，修正取消容量说明。HXA-261 对照启动和长会话场景 | 有限 Debug 样本不能证明普遍收益 |
+| D/E 验证收尾 | HXA-263～266 涵盖日志保留、进程死亡、资源压力与 Goal/Skill 回归 | 长稳、真机与账号需按各自范围验证 |
 
-[HXA-267](../../completion-records/HXA-267.md)进一步依Owner要求退役390个已失效/已迁移脚本及本地草稿，host统一发现206项通过；固定套件数量不再作门禁，当前调用统一稳定路径，历史Git/path/hash及有效领域回归保留。方法见[维护手册](../../development/debugging-playbook.md)。
+[HXA-267](../../completion-records/HXA-267.md)进一步依Owner要求退役390个已失效/已迁移脚本及本地草稿；固定套件数量不再作门禁，当前调用统一稳定路径，历史Git/path/hash及有效领域回归保留。方法见[维护手册](../../development/debugging-playbook.md)。
 
-最新通过、失败尝试、制品身份及边界以各HXA证据为准；后续用例按已批准DSH契约更新旧累计预算断言，不删除用量、取消、权限或256轮验证。
+后续用例按已批准DSH契约更新旧累计预算断言，不删除用量、取消、权限或256轮验证。

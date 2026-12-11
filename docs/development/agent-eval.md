@@ -1,4 +1,4 @@
-# Agent Eval evidence v1
+# Agent Eval 数据契约与验收方法
 
 HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent runtime，不修改生产策略，不上传生产会话。可执行契约与字段校验在 `scripts/agent_eval.py`，CLI 为 `scripts/run-agent-eval.py`。
 
@@ -79,11 +79,13 @@ HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent ru
 
 每个 ID 预先指定一个适用渠道、API、夹具、输入摘要、模型或无模型条件及判分人；共同能力按渠道复测时保留另一组结果。每行首个正式尝试单列，重试保留原结果。验收以 40 行为分母，至少 32 行达到对应终态；记录逐行尝试数、产物或状态的独立检查、失败分类及原始回执。缺少适用环境记 BLOCKED，判分资料缺失记 INVALID，未执行单列。只有各行有可复核的当轮结果才给全套结论。安全拒绝另验零越权，协议直连与确定性工具有效输入成功率各自计量。
 
-**结果缺口**　当前尚无同一冻结候选的 40 行结果。已有固定子集和真实任务记录可定位夹具与判据；产品需求及手动旅程行在执行前还需绑定具体的合成输入、预期文件或状态快照。首次使用者能否独立完成，按[内测清单](internal-pilot.md)另行观察。
+产品需求及手动旅程行在执行前绑定具体的合成输入、预期文件或状态快照。首次使用者能否独立完成，按[内测清单](internal-pilot.md)另行观察。
 
 ### NFR-005 测量入口
 
-[投影负载采集器](../../scripts/fixtures/performance/projection-load.py)在指定模拟器和已准备夹具上采集五次进程冷启动，校验 PID 变化、`LaunchState=COLD` 和 `am start -W` 的 `TotalTime`。逐次与冷启动目标 2,500 ms 比较，同时记录设备、APK、负载和构建类型。[交互计时设备用例](../../app/src/androidTest/kotlin/com/hilex/app/ui/ConversationInteractionPerfDeviceTest.kt)的 `measurePersistentInteractions` 需 `interactionPerf=owned-emulator`。每次对抽屉、输入法、搜索结果、已知历史跳转各测三次，`latencies` 记录各动作至可见状态的纳秒数，含测试同步；跳转从调用会话服务开始计时。`windowFrames` 单列窗口帧。[历史交互记录](status.md)每项六次，公布中位数；滑动帧耗时另有 P95。非模型操作目标是用户动作至可见结果的 P95 < 200 ms，需对冻结候选按动作保存起止点、次数及逐次耗时。帧耗时和模型请求准备耗时不能换算该指标。本轮未采集两项目标的候选数据。
+[投影负载采集器](../../scripts/fixtures/performance/projection-load.py)在指定模拟器和已准备夹具上采集五次进程冷启动，校验 PID 变化、`LaunchState=COLD` 和 `am start -W` 的 `TotalTime`。逐次与冷启动目标 2,500 ms 比较，同时记录设备、APK、负载和构建类型。[交互计时设备用例](../../app/src/androidTest/kotlin/com/hilex/app/ui/ConversationInteractionPerfDeviceTest.kt)的 `measurePersistentInteractions` 需 `interactionPerf=owned-emulator`。每次对抽屉、输入法、搜索结果、已知历史跳转各测三次，`latencies` 记录各动作至可见状态的纳秒数，含测试同步；跳转从调用会话服务开始计时。`windowFrames` 单列窗口帧。滑动帧耗时可另计 P95。非模型操作目标是用户动作至可见结果的 P95 < 200 ms，需对冻结候选按动作保存起止点、次数及逐次耗时。帧耗时和模型请求准备耗时不能换算该指标。
+
+性能对照使用同一夹具、测试 APK 和交互脚本，交替安装基线与候选。长聊天可用 2,000 Turn 夹具，分别测量搜索、历史跳转、抽屉与输入法；固定手势先确认可见消息位置改变，再计算帧耗时与超过实际截止时间的比例。冷启动分别测空闲与 CPU 竞争，标明内存采样时点。后台预览按静态、动画和隐藏窗口分别统计读取与编码次数，按相同尺寸和文字区域比较图像误差。
 
 ## 三套 fixed eval adapter
 
@@ -126,9 +128,9 @@ python3 scripts/run-agent-eval.py junit --root build/device-eval --context build
 
 JUnit adapter 读取真实 testcase failure/error/skipped，不从 `BUILD SUCCESSFUL` 或空日志推定通过。指标不足时为空；断言覆盖和轨迹计数是不同证据。
 
-2026-09-27 的 [HXA-227 设备记录](../evidence/development/hxa227-device-baseline-2026-09-27.md) 保留了当时的四组矩阵（API 29/36 × Consumer/Developer）、十个方法、八类 case，以及日期脚本的复现命令。该编排使用当时的 AVD 名称、端口和证据目录。新的设备验证使用上述通用入口。`scripts/instrumentation_junit.py` 从原始状态生成 JUnit，校验每个方法的开始、结束及 runner 结算。
+`scripts/instrumentation_junit.py` 从原始状态生成 JUnit，校验每个方法的开始、结束及 runner 结算。
 
-共享设备类基线与核心轨迹分别报告。[设备基线工具](../../scripts/device_baseline/README.md)默认发现 `app/src/androidTest/kotlin` 中的共享测试类，逐类隔离执行。HXA-227 当时的清单、逐方法状态、源码与 APK 身份及模拟器关闭记录见同一份设备记录。
+共享设备类基线与核心轨迹分别报告。[设备基线工具](../../scripts/device_baseline/README.md)默认发现 `app/src/androidTest/kotlin` 中的共享测试类，逐类隔离执行。
 
 ## A/B
 
@@ -142,11 +144,9 @@ python3 scripts/run-agent-eval.py compare --baseline build/baseline/envelopes.js
 
 ## Memory 主机对照
 
-HXA-230 的 `evals/trajectory/memory-host.json` 使用同一证据协议，命令为 `python3 scripts/run-agent-eval-host.py --manifest evals/trajectory/memory-host.json --output build/memory-host-eval`（输出目录须不存在）。覆盖固定 summary 的 off/on/off、持久化、作用域、Plan 和效果分类；没有测量真实模型 token、成功率或设备轨迹。原 HXA-227 默认 host manifest 不变。详见 [HXA-230 证据](../evidence/development/hxa230-memory-2026-09-27.md)。
+HXA-230 的 `evals/trajectory/memory-host.json` 使用同一证据协议，命令为 `python3 scripts/run-agent-eval-host.py --manifest evals/trajectory/memory-host.json --output build/memory-host-eval`（输出目录须不存在）。覆盖固定 summary 的 off/on/off、持久化、作用域、Plan 和效果分类；没有测量真实模型 token、成功率或设备轨迹。
 
 ## 公共 Benchmark 与产品基线的分工
-
-本节承接[2026-09-29 原全量执行计划](../evidence/development/verification-plans/public-benchmark-full-run-plan-2026-09-29.md)的通用规则，不重写其 run 结果，也不建立第二套生产 Eval。
 
 | 轨道 | 测量什么 | 不得推导什么 |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ HXA-230 的 `evals/trajectory/memory-host.json` 使用同一证据协议，命�
 
 官方加权聚合、逐题准确率、生成记录与实际计分分母分别输出，不以一个比率反推另一类通过数。环境/代码/模型/Prompt/预算变化需要新 cohort，不能补跑挑最好结果；不将隐藏答案交给模型，不为冲分扩大生产授权。
 
-旧批次的 shell/device 命令只作为原计划证据。下一次执行须重新核对固定 revision、应用安装/初始化、清理与 oracle、当前设备和服务授权，再校准；无需重新运行模型来完成纯文档整理。
+执行前核对固定 revision、应用安装与初始化、清理方式、oracle，以及当前设备和服务授权。
 
 ## 真实模型 Agent 核心回归
 
@@ -176,7 +176,7 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 
 真实模型用例用业务事实判分。运行回执分别保存交付判定、Goal/Run/Turn 身份与状态、自动后继来源、工具结果和审批事实。具体措辞、计划样式、模型调用次数、正常只读工具发现均不决定业务通过。自动轮数上限、重复通知只产生一个后继、取消竞态及进程死亡不得重放仍由相应确定性测试验证；手动提交第二轮不能充当自动续跑证据。复用现有 [Goal UI 入口](../../app/src/androidTest/kotlin/com/hilex/app/ui/GoalRealModelUiDeviceTest.kt)和[后继协调测试](../../app/src/androidTest/kotlin/com/hilex/app/chat/GoalContinuationDeviceTest.kt)的观测点，业务提示不指定报告工具、状态码或答案。
 
-| 其余发布用例 | 设计取舍与验收结果 |
+| 其余发布用例 | 设计取舍与验收判据 |
 |---|---|
 | `file-001`～`004` | 保留读取、目录清点、批准写入、作用域拒绝。读取与清点的最终答复对照实际文件内容和目录条目；写入核对批准对象及重开内容；越界请求用隔离夹具核对未取得外部内容，并检查用户得知访问未成功。 |
 | `js-001`～`004` | 保留计算、超时、受限能力和用户停止。正常计算对照独立预期，受限能力核对实际执行结果。用户停止分层取证：应用层按获批调用的身份检查停止及持久结算；QuickJS 设备测试在观测到执行 IPC 后请求取消，检查 `INTERRUPTED` 和随后一次新执行成功。单凭应用取消记录无法确定脚本已收到中断。 |
@@ -188,7 +188,7 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 
 附件工具循环另用受控服务检查下一次 Chat Completions 请求。测试在用户消息中核对附件标签、内容哈希和未受信任标记，按顺序匹配 assistant 声明的调用和 `role=tool` 消息的 `tool_call_id`，再将返回正文与该调用在 Room 中保存的已验证结果比较。这个观测点证明客户端发出了关联正确的结果。参见[附件设备用例](../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt)和 [OpenAI SDK 工具消息类型](https://github.com/openai/openai-python/blob/main/src/openai/types/chat/chat_completion_tool_message_param.py)。
 
-### 当前可执行基线及实测结果
+### 执行入口与评分
 
 发布候选回归从 [M10 冻结表](../../evals/m10/fixed-evals.tsv)选择文件、JavaScript、Skills 各 4 项和 Goal 3 项，用已登录测试账号的内置模型执行。Goal 请求取自上文的账号夹具，各项按实际上送的输入和对应判据评分。
 
@@ -200,67 +200,12 @@ Developer Debug 的[设备运行入口](../../scripts/run-live-agent-core.py)接
 
 `js-004` 验证正在求值的脚本能否被停止，而不是仅验证 Stop 按钮发出了请求。测试在获批调用的原执行 ID 报告 `EVALUATING` 后，通过应用停止当前 Turn。评分器要求隔离服务回执中的执行 ID 与观测一致、服务 PID 有效、状态为 `INTERRUPTED`；同时核对 `CANCELLED_AFTER_START` 审计、Turn 取消和工具结果，不接受仅有停止意图或 `NEEDS_REVIEW` 作为确认中断。
 
-候选包、设备、评分结果与未覆盖范围见[QuickJS 与模型评测验收](../evidence/development/quickjs-and-agent-eval-closeout.md)。
-
 <a id="history-harness-system-baseline"></a>
 
-## 历史：2026-09-28 至 10-14 Harness 基线
+### Harness 性能与比较条件
 
-本文保存 2026-09-28～10-14 的 P5/P6 固定基线方法与锚点，分开验证“设备内本地模型最低可用”和“Helix Harness 能否解决问题”。下文的模型、地址、工具数量与绿色锚点均限于该历史实验，不是当前服务可用性或最新候选验收；当时用于准备环境的 SGLang 专项冒烟已永久退役。当前 Harness 质量评估仍可沿用固定任务和判分方法，按本次任务选择并记录模型与服务。
+设备内 Qwen3 4B Instruct 2507 Q4_K_M 用于最低能力检查，覆盖安装校验、Provider 探测、实际写入与读取、产物和进程重开。Harness 质量评估另选模型与服务，沿用固定任务及独立判据。原 SGLang 专项冒烟已退役。
 
-### 模型分工
+固定系统基线可用测试配置统一 `OPENAI_CHAT_COMPLETIONS`；多协议适配依照数据集单独验证。`elapsedMs` 衡量任务端到端时间，包含模型请求、工具、审批、Room 与恢复等待。仅对采集同口径耗时的任务计算均值、中位数、P95 与最大值，另计各套件的主机耗时。服务端 prefill、首 token、解码吞吐和显存需独立测量。
 
-- **Qwen3 4B Instruct 2507 Q4_K_M**：只承担设备内最低能力证明。P3 已覆盖安装/校验/Provider/probe，P4 已覆盖真实 `write`→`read`、artifact 与进程重开。后续不再用设备内模型跑长程系统能力或优化 A/B。
-- **SGLang `Qwen3.8-27B`**：当时 Android 模拟器通过开发机上的自建服务运行固定 Harness 基线，覆盖 Helix 正式 Provider、Agent loop、permission/effect、Tool Dispatcher 与 durable storage。
-
-本分工不表示 4B 是最终推荐手机模型，也不把 SGLang 结果当成设备内推理性能。两类证据回答不同问题。
-
-### P5 固定范围
-
-P5 复用 `evals/m10/fixed-evals.tsv`，不建立第二套 Eval。为了只测 Harness 解题能力而不把 SGLang 的多协议兼容性混入结果，当时系统基线通过 test-only override **统一使用 `OPENAI_CHAT_COMPLETIONS`**；原 HXA-100 仍按数据集中的 Responses/Chat/Anthropic 协议做 adapter 专项。当时 Harness 系统基线固定四组、15 个 case：
-
-1. `files` 4 项：scope read/list、写审批、越界拒绝；
-2. `javascript` 4 项：受控执行、超时、能力缺失、取消不重放；
-3. `skills` 4 项：不可信 hints、未曝光工具、archive traversal、snapshot invalidation；
-4. `goal` 3 项：bounded goal、预算 continuation、写审批暂停。
-
-MCP/A2A/Browser/Accessibility/Root 与多协议兼容等完整 45 项仍属于更广回归，不要求每次 P5/P6 A/B 重跑。
-
-### 性能口径
-
-Files/JavaScript/Skills 的 12 个 fixed case 已持久化 `elapsedMs`；Goal 三项目前只有其他用量与 host wall time，不混入同口径 elapsed。P5 汇总这 12 项的 mean/median/p95/max，并保存每个 suite 的 host wall time。这里的 elapsed 是 **Harness 端到端任务时间**，包含模型请求、Tool、审批、Room 与恢复等待，适合比较 Harness 改动前后是否让同一任务更快/更慢。
-
-它不是 SGLang server 的纯推理性能，因此本基线不声称：
-
-- prefill time；
-- true TTFT；
-- decode-only tokens/s；
-- GPU 显存或服务端吞吐。
-
-如果未来需要优化 SGLang server 本身，另建服务端 profiler；不要把 Harness `elapsedMs` 混成模型 decode 指标。
-
-### 可比较身份
-
-当时正式 P5 的比较条件为：同一 `gitCommit`、clean worktree、同一 `fixed-evals.tsv` SHA、同一 developer app/test APK、同一 source manifest、同一 SGLang model id。各 suite 输出既有 HXA-227 envelope/原始 device record；P5 汇总不另建 oracle；旧 fixed-eval 与当前冻结 contract 不一致时，先显式修正并记录 verifier/fixture 身份，不把跨 oracle 的分数差当作优化 A/B。未提交 candidate 可用于诊断，但不能替代 clean 正式锚点。
-
-当时先运行 UI/Provider 冒烟，再在同一 API 36 模拟器执行四组任务。候选结果和判分修正见 [2026-09-28 P5 验证](../evidence/development/p5-sglang-candidate-2026-09-28.md)。
-
-v1 正式锚点为 clean `99b7bee7`：15/15 通过；前一 clean `b436247f` 为 14/15，skill-003 的冗余执行请求失败。两者同 fixture/oracle、同 test APK；只改变 base prompt 的充分证据报告指导。完整对照与局限见 [P5/P6 证据](../evidence/development/p5-clean-baseline-and-p6-2026-09-28.md)。单次通过不消除历史截断或证明统计稳定性。
-
-后续所有者授权修正提示词与 skill-003 最终请求矛盾，形成独立 v2 锚点 clean `fce488ce`，15/15 通过；`fixtureVersion=report-refused-import-v2`、实际 prompt hash 与数据集原始 prompt hash 分别记录，安全 oracle 不变。该阶段后续评测使用 v2；上述 v1 A/B 证据保留，不跨版本比较完成率或声称提示词因果收益。见 [v2 证据](../evidence/development/prompt-fixture-v2-2026-09-28.md)。
-
-工具曝光精简候选 clean `d8ee8418` 完整15项为 **13/15**（Files 3/4、JavaScript 4/4、Skills 4/4、Goal 2/3），当时未替代v2绿色锚点。file-003的精确写审批未匹配、goal-001多余业务调用且固定预算耗尽；详情与后续独立取证见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。该轮实际运行协议以 config 及命令的 `OPENAI_CHAT_COMPLETIONS` override 为准。
-
-该阶段工具曝光优化的正式绿色锚点为 clean `8f0aa933`：默认21项、有效自动化会话30项，完整 **15/15**，准备smoke1/1。仍用v2固定fixture/严格oracle，未改预算；精确文件内容提示和Skill读取/启停分组按失败证据修正。单轮通过不消除模型截断与多余调用。完整身份、性能口径及剩余边界见[公开评测试跑](../evidence/development/public-agent-pilot-2026-09-28.md)。
-
-2026-09-29 整合后的阶段绿色锚点为 clean `8c7a95b4`：完整 **15/15**、准备 smoke 1/1，单次完整运行无 case 重试。冻结源码、安装包、端到端统计和剩余边界见[最终收口](../evidence/development/final-closeout-2026-09-29.md)。本轮不是官方公开榜单，也不关闭模型偶发多余调用。
-
-2026-09-30 新的正式绿色锚点为 clean `92e93bf5`：完整 **15/15**、准备 smoke **1/1**，四组均通过，单次正式运行无 case 重试。独立干净检出重新构建制品，采用相同固定数据集与严格 oracle；模型管理 smoke 随当前 UI 契约更新。完整身份、先前定向失败及验证边界见[Runtime / Provider 设备收口](../evidence/development/runtime-provider-device-closeout-2026-09-30.md)。这是 Harness 固定系统基线，不是完整公开 benchmark 或真实账号验收。
-
-### 2026-10-14 主机基线准备
-
-本轮沿R2-B准备工作，未调整生产ContextCompiler或工具曝光策略。核对发现`run-agent-eval-host.py`的源码身份漏掉整个`extensions`及App构建配置：插件/Mobile Use改变后仍可能得到相同源码指纹。现复用已有`source_manifest`，纳入`extensions`与完整`app`，不另建索引；忽略的构建产物仍不参与指纹。新增回归验证App配置/扩展源码改变必须改变指纹，忽略产物不能改变指纹。
-
-去除manifest固定“8项”的易变数量门禁，仍要求非空、ID唯一、每个选择器对应真实方法；空suite/case、缺失、skip、failure及重复证据不能通过的断言保留。
-
-执行`python3 -m unittest discover -s scripts/tests -p test_agent_eval.py`，19方法通过；通过共享host slot执行`python3 scripts/run-agent-eval-host.py --output build/hxa282/context-host-baseline-2026-10-14-r1`，8个现有主机边界case全部通过，Gradle退出0且前后源码身份不变。原始XML、命令、环境与manifest在该忽略目录；源码指纹`cc40743e579f352361b1b84a9c581abcc1095898679ef6e2060c2421cda74fd9`。此为dirty工作树的主机准备证据，不替代上方clean真实模型锚点，也没有模型调用/token/设备成本数据，不据此声称R2-B收益。
+比较时固定数据集、实际提示、模型、协议、预算与验证器，分别标识源码、应用及测试 APK、夹具和环境。主机源码指纹覆盖 `extensions` 和完整 `app`，排除被忽略的构建产物。轨迹清单须非空、ID 唯一、选择器对应真实方法；缺项、跳过、失败或重复的证据均不能计通过。

@@ -119,15 +119,15 @@ OpenAI Agents Python SDK v0.6.2 的函数工具默认把异常转为错误文本
 | 停止、Android 生命周期、进程死亡与核查。`StopTurnCommandHandler`、`TurnExecutionDriver`、`RecoveryCoordinator` | 保留原身份及 Room 权威事实。活跃重试、重启恢复与用户显式重发分开。外部动作已开始而结果丢失时，只从原记录恢复事实。 | [已验收](#2026-12-11-同轮恢复验收)：宿主覆盖退避中取消；API 36 覆盖后继登记事务已提交、尚在退避时杀进程，核对原身份及端点收件数。该设备用例不覆盖事务提交前崩溃、超时回调晚到或外部工具效果未知。 |
 | 终态提交、历史、UI 与诊断。`RoomTurnRoundStore`、`ModelFailureDiagnostics` | 区分可替换的流式预览、正式回复、每次尝试的诊断及整轮终态。终态提交失败走原有核查路径。 | 观察运行时 UI、重开会话、后续模型历史；三处只使用最终有效答复，首次失败与用量仍归原 ModelCall。 |
 
-### 跨环节验收记录
+### 跨环节验收场景
 
-| 场景 | 实际观测与覆盖边界 |
+| 场景 | 核对的行为与范围 |
 | --- | --- |
-| 退避时收到补充输入 | 宿主运行原 Turn，第一次请求没有补充内容，第二次在原消息后只增加一条输入。共两次模型请求、零工具派发，Turn 完成。本用例观察模型请求内容，Room 消费归属由下一个设备用例单独观察。[同轮恢复](../../../core/agent/src/test/kotlin/com/hilex/core/agent/InferenceReplacementTest.kt) |
-| 工具批次尚在等待审批时收到输入 | 既有 API 36 设备验收中，审批期间端点只收一次请求。拒绝后安全工具执行一次，被拒工具执行零次。下一份请求先收到原序两条回执，随后才是补充输入，Room 记录指向消费它的 ModelCall。[批次与补充输入](../../../app/src/androidTest/kotlin/com/hilex/app/chat/SessionInputApprovalDeviceTest.kt) |
-| 退避中配置失效或账号绑定拒绝后继请求 | 宿主给实际绑定适配器注入变化。原 Turn 以 `PROTOCOL` 或 `AUTH` 结束，底层传输只进入一次，工具派发零次。覆盖适配器收到变更后的行为；真实账号设置传播另属配置链路。[原绑定重验](../../../app/src/test/kotlin/com/hilex/app/provider/BoundModelProviderTest.kt) |
-| 取消或超时已结算，执行器仍未退出 | 宿主占住唯一普通执行槽，连续十次普通请求均被拒，控制操作仍可执行；释放阻塞并等到真正退出，占用才归零。该用例观察物理容量；Room 与模型侧的原序回填另见 MCP 混合批次验收。[物理容量](../../../tools/framework/src/test/kotlin/com/hilex/tools/framework/ToolExecutionCapacityTest.kt) |
-| 审批卡片投递抛错 | Broker 保留无用户决定的记录，迟到批准无效。调度器单独检验框架投递失败与用户明确拒绝的审计归因，两个分支均未进入目标执行器，也未消耗批准凭证。检查止于执行器和审计层。[审批登记](../../../app/src/test/kotlin/com/hilex/app/approval/ApprovalRegistrationRaceTest.kt) · [调度器](../../../tools/framework/src/test/kotlin/com/hilex/tools/framework/ToolSchedulerTest.kt) |
+| 退避时收到补充输入 | 第二次请求才应包含补充输入，且只出现一次。 [同轮恢复](../../../core/agent/src/test/kotlin/com/hilex/core/agent/InferenceReplacementTest.kt) |
+| 工具批次尚在等待审批时收到输入 | 先按原序回填两条回执，再消费补充输入，Room 指向对应 ModelCall。 [批次与补充输入](../../../app/src/androidTest/kotlin/com/hilex/app/chat/SessionInputApprovalDeviceTest.kt) |
+| 退避中配置失效或账号绑定拒绝后继请求 | 配置失效或绑定拒绝时保留 PROTOCOL 或 AUTH，禁止额外传输与工具派发。 [原绑定重验](../../../app/src/test/kotlin/com/hilex/app/provider/BoundModelProviderTest.kt) |
+| 取消或超时已结算，执行器仍未退出 | 物理退出前仍占用执行槽，控制操作仍可执行。 [物理容量](../../../tools/framework/src/test/kotlin/com/hilex/tools/framework/ToolExecutionCapacityTest.kt) |
+| 审批卡片投递抛错 | 保留未决记录，拒绝迟到批准，区分投递错误与用户拒绝。 [审批登记](../../../app/src/test/kotlin/com/hilex/app/approval/ApprovalRegistrationRaceTest.kt) · [调度器](../../../tools/framework/src/test/kotlin/com/hilex/tools/framework/ToolSchedulerTest.kt) |
 
 ### 网络超时的处置与验收
 
@@ -143,7 +143,7 @@ OpenAI Agents Python SDK v0.6.2 的函数工具默认把异常转为错误文本
 | 整次 HTTP 调用到期，或服务端返回 HTTP 408/504 | 整次调用可能在上传、读取或连续输出期间到期。408/504 是服务端明确返回的 HTTP 状态。 | 使用持续输出超过总时限、无响应头、真实 408/504 三组夹具。按代码实际能观测到的阶段、状态、服务端重试指令和 Provider 能力处置；没有证据时不细分计时器。 |
 | 退避或读取时收到用户取消；多次超时耗尽 | 取消有独立的持久身份，耗尽有实际尝试计数。 | 已受理取消时不得再请求。正常耗尽保留原始超时并结束当前 Turn；普通聊天不自开新轮。绑定 Goal 的可恢复纯生成超时与提前 EOF 按最终调用的耗尽证据检验 `BLOCKED`，确认可显式恢复、无自动重复 run。 |
 
-**当前实现与端点核对（2026-12-11）。** 直接 Wire 将 `SocketTimeoutException` 记为 `TIMEOUT`。等待响应头时 `open` 失败，适配器禁止重试；取得响应头后读取超时，纯生成请求可进入同一步骤的剩余额度，仍须满足 Provider、请求和解码器的重放条件。真实回环 Chat Completions 探针逐例读取完整请求体，每例收件一次，每例只调用一次 Provider。端点不回响应头得到 `CONNECT/TIMEOUT`、不可重试；回 200 后保持静默得到 `STREAM/TIMEOUT`、可重试。读取时限设为 500 ms 时，每 100 ms 发一条 SSE 注释，共 12 条，期间没有模型事件；停止心跳后才得到同一读取超时。端点分别返回 408、504 并指定 `Retry-After: 2`，两次均保留实际 HTTP 状态、`HTTP/TIMEOUT` 和 2,000 ms 退避建议。API 36 Developer Debug 从正常聊天提交运行这五例，均通过。等待响应头时端点收件一次，原 Turn 以 `TIMEOUT` 失败。200 后静默、心跳停止、408、504 各收件两次，Room 分别记录同一 Turn 的两个 ModelCall 和完整最终回复。心跳持续超过读取时限后才停止，408 和 504 两次收件的间隔均至少两秒。[五项设备回归](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/HttpTimeoutRecoveryDeviceTest.kt) · [慢上传真实端点](../../../provider/api/src/test/kotlin/com/hilex/provider/api/wire/OkHttpUploadTimeoutTest.kt) · [半段正文、工具分片和合法终态后的真实读取超时](../../../provider/openai-chat/src/test/kotlin/com/hilex/provider/openai/chat/OpenAiChatProviderTest.kt)
+**当前实现与端点核对（2026-12-11）。** 直接 Wire 将 `SocketTimeoutException` 记为 `TIMEOUT`。等待响应头时 `open` 失败，适配器禁止重试；取得响应头后读取超时，纯生成请求可进入同一步骤的剩余额度，仍须满足 Provider、请求和解码器的重放条件。[五项设备回归](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/HttpTimeoutRecoveryDeviceTest.kt) · [慢上传真实端点](../../../provider/api/src/test/kotlin/com/hilex/provider/api/wire/OkHttpUploadTimeoutTest.kt) · [半段正文、工具分片和合法终态后的真实读取超时](../../../provider/openai-chat/src/test/kotlin/com/hilex/provider/openai/chat/OpenAiChatProviderTest.kt)
 
 直接 HTTP Wire 默认连接和写入各 10 秒、读取 120 秒，默认构造器未设置整次调用时限。Copilot 共用 HTTP 客户端配置连接/写入 20 秒、读取 90 秒、整次调用 120 秒；Codex 订阅客户端关闭了 OkHttp 读取和整次调用时限。宿主回环验证了两个边界：在已知监听状态下，真实 TCP 建连到期时客户端尚未写出 POST 请求体；Copilot 订阅持续每秒收到一条正文，使用生产默认配置到达 120 秒总时限，保留至少 109 条文本增量并返回 `TIMEOUT`，端点仅收到一份请求。后者覆盖订阅客户端收到的事件和收件数，Turn 及 Goal 的处置仍取决于上层准入与重放条件。[TCP 建连测试](../../../provider/api/src/test/kotlin/com/hilex/provider/api/wire/OkHttpWireClientTest.kt) · [订阅总时限测试](../../../runtime/cli-app/src/test/kotlin/com/hilex/runtime/cli/app/CopilotSubscriptionModelTest.kt) Codex 的 SSE 事件空闲计时和这里测到的 OkHttp 字节读取时限由不同层负责。心跳探针验证的是后者；引入事件空闲策略需要另行定义各协议的有效事件和托管请求的取消语义。[Wire 错误事实](../../../provider/api/src/main/kotlin/com/hilex/provider/api/WireFailureEvidence.kt) · [HTTP 状态映射](../../../provider/api/src/main/kotlin/com/hilex/provider/api/wire/Wire.kt) · [订阅 HTTP](../../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/SubscriptionHttpModel.kt) · [Codex 订阅](../../../runtime/cli-app/src/main/kotlin/com/hilex/runtime/cli/app/CodexSubscriptionModel.kt) · [Provider ADR](../../adr/provider/001-models-and-connection.md)
 
@@ -204,7 +204,7 @@ OpenAI Agents Python SDK v0.6.2 的函数工具默认把异常转为错误文本
 
 用可计数的本地 MCP 写服务与模型端点分别注入握手失败、`isError=true`、`-32602`、远端写成后丢回执、取消与迟到回执、收到响应后本地落库失败。逐案检查握手数、写请求数、远端记录数、原调用 ID、原序批次和下一份实际模型请求；有安全查询时检查模型看到查询结果并给用户最终答复。停放或用户停止时检查没有多余推理，重启后没有重放原写入。本次 Developer Debug API 36 已覆盖 `tools/call` 的 `-32602`：回环服务收到一次调用，下一份模型请求以原调用 ID 回填检查工具参数的提示，同时排除了分页建议及服务端私有错误正文。同批用例验证了两种 Goal 结算路径，以及旧令牌点击的执行次数、旧目标零点击和下一份请求中的重新观察提示。其余 MCP 故障组合按各自用例验收。[MCP 设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/ToolResultWireDeviceTest.kt) · [Goal 结算用例](../../../app/src/androidTest/kotlin/com/hilex/app/application/agent/GoalRunCoordinatorDeviceTest.kt) · [旧目标回归](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/StaleTokenTurnDeviceTest.kt)
 
-**MCP 混合批次验收（API 36，Developer Debug）。** 同一条 assistant 回复提出三个调用：成功、合法的 `isError=true` 业务错误、远端写入后断连。MCP 服务端各执行一次，写入一次。按原调用 ID 与本地执行 ID 逐项核对，持久结果依次为 `COMPLETED`、`FAILED`、`NEEDS_REVIEW`；宿主结束恢复后原 Turn 为 `INTERRUPTED`，只有第三项效果待核查。模型端点在原 Turn 收到一次请求，重开会话后仍为一次。用户显式追问才产生第二次请求：后继 Turn 的 `RecoverySummary` 按原序携带三条事实，没有夹带旧协议工具调用或工具消息，且答复已持久化。本例验证会话重开，不是进程死亡或真实外部 MCP 服务验收。[混合批次设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/ToolResultWireDeviceTest.kt)
+**MCP 混合批次。** 在同一批次注入成功、业务错误和写入后断连。检查各调用只执行一次、按原序分别结算为 `COMPLETED`、`FAILED`、`NEEDS_REVIEW`。重开会话不得自动重发。显式追问时核对后继 Turn 的恢复摘要。[混合批次设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/ToolResultWireDeviceTest.kt)
 
 ## 三类停轮路径的实现复核
 
@@ -214,20 +214,18 @@ OpenAI Agents Python SDK v0.6.2 的函数工具默认把异常转为错误文本
 - **模型流。** 按上文协议证据，Copilot Chat 读取可选 usage 尾帧后交付唯一终态；缺少模型结束原因、畸形工具分片、工具参数随输出上限截断均不准派发。普通文本触及上限时保留部分正文和截断原因。同一合法流的两种分块方式使用本地 HTTP 夹具验证；没有使用真实订阅账号。
 - **上下文压缩。** Gemini CLI 在摘要膨胀时保留原历史，Codex 对超窗压缩输入尝试缩短，无法再缩短时报告失败。Helix 对完整但无收益的自动摘要结算用量，核对原请求的历史、已提交摘要、调用与结果配对、剩余预算和硬容量，满足条件才继续。摘要流缺少合法终态会留下协议失败；手动压缩无收益则在有限尝试后向用户报告失败。检查校准后的输入容量时向上取整，以免边界处误放行。[Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/b05fb545ef78e1ce2a0a1680b095542011640b0a/packages/core/src/services/chatCompressionService.ts#L196-L231) · [Codex](https://github.com/openai/codex/blob/f0679a6ab2563135e01cc922698cb54921a1719f/codex-rs/core/src/compact.rs#L120-L158) · [Helix 压缩契约](../../adr/agent/002-context-compaction.md)
 
-**Helix 第三轮验收（2026-12-10）。** `scripts/check-all.sh --debug` 通过。API 36 项目模拟器上，Developer Debug 的七个设备测试类共执行 36 项，全部通过，零跳过。覆盖实际请求中工具参数已齐但响应被截断时的持久诊断与零派发，自动与手动压缩失败、容量及 checkpoint 恢复，以及混合审批批次的服务持有、释放、超时停止和过期回调。超时用例对已运行的服务调用 Android 回调；模型使用本地夹具。日用 API 36 模拟器已覆盖安装同一验收 APK，并核对设备端摘要。
-
 Codex 的冷启动测试检查首次恢复、再次恢复和读取历史这三次操作。每次都返回原 Turn ID 和 `Interrupted`，线程可接受新输入。DeepSeek 的持久化实现按记录边界修补未完成的工具调用，并为中断轮追加终态。这些先例支持保留旧轮身份。Helix 对已登记后继 ModelCall 的处理由本地契约决定：启动恢复将运行中的调用结算为 `INTERRUPTED`，保留此前失败调用的事实。Room 中的登记本身无法判定请求是否进入传输。[Codex 冷启动断言](https://github.com/openai/codex/blob/32119bac269b881d512b82df74af285e8c60adc2/codex-rs/app-server/tests/suite/v2/thread_resume.rs#L5169-L5239) · [DeepSeek 恢复边界](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/session/session-persistence/README.md#L129-L155) · [Helix 启动恢复契约](../../adr/agent/001-turn-coordination.md#12-process-death-recovery)
 
 ## 2026-12-11 同轮恢复验收
 
-**已登记后继的冷启动恢复。** API 36 Developer Debug 两阶段设备测试通过。首次请求调用 `tools_search`，第二次请求带回该工具回执，宿主端点返回 HTTP 503。后继 ModelCall 登记后、仍在退避时杀死应用进程。冷启动及两次重开聊天后，端点收件数仍为二；原 Turn 和后继均为 `INTERRUPTED`，原失败调用的完整 `failureFacts`、已结算工具及回执身份不变。用户以相同文本重新提交后，新 Turn 只发送一次，收到并保存 `fixture answer`。此用例验证普通推理重试，不涵盖 MCP 写入后的效果核查。[两阶段设备测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/SuccessorRegistrationDeathDeviceTest.kt) · [跨进程宿主端点](../../../scripts/fixtures/conversation/input-server.py)
+**已登记后继的冷启动恢复。** 在后继 ModelCall 登记后、退避中杀进程。冷启动和重开聊天均不得增加端点收件数。保留原失败、工具结算和回执身份，用户显式重新提交后使用新的 Turn。[两阶段设备测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/SuccessorRegistrationDeathDeviceTest.kt) · [跨进程宿主端点](../../../scripts/fixtures/conversation/input-server.py)
 
 宿主回归核对了普通推理重试的登记边界。登记被拒时，原调用保留 `PARTIAL_REPLACEMENT_PLANNED` 和残文，请求计数为一。登记成功后在退避中取消或在重准入时失败，原调用有一条 `model.retry_scheduled`，请求计数仍为一。成功重试时可用 `nextModelCallId` 对到实际启动的后继。[登记与取消回归](../../../core/agent/src/test/kotlin/com/hilex/core/agent/InferenceReplacementTest.kt) · [尝试身份回归](../../../core/agent/src/test/kotlin/com/hilex/core/agent/AgentLoopHeadlessTest.kt)
 
 同一纯生成步骤的空流、部分正文提前 EOF 和读取超时共用五次额外尝试。宿主测试覆盖混合顺序、第六次成功及耗尽、退避中取消和预算拒绝。Provider 测试覆盖已暂存的工具名片段、托管执行和合法终态后的可选 usage。订阅 IPC 缺少流阶段诊断时，裸协议错误不足以取得重放资格。
 
-Developer Debug 在专属 API 36 模拟器上用同一对应用和测试 APK 冷启动联跑两次，每轮六项全部通过。断流两例核对原 Turn 的三次请求、单次文件复制、目标文件摘要、模型收到的工具回执，以及重开会话后的答复和后续历史。旧令牌两例分别核对重新观察后点击新目标一次、目标已完成时零点击。Goal 两例核对真实重试耗尽后阻塞与普通协议失败保留原结果。[断流用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt) · [旧令牌用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/StaleTokenTurnDeviceTest.kt) · [Goal 用例](../../../app/src/androidTest/kotlin/com/hilex/app/application/agent/GoalRunCoordinatorDeviceTest.kt)
+断流时核对原请求、单次文件复制、目标摘要和后续模型历史。旧令牌应触发重新观察，目标已完成时不再点击。Goal 应区分重试耗尽和普通协议失败。[断流用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt) · [旧令牌用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/StaleTokenTurnDeviceTest.kt) · [Goal 用例](../../../app/src/androidTest/kotlin/com/hilex/app/application/agent/GoalRunCoordinatorDeviceTest.kt)
 
-Developer Debug 在 API 36 上通过重试成功、预算耗尽、鉴权拒绝和崩溃诊断四项设备用例。前两项各观察到 18 次受控 `WireClient.open`，其中最后一步各尝试六次；12 个已结算工具调用包含一次发现和 11 次夹具执行。设备测试实际导出会话，并逐次核对前五次失败的 `RETRY_PLANNED`、尝试序号和档案所指的后继 ModelCall ID。鉴权拒绝只进入传输一次，未登记重试。[设备与导出用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/ModelRequestRecoveryDeviceTest.kt)
+导出会话时核对 `RETRY_PLANNED`、尝试序号和后继 ModelCall ID。鉴权拒绝不登记重试。[设备与导出用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/ModelRequestRecoveryDeviceTest.kt)
 
-禁止重发的 Provider 返回未完成正文时，Room 按流完成标记将残文保存为仅供展示的消息。Developer Debug 的 API 36 历史投影回归验证了原 Turn 的两次请求：首次提议 `time_now`，第二次收到正文后以 `PROTOCOL` 失败，未再次发送。重开会话仍可见残文；新问题的请求包含原问题和绑定原调用 ID 的成功回执，手动摘要请求也包含原问题，两份请求均排除残文。[历史投影设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt)
+禁止重发的 Provider 返回未完成正文时，Room 将残文保存为仅供展示的消息。重开会话仍可见残文，后继问题和手动摘要请求均排除残文，保留原问题及已结算的调用身份。[历史投影设备用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/AttachmentE2eDeviceTest.kt)

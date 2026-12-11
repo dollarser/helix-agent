@@ -41,7 +41,7 @@
 | 将源 `messages` 对齐请求，但源 `content` 仍是原正文 | 生成计划，但旧引用既不在摘要输入也不在保留请求中 | 只补消息映射会造成第二处信息丢失 |
 | 源 `content` 与 `messages` 均包含同一引用 | 生成计划；旧引用进入摘要输入，尾部引用保留在请求中 | 证明必要的输入契约；不证明摘要模型一定忠实保留 |
 
-新增四项探针与既有十三项 `ContextCompilerTest` 共 **17 项实际运行通过，0 失败、0 跳过**。探针是在纯 JVM 上重建两条路径的输入差异，没有调用 Android 存储／真实 Provider，也没有把这个缺陷修入生产。命令及证据见 第 8 节。
+纯 JVM 探针重建两条路径的输入差异，用于核对上下文编译行为。
 
 ### 2.3 修复目标
 
@@ -176,7 +176,5 @@ python3 scripts/with-host-slot.py -- ./gradlew --offline --no-daemon \
 ```
 
 第 2.2 节保留了最小复现输入和断言。
-
-`./scripts/check-all.sh --source` 实际执行 exit 0：228 项 Python 主机脚本测试、861 份 Markdown／267 项 HXA 导航、37 份当前 ADR、1105 份生产源码国际化扫描／2292 个资源键及 Secret scan 均通过；日志为同目录 `source-gate.log`。其中报告器测试打印的 FAIL／INCONCLUSIVE 是受控失败夹具的预期输出，没有运行设备。`git diff --check` 通过；12 份关键源码 SHA-256 结束复核一致。
 
 尚未修复生产缺口、未运行 App／Room 集成复现；设备验证 `not requested`，真实 Provider、模型效果与长稳本轮未运行。正常的 JVM 结果不能替代上述边界，也不重新开启“提前结束”的独立问题排查。

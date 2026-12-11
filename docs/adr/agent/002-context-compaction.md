@@ -51,7 +51,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 ## Verification
 
-本次为现行决策整理，不新增功能通过结论。实现范围与实际命令结果以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
+修改本契约后须覆盖成功、失败、取消、边界和恢复，并按涉及的功能执行相应设备检查。
 
 v0.1.0 发布说明记录了圆环入口、按输入占比触发及发送前预留回复空间。预算边界和圆环数据来源分别见 [ContextCapacityTest](../../../core/agent/src/test/kotlin/com/hilex/core/agent/ContextCapacityTest.kt) 与 [ChatContextUsageTest](../../../app/src/test/kotlin/com/hilex/app/agent/ChatContextUsageTest.kt)。[发布说明](../../product/releases/v0.1.0.md)
 

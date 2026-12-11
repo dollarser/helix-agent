@@ -120,7 +120,7 @@ CUSTOM 保存版本、来源预设及各范围规则；切换到预设后自定�
 会话持续显示“需要批准”“信任工作区”“完全访问”“只读”或“自定义”；自定义旁显示实际权限摘要。首次扩大授权说明具体可执行范围、`rm` 命令确认例外和被禁用工具；`READ_ONLY` 明确展示为硬拒绝写操作而不是“会询问”。五种模式均有直接切换及停止入口；工具可用性独立显示，不将工具禁用混入权限级别。UI 经服务操作，不直接写 DAO。
 ## 当前 Mobile Use 与跨会话契约导航
 
-下方带日期的 Decision history 保留演进理由与原候选证据，不能将当时“首版/当前/未实现”当作今日规范。现行会话预设见上方 Decision 第 1～5 节；Mobile Use 当前采用以下已接受契约：
+下方带日期的 Decision history 保留演进理由，不能将当时“首版/当前/未实现”当作今日规范。现行会话预设见上方 Decision 第 1～5 节；Mobile Use 当前采用以下已接受契约：
 
 - 全局插件配置保存应用范围、截图共享和显示设置，会话只保存插件选择。无范围记录默认全手机，损坏/读取失败不回落；有效范围身份由原会话选择和全局配置派生。无额外 TTL/动作数；锁屏/断连仅停止物理资格，不撤销用户配置。
 - 按能力与就绪选择 Root → 已连接电脑 ADB helper → Shizuku → Accessibility；原节点/frame/显示固定实际后端实例，失败或 UNKNOWN 不跨后端重放。电脑 helper 当前在 Hilex Pro（developer）的 Debug/Release、API31+ 提供，不仅限早期 Debug 原型。
@@ -174,9 +174,9 @@ HXA-228 当前契约至少按以下验收矩阵提供：
 
 HXA-230 的 `memory.*` 仍走普通工具管线：读取按外部文件读取，持久写入/编辑/删除按外部文件修改，不能成为 Plan metadata 特例。用户开启 Memory 或 auto-memory 不扩大权限，见 [ADR-AGENT-013](../agent/013-markdown-memory.md)。
 
-## 历史决定与原候选证据
+## 历史决定
 
-以下按原记录保留决定理由、后续取代关系和当时验收；现行规则以上方 Decision 及当前契约段落为准。历史中的“当前”“首版”“未实现”均属于该日期，不授予新任务或证明当前候选通过。原章节标题和锚点保持，便于既有引用追溯。
+以下按日期保留决定理由和后续取代关系。现行规则见上方 Decision 及当前契约段落。
 
 ## Decision history — 2026-10-27：Mobile Use 专属启用与返回
 
@@ -335,8 +335,6 @@ Helix 通过 `tools/device-access` 统一管理系统授权。Mobile Use 停用�
 所有者要求彻底拆开通用系统权限与 Mobile Use 权限/配置。授权管理由宿主 `DeviceAccessModule` 渲染，不再调用 `AutomationModule.Permissions` 或创建自动化后端。无障碍页项从应用声明的系统服务查询授权，Shizuku 页项从宿主权限 API 查询，Root 页项使用独立的宿主授权访问对象；打开页面只查询状态，不申请权限或建立插件连接。
 
 Mobile Use 插件设置独立展示后端选择、无障碍引擎连接状态、专用 Root 连接及应用范围。缺少系统授权时只跳转宿主授权页，Root 连接按钮在已有应用授权时才可用。断开只释放 Mobile Use 连接；页面跳转、修改配置和系统授权本身均不选择会话，也不建立 Agent 操作范围。
-
-本次验证单独记录于 [授权页面拆分](../../evidence/development/system-permissions-plugin-separation-2026-10-05.md)，不沿用前轮设备结果作为本次验收。
 
 ## Decision history — 2026-10-05：单一会话选择与停止语义
 
@@ -587,7 +585,7 @@ Owner 明确授权先实现电脑 ADB 启动的原型，后续强调以运行稳
 
 复用既有有界特权 UI 协议、显示与图像实现、物理输入资源、原 session/Turn/call、审批与审计。新调用在具备对应能力时按 Root → 已连接电脑 ADB helper → Shizuku → Accessibility 选择；手动启动 ADB helper 后可优先使用它，不需要停掉 Shizuku。输入和观察固定原后端实例；每次 helper 连接产生不同实例，断连后旧实例失效，不能将旧 token/frame 转给新进程。任务屏按下述恢复决定由 Helix 持有并核对后接管；重新连接后需重新观察，不复用旧控制引用。输入派发后的传输异常继续保留 UNKNOWN，不跨后端自动重放。helper 未退出时，原有跨轮保留任务屏的约定不变。
 
-对照 [Mika 的电脑启动交接](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/app/src/main/java/com/wangzan101/mika/cap/phone/setup/UsbStartScript.kt)和 [HelperHub](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/app/src/main/java/com/wangzan101/mika/cap/phone/shell/HelperHub.kt)的思路独立实现，未复制源码或二进制。该固定源码的 [LICENSE](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/LICENSE) 为 Apache-2.0，另有作者 [NOTICE](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/NOTICE)；未采用其无线配对、自动恢复或任意命令 API。具体启动命令和原型限制见[脚本入口](../../../scripts/README.md#电脑-adb-helper-原型)。实现接受与设备验收分开，实际通过范围以本轮成功候选的收据为准。
+对照 [Mika 的电脑启动交接](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/app/src/main/java/com/wangzan101/mika/cap/phone/setup/UsbStartScript.kt)和 [HelperHub](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/app/src/main/java/com/wangzan101/mika/cap/phone/shell/HelperHub.kt)的思路独立实现，未复制源码或二进制。该固定源码的 [LICENSE](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/LICENSE) 为 Apache-2.0，另有作者 [NOTICE](https://github.com/wangzan101/Mika/blob/0091d2d67b541a417df913a23fefbb8e3a04e4a7/NOTICE)；未采用其无线配对、自动恢复或任意命令 API。具体启动命令和原型限制见[脚本入口](../../../scripts/README.md#电脑-adb-helper-原型)。
 
 ### 2026-11-06 — helper 重连保留任务屏和已有 Android task
 
@@ -597,36 +595,27 @@ Owner 明确授权先实现电脑 ADB 启动的原型，后续强调以运行稳
 
 本地验收需分别记录 helper 死亡前后 display/task ID、同屏接管、原屏失效后的主屏退回和原 task 迁移，以及无 helper 时撤权清理。平台非 SDK 接口适配不代表全部 Android/OEM 已通过。
 
-本轮 API 36 Developer Debug 模拟器实测通过：ADB 传输重连保留宿主与 helper；helper 异常死亡后原屏保留，新 helper 接管原屏并重新获得语义与截图；原屏移除后原 task 迁回主屏，只读查询不迁移，显式启动操作将同一个 task 移到新屏，宿主与目标应用进程未重启。原屏仍在时拒绝未经允许的主屏迁移；无 helper 存活时，Helix 撤权清屏并保留原 task。原 Shizuku 路径回归通过。Root 通道、其他 API/OEM、真机 USB 拔线与 Release 未在本轮设备验收；传输异常 UNKNOWN 有注入测试，未将其表述为真实长手势中途死亡验收。
-
-同日 ONEPLUS A6013（Android 14／API 34）Developer Debug 真机补验通过：签名和数据库结构匹配后保留数据覆盖安装，安装前后原数据库与设置文件逐一校验不变；专用测试应用完成语义操作、输入、滚动、截图、预览、原屏接管、原 task 迁移、主屏迁移限制和无 helper 时撤权清屏。目标应用与宿主进程在恢复过程中保持不变。原会话、消息及模型来源记录与安装前快照逐行摘要一致，UI 和手机操作配置恢复原值。ADB 软件传输重连保留原 helper 和 Binder 就绪状态；owner 确认完成实际 USB 拔插后，原 helper 与宿主进程均保持不变，原 Binder 连接仍就绪；该结果与软件重连用例分别记录。验收结束后仅停止本次 helper，Helix 保持运行。真机未新增 Root、Shizuku 或无障碍授权，Root 当前不可用，未宣称 Root 或 Release 验收通过。
-
-后续同机真实模型与持续性专项：Qwen3.8-27B 经电脑 ADB helper 完成专用页面的中文输入、滚动、单次完成按钮点击及结果观察，5 次工具调用均完成，独立应用回执通过。亮屏、解锁且测试宿主窗口可见条件下，持续 601 秒完成 107 轮观察与预览及周期截图，helper 文件描述符保持 81，线程数为 21–22，三次重复连接均拒绝替换原连接；随后原屏接管和原 task 迁移通过。上述窗口不代表灭屏、Doze、低内存或长期后台保活验收。
-
-后台模型已完成打开应用和页面操作，但末尾复查错误使用了无活跃 Turn 的人工观察连接，正常授权守卫拒绝该复查。夹具改为同时核对独立应用回执和模型最后一次输入之后的真实工具观察。8 秒长手势中途死亡用例已记录真实 DOWN/MOVE 和 helper 被终止，但原夹具直接调用 Dispatcher、未经过生成调用账本的应用入口，导致持久 UNKNOWN 断言无法成立；夹具改用应用调用入口并保留不确定调用记录。两项修正尚待设备复跑，不计为最终验收通过。owner 优先收回手机自行刷 Root，已停止全部本次 helper 和测试进程、恢复 UI 与手机操作配置、确认临时任务屏为零；未清空或回滚数据库，未启动 Root 测试。后续 Root 结果不能替代尚未完成的 ADB 专项。
-
-同日 owner 完成 Root 并授权继续后，上述两项 ADB 专项在同一 ONEPLUS A6013／API 34 复跑通过：后台真实模型自行启动测试应用、输入、滚动、点击并再次观察，独立回执确认点击一次和实际滚动；8 秒手势确认实际 DOWN/MOVE 后终止 helper，原调用与结果均持久保留 `NEEDS_REVIEW`，没有自动重放。最新共享观察实现另经 ADB 接管、原 task 迁移及无 helper 撤权清理回归通过。真实模型通过与实际长手势中断分别取证，不能合并为 Root 模型或 Root 手势通过。
+手势中途终止 helper 的设备测试应在确认实际 DOWN/MOVE 后检查原调用及结果持久保留 `NEEDS_REVIEW`，且没有自动重放。后台模型操作另以目标应用回执和最后一次输入后的工具观察复核。
 
 ### Decision history — 2026-11-06：Root 系统服务拒绝与派发前结果
 
 Root 管理器授权、服务的 UID 0 身份和 Android 窗口／无障碍系统服务的可访问性分别核验。连接 UI 引擎前检查必需系统服务；明确缺失时，在创建观察连接、任务屏和输入之前返回 `PRIVILEGED_SERVICE_UNAVAILABLE`，语义观察保留该原因，操作结果明确没有派发输入并提示检查 Root 管理器的 SELinux／服务配置或原 shell 后端，纠正后重新连接和观察。不得将其一律描述为未授权、无目标窗口或永久不支持；不得自动换后端、修改系统策略或重放输入。只有这条已知的派发前拒绝可标记无副作用，其他异常与传输断连仍保留原 UNKNOWN 约束。
 
-本机 Root 授权及 UID 0 已确认；APatch 显示授予 `magisk` 域，但 Helix 的实际 Root shell／服务仍为 `untrusted_app`，系统日志明确拒绝查找 `window` 服务。修正后真实 Root 拒绝回执与独立零点击断言通过，Debug 主机检查及测试 APK 编译通过；该结果仅证明身份与拒绝边界，Root 任务屏、语义／截图／输入、恢复和 Root 模型任务仍未通过设备验收。用户已经授权，不能要求其重复授权来替代启动环境排查，也不能把新的错误检查描述为已经恢复 Root 操作能力。
+即使取得 UID 0，SELinux 域仍可能禁止查找 `window` 服务；系统服务拒绝时应报告真实失败，并独立确认没有点击。
 
-随后 owner 修复设备环境并要求继续，在同一主 APK 上重新确认 Root UID 0、实际窗口／无障碍服务访问和独立一次点击均通过。不能仅凭域名、UID 或接受 `su -Z` 参数判断可用；本轮未增加切域命令，也未修改系统安全设置。该 ONEPLUS A6013／API 34 当前环境的 Root 实际任务屏通过启动、语义读取、输入、滚动、截图、预览、60 秒持续读取、完成／取消后的跨轮保留及撤权清屏。配置与入口显式区分 Root 和电脑 ADB，Root 样本同时核对服务进程身份、生产选择结果及实际回执；`task_display` 是语义结果的显示路由标签，不能拿它代替具体特权后端的身份断言。
+Root 是否可用要核对实际系统服务访问。配置和入口显式区分 Root 和电脑 ADB；`task_display` 仅标识语义结果的显示路由，后端身份需核对服务进程、生产选择和实际回执。
 
-Root 真实模型后台任务完成，并由独立应用回执及最后一次操作后的模型观察复核。Root 辅助进程异常退出后，同一原屏被新进程接管；原屏被移除后只读观察不迁移 task，显式启动将同一 task 移到新屏，宿主及测试应用进程不变；无 Root helper 时宿主撤权清屏通过。另一次真实 8 秒 Root 手势在确认 DOWN 后终止原进程，原调用与结果均保留 `NEEDS_REVIEW`，没有自动重放。测试夹具补充了显式 Root 连接、Root／ADB 后端断言和恢复分支，并保留未决测试记录。以上为本机 Developer Debug 的限定实测，不代表其他 ROM/API、Release、锁屏休眠或长期压力验收。
+恢复测试检查新进程接管原屏、移除原屏后的只读观察不迁移 task、显式启动将原 task 迁至新屏，以及无 helper 时撤权清屏。
 
 ### Decision history — 2026-11-06：helper 范围与收尾
 
 Owner 明确保留 Android 12／API 31 及以上；本轮交接使用 `AttributionSource` 等平台接口，不实施 API 29／30 适配。暂不实施手机内无线 ADB、跨 Helix 进程重启的任务关联恢复及纯无障碍独立任务屏。已有普通无障碍主屏能力保持；不为这些延期项建立新的执行域或占位实现。
 
-收尾审查发现恢复例外被 `originalDisplayLost` 长期保留，任务恢复后用户再次移回主屏仍可能被工具迁回，违背 `allowMoveFromMain=false`。恢复资格现按原 task 记录：观察到已在新屏或实际发起恢复迁移即消耗，不因未知结果重新补回；其他尚未恢复的原任务不受影响。后续迁移仍遵守用户设置，不以曾经恢复过扩大会话权限。该问题已在旧候选 API 36 模拟器复现；新候选按同一核心断言回归，原真机证据只复用其未变路径，不冒充此次修复的真机复测。
+收尾审查发现恢复例外被 `originalDisplayLost` 长期保留，任务恢复后用户再次移回主屏仍可能被工具迁回，违背 `allowMoveFromMain=false`。恢复资格现按原 task 记录：观察到已在新屏或实际发起恢复迁移即消耗，不因未知结果重新补回；其他尚未恢复的原任务不受影响。后续迁移仍遵守用户设置，不以曾经恢复过扩大会话权限。该问题已在旧候选 API 36 模拟器复现。
 
-提交测试聚焦身份、后端绑定、恢复授权、真实派发后的 UNKNOWN／不重放、撤权清理和实际模型闭环；持续采样、环境快照与重复诊断仅本地留档。具体核心入口见 [脚本说明](../../../scripts/README.md#电脑-adb-helper-原型)，主机与设备验收分别记录，不在 GitHub CI 启动设备。
+提交测试聚焦身份、后端绑定、恢复授权、真实派发后的 UNKNOWN／不重放、撤权清理和实际模型闭环。具体核心入口见 [脚本说明](../../../scripts/README.md#电脑-adb-helper-原型)，主机与设备验收分别记录，不在 GitHub CI 启动设备。
 
-最终收尾源码的 `check-all.sh --all` 及 Developer Debug 测试 APK 构建通过，覆盖两渠道 Debug／Release R8 与主机产物检查；实际 Manifest 确认 helper Provider 仅在 Developer Debug，两渠道 Release 均无此入口，该断言纳入既有产物门禁。日常 Helix_API_36 保留数据覆盖 Debug，安装前后数据库和设置文件校验不变；同一新增恢复权限断言在旧候选失败、修复后通过，另有正常任务屏跨轮保留／撤权和 Binder 断连映射两项核心配置通过。临时设置及本轮 helper 已清理，未操作真机。此次新增修复未做真机或 Release 设备复验；既有 API 34 Root／ADB 证据保留其原构建边界，不据主机 R8 或历史真机通过推断这些未执行项。
-
+产物门禁核对 helper Provider 仅存在于 Developer Debug，两渠道 Release 均无此入口。
 
 ### Decision history — 2026-11-06：电脑 ADB helper 纳入 Advanced 发布构建
 
@@ -644,7 +633,7 @@ Owner 要求取消常驻标题和叉号。预览默认仅显示画面，单击�
 
 双击在紧凑尺寸与当前可见区域允许的最大尺寸间切换，不触发单击或隐藏控件；双指缩放、窗口拖动、连续范围调整和无障碍缩放/隐藏操作保留。无帧时保留几何并清除旧像素，恢复后按原身份读取。所有操作仍只修改本地展示，不向后台应用注入输入，不改变原 owner、会话权限、显示分辨率或任务生命周期。设备验收分别检查直接手势、重复操作、取消/无帧和字体尺寸；不以主机几何测试替代实际交互。
 
-本轮 API36 追加验证取消指针后重新计时、控件持有焦点时保持可达、可用高度改变时约束窗口并恢复所请求尺寸，以及横屏关闭热区不与缩放角标重叠；连同原有检查共 17 项通过。它们只验证本地预览交互，不授予后台输入或扩大权限，也不外推真机/OEM。运行边界见[收尾证据](../../evidence/development/continue-delivery-2026-11-08.md)。
+本地预览测试检查指针取消后重新计时、控件持有焦点时保持可达、可用高度改变后的尺寸恢复，以及横屏关闭热区与缩放角标互不重叠。
 
 ### Decision history — 2026-11-09：无障碍事件与语义失效分离
 
@@ -696,9 +685,9 @@ Owner 要求完成手机操作收尾。语义令牌的一次有界重验由整�
 
 复核修复了独立的截断信息丢失：采集器已有 `MISSING_CHILD`，IPC 和输出 schema 却只接受四种原因。现以同一有界词表传递五种原因，拒绝未知／重复原因，保留缺子节点、深度／字段／总字符／节点截断的真实状态；不把失败读取伪报成完整树。新增真实 Android Parcel 往返验收，内部协议版本保持 1。
 
-本轮 API36 隔离模拟器通过 ADB 动态画面输入及窗口边界、ADB／无障碍双指缩放和旋转、三指平移、WebView 滚动、结果等待与不重放、无障碍目标上下文重验和截断原因 Parcel 往返。测试核对实际控件数值及点击次数，不以派发完成替代效果。截图准备先检查成功状态和真实像素附件；窗口过渡导致只读观察失效时，在有限时间内重新观察，不能缺少 `pixelsAttached` 就推断像素发布接口损坏。测试使用本地合成视觉接收配置，不向模型发送请求，不能证明模型实际消费了图像。早期一轮截图曾超时，后续未复现；保留失败记录及测试线程诊断，不据此宣称已查明或修复该超时。最终源码、主机门禁、安装产物及设备原始记录分别绑定归档；不覆盖此前候选。
+手势测试核对实际控件数值及点击次数。截图准备先检查成功状态和真实像素附件；窗口过渡导致只读观察失效时，在有限时间内重新观察。合成视觉接收配置只能验证图像传递，模型消费需要单独核对。
 
-验收必须覆盖点击位置本身改变的合成视频、动态背景上的透明控件双击、不同窗口拒绝，以及一次性凭据、授权／取消／几何变化与部分派发 UNKNOWN。历史局部像素版本及 Resolver 验收证据保留，不能当作本决定通过证据。
+验收必须覆盖点击位置本身改变的合成视频、动态背景上的透明控件双击、不同窗口拒绝，以及一次性凭据、授权／取消／几何变化与部分派发 UNKNOWN。
 
 ### Decision history — 2026-11-09：委托控件的标准长点击能力
 
@@ -706,7 +695,7 @@ AndroidWorld 文件选择失败在独立 API33 模拟器复现：无障碍坐标
 
 真实文件节点的 View `isLongClickable=false`，但其动作列表包含标准 `ACTION_LONG_CLICK`。Helix 原先只读取布尔标志，遗漏了可用语义动作。现将 longClickable 定义为 View 标志或明确公开的标准长点击动作，统一用于无障碍／特权语义节点及特权层级摘要；不推测未声明动作，不加入任意 action ID 执行接口。`ui_long_click` 仍经原节点、路径／指纹、授权、可用性、敏感目标、取消和单次令牌检查，动作消失会改变能力指纹；没有自动从坐标输入切换到语义动作或跨后端重试。
 
-工具与技能引导模型优先选择已观察的语义长点击，再观察选择态／菜单。坐标输入回归保留派发与效果的区分，实际修复验收要求 fresh snapshot 暴露能力、产品 `ui_long_click` 派发一次、随后出现文件选择态；不能把参考 FINGER 注入的效果算作产品成功。旧失败和完整源码／构建输入保留在本地证据中，主机与设备结果分别绑定实际成功候选归档；文件选择通过不代表模型已完成整项文件移动任务。平台输入实现参考 [Android MotionEventInjector](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/accessibility/java/com/android/server/accessibility/MotionEventInjector.java)，不复制其代码、不增加新的输入权限。
+工具与技能引导模型优先选择已观察的语义长点击，再观察选择态／菜单。坐标输入回归保留派发与效果的区分，实际修复验收要求 fresh snapshot 暴露能力、产品 `ui_long_click` 派发一次、随后出现文件选择态；不能把参考 FINGER 注入的效果算作产品成功。平台输入实现参考 [Android MotionEventInjector](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/services/accessibility/java/com/android/server/accessibility/MotionEventInjector.java)，不复制其代码、不增加新的输入权限。
 
 ### Decision history — 2026-11-09：内部采集与模型输出分开限额，保留重叠目标上下文
 
@@ -813,10 +802,6 @@ Owner 要求两渠道复用系统授权与卷能力。查询在缺权时仍可�
 
 VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同一会话。Android 的会话气泡也采用可收起的跨应用会话窗口，系统通知气泡受用户通知设置及会话资格控制。Helix 用户已可通过无障碍悬浮窗进入手机操作，因此在已有入口提供对话，不把启用系统通知气泡作为前提。[VS Code Chat sessions](https://code.visualstudio.com/docs/copilot/chat/chat-sessions) · [Android Bubbles](https://developer.android.com/develop/ui/views/notifications/bubbles)
 
-2026-11-29，普通 Developer Debug 候选通过 `scripts/check-all.sh --debug`。API 36 模拟器上的设置、问答和浮窗回归共 14 项，全部通过。设置用例验证每次启用后台屏都会检查当前后端；两条悬浮窗路径均验证了浮窗为主屏操作让位期间原轮次结束后，用户仍可点“查看会话”读到最终回复，其中一条仅启用无障碍并拒绝普通悬浮窗权限。[设置测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/ui/AutomationSettingsAuthorizationDeviceTest.kt) · [浮窗端到端测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
-
-另用专用验证包通过 4 项任务准备测试。日用 `Helix_API_36` 保留数据覆盖安装普通候选，已核对设备端 APK 摘要并启动主页面。
-
 ### Decision history — 2026-11-29：缩小常驻手机控制条，保留失败后的会话入口
 
 运行状态与“查看会话”共用一个原生按钮，不再另设跨屏状态窗；接管仍可单击，移位不依赖拖动。只有控件实际占用的区域接收用户触摸，不以覆盖目标应用的大块透明触摸层换取视觉紧凑。用户点开会话后，启动请求不等于窗口已经打开；若未能打开，在原入口短暂提示并允许用户重试，不自动重启，也不把未确认归因为权限不足。[Android 后台 Activity 启动限制](https://developer.android.com/guide/components/activities/background-starts) · [Android 会话气泡](https://developer.android.com/develop/ui/views/notifications/bubbles)
@@ -825,19 +810,15 @@ VS Code 的 Chat 视图与 Agents 窗口支持从不同位置读取及继续同�
 
 API 36 上曾实测到控件节点已消失、无障碍全屏截图首帧仍含旧按钮；不能把 View 移除或等待两帧当作旧缓冲区一定消失。控制窗现先提交透明帧，再移除窗口并确认物理操作可继续；未收到帧提交确认时沿原有超时拒绝操作，不派发坐标输入。此保证针对 Helix 自己的主屏操作和截图，不替其他应用或系统截图过滤窗口。[Android 帧提交回调](https://developer.android.com/reference/android/view/ViewTreeObserver#registerFrameCommitCallback(java.lang.Runnable))
 
-本次最终完整 Debug 门禁通过。API 36 独立模拟器窗口回归连续两轮各 16/16（含实际无障碍整屏首图、原接管按钮位置下层点击与读屏节点过滤），应用浮窗旅程 3/3（含启动失败提示、手动重试与恢复原会话）。日用 Helix_API_36 已保留数据安装同一 Developer Debug APK，核验摘要并启动主页面。
-
 ### Decision history — 2026-11-29：在浮窗核对当前审批，区分接管和关闭入口
 
 原生审批卡沿用 HXA-270 的就地人工审阅。宿主从当前审批快照取出操作、目标、网络来源和登记的预计影响，用户在收合状态下即可滚动核对。详情保留完整参数、策略确认原因和授权范围。拒绝和本次批准始终绑定正在显示的请求，换项需要新的手势。插件不从本地化文案推断操作后果。[HXA-270 的设计依据](../../completion-records/HXA-270.md) · [Copilot Studio 人工审阅](https://learn.microsoft.com/en-us/microsoft-copilot-studio/human-supervision-computer-use)
 
 “接管”向原任务提交停止请求，申请停止期间显示“正在停止”。任务结束后的“关闭入口”仅撤去返回控件，原会话仍可从历史打开。
 
-原生窗口模块在 API 29 通过 15 项窗口、手势与恢复测试，并另验真实强停后恢复；API 36 通过 16 项，包含无障碍截图。两端覆盖中英文、常规及两倍字号、长目标滚动和排队请求换项。
+窗口测试覆盖中英文、常规及两倍字号、长目标滚动、排队请求换项、强停后恢复及支持设备上的无障碍截图。
 
-浮窗聊天仍使用原会话页面。输入法出现时按系统报告的可用高度调整窗口；短窗口可滚动到编辑区。API 36 在 1.5 倍字号下复现过固定高度使键盘遮住编辑器。修复后窄竖屏 4/4（含宿主审批摘要映射）、横屏 3/3，均使用 Gboard 拼音选中“你好”，并经过多行草稿收起重开及选择题流程。[Android 窗口与输入法 Insets](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
-
-2026-11-30，完整 `scripts/check-all.sh --debug` 通过。日用 `Helix_API_36` 保留数据覆盖安装通过上述聊天旅程的普通 Developer Debug APK，已比对设备端摘要并启动主页面。
+浮窗聊天仍使用原会话页面。输入法出现时按系统报告的可用高度调整窗口；短窗口可滚动到编辑区。[Android 窗口与输入法 Insets](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
 
 ### Decision history — 2026-11-30：审批首屏与读屏审阅
 
@@ -845,7 +826,7 @@ API 36 上曾实测到控件节点已消失、无障碍全屏截图首帧仍含�
 
 原生卡将长对象居中省略，读屏节点和可展开详情保留完整可读值。审批区向系统提供当前请求的窗格标题，API 34 起也为标题声明初始焦点偏好，由读屏服务决定实际落点。同一请求刷新时保留用户的阅读位置；切换请求后，先前按下的批准或拒绝按钮必须重新按下才能决定新请求。
 
-设备、账号模型与读屏验证范围见[审批与浮窗输入专项验收](../../evidence/development/approval-and-floating-input-2026-11-30.md)，其中右滑遍历和逐项播报仍待验证。
+读屏验收应实际检查右滑遍历和逐项播报。
 
 ### Decision history — 2026-11-30：浮窗启动等待绑定目标会话
 
@@ -853,7 +834,7 @@ Codex SDK 用 `resumeThread(savedThreadId)` 续接指定线程。Claude Code 用
 
 Helix 主界面与浮窗共享会话选择，历史内容异步发布。用户打开浮窗时，宿主记录目标会话和该次导航版本。等待期间如有新导航，旧启动结束并保留新选择；即使随后又切回原会话，也不能用新导航完成旧启动。Activity 恢复时再次核对导航版本与屏幕会话，两者匹配才展示并回报 `OPENED`。已展示后，用户仍可在抽屉里切换会话，旋转后继续查看当前选择。该版本检查是 Helix 对共享导航和 Android 窗口生命周期的本地处理。
 
-API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回归。其中一项在 Activity 创建与恢复之间切换会话，验证旧启动只回报一次失败、浮窗关闭且新选择保留。[浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
+浮窗设备测试在 Activity 创建与恢复之间切换会话，检查旧启动只回报一次失败、浮窗关闭且新选择保留。 [浮窗设备测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
 
 ### Decision history — 2026-12-02：在目标界面完成手机操作
 
@@ -863,7 +844,7 @@ API 36 日用模拟器上的普通 Developer Debug 通过全部 4 项浮窗回�
 
 语义点击按可操作祖先去重。多个不同目标仍拒绝（参见 [Playwright 严格匹配](https://playwright.dev/docs/locators#strictness)），不猜第一项或坐标；当前观察没有可点击节点／祖先、选择器内部重新核对发现令牌失效分别说明。诊断不放开敏感节点、截断与授权限制，不替代新观察，不自动重放输入。
 
-本次通过 Debug 宿主门禁和 Mobile Use 的 489 项单测。API 36 Developer Debug 模拟器上，真实模型在默认收尾和显式停留两次主屏旅程中分别完成一次点击、观察到目标结果、保留目标页并在原会话回复，两次均无 `ui_launch`。后台真实模型旅程仅启动一次目标测试包，独立目标记录确认任务屏上的滚动和一次点击，模型获取了含结果计数和输入文字的动作后观察。主屏无障碍、ADB 任务屏生产工具以及两种屏幕的收尾规划分别通过设备回归。[主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCompletionModelDeviceTest.kt) · [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)
+主屏和后台任务分别检查模型是否观察到最后一次操作的效果、目标页面是否按约定保留以及答复是否回到原会话。 [主屏验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCompletionModelDeviceTest.kt) [后台验收](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/MobileUseCurrentModelJourneyDeviceTest.kt)
 
 ### Decision history — 2026-12-03：手动终端按需使用应用授权
 
@@ -883,13 +864,11 @@ Helix 的 `ui_wait` 沿用 `ui_find` 的可选精确 `packageName`，每次成�
 
 按文本找行时不筛 `clickable=true`，因为 Android 可把标签和点击能力分别暴露在子节点与祖先上。模型确认是目标行后，把当前标签非空的 `clickTargetToken` 作为 `ui_click.token`；它不是标签自身的 `token`，也不是新权限。没有可用目标或结果有歧义时不猜令牌。
 
-本次验证通过双渠道 `scripts/check-all.sh --debug`。Mobile Use 的 490 项模块测试、2 项模型提示传递测试和 25 项会话展示测试通过。`MobileWaitScopeDeviceTest` 在 API 36 模拟器通过两项生产 Dispatcher 回归，覆盖错误包不返回节点、正确包等待命中，以及限制返回数量时仍保留歧义。最终 Advanced Debug 已覆盖安装到 `Helix_API_36`。
-
-同一候选在 ONEPLUS A6013（API 34）的完全访问普通对话中，通过 Shizuku 后台显示操作抖音。`ui_wait` 带抖音包名查到“首页”。两次令牌点击遇到 `TARGET_CHANGED` 并在派发前退出；模型重新观察后继续。评论按钮的 `ui_click_match` 派发后，页面同时出现评论计数标题和编辑框，返回后两者消失。点击“消息”后，`ui_find` 以文字和标题资源 ID 同时确认了消息页。此前一次未选 Mobile Use 的新会话，以及一次只检查设备就结束的会话，均未完成该流程。
+`MobileWaitScopeDeviceTest` 检查错误包不返回节点、正确包等待命中，以及限制返回数量时仍保留歧义。
 
 排查特权语义后端的 `ui_click` 拒绝时，用工具调用 ID 对应 `audit_events.correlationId`，读取 `tool_dispatch` 事件中的 `executionDetail.privilegedClickReason`。诊断记录触发拒绝的检查阶段。例如 `WINDOW_AFTER_CAPTURE` 表示复读后窗口核对失败，`CLICK_ANCHOR` 表示点击中心点校验失败，`NODE_FINGERPRINT:bounds` 表示同一节点编号的边界与观察时不同。字段名描述实际比较结果；仅凭边界或描述发生变化，无法推断是哪项应用行为造成。诊断不记录属性原值、现值或哈希。历史回执保留当时的记录。
 
-API 36 Developer Debug 上，`MobileInteractionDeviceTest.privilegedClickAuditsChangedBounds` 通过真实 ADB 特权服务和生产 Dispatcher，验证测试按钮平移 24 像素后 `ui_click` 返回 `TARGET_CHANGED`、点击数为零，原调用 ID 对应的 Room 审计行记录 `NODE_FINGERPRINT:bounds`。`PrivilegedClickFieldsParcelDeviceTest` 两项设备检查覆盖字段摘要往返和无效输入。
+设备用例 `MobileInteractionDeviceTest.privilegedClickAuditsChangedBounds` 通过真实 ADB 特权服务和生产 Dispatcher，验证测试按钮平移 24 像素后 `ui_click` 返回 `TARGET_CHANGED`、点击数为零，原调用 ID 对应的 Room 审计行记录 `NODE_FINGERPRINT:bounds`。`PrivilegedClickFieldsParcelDeviceTest` 两项设备检查覆盖字段摘要往返和无效输入。
 
 同样按工具调用 ID 查询，`ui_click_match` 的 `executionDetail.clickMatchReason` 区分首次观察零匹配（`IMMEDIATE_ZERO_MATCHES`）和限时等待结束（`BOUNDED_WAIT_EXPIRED`）。采样路径另记实际完成的 `pollCount`，取得快照时可查 `finalCaptureTruncated`。特权主屏精确查找只报告该后端返回的结果。`maxResults` 只限制 `ui_find`、`ui_wait` 的返回列表；点击匹配始终检查目标是否唯一。
 
@@ -897,7 +876,7 @@ API 36 Developer Debug 上，`MobileInteractionDeviceTest.privilegedClickAuditsC
 
 排查回合停止，先按回合 ID 查 `turn.stop_requested`，读取请求来源 `source`、接收请求时的回合阶段 `phase` 和事件时间。聊天停止、通知停止及前台服务超时有各自的入口标记。再按 `ui_wait` 工具调用 ID 查 `tool_dispatch` 的 `executionDetail`。`cancelSource`、`observedAtEpochMillis` 和 `pollCount` 分别说明等待器看到的信号或线程中断、观测时间及当时已完成的采样次数。如果 Dispatcher 的执行期限或取消监控先结算，`WATCHDOG_DEADLINE` 或 `WATCHDOG_CANCEL_SIGNAL` 仅记录框架看到的事实，此时采样次数可能缺失。仅有工具记录时，无法确定谁发起了停止。
 
-本轮双渠道 `scripts/check-all.sh --debug` 通过，Mobile Use 模块通过 502 项 JVM 测试。`Helix_API_36` 的 Advanced Debug 验证通过 14 项设备测试，覆盖安装后的 APK 摘要与候选一致。聊天界面点击停止后可按原回合 ID 读到 `CHAT_STOP`；限时与立即点击匹配可按各自调用 ID 读到不同的失败阶段，并验证测试控件未被点击。手势在设备上的两项检查验证 Parcel 传递与无效值处理，窗口保护与部分派发语义另由 JVM 测试验证。
+设备检查按原回合 ID 查询 `CHAT_STOP`，按各调用 ID 区分限时与立即点击失败阶段，并核验控件未被点击。手势的 Parcel 传递和无效值处理由设备测试检查，窗口保护与部分派发语义由 JVM 测试检查。
 
 ### Decision history — 2026-12-04：后台屏预览三档尺寸
 
@@ -915,7 +894,7 @@ Advanced 优先使用已授权的普通系统悬浮窗，其次使用已连接�
 
 双击大档采用安全区域允许最大宽度的 80%，至少为小档宽度；中档取新大档与小档的中点。应用内与跨应用预览均可用双指放大到安全区域上限。从手动放大超过大档的位置双击，回到小档。
 
-API 36 日常模拟器 Advanced Debug 本轮 25 项预览设备检查通过。应用内和系统窗口均验证双击大档为可用最大宽度的 80%、双指放大到安全上限；实际 MainActivity 导航、系统桌面上的普通悬浮窗、仅开启无障碍服务时系统设置页上的服务窗口、显示释放及迟到帧均有覆盖。设备使用测试显示及合成帧；本轮没有真机或真实应用画面验收。
+预览测试覆盖双击大档为可用最大宽度的 80%、双指放大到安全上限、应用内与系统窗口、显示释放及迟到帧。
 
 ### Decision history — 2026-12-06：后台命令单独授权
 
@@ -929,7 +908,7 @@ Mobile Use 设置直接展示宿主的无障碍、Shizuku 和 Root 授权控件�
 
 窗口观察只能证明所选显示屏当前有哪些可访问的目标界面。用户任务需要进入已授权应用、当前可以操作而且尚未发出启动请求时，模型可以调用一次 `ui_launch`。单纯查询状态或要求关闭应用时不会因此获得打开应用的指令。启动派发后，模型可用已有 `packageName` 单独调用 `ui_wait` 等待目标包窗口；读到目标包的弹窗也满足该条件。等待特定文字或控件时仍须满足原条件。显示、包授权、暂停和原工具错误边界继续生效。
 
-2026-12-07 验收：`scripts/check-all.sh --debug` 通过。独立 API 36 模拟器的 Developer Debug 七项设备回归通过，覆盖真实启动后的包窗口与指定控件等待、窗口结果契约、限定范围的后台提示、后台显示复用与撤权释放，以及换目标重试、网络失败重试和旧效果未知时的新请求。重试用例使用回环模型核对请求与回填。日常 `Helix_API_36` 已覆盖安装同一 APK，安装摘要一致，首次安装时间保留。
+设备回归覆盖启动后的包窗口与控件等待、后台显示复用与撤权释放、换目标重试、网络失败重试及旧效果未知时的新请求。重试使用回环模型核对请求与回填。
 
 Callstack agent-device 的有界选择器等待支持按应用限定匹配；Android UI Automator 也区分等待应用可见和等待具体元素。Helix 根据当前显示上可读取的包信息判断窗口是否出现，缺少窗口时不推断进程状态。[agent-device 选择器](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md) · [Android UI Automator](https://developer.android.com/training/testing/other-components/ui-automator)
 
@@ -945,13 +924,9 @@ Callstack agent-device 的有界选择器等待支持按应用限定匹配；And
 
 会话内和悬浮预览在开始取帧时显示“等待画面”，连续两秒没有新画面时显示“后台屏画面暂不可用”。收到新帧后自动恢复显示。诊断按预览播放周期记录首帧、持续断帧和恢复，沿用已有显示释放、身份校验和窗口关闭流程。提示只反映本地预览状态，工具执行效果另由各次回执核验。
 
-宿主验收通过完整 `scripts/check-all.sh --debug`，Developer Debug 的设备测试 APK 构建通过。
+覆盖安装测试须确认原调用正在执行，再核对旧进程退出、原回合和只读调用记录为 `INTERRUPTED`。在原会话继续时，新回合应使用新的后台屏，并检查该屏实际收到首帧。
 
-API 36 日用模拟器覆盖安装 Developer Debug 后，原执行中的 Bash 和回合均记录为中断。在同一会话发送“继续”创建了新回合。手机操作插件在后续请求中启用；该请求实际调用手机工具，同一后台显示代际先报告画面暂不可用，随后收到首帧。首次安装时间保留，已装 APK 摘要与候选一致。这次试验中，单独发送“继续”的回合没有首帧证据。
-
-随后在插件已启用的同一会话独立复测：按调用 ID 确认只读 `ui_wait` 已进入执行器，并在其仍为 `RUNNING` 时覆盖安装。系统记录旧进程因包更新退出；新进程中，原回合与该次调用均为 `INTERRUPTED`。重开原会话只发送中文“继续”，新回合的 `ui_launch` 成功；新后台屏的身份不同于旧屏，从预览挂载到收到首帧约 1.2 秒。已装 APK 与候选一致。该结果验证了更新后新回合能执行手机工具并显示新屏画面，不代表旧调用恢复执行，也不证明后续每帧连续。
-
-同一 API 36 候选通过两项设备回归（2/2）：会话预览断帧时清除旧像素、保持尺寸并显示暂不可用，恢复供帧后重新显示图像；跨应用悬浮窗在显示代际变化时关闭，关闭无需等待旧取帧请求返回。
+断帧时清除旧像素并保持预览尺寸；恢复供帧后重新显示图像。显示代际变化时关闭跨应用悬浮窗，无需等待旧取帧请求返回。
 
 ## Decision history — 2026-12-11：外部导航跟随原会话的操作屏
 
@@ -959,10 +934,10 @@ API 36 日用模拟器覆盖安装 Developer Debug 后，原执行中的 Bash �
 
 scrcpy 在虚拟显示上启动应用，包括 Settings；Appium UiAutomator2 的 `currentDisplayId` 指定截图、查找元素等操作的显示。Helix 将现有会话选屏用于启动和后续观察，并保留 Android 对具体 Activity 的落屏决定。[scrcpy 虚拟显示](https://github.com/Genymobile/scrcpy/blob/master/doc/virtual-display.md#flex-display) · [Appium UiAutomator2 屏幕设置](https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md#currentdisplayid) · [Android ActivityOptions](https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int))
 
-API 36 Developer Debug 设备用例通过（1/1）。在 Shizuku 全应用会话中，Chrome 在原后台屏打开回环网址，服务端收到请求，随后同会话快照读到页面正文。Chrome 安装来源设置页也在该屏可见，开关保持关闭。Settings 启动回执为 `unknown`，并提示先观察；Android 任务记录和该会话随后的页面快照确认了实际落点。
+设备用例应分别核对启动回执与后台屏实际落点。回环网址可通过服务端请求和同会话页面快照交叉检查；系统设置页可通过 Android 任务记录及页面快照核对。
 
 ## Decision history — 2026-12-10：主屏手机操作的会话浮窗
 
 用户在主屏 Mobile Use 会话有任务进行时将 Hilex 退到后台，即显示原会话的浮窗入口，无需等待首次手机工具调用。空闲时按 Home（包括任务已经结束后）不创建入口。在同一次后台停留中，任务结束后保留已有入口，点击“查看会话”可查看最终回复。接管、停止和审批仅在对应任务或请求仍有效时展示。用户可关闭本次后台停留的入口；回到主界面时收起。窗口继续遵守 Android 的叠层授权、锁屏及输入让位约束。会话级入口沿用上文浮动聊天的设计依据。[Android 会话气泡](https://developer.android.com/develop/ui/views/notifications/bubbles)
 
-Developer Debug 在 API 36 模拟器上通过浮动聊天整组设备回归（5/5）。原任务入口在启动期间切换会话时报告启动失败，主动让位或退出本次后台停留时撤回对应请求。使用已授权的 Shizuku 和普通叠层权限，关闭 Hilex 无障碍服务。覆盖空闲或已完成才按 Home、首个工具前按 Home、后台完成后打开原会话并查看回复，以及关闭入口后保持收起。[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
+设备用例使用已授权的 Shizuku 和普通叠层权限，关闭 Hilex 无障碍服务。覆盖空闲或已完成才按 Home、首个工具前按 Home、后台完成后打开原会话并查看回复，以及关闭入口后保持收起。[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)

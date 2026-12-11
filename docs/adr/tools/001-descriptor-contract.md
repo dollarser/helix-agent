@@ -343,7 +343,7 @@ Owner 明确搜索只需在请求前决定是否允许，不需要按服务端�
 
 Standard 和 Advanced 均按需发现 `device_info`。输入为 `{}`，工具在普通应用权限下读取 Android `Build` 的厂商、型号、版本、API 级别和硬件名称，分别返回 `manufacturer`、`model`、`androidVersion`、`apiLevel` 和 `hardware`。`hardware` 采用系统报告的 `Build.HARDWARE`；此字段不代表零售芯片型号。该工具不接受设备选择器或属性名。Mobile MCP 以工具提供已连接设备的基本信息，其 Android 实现查询型号与系统版本。Helix 运行在用户当前手机上，可直接调用公开 API，省去脚本生成及原生脚本开关。[Mobile MCP 工具入口](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/server.ts#L392) · [Android 实现](https://github.com/mobile-next/mobile-mcp/blob/d1e946953e533dfa047932b2b1b998fe944323e7/src/android.ts#L546) · [Android Build](https://developer.android.com/reference/android/os/Build)
 
-双渠道完整 Debug 门禁通过。日常 API 36 Advanced Debug 覆盖安装并核对 APK 摘要后，两个全新真实会话分别询问型号及系统版本、硬件平台。两轮均只搜索一次、调用一次 `device_info({})`，五个字段与同设备 `getprop` 对照一致，最终回答分别为 Google `sdk_gphone64_arm64` / Android 16 和 `ranchu`。
+设备信息评测分别询问型号与系统版本、硬件平台，核对模型发现和调用 `device_info({})`、返回的五个字段与同设备 `getprop` 一致，以及最终回答使用了这些值。
 
 ### Decision history — 2026-12-09：模型输入声明
 

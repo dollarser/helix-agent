@@ -53,7 +53,7 @@ Standard 与 Pro 均包含远端 MCP 客户端。Pro 的 `developer` 源集另�
 
 ## Verification
 
-本次为现行决策整理，不新增功能通过结论。实现范围与实际命令结果以[实施状态](../../development/status.md)、对应 HXA 及完成记录为准；修改本契约后须覆盖成功、失败、取消、边界和恢复，不能用文档门禁代替设备/功能验收。
+修改本契约后须覆盖成功、失败、取消、边界和恢复，并按涉及的功能执行相应设备检查。
 
 ## Reconsider when
 
@@ -73,9 +73,9 @@ Standard 与 Pro 均包含远端 MCP 客户端。Pro 的 `developer` 源集另�
 
 - 2026-12-10：`tools_search.limit` 表示模型希望获得的最多项数；省略时为 8，正整数超过 16 仍执行搜索，实际最多返回 16 项。零、负数和非整数仍拒绝。沿用 [Codex 的可选正数 limit 与按需工具发现调研](../../research/topics/agent-design-practice-2026-11-25.md)，16 是 Helix 的返回预算而非输入上界。这样请求 20 项不必重试，也不扩大会话工具曝光或授权范围。
 
-- 2026-12-04：当用途搜索返回的工具不能完成任务时，基础提示引导模型按实现方式查找。Android 公共 API 对应 `code_javascript_run`，Linux 环境的命令对应 `bash`。模型沿用精确名称搜索，再按当前请求提供的 schema、执行环境和权限行动。依据是 Gemini CLI 在系统提示中点名通用 shell 的适用环境，以及 Claude Code 分别提供通用命令执行和延迟工具发现。两个运行环境的映射是 Helix 本地选择。此前两次真实会话连续搜索专用设备工具共七次，均未发现可用的原生脚本入口。[Gemini CLI 系统提示](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/core/prompts.ts) · [Claude Code 工具参考](https://code.claude.com/docs/en/tools-reference)
+- 2026-12-04：当用途搜索返回的工具不能完成任务时，基础提示引导模型按实现方式查找。Android 公共 API 对应 `code_javascript_run`，Linux 环境的命令对应 `bash`。模型沿用精确名称搜索，再按当前请求提供的 schema、执行环境和权限行动。依据是 Gemini CLI 在系统提示中点名通用 shell 的适用环境，以及 Claude Code 分别提供通用命令执行和延迟工具发现。两个运行环境的映射是 Helix 本地选择。[Gemini CLI 系统提示](https://github.com/google-gemini/gemini-cli/blob/v0.10.0/packages/core/src/core/prompts.ts) · [Claude Code 工具参考](https://code.claude.com/docs/en/tools-reference)
 
-  API 36 Developer Debug 覆盖安装后，在两个全新完全访问会话中逐字重放原问题。型号和 Android 版本用例搜索三次，硬件平台用例搜索两次；两者最后一次搜索都包含脚本工具名，随后模型请求曝光其 schema，各执行一段原生脚本。回执与最终回答分别为 `sdk_gphone64_arm64` / `16` 和 `ranchu`，与 `getprop` 一致。完整 Debug 门禁通过。此次实测限于这两个问题及该模拟器。
+  型号、系统版本及硬件平台的评测应检查实际搜索结果、选用工具和最终答复。
 
 - 2026-12-03：`tools_search` 的匹配项返回名称、描述、来源和类别。模型按下一次请求中提供的名称调用，版本选择、快照校验与审计由宿主完成。[Anthropic Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool) 以 `tool_reference.tool_name` 引用发现项，未命中时返回空引用；[OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search) 按名称空间加载延迟提供的工具定义。Helix 保留来源与下一请求可用的提示，使同名远端动作和曝光时机可辨。
 

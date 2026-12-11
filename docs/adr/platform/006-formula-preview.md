@@ -45,7 +45,7 @@ Mermaid Tiny 从锁定的上游源码构建，内嵌 DOMPurify 与最终 SVG 净
 
 验证分隔符与流式未闭合输入不吞正文；数据转义、资源 origin/path、错误和超限；实际离线分数/根式排版、失败源码、关闭/重开与 View 释放。不能把 DOM 或测试包编译单独当作视觉通过。当前设备证据不覆盖全部系统 WebView、OEM 或无障碍服务。
 
-验证 Mermaid 流程图与时序图实际像素、深色/大字、HTML/链接/CSS 输入、配置和规模拒绝、错误与释放。本轮代表场景在 Android 10/API29 的 WebView 91.0.4472.114 和 API36 的 WebView 133.0.6943.137 通过；91 是本轮实际验证的最老引擎，不是所有图种/API/OEM 或更老引擎的兼容承诺。
+验证 Mermaid 流程图与时序图实际像素、深色/大字、HTML/链接/CSS 输入、配置和规模拒绝、错误与释放。代表场景包括 Android 10 的 WebView 91 和较新的 WebView。
 
 RikkaHub 的官方实现展示内嵌图与放大入口；Open WebUI 的 CodeBlock 直接集成 Mermaid 渲染与代码控制，作为交互证据而非代码来源。未复制其代码。AndroidSVG/Coil 是成熟原生候选，但 AndroidSVG 的静态 SVG/CSS 能力有限，与 Mermaid 浏览器 CSS 不完全一致；本次继续复用系统 WebView，额外净化采用官方 DOMPurify，避免引入第二套渲染差异和 JNI。
 

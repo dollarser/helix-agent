@@ -24,9 +24,9 @@ GitHub Actions 始终不启动模拟器、不连接真机、不执行 device ins
 
 ## 任务验收入口
 
-[任务索引](roadmap.md)链接每个未完成任务的范围、测试与附加要求；完成记录保存实际命令、exit code、测试数、跳过原因、设备与剩余限制。本页不再维护第二张任务状态表。
+[任务索引](roadmap.md)链接每个未完成任务的范围、测试与附加要求。
 
-199/206 的共享实际执行入口为 `scripts/run-acceptance-matrix.py`，在共享 host slot 下复用 owned runner；`verify-terminal-runtime.py` / `verify-product-journeys.py` 的 `--owned-run` 只验证已有批次证据，`DEVICE_BATCH_PASS` 不表示整项任务通过。完整源码/制品/设备与真机边界见[本轮验收记录](../evidence/development/acceptance-199-206-2026-09-21.md)。
+199/206 的共享实际执行入口为 `scripts/run-acceptance-matrix.py`，在共享 host slot 下复用 owned runner；`verify-terminal-runtime.py` / `verify-product-journeys.py` 的 `--owned-run` 只验证已有批次证据，`DEVICE_BATCH_PASS` 不表示整项任务通过。
 
 ## 产品公共命令 P1/P2/P3
 
@@ -149,7 +149,6 @@ python3 scripts/run-owned-emulator.py --help
 - GitHub 手动运行：在 Actions 中选择 Android CI，使用 `workflow_dispatch` 的 `full` 或 `debug` 范围。具体步骤以 workflow 为准。
 - 排查失败：查看各分析、测试构建、制品步骤，以及 `build/ci/` 中阶段 JSON/TSV、日志和资源快照。CI 门禁每五分钟报告最后输出的任务（不是该任务的准确运行时长），到 job 第57分钟前主动失败并尝试保存进程/JVM诊断，保留60分钟上限和上传时间；人工硬取消仍可能阻止上传。
 - 缓存：仅可信 `main/dev` 非 PR 运行可写 Gradle/锁定资源缓存；语音缓存排除不参与构建的 ASR README，仍包含锁、许可和构建脚本，命中后仍验内容。新键首次可能冷构建，后续命中须用真实运行确认。
-- #137 与历史对照、已确认缺口和待远端验证项见 [CI 耗时复核](../evidence/development/ci-137-timing-2026-11-19.md)。
 
 ### 边界
 

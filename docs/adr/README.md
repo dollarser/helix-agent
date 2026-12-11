@@ -23,9 +23,9 @@
 
 ## 决策与交付
 
-- `accepted` 是已授权的设计；实际能力和证据查[实施状态](../development/status.md)、[路线](../development/roadmap.md)及完成记录。
+- `accepted` 表示设计已授权。实施范围见[实施状态](../development/status.md)和[路线](../development/roadmap.md)。
 - `proposed` 仍需决定，不能因整理文档而接受。工具 descriptor 与原子绑定已由 ADR-TOOLS-001 接受；会话工作目录绑定已 accepted 并由 HXA-210 完成本地交付。Connector 安全替换/会话启停已接受，HXA-129 已本地交付，整合状态见实施页；签名索引已接受并交付离线范围。
-- 会话权限当前预设/CUSTOM 语义由 HXA-228 承接，HXA-209 的[完成记录](../completion-records/HXA-209.md)仅是旧四态实现基线；当前规则与验收边界见 [PERMISSIONS-001](permissions/001-session-authorization.md)。Goal 按 HXA-208 及后续任务的各自范围交付，不能共用“全绿”结论。
+- 当前会话权限预设和 CUSTOM 语义由 HXA-228 承接，见 [PERMISSIONS-001](permissions/001-session-authorization.md)。Goal 的生命周期与完成条件见 [GOAL-001](goal/001-lifecycle-and-completion.md)。
 - 已授权方案可以要求重构现有代码。实现尚未跟上不是架构冲突，不恢复被废弃的兼容行为；未授权的范围变化才需新的决定。
 
 ## 插件优化任务的 ADR 归属（2026-10-11）
@@ -67,9 +67,9 @@ ADR 按**功能/长期契约**建文件，不按每次讨论、每个补丁或�
 
 同一功能的调整直接覆盖现行 Decision；重要取舍获授权后，把当前有效规则写回正文，并在 `Decision history` 留一条变更记录。过时方案只在 Alternatives 中保留仍有解释价值的“不采用及原因”。不保留 Supersedes/Superseded by 链、旧 ADR 副本或重定向占位；需要逐字追查旧内容时使用 Git 历史。删除文档不授权删除用户数据或审计证据。
 
-改变授权、信任、执行域、数据持久化、跨模块契约、核心依赖或发行边界需要明确决策。若属于现有功能，则更新该功能 ADR；只有独立的新功能边界才新建 ADR。普通 bug 修复和事实性路径更新不制造 ADR。任务完成记录链接当前相关决定并说明验收范围；过去的完成记录不能被解释为新方案已通过。
+改变授权、信任、执行域、数据持久化、跨模块契约、核心依赖或发行边界需要明确决策。若属于现有功能，则更新该功能 ADR；只有独立的新功能边界才新建 ADR。普通 bug 修复和事实性路径更新不制造 ADR。
 
-依赖名称和选型理由可写入决定，当前确切版本以 catalog/lockfile 为准；不要把一次 Spike 版本或旧测试数量写成永久约束。`Verification` 写可重复核验的契约判据，例如缺少原执行回执时必须保留未知状态。若一次实验决定了方案是否可行，Context 或 Alternatives 保留影响选择的观察、适用条件和证据链接。某个候选的通过数、安装身份、运行命令和未覆盖项归[完成记录](../completion-records/README.md)或[专项证据](../evidence/README.md)。
+依赖名称和选型理由可写入决定，当前确切版本以 catalog/lockfile 为准；不要把一次 Spike 版本或旧测试数量写成永久约束。`Verification` 写可重复核验的契约判据，例如缺少原执行回执时必须保留未知状态。若一次实验决定了方案是否可行，Context 或 Alternatives 保留影响选择的观察、适用条件和证据链接。
 
 这一分工采用 Nygard 和 AWS 对 ADR 的共同定义：保存影响架构的选择、背景、理由和后果。Helix 沿用上文的同主题维护方式，通过 Git 追溯原文。[Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) · [AWS ADR process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)
 

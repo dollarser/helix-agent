@@ -6,7 +6,7 @@
 
 Android 原始状态使用已有 `instrumentation_junit.py`：校验每个方法的开始、结束和身份、runner 正常结束，拒绝重复、缺失、不完整、失败及跳过。存在 runner 声明总数时，和本次实际方法数动态比对。固定评测清单仍检查具体 case/method 身份，不用另一个硬编码总数代替覆盖。
 
-副作用次数（例如停止后不能多执行一次）、身份唯一性、输入/归档大小上限、256自动轮边界、FD/线程/PSS资源阈值及安全/权限/恢复断言属于行为契约，继续保留。资源循环逐类要求实际非空、零失败、零跳过，输出 `HelixSoakCases` 实际完成数量；host只汇总这些完成事件。缺少新事件的旧日志不估算为固定8项，原历史报告保持当时事实。
+副作用次数（例如停止后不能多执行一次）、身份唯一性、输入/归档大小上限、256自动轮边界、FD/线程/PSS资源阈值及安全/权限/恢复断言属于行为契约，继续保留。资源循环逐类要求实际非空、零失败、零跳过，输出 `HelixSoakCases` 实际完成数量；host只汇总这些完成事件。缺少新事件的旧日志不估算为固定8项。
 
 ## 主机命令示例
 
@@ -68,7 +68,7 @@ owned汇总严格检查实际方法结果、owner与closed PID一致、正常退
 
 先确认构建命令的终态和退出码，再冻结实际 APK/测试 APK 及构建输入，最后核对安装对象。构建失败时即使输出文件存在，也不能用它证明本次修改；误跑旧候选应保留原输出并标为 INVALID。后续修改只使受影响的证据失效：字节相同的未变渠道可以明确复用，改变了实现或依赖的候选需要对应补验。指纹及详细清单保存在 `build/<task>/`，指导文档不重复维护。
 
-真实模型旅程同时核对原 Turn/Call/Job 身份、工具终态、实际文件或目标状态，以及需要时的下一次模型请求内容。归档中有 stdout、返回图片标志、Turn.COMPLETED 或模型自然语言结论都不能单独证明模型消费或业务结果。前一次失败与后一次通过分别保留，Provider/模型/渠道不能交叉冒领结果。[HXA-304](../evidence/development/preview-upgrade-confirmation-2026-10-17.md)包含旧候选 INVALID 和 collect 输出未进入模型的实际案例。
+真实模型旅程同时核对原 Turn/Call/Job 身份、工具终态、实际文件或目标状态，以及需要时的下一次模型请求内容。归档中有 stdout、返回图片标志、Turn.COMPLETED 或模型自然语言结论都不能单独证明模型消费或业务结果。
 
 ## 常见误判与定位顺序
 
@@ -104,7 +104,7 @@ owned汇总严格检查实际方法结果、owner与closed PID一致、正常退
 
 ## 中文输入和视觉补验
 
-Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞争同一个系统服务。高权限后端测试使用外部ADB完成已授权的临时设置，在自有MainActivity可见之后启用服务，退出恢复原值；避免一边保留测试UiAutomation、一边声称验证了另一Root连接。验证 Shizuku 时，从夹具准备到 runner 退出都要让 instrumentation 避开 `getUiAutomation()`。独立核验可用目标页面的布局回执、普通无障碍服务或宿主 ADB。Chrome 和 DocumentsUI 旅程可由 [Mobile Use 宿主脚本](../../scripts/run-mobile-pilot.py) 准备并恢复设置。微信及未知来源用例通过 `--allow-real-model` 启用真实调用，使用当前测试账号的内置模型。检查返回中的实际后端、方法结果和最终 `INSTRUMENTATION_CODE: -1`，以捕获方法结束后 runner 解绑时的崩溃。授予App Root后仍须明确connect。合成目标的视觉ALL_CAPS与实际节点文字应保持一致，精确选择器按实际文字/ID验证，不能因测试不匹配而放宽生产匹配规则。单独的shell UID0不证明App RootService或任务可执行。[真机对照与失败记录](../evidence/development/physical-followup-2026-10-12.md#批准后的升级后端与模型补验)保留当前案例。
+Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞争同一个系统服务。高权限后端测试使用外部ADB完成已授权的临时设置，在自有MainActivity可见之后启用服务，退出恢复原值；避免一边保留测试UiAutomation、一边声称验证了另一Root连接。验证 Shizuku 时，从夹具准备到 runner 退出都要让 instrumentation 避开 `getUiAutomation()`。独立核验可用目标页面的布局回执、普通无障碍服务或宿主 ADB。Chrome 和 DocumentsUI 旅程可由 [Mobile Use 宿主脚本](../../scripts/run-mobile-pilot.py) 准备并恢复设置。微信及未知来源用例通过 `--allow-real-model` 启用真实调用，使用当前测试账号的内置模型。检查返回中的实际后端、方法结果和最终 `INSTRUMENTATION_CODE: -1`，以捕获方法结束后 runner 解绑时的崩溃。授予App Root后仍须明确connect。合成目标的视觉ALL_CAPS与实际节点文字应保持一致，精确选择器按实际文字/ID验证，不能因测试不匹配而放宽生产匹配规则。单独的shell UID0不证明App RootService或任务可执行。详见 [Android 14 UiAutomation 注册约束](../evidence/development/physical-followup-2026-10-12.md)。
 
 Chrome 未知来源权限恢复用例验证主屏上的 Android 设置流程。宿主将 Chrome 的 `REQUEST_INSTALL_PACKAGES` 置为 `deny` 并保持 Helix Activity 可见。用例显式选择主屏，结束时恢复原显示配置。通过条件包含宿主在清理前独立读回 `allow`，清理后再恢复原 app-op。后台显示上的系统设置导航需单独验证。
 
@@ -117,10 +117,6 @@ Chrome 未知来源权限恢复用例验证主屏上的 Android 设置流程。�
 一次性源码/文档改写器完成后，以当前源码、稳定回归和Git历史承接，不继续当迁移入口。重复launcher/解析器合并到现有稳定入口并更新调用方；只有Mock/Pure host测试进入自动发现，设备/真实服务测试不进入自动主机发现，按任务需要与上述授权范围显式执行。依赖锁、vendor输入、许可证、唯一协议或未关闭问题的诊断不能按日期删除。
 
 删除前逐路径核对实际用途、所有当前调用者及替代；tracked源码记录Git来源，未提交或本地唯一脚本先保存并校验恢复副本。本地历史脚本按日期归入 `scripts/local/debug/`，详细校验清单也保留在该忽略目录；本地历史文档放入 `docs/local/`。Git文档记录稳定来源及处置结果。排查期间，将原始失败日志、数据库及模型轨迹与脚本分开保存。问题修复、同场景复验并留下结论后，可按[原始输出保留边界](../evidence/README.md#本地原始输出的保留边界)删除该失败的专用附件。本地 tar 不作长期备份。需要查阅历史脚本时，可按删除清单中的 Git 提交和路径恢复，禁止直接在当前工作树重跑旧改写器。
-
-本次具体删除、迁移与验证见[HXA-267记录](../completion-records/HXA-267.md)及[清理证据](../evidence/development/test-script-maintenance-2026-10-10.md)。
-
-历史版本日志不必永久另存副本：经Owner明确授权，核对其归属及当前复现入口后，按“来源提交/版本与APK身份 → 当时成功和初轮失败机制 → 修正与验证边界 → 现行复现入口 → 删除路径”汇总。删除后在原报告注明原始日志不可用；未经执行不填当前通过，不用清单冒充备份。示例见[历史版本整理](../evidence/development/historical-version-retirement-2026-10-10.md)。
 
 ## 插件市场与模型夹具生命周期
 

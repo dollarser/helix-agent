@@ -1,6 +1,6 @@
 # 结果与日志补读收尾
 
-本页的测试计数、提交与命令属于当时收尾；当前结果契约见 [ADR-AGENT-006](../adr/agent/006-model-data-budget-boundaries.md)，不从历史归档缺字段处理恢复已移除的旧格式兼容。
+本页说明工具失败诊断、日志补读与技术恢复。当前结果契约见 [ADR-AGENT-006](../adr/agent/006-model-data-budget-boundaries.md)。
 
 ## 契约
 
@@ -16,52 +16,13 @@ Developer 的 `code_linux_job_read_log` 接收同会话 `logRef`（turn/call）�
 
 ## 验证
 
-本轮先 Debug 回归与合成资料设备验收，稳定后一次显式 `scripts/check-all.sh --all`。主机结果在下文记录；构建成功不代表设备效果或真实模型/账号验收。
+主机回归与设备合成资料用例分别覆盖结果投影和持久化恢复。
 
 设备操作只针对已确定的模拟器与临时测试包，不清日常应用数据。离线设备用例只用合成资料；随后按 Owner 明确授权复用既有测试账号访问真实内置模型，仅发送合成测试内容。跨应用读取使用独立测试 APK 的合成接收 Activity，不能等同任意第三方应用实际送达。
 
 本轮不加入关键词全局日志搜索、SAF 自动同步、整库备份或全 UI 重构。
 
-## 本次实际验收
-
-Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连接的 API 36 ARM64 模拟器、Developer Debug 临时应用 ID `com.helix.agent.developer.asrvalidation`；日常安装及其数据不替换、不清除。本轮核对了实际安装的主包、测试 APK 摘要和对应源码清单。
-
-- 核心 instrumentation 45 项通过：原位写文件、Binder 输出、Room 原文件引用登记、失败归档/受控补读、取消、长 Unicode 诊断正文、跨会话拒绝、持久化失败不伪造完成，以及知识库和历史 Provider 绑定回归。
-- 补充 instrumentation 22 项通过，含与核心重叠的 3 项原位测试；覆盖终端真实容量、原连接重连、租期结束及长命令退出、ViewModel 恢复、字体/只读按键，以及跨测试 APK UID 的合成文件/文字读取、无写权限与分享面板取消。
-- 独立两阶段各 1 项通过：保存失败原 Job 日志后，仅强制停止本轮临时包，再启动新进程离线读取；原失败状态、退出证据和文件保持，不新增原命令。
-- 真实内置模型 `Qwen3.8-27B` 的 3 项 opt-in 测试通过：实际 `tools_search` 发现日志工具，正常 Dispatcher 执行原日志读取，模型根据未在提示中给出的合成错误标记回答；原 Job 提交数为 1、状态仍 FAILED。另两项为知识库真实检索问答与多来源草稿，检查固定来源、显式保存及未选来源不入准备输入。此有界用例不是对所有任务自主恢复策略的普遍保证。
-- 复用已有授权测试账号，真实登录、目录和短回复成功。账号夹具的 setup 按设计结束进程，这一阶段不记为 JUnit pass；后续 verify 的 1 项完整通过，验证加密令牌重启恢复、刷新、退出、刷新失效、隐藏缓存目录/模型选择与拒绝已绑定请求。没有新建 Provider 或账号，不记录凭据或令牌。
-
-最初核心轮 43 项中 4 项失败，分享/终端轮 19 项中 6 项失败；保留原始报告，未将其计为通过。设备揭示 Android 目录 creationTime 随内容变化的问题，目录见证改用稳定文件系统身份键；取消时跳过/中止产物哈希，但保留日志交付。内部证据和用户 OUTPUT 分开验证。旧终端夹具按已接受的新开 shell 与实际容量契约修正，保留不接管 UNKNOWN、不重放命令、物理容量不绕过和完整回收检查。
-
-`GRADLE_OPTS='-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=1' scripts/check-all.sh --all` 已退出 0，覆盖主机测试、格式/静态分析、双渠道 lint、Debug/Release 与 R8、release-smoke 编译、锁文件和 APK 边界。该轮构建期间补了一处失败详情补读结构化退出码的纯投影修复；针对最终源码的补充检查结果见下文，不将先前模拟器候选声称为包含这处后续修复。设备通过不意味着所有网络故障、所有第三方分享接收方、SAF 自动同步、整库备份、环境删除重建或 OEM 行为已验收。实际执行了终端停止/回收与应用进程重建；没有重启整个模拟器、清空日常应用数据或操作真机。
-
-测试账号已退出，账号夹具 verify 全部通过；临时主包及测试包已移除，创建的端口转发/凭据桥已清理，原日常安装与模拟器保留。秘密扫描初次命中合成脱敏单测中的凭据样式字面量，改为运行时构造相同数据后通过；未增加扫描例外或放宽断言。脱敏沿既有凭据模式与 SecretStore 当前值，不声称能识别任意未知秘密。
-
-## 主机证据与范围
-
-设备验收分别核对核心回归、分享与终端、跨进程重建的准备和读取、真实模型及账号生命周期。账号夹具 setup 阶段按预期退出进程，通过数只计入完成验证的用例。
-
 失败详情投影新增 JVM 回归，验证旧摘要未携带退出码时从结构化正文读取 exitCode；保留旧摘要明确退出码的既有优先级。最终补充命令包含 `spotlessCheck detekt`、双渠道 Debug 单元测试、双渠道 Debug/Release lint 和 APK 构建，已退出 0。
-
-以上是组合工作区的验证，包含保留的其他 UI 改动；分组提交构成依赖序列，不宣称每个中间提交都单独完成设备验收。未提交的视觉/原型工作不在本轮提交范围。未推送。
-
-设备使用 `adb -s emulator-5554 shell am instrument -w -r -e class <本轮测试类列表> com.helix.agent.developer.asrvalidation.test/com.hilex.app.HelixAndroidJUnitRunner`，每轮原始输出再由 `python3 scripts/instrumentation_junit.py <报告路径>` 验证。真实模型轮额外显式传入 `-e helix.logLiveModel true -e helix.knowledgeLiveModel true`，类为 `com.hilex.app.proot.ResultLogLiveModelDeviceTest,com.hilex.app.knowledge.KnowledgeLiveModelDeviceTest`。构建采用 `-Phelix.asrValidation=true :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest`，并与实际安装候选核对。进程重建用例只对这一临时包执行 `am force-stop`，随后运行独立读取阶段，不重新执行原 Job。
-
-末轮双渠道 app Debug 单元测试报告分别为 Consumer 1458 项、Developer 1616 项，均为 failures=0/errors=0，各有 5 项既有 skipped；这些是渠道执行次数，不是去重测试数。新增退出码投影回归在两渠道各 21 项投影测试中通过。首次补充检查保留了旧摘要/正文冲突的失败证据，随后只收窄实现并保留原断言，未删除或跳过该测试。
-
-## 本地提交
-
-- `73118079`：设备与成组工具契约。
-- `8cbfd1d6`：知识库与保留式分享。
-- `d64af01c`：终端恢复、历史模型来源校验。
-- `e71eaf59`：有界技术恢复与未知动作不重放。
-- `cb9ba3a7`：原位执行、失败诊断持久化与日志补读。
-- `4cad0f5e`：日常 Debug / 显式完整 Release 门禁。
-
-保留工作区中的账号/抽屉视觉与 HTML 原型等其他任务修改；没有提交测试凭据、生成证据、运行时文件或用户数据。此列表记录功能提交，后续仅更新验证记录的提交可通过本文 Git history 追溯。
-
-最终源码冻结后再次运行同一显式完整命令 `scripts/check-all.sh --all`（上述单次 daemon / 单 worker 配置），退出 0。复用末轮已成功构建的双渠道 Debug/Release/R8 缓存，重新完成全局主机门禁、release-smoke 编译检查、锁文件及 Debug/Release APK 组件/进程/UID/载荷/网络配置边界。最终主机 APK 与冻结源码清单对应。设备结果按模拟器实际安装的候选单独核对。正式 Release 的验收范围限于主机。
 
 <a id="history-technical-recovery-closeout"></a>
 
@@ -99,13 +60,7 @@ MCP/HTTP 的 one-shot 防护通过真实本机 socket 的丢回复、503/Retry-A
 
 ### 验证
 
-最终 `scripts/check-all.sh --all` 通过，283 项主机脚本测试、文档/ADR/国际化/秘密扫描、Spotless、Detekt、全部 debug/release lint、全量 JVM 测试、两渠道及独立 runtime debug/release 打包、release-smoke APK 编译/lint、依赖锁和 debug/release 渠道/runtime 边界。静态阶段 2m49s、测试/打包 1m26s、smoke 519ms。
-
-针对性命令 `./gradlew :core:model:test :core:policy:test :core:agent:test :provider:api:test :extensions:mcp:test :tools:framework:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest` 通过。app 两渠道分别 1452/1600 项，零失败/错误，各五项既有条件跳过；MCP 83、framework 259、core agent 301、provider API 121 项均零失败/错误/跳过。两渠道 AndroidTest 编译通过。
-
 本轮新增或替换二十八项针对性 JVM 用例：共用时序/网络分类四项，模型策略/真实循环六项，HTTP 四项，MCP 连接/未知结果/截止时间/取消/清理与交付九项，应用 Provider 包装及模型事实三项，单次执行/审批消费替换两项。具体网络故障使用真实本机 HTTP sockets 与受控延时/失败注入，不访问真实服务或账号。旧通用自动重试行为测试按新契约替换，原权限、UNKNOWN、取消、排队、原调用身份和并发断言保留。
-
-源输入摘要与六个 APK 摘要存本地 evidence JSON。设备 **not requested**；AndroidTest 编译不代表设备执行。未安装、提交或推送。
 
 ### 日志调研边界
 

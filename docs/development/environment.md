@@ -229,7 +229,7 @@ Release 已启用 R8 代码与资源优化，Debug 保持可调试。默认 APK 
 产物、对应 mapping 和校验值保存在 `build/distributions/<abi>/`。单次 Gradle 构建也可传
 `-Phelix.abi=arm64-v8a` 或 `-Phelix.abi=x86_64`；普通验证不传此参数。构建成功不代表
 正式签名、发布或设备验收完成；x86_64 包不提供仅 ARM64 支持的 PRoot/FFmpeg 执行。
-RootFS 以 XZ 存储，安装后内容不变；详见[本轮验证](../evidence/development/apk-size-optimization-2026-10-15.md)。
+RootFS 以 XZ 存储，安装后内容不变。
 
 ## 7. 本地配置和 Secret
 
@@ -284,7 +284,6 @@ Helix/
 │   ├── security/
 │   ├── references/
 │   ├── adr/
-│   ├── completion-records/
 │   ├── bug-fixes/
 │   ├── evidence/
 │   ├── research/
@@ -419,13 +418,7 @@ git diff --check
 
 若还需手工下载未记录文件、修改绝对路径或复制他人 `local.properties` 才能构建，则开发环境文档不合格。
 
-继续当前仓库开发时，按当前用户请求及有效交接摘要续做；[实施状态](status.md)用于核对事实与开放边界，不提供自动启动的 `In progress` / `Next task` 队列。已有完成记录的 HXA 不重复实现。分支、commit、CI、SDK 和设备均以实时检查为准，不在长期文档中固化机器快照。
-
-### 13.2 已验证参考工作站
-
-2026-09-01 在 macOS arm64 / 24 GiB 主机上重新执行第 4 节诊断，确认以下组合可用：JDK 17.0.20.1、Android Studio 2026.1（build `AI-261.26222.65.2613.16025427`）、Gradle Wrapper 9.5.0、Platform Tools 37.0.1、Emulator 37.1.11、Platform 36、Build Tools 36.0.0、NDK 28.2.13676358、CMake 3.31.6，以及 API 29/36 Google APIs ARM64 镜像和 `Helix_API_29`/`Helix_API_36` AVD。
-
-这只是已知可工作的参考快照，不是要求所有机器逐补丁一致。项目的规范性版本仍以第 2、3 节和锁文件为准；Android Studio、ADB、Emulator 的补丁漂移必须通过实际构建/设备测试判断，不能仅凭版本号宣布兼容。
+继续当前仓库开发时，按当前用户请求及有效交接摘要续做；[实施状态](status.md)用于核对事实与开放边界，不提供自动启动的 `In progress` / `Next task` 队列。已交付的 HXA 不重复实现。分支、commit、CI、SDK 和设备均以实时检查为准，不在长期文档中固化机器快照。
 
 ## 14. 常见问题定位
 

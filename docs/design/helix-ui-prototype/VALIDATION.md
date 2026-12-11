@@ -1,28 +1,10 @@
-# 本轮验证记录
+# 原型验证方法
 
-日期：2026-10-21。范围只包含 `docs/design/helix-ui-prototype/` 的本地原型。不编译 Android、不使用模拟器/真机、不访问账号或真实后端、不提交/推送。
+使用 [README 的离线检查命令](README.md)检查原型入口。用 `verify-conversation-entries.cjs` 检查项目展开与收起、搜索成员、设置保存与取消、项目内新建草稿、迁移成员、删除项目后保留成员，以及归档与恢复指定成员。
 
-## 项目入口修订（2026-12-06）
+## DOM 交互断言
 
-清单现有 53 个设计视图、21 个专项场景。`shell.html`、`index.html`、`standalone.html` 各通过 82 项离线 DOM 检查，两个生成入口逐字节一致。`verify-conversation-entries.cjs` 的 32 项专项检查通过，原型 JavaScript 与构建脚本均通过 `node --check`。
-
-项目交互断言覆盖两个项目分别展开/收起、按说明搜索后打开成员、齿轮设置保存和取消、项目内新建草稿、成员迁移、删除项目后保留成员，以及归档并恢复指定成员。验证范围为本地 DOM；设备验证状态为 `not requested`。
-
-## 历史验收（第三轮复审）
-
-- 该轮为 **55 个设计视图 / 21 个专项场景**。相较第一版增加 7 场景；55 项源码映射存在，全部当前原型路由可渲染。
-- `node --check` 检查 `app.js`、`catalog.js`、`details.js`、`assemble.cjs`、`verify.cjs`：通过。
-- `node assemble.cjs` 重新生成单文件副本和覆盖矩阵：通过。
-- 使用本机已有 linkedom，经 `DOM_MODULE` 运行 `node verify.cjs`：**80 项通过**。同一组测试对 `PROTOTYPE_BUNDLE=standalone` 再运行，**80 项通过**。
-- 未下载或安装依赖。未为 Helix 引入 npm/Gradle 依赖。原型与单文件副本均无远程脚本/字体/图像、fetch/XHR/WebSocket、真实后端或终端执行。
-- Markdown 本地链接、HTML 资源文件、路由和源码映射存在性检查：通过。
-- 所有修改只在原型隔离目录；未改应用源码、Gradle、其他任务文档、旧原型。没有提交、推送、安装或设备操作。
-
-第一版的 27 项检查是历史基线；本次是字段补齐及产品意图/竞品/手机差异复审后的新结果，不把第一版结果冒充当前验证。测试名字与断言保存在 `verify.cjs`；系统选择器、音频/时间/网络均模拟，不宣称真实效果。
-
-## 历史 80 项 DOM 检查清单
-
-1. 55 registered routes render with valid local targets
+1. Registered routes render with valid local targets
 2. all source mappings exist
 3. all scenarios render
 4. login return preserves search and draft, does not send
@@ -109,7 +91,7 @@
 
 | 项目 | 结论 |
 | --- | --- |
-| 真实浏览器视觉/截图 | **未验证**。已知浏览器工具禁止 file:// 且禁止转发/换浏览器绕过；本轮未尝试、未建 HTTP/HTTPS 转发。没有截图文件。 |
+| 真实浏览器视觉/截图 | 在浏览器中检查实际渲染和截图。 |
 | 响应式 | 已编写 390 px 画布、自适应宽屏、760 px 断点、列折叠、滚动、Sheet 规则；只检查源码与 DOM 结构，**未验证实际布局无溢出**。 |
 | 浅/暗对比度 | 提供完整双主题色表与焦点/错误文字，未用浏览器/对比度工具测量，不宣称 WCAG 合规。 |
 | 中文字体、200% 字号、键盘 | 系统字体回退、focus 样式、Tab/Esc 已实现；跨平台字形、软键盘避让和浏览器实际焦点待人工验证。 |

@@ -186,7 +186,7 @@ Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAu
 
 测试 Mobile Use 时先检查测试框架是否创建 UiAutomation，不同时让它和生产后端拥有观察连接。Helix 自身对话页可用现有 Compose 语义、原会话身份和窗口焦点核验；跨应用前台可用不建立 UiAutomation 的只读宿主核查。确实需要测试 UiAutomation 时，应明确其使用时段和释放边界；测试不能默默关闭生产服务或改系统授权来制造绿色结果。无障碍后端测试需要读取屏幕时采用“不抑制”模式，仍核查其他 UiAutomation 占用。
 
-[HXA-250 实测记录](../evidence/development/mobile-use-return-conversation-2026-10-09.md)中，普通无障碍服务当时未开启，前两轮出现 UNSUPPORTED_UI/PRIVILEGED_DEVICE_FAILED；移除测试端 UiAutomation 并修正界面夹具后，同一 Shizuku 路径通过返回/停留 2/2。这支持测试连接资源冲突的解释；未采集系统注册拒绝原始异常，不能把所有失败归因于服务抑制，也不能从错误码单独断定连接冲突。该记录只证明当次 API36/模型旅程，不代表手机/OEM 或全部后端通过。
+验证 Shizuku 路径时，应单独检查普通无障碍服务和测试端 UiAutomation 的连接状态。覆盖返回与停留两种行为，区分测试连接冲突与生产服务失败。
 
 ### 5.2 工具与操作类型
 
@@ -237,7 +237,6 @@ Mobile Use 采集时核验会话插件选择、有效操作范围与显式截图
 授权从 HXA-244 演进至全局配置与独立会话选择；后续后台屏、ADB helper 和语义/坐标边界的实现与限定验收分别追溯权限 ADR 的日期记录，不继承早期模拟器通过结论。界面后台运行不等于绕过锁屏；ACTION_SCREEN_OFF 或 Keyguard 锁定只终止物理运行态，保存授权不变，不自动输入解锁密码。真实 UI、OEM、无障碍窗口截图和手势兼容性需要单独设备验收。
 
 API 来源：[AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService)、[应用 ID 规则](https://developer.android.com/build/configure-app-module)。关于设备就绪的历史研究见 [Mobile Use 设备就绪与可靠性](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)，不把旧限制作为当前契约。
-
 
 ## 6. Root 能力
 

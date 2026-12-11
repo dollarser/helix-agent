@@ -288,7 +288,7 @@ OpenCode v1.2.0 用 `Tool.define("bash", …)` 定义内置工具，将 `BashToo
 
 Termux PRoot-Distro 默认按设备路径可访问性绑定 Android 系统目录，isolated/minimal 模式收窄绑定。Helix 采用其中系统分区和 linker 配置的做法，用户文件继续经当前工作区映射，无需绑定整个 `/data` 或外部存储。Android 为每个应用分配 UID，运行原生可执行文件也受应用沙箱约束。[Termux PRoot-Distro 固定版本](https://github.com/termux/proot-distro/blob/97fca3bf73e4ffcb96ee7b4e25dc6560d95bdf72/README.md#L802-L844) · [Android 应用沙箱](https://source.android.com/docs/security/app-sandbox)
 
-设备验收通过 Advanced Debug 的 `LinuxRunToolE2eDeviceTest.anApprovedLinuxCallEditsTheOriginalAndRegistersTheVerifiedResult`。API 29 与 API 36 均通过同步 `bash` 启动系统 shell，核对工作目录、应用 UID 和 Android API 报告的型号。API 36 在单独移除 `libhelix_ffmpeg.so` 并重新签名的测试包上通过同一用例。API 36 Advanced Debug 另通过 `ProotMediaJobDeviceTest` 和 `ProotMediaTerminalDeviceTest`，分别从后台 Job 和人工 PTY 核对同一工作目录、应用 UID 和型号。后台 Job 将 PCM 转为 FLAC 并解码比对，连续两次收集均得到三个已注册产物；人工终端将 `输入.wav` 转为 `输出.flac`，通过 ffprobe 检查编码和采样率。
+设备测试分别从同步 `bash`、后台 Job 和人工 PTY 核对工作目录、应用 UID 和 Android API 型号。用缺少可选媒体库的测试包检查系统 shell 入口。媒体 Job 测试将 PCM 转为 FLAC 并解码比对，重复收集核对原产物；人工终端测试还用 ffprobe 检查编码和采样率。
 
 ## Decision history — 2026-12-04：终端运行环境单页维护
 
@@ -302,7 +302,7 @@ Owner 决定从终端菜单及能力页直接进入同一 Hilex 风格的私有�
 
 内置 Alpine 的 `/etc/resolv.conf` 在可复现归档中为空，musl 不会自动使用 Android 解析器。新 shell/Job 在普通活动网络上按 Android 报告的 DNS 地址生成当次绑定，不写入 RootFS 或覆盖用户配置。网络配置在启动时取样，切换网络后新执行重新读取。活动 Private DNS 或 VPN 不自动投射明文 DNS，不声称支持该条件下的透明解析。仓库继续使用发行版签名与 HTTPS 验证。
 
-设备验收使用 Pro Debug。API 29 和 36 的手动终端重连、同步 `bash` 与后台 Job 均通过两个名称原位修改同一文件的检查。撤销权限后两个系统均拒绝新 shell 读取，API 29 还验证仅授读权时可读且写入失败。API 36 普通网络中，真实 Agent 确认 `figlet` 缺失后使用默认 Alpine 官方仓库安装；首次同步命令拉索引超时，重新检查包状态后安装 `figlet-2.2.5-r3` 返回 0，独立执行和下一轮复用均返回 0。`apk` 报告两项目录权限更新错误，验收仅覆盖此包实际使用。
+设备验收通过两个名称原位修改同一文件，分别检查手动终端重连、同步 `bash` 与后台 Job。撤权后新 shell 应拒绝读取，API 29 上仅授读权时可读且写入失败。联网安装用例应先检查包状态，安装后在独立执行和新轮次中验证可用性。
 
 ## Decision history — 2026-12-05：Alpine 默认模拟 root 身份
 
@@ -312,7 +312,7 @@ Mika 的 [ProcRunner](https://github.com/wangzan101/Mika/blob/15f863d306d2f897bb
 
 接入 `-0` 时，原手动桥使用 `getuid()` 构造套接字名，导致 guest 与宿主算出不同的地址。改为用同一终端的会话 ID 和命令名定位；宿主仍用内核提供的对端 UID、会话 ID 和前台进程组确认请求来自当前人工终端。
 
-最终 Pro Debug 在 API 29 和 36 各通过手动终端、`bash` 和后台 Job 的 guest UID 0、内核应用 UID 及独立 Android 进程身份检查；共享存储授权、撤权、API 29 只读、Agent 拒绝策略以及缺少 `su` / Shizuku 后返回原 shell 均通过。API 36 另通过真实 Shizuku 拒绝与授权测试，进入 Android UID 2000 的终端后能返回原 guest。此次没有已授权的 Android root 设备，未复测成功取得真实 UID 0。API 36 真实 Agent 经独立对话轮次确认 `figlet` 缺失，校验并离线安装 Alpine 签名包（退出 0、stderr 为空），后续核对包归属并成功渲染字体。完整 Debug 门禁通过，日用 API 36 已覆盖安装同一生产候选。
+分别检查手动终端、`bash` 和后台 Job 的 guest UID、内核应用 UID 及实际进程身份。验证共享存储授权与撤权、API 29 只读和 Agent 拒绝策略，以及 `su` 或 Shizuku 不可用时返回原 shell。
 
 ## Decision history — 2026-12-06：统一命令启动入口与默认 guest shell
 
@@ -330,13 +330,13 @@ OpenCode 的 `bash` 使用所选系统 shell，说明工具名本身不能证明
 
 `bash` 省略 `cwd` 或传入精确的 `"."` 时，都在请求绑定的工作目录 `/workspace` 启动。其他非空值仍按既有工作区相对子目录规则校验。`artifacts` 始终相对 `/workspace` 解析，即使脚本在子目录中运行。Gemini CLI v0.24.0 的 shell 工具省略 `dir_path` 时使用 `getTargetDir()`，提供相对路径时用 `path.resolve` 相对该目录解析并校验工作区范围，因此 `.` 也指向同一目录。Helix 采纳这一常用拼写，让模型可以显式表达当前目录，同时保留请求绑定的目录身份。[Gemini CLI shell 工具（v0.24.0）](https://github.com/google-gemini/gemini-cli/blob/v0.24.0/packages/core/src/tools/shell.ts)
 
-API 36 Developer Debug 的定向合成视频用例在新会话中显式传入 `cwd="."`，成功将三张不同的帧写入工作区。三次 `view_image` 均成功，最终请求的写入回执记录了三个图片块，模型按顺序识别了全部标记。三帧只属于该用例；抽样方式和数量由任务决定。
+定向视频用例显式传入 `cwd="."`，将三张不同的帧写入工作区。核对每次 `view_image` 的结果、最终模型请求中的图片块及模型识别的标记顺序。实际任务自行决定抽样方式与数量。
 
 ## Decision history — 2026-12-09：新建和重进终端复用本次读取
 
 新建 Bash 时，从同一条 PTY 读取回复核对执行身份、运行状态和提示符。首次连接从空游标读取时，可直接显示这次读到的最多 8 KiB 输出，再按游标续读。提示符可跨连续分页，遇到输出缺口须重新匹配。带游标重进时按原执行身份从运行端续读。页面列举窗口和回收时，只在本轮内复用同一执行身份的查询结果。每次连接仍由运行端裁决写入权，释放容量仍要求退出证明。
 
-API 36 Developer Debug 专项通过了原会话重连、输出溢出后续读、超限输入拒绝、关闭后容量回收，以及未知记录和损坏记录下的显式新建。侧栏实测在已安装环境下各重复新建、返回三次，均确认了命令结果和预期的 Bash 进程身份。独立安装测试覆盖干净激活、升级回滚与损坏归档等六项；同机前后交替实测未观察到稳定的首次安装提速。
+终端回归覆盖重连、输出溢出后续读、超限输入拒绝、关闭后容量回收，以及未知或损坏记录下的新建。独立安装测试覆盖干净激活、升级回滚和损坏归档。
 
 ## Decision history — 2026-12-09：脚本接口统一使用 Hilex 名称
 
@@ -348,7 +348,7 @@ Node 22 的 [ES 模块解析](https://nodejs.org/docs/latest-v22.x/api/esm.html#
 
 ## Decision history — 2026-12-10：统一 Pro 媒体挂载路径
 
-媒体载荷使用 `/data/hilex-media`，`bin` 和 `lib` 继续分别绑定命令目录和 APK 原生库。工具说明、双语帮助与运行时使用同一挂载路径。独立 API 36 模拟器上的 Pro Debug 已通过[媒体工作流测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/proot/ProotMediaWorkflowDeviceTest.kt)和[帮助读取测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)，覆盖实际视频截帧、MediaCodec 输出帧及双语手册指引。
+媒体载荷使用 `/data/hilex-media`，`bin` 和 `lib` 继续分别绑定命令目录和 APK 原生库。工具说明、双语帮助与运行时使用同一挂载路径。回归用例包括[媒体工作流测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/proot/ProotMediaWorkflowDeviceTest.kt)和[帮助读取测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)，覆盖实际视频截帧、MediaCodec 输出帧及双语手册指引。
 
 ## Decision history — 2026-12-10：终端技术手册仅保留英文
 

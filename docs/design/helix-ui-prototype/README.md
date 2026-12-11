@@ -26,7 +26,7 @@
 
 - [页面与交互覆盖矩阵](COVERAGE.md)：逐页来源、路由、状态、流程与剩余边界。
 - [设计规范与 Compose 实施](DESIGN.md)：tokens、组件、布局、契约、映射和实施顺序。
-- [验证记录](VALIDATION.md)：实际执行的检查与未验证限制。
+- [原型验证方法](VALIDATION.md)列出 DOM 断言和需在浏览器中检查的项目。
 
 维护：以 `catalog.js` 的 PAGES/SCENARIOS 为页面清单；`app.js` 管理会话模拟状态及导航，`details.js` 管理 Provider/设置及高级交互，`styles.css` 管理 tokens 和布局，`shell.html` 是维护用外链资源壳；`assemble.cjs` 生成内嵌资源的 index/standalone 两个交付入口。修改这些文件后同步生成单文件副本并复跑检查。`verify.cjs` 需要现有的 linkedom DOM 测试库；运行时通过 `DOM_MODULE` 指定其位置，不要求给 Helix 引入 npm 依赖。
 
@@ -39,10 +39,8 @@ DOM_MODULE=/path/to/linkedom node docs/design/helix-ui-prototype/verify.cjs
 DOM_MODULE=/path/to/linkedom PROTOTYPE_BUNDLE=standalone node docs/design/helix-ui-prototype/verify.cjs
 ```
 
-浏览器限制：本轮已知浏览器工具明确阻止 `file://`，且禁止换浏览器或通过转发地址绕过。未启动 HTTP/HTTPS 转发，未更换浏览器。单文件入口供用户在自己允许的浏览器环境打开；本轮没有自动截图，不能把离线 DOM 通过称为视觉通过。
+第二版在相同 55 视图中补齐了高级表单，而不是增加空入口。对照变化见 [第二版补齐清单](DETAILS.md)。
 
-第二版在相同 55 视图中补齐了高级表单，而不是增加空入口。对照变化见 [第二版补齐清单](DETAILS.md)。该阶段 61 项 DOM 检查通过，21 场景可复位；浏览器视觉仍未验收。
-
-第三轮按真实功能、历史取舍与竞品重新评估了项目、插件、渠道/profile 和新会话权限，并增加聊天成果侧览与精确来源摘要。该阶段为 **55 视图 / 21 场景 / 76 项离线检查**；后续消息操作修订记录了两个交付入口各 80 项通过，见 [验证记录](VALIDATION.md)。这些是历史运行结果，本次文档整理没有重新执行原型验收。设计理由与手机/宽屏差异见 [复审说明](REVIEW.md)。
+第三轮按真实功能、历史取舍与竞品重新评估了项目、插件、渠道/profile 和新会话权限，并增加聊天成果侧览与精确来源摘要。离线断言见[验证方法](VALIDATION.md)，设计理由与手机/宽屏差异见[复审说明](REVIEW.md)。
 
 入口兼容性修复：默认 `index.html` 与 `standalone.html` 均内嵌资源，避免本地文件 origin/CSP 阻止相邻 CSS/JS。请用浏览器打开下载后的 HTML；若所在应用仅提供纯文本/源码预览，仍需切换到浏览器打开，不能把该预览当作运行效果。

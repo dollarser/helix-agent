@@ -80,7 +80,7 @@ Chat、Plan、Act、Goal 共用执行循环，差异由工具曝光与 Policy �
 
 区分四类所有权：Engine 的 Turn live owner、Scheduler 的调用槽位、Executor/Runtime 的实际容量及原执行身份、插件/宿主的共享资源引用。完成等待可以释放观察 worker，取消或超时不能释放仍运行的 executor 容量；插件撤销也不能关闭其他消费者还在使用的后端。原执行结果/退出事实继续由原 Runtime 提供，HXA-277 只补原生贡献资源引用与释放。
 
-UI 目前通过应用服务及 StateFlow 工作；会话页面在 `feature:conversation` 内消费状态与动作，AppConversationRoute 接入宿主语音、知识及导航能力。HXA-274 所涉恢复导航消费 RecoveryRepairDestination，由当前页面在用户操作后执行导航，不再把页面导航回调存入服务。2026-10-14 发现的工具业务与卡片/字符串耦合已在 287-B 接入独立展示 sink；Core TurnRoundCoordinator 直接实现 AgentTurnJournal，原 App coordinator 和转调 journal 已删除，本片主机及两渠道独立模拟器验收通过；工具执行请求、取消、原 Job 身份与物理容量已存在，不应再建平行框架。其他命令/读模型继续复用 HXA-257/258 的状态 owner；完整 Turn 宿主提取已与应用命令合并为 HXA-287，执行结果/Job/产物为 HXA-288，不再等待第二消费者。287-C 已实际迁移 Engine/driver/停止命令和 live 契约，删除旧 App 路径；其纯 JVM 与真实 Room 验证分别记账，不将内存 fixture 外推为所有宿主通过；[当前状态](../development/status.md)提供能力与证据事实；实施范围和顺序由当前用户任务及适用 HXA 决定。
+UI 目前通过应用服务及 StateFlow 工作；会话页面在 `feature:conversation` 内消费状态与动作，AppConversationRoute 接入宿主语音、知识及导航能力。HXA-274 所涉恢复导航消费 RecoveryRepairDestination，由当前页面在用户操作后执行导航，不再把页面导航回调存入服务。2026-10-14 发现的工具业务与卡片/字符串耦合已在 287-B 接入独立展示 sink；Core TurnRoundCoordinator 直接实现 AgentTurnJournal，原 App coordinator 和转调 journal 已删除；工具执行请求、取消、原 Job 身份与物理容量已存在，不应再建平行框架。其他命令/读模型继续复用 HXA-257/258 的状态 owner；完整 Turn 宿主提取已与应用命令合并为 HXA-287，执行结果/Job/产物为 HXA-288，不再等待第二消费者。287-C 已实际迁移 Engine/driver/停止命令和 live 契约，删除旧 App 路径；[当前状态](../development/status.md)提供能力与证据事实；实施范围和顺序由当前用户任务及适用 HXA 决定。
 
 ## 专项契约
 

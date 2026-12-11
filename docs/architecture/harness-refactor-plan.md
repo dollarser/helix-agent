@@ -1141,7 +1141,7 @@ Automation 未来负责触发新 Run/Turn，不成为 AgentLoop 的工作流大�
 | 对象 | 2026-10-24 裁决与可核对证据 | 剩余/停止边界 |
 | --- | --- | --- |
 | Registry/Binding/发现配套 | **已完成相应范围**：`ToolRegistry` 唯一 ToolBindingStore、ToolDescriptor.discoveryCompanions；[231](../completion-records/HXA-231.md)、[303](../completion-records/HXA-303.md) | 不重建 Registry/权限链；286 内容贡献沿同一 Registry 接入 |
-| Loop/TurnEngine/UI 分层 | **基线与完整宿主主线已交付**：AppAgentRuntime、TurnEngine 与 [当前架构](overview.md)、[UI 接入](../development/ui-prototype-integration.md) | [287](../completion-records/HXA-287.md) A 已在 `8297a4be` 交付；B 的独立工具展示与 Core round 已接入并通过主机及两渠道模拟器验收；C 的完整 Engine/driver/Room 生命周期已交付，见[阶段证据](../evidence/development/harness-stage1-lifecycle-2026-10-24.md)；跨会话新能力不包含在内 |
+| Loop/TurnEngine/UI 分层 | **基线与完整宿主主线已交付**：AppAgentRuntime、TurnEngine 与 [当前架构](overview.md)、[UI 接入](../development/ui-prototype-integration.md) | [287](../completion-records/HXA-287.md) A 已在 `8297a4be` 交付；B 的独立工具展示与 Core round 已接入；C 的完整 Engine/driver/Room 生命周期已交付，见[阶段证据](../evidence/development/harness-stage1-lifecycle-2026-10-24.md)；跨会话新能力不包含在内 |
 | 执行/日志/原位/清理 | **已完成有界交付**：[原位执行](../development/proot-in-place-execution.md)、[日志](../development/result-log-closeout.md)、[清理](../evidence/development/obsolete-path-cleanup.md) | 不重做原位默认、嵌套 cwd、结果补读、不重放或技术恢复。288 的类型/JSON 分支按具体职责评估，不一律删除 |
 | 插件内容/共同预算 | **结构接缝已交付**：`8297a4be` 的类型化贡献、可信帮助资格、实际调用工具读取引用及唯一 Compiler 预算；删除旧聚合与名称特判 | [286](../completion-records/HXA-286.md)/[293-A](../completion-records/HXA-293.md) 的结果以 checkpoint 证据为限；293-B 效果实验另行，不开放任意历史重写 |
 | 文件/网页/MCP Resources | 10 月 24 日已验原生 glob/字面量 grep。当时网页侧仅有原始 HTTP，MCP 侧仅有资源元数据。 | 已验收文件自主定位、网页搜索与正文读取，以及 MCP 文本消费。真实模型读对了本机 MCP 的 PNG、JPEG 盲测短码。逐格式补验及自配 OpenAI 账号的完整 Android 聊天补验已关闭。MCP 跨模型与第三方服务的结果见原卡。Tavily 验收范围为官方接口契约。见 [289](../completion-records/HXA-289.md)、[290](../completion-records/HXA-290.md)、[291](../completion-records/HXA-291.md)。 |
@@ -1502,10 +1502,9 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 
 ### 2026-10-24 阶段 1 C 实施检查点
 
-承接 A `8297a4be` 与 B `9fe88ca5`，完整 Engine/driver/停止/live 契约已实际进入 Core，不再仅抽 round facade。普通提交、Queue、inspection 的闭合准入和恢复/Goal edit/迟到 Steer 的真实 Room 提交集中 `app/infrastructure/agent`；原回调、重复 DTO、旧 Engine 包及停止桥删除，测试目录和 eval/健康探针选择器同步迁移。纯 JVM 与 Room/模拟器的证据分别维护于[生命周期记录](../evidence/development/harness-stage1-lifecycle-2026-10-24.md)，阶段最终 Debug/Release 主机与两渠道独立模拟器已通过，精确范围以该记录为准。
+承接 A `8297a4be` 与 B `9fe88ca5`，完整 Engine/driver/停止/live 契约已实际进入 Core，不再仅抽 round facade。普通提交、Queue、inspection 的闭合准入和恢复/Goal edit/迟到 Steer 的真实 Room 提交集中 `app/infrastructure/agent`；原回调、重复 DTO、旧 Engine 包及停止桥删除，测试目录和 eval/健康探针选择器同步迁移。
 
 目录与依赖方向见[总体架构](overview.md#当前目录与单一权威)。本次以职责和调用权威重组，没有增加 Gradle 模块或无需求通用框架；Room 模块身份保留不表示中立领域可依赖它。后续仅根据实际扩展/测试收益裁决新的模块边界，不保留旧 API 或预建假想版本兼容。
-
 
 ### 2026-10-26 有界收尾检查点
 
@@ -1541,27 +1540,22 @@ JSONL 保留按需导出与独立离线读取，Room/ContentStore 持久事实�
 **2026-11-08 迁移及 SAF 发布边界收尾：**
 
 - `feature:conversation` 已承接会话 presentation/application、草稿和回执状态机，原 conversation-input 模块删除；会话通过窄端口连接 App 的 Room/附件/知识/模型适配，不依赖 App 或 storage。`ui:shared` 独立持有共享呈现和预览资源，不反向读取 feature/App/storage。Room/ContentStore 已迁为 `infrastructure:storage`；存储 Kotlin/JNI/schema 身份不改，不增第二数据库或历史兼容链。当前接线见[总体架构](overview.md#当前目录与单一权威)。
-- 迁移候选的 `scripts/check-all.sh --debug` 通过：JVM 共 7450 项，7440 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。API36 `Helix_API_36` 上 conversation 50、shared UI 24、storage 23、image 6，以及独立 App 测试包的真实 Room/输入/恢复 48 项，共 151 次方法执行通过。它们属于迁移候选，不冒充后续 SAF 候选的整套重跑。
-- 后续 SAF 文档快照发布修复将 Provider 打开、读取、关闭及格式验证留在内容发布边界之外，只有成功暂存的内容才与 Room 引用一起发布；取消、I/O、关闭或事务失败不能发布半份引用，也不能删除其他引用持有的同内容对象。解析仍核对原会话和当前来源授权，缓存不是授权。JVM 共 7462 项，7452 通过、10 项既有可选输入跳过，零失败/错误；363 项 Python 测试通过。API36 storage 33 项通过，覆盖受控 Provider、管道失败/取消、引用发布及恢复；这是有界 Provider/Room 验收，不代表所有云 SAF Provider。
-- 两次对应 Developer Debug 候选均覆盖安装至日常 `com.helix.agent.developer`，安装字节与候选一致、原 app ID/首次安装时间保持，未卸载或清数据，启动确认正常。这不承诺任意历史数据保留或覆盖升级兼容。
-- 上述为绑定源码/制品的实际执行结果；本次回填读取既有 receipt，没有重跑 Gradle/设备。后续文档与脚本修正单独运行适用门禁，不追溯改变旧计数。本轮没有新 Release/R8、真机、外部账号、性能收益或自然模型用户目标验收，历史 Release 通过不继承给新候选；不以这些切片宣布总体蓝图或全部产品完成。下列 11-07 记录继续作为当时阶段基线保留。
+- 后续 SAF 文档快照发布修复将 Provider 打开、读取、关闭及格式验证留在内容发布边界之外，只有成功暂存的内容才与 Room 引用一起发布；取消、I/O、关闭或事务失败不能发布半份引用，也不能删除其他引用持有的同内容对象。解析仍核对原会话和当前来源授权，缓存不是授权。
 
-**2026-11-07 第一阶段实施与验证基线（Debug 主机门禁通过）：**
+**2026-11-07 第一阶段实施状态**
 
 - 已修改：conversation 的 knowledge/readAloud 显式传入；`TurnSubmissionCommandHandler` 的具体 storage/provider 读取改为窄事实端口；共享 `InputSkillActivation` / `InputSkillActivations` 迁至 `core:model/input`；`SystemPromptContext` 分离事实采集与纯映射；后台/插件消费者不再依赖 `ChatService`；`DefaultAppContainer` 显式接收 account/knowledge，并通过一次性 `start()` 启动观察与恢复。
 - 第一阶段结束时尚未实施：将 `ChatService` 内 runtime/host/gateway 的全部构造上提；完整分离 delivery/config/spec 与持久 record；建立真实 feature 编译隔离及迁移 Room 模块；清理其他设置屏的隐式依赖。该项保留为阶段交接基线，后续变化见下段。
-- 验证：`scripts/check-all.sh --debug` 已通过，覆盖 347 项 host 脚本测试、Debug 单测、Spotless、Detekt、Lint、两渠道 APK 与 AndroidTest 编译、制品边界；两渠道 App 单测各有 5 项既有 opt-in 外部服务/本地样本未提供而跳过。新增真实 Room 拒权零读取、指定 Turn Goal 及跨会话拒绝测试已编译，设备行为测试本轮 not requested，不能以编译代替设备通过。实际 Detekt 输入已核对为模块源文件，35 个本地历史 Kotlin 均已排除。原设计退出条件继续有效。
 
-**2026-11-07 第二阶段实施状态（最终 Debug 主机门禁通过）：**
+**2026-11-07 第二阶段实施状态**
 
 - 当前源码已将 `AppAgentRuntime` 迁入 `application/agent`；`app/composition/ConversationComposition` 统一装配唯一 engine/runtime/host/gateway 和 submit/stop，再注入 `ChatService`。容器的 screen/foreground collectors 也移入一次性 `start()`，不在构造期启动。
 - 输入 delivery/config/spec/reference 值已归 `core:model/input`；Record、持久状态及正文引用保留 storage，`PendingSubmissionInput` 替代 Handler 对完整持久行的依赖，`PendingInputView` 使队列 UI 不再依赖 storage Record/State。设置、语音等 `ui/` 内的 `HelixApplication` 查询已改为显式依赖。
 - 11 月 7 日的 `feature:conversation-input` 承接了 DraftBuffer、Submission、回执状态机及原 30 项草稿/回执测试，并新增 3 项 PendingInputView 测试。当时 Room 和其余会话表现/应用代码仍在原模块。后续迁移将输入功能并入 `feature:conversation`，Room 移入 `infrastructure:storage`；现行模块与职责见[总体架构](overview.md#当前目录与单一权威)。
-- 第二阶段收尾验证：最终 `scripts/check-all.sh --debug` 完整退出 0。355 项 host 脚本测试通过；35 个单测任务共 7485 项，零失败/错误，10 项既有 opt-in 外部服务/本地样本未提供而跳过；两渠道 APK、AndroidTest 编译、Spotless、Detekt、Lint 与制品边界均通过。真实 Room、恢复及设备行为测试本轮仅编译、未执行，不把主机验收当设备验收，也不外推其余会话表现/应用层或 Room 模块迁移已完成。原设计退出条件继续有效。
 
 历史措辞须结合当前源码理解：2026-11-06 发现 ADR-AGENT-001 第 1.2 节“完整 Turn 领域宿主中立化明确未完成”的旧进度句，与 HXA-287 和 Core 实现不一致；2026-11-07 已校正为其有界交付事实，不重开已完成迁移，也不改变 ADR 的有效规则。第 23.7 节 的 286→293-A→287 是已有交付的历史顺序，不是本轮待执行路线。网页、备份、知识等能力也以当前 status/源码为准，不沿用旧章节的“尚未提供”。
 
-2026-11-20 阶段 D 增量：`StoredSystemPromptFactsProvider` 统一读取专家事实。预检使用会话当前配置；正式请求与工具回填使用该 Turn 准入时的快照。事实层仅接收显示名、指导、建议模式与两项关联数量。`application/context` 的存储依赖由源码边界测试检查。本次 `scripts/check-all.sh --debug` 通过（448 项宿主脚本测试），两渠道 `SystemPromptContextTest` 各 8 项通过。Developer Debug 在 `Helix_API_36` 覆盖安装，安装包 SHA-256 与构建候选相同。`ExpertAdmissionDeviceTest` 和 `StoredSystemPromptFactsProviderDeviceTest` 共 4 项通过，覆盖会话改选、旧 Turn 快照、缺失快照及事实读取边界。
+2026-11-20 阶段 D 增量：`StoredSystemPromptFactsProvider` 统一读取专家事实。预检使用会话当前配置；正式请求与工具回填使用该 Turn 准入时的快照。事实层仅接收显示名、指导、建议模式与两项关联数量。`application/context` 的存储依赖由源码边界测试检查。
 
 ### 24.2 一手实践：采用什么，不照搬什么
 

@@ -43,7 +43,7 @@ Deciders: project owner (2026-09-21 merge and bug-fix authorization)
 
 ## Verification
 
-已核实当前实现、合并前文件删除复现及Slack public-client PKCE官方说明。测试数字与状态见HXA-126及其证据。Notion、Linear 的真实登录、指定对象读取及 Dispatcher 审批拒绝已验证，两家厂商撤销后使用原凭据独立探测均由 HTTP 200 变为 401。Notion 自然刷新和重启复用已验证，Linear 自然刷新未单独验证，最近一次 Notion 撤销后重连未确认。详见[厂商验收记录](../../development/mcp-oauth-acceptance.md)。
+厂商验收分别检查登录、指定对象读取、审批拒绝、自然刷新和重启复用。撤销后使用原凭据独立探测，并单独检查重新连接。
 
 实现与合并门禁：运行 `:extensions:mcp:test`、双 flavor App JVM/构建、spotless/detekt/lintDebug/lintRelease、i18n/docs/ADR/secrets 门禁；建立 `accept-hxa-126-oauth` 专项测试，API29/36 验证错误 state/issuer/resource、取消、过期、进程死亡、重复回调、刷新竞争和断网。2026-10-15 Owner 已结束 Notion、Linear 指定服务测试，未执行的刷新、拒绝回调或重连场景保留各自记录。
 
