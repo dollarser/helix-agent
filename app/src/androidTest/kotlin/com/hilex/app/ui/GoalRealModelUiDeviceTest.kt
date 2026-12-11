@@ -17,14 +17,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.TurnBudgetBounds
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.TurnState
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -44,7 +42,6 @@ class GoalRealModelUiDeviceTest {
     private val container get() = compose.container()
     private val storage get() = container.storage
     private val service get() = container.chatService
-    private var providerId: String? = null
     private var sessionId: String? = null
     private var goalId: String? = null
 
@@ -52,13 +49,12 @@ class GoalRealModelUiDeviceTest {
     fun creationBlockerRecheckAndExplicitContinueUseTheRealModelThroughUi() =
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
-            assumeTrue("requires an explicitly configured real endpoint", args.getString("helix.goalUi") == "true")
+            assumeTrue("requires the live Goal UI profile", args.getString("helix.goalUi") == "true")
             val previous = service.runControl.value
             try {
                 compose.resetDeterministicUiState()
-                val model = requireNotNull(args.getString("helix.goalUi.model")).also { require(it.isNotBlank()) }
-                createProvider(model, requireNotNull(args.getString("helix.goalUi.port")).toInt())
-                sessionId = service.createSession("Goal real UI fixture", requireNotNull(providerId), model)
+                val model = BuiltInModel.MODEL_ID
+                sessionId = service.createSession("Goal real UI fixture", builtInEvaluationProvider(), model)
                 service.openSession(requireNotNull(sessionId))
                 service.setTurnBudgets(TurnBudgetBounds.DEFAULT)
                 service.setReasoning(ReasoningEffort.OFF)
@@ -98,30 +94,8 @@ class GoalRealModelUiDeviceTest {
                 service.setReasoning(previous.reasoning)
                 goalId?.let(storage.goals::delete)
                 sessionId?.let { storage.sessions.archive(it, System.currentTimeMillis()) }
-                providerId?.let { container.providerService.delete(it) }
             }
         }
-
-    private suspend fun createProvider(
-        model: String,
-        port: Int,
-    ) {
-        require(port in 1..65535)
-        val draft =
-            ProviderDraft(
-                null,
-                "Goal UI ${UUID.randomUUID()}",
-                ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                NormalizedEndpoint.parse("http://10.0.2.2:$port/v1"),
-                model,
-                "{}",
-                false,
-            )
-        providerId = container.providerService.create(draft, null)
-        check(container.providerService.runConnectionTest(requireNotNull(providerId)) is ProbeOutcome.Ok) {
-            "The configured real-model provider probe failed"
-        }
-    }
 
     private fun createGoalThroughUi() {
         val objective = reportObjective("blocked", "GOAL_UI_FIRST") + " Fixture ${UUID.randomUUID()}."

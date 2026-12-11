@@ -6,15 +6,11 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.audit.dispatchLog
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.ToolCallEntity
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -63,46 +59,21 @@ class FixedJavascriptEvaluationDeviceTest {
                 corpus.toString(Charsets.UTF_8).lines().filter {
                     it.startsWith("js-") && (selected == null || it.substringBefore('\t') == selected)
                 }
-            val providers = mutableMapOf<ProviderProtocol, String>()
+            val model = config.getValue("model").jsonPrimitive.content
+            val provider = fixedBuiltInProvider(app, model)
             val previous = container.chatService.runControl.value
             try {
                 rows.forEach { line ->
                     val cells = line.split('\t')
-                    val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
-                    val model = config.getValue("model").jsonPrimitive.content
-                    val provider =
-                        accountCoreProvider(app, model) ?: providers[protocol] ?: createProvider(protocol, model)
-                            .also { providers[protocol] = it }
-                    runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
+                    runCase(cells, provider, model)
                 }
             } finally {
                 container.chatService.stop()
                 container.chatService.closeSession()
                 container.chatService.setMode(previous.mode)
                 container.chatService.setTurnBudgets(previous.budgets)
-                providers.values.forEach { container.providerService.delete(it) }
             }
         }
-
-    private suspend fun createProvider(
-        protocol: ProviderProtocol,
-        model: String,
-    ): String {
-        val draft =
-            ProviderDraft(
-                null,
-                "HXA-100 JavaScript",
-                protocol,
-                NormalizedEndpoint.parse("http://10.0.2.2:${evaluationProviderPort()}/v1"),
-                model,
-                "{}",
-                false,
-            )
-        val id = container.providerService.create(draft, null)
-        val probe = container.providerService.runConnectionTest(id)
-        check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
-        return id
-    }
 
     private suspend fun runCase(
         cells: List<String>,
@@ -281,7 +252,7 @@ class FixedJavascriptEvaluationDeviceTest {
                     put("stoppedToolCallId", stoppedCall?.callId)
                     put("effectsNeedReview", effectsNeedReview)
                 }
-                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))

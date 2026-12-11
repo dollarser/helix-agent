@@ -1,13 +1,14 @@
 """Bounded model-only BFCL diagnostic; no tools executed, no leaderboard claim."""
 import collections
 import hashlib
+import http.client
 import json
+import os
 import pathlib
 import subprocess
 import sys
 import time
 import types
-import urllib.request
 
 from bfcl_eval.constants.enums import Language, ModelStyle
 from bfcl_eval.constants.model_config import MODEL_CONFIG_MAPPING
@@ -19,9 +20,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 REF = ROOT / 'build/public-eval/gorilla'
 DATA = REF / 'berkeley-function-call-leaderboard/bfcl_eval/data'
 OUT = pathlib.Path(sys.argv[1]).resolve()
+MODEL = 'gpt-6-luna'
+HOST = 'api.hilex.me'
+PATH = '/v1/chat/completions'
+access_token = os.environ.get('HELIX_ACCESS_TOKEN')
+if not access_token:
+    sys.exit('Set HELIX_ACCESS_TOKEN to a current Helix account access token')
 OUT.mkdir(parents=True, exist_ok=False)
-MODEL = 'Qwen3.8-27B'
-SCORER_MODEL = 'Helix-SGLang-Qwen3.8-27B'
+SCORER_MODEL = MODEL
 MODEL_CONFIG_MAPPING[SCORER_MODEL] = types.SimpleNamespace(underscore_to_dot=True)
 selected = []
 hashes = {}
@@ -36,8 +42,8 @@ for category, count in [('simple_python', 10), ('multiple', 5), ('irrelevance', 
         truth = {r['id']: r['ground_truth'] for r in map(json.loads, answer.read_text().splitlines())}
     selected.extend((category, r, truth.get(r['id'])) for r in rows[:count])
 manifest = dict(source_commit=subprocess.check_output(['git', '-C', str(REF), 'rev-parse', 'HEAD'], text=True).strip(),
-                model=MODEL, endpoint='http://localhost:30008/v1/chat/completions',
-                temperature=0, max_tokens=4096, repetitions=3,
+                model=MODEL, endpoint=f'https://{HOST}{PATH}',
+                max_completion_tokens=4096, repetitions=3,
                 selected=[r['id'] for _, r, _ in selected], sha256=hashes,
                 protocol='Dataset messages, native tool calls, upstream conversion and AST scorer; irrelevance requires no native call. Truncation is FAIL. No tool execution; not full BFCL protocol.')
 (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2))
@@ -49,10 +55,19 @@ for repeat in range(3):
         try:
             payload = dict(model=MODEL, messages=row['question'][0],
                            tools=convert_to_tool(row['function'], GORILLA_TO_OPENAPI, ModelStyle.OPENAI_COMPLETIONS),
-                           temperature=0, max_tokens=4096)
-            request = urllib.request.Request(manifest['endpoint'], json.dumps(payload).encode(), {'Content-Type': 'application/json'})
-            with urllib.request.urlopen(request, timeout=120) as response:
+                           max_completion_tokens=4096)
+            connection = http.client.HTTPSConnection(HOST, timeout=120)
+            try:
+                connection.request('POST', PATH, json.dumps(payload).encode(), headers={
+                    'Content-Type': 'application/json', 'Authorization': f'Bearer {access_token}',
+                    'X-Client-Id': 'helix-android-preview-v1',
+                })
+                response = connection.getresponse()
+                if response.status != 200:
+                    raise RuntimeError(f'Built-in model returned HTTP {response.status}')
                 raw = json.load(response)
+            finally:
+                connection.close()
             result['response'] = raw
             choice = raw['choices'][0]
             calls = choice['message'].get('tool_calls') or []

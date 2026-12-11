@@ -1,4 +1,5 @@
 """Owned-emulator follow-up: upstream task setup/oracle, real Helix task execution."""
+import base64
 import json
 import hashlib
 import os
@@ -8,6 +9,7 @@ import sys
 import time
 import traceback
 import types
+import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 PYTHON = ROOT / 'build/public-eval/android-env/bin/python'
@@ -43,18 +45,18 @@ manifest = dict(source_commit=subprocess.check_output(['git', '-C', str(ROOT / '
                 helix_commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                 tasks=['SystemBrightnessMin', 'SystemBrightnessMax'], repeats=1,
                 adaptation='API36 arm64 owned AVD, Helix accessibility action space; upstream initialization and oracle unchanged; no official leaderboard score',
-                model='Qwen3.8-27B', max_model_calls=1024, max_steps=512, max_output_tokens=4096, max_total_tokens=32000000,
+                model='gpt-6-luna', max_output_tokens=4096,
                 temperature='provider default', task_timeout_seconds=240,
-                approvals='Only ui click/long_click/set_text/set_progress/scroll/back/home; production token, package and sensitive UI checks remain',
-                system_settings_authorization="explicit grant for installed system Settings/SystemUI/search packages via AutomationPermissionCenter",
-                checkpoints="test driver confirms each CHECKPOINT on a currently allowed snapshot; never resumes TARGET_CHANGED",
+                approvals='Task-scoped UI assistance with a recorded SystemUI brightness slider token',
                 launcher=launcher)
 manifest['source_sha256'] = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
                              for path in [Path(__file__).resolve(),
-                                          ROOT / 'app/src/androidTestDeveloper/kotlin/com/helix/app/eval/AndroidWorldPilotDeviceTest.kt',
-                                          ROOT / 'app/src/main/kotlin/com/helix/app/chat/ModelToolExposureOrder.kt']}
+                                          ROOT / 'app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/AndroidWorldPilotDeviceTest.kt',
+                                          ROOT / 'app/src/main/kotlin/com/hilex/app/chat/ModelToolExposureOrder.kt']}
 (output / 'androidworld-source.diff').write_bytes(subprocess.check_output(['git', 'diff'], cwd=ROOT))
 (output / 'androidworld-manifest.json').write_text(json.dumps(manifest, indent=2))
+run_id = uuid.uuid4().hex
+packages = os.environ['ANDROIDWORLD_PACKAGES']  # Exact, already authorized package grant on the AVD.
 results = []
 for task_class, target in [(SystemBrightnessMin, 'min'), (SystemBrightnessMax, 'max')]:
     started = time.monotonic()
@@ -67,18 +69,22 @@ for task_class, target in [(SystemBrightnessMin, 'min'), (SystemBrightnessMax, '
         assert result['before'] == ('255' if target == 'min' else '1'), 'upstream initial state mismatch'
         assert task.is_successful(env) == 0.0, 'oracle must reject initial state'
         run = command('shell', 'am', 'instrument', '-w', '-e', 'class',
-                      'com.helix.app.eval.AndroidWorldPilotDeviceTest', '-e', 'helix.androidWorld', 'true',
-                      '-e', 'brightness', target, '-e', 'launcher', launcher,
-                      'com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner', timeout=300)
+                      'com.hilex.app.eval.AndroidWorldPilotDeviceTest', '-e', 'helix.androidWorld', 'true',
+                      '-e', 'avdName', owner['avd'], '-e', 'runId', run_id, '-e', 'caseId', target,
+                      '-e', 'task', task_class.__name__, '-e', 'attempt', '1', '-e', 'packages', packages,
+                      '-e', 'helix.androidWorldUiAssistance', 'true',
+                      '-e', 'goalBase64', base64.b64encode(task.goal.encode()).decode(),
+                      'com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner', timeout=300)
         (output / f'androidworld-{target}-instrumentation.txt').write_text(run.stdout + run.stderr)
-        evidence = command('shell', 'run-as', 'com.helix.agent.developer', 'cat', f'files/androidworld-{target}.json').stdout
+        evidence = command('shell', 'run-as', 'com.hilex.agent.pro', 'cat',
+                           f'files/androidworld/{run_id}/{target}/attempt-1.json').stdout
         (output / f'androidworld-{target}-agent.json').write_text(evidence)
         result['agent'] = json.loads(evidence)
         result['agent_completed'] = result['agent'].get('turnState') == 'COMPLETED' and result['agent'].get('failure') is None
         result['after'] = command('shell', 'settings', 'get', 'system', 'screen_brightness').stdout.strip()
         result['score'] = task.is_successful(env)
         result['instrumentation_ok'] = 'OK (1 test)' in run.stdout and 'FAILURES!!!' not in run.stdout
-        result['status'] = ('PASS' if result['score'] == 1.0 else 'FAIL') if result['instrumentation_ok'] else 'ERROR'
+        result['status'] = ('PASS' if result['score'] == 1.0 and result['agent_completed'] else 'FAIL') if result['instrumentation_ok'] else 'ERROR'
     except Exception as exc:
         result.update(status='ERROR', error=f'{type(exc).__name__}: {exc}', traceback=traceback.format_exc())
     result['elapsed_seconds'] = round(time.monotonic() - started, 3)

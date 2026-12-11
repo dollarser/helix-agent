@@ -3,6 +3,7 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ProviderId
@@ -29,8 +30,8 @@ class LiveDiscoveryArchiveDeviceTest {
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
             assumeTrue("Current owner-authorized live inputs required", args.getString("liveDiscovery") == "true")
-            val provider = requireNotNull(args.getString("liveProviderId"))
-            val model = requireNotNull(args.getString("liveModel"))
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
             require(

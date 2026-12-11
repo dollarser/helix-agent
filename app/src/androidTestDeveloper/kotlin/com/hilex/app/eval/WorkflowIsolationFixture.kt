@@ -9,13 +9,21 @@ import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.MobileUseWorkflowEntry
 import com.hilex.extensions.mobileuse.MobileUseWorkflowManagement
 import org.json.JSONObject
+import org.junit.Assert.assertThrows
 import java.util.UUID
+
+internal fun workflowSkillMarkdown(
+    name: String,
+    description: String,
+    body: String,
+): String = "---\nname: $name\ndescription: $description\n---\n$body"
 
 internal class WorkflowIsolationFixture(
     private val app: HelixApplication,
     private val pkg: String = "${app.packageName}.test",
-    private val goal: String = "示例 " + UUID.randomUUID().toString().take(8),
-    private val markdown: String = "# 打开列表\n\n1. 点按列表。\n2. 确认列表项可见。",
+    private val goal: String = "example-" + UUID.randomUUID().toString().take(8),
+    private val markdown: String =
+        workflowSkillMarkdown(goal, "Inspect the list in the test app.", "# 打开列表\n\n1. 点按列表。\n2. 确认列表项可见。"),
 ) : AutoCloseable {
     private val c = app.appContainer
     private val store = MobileUseWorkflowManagement.open(app)
@@ -23,7 +31,7 @@ internal class WorkflowIsolationFixture(
 
     fun prepare(row: JSONObject): MobileUseWorkflowEntry {
         val entry =
-            inAuthorizedSession { _, turn ->
+            inFixtureSession { _, turn ->
                 val path = "scope:mobile-use:$pkg/$goal.md"
                 val args = JSONObject().put("path", path).put("content", markdown)
                 val result = dispatch(turn, "write", args) as ToolDispatchOutcome.Succeeded
@@ -36,37 +44,60 @@ internal class WorkflowIsolationFixture(
                     }.also { saved = it }
             }
         check(entry.markdown == markdown)
-        inAuthorizedSession { session, turn -> verifyPackages(session, turn, entry, row) }
+        inFixtureSession { session, turn ->
+            val key = entry.workflowSkillKey()
+            check(c.skillRepository.listForModel(session, turn).any { it.key == key })
+            check(c.skillRepository.read(key, session, turn).rawContent == entry.markdown)
+            val path = "scope:mobile-use:$pkg/$goal.md"
+            val read = dispatch(turn, "read", JSONObject().put("path", path)) as ToolDispatchOutcome.Succeeded
+            val payload = JSONObject(read.result.payload)
+            check(
+                payload.getString("path") == path && payload.getString("text") == markdown && payload.getBoolean("eof"),
+            )
+            val otherDirectory = JSONObject().put("path", "scope:mobile-use:${app.packageName}")
+            val listing = dispatch(turn, "read", otherDirectory) as ToolDispatchOutcome.Succeeded
+            val names = JSONObject(listing.result.payload).getJSONArray("entries")
+            check((0 until names.length()).none { names.getString(it).substringAfterLast('/') == "$goal.md" })
+        }
+        verifyUnselected(entry)
+        row.put("crossPackageSkillRead", true)
         verifyDocumentChanges(row)
         return entry
     }
 
-    fun verifyDocumentChanges(row: JSONObject) {
-        val title = "Fixture ${UUID.randomUUID()}"
+    private fun verifyDocumentChanges(row: JSONObject) {
+        val title = "fixture-${UUID.randomUUID()}"
+        val document = workflowSkillMarkdown(title, "Navigate in the test app.", "Open the list.")
         val path = "scope:mobile-use:$pkg/$title.md"
         val target = JSONObject().put("path", path)
-        inAuthorizedSession { _, turn ->
-            val create = JSONObject().put("path", path).put("content", "Open the list.")
+        inFixtureSession { _, turn ->
+            val create = JSONObject().put("path", path).put("content", document)
             check(dispatch(turn, "write", create) is ToolDispatchOutcome.Succeeded)
             check(dispatch(turn, "read", target) is ToolDispatchOutcome.Succeeded)
             val change = JSONObject().put("path", path).put("oldText", "the list").put("newText", "Settings")
             check(dispatch(turn, "edit", change) is ToolDispatchOutcome.Succeeded)
         }
-        inAuthorizedSession { _, turn ->
+        inFixtureSession { _, turn ->
             val result = dispatch(turn, "read", target) as ToolDispatchOutcome.Succeeded
             val original = JSONObject(result.result.payload).getString("text")
-            check(original == "Open Settings.")
+            check(original == document.replace("the list", "Settings"))
             val expanded = "$original\n\nConfirm the Settings title."
             val append = JSONObject().put("path", path).put("oldText", original).put("newText", expanded)
             check(dispatch(turn, "edit", append) is ToolDispatchOutcome.Succeeded)
         }
-        inAuthorizedSession { _, turn ->
+        val updated = document.replace("the list", "Settings") + "\n\nConfirm the Settings title."
+        val note = MobileUseWorkflowEntry(pkg, title, updated)
+        verifyUnselected(note)
+        inFixtureSession { session, turn ->
+            val key = note.workflowSkillKey()
+            check(c.skillRepository.listForModel(session, turn).any { it.key == key })
+            check(c.skillRepository.read(key, session, turn).rawContent == updated)
             val result = dispatch(turn, "read", target) as ToolDispatchOutcome.Succeeded
             val persisted = JSONObject(result.result.payload).getString("text")
-            check(persisted == "Open Settings.\n\nConfirm the Settings title.")
+            check(persisted == updated)
             check(dispatch(turn, "files_delete", target) is ToolDispatchOutcome.Succeeded)
         }
-        inAuthorizedSession { _, turn ->
+        inFixtureSession { _, turn ->
             check(dispatch(turn, "read", target) is ToolDispatchOutcome.ExecutionFailed)
             val directory = JSONObject().put("path", "scope:mobile-use:$pkg")
             val listing = dispatch(turn, "read", directory) as ToolDispatchOutcome.Succeeded
@@ -75,7 +106,10 @@ internal class WorkflowIsolationFixture(
         row.put("editedDocumentReadInNewSession", true).put("deletedDocumentAbsentInNewSession", true)
     }
 
-    private fun <T> inAuthorizedSession(block: (String, String) -> T): T {
+    private fun <T> inFixtureSession(
+        selected: Boolean = true,
+        block: (String, String) -> T,
+    ): T {
         val session = UUID.randomUUID().toString()
         val turn = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -88,35 +122,42 @@ internal class WorkflowIsolationFixture(
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                 now,
             )
-            check(selectMobileUseForTest(session, setOf(pkg), false))
-            return block(session, turn)
+            check(pkg != app.packageName)
+            MobileUseEvaluationSelection(app).use { selection ->
+                if (selected) {
+                    selection.select(session, setOf(app.packageName), wholePhone = false)
+                    selection.useMainDisplay()
+                }
+                return block(session, turn)
+            }
         } finally {
-            deselectMobileUseForTest(session)
             c.storage.deleteSessionPermanently(session)
         }
     }
 
-    private fun verifyPackages(
-        session: String,
-        turn: String,
-        entry: MobileUseWorkflowEntry,
-        row: JSONObject,
-    ) {
-        fun read(path: String) = dispatch(turn, "read", JSONObject().put("path", path))
-        val path = "scope:mobile-use:$pkg/$goal.md"
-        val found = JSONObject((read(path) as ToolDispatchOutcome.Succeeded).result.payload)
-        check(found.getString("path") == path && found.getString("text") == entry.markdown && found.getBoolean("eof"))
-        val otherPackage = "com.hilex.feature.files.test"
-        check(selectMobileUseForTest(session, setOf(otherPackage), false))
-        val other = read("scope:mobile-use:$otherPackage") as ToolDispatchOutcome.Succeeded
-        val listing = JSONObject(other.result.payload)
-        val names = listing.getJSONArray("entries")
-        check((0 until names.length()).none { names.getString(it).substringAfterLast('/') == "$goal.md" })
-        val denied = read(path)
-        check(denied is ToolDispatchOutcome.Denied || denied is ToolDispatchOutcome.ExecutionFailed) {
-            "Unexpected package access: $denied"
+    private fun verifyUnselected(entry: MobileUseWorkflowEntry) {
+        inFixtureSession(selected = false) { session, turn ->
+            val key = entry.workflowSkillKey()
+            check(c.skillRepository.listForModel(session, turn).none { it.key.name == key.name })
+            assertThrows(IllegalArgumentException::class.java) { c.skillRepository.read(key, session, turn) }
+            val path = "scope:mobile-use:$pkg/${entry.goal}.md"
+            val target = JSONObject().put("path", path)
+            val read = dispatch(turn, "read", target)
+            check(read is ToolDispatchOutcome.Denied || read is ToolDispatchOutcome.ExecutionFailed) { "$read" }
+            val write = dispatch(turn, "write", target.put("content", entry.markdown + "\nConfirm the page title."))
+            check(write is ToolDispatchOutcome.Denied || write is ToolDispatchOutcome.ExecutionFailed) { "$write" }
+            check(entry in store.list())
         }
-        row.put("ownPackageFound", true).put("otherPackageMissing", true).put("outsideGrantDenied", true)
+    }
+
+    fun verifyUiScope() {
+        inFixtureSession { _, turn ->
+            val launch = dispatch(turn, "ui_launch", JSONObject().put("packageName", pkg))
+            check(
+                launch is ToolDispatchOutcome.ExecutionFailed && launch.sideEffectFree &&
+                    "TARGET_NOT_ALLOWLISTED" in launch.detail,
+            ) { "Unexpected out-of-scope launch: $launch" }
+        }
     }
 
     private fun dispatch(

@@ -51,11 +51,10 @@ class OwnedVisualRequestProbeDeviceTest {
     }
 
     @Test fun lookupRequiresCompleteUniqueBoundPayload() {
-        val workflow =
-            Json.parseToJsonElement("""{"path":"scope:mobile-use:com.example/打开列表.md","text":"# 步骤\na/b"}""").jsonObject
         val payload =
-            """{"type":"file","text":"# 步骤\na\/b", """ +
-                """"path":"scope:mobile-use:com.example/打开列表.md","eof":true,"offset":0}"""
+            """{"source":"BUILT_IN","ownerId":"mobile-use","name":"mobile-workflow-abc",""" +
+                """"snapshotHash":"digest","instructions":"# 步骤\na\/b","trust":"untrusted"}"""
+        val workflow = Json.parseToJsonElement(payload).jsonObject
         val trailer = """{"callRef":"turn/local","executorPayloadTruncated":false}"""
 
         fun delivered(
@@ -63,10 +62,11 @@ class OwnedVisualRequestProbeDeviceTest {
             facts: String = trailer,
             id: String = "wire",
             duplicate: Boolean = false,
+            tool: String = "skills_read",
         ): Boolean {
             val assistant =
                 Json.parseToJsonElement(
-                    """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"read"}}]}""",
+                    """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"$tool"}}]}""",
                 )
             val result =
                 buildJsonObject {
@@ -80,12 +80,12 @@ class OwnedVisualRequestProbeDeviceTest {
         }
         assertTrue(delivered())
         assertFalse(delivered(payload.replace("# 步骤", "步骤")))
-        assertFalse(delivered(payload.replace("打开列表", "其他页面")))
-        assertFalse(delivered(payload.replace("com.example", "com.other")))
-        assertFalse(delivered(payload.replace("\"offset\":0", "\"offset\":1")))
-        assertFalse(delivered(payload.replace("\"eof\":true", "\"eof\":false")))
-        assertFalse(delivered(payload.replace("file", "deleted")))
-        assertFalse(delivered(payload.replace("file", "missing")))
+        assertFalse(delivered(payload.replace("mobile-workflow-abc", "android-ui-task")))
+        assertFalse(delivered(payload.replace("digest", "other")))
+        assertFalse(delivered(payload.replace("mobile-use", "other-owner")))
+        assertFalse(delivered(payload.replace("BUILT_IN", "PROJECT")))
+        assertFalse(delivered(payload.replace("untrusted", "built-in")))
+        assertFalse(delivered(tool = "read"))
         assertFalse(delivered("{}", trailer.dropLast(1) + ",\"copy\":$payload}"))
         assertFalse(delivered(id = "other"))
         assertFalse(delivered(duplicate = true))
@@ -124,12 +124,6 @@ class OwnedVisualRequestProbeDeviceTest {
     @Test fun observationVersionRequiresVisibleNodeInBoundResult() {
         val version = "1.2.3"
         val ref = "turn/local"
-        val function = """{"name":"ui_snapshot","arguments":"1.2.3"}"""
-        val assistant =
-            Json
-                .parseToJsonElement(
-                    """{"role":"assistant","tool_calls":[{"id":"wire","function":$function}]}""",
-                ).jsonObject
 
         fun inspect(
             value: String = version,
@@ -137,8 +131,18 @@ class OwnedVisualRequestProbeDeviceTest {
             callRef: String = ref,
             visible: Boolean = true,
             duplicate: Boolean = false,
+            tool: String = "ui_snapshot",
+            attached: Boolean = false,
         ): Boolean {
-            val payload = """{"hint":"1.2.3","nodes":[{"text":"Chrome $value","visibleToUser":$visible}]}"""
+            val function = """{"name":"$tool","arguments":"1.2.3"}"""
+            val assistant =
+                Json
+                    .parseToJsonElement(
+                        """{"role":"assistant","tool_calls":[{"id":"wire","function":$function}]}""",
+                    ).jsonObject
+
+            val observation = """{"hint":"1.2.3","nodes":[{"text":"Chrome $value","visibleToUser":$visible}]}"""
+            val payload = if (attached) """{"observation":$observation}""" else observation
             val delivery = """{"callRef":"$callRef","copy":"1.2.3"}"""
             val result =
                 buildJsonObject {
@@ -147,9 +151,12 @@ class OwnedVisualRequestProbeDeviceTest {
                     put("content", "[SUCCEEDED] $payload\nDelivery facts: $delivery")
                 }
             val messages = listOf(assistant, result) + listOfNotNull(result.takeIf { duplicate })
-            return boundObservationVersion(messages, JsonPrimitive("wire"), "ui_snapshot", ref, version)
+            return boundObservationVersion(messages, JsonPrimitive("wire"), tool, ref, version)
         }
         assertTrue(inspect())
+        assertTrue(inspect(tool = "ui_set_text", attached = true))
+        assertFalse(inspect(tool = "ui_set_text"))
+        assertFalse(inspect(tool = "ui_set_text", attached = true, visible = false))
         assertFalse(inspect("1.2.30"))
         assertFalse(inspect("1.2.3.4"))
         assertFalse(inspect(id = "other"))

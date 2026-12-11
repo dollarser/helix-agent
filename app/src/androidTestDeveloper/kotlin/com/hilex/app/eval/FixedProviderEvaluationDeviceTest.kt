@@ -58,7 +58,9 @@ class FixedProviderEvaluationDeviceTest {
                     .filter { it.startsWith("chat-") || it.startsWith("provider-") }
             require(rows.size == 9)
             val failures = mutableListOf<String>()
-            rows.forEach { line ->
+            val adapterSuite = config.containsKey("endpoint")
+            val cases = if (adapterSuite) rows else rows.filter { it.startsWith("chat-") }
+            cases.selectedEvaluationRows().forEach { line ->
                 val cells = line.split('\t')
                 val result = evaluate(cells, config)
                 File(directory, "${cells[0]}.json").writeText(result.toString())
@@ -73,8 +75,13 @@ class FixedProviderEvaluationDeviceTest {
     ): JsonObject {
         val started = SystemClock.elapsedRealtime()
         val toolCase = cells[5] == "single_tool_then_complete"
-        val provider = provider(ProviderProtocol.valueOf(cells[3]), config)
         val model = config.getValue("model").jsonPrimitive.content
+        val provider =
+            if (config.containsKey("endpoint")) {
+                provider(ProviderProtocol.valueOf(cells[3]), config)
+            } else {
+                container.providerService.modelProviderFor(fixedBuiltInProvider(app, model), model)
+            }
         val messages =
             mutableListOf(
                 ModelMessage(ModelRole.SYSTEM, EVAL_CONTEXT),
@@ -142,7 +149,8 @@ class FixedProviderEvaluationDeviceTest {
                 (!toolCase || dispatchVerified)
         return buildJsonObject {
             put("id", cells[0])
-            put("protocol", cells[3])
+            put("datasetProtocol", cells[3])
+            put("protocol", if (config.containsKey("endpoint")) cells[3] else FIXED_BUILT_IN_PROTOCOL)
             put("model", model)
             put("provider", config.getValue("provider"))
             put("providerReportedVersion", config.getValue("providerReportedVersion"))

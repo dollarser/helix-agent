@@ -1,12 +1,15 @@
 """Host-only contracts for the fixed evaluation catalog; no model or device calls."""
 import ast
 import hashlib
+import importlib.util
+import io
 import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2] / 'evals' / 'm10'
@@ -39,6 +42,32 @@ class FixedEvalCatalogTest(unittest.TestCase):
             {row[3] for row in catalog},
             {'OPENAI_RESPONSES', 'OPENAI_CHAT_COMPLETIONS', 'ANTHROPIC_MESSAGES'},
         )
+
+    def test_hxa100_discovers_only_the_selected_model_source(self):
+        script = ROOT.parents[1] / 'scripts/run-hxa100-provider-evals.py'
+        spec = importlib.util.spec_from_file_location('fixed_provider_runner', script)
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        with patch.object(runner.subprocess, 'run') as run, patch.object(runner.subprocess, 'check_output') as read, \
+                patch.object(runner.urllib.request, 'urlopen') as request:
+            binding = {'provider': 'installed-provider', 'model': 'installed-model'}
+            for signed_in in (True, False):
+                read.side_effect = ['OK (1 test)', json.dumps({**binding, 'signedIn': signed_in}).encode()]
+                if signed_in:
+                    self.assertEqual(binding, runner.provider_settings('chat', None, ['adb'], 'example.app'))
+                else:
+                    with self.assertRaises(ValueError):
+                        runner.provider_settings('files', None, ['adb'], 'example.app')
+            request.assert_not_called()
+            run.reset_mock()
+            read.reset_mock()
+            request.return_value = io.BytesIO(b'{"data":[{"id":"adapter-model"}]}')
+            adapter = runner.provider_settings('providers', 30123, ['adb'], 'example.app')
+            self.assertEqual(adapter['model'], 'adapter-model')
+            self.assertEqual(adapter['endpoint'], 'http://10.0.2.2:30123/v1')
+            request.assert_called_once_with('http://127.0.0.1:30123/v1/models', timeout=10)
+            run.assert_not_called()
+            read.assert_not_called()
 
     def test_account_goal_inputs_preserve_case_ids_and_replace_historical_tasks(self):
         original = [row for row in rows(ROOT / 'fixed-evals.tsv') if row[1] == 'goal']

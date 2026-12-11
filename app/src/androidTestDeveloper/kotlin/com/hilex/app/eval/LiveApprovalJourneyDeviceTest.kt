@@ -143,7 +143,7 @@ class LiveApprovalJourneyDeviceTest {
         }
 
         private suspend fun configureOverlay() {
-            backend.connect()
+            backend.connectAccessibilityOnly()
             automation.serviceInfo =
                 automation.serviceInfo.apply {
                     this.flags =

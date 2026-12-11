@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
@@ -54,8 +55,8 @@ class BackendInstallModelDeviceTest {
             require(operation in setOf("install", "uninstall"))
             val trial = requireNotNull(args.getString("helixTrial"))
             require(trial.matches(Regex("[a-z0-9-]+")))
-            val provider = requireNotNull(args.getString("helixProvider"))
-            val model = requireNotNull(args.getString("helixModel"))
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             if (!c.providerService.chatSelectable(provider)) {
                 c.providerService.runConnectionTest(provider, model, verifyGeneration = true)
                 check(c.providerService.chatSelectable(provider)) { "Connection probe failed" }

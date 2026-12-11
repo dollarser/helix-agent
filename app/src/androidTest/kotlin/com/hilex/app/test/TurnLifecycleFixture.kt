@@ -13,6 +13,7 @@ import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.ResponseInputBoundary
 import com.hilex.core.agent.runtime.TurnEngine
 import com.hilex.core.agent.turn.TurnAdmissionResult
+import com.hilex.core.agent.turn.TurnHistoryMutation
 import com.hilex.core.agent.turn.TurnRoundCoordinator
 import com.hilex.core.model.Clock
 import com.hilex.core.model.GoalBudgets
@@ -161,24 +162,7 @@ internal fun fixtureAdmissionCommand(
         control = control,
         wakeReason = wakeReason,
         expectedSessionModelId = expectedSessionModelId,
-        history =
-            when {
-                spec.revisedMessageId != null -> {
-                    com.hilex.core.agent.turn.TurnHistoryMutation.Revise(
-                        requireNotNull(spec.revisedMessageId),
-                    )
-                }
-
-                spec.regenerateMessageId != null -> {
-                    com.hilex.core.agent.turn.TurnHistoryMutation.Regenerate(
-                        requireNotNull(spec.regenerateMessageId),
-                    )
-                }
-
-                else -> {
-                    com.hilex.core.agent.turn.TurnHistoryMutation.None
-                }
-            },
+        history = fixtureHistory(spec),
         recovery =
             spec.recoveryFromTurnId?.let {
                 com.hilex.core.agent.turn
@@ -186,6 +170,24 @@ internal fun fixtureAdmissionCommand(
             },
         goal = goal,
     )
+
+private fun fixtureHistory(spec: TurnStartSpec): TurnHistoryMutation =
+    when {
+        spec.revisedMessageId != null -> {
+            TurnHistoryMutation.Revise(
+                requireNotNull(spec.revisedMessageId),
+                spec.revisionContentVersion,
+            )
+        }
+
+        spec.regenerateMessageId != null -> {
+            TurnHistoryMutation.Regenerate(requireNotNull(spec.regenerateMessageId))
+        }
+
+        else -> {
+            TurnHistoryMutation.None
+        }
+    }
 
 /** Explicit synthetic provider facts for tests of production admission preconditions. */
 internal fun seedFixtureProvider(

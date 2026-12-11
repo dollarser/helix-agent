@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
@@ -31,12 +32,15 @@ class DouyinCurrentModelDeviceTest {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
             val original = requireNotNull(c.storage.sessions.find(requireNotNull(args.getString("helixSourceSession"))))
-            val provider = requireNotNull(original.providerId)
-            val model = requireNotNull(original.modelId)
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val center = AutomationPermissionCenter(app)
 
             val session =
-                args.getString("helixResumeSession") ?: c.chatService.createSession("${appName}自主安装验证", provider, model)
+                args.getString("helixResumeSession")?.also { id ->
+                    val resumed = c.storage.sessions.resolve(id)
+                    check(resumed.providerId == provider && resumed.modelId == model)
+                } ?: c.chatService.createSession("${appName}自主安装验证", provider, model)
             try {
                 waitUntil(15_000) { center.serviceState() == AutomationServiceState.CONNECTED }
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)

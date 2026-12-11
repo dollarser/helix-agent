@@ -7,11 +7,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
@@ -43,26 +41,13 @@ class DouyinJourneyModelDeviceTest {
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
             assumeTrue(args.getString("helixDouyinJourney") == "true")
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            val model = BuiltInModel.MODEL_ID
             val requestedBackend = args.getString("pluginSkillBackend") ?: "accessibility"
             require(requestedBackend in setOf("accessibility", "shizuku"))
             val runDeadline = args.getString("helixJourneyDeadlineEpoch")?.toLong()
             check(runDeadline == null || System.currentTimeMillis() < runDeadline)
             check(!installed()) { "Requires an owned test instance without Douyin" }
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        "generic-openai",
-                        "Owned Douyin journey",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
 
             val controls = c.runControlStore.current
             var createdSession: String? = null
@@ -72,13 +57,13 @@ class DouyinJourneyModelDeviceTest {
             val requested = mutableListOf<String>()
             var sawInstalled = false
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+                check(c.providerService.runConnectionTest(provider, model) is ProbeOutcome.Ok)
                 val session = c.chatService.createSession("抖音自主完整旅程", provider, model)
                 createdSession = session
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.firstLaunch.markSeen()
                 app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                if (requestedBackend == "accessibility") backend.connect()
+                if (requestedBackend == "accessibility") backend.connectAccessibilityOnly()
                 if (requestedBackend == "shizuku") {
                     // Instrumentation may start without the normal provider-process binder handoff.
                     rikka.shizuku.ShizukuProvider.requestBinderForNonProviderProcess(app)
@@ -209,7 +194,6 @@ class DouyinJourneyModelDeviceTest {
                 c.runControlStore.setMode(controls.mode)
                 c.runControlStore.setReasoning(controls.reasoning)
                 c.runControlStore.setBudgets(controls.budgets)
-                c.providerService.delete(provider)
                 // Keep the synthetic session and trajectory until the owned VM evidence is exported.
             }
         }

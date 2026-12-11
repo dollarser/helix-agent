@@ -15,16 +15,23 @@ import com.hilex.app.chat.sseResponse
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
 import com.hilex.app.diagnostics.DiagnosticFilter
-import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.ScriptedTaskModelServer
 import com.hilex.app.ui.container
+import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
+import com.hilex.core.model.NormalizedEndpoint
+import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.provider.api.wire.WireBody
 import com.hilex.provider.api.wire.WireClient
 import com.hilex.provider.api.wire.WireRequest
@@ -119,10 +126,38 @@ class ModelRequestRecoveryDeviceTest {
         }
     }
 
-    // Own the entire fixture lifecycle and assert its durable effects.
+    private fun withProbedProvider(block: suspend (String, String, String) -> Unit) =
+        runBlocking {
+            compose.resetDeterministicUiState()
+            ScriptedTaskModelServer().use { peer ->
+                peer.start()
+                val endpoint = "http://127.0.0.1:${peer.port}/v1"
+                val model = ScriptedTaskModelServer.MODEL_ID
+                val provider =
+                    c.providerService.create(
+                        ProviderDraft(
+                            null,
+                            "Recovery fixture",
+                            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                            NormalizedEndpoint.parse(endpoint),
+                            model,
+                            "{}",
+                            false,
+                        ),
+                        null,
+                    )
+                try {
+                    check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+                    block(provider, model, "$endpoint/chat/completions")
+                } finally {
+                    c.providerService.delete(provider)
+                }
+            }
+        }
+
     @Suppress("LongMethod", "CyclomaticComplexMethod", "SpreadOperator")
     private fun runCase(outcome: String) =
-        runBlocking {
+        withProbedProvider { provider, modelId, generationUrl ->
             (compose.activity.application as HelixApplication).runtimeRecoveryReady.await()
             check(
                 c.storage.turns
@@ -135,7 +170,7 @@ class ModelRequestRecoveryDeviceTest {
                     .toString()
                     .replace("-", "")
                     .take(8)
-            val name = "diagnostics.step_$suffix"
+            val name = "diagnostics_step_$suffix"
             val executions = AtomicInteger()
             val schema = Json.parseToJsonElement("""{"type":"object","properties":{"index":{"type":"integer"}}}""")
             c.toolPipeline.registry.register(
@@ -165,15 +200,15 @@ class ModelRequestRecoveryDeviceTest {
             val session =
                 c.chatService.createSession(
                     "Synthetic model recovery $outcome $suffix",
-                    BuiltInModel.PROVIDER_ID,
-                    BuiltInModel.MODEL_ID,
+                    provider,
+                    modelId,
                 )
             val factoryField =
                 c.providerService.javaClass
                     .getDeclaredField("factory")
                     .apply { isAccessible = true }
             val factory = requireNotNull(factoryField.get(c.providerService))
-            val wireField = factory.javaClass.getDeclaredField("builtInWire").apply { isAccessible = true }
+            val wireField = factory.javaClass.getDeclaredField("wire").apply { isAccessible = true }
             val original = wireField.get(factory)
             val requests = AtomicInteger()
             var closed = false
@@ -181,7 +216,7 @@ class ModelRequestRecoveryDeviceTest {
                 factory,
                 object : WireClient {
                     override suspend fun open(request: WireRequest): WireResponse {
-                        if (closed || request.url != BuiltInModel.GENERATION_URL ||
+                        if (closed || request.url != generationUrl ||
                             suffix !in request.body?.toString(Charsets.UTF_8).orEmpty()
                         ) {
                             throw IOException("OWNED_FIXTURE_ONLY")
@@ -224,7 +259,12 @@ class ModelRequestRecoveryDeviceTest {
                 },
             )
             try {
-                check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
+                check(c.profileStore.profile == SafetyProfile.ADVANCED)
+                c.sessionPermissionEdit.saveSessionConfig(
+                    session,
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    System.currentTimeMillis(),
+                )
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
                 val input =
                     ChatSubmission(
@@ -249,7 +289,7 @@ class ModelRequestRecoveryDeviceTest {
                 val models = c.storage.modelCalls.listByTurn(turn.id)
                 val diagnostics =
                     runLog(DiagnosticFilter(turnId = turn.id, source = "model"))
-                        .filter { it.event in setOf("model.failure", "model.automatic_retry") }
+                        .filter { it.event in setOf("model.failure", "model.retry_scheduled") }
                 val expectedRequests = if (outcome == "auth") 1 else 18
                 assertEquals(expectedRequests, requests.get())
                 assertEquals(expectedRequests, models.size)
@@ -258,7 +298,7 @@ class ModelRequestRecoveryDeviceTest {
                 assertTrue(calls.all { it.state == "COMPLETED" })
                 assertEquals(
                     if (outcome == "auth") 0 else 5,
-                    diagnostics.count { it.event == "model.automatic_retry" },
+                    diagnostics.count { it.event == "model.retry_scheduled" },
                 )
                 assertEquals(if (outcome == "success") "COMPLETED" else "FAILED", turn.state)
                 compose.waitUntil(10_000) {
@@ -319,7 +359,8 @@ class ModelRequestRecoveryDeviceTest {
                         "model-request-recovery",
                     ).apply { mkdirs() }
                 val exported = File(directory, "$outcome-trace.jsonl")
-                val checkCancelled = { coroutineContext.ensureActive() }
+                val context = kotlinx.coroutines.currentCoroutineContext()
+                val checkCancelled = { context.ensureActive() }
                 val appVersion =
                     requireNotNull(
                         compose.activity.packageManager
@@ -349,10 +390,18 @@ class ModelRequestRecoveryDeviceTest {
                         .map { JSONObject(it) }
                         .filter { it.getString("type") == "model_call" }
                         .associateBy { it.getString("recordId") }
-                for (model in models) {
+                val scheduled = diagnostics.filter { it.event == "model.retry_scheduled" }
+                for ((index, model) in models.withIndex()) {
                     val data = exportedModels.getValue("model_call:${model.id}").getJSONObject("data")
                     val exportedFailure = if (data.isNull("failureFacts")) null else data.getString("failureFacts")
                     assertEquals(model.failureFacts, exportedFailure)
+                    if (index in 12..16) {
+                        val facts = JSONObject(requireNotNull(exportedFailure))
+                        assertEquals("RETRY_PLANNED", facts.getString("recoveryDecision"))
+                        assertEquals(index - 11, facts.getInt("attempt"))
+                        val handoff = scheduled.single { it.modelCallId == model.id }
+                        assertEquals(models[index + 1].id, JSONObject(handoff.body).getString("nextModelCallId"))
+                    }
                 }
                 assertEquals(
                     models.count { it.failureFacts != null },

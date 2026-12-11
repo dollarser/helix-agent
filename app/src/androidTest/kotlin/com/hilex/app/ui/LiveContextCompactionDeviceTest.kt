@@ -7,7 +7,9 @@ import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.chat.ChatToolMessageEncoder
 import com.hilex.app.chat.SessionTools
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.app.test.startFixtureTurn
@@ -21,8 +23,6 @@ import com.hilex.core.model.Clock
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.NoCancellation
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.Sha256
 import com.hilex.core.model.ToolCallId
@@ -38,7 +38,6 @@ import com.hilex.core.storage.content.ContentRef
 import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.storage.entity.MessageEntity
 import com.hilex.core.storage.repository.ToolCallOrigin
-import com.hilex.provider.api.ProbeOutcome
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
@@ -49,13 +48,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
 
-/** Explicit, keyless loopback service fixture. Never reads any user's provider or conversation. */
+/** Built-in context discovery and compaction in an owned conversation. */
 class LiveContextCompactionDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val referenceSources = mutableListOf<String>()
@@ -64,34 +62,17 @@ class LiveContextCompactionDeviceTest {
     @Suppress("LongMethod") // Live provider lifecycle, persistence and follow-up are one acceptance boundary.
     fun realMetadataAndSummaryPreserveTheOriginalConstraint() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            val port = args.getString("contextPort")?.toIntOrNull()
-            val model = args.getString("contextModel")
-            assumeTrue("Explicit keyless model fixture required", port != null && model != null)
-            requireNotNull(port)
-            requireNotNull(model)
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             compose.resetDeterministicUiState()
             val container = compose.container()
             val service = container.providerService
             val chat = container.chatService
             val storage = container.storage
             val previous = chat.runControl.value
-            val provider =
-                service.create(
-                    ProviderDraft(
-                        null,
-                        "Live context fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var session: String? = null
             try {
-                check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
                 val settings = service.discoverContextWindow(provider, model)
                 assertTrue("Server must declare a numeric context window", settings.serverWindow != null)
                 println("LIVE_CONTEXT_WINDOW=${settings.window}")
@@ -204,7 +185,6 @@ class LiveContextCompactionDeviceTest {
                 }
                 referenceSources.forEach { storage.deleteSessionPermanently(it) }
                 referenceSources.clear()
-                service.delete(provider)
             }
         }
 

@@ -30,6 +30,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
@@ -37,6 +39,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hilex.app.FloatingChatActivity
 import com.hilex.app.HelixApplication
+import com.hilex.app.MainActivity
 import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.chat.toolCallStream
 import com.hilex.app.language.AppLanguageStore
@@ -49,11 +52,14 @@ import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentationFactory
+import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.extensions.plugin.PluginConversationLaunchResult
 import com.hilex.extensions.plugin.PluginTaskIdentity
 import com.hilex.provider.api.ProbeOutcome
+import com.hilex.tools.deviceaccess.DeviceAccess
 import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -83,6 +89,125 @@ class FloatingChatJourneyDeviceTest {
     @Test fun floatingConversationUsesSelectedModelAndReturnsToSameHistory() = journey(accessibilityOnly = false)
 
     @Test fun accessibilityWindowRestoresCompletedConversationWithoutDrawOverlays() = journey(accessibilityOnly = true)
+
+    @Test fun backgroundedMainActivityOffersEntryBeforeFirstToolAndAfterCompletion() =
+        withFloatingSession { id, _, server ->
+            val automation =
+                InstrumentationRegistry
+                    .getInstrumentation()
+                    .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            val mode = overlayMode(automation)
+            val flags = automation.serviceInfo.flags
+            val plugin = container.pluginService.list().single { it.native?.pluginId == "mobile-use" }
+            val selection = MobileUseEvaluationSelection(app)
+            val requested = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            try {
+                assertTrue(
+                    "Shizuku must be ready and granted",
+                    DeviceAccess.shizukuReady() && DeviceAccess.shizukuGranted(),
+                )
+                assertEquals(AutomationServiceState.DISABLED, AutomationPermissionCenter(app).serviceState())
+                shell(automation, "cmd appops set ${app.packageName} SYSTEM_ALERT_WINDOW allow")
+                assertTrue(android.provider.Settings.canDrawOverlays(app))
+                automation.serviceInfo =
+                    automation.serviceInfo.apply {
+                        this.flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                    }
+                container.pluginService.setEnabled(plugin.id, true)
+                selection.select(id, emptySet(), wholePhone = true)
+                selection.useMainDisplay()
+                server.scriptedChat = {
+                    requested.countDown()
+                    check(release.await(40, TimeUnit.SECONDS)) { "Main activity background check timed out" }
+                    textAnswerStream(ANSWER)
+                }
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    container.chatService.openSession(id)
+                    compose.waitUntil(10_000) { compose.onNodeWithTag("chat-input").isDisplayed() }
+                    verifyHomeJourney(id, scenario, automation, requested, release)
+                }
+            } finally {
+                release.countDown()
+                selection.close()
+                container.pluginService.setEnabled(plugin.id, plugin.enabled)
+                automation.serviceInfo = automation.serviceInfo.apply { this.flags = flags }
+                shell(automation, "cmd appops set ${app.packageName} SYSTEM_ALERT_WINDOW $mode")
+            }
+        }
+
+    private fun verifyHomeJourney(
+        id: String,
+        scenario: ActivityScenario<MainActivity>,
+        automation: UiAutomation,
+        requested: CountDownLatch,
+        release: CountDownLatch,
+    ) {
+        backgroundWithoutEntry(scenario, automation)
+        foregroundMain(scenario, automation)
+        compose.onNodeWithTag("chat-input").performTextInput(QUESTION)
+        compose.onNodeWithTag("chat-send").performClick()
+        assertTrue("Model request did not arrive", requested.await(15, TimeUnit.SECONDS))
+        val turn =
+            container.storage.turns
+                .listBySession(id)
+                .single()
+        assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        val homeAt = android.os.SystemClock.elapsedRealtime()
+        shell(automation, "input keyevent KEYCODE_HOME")
+        compose.waitUntil(10_000) {
+            nativeEntry(automation) != null
+        }
+        val visibleAfterMs = android.os.SystemClock.elapsedRealtime() - homeAt
+        android.util.Log.i("FloatingChatJourney", "First entry observed ${visibleAfterMs}ms after Home command")
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.CREATED }
+        release.countDown()
+        compose.waitUntil(20_000) {
+            container.storage.turns
+                .resolve(turn.id)
+                .state == "COMPLETED"
+        }
+        assertEquals(Lifecycle.State.CREATED, scenario.state)
+        assertTrue(floatingTasks().isEmpty())
+        assertResumeAfterCompletion(PluginTaskIdentity(id, turn.id), automation)
+        waitForAnswer()
+        assertTrue(container.chatService.isCurrentConversation(id))
+        collapse()
+        compose.waitUntil(10_000) { nativeEntry(automation, "关闭入口") != null }
+        assertTrue(requireNotNull(nativeEntry(automation, "关闭入口")).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        compose.waitUntil(5_000) { nativeEntry(automation) == null }
+        assertEntryStaysHidden(automation)
+
+        foregroundMain(scenario, automation)
+        compose.onNodeWithTag("chat-input").performTextInput("请在主屏会话中完成")
+        compose.onNodeWithTag("chat-send").performClick()
+        compose.waitUntil(20_000) {
+            container.storage.turns.listBySession(id).let { turns ->
+                turns.size == 2 && turns.all { it.state == "COMPLETED" }
+            } && !container.chatService.screen.value.isSending
+        }
+        backgroundWithoutEntry(scenario, automation)
+    }
+
+    private fun backgroundWithoutEntry(
+        scenario: ActivityScenario<MainActivity>,
+        automation: UiAutomation,
+    ) {
+        shell(automation, "input keyevent KEYCODE_HOME")
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.CREATED }
+        assertEntryStaysHidden(automation)
+    }
+
+    private fun foregroundMain(
+        scenario: ActivityScenario<MainActivity>,
+        automation: UiAutomation,
+    ) {
+        val activity = ComponentName(app, MainActivity::class.java).flattenToShortString()
+        val launcher = "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
+        shell(automation, "am start $launcher -f 0x10200000 -n $activity")
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.RESUMED }
+        compose.waitUntil(10_000) { compose.onNodeWithTag("chat-input").isDisplayed() }
+    }
 
     @Test fun switchingConversationBetweenFloatingCreateAndResumeFailsLaunch() {
         val chat = container.chatService
@@ -164,8 +289,60 @@ class FloatingChatJourneyDeviceTest {
         }
     }
 
-    @Suppress("LongMethod")
     private fun journey(accessibilityOnly: Boolean) =
+        withFloatingSession { id, provider, server ->
+            val storage = container.storage
+            answerFromNativeOverlay(id, server, accessibilityOnly) { task ->
+                open(task)
+                compose.onNodeWithTag("chat-send").assertIsNotEnabled()
+                selectModel(provider)
+                server.scriptedChat = { textAnswerStream(ANSWER) }
+                enterDraft()
+                collapse()
+                open(task)
+                compose.onNodeWithTag("chat-input").assertTextContains(QUESTION)
+                // Restoring the visible text precedes attachment reconciliation and send readiness.
+                compose.waitUntil(5_000) {
+                    compose
+                        .onAllNodes(
+                            hasTestTag("chat-send") and isEnabled(),
+                        ).fetchSemanticsNodes()
+                        .isNotEmpty()
+                }
+                compose.onNodeWithTag("chat-send").performClick()
+                compose.waitUntil(20_000) {
+                    storage.turns.listBySession(id).let {
+                        it.size == 2 &&
+                            it.all { turn -> turn.state == "COMPLETED" }
+                    }
+                }
+                val request = Json.parseToJsonElement(requireNotNull(server.lastChatRequest.get())).jsonObject
+                assertEquals(NEXT_MODEL, request.getValue("model").jsonPrimitive.content)
+                assertTrue(
+                    request.getValue("messages").jsonArray.any {
+                        it.jsonObject["role"]?.jsonPrimitive?.content ==
+                            "user" &&
+                            it.jsonObject["content"].toString().contains(
+                                kotlinx.serialization.json
+                                    .JsonPrimitive(
+                                        QUESTION,
+                                    ).toString()
+                                    .removeSurrounding("\""),
+                            )
+                    },
+                )
+                waitForAnswer()
+                collapse()
+                open(task)
+                waitForAnswer()
+                assertEquals(NEXT_MODEL, storage.sessions.resolve(id).modelId)
+                assertEquals(2, storage.turns.listBySession(id).size)
+                verifyExplicitSkip(id, server)
+                collapse()
+            }
+        }
+
+    private fun withFloatingSession(verify: suspend (String, String, LoopbackModelServer) -> Unit) =
         runBlocking {
             val service = container.providerService
             val chat = container.chatService
@@ -199,54 +376,7 @@ class FloatingChatJourneyDeviceTest {
                     )
                     chat.openSession(id)
                     compose.waitUntil(10_000) { chat.screen.value.openSessionId == id }
-                    answerFromNativeOverlay(id, server, accessibilityOnly) { task ->
-                        open(task)
-                        compose.onNodeWithTag("chat-send").assertIsNotEnabled()
-                        selectModel(provider)
-                        server.scriptedChat = { textAnswerStream(ANSWER) }
-                        enterDraft()
-                        collapse()
-                        open(task)
-                        compose.onNodeWithTag("chat-input").assertTextContains(QUESTION)
-                        // Restoring the visible text precedes attachment reconciliation and send readiness.
-                        compose.waitUntil(5_000) {
-                            compose
-                                .onAllNodes(
-                                    hasTestTag("chat-send") and isEnabled(),
-                                ).fetchSemanticsNodes()
-                                .isNotEmpty()
-                        }
-                        compose.onNodeWithTag("chat-send").performClick()
-                        compose.waitUntil(20_000) {
-                            storage.turns.listBySession(id).let {
-                                it.size == 2 &&
-                                    it.all { turn -> turn.state == "COMPLETED" }
-                            }
-                        }
-                        val request = Json.parseToJsonElement(requireNotNull(server.lastChatRequest.get())).jsonObject
-                        assertEquals(NEXT_MODEL, request.getValue("model").jsonPrimitive.content)
-                        assertTrue(
-                            request.getValue("messages").jsonArray.any {
-                                it.jsonObject["role"]?.jsonPrimitive?.content ==
-                                    "user" &&
-                                    it.jsonObject["content"].toString().contains(
-                                        kotlinx.serialization.json
-                                            .JsonPrimitive(
-                                                QUESTION,
-                                            ).toString()
-                                            .removeSurrounding("\""),
-                                    )
-                            },
-                        )
-                        waitForAnswer()
-                        collapse()
-                        open(task)
-                        waitForAnswer()
-                        assertEquals(NEXT_MODEL, storage.sessions.resolve(id).modelId)
-                        assertEquals(2, storage.turns.listBySession(id).size)
-                        verifyExplicitSkip(id, server)
-                        collapse()
-                    }
+                    verify(id, provider, server)
                 } finally {
                     floatingTasks().forEach { it.finishAndRemoveTask() }
                     chat.stop()
@@ -280,7 +410,7 @@ class FloatingChatJourneyDeviceTest {
         try {
             val grant = if (accessibilityOnly) "deny" else "allow"
             shell(automation, "cmd appops set ${app.packageName} SYSTEM_ALERT_WINDOW $grant")
-            if (accessibilityOnly) backend.connect()
+            if (accessibilityOnly) backend.connectAccessibilityOnly()
             assertEquals(!accessibilityOnly, android.provider.Settings.canDrawOverlays(app))
             automation.serviceInfo =
                 automation.serviceInfo.apply {
@@ -403,9 +533,12 @@ class FloatingChatJourneyDeviceTest {
         automation: UiAutomation,
     ) {
         tapNativeEntry(automation)
-        compose.waitUntil(
-            10_000,
-        ) { compose.onAllNodesWithContentDescription(COLLAPSE).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose
+                .onAllNodesWithContentDescription(COLLAPSE)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .isNotEmpty()
+        }
         assertEquals(
             task.turnId,
             container.storage.turns
@@ -499,19 +632,31 @@ class FloatingChatJourneyDeviceTest {
         }
     }
 
-    private fun tapNativeEntry(automation: UiAutomation) {
-        fun nativeButton() =
-            automation.windows
+    private fun assertEntryStaysHidden(automation: UiAutomation) {
+        val start = android.os.SystemClock.elapsedRealtime()
+        do {
+            assertTrue("Unexpected floating entry", nativeEntry(automation) == null)
+            assertTrue(floatingTasks().isEmpty())
+            android.os.SystemClock.sleep(50)
+        } while (android.os.SystemClock.elapsedRealtime() - start < 2_000)
+    }
+
+    private fun nativeEntry(
+        automation: UiAutomation,
+        label: String = "查看会话",
+    ) = automation.windows
+        .asSequence()
+        .flatMap {
+            it.root
+                ?.findAccessibilityNodeInfosByText(
+                    label,
+                ).orEmpty()
                 .asSequence()
-                .flatMap {
-                    it.root
-                        ?.findAccessibilityNodeInfosByText(
-                            "查看会话",
-                        ).orEmpty()
-                        .asSequence()
-                }.firstOrNull { it.isVisibleToUser && it.isClickable && it.packageName == app.packageName }
-        compose.waitUntil(10_000) { nativeButton() != null }
-        assertTrue(requireNotNull(nativeButton()).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        }.firstOrNull { it.isVisibleToUser && it.isClickable && it.packageName == app.packageName }
+
+    private fun tapNativeEntry(automation: UiAutomation) {
+        compose.waitUntil(10_000) { nativeEntry(automation) != null }
+        assertTrue(requireNotNull(nativeEntry(automation)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
     private fun sendChoiceNow(

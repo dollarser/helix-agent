@@ -15,12 +15,10 @@ import com.hilex.app.test.pendingApprovalIdsOn
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ApprovalDecision
-import com.hilex.core.model.ApprovalWaitCancelledException
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
-import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
@@ -59,20 +57,16 @@ import com.hilex.feature.conversation.R as ConversationR
 /**
  * HXA-036 device acceptance (verification-matrix row `:app:connectedConsumerDebugAndroidTest`):
  * the production pipeline (real Room + the storage-backed broker + the real dispatcher,
- * driven through the chat service's per-call entry [com.hilex.feature.conversation.application.ChatService.dispatchToolCall]
+ * driven through [com.hilex.app.application.tools.ToolExecution.dispatchToolCall]
  * — persist the tool_call row with canonical args, dispatch, settle) enforces the mandated
  * invariants end to end, and the audit page's storage carries only redacted rows:
  *
- * - B1 切换 Profile 不改变待审批决定: a pending card (real approval record) is untouched
- *   by a profile-source change; on the consumer variant the store refuses ADVANCED
- *   outright (HXA-028 / ADR-0005) and the pending record's binding hash is invariant.
+ * - B1 The pending approval in this channel retains its request binding until the user denies it.
  * - B2 拒绝后同动作不重复弹卡: after a user denial, an identical re-dispatch in the same
  *   turn is rejected SAME_TURN_DENIED with NO second approval record (no second card);
  *   the audit rows for both dispatches are redacted (no argument body).
- * - B3 停止不改变待审批记录: a turn stop while the card is pending CANCELS the blocked
- *   dispatch (ApprovalWaitCancelledException), leaves the record PENDING (no decision was
- *   made — it expires with its window and can never mint) and settles the call row with
- *   its durable CANCELLED outcome (doc 11: every queued call gets one).
+ * - B3 Stopping a turn with a pending approval cancels the turn and call without execution.
+ *   The approval remains undecided and unconsumed and rejects a late decision.
  */
 @RunWith(AndroidJUnit4::class)
 class ApprovalFlowDeviceTest {
@@ -145,14 +139,7 @@ class ApprovalFlowDeviceTest {
 
     @After
     fun settleAbandonedApprovals() {
-        // Backstop: a test that died mid-approval (any assertion before its deny/approve)
-        // leaves its dispatch BLOCKED in the broker, holding an EXCLUSIVE scheduler slot
-        // (every non-read call is a full barrier) for the process lifetime — every later
-        // dispatch in this process would then wait on admission forever (no approval
-        // record, no card: the "no pending approval record" cascade seen in the full
-        // developer suite). Cancel any approval still pending on this class's seeded
-        // session and wait for its dispatch to settle (CANCELLED) so the slot is free
-        // before the next test starts.
+        // Release broker waits left by a failed test before restoring the previous session.
         container.storage.pendingApprovalIdsOn(sessionId).forEach { container.toolPipeline.broker.cancel(it) }
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline &&
@@ -232,15 +219,6 @@ class ApprovalFlowDeviceTest {
             error[0]?.let { throw it }
             return outcome[0] ?: error("no outcome")
         }
-
-        fun joinError(): Throwable {
-            val finished = latch.await(30, TimeUnit.SECONDS)
-            assertTrue(
-                "dispatch must finish (thread still blocked — pool exhausted or wait never ended)",
-                finished,
-            )
-            return error[0] ?: error("no error was thrown")
-        }
     }
 
     /**
@@ -269,7 +247,7 @@ class ApprovalFlowDeviceTest {
         assertNull("the record must still be pending", pendingRecord.decision)
         val hashBefore = pendingRecord.bindingHash
 
-        // Full Developer capability availability must never resolve a pending approval.
+        // The build channel selects the profile. The approval still awaits a user decision.
         assertEquals(ChannelCapabilities.PROFILE, container.profileStore.profile)
 
         val recordAfter = container.storage.approvals.resolve(approvalId)

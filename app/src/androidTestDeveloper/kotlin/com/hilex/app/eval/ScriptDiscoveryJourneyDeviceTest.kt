@@ -69,13 +69,17 @@ class ScriptDiscoveryJourneyDeviceTest {
             val input = File(root, "samples.txt")
             val backend = OwnedAccessibilityBackend(app)
             val phrase = "Amber meadow ${UUID.randomUUID().toString().take(8)}"
-            val goal = "Open the practice card ${UUID.randomUUID()}"
+            val goal = "open-practice-card-${UUID.randomUUID()}"
             val recipe =
                 WorkflowIsolationFixture(
                     app,
                     fixture,
                     goal,
-                    "Open Practice and select the card. Exact success phrase: $phrase",
+                    workflowSkillMarkdown(
+                        goal,
+                        "Open the practice card.",
+                        "Open Practice and select the card. Exact success phrase: $phrase",
+                    ),
                 )
             try {
                 native.setEnabled(false)
@@ -86,7 +90,7 @@ class ScriptDiscoveryJourneyDeviceTest {
                     System.currentTimeMillis(),
                 )
                 if (case == "workflow") {
-                    backend.connect()
+                    backend.connectForMobileTools()
                     c.pluginService.setEnabled(plugin.id, true)
                     recipe.prepare(org.json.JSONObject())
                     check(selectMobileUseForTest(session, setOf(fixture), false))

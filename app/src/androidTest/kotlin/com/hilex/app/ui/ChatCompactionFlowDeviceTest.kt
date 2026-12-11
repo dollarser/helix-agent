@@ -1,9 +1,18 @@
 package com.hilex.app.ui
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.agent.TurnStartSpec
@@ -26,13 +35,16 @@ import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.provider.api.ProbeOutcome
 import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -117,9 +129,9 @@ class ChatCompactionFlowDeviceTest {
         return goal to turn.id
     }
 
-    @Test fun automaticSummaryContinuesTheOriginalRequest() = exercise(manual = false)
+    @Test fun automaticSummaryContinuesTheOriginalRequest() = exercise(manual = false, verifyTimeline = true)
 
-    @Test fun manualSummaryUsesOneCallAndKeepsAllOriginalMessages() = exercise(manual = true)
+    @Test fun manualSummaryUsesOneCallAndKeepsAllOriginalMessages() = exercise(manual = true, verifyTimeline = true)
 
     @Test fun cancelledSummaryKeepsThePreviousHistory() = exercise(manual = true, cancel = true)
 
@@ -128,16 +140,18 @@ class ChatCompactionFlowDeviceTest {
     @Test fun goalSummaryRecordsUsageAcrossModelCalls() = exercise(manual = false, goal = true)
 
     @Test fun admissibleContinuationCanExceedTheWindowInCumulativeUsage() =
-        exercise(manual = false, highCumulativeUsage = true)
+        exercise(manual = false, continuation = Continuation.HIGH_CUMULATIVE_USAGE)
 
     @Test fun oversizedContinuationStopsAfterCheckpointBeforeProviderDispatch() =
         exercise(
             manual = false,
-            oversized = true,
+            continuation = Continuation.OVERSIZED,
         )
 
     @Test fun failedSummaryRetriesOnceThroughTheRealProviderAndKeepsAccounting() =
         exercise(manual = false, failSummary = true)
+
+    private enum class Continuation { NORMAL, HIGH_CUMULATIVE_USAGE, OVERSIZED }
 
     @Suppress("LongMethod", "CyclomaticComplexMethod") // Shared fixture teardown for five production-path outcomes.
     private fun exercise(
@@ -146,9 +160,11 @@ class ChatCompactionFlowDeviceTest {
         outputTokens: Long = 4096,
         goal: Boolean = false,
         failSummary: Boolean = false,
-        highCumulativeUsage: Boolean = false,
-        oversized: Boolean = false,
+        continuation: Continuation = Continuation.NORMAL,
+        verifyTimeline: Boolean = false,
     ) = runBlocking {
+        val highCumulativeUsage = continuation == Continuation.HIGH_CUMULATIVE_USAGE
+        val oversized = continuation == Continuation.OVERSIZED
         compose.resetDeterministicUiState()
         val container = compose.container()
         val chat = container.chatService
@@ -188,6 +204,11 @@ class ChatCompactionFlowDeviceTest {
                                 30
                             },
                     ),
+                )
+                storage.sessionPermissionConfigs.setForSession(
+                    session,
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    System.currentTimeMillis(),
                 )
                 seed(session, latestRepetitions = if (oversized) 3400 else 600)
                 val originals =
@@ -322,9 +343,17 @@ class ChatCompactionFlowDeviceTest {
                         compose.waitUntil(10_000) { chat.screen.value.contextUsage.estimatedAfterCompaction }
                         assertTrue(chat.screen.value.contextUsage.estimatedAfterCompaction)
                     } else {
-                        assertTrue(server.lastChatRequest.get()!!.contains("UNTRUSTED_HISTORY_SUMMARY"))
-                        assertTrue(server.lastChatRequest.get()!!.contains("Continue with the current request."))
+                        assertContinuationMessages(requireNotNull(server.lastChatRequest.get()))
                     }
+                }
+                if (verifyTimeline) {
+                    assertCompactedTimeline(originals)
+                    compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+                    chat.closeSession()
+                    compose.waitUntil(10_000) { chat.screen.value.openSessionId != session }
+                    compose.clickHistoryItem("chat-session-$session")
+                    compose.waitUntil(10_000) { chat.screen.value.openSessionId == session }
+                    assertCompactedTimeline(originals)
                 }
                 if (!cancel && !oversized) assertNull(turn.errorCode)
                 assertEquals(budgets, TurnBudgets.parse(storage.turnRuntimeRecords.resolve(turn.id).budgetsJson))
@@ -341,6 +370,44 @@ class ChatCompactionFlowDeviceTest {
                 service.delete(provider)
             }
         }
+    }
+
+    private fun assertContinuationMessages(request: String) {
+        val messages =
+            Json
+                .parseToJsonElement(request)
+                .jsonObject
+                .getValue("messages")
+                .jsonArray
+                .map { it.jsonObject }
+        val summary =
+            messages.single {
+                it.getValue("role").jsonPrimitive.content == "assistant" &&
+                    it
+                        .getValue("content")
+                        .jsonPrimitive.content
+                        .startsWith("[UNTRUSTED_HISTORY_SUMMARY:")
+            }
+        val notice = compose.activity.getString(com.hilex.feature.conversation.R.string.chat_context_compaction_notice)
+        val contents = (messages - summary).map { it.getValue("content").jsonPrimitive.content }
+        assertTrue(contents.any { "Continue with the current request." in it })
+        assertFalse(contents.any { "constraint-0" in it || "answer-0" in it })
+        assertFalse(messages.any { notice in it.getValue("content").jsonPrimitive.content })
+    }
+
+    private fun assertCompactedTimeline(originals: Map<String, String?>) {
+        val notice = compose.activity.getString(com.hilex.feature.conversation.R.string.chat_context_compaction_notice)
+        val timeline = compose.onNodeWithTag("chat-timeline")
+        timeline.performScrollToNode(hasText(notice))
+        compose.onAllNodesWithText(notice).assertCountEquals(1)
+        compose.onNodeWithText(notice).assertIsDisplayed()
+        // Start browsing as a user: jumping straight to a lazy key does not pause following the latest row.
+        timeline.performTouchInput { swipeDown() }
+        compose.onNodeWithTag("chat-scroll-latest").assertIsDisplayed()
+        timeline.performScrollToKey(originals.entries.single { it.value == "answer-0" }.key)
+        compose.onNodeWithText("answer-0").assertIsDisplayed()
+        timeline.performScrollToKey(originals.entries.single { it.value?.startsWith("constraint-0 ") == true }.key)
+        compose.onNodeWithText("constraint-0", substring = true).assertIsDisplayed()
     }
 
     private fun seed(

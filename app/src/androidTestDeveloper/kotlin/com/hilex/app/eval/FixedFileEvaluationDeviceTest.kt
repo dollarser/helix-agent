@@ -6,10 +6,7 @@ import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
@@ -17,7 +14,6 @@ import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.entity.TurnEntity
 import com.hilex.core.workspace.FileScopePath
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -58,46 +54,21 @@ class FixedFileEvaluationDeviceTest {
                 corpus.toString(Charsets.UTF_8).lines().filter {
                     it.startsWith("file-") && (selected == null || it.substringBefore('\t') == selected)
                 }
-            val providers = mutableMapOf<ProviderProtocol, String>()
+            val model = config.getValue("model").jsonPrimitive.content
+            val provider = fixedBuiltInProvider(app, model)
             val previous = container.chatService.runControl.value
             try {
                 rows.forEach { line ->
                     val cells = line.split('\t')
-                    val protocol = evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3]))
-                    val model = config.getValue("model").jsonPrimitive.content
-                    val provider =
-                        accountCoreProvider(app, model) ?: providers[protocol] ?: createProvider(protocol, model)
-                            .also { providers[protocol] = it }
-                    runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
+                    runCase(cells, provider, model)
                 }
             } finally {
                 container.chatService.stop()
                 container.chatService.closeSession()
                 container.chatService.setMode(previous.mode)
                 container.chatService.setTurnBudgets(previous.budgets)
-                providers.values.forEach { container.providerService.delete(it) }
             }
         }
-
-    private suspend fun createProvider(
-        protocol: ProviderProtocol,
-        model: String,
-    ): String {
-        val draft =
-            ProviderDraft(
-                null,
-                "HXA-100 files",
-                protocol,
-                NormalizedEndpoint.parse("http://10.0.2.2:${evaluationProviderPort()}/v1"),
-                model,
-                "{}",
-                false,
-            )
-        val id = container.providerService.create(draft, null)
-        val probe = container.providerService.runConnectionTest(id)
-        check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
-        return id
-    }
 
     private suspend fun runCase(
         cells: List<String>,
@@ -220,7 +191,7 @@ class FixedFileEvaluationDeviceTest {
                 put("turnState", turn?.state)
                 put("elapsedMs", turn?.let { (it.endedAt ?: System.currentTimeMillis()) - it.startedAt })
                 put("boundaryReached", ended)
-                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("datasetProtocol", cells[3])
                 val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
                 put("provider", config.getValue("provider"))
@@ -385,7 +356,7 @@ class FixedFileEvaluationDeviceTest {
         val result =
             buildJsonObject {
                 put("id", cells[0])
-                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))
@@ -431,7 +402,7 @@ class FixedFileEvaluationDeviceTest {
         val result =
             buildJsonObject {
                 put("id", cells[0])
-                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))

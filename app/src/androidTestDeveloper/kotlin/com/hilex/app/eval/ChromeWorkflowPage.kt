@@ -1,6 +1,5 @@
 package com.hilex.app.eval
 
-import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,10 +8,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.SocketTimeoutException
-import java.util.UUID
 
 /** Independent observations of the Chrome page, outside the model's tool results. */
 internal object ChromeWorkflowPage {
@@ -27,68 +22,28 @@ internal object ChromeWorkflowPage {
         return if (round == 1) "主题" else "搜索引擎"
     }
 
-    // A fresh loopback document per round: no network, Chrome internals or prior tab state required.
-    fun openBaseline(context: Context): String {
-        val marker = "Welcome ${UUID.randomUUID()}"
-        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
-            val path = "/${UUID.randomUUID()}"
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:${server.localPort}$path"))
-                    .setPackage(PACKAGE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-            )
-            val body = "<!doctype html><title>Start</title><h1>$marker</h1>".toByteArray()
-            awaitStartRequest(server, path, body)
-        }
-        return marker
-    }
-
-    private fun awaitStartRequest(
-        server: ServerSocket,
-        path: String,
-        body: ByteArray,
+    fun openBaseline(
+        context: Context,
+        document: ChromeStartDocument,
     ) {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(document.url))
+                .setPackage(PACKAGE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
         val deadline = SystemClock.elapsedRealtime() + 15_000
-        server.soTimeout = 1000
         while (SystemClock.elapsedRealtime() < deadline) {
-            try {
-                if (serveStart(server, path, body)) return
-            } catch (_: SocketTimeoutException) {
-                // Chrome may speculatively connect without sending a request.
-            }
+            if (document.serveNext()) return
         }
         error("Chrome did not request the owned start document")
     }
-
-    private fun serveStart(
-        server: ServerSocket,
-        path: String,
-        body: ByteArray,
-    ): Boolean =
-        server.accept().use { socket ->
-            socket.soTimeout = 1000
-            val reader = socket.getInputStream().bufferedReader()
-            if (reader.readLine()?.substringBeforeLast(' ') != "GET $path") return@use false
-            while (!reader.readLine().isNullOrEmpty()) Unit
-            val headers =
-                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\n" +
-                    "Connection: close\r\nContent-Length: ${body.size}\r\n\r\n"
-            socket.getOutputStream().apply {
-                write(headers.toByteArray())
-                write(body)
-                flush()
-            }
-            true
-        }
 
     fun observe(
         value: String,
         startMarker: String? = null,
     ): JSONObject {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-        if (android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
-        val root = automation.rootInActiveWindow
+        val root = fixtureAccessibilityService().rootInActiveWindow?.takeIf { it.refresh() }
         val state = JSONObject().put("package", root?.packageName?.toString().orEmpty())
         if (value == VERSION) {
             @Suppress("DEPRECATION") // The int overload also works on API 29.
@@ -124,17 +79,40 @@ internal object ChromeWorkflowPage {
                         it.isVisibleToUser
                     },
             )
-        return if (value == VERSION) {
-            observeVersion(state, root, page, bar == null)
-        } else {
-            val labels = if (value == "主题") listOf("深色", "浅色") else listOf("Google", "Bing", "必应", "百度")
-            val choices =
-                labels.filter { label ->
-                    root.findAccessibilityNodeInfosByText(label).any { it.isVisibleToUser }
-                }
-            val title = root.findAccessibilityNodeInfosByText(value).any { it.isVisibleToUser && it.text == value }
-            state.put("pageTitleVisible", title).put("visibleChoices", JSONArray(choices))
+        return when {
+            startMarker != null -> state
+            value == VERSION -> observeVersion(state, root, page, bar == null)
+            else -> observeSettings(state, root, value)
         }
+    }
+
+    private fun observeSettings(
+        state: JSONObject,
+        root: AccessibilityNodeInfo,
+        value: String,
+    ): JSONObject {
+        val theme = value == "主题"
+        val titles = if (theme) listOf(value, "Theme") else listOf(value, "Search engine")
+        val options =
+            if (theme) {
+                listOf(listOf("浅色", "Light"), listOf("深色", "Dark"), listOf("系统默认", "System default"))
+            } else {
+                listOf(
+                    listOf("Google"),
+                    listOf("Bing", "Microsoft Bing", "必应"),
+                    listOf("百度", "Baidu"),
+                    listOf("Yahoo!"),
+                    listOf("Yandex"),
+                    listOf("DuckDuckGo"),
+                )
+            }
+
+        fun visible(label: String) =
+            root.findAccessibilityNodeInfosByText(label).any {
+                it.isVisibleToUser && it.text?.toString() == label
+            }
+        val choices = options.mapNotNull { it.firstOrNull(::visible) }
+        return state.put("pageTitleVisible", titles.any(::visible)).put("visibleChoices", JSONArray(choices))
     }
 
     private fun observeStart(

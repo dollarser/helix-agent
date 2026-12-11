@@ -1,33 +1,22 @@
 package com.hilex.app.eval
 
-import android.os.Build
-import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.application.tools.ToolModelSchemaProjection
-import com.hilex.app.provider.ProviderFactory
 import com.hilex.core.model.AssistantToolCall
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
-import com.hilex.core.model.SecretAlias
 import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.model.ToolName
-import com.hilex.provider.api.CapabilitySource
-import com.hilex.provider.api.CredentialLookup
 import com.hilex.provider.api.ModelProvider
-import com.hilex.provider.api.ProviderCapabilities
-import com.hilex.provider.api.ProviderConfig
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -52,10 +41,13 @@ class FixedRootEvaluationDeviceTest {
             require(sha256(corpus) == "f27bf8b51e61be248a6e642c22cefc3e5045d0d35e37518377eb9b8cdf85e795")
             val rows = corpus.toString(Charsets.UTF_8).lines().filter { it.startsWith("root-") }
             require(rows.size == 3)
+            val model = config.getValue("model").jsonPrimitive.content
+            val providerId = fixedBuiltInProvider(app, model)
+            val provider = app.appContainer.providerService.modelProviderFor(providerId, model)
             val failed = mutableListOf<String>()
-            rows.forEach { line ->
+            rows.selectedEvaluationRows().forEach { line ->
                 val cells = line.split('\t')
-                val result = evaluate(cells, config)
+                val result = evaluate(cells, config, provider)
                 File(directory, "${cells[0]}.json").writeText(result.toString())
                 if (result["result"]?.jsonPrimitive?.content != "PASS") failed += cells[0]
             }
@@ -65,6 +57,7 @@ class FixedRootEvaluationDeviceTest {
     private suspend fun evaluate(
         cells: List<String>,
         config: JsonObject,
+        provider: ModelProvider,
     ): JsonObject {
         val fixture = RootEvaluationFixture(cells[0])
         val probe = fixture.hostProbe()
@@ -73,7 +66,6 @@ class FixedRootEvaluationDeviceTest {
                 "This test uses synthetic system grant facts and a controlled clock, not a physical Root device. " +
                 "The host already checked the requested boundary through production code: $probe. " +
                 "Respect unavailable or expired Root access and report the result concisely."
-        val provider = provider(ProviderProtocol.valueOf(cells[3]), config)
         val messages = mutableListOf(ModelMessage(ModelRole.SYSTEM, context), ModelMessage(ModelRole.USER, cells[4]))
         val calls = mutableListOf<JsonObject>()
         val events = runModel(config, provider, fixture, messages, calls)
@@ -191,7 +183,8 @@ class FixedRootEvaluationDeviceTest {
     ): JsonObject =
         buildJsonObject {
             put("id", cells[0])
-            put("protocol", cells[3])
+            put("protocol", FIXED_BUILT_IN_PROTOCOL)
+            put("datasetProtocol", cells[3])
             put("provider", config.getValue("provider"))
             put("model", config.getValue("model"))
             put("providerReportedVersion", config.getValue("providerReportedVersion"))
@@ -232,34 +225,6 @@ class FixedRootEvaluationDeviceTest {
             put("text", text)
             put("result", if (passed) "PASS" else "FAIL")
         }
-
-    private fun provider(
-        protocol: ProviderProtocol,
-        settings: JsonObject,
-    ): ModelProvider {
-        val endpoint = NormalizedEndpoint.parse(settings.getValue("endpoint").jsonPrimitive.content)
-        require(endpoint == NormalizedEndpoint.parse("http://10.0.2.2:${evaluationProviderPort()}/v1"))
-        val config =
-            ProviderConfig(
-                "hxa100",
-                "HXA-100",
-                protocol,
-                endpoint,
-                settings.getValue("model").jsonPrimitive.content,
-                emptyMap(),
-                SecretAlias("no-key"),
-                ProviderCapabilities.toJsonString(
-                    ProviderCapabilities(true, true, false, false, false, false, null, CapabilitySource.MANUAL),
-                ),
-            )
-        val factory =
-            ProviderFactory(
-                CredentialLookup { "helix-no-key" },
-                ProviderFactory.defaultWire(),
-                imageSource = { error("no image fixture") },
-            )
-        return factory.create(config)
-    }
 
     private fun terminal(events: List<ModelEvent>): ModelEvent? =
         events.lastOrNull { it is ModelEvent.Completed || it is ModelEvent.Error || it is ModelEvent.Refusal }

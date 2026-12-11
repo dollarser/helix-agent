@@ -7,6 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from instrumentation_junit import require_passed
 serial, destination = sys.argv[1:]
 out = Path(destination)
@@ -23,11 +24,10 @@ def command(args, path, timeout=360):
             return 124
 
 def instrument(flavor, classes, round_id, extra=()):
-    package = 'com.helix.agent' + ('.developer' if flavor == 'developer' else '')
-    subprocess.run([adb, '-s', serial, 'shell', 'pm', 'clear', package], check=True)
+    package = APPLICATION_IDS[flavor]
     log = out / f'{flavor}-{round_id}.txt'
     code = command([adb, '-s', serial, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', classes,
-                    *extra, package + '.test/com.helix.app.HelixAndroidJUnitRunner'], log)
+                    *extra, instrumentation_runner(package)], log)
     record = {'run': log.name, 'exit': code, 'passed': False}
     if code == 0:
         try:
@@ -41,7 +41,7 @@ def instrument(flavor, classes, round_id, extra=()):
         command([adb, '-s', serial, 'logcat', '-d'], out / f'{flavor}-{round_id}-logcat.txt', 30)
         subprocess.run([adb, '-s', serial, 'shell', 'am', 'force-stop', package], check=True)
 
-saf = 'com.helix.app.ui.FilesImportExportUiTest'
+saf = 'com.hilex.app.ui.FilesImportExportUiTest'
 for apk in ('app/build/outputs/apk/developer/debug/app-developer-debug.apk',
             'app/build/outputs/apk/androidTest/developer/debug/app-developer-debug-androidTest.apk'):
     subprocess.run([adb, '-s', serial, 'install', '-r', apk], check=True)

@@ -12,11 +12,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /** Exact resources created by one opt-in test; keep evidence/resources if its executor has not exited. */
-@Suppress("LongParameterList")
 internal suspend fun finishOwnedSkillModelRun(
     container: AppContainer,
     session: String?,
-    provider: String?,
     directory: Path,
     name: String,
     previousSession: String?,
@@ -43,14 +41,10 @@ internal suspend fun finishOwnedSkillModelRun(
                     it.key.source == SkillSource.USER_IMPORTED && it.key.name == name
                 }.forEach { container.skillRepository.removePermanentlyForPrivacy(it.key) }
         } finally {
-            try {
-                if (Files.exists(directory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                    Files.walk(directory).use { paths ->
-                        paths.sorted(Comparator.reverseOrder()).forEach(Files::delete)
-                    }
+            if (Files.exists(directory, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                Files.walk(directory).use { paths ->
+                    paths.sorted(Comparator.reverseOrder()).forEach(Files::delete)
                 }
-            } finally {
-                provider?.let { container.providerService.delete(it) }
             }
         }
     } finally {

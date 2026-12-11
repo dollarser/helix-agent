@@ -62,6 +62,7 @@ class ScrollBoundaryFixtureActivity : Activity() {
         setContentView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+                fitsSystemWindows = true
                 addView(receipt, LinearLayout.LayoutParams(-1, 100))
                 if (intent.getBooleanExtra("densePreview", false)) addDensePreview(this)
                 addView(scroll, LinearLayout.LayoutParams(-1, 500))
@@ -90,6 +91,28 @@ class ScrollBoundaryFixtureActivity : Activity() {
             params.columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
             grid.addView(label, params)
             index++
+        }
+        @Suppress("DEPRECATION")
+        val ready = intent.getParcelableExtra<android.os.ResultReceiver>("waitScopeReady")
+        if (ready != null) {
+            grid.viewTreeObserver.addOnPreDrawListener(
+                object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        grid.viewTreeObserver.removeOnPreDrawListener(this)
+                        var visible = 0
+                        for (i in 0 until grid.childCount) {
+                            val view = grid.getChildAt(i) as? TextView ?: continue
+                            if ("Wait duplicate target".equals(view.text) &&
+                                view.getGlobalVisibleRect(android.graphics.Rect())
+                            ) {
+                                visible++
+                            }
+                        }
+                        ready.send(visible, null)
+                        return true
+                    }
+                },
+            )
         }
         parent.addView(grid, LinearLayout.LayoutParams(-1, -2))
     }

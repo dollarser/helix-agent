@@ -104,7 +104,7 @@ class SkillUseRealModelDeviceTest {
             )
         val prompt =
             "Case $trial。仅查阅 Hilex 内置帮助：安装技能会不会自动执行附带脚本？" +
-                "请读取本次技能的 references/index.zh-CN.md，再按索引读取技能与连接器的中文章节，引用安装行为的原文和来源文件名。" +
+                "请读取本次技能的 references/zh-CN/index.md，再按索引读取技能与连接器的中文章节，引用安装行为的原文和来源文件名。" +
                 "不要联网查询，不安装或执行任何内容，不修改设置。"
         val request = ChatSubmission(session, 0, trial, prompt, skillActivations = listOf(activation))
         val first =

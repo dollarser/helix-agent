@@ -4,7 +4,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
 import com.hilex.core.agent.MAX_MODEL_TEXT_CHARS
 import com.hilex.feature.conversation.R
 import com.hilex.feature.conversation.application.ChatService
@@ -19,27 +18,13 @@ internal suspend fun accountCoreProvider(
     model: String,
 ): String? {
     if (!accountCoreEnabled()) return null
-    app.account.restore()
-    check(app.account.signedIn.value)
-    val provider =
-        app
-            .awaitAppContainer()
-            .storage.providerConfigs
-            .resolve(BuiltInModel.PROVIDER_ID)
-    check(provider.model == model)
-    app.awaitAppContainer().providerService.refreshModelCatalog(provider.id)
-    return provider.id
+    return fixedBuiltInProvider(app, model)
 }
 
 internal suspend fun ChatService.sendFixedEvalInput(
     session: String,
     text: String,
 ) {
-    if (!accountCoreEnabled()) {
-        sendTestMessage(session, text)
-        return
-    }
-
     awaitFixedSession(session)
     val input =
         ChatSubmission(

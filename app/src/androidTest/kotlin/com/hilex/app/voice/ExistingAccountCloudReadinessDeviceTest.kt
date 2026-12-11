@@ -419,11 +419,15 @@ class ExistingAccountCloudReadinessDeviceTest {
                     .toSet(),
             "recoveryDecision" to
                 setOf(
-                    "RETRY_SCHEDULED",
+                    "RETRY_PLANNED",
+                    "PARTIAL_REPLACEMENT_PLANNED",
                     "PROVIDER_RETRY_DISABLED",
                     "NOT_RETRYABLE",
-                    "PARTIAL_OR_TERMINAL_STREAM",
-                    "TECHNICAL_RECOVERY_EXHAUSTED",
+                    "TOOL_FRAGMENTS",
+                    "TERMINAL_STREAM",
+                    "PARTIAL_OUTPUT_INELIGIBLE",
+                    "REQUEST_EXCLUDED",
+                    "RETRY_LIMIT_REACHED",
                 ),
         )
 

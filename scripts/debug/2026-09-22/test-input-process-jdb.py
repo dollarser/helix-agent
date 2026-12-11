@@ -157,6 +157,9 @@ def main():
 
         boundary = boundary_class(321, spec)
         boundary.line = 3448
+        wrong_class = "Set breakpoint fixture.Class:3448\nBreakpoint hit: fixture.Other.start(), line=3,448 bci=1\n"
+        if boundary.hit_matches(wrong_class):
+            raise AssertionError("a hit in another class was accepted")
         processes[-1].stdout.feed("Breakpoint hit: fixture.Class.start(), line=3,448 bci=1\n")
         boundary.wait_hit()
         if boundary.close()["hit"] is not True:

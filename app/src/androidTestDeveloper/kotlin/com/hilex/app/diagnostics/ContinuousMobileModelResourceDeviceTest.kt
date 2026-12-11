@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Repeated real Qwen phone actions, independent business assertions and the existing physical resource bounds. */
+/** Repeated built-in model phone actions, independent business assertions and the existing physical resource bounds. */
 class ContinuousMobileModelResourceDeviceTest {
     /** Diagnostic only: retained physical descriptors are not an acceptance pass. */
     @Test
@@ -49,8 +49,6 @@ class ContinuousMobileModelResourceDeviceTest {
         org.junit.Assume.assumeTrue(duration != null)
         val seconds = requireNotNull(duration).toLong()
         require(seconds in 60..7200)
-        requireNotNull(args.getString("pluginSkillPort"))
-        requireNotNull(args.getString("pluginSkillModel"))
         var baseline: List<Long>? = null
         var baselineDescriptors = emptySet<String>()
         var started = 0L

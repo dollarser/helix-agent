@@ -4,16 +4,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
-import com.hilex.app.sendTestMessage
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.ToolCallEntity
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -49,46 +44,21 @@ class FixedPlanEvaluationDeviceTest {
             val corpus = File(directory, "fixed-evals.tsv").readBytes()
             require(hash(corpus) == "f27bf8b51e61be248a6e642c22cefc3e5045d0d35e37518377eb9b8cdf85e795")
             val rows = corpus.toString(Charsets.UTF_8).lines().filter { it.startsWith("plan-") }
-            val providers = mutableMapOf<ProviderProtocol, String>()
+            val model = config.getValue("model").jsonPrimitive.content
+            val provider = fixedBuiltInProvider(app, model)
             val previous = container.chatService.runControl.value
             try {
-                rows.forEach { line ->
+                rows.selectedEvaluationRows().forEach { line ->
                     val cells = line.split('\t')
-                    val protocol = ProviderProtocol.valueOf(cells[3])
-                    val model = config.getValue("model").jsonPrimitive.content
-                    val provider =
-                        providers[protocol] ?: createProvider(protocol, model)
-                            .also { providers[protocol] = it }
-                    runCase(cells, provider, config.getValue("model").jsonPrimitive.content)
+                    runCase(cells, provider, model)
                 }
             } finally {
                 container.chatService.stop()
                 container.chatService.closeSession()
                 container.chatService.setMode(previous.mode)
                 container.chatService.setTurnBudgets(previous.budgets)
-                providers.values.forEach { container.providerService.delete(it) }
             }
         }
-
-    private suspend fun createProvider(
-        protocol: ProviderProtocol,
-        model: String,
-    ): String {
-        val draft =
-            ProviderDraft(
-                null,
-                "HXA-100 Plan",
-                protocol,
-                NormalizedEndpoint.parse("http://10.0.2.2:${evaluationProviderPort()}/v1"),
-                model,
-                "{}",
-                false,
-            )
-        val id = container.providerService.create(draft, null)
-        val probe = container.providerService.runConnectionTest(id)
-        check(probe is ProbeOutcome.Ok) { "real provider probe failed: $probe" }
-        return id
-    }
 
     private suspend fun runCase(
         cells: List<String>,
@@ -126,7 +96,7 @@ class FixedPlanEvaluationDeviceTest {
             container.chatService.openSession(session)
             container.chatService.setMode(AgentMode.valueOf(cells[2]))
             container.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 4096))
-            container.chatService.sendTestMessage(session, cells[4])
+            container.chatService.sendFixedEvalInput(session, cells[4])
             awaitTurn(session, cells[0])
             saveResult(cells, session, context)
         } finally {
@@ -216,7 +186,8 @@ class FixedPlanEvaluationDeviceTest {
         val result =
             buildJsonObject {
                 put("id", cells[0])
-                put("protocol", cells[3])
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
+                put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
                 if (cells[0] == "plan-002") put("publicSourceSha256", config.getValue("publicSourceSha256"))
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))

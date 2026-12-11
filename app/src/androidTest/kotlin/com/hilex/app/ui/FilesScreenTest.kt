@@ -185,11 +185,21 @@ class FilesScreenTest {
                     "files-entry-rename",
                     "files-entry-delete",
                     "files-entry-move",
-                    copyTag,
-                    "files-entry-select",
-                    "files-copy-to-helix",
                 )) {
                     composeRule.onNodeWithTag(tag).assertExists()
+                }
+                val activity = composeRule.activity
+                composeRule
+                    .onNodeWithTag(copyTag)
+                    .assertTextContains(activity.getString(com.hilex.feature.conversation.R.string.files_copy))
+                composeRule
+                    .onNodeWithTag("files-entry-select")
+                    .assertTextContains(activity.getString(com.hilex.app.R.string.files_multi_select))
+                val sync = composeRule.onNodeWithTag("files-copy-to-helix")
+                if (name == "folder") {
+                    sync.assertDoesNotExist()
+                } else {
+                    sync.assertTextContains(activity.getString(com.hilex.app.R.string.files_copy_to_helix))
                 }
                 composeRule.onNodeWithTag("files-batch-copy").assertDoesNotExist()
                 Espresso.pressBack()

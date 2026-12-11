@@ -17,16 +17,20 @@ internal object LongPressReferenceInput {
             InstrumentationRegistry
                 .getInstrumentation()
                 .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        openFixtureDirectory { automation.rootInActiveWindow }
+    }
+
+    fun openFixtureDirectory(activeRoot: () -> AccessibilityNodeInfo?) {
         val deadline = SystemClock.uptimeMillis() + 5000
         while (SystemClock.uptimeMillis() < deadline) {
-            if (clickFixtureDirectory(automation)) return
+            if (clickAndRecycleFixtureRoot(activeRoot())) return
             SystemClock.sleep(100)
         }
         error("Test setup could not find the Podcasts directory")
     }
 
-    private fun clickFixtureDirectory(automation: UiAutomation): Boolean {
-        val root = automation.rootInActiveWindow ?: return false
+    private fun clickAndRecycleFixtureRoot(root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
         return try {
             clickFixtureDirectory(root)
         } finally {

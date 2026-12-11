@@ -7,10 +7,8 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.SystemClock
 import com.hilex.app.HelixApplication
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
@@ -48,12 +46,14 @@ class VisualInstallEvalService : Service() {
                 val app = application as HelixApplication
                 val container = app.appContainer
                 val selection = MobileUseEvaluationSelection(app)
-                var provider: String? = null
+                val provider = BuiltInModel.PROVIDER_ID
                 var session: String? = null
                 try {
                     check(!isInstalled()) { "fixture requires WeChat to be uninstalled" }
-                    provider = container.providerService.create(providerDraft(), null)
-                    check(container.providerService.runConnectionTest(provider, MODEL) is ProbeOutcome.Ok)
+                    app.account.restore()
+                    check(app.account.signedIn.value)
+                    val catalog = container.providerService.refreshModelCatalog(provider)
+                    check(catalog is com.hilex.provider.api.ModelCatalogResult.Listed && MODEL in catalog.models)
                     val capability = container.providerService.runCapabilityTest(provider, MODEL)
                     check(capability is ProbeOutcome.Ok && capability.capabilities.vision) {
                         "vision capability was not proved: $capability"
@@ -78,7 +78,6 @@ class VisualInstallEvalService : Service() {
                     container.chatService.stop()
                     container.chatService.closeSession()
                     selection.close()
-                    provider?.let { container.providerService.delete(it) }
                 }
             }
         }.onFailure { failure ->
@@ -92,17 +91,6 @@ class VisualInstallEvalService : Service() {
         }
         stopSelf(startId)
     }
-
-    private fun providerDraft() =
-        ProviderDraft(
-            null,
-            "Visual install eval",
-            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-            NormalizedEndpoint.parse("http://10.0.2.2:30008/v1"),
-            MODEL,
-            "{}",
-            false,
-        )
 
     private suspend fun submitAndAwait(
         app: HelixApplication,
@@ -185,7 +173,7 @@ class VisualInstallEvalService : Service() {
     private companion object {
         const val EVIDENCE_FILE = "visual-install-eval.json"
         const val ARG_ENABLED = "helixPackageInstallerVisualFallback"
-        const val MODEL = "Qwen3.8-27B"
+        const val MODEL = BuiltInModel.MODEL_ID
         const val WECHAT_PACKAGE = "com.tencent.mm"
         val SEMANTIC_TOOLS = setOf("ui_find", "ui_wait", "ui_click", "ui_click_match")
     }

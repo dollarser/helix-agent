@@ -4,13 +4,11 @@ import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderId
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.ToolAvailabilityScope
 import com.hilex.core.model.ToolAvailabilityState
@@ -68,15 +66,14 @@ class BfclPilotDeviceTest {
             check(!destination.exists()) { "Attempt evidence already exists" }
         }
 
-        private val model = args.getString("model") ?: "Qwen3.8-27B"
-        private val endpoint = args.getString("endpoint") ?: "http://10.0.2.2:30008/v1"
+        private val model = BuiltInModel.MODEL_ID
+        private val endpoint = BuiltInModel.API_ROOT
         private val server = "bfclfixture"
         private val syntheticApprovals = args.getString("helix.bfclSyntheticApprovals") == "true"
         private val approvalRequests = linkedMapOf<String, String>()
         private var capturedBeforeAssistance: String? = null
         private var syntheticBindings = emptyMap<String, com.hilex.tools.framework.RegisteredToolBinding>()
         private var session: String? = null
-        private var provider: String? = null
         private var turnId: String? = null
         private var status = "ERROR"
         private var failure: String? = null
@@ -162,22 +159,10 @@ class BfclPilotDeviceTest {
         }
 
         private suspend fun createSession() {
-            provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "BFCL-$runId",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse(endpoint),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
-            val probe = c.providerService.runConnectionTest(requireNotNull(provider))
+            val provider = builtInEvaluationProvider()
+            val probe = c.providerService.runConnectionTest(provider)
             check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Provider connection failed: $probe" }
-            session = c.chatService.createSession("BFCL-$caseId-$attempt", requireNotNull(provider), model)
+            session = c.chatService.createSession("BFCL-$caseId-$attempt", provider, model)
             c.storage.requireSessionApproval(requireNotNull(session))
             originalTools.forEach { tool ->
                 c.storage.toolAvailability.set(
@@ -223,7 +208,7 @@ class BfclPilotDeviceTest {
                     .submit(
                         SubmitTurnCommand(
                             session = SessionId(requireNotNull(session)),
-                            providerId = ProviderId(requireNotNull(provider)),
+                            providerId = ProviderId(BuiltInModel.PROVIDER_ID),
                             mode = AgentMode.ACT,
                             text = requireNotNull(input).getValue("question").jsonPrimitive.content,
                             budgets = TurnBudgets(maxOutputTokens = 4096),
@@ -339,7 +324,6 @@ class BfclPilotDeviceTest {
                         )
                     }
                 }
-                provider?.let { c.providerService.delete(it) }
             } catch (error: Exception) {
                 cleanupErrors += "restore: ${error.javaClass.simpleName}: ${error.message}"
             }

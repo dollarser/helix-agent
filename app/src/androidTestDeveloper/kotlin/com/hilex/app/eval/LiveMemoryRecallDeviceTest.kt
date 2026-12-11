@@ -10,6 +10,7 @@ import com.hilex.app.infrastructure.prompt.packagedPromptTemplates
 import com.hilex.app.memory.MemoryService
 import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
@@ -42,8 +43,8 @@ class LiveMemoryRecallDeviceTest {
             assumeTrue(args.getString("liveJob") == "true")
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val c = app.appContainer
-            val providerId = requireNotNull(args.getString("liveProviderId"))
-            val model = requireNotNull(args.getString("liveModel"))
+            val providerId = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             require(
                 c.storage.providerConfigs
                     .resolve(providerId)

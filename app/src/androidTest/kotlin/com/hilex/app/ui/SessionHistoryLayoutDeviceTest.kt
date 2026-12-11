@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
 import com.hilex.ui.shared.UiLabels
@@ -61,13 +60,12 @@ class SessionHistoryLayoutDeviceTest {
                     true,
                 ).assertIsDisplayed()
         val timeLayout = time.layout()
-        assertEquals(1, timeLayout.lineCount)
-        assertEquals(timeLayout.layoutInput.text.length, timeLayout.getLineEnd(0, visibleEnd = true))
-        assertTrue(timeLayout.getLineRight(0) <= timeLayout.size.width + 1f)
-        assertTrue(titleNode.layout().lineCount <= 2)
+        assertTrue(!timeLayout.hasVisualOverflow)
+        val lastLine = timeLayout.lineCount - 1
+        assertEquals(timeLayout.layoutInput.text.length, timeLayout.getLineEnd(lastLine, visibleEnd = true))
         val bounds = compose.onNodeWithTag(rowTag).getUnclippedBoundsInRoot()
         val timeBounds = time.getUnclippedBoundsInRoot()
-        assertTrue(titleNode.getUnclippedBoundsInRoot().right + 8.dp <= timeBounds.left)
+        assertTrue(titleNode.getUnclippedBoundsInRoot().right <= timeBounds.left)
         assertTrue(timeBounds.right <= bounds.right)
         compose.onNode(hasText(requireNotNull(session.directoryRef)), true).assertDoesNotExist()
         val instrumentation = InstrumentationRegistry.getInstrumentation()

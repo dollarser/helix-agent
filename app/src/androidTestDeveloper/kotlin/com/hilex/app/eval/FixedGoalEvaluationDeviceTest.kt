@@ -5,16 +5,12 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.workspace.FileScopePath
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -52,7 +48,7 @@ class FixedGoalEvaluationDeviceTest {
             val config = Json.parseToJsonElement(File(directory, "config.json").readText()).jsonObject
             val model = config.getValue("model").jsonPrimitive.content
             val previous = container.chatService.runControl.value
-            val providers = mutableListOf<String>()
+            val provider = fixedBuiltInProvider(app, model)
             try {
                 val results =
                     corpus
@@ -63,11 +59,6 @@ class FixedGoalEvaluationDeviceTest {
                             it.startsWith("goal-") && (selected == null || it.substringBefore('\t') == selected)
                         }.map { line ->
                             val cells = line.split('\t')
-                            val provider =
-                                createProvider(
-                                    evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])),
-                                    model,
-                                ).also(providers::add)
                             runCase(cells, provider, model)
                         }
                 assertTrue(
@@ -79,29 +70,8 @@ class FixedGoalEvaluationDeviceTest {
                 container.chatService.closeSession()
                 container.chatService.setMode(previous.mode)
                 container.chatService.setTurnBudgets(previous.budgets)
-                providers.forEach { container.providerService.delete(it) }
             }
         }
-
-    private suspend fun createProvider(
-        protocol: ProviderProtocol,
-        model: String,
-    ): String {
-        val port = evaluationProviderPort()
-        val draft =
-            ProviderDraft(
-                null,
-                "HXA-100 Goal",
-                protocol,
-                NormalizedEndpoint.parse("http://10.0.2.2:$port/v1"),
-                model,
-                "{}",
-                false,
-            )
-        val id = container.providerService.create(draft, null)
-        check(container.providerService.runConnectionTest(id) is ProbeOutcome.Ok) { "Goal provider probe failed" }
-        return id
-    }
 
     private suspend fun runCase(
         cells: List<String>,
@@ -402,7 +372,7 @@ class FixedGoalEvaluationDeviceTest {
                 put(it, config.getValue(it))
             }
             put("id", cells[0])
-            put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(cells[3])).name)
+            put("protocol", FIXED_BUILT_IN_PROTOCOL)
             put("datasetProtocol", cells[3])
             put("verifierVersion", "goal-usage-continuation-v2")
             put("result", if (passed) "PASS" else "FAIL")

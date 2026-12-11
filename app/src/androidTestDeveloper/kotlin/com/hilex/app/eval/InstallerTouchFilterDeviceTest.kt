@@ -42,7 +42,7 @@ class InstallerTouchFilterDeviceTest {
             val center = AutomationPermissionCenter(app)
             c.storage.sessions.create(session, "Installer touch comparison", null, null, System.currentTimeMillis())
             try {
-                backend.connect()
+                backend.connectAccessibilityOnly()
                 val automation = inst.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
                 val serviceInfo =
                     app
@@ -155,7 +155,7 @@ class InstallerTouchFilterDeviceTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             val backend = OwnedAccessibilityBackend(app)
             try {
-                backend.connect()
+                backend.connectAccessibilityOnly()
                 AccessibilityTouchReviewDeviceTest().fixedCoordinatesSeparateDeliveryFromFrameworkAcceptance()
             } finally {
                 backend.close()

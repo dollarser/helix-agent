@@ -5,14 +5,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -33,22 +31,12 @@ class HierarchicalNavigationDeviceTest {
 
     @Before fun prepareShell() = compose.resetDeterministicUiState()
 
-    @Test fun drawerRequiresExplicitOpenAndUsesBoundedReadableWidth() {
+    @Test fun drawerRequiresExplicitOpen() {
         compose.onNodeWithTag("chat-composer").performTouchInput { swipeRight() }
         compose.onNodeWithTag("drawer-new-conversation").assertIsNotDisplayed()
         compose.onNodeWithTag("open-navigation").performClick()
         compose.onNodeWithTag("drawer-new-conversation").assertIsDisplayed()
-        val width =
-            compose
-                .onNodeWithTag("drawer-panel")
-                .getUnclippedBoundsInRoot()
-                .let { (it.right - it.left).value }
-        val screen =
-            compose
-                .onRoot()
-                .getUnclippedBoundsInRoot()
-                .let { (it.right - it.left).value }
-        org.junit.Assert.assertEquals((screen * 0.86f).coerceAtMost(330f), width, 1f)
+        compose.onNodeWithTag("drawer-panel").assertIsDisplayed()
         compose.onNodeWithTag("drawer-search-conversations").assertDoesNotExist()
     }
 

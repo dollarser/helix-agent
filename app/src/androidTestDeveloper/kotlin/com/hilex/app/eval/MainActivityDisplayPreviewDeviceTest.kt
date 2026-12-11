@@ -66,7 +66,7 @@ class MainActivityDisplayPreviewDeviceTest {
         compose.resetDeterministicUiState()
         assumeTrue("Requires no SYSTEM_ALERT_WINDOW grant", !Settings.canDrawOverlays(compose.activity))
         OwnedAccessibilityBackend(compose.activity.application as HelixApplication).use { backend ->
-            runBlocking { backend.connect() }
+            runBlocking { backend.connectAccessibilityOnly() }
             runPinnedJourney(accessibilityOnly = true)
         }
     }

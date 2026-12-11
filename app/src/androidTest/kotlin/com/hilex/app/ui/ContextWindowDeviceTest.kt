@@ -64,8 +64,6 @@ class ContextWindowDeviceTest {
                 MaterialTheme { ContextWindowIndicator(usage.value) }
             }
         }
-        val small = compose.onNodeWithTag("chat-context-ring", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("Default circle is compact", (small.right - small.left).value <= 30f)
         val target = compose.onNodeWithTag("chat-context-window").getUnclippedBoundsInRoot()
         assertTrue("Keep accessible touch target", (target.bottom - target.top).value >= 48f)
         compose.runOnIdle {

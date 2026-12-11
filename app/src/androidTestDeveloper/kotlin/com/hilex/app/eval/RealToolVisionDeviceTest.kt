@@ -7,12 +7,10 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.AttachmentPurpose
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnState
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.provider.api.ProbeOutcome
@@ -47,34 +45,17 @@ class RealToolVisionDeviceTest {
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val container = app.appContainer
             val service = container.providerService
-            val port = (InstrumentationRegistry.getArguments().getString("visionPort") ?: "30008").toInt()
-            require(port in 1..65535)
-            val existing = InstrumentationRegistry.getArguments().getString("visionProvider")
-            val provider =
-                existing ?: service.create(
-                    ProviderDraft(
-                        null,
-                        "Synthetic vision acceptance",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://10.0.2.2:$port/v1"),
-                        "Qwen3.8-27B",
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             try {
-                if (existing == null) {
-                    check(service.runConnectionTest(provider) is ProbeOutcome.Ok)
-                    service.runCapabilityTest(provider)
-                    check(service.capabilitiesFor(provider)?.vision == true)
-                }
+                check(service.runConnectionTest(provider, BuiltInModel.MODEL_ID) is ProbeOutcome.Ok)
+                val capability = service.runCapabilityTest(provider, BuiltInModel.MODEL_ID)
+                check(capability is ProbeOutcome.Ok && capability.capabilities.vision)
+                check(service.capabilitiesFor(provider, BuiltInModel.MODEL_ID)?.vision == true)
                 exerciseSession(app, provider)
             } finally {
                 container.chatService.stop()
                 container.chatService.closeSession()
                 tabId?.let { id -> activity.scenario.onActivity { container.browser.closeTab(id) } }
-                if (existing == null) service.delete(provider)
             }
         }
 
@@ -87,7 +68,7 @@ class RealToolVisionDeviceTest {
             container.chatService.createSession(
                 "Synthetic vision acceptance",
                 provider,
-                InstrumentationRegistry.getArguments().getString("visionModel") ?: "Qwen3.8-27B",
+                BuiltInModel.MODEL_ID,
             )
         val binding = requireNotNull(container.storage.workspaces.binding(session))
         val relative =

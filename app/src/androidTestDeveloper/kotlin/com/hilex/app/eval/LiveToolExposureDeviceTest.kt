@@ -3,12 +3,10 @@ package com.hilex.app.eval
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderId
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
@@ -49,22 +47,9 @@ class LiveToolExposureDeviceTest {
         runBlocking {
             val args = InstrumentationRegistry.getArguments()
             assumeTrue("Owner-authorized live inputs required", args.getString("liveToolExposure") == "true")
-            val port = requireNotNull(args.getString("pluginSkillPort")).toInt()
-            val model = requireNotNull(args.getString("pluginSkillModel"))
+            val model = BuiltInModel.MODEL_ID
             val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Tool exposure fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var session: String? = null
 
             val server = "exposurefixture"
@@ -84,7 +69,7 @@ class LiveToolExposureDeviceTest {
                     )
                 }
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+                check(c.providerService.runConnectionTest(provider, model) is ProbeOutcome.Ok)
                 val ownedSession = c.chatService.createSession("Tool exposure fixture", provider, model)
                 session = ownedSession
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
@@ -185,7 +170,6 @@ class LiveToolExposureDeviceTest {
                     c.chatService.closeSession()
                     c.storage.deleteSessionPermanently(owned)
                 }
-                c.providerService.delete(provider)
             }
         }
 }

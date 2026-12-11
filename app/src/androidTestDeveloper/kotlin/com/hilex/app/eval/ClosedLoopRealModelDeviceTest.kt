@@ -8,6 +8,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.proot.ensureInstalledRuntime
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.runtimebridge.HostToolBridgeSettings
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
@@ -48,8 +49,8 @@ class ClosedLoopRealModelDeviceTest {
                     .listActive()
                     .isEmpty(),
             )
-            val provider = requireNotNull(args.getString("helixProvider"))
-            val model = requireNotNull(args.getString("helixModel"))
+            val provider = builtInEvaluationProvider()
+            val model = args.getString("helixModel") ?: BuiltInModel.MODEL_ID
             checkConfiguredModel(provider, model)
             val previous = c.chatService.screen.value.openSessionId
             awaitVisualBackend(case)
@@ -76,12 +77,12 @@ class ClosedLoopRealModelDeviceTest {
             val started = SystemClock.elapsedRealtime()
             try {
                 if (case == "visual") {
-                    check(provider == com.hilex.app.provider.BuiltInModel.PROVIDER_ID)
+                    check(provider == BuiltInModel.PROVIDER_ID)
                     check(
                         model in
                             setOf(
-                                com.hilex.app.provider.BuiltInModel.MODEL_ID,
-                                com.hilex.app.provider.BuiltInModel.QWEN_MODEL_ID,
+                                BuiltInModel.MODEL_ID,
+                                BuiltInModel.QWEN_MODEL_ID,
                             ),
                     )
                     visualWire = OwnedVisualRequestProbe(c, session, nonce)
@@ -180,8 +181,8 @@ class ClosedLoopRealModelDeviceTest {
         check(
             model == configuredModel ||
                 (
-                    provider == com.hilex.app.provider.BuiltInModel.PROVIDER_ID &&
-                        model == com.hilex.app.provider.BuiltInModel.QWEN_MODEL_ID
+                    provider == BuiltInModel.PROVIDER_ID &&
+                        model == BuiltInModel.QWEN_MODEL_ID
                 ),
         )
     }

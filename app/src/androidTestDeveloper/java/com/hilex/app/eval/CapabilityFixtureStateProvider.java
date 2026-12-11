@@ -51,7 +51,43 @@ public final class CapabilityFixtureStateProvider extends ContentProvider {
     static final String JOURNEY_CONTROL = "background-journey-control";
     static final String JOURNEY_PREFIX = "background-journey-";
 
+    private android.os.Bundle visibleResult(String marker) {
+        String host = getContext().getPackageName().replaceFirst("\\.test$", "");
+        if (!host.equals(getCallingPackage())) throw new SecurityException("Expected host instrumentation");
+        if (!"TEST_DONE:你好 Helix".equals(marker) && !"BACKGROUND_COUNT:1".equals(marker)) {
+            throw new IllegalArgumentException("Unknown result marker");
+        }
+        java.util.concurrent.FutureTask<Boolean> read = new java.util.concurrent.FutureTask<>(() -> {
+            for (android.view.View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                if (!root.hasWindowFocus() || root.getDisplay() == null ||
+                        root.getDisplay().getDisplayId() != android.view.Display.DEFAULT_DISPLAY) continue;
+                java.util.ArrayList<android.view.View> matches = new java.util.ArrayList<>();
+                root.findViewsWithText(matches, marker, android.view.View.FIND_VIEWS_WITH_TEXT);
+                for (android.view.View view : matches) {
+                    if (view instanceof android.widget.TextView && view.isShown() &&
+                            marker.contentEquals(((android.widget.TextView) view).getText()) &&
+                            view.getGlobalVisibleRect(new android.graphics.Rect())) return true;
+                }
+            }
+            return false;
+        });
+        android.os.Looper main = android.os.Looper.getMainLooper();
+        if (android.os.Looper.myLooper() == main) read.run();
+        else new android.os.Handler(main).post(read);
+        try {
+            android.os.Bundle result = new android.os.Bundle();
+            result.putBoolean("visible", read.get(5, java.util.concurrent.TimeUnit.SECONDS));
+            return result;
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while reading the fixture window", error);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException error) {
+            throw new IllegalStateException("Could not read the fixture window", error);
+        }
+    }
+
     @Override public synchronized android.os.Bundle call(String method, String session, android.os.Bundle extras) {
+        if ("result-visible".equals(method)) return visibleResult(session);
         if (!method.startsWith("journey-")) return super.call(method, session, extras);
         android.content.Context context = getContext();
         String host = context.getPackageName().replaceFirst("\\.test$", "");

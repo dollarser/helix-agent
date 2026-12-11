@@ -6,18 +6,20 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from candidate_identity import ADVANCED, instrumentation_runner
+
 adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
-serial, provider_id, model = sys.argv[1:]
+serial, = sys.argv[1:]
 output = Path("build/refactor-closeout-20261010/discovery")
 output.mkdir(parents=True, exist_ok=False)
-runner = "com.helix.agent.developer.test/com.helix.app.HelixAndroidJUnitRunner"
+runner = instrumentation_runner(ADVANCED)
 for index, explicit in enumerate((False, True, True, False, False, True), 1):
     started = time.monotonic()
     result = subprocess.run(
-        [adb, "-s", serial, "shell", "am", "instrument", "-w",
-         "-e", "class", "com.helix.app.proot.LiveJobAwaitDeviceTest#realModelWaitsAndCollectsOneOriginalExecution",
-         "-e", "liveJob", "true", "-e", "liveProviderId", provider_id,
-         "-e", "liveModel", model, "-e", "liveDiscoveryExplicit", str(explicit).lower(), runner],
+        [adb, "-s", serial, "shell", "am", "instrument", "-w", "-r",
+         "-e", "class", "com.hilex.app.proot.LiveJobAwaitDeviceTest#realModelWaitsAndCollectsOneOriginalExecution",
+         "-e", "liveJob", "true", "-e", "liveDiscoveryExplicit", str(explicit).lower(), runner],
         capture_output=True, text=True, timeout=330, check=True,
     )
     label = f"{index}-{'candidate' if explicit else 'baseline'}"

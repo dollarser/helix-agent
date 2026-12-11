@@ -1,24 +1,19 @@
 package com.hilex.app.eval
 
-import android.app.UiAutomation
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
-import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -32,16 +27,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.FileInputStream
 
 @RunWith(AndroidJUnit4::class)
 class CurrentInstallVisualGestureDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val container get() = app.appContainer
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val automation =
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-    private val center get() = AutomationPermissionCenter(app)
 
     @Test
     @Suppress("LongMethod")
@@ -52,35 +42,12 @@ class CurrentInstallVisualGestureDeviceTest {
             require(enabled == "true") { "$ARG_ENABLED must be true when supplied" }
             assertFalse("fixture requires WeChat to be uninstalled", isInstalled())
 
-            val previousServices =
-                android.provider.Settings.Secure.getString(
-                    app.contentResolver,
-                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                )
-            val previousEnabled =
-                android.provider.Settings.Secure.getInt(
-                    app.contentResolver,
-                    android.provider.Settings.Secure.ACCESSIBILITY_ENABLED,
-                    0,
-                )
-            var provider: String? = null
+            val backend = OwnedAccessibilityBackend(app)
             var session: String? = null
             try {
-                ensureAccessibility(previousServices)
+                backend.connectForMobileTools()
                 check(container.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                provider =
-                    container.providerService.create(
-                        ProviderDraft(
-                            null,
-                            "Current Install visual gesture",
-                            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                            NormalizedEndpoint.parse("http://10.0.2.2:30008/v1"),
-                            MODEL,
-                            "{}",
-                            false,
-                        ),
-                        null,
-                    )
+                val provider = builtInEvaluationProvider()
                 assertTrue(container.providerService.runConnectionTest(provider, MODEL) is ProbeOutcome.Ok)
                 val capability = container.providerService.runCapabilityTest(provider, MODEL)
                 assertTrue("vision probe failed", capability is ProbeOutcome.Ok && capability.capabilities.vision)
@@ -147,8 +114,7 @@ class CurrentInstallVisualGestureDeviceTest {
                 container.chatService.stop()
                 container.chatService.closeSession()
                 session?.let(::deselectMobileUseForTest)
-                provider?.let { container.providerService.delete(it) }
-                restoreAccessibility(previousServices, previousEnabled)
+                backend.close()
             }
         }
 
@@ -204,27 +170,6 @@ class CurrentInstallVisualGestureDeviceTest {
         return Json.parseToJsonElement(requireNotNull(container.storage.toolResults.readContent(result))).jsonObject
     }
 
-    private fun ensureAccessibility(previousServices: String?) {
-        val component = "${app.packageName}/com.hilex.extensions.mobileuse.automation.HelixAccessibilityService"
-        val previous = previousServices.orEmpty().split(':').filter(String::isNotBlank)
-        val all = (previous.filterNot { it == component } + component).distinct()
-        shell("settings put secure enabled_accessibility_services ${all.joinToString(":")}")
-        shell("settings put secure accessibility_enabled 1")
-        waitUntil(20_000) { center.serviceState() == AutomationServiceState.CONNECTED }
-    }
-
-    private fun restoreAccessibility(
-        previousServices: String?,
-        previousEnabled: Int,
-    ) {
-        if (previousServices.isNullOrBlank()) {
-            shell("settings delete secure enabled_accessibility_services")
-        } else {
-            shell("settings put secure enabled_accessibility_services $previousServices")
-        }
-        shell("settings put secure accessibility_enabled $previousEnabled")
-    }
-
     private fun awaitMobileUseProjection(session: String) {
         waitUntil(10_000) {
             container.chatService.screen.value.openSessionId == session &&
@@ -250,12 +195,6 @@ class CurrentInstallVisualGestureDeviceTest {
             false
         }
 
-    private fun shell(command: String) {
-        automation.executeShellCommand(command).use { descriptor ->
-            FileInputStream(descriptor.fileDescriptor).use { it.readBytes() }
-        }
-    }
-
     private fun waitUntil(
         timeoutMillis: Long,
         condition: () -> Boolean,
@@ -267,7 +206,7 @@ class CurrentInstallVisualGestureDeviceTest {
 
     private companion object {
         const val ARG_ENABLED = "helixPackageInstallerVisualFallback"
-        const val MODEL = "Qwen3.8-27B"
+        const val MODEL = BuiltInModel.MODEL_ID
         const val WECHAT_PACKAGE = "com.tencent.mm"
         val OBSERVATION_TOOLS = setOf("ui_device", "ui_screenshot", "ui_apps")
         val VISUAL_TOOLS = OBSERVATION_TOOLS + "ui_gesture"

@@ -162,13 +162,23 @@ class DataSyncForegroundServiceDeviceTest : com.hilex.app.test.ForegroundDeviceT
                 manager.activeNotifications.any { it.id == DataSyncForegroundService.NOTIFICATION_ID }
         }
         val running = requireNotNull(DataSyncForegroundService.runningInstance.get())
-        DataSyncForegroundService::class.java
-            .getMethod("onTimeout", java.lang.Integer.TYPE, java.lang.Integer.TYPE)
-            .invoke(running, 0, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+        fun timeout(service: DataSyncForegroundService) =
+            instrumentation.runOnMainSync {
+                service.onTimeout(0, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            }
+        timeout(running)
         waitFor("onTimeout to tear the service down") {
             manager.activeNotifications.none { it.id == DataSyncForegroundService.NOTIFICATION_ID } &&
                 DataSyncForegroundService.runningInstance.get() == null
         }
+        AndroidForegroundServiceLauncher(context).start()
+        waitFor("a new service instance") { DataSyncForegroundService.runningInstance.get() != null }
+        val current = requireNotNull(DataSyncForegroundService.runningInstance.get())
+        timeout(running)
+        assertTrue(DataSyncForegroundService.transportRequested.get())
+        assertTrue(DataSyncForegroundService.runningInstance.get() === current)
     }
 
     private fun notifications(context: Context): NotificationManager =

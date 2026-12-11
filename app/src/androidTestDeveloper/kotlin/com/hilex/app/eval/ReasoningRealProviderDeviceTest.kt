@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.discoverReasoningOptions
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.feature.conversation.presentation.ComposerReasoningMenu
@@ -75,8 +76,8 @@ class ReasoningRealProviderDeviceTest {
             val optIn = args.getString("helixRealModel") ?: "false"
             require(optIn in setOf("true", "false"))
             org.junit.Assume.assumeTrue(optIn == "true")
-            val id = requireNotNull(args.getString("helixProvider"))
-            val model = requireNotNull(args.getString("helixModel"))
+            val id = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val service = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer.providerService
             assertEquals(ReasoningEffort.HIGH, service.resolveReasoning(id, model, ReasoningEffort.HIGH))
             val events =

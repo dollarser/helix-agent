@@ -101,23 +101,12 @@ internal fun verifyMainCompletion(
         c.chatService.screen.value.openSessionId == session && File(root, "output/result.txt").readText() == nonce
 }
 
-@Suppress("DEPRECATION")
 internal fun fixtureResultVisible(marker: String): Boolean {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val automation =
-        instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-    val root = automation.rootInActiveWindow ?: return false
-    return try {
-        val nodes = root.findAccessibilityNodeInfosByText(marker)
-        try {
-            root.packageName?.toString() == instrumentation.context.packageName &&
-                nodes.any { it.text?.toString() == marker && it.isVisibleToUser }
-        } finally {
-            nodes.forEach { it.recycle() }
-        }
-    } finally {
-        root.recycle()
-    }
+    val uri = Uri.parse("content://${instrumentation.context.packageName}.capability-state")
+    val result = checkNotNull(instrumentation.targetContext.contentResolver.call(uri, "result-visible", marker, null))
+    check(result.containsKey("visible"))
+    return result.getBoolean("visible")
 }
 
 private fun observed(

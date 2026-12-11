@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the P5 Harness system suites on one owned emulator against host SGLang."""
+"""Run the P5 Harness system suites on one owned emulator with the signed-in built-in model."""
 import hashlib
 import json
 import os
@@ -8,15 +8,16 @@ import statistics
 import subprocess
 import sys
 import time
-import urllib.request
 
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+from candidate_identity import ADVANCED
+
 SUITES = ("files", "javascript", "skills", "goal")
 PREFIXES = {"files": "file-", "javascript": "js-", "skills": "skill-", "goal": "goal-"}
 DATASET = ROOT / "evals/m10/fixed-evals.tsv"
 CASE_HOST_TIMEOUT_SECONDS = 300
-APP_PACKAGE = "com.helix.agent.developer"
 
 
 def percentile(values, fraction):
@@ -29,14 +30,9 @@ def percentile(values, fraction):
 
 def main():
     serial, output = sys.argv[1:]
-    out = Path(output)
-    with urllib.request.urlopen("http://127.0.0.1:30008/v1/models", timeout=10) as response:
-        model_list = json.load(response)
-    with urllib.request.urlopen("http://127.0.0.1:30008/get_model_info", timeout=10) as response:
-        model_info = json.load(response)
-    model = model_list["data"][0]["id"]
-    if model != "Qwen3.8-27B":
-        raise RuntimeError(f"P5 expected Qwen3.8-27B, got {model!r}")
+    out = Path(output).resolve()
+    if not serial.startswith("emulator-"):
+        raise ValueError("An explicit emulator serial is required")
 
     suite_rows = []
     case_rows = []
@@ -53,10 +49,11 @@ def main():
     adb = str(Path.home() / "Library/Android/sdk/platform-tools/adb")
     prefix = [adb, "-s", serial]
     for suite, case_id in expected:
-        target = out / f"sglang-{suite}-{case_id}"
-        log_path = out / f"sglang-{suite}-{case_id}-host.log"
+        target = out / f"builtin-{suite}-{case_id}"
+        if target.exists():
+            raise FileExistsError(f"Case output already exists: {target}")
+        log_path = out / f"builtin-{suite}-{case_id}-host.log"
         started = time.monotonic()
-        subprocess.run(prefix + ["shell", "pm", "clear", APP_PACKAGE], check=True, stdout=subprocess.DEVNULL)
         timed_out = False
         return_code = 0
         with log_path.open("w") as log:
@@ -66,14 +63,10 @@ def main():
                         sys.executable,
                         "scripts/run-hxa100-provider-evals.py",
                         serial,
-                        "--provider-port",
-                        "30008",
                         "--suite",
                         suite,
                         "--case-id",
                         case_id,
-                        "--protocol-override",
-                        "OPENAI_CHAT_COMPLETIONS",
                         "--output",
                         str(target),
                     ],
@@ -89,27 +82,27 @@ def main():
                 return_code = 124
                 log.write(f"\nP5 HOST CASE TIMEOUT after {CASE_HOST_TIMEOUT_SECONDS}s: {suite}/{case_id}\n")
                 log.flush()
-                subprocess.run(prefix + ["shell", "am", "force-stop", APP_PACKAGE], check=False)
-                subprocess.run(prefix + ["shell", "am", "force-stop", APP_PACKAGE + ".test"], check=False)
+                subprocess.run(prefix + ["shell", "am", "force-stop", ADVANCED], check=False)
+                subprocess.run(prefix + ["shell", "am", "force-stop", ADVANCED + ".test"], check=False)
         host_wall_ms = round((time.monotonic() - started) * 1000)
-        # Preserve delivery failures before the next case clears the disposable app.
+        # Preserve delivery failures from this case.
         # A NO_TURN_CREATED record alone cannot distinguish a fixture race from admission failure.
-        with (out / f"sglang-{suite}-{case_id}-delivery.log").open("w") as diagnostic:
+        with (out / f"builtin-{suite}-{case_id}-delivery.log").open("w") as diagnostic:
             subprocess.run(
                 prefix + ["logcat", "-d", "-s", "SessionInputDelivery:W", "HelixChat:E", "AndroidRuntime:E"],
                 stdout=diagnostic, stderr=subprocess.STDOUT, check=False, timeout=20,
             )
         device_dir = target / "device"
         records = [json.loads(path.read_text()) for path in sorted(device_dir.glob("*.json"))] if device_dir.is_dir() else []
-        if records:
+        if len(records) == 1 and records[0].get("id") == case_id:
             record = records[0]
             elapsed = record.get("elapsedMs", record.get("elapsedMillis"))
-            calls = record.get("calls") or []
+            calls = record.get("calls")
             case_rows.append(
                 {
                     "suite": suite,
                     "id": record.get("id"),
-                    "result": record.get("result"),
+                    "result": record.get("result") if return_code == 0 or record.get("result") == "FAIL" else "ERROR",
                     "elapsedMs": elapsed,
                     "turnState": record.get("turnState"),
                     "errorCode": record.get("errorCode"),
@@ -142,7 +135,7 @@ def main():
         suite_rows.append(
             {
                 "suite": suite,
-                "passed": all(row["result"] == "PASS" for row in rows),
+                "passed": all(row["result"] == "PASS" for row in rows) if rows else None,
                 "count": len(rows),
                 "passCount": sum(row["result"] == "PASS" for row in rows),
                 "errorCount": sum(row["result"] == "ERROR" for row in rows),
@@ -153,39 +146,34 @@ def main():
 
     elapsed = [row["elapsedMs"] for row in case_rows if isinstance(row.get("elapsedMs"), int)]
     passed_cases = [row for row in case_rows if row.get("result") == "PASS"]
-    source_shas = {
-        json.loads((out / f"sglang-{suite}-{case_id}" / "source-manifest.json").read_text())["sha256"]
-        for suite, case_id in expected
-    }
-    configs = [json.loads((out / f"sglang-{suite}-{case_id}" / "config.json").read_text()) for suite, case_id in expected]
-    installed = {json.dumps(config.get("installedApkSha256"), sort_keys=True) for config in configs}
+    targets = [out / f"builtin-{suite}-{case_id}" for suite, case_id in expected]
+    sources = [json.loads((target / "source-manifest.json").read_text())["sha256"]
+               for target in targets if (target / "source-manifest.json").is_file()]
+    configs = [json.loads((target / "config.json").read_text())
+               for target in targets if (target / "config.json").is_file()]
+    installed = {json.dumps(config["installedApkSha256"], sort_keys=True) for config in configs}
+    bindings = {(config["provider"], config["model"]) for config in configs}
+    consistent = (len(sources) == len(configs) == expected_count and
+                  len(set(sources)) == len(installed) == len(bindings) == 1)
     summary = {
         "schemaVersion": 1,
-        "purpose": "P5 Harness system baseline; local 4B is minimum-capability evidence only",
-        "provider": {
-            "kind": "local-sglang",
-            "endpoint": "http://localhost:30008/",
-            "model": model,
-            "maxModelLen": model_list["data"][0].get("max_model_len"),
-            "modelType": model_info.get("model_type"),
-            "architectures": model_info.get("architectures"),
-            "toolCallParser": model_info.get("tool_call_parser"),
-            "reasoningParser": model_info.get("reasoning_parser"),
-        },
+        "purpose": "P5 fixed functional evaluations",
+        "configuredBindings": [{"provider": provider, "model": model} for provider, model in sorted(bindings)],
         "identity": {
             "gitCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),
             "datasetSha256": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
-            "sourceManifestSha": next(iter(source_shas)) if len(source_shas) == 1 else None,
-            "installedApkSha256": json.loads(next(iter(installed))) if len(installed) == 1 else None,
+            "sourceManifestSha": sources[0] if consistent else None,
+            "installedApkSha256": json.loads(next(iter(installed))) if consistent else None,
         },
         "scope": {
             "suites": list(SUITES),
             "expectedCaseCount": expected_count,
             "caseCount": len(case_rows),
-            "allSuitesPassed": all(row["passed"] for row in suite_rows),
-            "allCasesPassed": len(passed_cases) == len(case_rows) == expected_count,
-            "baselineComplete": not selected and len(case_rows) == 15,
+            "allSuitesPassed": all(row["passed"] for row in suite_rows if row["count"]) and consistent,
+            "allCasesPassed": len(passed_cases) == len(case_rows) == expected_count and consistent,
+            "baselineComplete": not selected and consistent and len(case_rows) == 15 and
+                                all(row["result"] in ("PASS", "FAIL") for row in case_rows),
         },
         "performance": {
             "metric": "Harness end-to-end case elapsedMs; includes model, tool, approval and persistence work",
@@ -195,17 +183,17 @@ def main():
             "p95Ms": percentile(elapsed, 0.95),
             "maxMs": max(elapsed) if elapsed else None,
             "suiteHostWallMs": {row["suite"]: row["hostWallMs"] for row in suite_rows},
-            "notMeasured": ["SGLang prefill", "true TTFT", "decode-only tok/s", "server GPU memory"],
+            "notMeasured": ["server prefill", "time to first token", "decode throughput", "server GPU memory"],
         },
         "suites": suite_rows,
         "cases": case_rows,
     }
-    (out / "p5-sglang-summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
+    (out / "p5-builtin-summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
-    if len(source_shas) != 1 or len(installed) != 1:
-        raise SystemExit("P5 suites did not use one source/APK identity")
+    if not consistent:
+        raise SystemExit("P5 did not verify one source, installed APK pair and model binding across all cases")
     if len(case_rows) != expected_count:
-        raise SystemExit("P5 SGLang Harness baseline did not collect all fixed cases")
+        raise SystemExit("P5 built-in evaluation did not collect all fixed cases")
     if not summary["scope"]["allCasesPassed"]:
         raise SystemExit("P5 collected evidence, but one or more cases failed")
 

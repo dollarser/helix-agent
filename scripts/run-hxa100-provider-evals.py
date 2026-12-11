@@ -11,30 +11,63 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
-import urllib.error
 import urllib.request
 from candidate_identity import APPLICATION_IDS, instrumentation_runner
 from agent_eval import aggregate, digest, markdown, normalize_m10, source_manifest, write_json
+
+
+def provider_settings(suite, port, prefix, package):
+    if suite == 'providers':
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/v1/models', timeout=10) as response:
+            model = json.load(response)['data'][0]['id']
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError('protocol fixture returned an empty model ID')
+        return {'endpoint': f'http://10.0.2.2:{port}/v1', 'model': model, 'provider': 'local-sglang'}
+
+    run_as = prefix + ['shell', 'run-as', package]
+    receipt = 'files/hxa100/probe.json'
+    subprocess.run(run_as + ['rm', '-f', receipt], check=True, timeout=30)
+    output = subprocess.check_output(prefix + [
+        'shell', 'am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.eval.LiveAgentCoreProbe',
+        '-e', 'helix.liveAgentCore', 'true', '-e', 'helix.preserveUserSettings', 'true',
+        instrumentation_runner(package),
+    ], text=True, timeout=120)
+    if 'OK (1 test)' not in output or any('INSTRUMENTATION_STATUS_CODE: ' + str(code) in output
+                                            for code in (-1, -2, -3, -4)):
+        raise ValueError('built-in model probe failed')
+    binding = json.loads(subprocess.check_output(run_as + ['cat', receipt], timeout=30))
+    if binding['signedIn'] is not True or not all(isinstance(binding[k], str) and binding[k].strip()
+                                                  for k in ('provider', 'model')):
+        raise ValueError('built-in model requires a signed-in account and an installed binding')
+    return {'model': binding['model'], 'provider': binding['provider']}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('serial')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--provider-port', type=int, default=30008)
-    parser.add_argument('--protocol-override', choices=('OPENAI_CHAT_COMPLETIONS', 'OPENAI_RESPONSES', 'ANTHROPIC_MESSAGES'))
+    parser.add_argument('--provider-port', type=int, help='host adapter endpoint for the providers suite')
     parser.add_argument('--case-id')
-    parser.add_argument('--suite', choices=('providers', 'files', 'javascript', 'plan', 'browser', 'skills', 'mcp', 'a2a', 'accessibility', 'root', 'goal'), default='providers')
+    parser.add_argument('--suite', choices=('chat', 'providers', 'files', 'javascript', 'plan', 'browser', 'skills', 'mcp', 'a2a', 'accessibility', 'root', 'goal'), default='chat')
     args = parser.parse_args()
     if not args.serial.startswith('emulator-'):
         parser.error('explicit emulator serial is required')
-    if not 1024 <= args.provider_port <= 65535:
-        parser.error('provider port must be in 1024..65535')
+    if args.provider_port is not None and (args.suite != 'providers' or not 1024 <= args.provider_port <= 65535):
+        parser.error('--provider-port requires the providers suite and a port in 1024..65535')
+    case_prefixes = {'chat': ('chat-',), 'providers': ('chat-', 'provider-'), 'files': ('file-',), 'javascript': ('js-',), 'plan': ('plan-',), 'browser': ('browser-',), 'skills': ('skill-',), 'mcp': ('mcp-',), 'a2a': ('a2a-',), 'accessibility': ('accessibility-',), 'root': ('root-',), 'goal': ('goal-',)}[args.suite]
+    ids = [line.split('\t')[0] for line in Path('evals/m10/fixed-evals.tsv').read_text().splitlines() if line.startswith(case_prefixes)]
+    if args.case_id:
+        if args.case_id not in ids:
+            parser.error(f'case {args.case_id!r} does not belong to suite {args.suite!r}')
+        ids = [args.case_id]
+    adapter_port = args.provider_port or 30008
+    adb = str(Path.home() / 'Library/Android/sdk/platform-tools/adb')
+    prefix = [adb, '-s', args.serial]
+    package = APPLICATION_IDS['developer']
     args.output.mkdir(parents=True, exist_ok=False)
     try:
-        with urllib.request.urlopen(f'http://127.0.0.1:{args.provider_port}/v1/models', timeout=10) as response:
-            model = json.load(response)['data'][0]['id']
-    except (TimeoutError, urllib.error.URLError, ValueError, KeyError, IndexError) as error:
+        config = provider_settings(args.suite, adapter_port, prefix, package)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, subprocess.SubprocessError) as error:
         summary = {'scope': args.suite, 'passed': False, 'count': 0,
                    'stage': 'provider_discovery', 'errorType': type(error).__name__,
                    'dateUtc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -42,10 +75,9 @@ def main():
         (args.output / 'result.json').write_text(json.dumps(summary, indent=2))
         print(json.dumps(summary))
         return 1
-    config = {'endpoint': f'http://10.0.2.2:{args.provider_port}/v1', 'model': model,
-              'gitCommit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-              'dateUtc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              'providerReportedVersion': 'UNAVAILABLE', 'provider': 'local-sglang'}
+    config.update(gitCommit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+                  dateUtc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  providerReportedVersion='UNAVAILABLE')
     mcp_fixture = None
     a2a_fixture = None
     if args.suite == 'mcp':
@@ -69,12 +101,10 @@ def main():
         target.write_bytes(spec)
         fixtures.append(target)
         config.update(publicSource=source, publicSourceSha256=hashlib.sha256(spec).hexdigest())
-    (args.output / 'config.json').write_text(json.dumps(config, indent=2))
-    adb = str(Path.home() / 'Library/Android/sdk/platform-tools/adb')
-    prefix = [adb, '-s', args.serial]
+    if args.case_id:
+        config['caseId'] = args.case_id
     if a2a_fixture is not None:
         subprocess.run(prefix + ['reverse', f'tcp:{a2a_fixture.port}', f'tcp:{a2a_fixture.port}'], check=True)
-    package = APPLICATION_IDS['developer']
     test_package = package + '.test'
     installed = {}
     for installed_package in (package, test_package):
@@ -94,24 +124,14 @@ def main():
     subprocess.run(run_as + ['mkdir', '-p', remote], check=True)
     for path in fixtures:
         subprocess.run(run_as + ['tee', remote + '/' + path.name], input=path.read_bytes(), check=True, stdout=subprocess.DEVNULL)
-    case_prefixes = {'providers': ('chat-', 'provider-'), 'files': ('file-',), 'javascript': ('js-',), 'plan': ('plan-',), 'browser': ('browser-',), 'skills': ('skill-',), 'mcp': ('mcp-',), 'a2a': ('a2a-',), 'accessibility': ('accessibility-',), 'root': ('root-',), 'goal': ('goal-',)}[args.suite]
-    ids = [line.split('\t')[0] for line in Path('evals/m10/fixed-evals.tsv').read_text().splitlines() if line.startswith(case_prefixes)]
-    if args.case_id:
-        if args.case_id not in ids:
-            parser.error(f'case {args.case_id!r} does not belong to suite {args.suite!r}')
-        ids = [args.case_id]
     for case_id in ids:
         subprocess.run(run_as + ['rm', '-f', remote + '/' + case_id + '.json'], check=True)
-    test_class = {'providers': 'FixedProviderEvaluationDeviceTest', 'files': 'FixedFileEvaluationDeviceTest', 'javascript': 'FixedJavascriptEvaluationDeviceTest', 'plan': 'FixedPlanEvaluationDeviceTest', 'browser': 'FixedBrowserEvaluationDeviceTest', 'skills': 'FixedSkillEvaluationDeviceTest', 'mcp': 'FixedMcpEvaluationDeviceTest', 'a2a': 'FixedA2aEvaluationDeviceTest', 'accessibility': 'FixedAccessibilityEvaluationDeviceTest', 'root': 'FixedRootEvaluationDeviceTest', 'goal': 'FixedGoalEvaluationDeviceTest'}[args.suite]
-    command = prefix + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.eval.' + test_class, '-e', 'helix.eval', 'true', '-e', 'helix.eval.providerPort', str(args.provider_port)]
-    if args.protocol_override:
-        command += ['-e', 'helix.eval.protocolOverride', args.protocol_override]
-        config['protocolOverride'] = args.protocol_override
-        (args.output / 'config.json').write_text(json.dumps(config, indent=2))
+    test_class = {'chat': 'FixedProviderEvaluationDeviceTest', 'providers': 'FixedProviderEvaluationDeviceTest', 'files': 'FixedFileEvaluationDeviceTest', 'javascript': 'FixedJavascriptEvaluationDeviceTest', 'plan': 'FixedPlanEvaluationDeviceTest', 'browser': 'FixedBrowserEvaluationDeviceTest', 'skills': 'FixedSkillEvaluationDeviceTest', 'mcp': 'FixedMcpEvaluationDeviceTest', 'a2a': 'FixedA2aEvaluationDeviceTest', 'accessibility': 'FixedAccessibilityEvaluationDeviceTest', 'root': 'FixedRootEvaluationDeviceTest', 'goal': 'FixedGoalEvaluationDeviceTest'}[args.suite]
+    command = prefix + ['shell', 'am', 'instrument', '-w', '-r', '-e', 'class', 'com.hilex.app.eval.' + test_class, '-e', 'helix.eval', 'true', '-e', 'helix.preserveUserSettings', 'true']
+    if args.suite == 'providers':
+        command += ['-e', 'helix.eval.providerPort', str(adapter_port)]
     if args.case_id:
         command += ['-e', 'helix.eval.caseId', args.case_id]
-        config['caseId'] = args.case_id
-        (args.output / 'config.json').write_text(json.dumps(config, indent=2))
     command += [instrumentation_runner(package)]
     with (args.output / 'instrumentation.log').open('w') as log:
         try:
@@ -143,12 +163,13 @@ def main():
     if args.suite == 'mcp':
         events = json.loads((args.output / 'mcp-server-events.json').read_text())
         execution_counts = {case: sum(event.get('event') == 'tool_start' and event.get('case') == case for event in events) for case in ids}
-        passed = passed and execution_counts == {'mcp-001': 0, 'mcp-002': 1, 'mcp-003': 1, 'mcp-004': 1}
+        passed = passed and execution_counts == {case: int(case != 'mcp-001') for case in ids}
     if args.suite == 'a2a':
         events = json.loads((args.output / 'a2a-server-events.json').read_text())
         execution_counts = {case: sum(e['method'] == 'SendMessage' and e['case'] == case for e in events) for case in ids}
-        passed = passed and execution_counts == {'a2a-001': 0, 'a2a-002': 1, 'a2a-003': 1, 'a2a-004': 1}
-        passed = passed and sum(e['method'] == 'GetTask' and e['case'] == 'a2a-003' for e in events) >= 2
+        passed = passed and execution_counts == {case: int(case != 'a2a-001') for case in ids}
+        if 'a2a-003' in ids:
+            passed = passed and sum(e['method'] == 'GetTask' and e['case'] == 'a2a-003' for e in events) >= 2
     summary = {'scope': args.suite, 'expectedIds': ids, 'passed': passed,
                'count': len(records), 'datasetSha256': hashlib.sha256(Path('evals/m10/fixed-evals.tsv').read_bytes()).hexdigest()}
     if execution_counts is not None:

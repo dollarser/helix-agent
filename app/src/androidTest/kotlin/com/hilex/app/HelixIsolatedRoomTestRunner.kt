@@ -79,7 +79,7 @@ class HelixIsolatedRoomTestRunner : AndroidJUnitRunner() {
                 "com.hilex.app.files.SafDirectoryReliabilityDeviceTest" to
                     setOf(
                         "readDotPagesUseTheDocumentProviderAndRejectRevocation",
-                        "nestedSearchHonorsResultAndScanLimitsAndHidesMetadata",
+                        "nestedGlobHonorsResultLimitsAndExcludesMetadata",
                         "bidirectionalAdditionsAndSingleSideEditsUseVerifiedProviderBytes",
                         "doubleEditConflictSurvivesReopenUntilExplicitContentReconciliation",
                         "oneSidedDeletionAndTypeReplacementNeverDestroyTheOtherSide",

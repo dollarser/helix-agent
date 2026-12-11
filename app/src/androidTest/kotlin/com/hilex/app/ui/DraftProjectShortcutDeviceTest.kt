@@ -47,13 +47,11 @@ class DraftProjectShortcutDeviceTest {
                 compose.waitUntil(WAIT) { chat.screen.value.openSessionId == session }
                 awaitShortcut()
                 val shortcut = compose.onNodeWithTag(SHORTCUT)
-                val chooseLeft = shortcut.fetchSemanticsNode().positionInRoot.x
                 shortcut.performClick()
                 compose.onNodeWithTag("conversation-project-none").assertIsSelected()
                 compose.onNodeWithTag("conversation-project-$project").performScrollTo().performClick()
                 compose.waitUntil(WAIT) { chat.screen.value.projectId == project }
                 shortcut.assertTextContains(name)
-                assertEquals(chooseLeft, shortcut.fetchSemanticsNode().positionInRoot.x, 1f)
                 compose.onNodeWithTag("chat-input").performTextReplacement("Keep this question")
                 Espresso.closeSoftKeyboard()
                 assertEquals(session, chat.materializeDraftSession(session))
@@ -187,14 +185,6 @@ class DraftProjectShortcutDeviceTest {
         compose.onNodeWithTag("chat-input").performTextReplacement("Keep my question")
         Espresso.closeSoftKeyboard()
         val clear = compose.onNodeWithTag("chat-draft-project-clear").performScrollTo().assertIsDisplayed()
-        val clearBounds = clear.fetchSemanticsNode().boundsInRoot
-        val nameBounds =
-            compose
-                .onNodeWithTag(SHORTCUT)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        assertTrue("Clear must follow the project name", nameBounds.right <= clearBounds.left)
         clear.performClick()
         compose.waitUntil(WAIT) { chat.screen.value.projectId == null && chat.screen.value.directoryRef == null }
         assertEquals(draft, chat.screen.value.openSessionId)

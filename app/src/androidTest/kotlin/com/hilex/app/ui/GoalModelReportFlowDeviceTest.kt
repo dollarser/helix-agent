@@ -1,8 +1,10 @@
 package com.hilex.app.ui
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.core.model.GoalBudgets
@@ -40,23 +42,15 @@ class LiveGoalModelReportDeviceTest {
 
     @Test fun realModelCompletesAnUnboundGoal() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            // The live endpoint is an explicit profile; local acceptance uses the loopback tests above.
-            org.junit.Assume.assumeTrue(
-                "Live Goal profile requires goalReportPort and goalReportModel",
-                args.containsKey("goalReportPort") || args.containsKey("goalReportModel"),
-            )
-            val configuredPort = requireNotNull(args.getString("goalReportPort"))
-            val port = configuredPort.toInt()
-            val model = requireNotNull(args.getString("goalReportModel"))
-            runGoalReportFlow(compose, port, model, "COMPLETED") {}
+            requireLiveEvaluation()
+            runGoalReportFlow(compose, null, BuiltInModel.MODEL_ID, "COMPLETED") {}
         }
 }
 
 @Suppress("LongMethod") // One end-to-end fixture includes provider/session ownership and cleanup.
 private suspend fun runGoalReportFlow(
     compose: androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>,
-    port: Int,
+    port: Int?,
     model: String,
     expected: String,
     afterProbe: () -> Unit,
@@ -67,21 +61,25 @@ private suspend fun runGoalReportFlow(
     val storage = container.storage
     val previous = chat.runControl.value
     val provider =
-        container.providerService.create(
-            ProviderDraft(
+        if (port == null) {
+            builtInEvaluationProvider()
+        } else {
+            container.providerService.create(
+                ProviderDraft(
+                    null,
+                    "Goal report fixture",
+                    ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+                    NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
+                    model,
+                    "{}",
+                    false,
+                ),
                 null,
-                "Goal report fixture",
-                ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                model,
-                "{}",
-                false,
-            ),
-            null,
-        )
+            )
+        }
     var session: String? = null
     try {
-        check(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+        if (port != null) check(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
         afterProbe()
         session = chat.createSession("Goal report fixture", provider, model)
         chat.openSession(session)
@@ -148,6 +146,6 @@ private suspend fun runGoalReportFlow(
         chat.closeSession()
         chat.setMode(previous.mode)
         chat.setTurnBudgets(previous.budgets)
-        container.providerService.delete(provider)
+        if (port != null) container.providerService.delete(provider)
     }
 }

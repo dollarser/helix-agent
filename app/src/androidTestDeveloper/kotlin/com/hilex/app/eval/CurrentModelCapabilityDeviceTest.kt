@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
@@ -39,8 +40,8 @@ class CurrentModelCapabilityDeviceTest {
             )
             val case = requireNotNull(args.getString("helixCase"))
             require(case in setOf("gui", "files", "recovery", "combined", "keyboard", "notification"))
-            val provider = requireNotNull(args.getString("helixProvider"))
-            val model = requireNotNull(args.getString("helixModel"))
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
             val trial = requireNotNull(args.getString("helixTrial"))
             require(trial.matches(Regex("[a-z0-9-]+")))
             val original = c.chatService.screen.value.openSessionId

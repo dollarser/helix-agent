@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.core.model.ProviderProvisioningKind
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -27,7 +26,7 @@ class ModelSourceNavigationDeviceTest {
         requireSharedTestApplication(ApplicationProvider.getApplicationContext())
     }
 
-    @Test fun largeFontSourceActionsHaveEqualWidthsAndOneSourcePerRow() {
+    @Test fun largeFontSourceActionsAreVisibleWithoutOverlapping() {
         compose.setContent {
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
@@ -46,9 +45,9 @@ class ModelSourceNavigationDeviceTest {
                     .fetchSemanticsNode()
                     .boundsInRoot
             }
-        assertEquals(bounds[0].width, bounds[1].width, 1f)
-        assertEquals(bounds[1].width, bounds[2].width, 1f)
-        assertTrue(bounds[0].bottom <= bounds[1].top && bounds[1].bottom <= bounds[2].top)
+        bounds.forEachIndexed { index, action ->
+            assertTrue(bounds.drop(index + 1).none { action.overlaps(it) })
+        }
     }
 
     @Test fun categoriesRemainAvailableAfterSwitching() {

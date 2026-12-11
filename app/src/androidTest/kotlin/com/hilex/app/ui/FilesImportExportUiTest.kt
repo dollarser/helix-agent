@@ -117,7 +117,7 @@ class FilesImportExportUiTest {
     }
 
     @Test
-    fun copiesLocalFileAndDirectoryToInputWithoutOverwriting() {
+    fun copiesLocalFileToInputWithoutOverwritingAndOmitsFolderSync() {
         seed("work/copy.txt", "source file")
         seed("work/subfolder/nested.txt", "nested content")
         composeRule.navigateTo("files")
@@ -156,10 +156,9 @@ class FilesImportExportUiTest {
         composeRule.onNodeWithTag("files-breadcrumb-crumb-work").performClick()
         waitTag("files-entry-actions-subfolder")
         composeRule.onNodeWithTag("files-entry-actions-subfolder").performClick()
-        composeRule.onNodeWithTag("files-copy-to-helix").performClick()
-        composeRule.onNodeWithTag("files-copy-to-helix-confirm").performClick()
-        waitTag("files-status")
-        assertTrue(wsRoot.resolve("input/subfolder/nested.txt").readText() == "nested content")
+        composeRule.onNodeWithTag("files-copy-folder").assertExists()
+        composeRule.onNodeWithTag("files-copy-to-helix").assertDoesNotExist()
+        assertFalse(wsRoot.resolve("input/subfolder").exists())
         assertTrue(wsRoot.resolve("work/subfolder/nested.txt").isFile)
     }
 

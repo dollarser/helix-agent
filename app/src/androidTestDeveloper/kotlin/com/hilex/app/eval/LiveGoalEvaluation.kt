@@ -5,7 +5,6 @@ import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.openTestSessionControl
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
@@ -68,7 +67,7 @@ internal suspend fun runLiveGoalEvaluation(
                 put("model", model)
                 put("provider", config.getValue("provider"))
                 put("datasetProtocol", row[3])
-                put("protocol", evaluationProviderProtocol(ProviderProtocol.valueOf(row[3])).name)
+                put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("fixtureVersion", LIVE_GOAL_VERSION)
                 put("verifierVersion", LIVE_GOAL_VERSION)
                 put("datasetSha256", digest)

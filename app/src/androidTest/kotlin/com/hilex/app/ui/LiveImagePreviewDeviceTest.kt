@@ -19,10 +19,10 @@ import androidx.compose.ui.test.swipeDown
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
@@ -35,13 +35,12 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.UUID
 
-/** Explicit owner-authorized real provider, synthetic image only, no user account or conversation reads. */
+/** Opt-in built-in model recognition of a generated image. */
 class LiveImagePreviewDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
@@ -49,28 +48,17 @@ class LiveImagePreviewDeviceTest {
     @Suppress("LongMethod", "TooGenericExceptionCaught") // Owned journey; failure capture always rethrows.
     fun previewHistoryAndRealModelRecognitionAreVerifiedSeparately() =
         runBlocking {
-            val (port, model, scale) = readProfile()
+            requireLiveEvaluation()
+            val scale = readScale()
+            val model = BuiltInModel.MODEL_ID
             val c = compose.container()
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val chat = c.chatService
             val previousSession = chat.screen.value.openSessionId
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Image preview fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var session: String? = null
             val source = File(context.filesDir, "attachments/camera/hxa302-${UUID.randomUUID()}.png")
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 check(c.providerService.runCapabilityTest(provider, model) is ProbeOutcome.Ok)
                 check(c.providerService.capabilitiesFor(provider, model)?.vision == true)
                 val id = chat.createSession("Image preview fixture", provider, model)
@@ -115,6 +103,21 @@ class LiveImagePreviewDeviceTest {
                 compose.onNodeWithTag("chat-send").performClick()
                 androidx.test.espresso.Espresso
                     .closeSoftKeyboard()
+                compose.waitUntil(30_000) {
+                    chat.screen.value.pendingDisclosure != null ||
+                        c.storage.turns
+                            .listBySession(id)
+                            .isNotEmpty()
+                }
+                chat.screen.value.pendingDisclosure?.let { disclosure ->
+                    check(chat.screen.value.openSessionId == id && disclosure.providerId == provider)
+                    check(disclosure.origin == "https://api.hilex.me:443")
+                    val image = disclosure.attachments.single()
+                    check(image.fileName == pending.fileName && image.sizeBytes == pending.sizeBytes)
+                    check(image.sha256 == digest)
+                    chat.confirmSend()
+                    compose.waitUntil(10_000) { chat.screen.value.pendingDisclosure == null }
+                }
                 compose.waitUntil(180_000) {
                     val latest =
                         c.storage.turns
@@ -198,28 +201,12 @@ class LiveImagePreviewDeviceTest {
                     }
                 }
                 source.delete()
-                c.providerService.delete(provider)
                 previousSession?.let(chat::openSession)
             }
         }
 
-    private data class Profile(
-        val port: Int,
-        val model: String,
-        val scale: Int,
-    )
-
-    private fun readProfile(): Profile {
-        val args = InstrumentationRegistry.getArguments()
-        val rawPort = args.getString("imagePort")
-        val rawModel = args.getString("imageModel")
-        val rawScale = args.getString("imageScale")
-        assumeTrue("Explicit model profile required", rawPort != null || rawModel != null || rawScale != null)
-        val port = requireNotNull(rawPort).toInt().also { require(it in 1..65535) }
-        val model = requireNotNull(rawModel).also { require(it.isNotBlank()) }
-        val scale = (rawScale?.toInt() ?: 1).also { require(it in 1..2) }
-        return Profile(port, model, scale)
-    }
+    private fun readScale(): Int =
+        (InstrumentationRegistry.getArguments().getString("imageScale")?.toInt() ?: 1).also { require(it in 1..2) }
 
     private fun writeImage(
         file: File,

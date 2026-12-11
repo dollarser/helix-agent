@@ -3,9 +3,9 @@ package com.hilex.app.eval
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
@@ -26,7 +26,7 @@ import java.util.UUID
 class SkillCreationRealModelDeviceTest {
     @Test fun modelCreatesDiscoversAndUsesItsSkill() =
         runBlocking {
-            require(InstrumentationRegistry.getArguments().getString("helixRealModel") == "true")
+            requireLiveEvaluation()
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             ActivityScenario.launch(MainActivity::class.java).use {
                 withTimeout(30_000) {
@@ -40,22 +40,19 @@ class SkillCreationRealModelDeviceTest {
 
     @Suppress("LongMethod", "TooGenericExceptionCaught") // Preserve evidence and restore settings.
     private suspend fun runOwnedCase(app: HelixApplication) {
-        val args = InstrumentationRegistry.getArguments()
-        require(args.getString("helixRealModel") == "true")
         val c = app.appContainer
         check(
             c.storage.turns
                 .listActive()
                 .isEmpty(),
         )
-        val provider = selectProvider(c, args.getString("helixProvider"))
-        val model = com.hilex.app.provider.BuiltInModel.MODEL_ID
-        check(model in provider.conversationModels)
+        val provider = builtInEvaluationProvider()
+        val model = BuiltInModel.MODEL_ID
         val trial = "skill-create-${UUID.randomUUID()}"
         val name = "created-${UUID.randomUUID()}"
         val previous = c.chatService.screen.value.openSessionId
 
-        val session = c.chatService.createSession("Synthetic Agent Skill creation", provider.id, model)
+        val session = c.chatService.createSession("Synthetic Agent Skill creation", provider, model)
         val binding = requireNotNull(c.storage.workspaces.binding(session))
         val root =
             c.storage.workspaces
@@ -194,16 +191,4 @@ class SkillCreationRealModelDeviceTest {
     ) {
         configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
     }
-
-    private fun selectProvider(
-        c: com.hilex.app.AppContainer,
-        requested: String?,
-    ) = c.providerService.rows.value.firstOrNull { row ->
-        val config = c.storage.providerConfigs.find(row.id)
-        val endpoint = config?.endpoint.orEmpty()
-        require(requested == com.hilex.app.provider.BuiltInModel.PROVIDER_ID)
-        row.id == requested && row.chatSelectable &&
-            row.conversationModels.isNotEmpty() && !endpoint.contains("127.0.0.1") &&
-            !endpoint.contains("10.0.2.2") && !endpoint.contains("example.invalid")
-    } ?: error("No existing selectable real model provider available")
 }

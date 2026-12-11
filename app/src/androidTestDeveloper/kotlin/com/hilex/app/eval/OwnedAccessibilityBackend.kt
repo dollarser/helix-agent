@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import com.hilex.tools.deviceaccess.DeviceAccess
 import kotlinx.coroutines.delay
 
 /** Owned emulator fixture only. Rebinds crashed AX and restores the original settings after execution exits. */
@@ -19,7 +20,13 @@ class OwnedAccessibilityBackend(
     private var backendChanged = false
     private val accessibilityEvents = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
-    suspend fun connect() {
+    /** A privileged observer owns Android's sole UiAutomation slot through runner shutdown. */
+    suspend fun connectForMobileTools() {
+        if (DeviceAccess.shizukuReady() && DeviceAccess.shizukuGranted()) return
+        connectAccessibilityOnly()
+    }
+
+    suspend fun connectAccessibilityOnly() {
         val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         automation.setOnAccessibilityEventListener { event ->
             val pkg = event.packageName?.toString()

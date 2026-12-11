@@ -4,17 +4,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.agent.ContextCompaction
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderId
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.provider.api.ProbeOutcome
 import com.hilex.provider.api.ProviderContextSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -42,29 +41,19 @@ class AutoContextLongTaskDeviceTest {
                     .listActive()
                     .isEmpty(),
             )
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Owned auto context",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://10.0.2.2:30018/v1"),
-                        "Qwen3.8-27B",
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
+            val model = BuiltInModel.MODEL_ID
+            val originalSettings = c.providerService.contextSettings(provider, model)
             val all = JSONArray()
             try {
-                check(c.providerService.runConnectionTest(provider) is com.hilex.provider.api.ProbeOutcome.Ok)
+                check(c.providerService.runConnectionTest(provider, model) is ProbeOutcome.Ok)
                 for (enabled in listOf(false, true)) {
                     c.providerService.saveContextSettings(
                         provider,
-                        "Qwen3.8-27B",
+                        model,
                         ProviderContextSettings(manualWindow = 98304, autoCompact = enabled, triggerPercent = 80),
                     )
-                    val session = c.chatService.createSession("Owned long task auto=$enabled", provider, "Qwen3.8-27B")
+                    val session = c.chatService.createSession("Owned long task auto=$enabled", provider, model)
                     val binding = requireNotNull(c.storage.workspaces.binding(session))
                     val root =
                         c.storage.workspaces
@@ -222,7 +211,7 @@ class AutoContextLongTaskDeviceTest {
                 }
                 assertTrue(all.toString(2), (0 until all.length()).all { all.getJSONObject(it).optBoolean("passed") })
             } finally {
-                c.providerService.delete(provider)
+                c.providerService.saveContextSettings(provider, model, originalSettings)
             }
         }
 

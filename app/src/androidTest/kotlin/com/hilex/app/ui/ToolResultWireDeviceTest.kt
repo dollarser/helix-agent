@@ -58,7 +58,225 @@ class ToolResultWireDeviceTest {
 
     @Test fun mcpText() = runCase("mcpText")
 
+    @Test fun mcpInvalidToolParams() = runCase("mcpInvalidToolParams")
+
     @Test fun remoteDisconnect() = runCase("remoteDisconnect")
+
+    private val mixedCases = listOf("ok", "error", "write")
+
+    @Test fun mixedMcpBatch() =
+        runBlocking<Unit> {
+            org.junit.Assume.assumeTrue(com.hilex.app.profile.ChannelCapabilities.ADVANCED_AVAILABLE)
+            compose.resetDeterministicUiState()
+            val app = compose.container()
+            val seen = CopyOnWriteArrayList<String>()
+            val serverId = "batch" + UUID.randomUUID().toString().take(8)
+            val effect = File(compose.activity.cacheDir, serverId)
+            InAppMcpServer(readOnlyHint = false, toolReply = { args ->
+                val case = args.getString("case")
+                seen.add(case)
+                if (case == "write") {
+                    effect.appendText("write\n")
+                    throw IOException("fixture disconnects after applying write")
+                }
+                check(case in mixedCases)
+                JSONObject().put("isError", case == "error").put(
+                    "content",
+                    JSONArray().put(JSONObject().put("type", "text").put("text", "batch-$case-marker")),
+                )
+            }).use { mcp ->
+                val protocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS
+                SessionInputProtocolServer(protocol).use { peer ->
+                    peer.start()
+                    val model = "fixture-model-a"
+                    val provider =
+                        app.providerService.create(
+                            ProviderDraft(
+                                null,
+                                "Mixed batch",
+                                protocol,
+                                NormalizedEndpoint.parse("http://127.0.0.1:${peer.port}/v1"),
+                                model,
+                                "{}",
+                                false,
+                            ),
+                            null,
+                        )
+                    try {
+                        assertTrue(app.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
+                        val session = app.chatService.createSession("Mixed batch", provider, model)
+                        try {
+                            val tool = selectTool("mixed", true, mcp, serverId)
+                            exerciseMixedBatch(session, tool, peer)
+                            assertEquals(mixedCases.sorted(), seen.sorted())
+                            assertEquals("write\n", effect.readText())
+                        } finally {
+                            app.chatService.stop()
+                            app.chatService.closeSession()
+                            app.storage.deleteSessionPermanently(session)
+                            app.mcpService.delete(serverId)
+                            app.lanScopeStore.remove("http://127.0.0.1:${mcp.port}")
+                        }
+                    } finally {
+                        app.providerService.delete(provider)
+                        effect.delete()
+                    }
+                }
+            }
+        }
+
+    private fun exerciseMixedBatch(
+        session: String,
+        tool: String,
+        peer: SessionInputProtocolServer,
+    ) {
+        openSession(session)
+        peer.exerciseReply = { wire, _ -> mixedBatchStream(wire, tool) }
+        peer.exercise = true
+        compose.container().chatService.sendTestMessage(session, "Run the mixed MCP batch once.")
+        compose.waitUntil(90000) {
+            compose
+                .container()
+                .storage.turns
+                .listBySession(session)
+                .singleOrNull()
+                ?.state == "INTERRUPTED"
+        }
+        verifyMixedRecovery(session, tool, peer)
+    }
+
+    private fun mixedBatchStream(
+        wire: String,
+        tool: String,
+    ): String {
+        val name = findDeclaredFixtureToolName(wire, tool, registeredFixtureToolDescription(tool))
+        if (name == null) {
+            val search =
+                com.hilex.app.test
+                    .registeredFixtureToolName(wire, "tools_search")
+            return com.hilex.app.chat.toolCallStream(
+                "mixed_discovery",
+                JSONObject.quote(search),
+                JSONObject().put("query", tool).put("limit", 1).toString(),
+            )
+        }
+        val calls = JSONArray()
+        mixedCases.forEachIndexed { index, case ->
+            val function = JSONObject().put("name", name).put("arguments", JSONObject().put("case", case).toString())
+            calls.put(
+                JSONObject()
+                    .put(
+                        "index",
+                        index,
+                    ).put("id", "mixed_$case")
+                    .put("type", "function")
+                    .put("function", function),
+            )
+        }
+        val chunk = "data: {\"id\":\"mixed\",\"choices\":[{\"index\":0,"
+        return chunk + "\"delta\":{\"role\":\"assistant\",\"tool_calls\":$calls},\"finish_reason\":null}]}\n\n" +
+            chunk + "\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
+    }
+
+    private fun verifyMixedRecovery(
+        session: String,
+        tool: String,
+        peer: SessionInputProtocolServer,
+    ) {
+        val app = compose.container()
+        val storage = app.storage
+        val turn = storage.turns.listBySession(session).single()
+        assertEquals("INTERRUPTED", turn.state)
+        val calls = storage.toolCalls.listByTurn(turn.id).filter { it.name == tool }
+        verifyMixedIdentity(calls)
+        assertEquals(listOf("COMPLETED", "FAILED", "NEEDS_REVIEW"), calls.map { it.state })
+        val results = calls.map { storage.toolResults.byToolCall(it.id) }
+        for (index in 0..1) {
+            assertTrue(
+                requireNotNull(
+                    storage.toolResults.readContent(requireNotNull(results[index])),
+                ).contains("batch-${mixedCases[index]}-marker"),
+            )
+        }
+        assertEquals(listOf(calls.last().id), storage.toolCallReviews.unresolvedToolCallIds(turn.id).toList())
+        val received = peer.requestCount
+        val toolDescription = registeredFixtureToolDescription(tool)
+        val neededDiscovery = findDeclaredFixtureToolName(peer.request(0), tool, toolDescription) == null
+        assertEquals(if (neededDiscovery) 2 else 1, received)
+        assertEquals(received, storage.modelCalls.listByTurn(turn.id).size)
+        peer.exerciseReply = { _, _ -> SessionInputProtocolStreams.text(ProviderProtocol.OPENAI_CHAT_COMPLETIONS) }
+        app.chatService.closeSession()
+        app.chatService.openSession(session)
+        compose.waitUntil(10000) { app.chatService.screen.value.openSessionId == session }
+        assertEquals(received, peer.requestCount)
+        sendFollowUp(session, turn.id)
+        peer.assertHealthy()
+        assertEquals(received + 1, peer.requestCount)
+        verifyMixedSuccessorWire(peer.request(received), turn.id, calls)
+        val fresh = storage.turns.listBySession(session).single { it.id != turn.id }
+        assertEquals(turn.id, fresh.recoveryFromTurnId)
+        assertTrue(
+            storage.messages.byTurn(fresh.id).any {
+                it.role == "ASSISTANT" &&
+                    storage.messages.readContent(it) == "fixture answer"
+            },
+        )
+        assertEquals("INTERRUPTED", storage.turns.resolve(turn.id).state)
+        assertEquals(listOf(calls.last().id), storage.toolCallReviews.unresolvedToolCallIds(turn.id))
+        assertEquals(calls, storage.toolCalls.listByTurn(turn.id).filter { it.name == tool })
+        assertEquals(results, calls.map { storage.toolResults.byToolCall(it.id) })
+        android.util.Log.i(
+            "HelixAcceptance",
+            "Mixed batch provider requests: predecessor=$received, total=${peer.requestCount}",
+        )
+    }
+
+    private fun verifyMixedIdentity(calls: List<com.hilex.core.storage.entity.ToolCallEntity>) {
+        val storage = compose.container().storage
+        assertEquals(mixedCases, calls.map { JSONObject(it.argsJson).getString("case") })
+        assertEquals(listOf(0, 1, 2), calls.map { it.callIndex })
+        val batch = storage.modelCalls.resolve(calls.map { requireNotNull(it.modelCallId) }.distinct().single())
+        val step = storage.messages.resolve(requireNotNull(batch.toolMessageId))
+        val originals = JSONArray(requireNotNull(storage.messages.readContent(step))).objects()
+        assertEquals(mixedCases.map { "mixed_$it" }, originals.map { it.getString("id") })
+        assertEquals(calls.map { it.callId }, originals.map { it.getString("localId") })
+        assertEquals(calls.map { it.name }, originals.map { it.getString("name") })
+        assertEquals(mixedCases, originals.map { JSONObject(it.getString("arguments")).getString("case") })
+    }
+
+    private fun verifyMixedSuccessorWire(
+        wire: String,
+        turnId: String,
+        calls: List<com.hilex.core.storage.entity.ToolCallEntity>,
+    ) {
+        val messages = JSONObject(wire).getJSONArray("messages").objects()
+        val priorIds = mixedCases.map { "mixed_$it" }.toSet()
+        for (message in messages) {
+            when (message.optString("role")) {
+                "tool" -> {
+                    assertFalse(message.optString("tool_call_id").startsWith("mixed_"))
+                }
+
+                "assistant" -> {
+                    val wireCalls = message.optJSONArray("tool_calls")?.objects().orEmpty()
+                    assertFalse(wireCalls.any { it.optString("id") in priorIds })
+                }
+            }
+        }
+        val summary =
+            messages
+                .filter {
+                    it.optString(
+                        "role",
+                    ) == "system"
+                }.joinToString("\n") { it.optString("content") }
+        assertTrue(summary.contains("Previous Turn: $turnId"))
+        val facts = summary.lines().filter { line -> calls.any { line.startsWith("- call=${it.id} ") } }
+        assertEquals(
+            calls.map { "- call=${it.id} ${it.name} [${it.state}]" },
+            facts.map { it.substringBefore(" result=") },
+        )
+    }
 
     private val pixels = intArrayOf(0xffff0000.toInt(), 0xff0000ff.toInt())
     private val png by lazy {
@@ -101,7 +319,7 @@ class ToolResultWireDeviceTest {
             val baseline = frozenBaseline(case)
             val evidence = File(compose.activity.filesDir, "tool-wire/$case")
             val sideEffect = File(compose.activity.cacheDir, serverId)
-            val mcp = remotePeer(disconnect, effects, sideEffect)
+            val mcp = remotePeer(case, disconnect, effects, sideEffect)
             mcp.use {
                 ScriptedTaskModelServer(onArmedRequest = { requests.add(it) }).use { peer ->
                     peer.start()
@@ -340,17 +558,25 @@ class ToolResultWireDeviceTest {
     }
 
     private fun remotePeer(
+        case: String,
         disconnect: Boolean,
         effects: AtomicInteger,
         sideEffect: File,
-    ) = InAppMcpServer(readOnlyHint = !disconnect, toolReply = {
-        effects.incrementAndGet()
-        if (disconnect) {
-            sideEffect.appendText("write\n")
-            throw IOException("fixture closes after the write, before response headers")
+    ): InAppMcpServer {
+        if (case == "mcpInvalidToolParams") {
+            return InAppMcpServer(toolError = JSONObject().put("code", -32602).put("message", "private detail")) {
+                if (it == "tools/call") effects.incrementAndGet()
+            }
         }
-        imageResult()
-    })
+        return InAppMcpServer(readOnlyHint = !disconnect, toolReply = {
+            effects.incrementAndGet()
+            if (disconnect) {
+                sideEffect.appendText("write\n")
+                throw IOException("fixture closes after the write, before response headers")
+            }
+            imageResult()
+        })
+    }
 
     private fun nextRequest(
         parked: Boolean,
@@ -566,6 +792,14 @@ class ToolResultWireDeviceTest {
             "compilerError" -> {
                 assertTrue(content.contains("unexpected token in expression: ';'"))
                 assertTrue("missing compiler source location", Regex("helix\\.js:\\d+").containsMatchIn(content))
+            }
+
+            "mcpInvalidToolParams" -> {
+                assertEquals("FAILED", state)
+                assertTrue(content.contains("-32602"))
+                assertTrue(content.contains("tool input schema"))
+                assertFalse(content.contains("cursor"))
+                assertFalse(content.contains("private detail"))
             }
 
             "remoteDisconnect" -> {
