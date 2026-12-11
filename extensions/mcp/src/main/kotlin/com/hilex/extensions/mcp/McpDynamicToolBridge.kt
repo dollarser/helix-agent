@@ -91,7 +91,7 @@ data class McpCheckpointChange(
 
 class McpDynamicToolBridge(
     private val config: McpServerConfig,
-    private val identity: McpServerIdentity,
+    identity: McpServerIdentity,
     metadata: List<McpToolMetadata>,
     caller: McpToolCaller,
     resourceCaller: McpToolCaller? = null,
@@ -159,8 +159,6 @@ class McpDynamicToolBridge(
     fun descriptors(): List<ToolDescriptor> = descriptors
 
     fun matchesConfiguration(current: McpServerConfig): Boolean = config == current
-
-    fun serverIdentity(): McpServerIdentity = identity
 
     fun dispatchFacts(
         descriptor: ToolDescriptor,

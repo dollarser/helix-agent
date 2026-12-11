@@ -889,15 +889,7 @@
     <string name="connector_cleanup_retry">重试清理</string>
     <string name="connector_update_target">更新 %1$s</string>
     <string name="connector_update_notes_missing">未提供作者更新说明。</string>
-    <string name="session_capability_title">会话插件</string>
-    <string name="session_capability_subtitle">管理本会话启用的 Connector 与工具，设置独立生效</string>
-    <string name="session_capability_empty">没有已安装插件，可前往插件页面安装或导入。</string>
-    <string name="session_capability_enabled_count">已启用 %1$d / %2$d 项连接器</string>
-    <string name="session_capability_status_ready">可用</string>
-    <string name="session_capability_status_needs_config">需配置</string>
     <string name="session_capability_status_disabled_globally">工具已被全局禁用</string>
-    <string name="session_capability_remaining_source_hint">已从其他来源（独立安装或其他包）提供部分同名技能</string>
-    <string name="session_capability_repair_button">前往配置</string>
     <string name="session_capability_toggle_desc">为本会话启停该连接器</string>
     <string name="workspace_local_backend_unavailable">此工作区无法提供 Git 或终端所需的本地目录。请选择可用的本地工作区。</string>
     <string name="workspace_binding_help">切换只影响后续请求，不移动已有文件、不改变项目归属，也不授予额外权限。已有调用、审批和产物仍使用原目录。文档目录不支持直接运行本地终端或 Git。</string>

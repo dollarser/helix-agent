@@ -889,15 +889,7 @@
     <string name="connector_cleanup_retry">Retry cleanup</string>
     <string name="connector_update_target">Update %1$s</string>
     <string name="connector_update_notes_missing">No author release notes provided.</string>
-    <string name="session_capability_title">Conversation plugins</string>
-    <string name="session_capability_subtitle">Manage Connectors and tools enabled for this session independently</string>
-    <string name="session_capability_empty">No installed plugins. Open Plugins to install or import one.</string>
-    <string name="session_capability_enabled_count" tools:ignore="PluralsCandidate">%1$d of %2$d connectors enabled</string>
-    <string name="session_capability_status_ready">Ready</string>
-    <string name="session_capability_status_needs_config">Needs setup</string>
     <string name="session_capability_status_disabled_globally">Tools globally disabled</string>
-    <string name="session_capability_remaining_source_hint">Skill is still provided by remaining sources</string>
-    <string name="session_capability_repair_button">Configure</string>
     <string name="session_capability_toggle_desc">Enable or disable connector for this session</string>
     <string name="workspace_local_backend_unavailable">This workspace cannot provide a local directory for Git or terminal. Select an available local workspace.</string>
     <string name="workspace_binding_help">Changes apply to future requests without moving existing files, changing project membership or granting access. Existing calls, approvals and artifacts keep their original directory. Document-provider folders cannot directly run terminal or Git operations.</string>
