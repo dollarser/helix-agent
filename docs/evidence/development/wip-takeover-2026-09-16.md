@@ -1,5 +1,3 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # Harness WIP 接手与提交记录
 
 日期：2026-09-16。工作树：`worktree-harness-2.0`，起点 `0422c78b`。
@@ -13,14 +11,6 @@
 3. Runtime页面测试语言修正：API33+按当前应用语言读取期望标题，不使用instrumentation启动时缓存的语言；API29沿用原配置。真实跨进程页面仍必须可见。该修正现在随Runtime测试一起纳入提交，不再留待其他所有方。
 4. ADR-PERMISSIONS-002～0051、研究文档归档、终端/审批/导航任务方案及索引落盘。接受状态沿用所有者已有授权；计划未实现的条目保持planned。更新当前门禁事实与依赖升级授权，历史失败记录保留日期与解释。
 5. 已在本机保留 76 个一次性修改或暂存脚本及其原始日志，未删除原始内容。来源、原相对路径与SHA-256见`scripts/debug/archive/2026-09-16-wip-inventory.json`。已跟踪的可复用runner保持原位，历史脚本不作为当前源码的执行入口；机器路径、原始日志和下载资产不进入提交。
-
-## 实际验证
-
-- `./scripts/check-all.sh --all`：通过。包含源码/ADR/国际化/秘密扫描、Spotless、Detekt、全模块JVM、Debug/Release与双flavor lint、构建、35个依赖锁及最终APK边界。
-- 主机结果沿用同一生产源码的XML：4399通过、8个既有条件跳过、0失败。完整API29/36双flavor设备证据见[基线修复](../../bug-fixes/2026-09-16-pre-hxa-baseline-regressions.md)；这轮没有重复跑未改动的全套设备用例。
-- 本轮补跑`IntegratedRuntimeDeviceTest`与`IntegratedRuntimeUiDeviceTest`：API29与API36各2通过、0跳过、0失败。覆盖真实RootFS安装、旧验证锚不激活、真实Binder服务的同UID不同PID，以及五个订阅页面。每次创建独占模拟器并finally关闭；其他已有设备不动。
-- 档案整理后源码检查通过；最终格式与差异检查在提交前执行。前一轮发现的Runtime语言修正也已在API36完整套件中通过，本轮专项再次通过。
-
 复现Runtime专项（配置JDK17与Android SDK后）：
 
 ```bash

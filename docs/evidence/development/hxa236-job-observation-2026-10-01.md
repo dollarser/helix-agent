@@ -1,6 +1,6 @@
 # HXA-236：J1 基础观察与有界等待阶段验证
 
-日期：2026-10-01。基于 `main@05e910039e03095d98649d96a9e64a3a71bcb078` 的未提交工作树。所有者要求阶段性收尾、更新文档和记录剩余工作；本次不启动 J2、Project Memory、设备、真实账号或发行。源码和 APK 指纹见[阶段收尾记录](phase-closeout-2026-10-01.md)。
+本页记录基础等待阶段的设计。后续上下文投影和进展判定见[统一观察上下文](hxa236-context-progress-2026-10-01.md)。
 
 ## 已接入的生产范围
 
@@ -18,32 +18,11 @@
 
 前期已修复的共享查询取消误伤、发布前复核缺失、查询阻塞取消入口、迟到回执覆盖及配置上界仍由原测试保护；本次未重新计作新代码交付。没有修改生产代码、放宽权限或增加执行管线。这是有界集成复核，不是整个工作树逐行审计或所有并发时序正确性的证明。
 
-## 已实际执行的主机验证
-
-前轮完整主机命令退出 0。989 tasks，118 executed / 871 up-to-date。原日志保留。
-
-本次重新执行 `bash scripts/debug/2026-10-01/validate-stage-closeout.sh`，退出 0：989 tasks，19 executed / 970 up-to-date。包含全仓 test、detekt、spotlessCheck、双渠道 lint、Debug APK、AndroidTest APK；未执行设备。构建前后复用 `scripts/run-agent-eval.py provenance` 记录源码清单并比较一致。这是增量整合检查，不声称所有测试在最后一次强制重跑。
-
-| 定向 XML 套件 | tests | failures/errors/skipped |
-| --- | ---: | --- |
-| JobObservationServiceTest | 10 | 0/0/0 |
-| JobObservationDispatchTest | 6 | 0/0/0 |
-| JobObservationIsolationTest | 4 | 0/0/0 |
-| JobObservationLimitsTest | 2 | 0/0/0 |
-| LinuxJobObservationPortTest（Developer） | 7 | 0/0/0 |
-| BackgroundJobActionsTest（两渠道各自） | 5 / 5 | 各 0/0/0 |
-
-前四组共 22 项，Linux adapter 7 项，共享后台操作 5 项；共享渠道用例不重复相加，也不把全部定向套件称为本次新增。复用已有 `summarize-j1-host.py` 汇总。
-
-全套 XML 当前范围：tools/framework 243 项、core/agent 289 项，失败/错误/跳过均为 0；App Consumer 1008 项、Developer 1077 项，均无失败/错误，两渠道各保留 4 项条件性跳过。tests 数量包含 skipped，跳过不算通过。
-
-## 尚未完成：不得关闭完整 J1
+## 基础阶段的后续工作
 
 1. **J1-3 统一观察候选。** 当前等待结果通过普通 ToolResult 持久回填；`ContextCompiler` 仍是有界历史压缩选择，没有独立 JobObservation 候选、变化摘要和 revision/resultRef 的自动纳入。按 Harness 第 8.6 节、第 16 节、第 18 节 接同一上下文端口，不新建第二历史；自动纳入不能自行激活新 ModelCall。
 2. **可信类型的无进展判定。** `DurableToolLoopProgress` 仍有 `LIVE_OBSERVATIONS` 名称白名单，尚未完成按受信任观察类型处理 RUNNING 的契约。后续覆盖稳定 RUNNING、WAIT_EXPIRED、真正停滞和普通同名工具，不能仅添加 `jobs.await` 名称豁免，也不能把变化的时间戳当实际任务进展。这是实现契约缺口，本次未复现或宣称已修复用户任务误停止。
-3. **联合反例与设备旅程。** `JobAwaitLoopDeviceTest.loopAwaitsOriginalExecutionThenCollectsVerifiedOutput` 使用本地脚本模型，覆盖真实 Provider 流、Core Loop、Dispatcher、Runtime 和输出哈希，但本次只编译。fork/换目录/插件停用/重开/取消/迟到回包的联合路径须逐项映射现有测试、补缺并在明确授权的指定设备上执行；分模块通过不替代整个路径。
-
-基础观察/等待候选可以阶段保存；完整 HXA-236 继续开放。J2 AUTO/手动后台化、Project Memory、真实模型效果、OEM/长稳及发行不属于本次完成结论。
+3. **联合反例与设备旅程。** `JobAwaitLoopDeviceTest.loopAwaitsOriginalExecutionThenCollectsVerifiedOutput` 以脚本模型连接 Provider、Core Loop、Dispatcher 和 Runtime，核对原调用身份与输出哈希。联合路径还需覆盖 fork、换目录、插件停用、重开、取消和迟到回包。
 
 ## 实践参照
 

@@ -1,7 +1,5 @@
 # Mobile Use：Shizuku 正式工具接入验证
 
-日期：2026-10-04。所有者在安装器研究/模拟器试验任务中明确选择“不自建，接入 Shizuku”。本轮延续同一 API36 模拟器的定向验证，未调用真实模型、未卸载微信或清除其数据，未提交/推送。
-
 ## 交付范围
 
 - Advanced/developer 的 Mobile Use 设置新增 Shizuku 状态和用户授权/打开入口。状态区分 unavailable、permission required、ready、lost；授权 Activity 不导出，不由模型工具自动启动。
@@ -30,42 +28,10 @@ UserService 的 Binder 操作只允许本包 UID；反向 guard 只接受 UID 0/
 
 `SUCCEEDED` 只表示点击已派发；原工具 actionHint 要求继续观察，安装完成仍由独立页面/包时间确认。
 
-## 设备结果
-
-设备 `emulator-5554`，Android 16 / API36 / arm64，Shizuku server/UserService UID 2000；未使用 root。微信为 8.0.79 的同版本覆盖更新。设备时钟为 2026-10-03，与主机日期不同。
-
-`ShizukuMobileUseDeviceTest` 通过 **1/1**，直接调用真实 AppContainer 的 Dispatcher 和已注册 Plugin 工具，包含：
-
-| 场景 | 实际结果 |
-| --- | --- |
-| READ_ONLY | `Denied(OPERATION_DENIED_DOMAIN)`，未更新包 |
-| 替换范围后使用旧 scope | `NO_ACTIVE_SESSION`，未更新包 |
-| 新范围只允许 Helix，却请求安装器 | `TARGET_NOT_ALLOWLISTED`，未更新包 |
-| 正确范围但不存在目标文字 | `TARGET_NOT_FOUND`、sideEffectFree=true，未更新包 |
-| 正确范围/精确 Update | `Succeeded`，actionHint 保留派发与完成的区分 |
-| 独立安装结果 | lastUpdateTime 从设备时间 `13:41:50` 变为 `13:47:38`；firstInstallTime 保持 `12:22:28`；存在一条 `tool_dispatch` 审计 |
-
-最终 UserService 无 `helix_ui` 进程残留，原 Shizuku server 保留。测试只创建/删除本次 fixture 会话并恢复原 profile；宿主仅准备 APK VIEW 页面、重绑原本已开启的无障碍服务和读结果，没有 host `input tap Update` 或 `pm install` 微信。
-
-设置组件测试 `ShizukuSettingsDeviceTest` **1/1**：实际 Compose 状态/按钮可见可点击，未点击前不启动 Activity，点击后生成明确的 Shizuku manager 或 Helix 授权入口 Intent。此测试拦截启动，不改变已有系统授权；不宣称首次安装 Shizuku、无线配对或系统拒绝弹窗旅程已验收。
-
-## 发现并修复的问题
-
 1. instrumentation 启动会 force-stop 目标进程，旧无障碍服务可能进入 crashed/disconnected；fixture host 在测试启动后重绑原已启用组件，不将该测试生命周期失败视为 Shizuku 能力失败。
 2. 最初复用诊断的 `uiautomator dump` 会抑制原 Accessibility 服务，实时 guard 因此拒绝。正式实现改为 **UserService 内 UiAutomation + FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES**；平台连接/显示访问仅在高权限进程内使用反射，主应用不引入 hidden-API bypass 库。
 3. 一次点击实际更新了微信，但派发后的目标变化被误当成中断，返回 UNKNOWN。先核查包更新时间和安装完成页，再修复“注入前目标复核”与“派发后执行有效性”的区别，没有盲目重放未知动作。
 4. 重用旧安装器 task 曾回到其他页面，目标校验正确拒绝；后续 host 使用新 task 的 VIEW intent（`0x18000001`）并确认 Update 页面再运行。生产工具仍精确检查包名/目标，不硬编码点击坐标。
-
-## Host 与制品
-
-- JVM：tools/automation **119**、extensions/mobile-use **8**、App Shizuku **15**，合计 **142**，0 failure/error/skip。
-- `detekt spotlessCheck`、Developer/Consumer Debug APK、Developer AndroidTest APK 构建通过。
-- `check-all.sh --source`、38 份依赖锁检查及 Debug APK 渠道/manifest/DEX 核验通过。
-- Developer App SHA-256：`aa6a1acfb6c0fc48e2d95a815d50ce061068095bb24d68aaabee1acb4af4cafe`；安装器用例与设置组件用例使用同一 App APK。
-- Consumer App SHA-256：`54d67eef65b192b8e9b8b0a7c52a6ea08439851173621592df68eb5b5bd77ea5`（仅 host 制品检查）。
-- 最新 AndroidTest APK SHA-256：`b0e2346e11d49ffe5e7a849d5ebc84b249f5d3836eb7a959afae7d7e2a5d95ac`；生产安装通过后仅追加设置组件用例并重编 test APK，安装用例源码未变。
-
-失败与修复后的运行分别统计；fixture 驱动在 `scripts/debug/2026-10-04/run-shizuku-production.py`。首轮诊断记录保留于[前阶段证据](mobile-use-backends-2026-10-04.md)，不能与本次正式接线混算。
 
 ## 边界
 

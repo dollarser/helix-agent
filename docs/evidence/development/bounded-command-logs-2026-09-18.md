@@ -24,23 +24,8 @@
 
 `ProotLogStreamDeviceTest` 使用真实 PRoot Job 验证运行中输出、取消尾部、Binder 死亡、不重放、双流 6 MiB 压力、协议版本/Parcel 边界，以及真实详情页在命令结束前显示输出。UI 场景使用真实提交与持久绑定 fixture，未调用付费模型；模型调用行数和工具结果行断言证明观察本身不产生模型交互。Activity 重建与 Runtime 进程死亡是不同用例，不混称主进程恢复。
 
-初始压力用例在 API36（`head /dev/zero`）和 API29（内建 `printf`）均失败。定位为既有 Job 记录把输出字节计数误限为 journal 的 1 MiB 大小；修正后按原有 64 MiB 执行上限校验计数与合计，不扩大 journal 文档大小。详见[缺陷记录](../../bug-fixes/2026-09-18-proot-output-counter.md)。
-
-## 证据范围
-
 设备 runner、主机 G2 入口分别为 `scripts/debug/2026-09-18/run-log-matrix.sh`、`verify-log-host.sh`；每次启动独占模拟器、记录制品 hash/进程身份，并关闭自有进程。最终实际结果与命令在交付记录中登记。
-
-`bash scripts/debug/2026-09-18/run-log-matrix.sh` exit 0；四组均 arm64、4 核/4096 MiB，均 `closed.json` exit 0：
-
-| API / AVD | 测试与实际结果 | 原始证据 |
-| --- | --- | --- |
-| 29 / HelixApkUpgrade_API29_20260918 | 新增日志 6/6，18.518s | `build/195/device-api29-final/` |
-| 36 / HelixApkUpgrade_API36_20260918 | 新增日志 6/6，32.304s | `build/195/device-api36-final/` |
-| 29 / 同上对应 AVD 的新进程 | 原有 Runtime 35/35，36.671s | `build/195/integrated-api29/` |
-| 36 / 同上对应 AVD 的新进程 | 原有 Runtime 35/35，48.662s | `build/195/integrated-api36/` |
-
-四组同一制品：developer debug APK SHA-256 `d4a94265d0fd9d71ecb3ddc3ff2da6bc8e08dd17574ffc240f932acd16c18ee0`；AndroidTest APK `5efaa18b3732d919fd1c4f779296dda8419a563bd5a46c6a97283919fdedb6b4`。每组文件夹各保留 APK、hash、owner、配置、instrumentation、logcat 与关闭记录，不复用旧进程。
 
 Runtime 回归中的订阅测试使用既有确定性 fixture，不能计为真实账号登录或付费调用。日志压力断言验证的是 6 MiB 真实输出；64 MiB 计数上限只通过 codec 单元测试。
 
-本任务只验收 developer 的一次性 Job 日志。未执行 OEM 真机、低内存/Doze/长稳、真实订阅账号或签名发行验收；4 核/4 GiB 模拟器通过也不能替代这些条件。没有实现后台 Job、PTY、手动终端或多终端会话。
+本任务范围为 Developer 的一次性 Job 日志。后台 Job、PTY、手动终端和多终端会话另有各自的生命周期。

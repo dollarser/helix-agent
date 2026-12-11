@@ -28,8 +28,6 @@ ChatRequestAssembler.buildRequest/buildBackfillRequest 读取完整持久历史�
 
 ProviderCapabilities 可以保存 maxContextTokens，但 CapabilityProbe 当前明确返回 null。Provider UI 没有手动窗口设置；不会自动从模型名、模型列表或连接测试推断窗口。默认输出上限 4096 与 TurnBudgetBounds 的 128000 输入预算分别属于请求输出和轮次预算，均不是模型上下文长度。
 
-本轮只读查询已配置 SGLang 的 get_server_info，返回 context_length=262144、max_req_input_len=262138；这是真实服务此刻的部署配置，不代表其他 Provider 或同名模型的默认值。主 App 目前不读取该非通用接口，因此不能声称已自动发现这个上限，也没有把本机调研值硬编码进产品。
-
 新增圆环使用当前 endpoint/model 最近一次持久 ModelCall 的 inputTokens，绝不累计整个 Turn 的多次模型调用。缺少 usage 或窗口上限显示问号；异常、缺字段、负数、切换模型/endpoint 不借用旧记录。进度条最多填满，百分比保留超过 100 的情况。点击显示来源和限制：不包括后续输出、未发送输入，不能等同于下一次请求精确 token 数。它是最近一次请求的上下文输入快照，不是实时完整会话 tokenizer。
 
 ## HXA-172 当时参考的生产机制（研究记录）
@@ -50,22 +48,14 @@ ProviderCapabilities 可以保存 maxContextTokens，但 CapabilityProbe 当前�
 
 本轮没有扩大 MANAGE_EXTERNAL_STORAGE 的分发面、Advanced 门禁或 Agent 根目录。若推进整个共享存储的独立读写，须明确手动文件管理 facade 与 Agent scope 的隔离、两个渠道的申报方案以及实际权限拒绝/撤销、冲突/恢复测试；保留 SAF 替代路径。当前所有文件访问仍按原有 developer 能力提供，不宣称 consumer 已获得全盘访问。
 
-## 2026-12-07 聊天上下文面板验收
+## 2026-12-07 聊天上下文面板
 
 点击原有百分比圆圈可查看分类。当前有效窗口同时提供容量和来源，最近普通请求提供实测输入和分类估算；无法估算后续增长时，正数实测输入作为已用下限，剩余量显示上限并隐藏不确定的容量条。
 
-`scripts/check-all.sh --debug` 和 Developer Debug AndroidTest APK 构建通过。Consumer Debug 和 Developer Debug 各通过 12 项上下文用量宿主测试。API 36 日常模拟器覆盖安装 Developer Debug 后，应用及测试 APK 均与本地候选 SHA-256 一致。`ContextWindowDeviceTest`、`ComposerModelPlaceholderLayoutDeviceTest`、`SessionContextUsageDeviceTest` 共 8 项通过，覆盖已有测量后修改窗口、增长未知、分类、缓存、压缩和大字号等情况。
-
-在原有 36% 会话中，明暗主题均实测点开圆圈、核对四项分类和未归因差额、实测输入、缓存子集与回退来源，再返回原会话。明亮模式读到实测 72,493、后续估算 40、当前估算 72,533 词元，窗口采用 200,000 回退值。验收恢复原主题，未发送新模型请求。设备范围为 API 36 Developer Debug。
-
 ### 圆圈增量读取与旧快照重复量
 
-圆圈按最近请求清单末条消息的 ID 查询元数据，校验会话、修订状态和保留条件后，从下一条序号读取正文。原 36% 会话的增量计算从加载 105 条、223,392 字节缩减为 1 条、96 字节，按同一规则仍为 40 词元。字节数按保留正文重建，未测物理磁盘流量或耗时。该候选通过 Debug 门禁，应用及测试 APK 覆盖安装后均核对 SHA-256。API 36 Developer Debug 的三组设备用例共 8 项通过，含增量正文集合与未知边界检查。原会话在明暗主题下均核对后续增长 40 和剩余 127,467。
-
-该请求带有 10 份内联文字快照。前 9 份的 400 个节点对象合计 117,392 个 UTF-8 字节。同一窗口内将节点和点击目标句柄映射到对应快照内的位置，保留文字、坐标、状态、操作目标和节点出现次数后，214 次节点出现与更早旧快照重复，对应 61,340 字节。第 5 至第 7 份的 49 个节点及顺序全部一致。此离线统计只描述该请求的节点内容，未更改模型可见快照。
+圆圈按最近请求清单末条消息的 ID 查询元数据，校验会话、修订状态和保留条件后，从下一条序号读取正文。
 
 ### 2026-12-08 连续快照与请求预算分配
 
 `ToolTextBudgetTest.reclaimedSnapshotBudgetRestoresUniqueResult` 在 4,096-token 窗口内构造一份独有结果和两份等价快照。三份全文连同输出预留超过窗口；投影后独有结果和最新快照均为全文，旧快照为重复提示，实际投影通过容量检查，再次投影得到相同结果。该测试证明预算重新分配的行为；实际节省量取决于本次请求装入的正文。
-
-完整 Debug 门禁通过。API 36 日常模拟器覆盖安装 Developer Debug 应用和测试 APK 后，两者 SHA-256 均与本地构建一致。`RepeatedSnapshotReplayDeviceTest` 的合成用例与原请求离线回放共 2 项通过。原请求 10 份快照中只缩短第 5、6 份，两条正文从 29,346 字节降至 856 字节，第 7 份保留最新节点句柄，其余消息保持一致。历史正文与工具参数从 178,866 降至 150,376 字节，生产估算从 46,317 降至 39,194 词元（减少 7,123，约 15.4%）。设备模型调用数增量为零；原请求服务端实测输入仍为 72,493。

@@ -1,6 +1,6 @@
 # 真机、真实模型与交互整理
 
-日期：2026-10-15。Owner 在 APK 体积优化之后明确要求真机、真实模型测试、修复和减少非必要界面打扰。本轮不提交、发布或推进 HXA-286～294 架构重组。此前 APK 主机验证见[独立记录](apk-size-optimization-2026-10-15.md)，不以旧 Debug 或模拟器结果代替当前运行。
+日期：2026-10-15。Owner 在 APK 体积优化之后明确要求真机、真实模型测试、修复和减少非必要界面打扰。本轮不提交、发布或推进 HXA-286～294 架构重组。
 
 ## 环境与隔离
 
@@ -23,29 +23,11 @@
 
 Mobile Use 保持插件边界；本轮未改变会话授权、运行时凭据、撤销或恢复契约。
 
-## 验证与审查记录
-
-所有原始结果、失败尝试、测试包、mapping 和合成截图按轮次分别记录。临时驱动位于 `scripts/local/debug/2026-10-15/`。以下数量按实际测试方法统计，针对同一方法的重复运行不累计成新增覆盖。
-
-| 检查 | 当前结果与范围 |
-| --- | --- |
-| 双渠道 UI/基础运行时 Debug | Standard 13 类 / 45 项、Developer 16 类 / 50 项通过，包括最终 Mobile Use 配置/注册 4 项复测和两渠道各 2 项新增中英文历史审批检查；无跳过。覆盖输入栏、上下文、模型选择、权限/审批布局、运行控制、设置、本地模型错误边界；Developer 另含实际 XZ RootFS 安装和 PRoot/CLI 私有进程 Binder |
-| 最后一次输入栏修改 | 两渠道各 13 项重新运行通过，属于上行重复覆盖 |
-| 原生文档与脚本 Debug | 两渠道各 16 项通过：PDF/DOCX 实际读取/渲染、隔离进程，QuickJS JNI、文件/网络、超时、取消、授权撤销及执行进程退出；不等于 R8 Release JNI 全矩阵通过 |
-| 真实模型配置与文件任务 Debug | 两渠道各 1 项连接/生成/能力探测、1 项文件工作流通过。工作流实际发现 Skill/工具、从缺失输入恢复、计算并保存 East=140 / West=100 / total=240，读回和独立文件断言通过 |
-| 真实模型帮助 Debug | 1 项通过：发现内置 helix-docs，读取 manifest/index/章节、引用 revision，并对未记载问题明确界定 |
-| 真实模型 Mobile Use Debug | 2 项通过：无障碍后端操作合成页面，中文输入、滚动、完成一次、验证实际状态；默认返回原会话和明确停留分别核验窗口焦点 |
-| 真实模型文档 Debug | DOCX 通过；API34 PDF 发现夹具漏处理图片告知，修复后 41 秒通过，实际查看两页图像、核验答案且源文件未变。两次 240 秒超时仍保留 |
-| R8 Release 真机 | 两渠道 ARM64 隔离候选实际启动通过；Standard 真模型发现/读取帮助 manifest/index 并返回版本；Developer 真模型在一次性审批后执行隔离 QuickJS，工具结果独立显示 `42`。Developer 删除自有 Runtime 后完整解压安装 2,692 个成员，再经 UI 私有进程验证通过。最终措辞候选再次安装，两渠道启动/已有真实结果显示通过，Developer 展开记录仍能独立查看 `42` 且未出现重复审批请求 |
-| 主机 | 最终 `spotlessCheck detekt :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`、两渠道 Debug/Release lint 和四 APK 构建通过；恢复默认输出后的 Debug/Release 制品边界通过。App JVM 共 2,581 项，2,573 通过、8 条件跳过、0 失败；跳过为未启用外部 Connector 验收及未提供本地样本，两渠道重复，无新增跳过。`./scripts/check-all.sh --source` 的 245 项 Python、文档、37 份 ADR、三语言资源和秘密扫描通过 |
-
-失败与修复保留：
-
 1. 旧布局断言依赖未知上下文环；改用明确用量夹具保留宽度/布局断言，新增未知时可从更多查看的独立检查。Provider 上下文测试先展开高级选项，不删除原保存和按模型隔离断言。
 2. 隔离测试 APK 的两个 Provider authority 原先写死日常包名；改用 applicationId。Mobile Use UI 旧夹具仍期待禁用复选框或额外确认，按当前可导航的交互契约修正，仍断言未选择和未授权。
 3. instrumentation 启动会强停目标并断开无障碍；在启动后重新连接自有测试服务，恢复原系统设置。首次使用须知未完成也曾阻挡真实旅程；完成隔离安装的须知后再测，模型尚未执行的失败不记作模型结果。
-4. 临时模型夹具最初未接入 AGP 的 Kotlin sourceSet，修正接线后重新编译并通过。临时夹具不进入产品实现。
-5. 并发 R8/lint 耗尽默认 4GB Gradle 堆，故障进程遗留构建锁；停止已确认的故障进程，以 `--no-parallel --max-workers=2 -Dorg.gradle.jvmargs='-Xmx8g -Dfile.encoding=UTF-8'` 重跑通过，未删除缓存或跳过门禁。
+4. 测试 Kotlin sourceSet 由 AGP 接线，临时夹具不进入产品实现。
+5. 并行 R8/lint 可能耗尽 Gradle 堆。可对相应任务使用 `--no-parallel --max-workers=2` 并配置合适的 JVM 堆。
 6. 完整现有 AndroidTest 源集依赖 Debug 专用 Activity/Service，无法原样编译为 Release 测试 APK。本轮采用 Release 外部 UI 检查，不向 Release 加入调试夹具或扩大 keep 规则；Debug instrumentation 与 Release 运行证据分开。
 7. 文档真实模型测试原先对所有 API 强制要求 `documents.read`。API34 PDF 无原生文本提取，应验证两页 `documents.view`；已修正平台分支，保留独立答案及源文件不变断言。超时另由图像发送告知未响应造成：普通工具图片继续要求内容/目的地绑定的告知，FULL_ACCESS 不代替这项许可。夹具仅响应自己生成文档的会话，修复后真实视觉复测通过；不是服务延迟的证据，也未扩大产品授权。
 8. Release 外部 UI 检查实际展开 QuickJS 已完成记录，发现审批标题仍是请求式文案。补中英文四种已处理状态检查，不将批准误称为执行事实。真实模型/Runtime Release 证据与最后的文案构建分开记录，最终候选复验已有历史记录展示。
@@ -62,9 +44,3 @@ Mobile Use 保持插件边界；本轮未改变会话授权、运行时凭据、
 - 共有设备测试：`ComposerInteractionsDeviceTest.kt`、`ConversationComposerDeviceTest.kt`、`ProviderContextDeviceTest.kt`、`ProviderModelPickerDeviceTest.kt`、`ApprovalLayoutDeviceTest.kt`，均在 `app/src/androidTest/kotlin/com/helix/app/ui/`。
 - Developer 测试：[Manifest](../../../app/src/androidTestDeveloper/AndroidManifest.xml)、`plugin/` 下的 `MobileUseBackendFixture.kt`、`MobileUsePluginRegistrationDeviceTest.kt`、`MobileUseSelectionSetupDeviceTest.kt`，以及 `provider/SglangUiSmokeTest.kt`、`documents/DocumentModelDeviceTest.kt`；其中旧 `SglangUiSmokeTest` 仅更新高级选项导航并编译，其旧 Ollama/HTTP 配置旅程未运行，不计为通过；本轮真实模型使用上表专用旅程。
 - 维护脚本：[运行器](../../../scripts/device_baseline/run.py)、[说明](../../../scripts/device_baseline/README.md)、[Python 回归](../../../scripts/tests/test_device_baseline_runner.py)。其余 APK 优化和架构规划脏文件沿用既有任务，不作为本轮新修改。
-
-设备主机门禁、Debug 运行、R8 Release、真实 Provider 和 FFmpeg/PRoot 媒体端到端独立记账。正式签名、覆盖升级/数据迁移、其他 OEM/API/ABI、Mobile Use Root/Shizuku 后端、长稳及媒体端到端不由本轮小样本推导通过。R8 的完整 Mobile Use/本地模型权重/文档矩阵仍未执行，不能继承 Debug 结果。PRoot 的安装/握手通过不等于真实媒体任务通过，也未测量安装峰值内存。
-
-临时模型转发已停止、ADB reverse 已移除、凭据文件不存在；本轮文本日志/配置检查未发现该凭据格式。四个自有隔离应用/测试包已卸载，自有设备临时 UI 文件已清理；日常两渠道数据库 identity 和会话计数与基线一致，无障碍设置恢复原值。未提交、推送或发布。
-
-实际模型与 Runtime 旅程使用文案修复前冻结的 Release，最终版本另做启动与持久结果展示复验，不混写为重新调用模型。主机、Release 和各设备分别核对，结果已去重并检查清理状态。普通 `app/build/outputs/` 已恢复默认包名/双 ABI 输出。

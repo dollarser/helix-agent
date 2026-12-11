@@ -17,7 +17,7 @@
 | [HXA-125](../../completion-records/HXA-125.md) | 收尾验收 | 已有导入与匿名样本不重做；只补缺失真实认证、拒绝、撤销、重连证据。 |
 | [HXA-126](../../development/tasks/HXA-126.md) | 待决策 | 真实OAuth产品尚未接受，不排入当前实施主链；不要求等所有125厂商完成才做方案。 |
 | [HXA-129](../../completion-records/HXA-129.md) | 待决策 | 与207的现有安装/禁用闭环区分；只有新增共享所有权与版本journal才归本任务。 |
-| [HXA-130](../../completion-records/HXA-130.md) | 已交付 | 纯离线格式与ECDSA P-256验签器已实现并通过当时列出的离线单元测试；不添加在线市场运行时。 |
+| [HXA-130](../../completion-records/HXA-130.md) | 已交付 | 纯离线格式与ECDSA P-256验签器已实现；不添加在线市场运行时。 |
 | [HXA-190](../../completion-records/HXA-190.md) | 收尾验收 | 旧APK安装、文件路径、压缩和主题大包拆出；本任务只收口订阅行为与剩余服务证据。 |
 | [HXA-191](../../completion-records/HXA-191.md) | 待实现 | 审批折叠已归201，Goal创建归208，首次配置归205；这里只保留主题与会话/历史检索。 |
 | [HXA-192](../../completion-records/HXA-192.md) | 收尾验收 | 门禁修复/主分支集成不再当未做项；PlanSubmitIntegrationDeviceTest不等于用户审阅执行闭环。 |
@@ -42,7 +42,7 @@
 - MainActivity使用默认MaterialTheme，SessionListSection按归档过滤；此次未发现完整系统深色主题与会话历史搜索接线，因此191保留这两项，配置准备归205。
 - PlanSubmitIntegrationDeviceTest直接走生产Dispatcher与Room，TasksDashboardDeviceTest覆盖审阅对话框与取消；这些不等于审阅→执行→当前授权→恢复全链证明，192保留。
 - TasksScreen、ArtifactsScreen、GitWorkspaceReader/GitStatusScreen及对应设备测试已存在，不再写“没有任务列表/产物页/Git只读界面”。完整Git写入/远端凭据仍未据此成立。
-- Runtime集成的现有专项与本地全门禁见[接手证据](wip-takeover-2026-09-16.md)；CI配置存在不代表当前远端运行通过，193保留资产/升级/实际CI收尾。
+
 - 新授权任务仍以ADR-PERMISSIONS-001为目标；后台Job、PTY、实时日志没有因为Goal208后台续轮而自动完成。以现有同步结果和状态接口为起点补能力。
 
 本次不接受proposed ADR、不引入新HXA、不改业务代码，也不替用户提交商店或调用付费服务。

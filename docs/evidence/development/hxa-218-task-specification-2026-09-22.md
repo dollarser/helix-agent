@@ -1,8 +1,6 @@
-> 历史任务规格：保留2026-09-22的授权范围与验收要求；当前交付见[完成记录](../../completion-records/HXA-218.md)。
-
 # HXA-218：会话工作台 UI 与交互重构
 
-分类：开发中。2026-09-22 所有者明确授权在独立 worktree 开始 UI 与交互重构。方案见[审查与设计](../research-history/ui-interaction-optimization.md)。本切片实现不依赖214新输入契约的呈现层改造；不把本任务视为214～217或129的完成。
+历史任务规格。2026-09-22 所有者明确授权在独立 worktree 开始 UI 与交互重构。方案见[审查与设计](../research-history/ui-interaction-optimization.md)。本切片实现不依赖214新输入契约的呈现层改造；不把本任务视为214～217或129的完成。 交付范围见 [HXA-218](../../completion-records/HXA-218.md)。
 
 ## 范围与验收要求
 
@@ -23,13 +21,13 @@
 使用JDK17和现有host slot；Gradle workers=2、parallel=false、daemon=false。源码基线和改动后设备各用全新输出目录，独占API29/36 × consumer/developer，严格检查非零用例和真实方法集合。外部账号和物理验收仍独立。
 
 ```sh
-python3 scripts/debug/2026-09-18/with-host-slot.py -- ./scripts/check-all.sh --all
-python3 scripts/debug/2026-09-18/with-host-slot.py -- ./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
-python3 scripts/debug/2026-09-18/with-host-slot.py -- python3 scripts/debug/2026-09-22/accept-ui-refactor.py --output build/ui-refactor-devices
+python3 scripts/with-host-slot.py -- ./scripts/check-all.sh --all
+python3 scripts/with-host-slot.py -- ./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
+python3 scripts/with-host-slot.py -- python3 scripts/debug/2026-09-22/accept-ui-refactor.py --output build/ui-refactor-devices
 git diff --check
 ```
 
-runner复用现有owned-emulator/严格结果收集器。设备必须在finally仅关闭自有进程。记录APK哈希、方法清单和执行数；不得删除/跳过原测试来通过。回归因布局迁移而更新到新的用户入口，保留原行为断言。
+设备 runner 在 finally 中仅关闭自有模拟器，按预期方法集合核对执行覆盖。布局迁移后通过新的用户入口检查原行为。
 
 ## 交付
 

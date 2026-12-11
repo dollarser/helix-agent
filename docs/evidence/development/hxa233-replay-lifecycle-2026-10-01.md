@@ -1,7 +1,5 @@
 # HXA-233 回放生命周期：实现与主机验证
 
-日期：2026-10-01。起点 `05e91003` / v0.0.4，加本任务未提交工作树。所有者授权依次完成剩余任务并修复发现的问题；本记录仅证明 HXA-233 的相应范围，不是整个授权任务完成。
-
 ## 生产实现
 
 - Antigravity 请求封装新增可信宿主会话归属；实际传输与写前日志使用同一 payload/hash。短期探测明确为 ephemeral，模型不提供归属。
@@ -16,7 +14,7 @@
 
 旧记录没有 owner 时，只要还有会话就保守保留。异常文件、未知命名/临时文件不被当成可删除证据。每页检查有行数、字节和目录扫描上限，不宣称全量自动垃圾回收或无限历史性能。宿主引用检查与 Runtime 删除不是跨进程事务；现有历史引用、当前会话归属、在途任务和精确候选复核共同防止正常生产路径错误回收。共享应用 UID 仍不是恶意代码隔离。
 
-## 主机实际结果
+## 主机验证命令
 
 联合命令经共享 host slot：
 
@@ -28,26 +26,7 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   :runtime:cli-client:assembleDebugAndroidTest --continue --console=plain
 ```
 
-最终退出码 0、BUILD SUCCESSFUL，1019 tasks：61 executed / 958 up-to-date。增量复用不称为全部强制重跑。前轮 task selector、格式及静态检查失败已修正；未确认结果测试早期因 epoch 时间被合法过期规则清理而失败，改为固定当前夹具时钟后通过，没有放宽生产 ACK 或过期规则。
+## 复跑入口
 
-| 当前 XML 范围 | tests（包含 skipped） | failures/errors | skipped |
-| --- | ---: | ---: | ---: |
-| CLI client | 65 | 0/0 | 0 |
-| CLI app | 187 | 0/0 | 0 |
-| Storage | 219 | 0/0 | 0 |
-| App consumer | 1037 | 0/0 | 4 |
-| App developer | 1099 | 0/0 | 4 |
-
-新增独立单测：ReplayCalls 2、ReplayMaintenance wire/codec 4、Runtime ReplayMaintenance 7、Quiescence 2、宿主 Retention 9，共 **24/24，零跳过**。双渠道共享用例不重复统计独立场景；既有 4 个外部条件跳过不算通过。
-
-汇总脚本 `scripts/debug/2026-10-01/summarize-hxa233-host.py` 只读取显式当前 Gradle 报告，包括四个 APK 的 SHA-256。两渠道 APK 分别核对了身份；这些是未提交候选，不是 clean 正式 P5 或签名发行包。
-
-## 设备与外部条件
-
-**设备：not requested；真实模型/账号：未调用。** 新增设备入口：SubscriptionReplayRetentionDeviceTest 2、CliReplayMaintenanceWireDeviceTest 4、ProviderEvidenceCleanupDeviceTest 2，共 8 项独立场景，仅编译和打包。需要指定设备后执行：实际 Room 分支/归档/删除后重开、真实 Parcel/Binder 异常、界面分页/失败/重复点击。没有用主机 mock 声称真机/OEM/进程故障矩阵通过。
-
-## 源码与制品门禁
-
-`bash scripts/check-all.sh --artifacts`：退出码 0。双渠道 APK 组件、进程/UID、payload、launcher 及订阅 Consumer 排除检查通过。
-
-首轮 source 门禁因 HXA-233 缺少三个标准标题而失败，已按仓库任务格式修订。复验 `bash scripts/check-all.sh --source` 退出码 0：673 Markdown、216 HXA、35 ADR、1922 个三语言资源键一致，脚本测试及秘密扫描通过；`git diff --check` 通过。本结果在下一阶段 OAuth 源码修改前取得，不自动覆盖后续阶段。
+- `bash scripts/check-all.sh --artifacts`
+- `bash scripts/check-all.sh --source`

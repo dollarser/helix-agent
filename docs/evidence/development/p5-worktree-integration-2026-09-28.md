@@ -22,10 +22,6 @@
 - 保留既有 Runtime/Dispatcher 判断。本轮仅将已有 audit-detail 分支抽为私有纯函数，以解决 `executeStage` complexity gate；长字符串及测试表达式作格式修正，不增加新执行分支、权限或工具上限。
 - Goal 单轮提交、具体 Turn ID 等待、续跑真实 model-call 增量、工具版本清单和 runner 失败退出行为均合入。
 
-## 合并后验证
-
-主机验证通过：framework 203、QuickJS 85、app 两渠道合计 1,741 项，其中 8 条件跳过，合计 **2,021 pass / 8 skip / 0 fail/error**。跳过不计通过。双渠道 lint、debug APK、AndroidTest APK 编译、spotless/detekt 与源码 gate 通过。
-
 ```bash
 ./gradlew :tools:framework:test :runtime:quickjs:testDebugUnitTest \
   :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest \
@@ -36,5 +32,3 @@
 scripts/check-all.sh --source
 git diff --check
 ```
-
-设备状态 **not requested**：本轮合并请求没有授权新的设备验证，未启动模拟器或使用真机。此前 [P5 candidate](p5-sglang-candidate-2026-09-28.md) 的 14 PASS / 1 FAIL 是旧 source/APK 的历史证据，不代表包含 `541d7ba0` 的本次整合制品。剩余 goal-001 OUTPUT_TOKEN_LIMIT、合并后 JS 定向设备验证及正式 clean P5 基线继续开放。

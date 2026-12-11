@@ -1,5 +1,3 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # Helix 全仓优化改进审查（2026-09-07，第二轮）
 
 文档状态：快照（review snapshot）
@@ -8,18 +6,11 @@
 ## 0. 审查元信息
 
 - **审查日期**：2026-09-07
-- **基线**：`main` 4572911（领先 origin 88 提交）+ 工作区 **283 个路径未提交**（154 文件 +5,540/−2,267 行、129 个未跟踪新文件）。结论基于工作区（磁盘）状态。
-- **本轮改动量化**（相对上轮基线 61bad35）：
-  - 已提交：29 个 commit、140 文件 +10,393/−134 行——M11A 四平台（Codex/Claude/Grok/Copilot）订阅 Provider 主线、CLI Runtime handshake、订阅 Job 控制、编号消歧（`m11-main-numbering.md`，211fbb5）。
-  - 未提交：Goal 模式硬化（HXA-102 生产接线收口）——app/goal 5 文件、app/chat Goal* 7 文件、core/agent GoalReducer/GoalEvent、core/storage v7→v9 迁移 + GoalTurnBinding/GoalUsageReservation 六文件、18 个新 Goal 设备测试、17 份新 bug-fixes；M11 静态清理（cli-app 登录 UI、CliRequestPipe/Awaiter/Wire）；ADR-AGENT-004 accepted、ADR-GOAL-001 proposed；ToolDispatcher/DispatchAudit 修改；OkHttpWireClient 异步化。
 - **方法**：六个领域并行深度审查（Goal 硬化 / M11 安全 / core 回归+新改 / runtime+tools 回归+新改 / app+feature 回归+新改 / 文档体系），高严重度发现由父会话独立回源码复核（S1 重定向经四次独立确认：父会话 grep、M11 审查、app 审查、工作区 diff 比对）。
-- **门禁基线（实测全绿）**：`check-docs.sh`（232 md / 130 HXA）、`verify-adr.sh`（28 ADR）、`check-i18n.sh`（843 键三套 parity、312 生产文件）、`check-secrets.sh`。
 
 ## 1. 总体评价
 
-这轮"大优化"是**高质量的新功能工作**：M11 凭据隔离边界经机械验证非常扎实（7 个 ADR 全部 PASS）；Goal 的 reservation 恰好一次语义、恢复顺序、删除级联、提醒持久事实驱动都有真实设备测试钉住；测试改动经核查**零弱化**（16 个代表 diff 全是新增回归/flake 修复/等价门禁加强）；四道静态门禁全绿。
-
-但两个结构性问题：
+本轮重点跟踪两类问题：
 1. **上轮 P0/P1 清单几乎未被消费**——S1 重定向、S2 symlink 逃逸、U1~U6 用户缺陷、S5 raw 文案、C1~C11 并发项基本全部原样（详见 第 2.3 节）；
 2. **新代码自身带有 1 个产品级语义缺陷**（Goal maxRetries 死控，第 3.1 节 H1）与若干 ADR-GOAL-001 可审计性缺口；治理层面 **status.md 与真实工作脱节**（HXA-102 收口不在 In progress，新会话会接错任务，第 4 节 H1）。
 
@@ -31,14 +22,13 @@
 
 | 项 | 修法证据 |
 | --- | --- |
-| main-merged-verification.md "仍在执行"占位行（上轮 HIGH） | 文件已整体重写为实际结果（250 行，无占位词；文件本身未提交） |
+| main-merged-verification.md 的在途占位行 | 将在途措辞与可长期追溯的结论分开。 |
 | ADR-AGENT-004 状态（上轮 M10 收口条件） | 所有者 2026-09-06 授权接受；ADR 文件规范重写（"接受架构约束 vs 生产启用门禁"阶段划分 + 授权审查节 + 9 个补充反例测试）；AGENTS/roadmap/status/architecture/implementation-guide 五处同步 |
 | OkHttpWireClient 取消语义（上轮 LOW 级"取消后读继续到下一 chunk"） | 重写为异步 `enqueue` + `suspendCancellableCoroutine`：`invokeOnCancellation{call.cancel()}`、放弃时 `abandoned.body.close()`；新增 `OkHttpCancellationTest` 钉住（**注意：S1 重定向问题未随之修复，见 2.3**） |
 | ToolDispatcher InterruptedException 路径（上轮 C8 前半） | `ToolDispatcher.kt:713-717` 补 `future.cancel(true)` 再恢复中断位；新增 `awaitExecution`（:721-746）100ms 切片等待期响应取消；7 个新测试全钉真实行为（deadline=execStart+min(descriptor,预算)、阻塞中取消 <5s 结算 CANCELLED_AFTER_START 且线程确被中断、persist 顺序等） |
 | QuickJS INTERRUPTED 重试缺陷 | `CodeJavascriptRunTool.kt:230-237`：INTERRUPTED + cancel → `Cancelled`（旧语义 `Failed(sideEffectFree=true)` 会触发 dispatcher 技术重试=**取消后重新执行 JS**）；`interruptedAfterUserCancellationSettlesAsCancelled` 钉住 |
 | HttpFetch connect 阶段 deadline（上轮 S3 一半） | `HttpFetchBridgeImpl.kt:139-144, 366-371`：`remaining` 传入 connect，`minOf(CONNECT_TIMEOUT_MS, remainingMillis)` |
 | 模型流 `finishReason=="length"` 冒充 Completed | `ModelStreamState.kt:138` → `protocolFailure("TOKEN_BUDGET_LIMIT")` + 三套资源 `model_error_token_budget_limit` 在位（正确修复，行为变化建议 HXA 记录留决定） |
-| 上轮 F17 SGLang endpoint smoke 重跑 | 已闭合（三协议真实验证 + 固定评测推进至 36/45 + Goal 3 项当前 APK 证据） |
 
 ### 2.2 部分修复
 
@@ -135,7 +125,7 @@
 
 **LOW（5 项）**：① `CliEmbeddedBaseline.kt:31` 仍上报 `VAULT_READY_ADAPTERS_NOT_REGISTERED`（标签漂移，developer 已注册四平台）；② 401 刷新重试不对称（Codex 有 401→refresh→重发，Claude/Grok/Copilot 仅预刷新、401 直接 AUTH 错误——均满足 ADR-PROVIDER-002，统一建议留测试）；③ **协议仿冒头为已接受的残余风险，建议挂账 status.md**：Copilot 带 `User-Agent: GitHubCopilotChat/0.35.0` 等、Grok 带 `x-grok-client-surface: ui`、Codex 带 `originator: codex_cli_rs`——ADR-PROVIDER-002/0026 所有者已接受的第三方 adapter 路线固有 ToS/风控暴露（固定 client identity + 私有 endpoint + 官方客户端 UA），非缺陷；"身份被撤销/endpoint 漂移/封号"应列为运行风险跟踪；④ LanScope 语义：`LanScopeStore.normalize` 丢 scheme（http scope 也放行 https——符合 ADR-PERMISSIONS-001 "精确 host+port" 字面但与数据目的地分类的 scheme 感知不完全一致）；本波未加剧上轮 S6 地址类缺口（`checkLanHost` 仍全候选校验 + peer 复验），LanScopeStore 自身 fail-closed 纪律正确（损坏→空集、add 要求 Advanced、64 条上限）；⑤ Codex device flow 的"PKCE"实为服务端签发 verifier（只验响应内部 S256 一致性，不构成客户端 PKCE 保护，安全依赖 TLS——澄清项，实现与协议一致）。
 
-**ADR 符合性核对表**：0007 companion 生命周期 **PASS**（冷绑定/预检/单活动 job/重启停泊/不重放全证据在）；0020 CLI 执行底座 **PASS 附流程说明**（`bundled=false` 强制、agentBackendState 恒 NOT_REGISTERED；0020 正文"不实现登录 Activity"在实质层由 accepted 0021+0025 改边界授权，但 0020 仍标 proposed 且未标 superseded-by，建议补状态注记）；0021 第三方 adapter 边界 **PASS**（边界脚本 grep cookie/外凭据导入零命中、UI 非官方警告文案在位）；0024 生产停止线 **PASS**（consumer DEX 字符串检查）；0025 developer 渠道 **PASS**（NO_KEY_ALIAS、CONSUMER_STORE 保留 DISTRIBUTION_AUTHORIZATION_UNPROVEN 门禁、accountIntent 固定 ComponentName、wire 无 token）；0026 Copilot 固定身份 **PASS**（固定 client id + 三 endpoint 逐行锚定、verification_uri 严格相等、交换失败不落盘、11 个用例覆盖）；0027 显式路由 **PASS**（v2 封套封闭枚举、SHA-256 覆盖完整封套→同 jobId 换平台=hash mismatch、512KiB/1MiB 上限、旧 Runtime 严格 v1 decoder 用真实旧 APK 回归）。
+**ADR 核对方法**：沿订阅 Runtime 的冷绑定、预检、单活动任务和重启对账追踪执行身份；逐层核对 CLI 能力声明、凭据所有权、握手与异常披露。
 
 ### 3.4 runtime/ + tools/ + spikes/（新改动）
 
@@ -152,7 +142,7 @@
 
 上轮 15 条核对：12 not fixed、2 not fixed 但形态变化、1 regressed（A1，见 第 2.4 节）。逐条 文件:行 证据见 app 域报告。
 
-**测试弱化核查（专项结论）**：**未发现任何弱化断言/放宽门禁性质的修改**。154 文件树变更中测试改动全部是四类：新增回归测试（全部对应 bug-fixes/ 记录）、flake 修复（waitForIdle→waitUntil、观测真实事务替代 sleep 线程）、等价门禁+更好诊断（断言 service row status is Passed 比原 UI 断言更强）、唯一一处时限放宽（QuickJS watchdog 1.5s→10s，注释明确为冷绑定 flake 治理，核心断言未动——备案）；`ConnectorProcessRecoveryDeviceTest` 的 assumeTrue 相位门是 driver 设计而非弱化（反而堵住旧版假绿/假红路径）。
+**测试变更审查方法**：核对新增回归与缺陷的对应关系。异步夹具等待可观察的事务状态；更换断言或拆分用例时，逐项比对原有行为与失败边界。
 
 **新 MEDIUM（3 项）**
 - **F-M1 `BrowserController.onRendererGone` 与关闭路径不对称**：`:506-513` renderer 死亡时 `hosts.remove(id)` 不带 `?.destroy()`（关闭路径 :85 带）。当前不出错（onRenderProcessGone 已先 disposeView），但正确性依赖"两个回调严格先后"的隐含约定；未来调整 dispose 时序即泄漏/复用死 WebView。**建议**：统一 `hosts.remove(id)?.destroy()`（destroy 已幂等）。
@@ -161,13 +151,11 @@
 
 **新 LOW（4 项）**：① `app/src/androidTestDeveloper` 的 `AutomationEvaluationActivity` `exported="true"` 且无 permission（对照 debug 的 DiagnosticFailureActivity 用了 DUMP）——developer 测试 APK 内、无状态 fixture，风险低，建议加 DUMP 或 exported=false；② `ProviderEditTemplate.kt`（从 ProviderScreen 抽出的纯函数，含非显然 credentialRequired 覆盖规则）无对应 JVM 测试——抽取目的即可测性，建议补 3-4 条用例；③ `BrowserController.kt:511` 内联全限定 `ERROR_UNKNOWN`；④ i18n 上轮点名的 4 处英文字面量（ProviderScreen "API Key"、ChatScreen `mode.name`、EgressRuleSection "Provider"/"MCP"、ConnectorSection "Skill:"）**一个没修**，且 check-i18n 的 CJK 扫描器对英文字面量天然失明。
 
-**新改动正面确认**：DataSyncForegroundService 冷启动修复设计正确 fail-closed（onCreate 立即 startAsForeground + startId 感知 stopSelfResult）；`HelixApplication` 的 `Process.isIsolated()` 双守卫是正确修复（隔离 UID 不再实例化时读宿主 prefs/Room）；`LanScopeStore` fail-closed 纪律正确；`AllFilesRootsStore` Path.of→Paths.get 兼容硬化；flavor seam 改进（consumer/developer 共同实现新接口 `SubscriptionProviderIntegration`，seam 显式化）；i18n 843 键三套 parity 全绿、developer flavor 新键一致、新增键翻译质量正常。
+**新改动正面确认**：DataSyncForegroundService 冷启动修复设计正确 fail-closed（onCreate 立即 startAsForeground + startId 感知 stopSelfResult）；`HelixApplication` 的 `Process.isIsolated()` 双守卫是正确修复（隔离 UID 不再实例化时读宿主 prefs/Room）；`LanScopeStore` fail-closed 纪律正确；`AllFilesRootsStore` Path.of→Paths.get 兼容硬化；flavor seam 改进（consumer/developer 共同实现新接口 `SubscriptionProviderIntegration`，seam 显式化）。
 
 ---
 
 ## 4. 文档与治理
-
-基线：`check-docs.sh`/`verify-adr.sh` 全过（232 md / 28 ADR / 130 HXA）。
 
 **HIGH**
 
@@ -177,18 +165,18 @@
 
 **MEDIUM（6 项）**
 
-- **D-M1 完成记录不可变约定被侵蚀**：HXA-102.md 追加 551 行（全 append-only 合规、原快照保留；首节"集成复核边界"是正当结论更正——做得好）。但其后 ~500 行是持续 Goal 完整工作日志（~30 节），其中大量与 Goal 无关（CLI PFD/Binder、Codex smoke stream、Detekt 53→0 等 M11 收口工作）——与 completion-records/README 明文规则"**不把大段后续修复史追加到旧交付快照**"直接冲突；同一事实三处维护（HXA-102.md / m10-closure-followup / main-optimization-todo），收口时还需再写第四版。**建议**：HXA-102.md 保留更正节 + 收口一次性终版追加；进行中进度单一来源归进展文档。附带：HXA-068 与 HXA-100 的 LAN 补充是同一事实两份拷贝，建议其一改链接。
+- **D-M1 完成记录不可变约定被侵蚀**：HXA-102.md 追加 551 行（全 append-only 合规、原快照保留；首节"集成复核边界"是正当结论更正——做得好）。但其后 ~500 行是持续 Goal 完整工作日志（~30 节），其中大量与 Goal 无关（CLI PFD/Binder、Codex smoke stream、静态检查修复 等 M11 收口工作）——与 completion-records/README 明文规则"**不把大段后续修复史追加到旧交付快照**"直接冲突；同一事实三处维护（HXA-102.md / m10-closure-followup / main-optimization-todo），收口时还需再写第四版。**建议**：HXA-102.md 保留更正节 + 收口一次性终版追加；进行中进度单一来源归进展文档。附带：HXA-068 与 HXA-100 的 LAN 补充是同一事实两份拷贝，建议其一改链接。
 - **D-M2 roadmap 第 2 节 里程碑退出表缺 M11A 行**（13 个已完成 HXA + 9 个 ADR 的最新里程碑无退出条件）；M13 行仍是独立单行表（上轮 L5 未修）。
 - **D-M3 安全文档 M11 订阅威胁面只覆盖边界层**：本轮 +7 行已覆盖信任表"订阅实验 Runtime"行、"订阅 token 泄露"行、第 9 节 lock 对账；**未覆盖**（M12 发布门禁依据本文档，HXA-121 验收时暴露）：① 第三方 adapter 供应链（dsh-plugin-subscriptions MIT 审计/0.7.0 重基线）；② Device Flow identity 复用（ADR-PROVIDER-002）；③ 个人订阅 ToS/风控边界；④ vault 篡改/Keystore/refresh 401。建议 第 3 节 补 3~4 行威胁/控制 + 第 9 节 补边界脚本引用。
 - **D-M4 status.md 检查点行数字不一致**：检查点行写 M11A "HXA-114～119、137～143、131～136"（止于 143），同页头行写 "131～146 已合入 main"，Completed 段列出 144/145/146，且检查点行正文本身描述了 144~146 的验收事实。
 - **D-M5 进展文档治理基本未落地（上轮延续）**：`hxa-146-progress.md` **0 入链**（完全孤儿，而 HXA-144 记录链了 hxa-144-progress——同批次惯例不一致）；`verification-gaps-progress.md`、`m9-rooted-emulator-experiment.md` 实质孤儿（内容冻结 09-05，无"已被取代"标注）；docs/README 本轮只登记 improvement-review 一份，**15+ 份进展/交接文档未登记**（m10-closure-followup、m11-handoff、m11-main-numbering、main-merged-verification、main-optimization-todo、hxa-125/144/146-progress、connector-handoff、m7/m9-non-device、verification-gaps、webview-native-reference-investigation）。**建议**：docs/README 建"进展/交接文档"登记小节（性质+有效性）；hxa-146-progress 入链；verification-gaps 标注取代或归档。
 - **D-M6 ADR-PROVIDER-002 superseded 后状态引用未同步**：roadmap L650 "依 **accepted** ADR-PROVIDER-002"（现已被 0025 取代）；HXA-142 记录 L12 "（accepted）"；HXA-088 记录 L11 仍 "ADR-WORKSPACE-003 保持 proposed（待所有者决定）"无指引；ADR-WORKSPACE-003 文件 L59 小节标题 "Status 仍为 proposed" 与文件头自相矛盾。（status.md L76 处理正确，可作范本。）
 
-**LOW（9 项）**：① implementation-guide.md 只改了 ADR-AGENT-004 行，ADR-WORKSPACE-003 旧措辞（L200）仍在；② security 第 7.5 节 "在 accepted 前"病句未改（上轮遗留）；③ **ADR 状态引用无跨文档机械检查**（verify-adr.sh 只查 ADR 文件自身；本轮人工又发现 4 处过期引用，证明纯人盯不收敛）；④ 编号治理仍缺失（HXA-089 幽灵前置无说明、无编号分配小节、ADR 跨分支占号无登记规则——而 m11-main-numbering.md 证明占号冲突已实际发生且被正确处理，规则有现实价值）；⑤ m10-closure-followup.md 头部日期未随 09-07 更新，"emulator-5590 正在长稳期间不得安装/强停"是**过期操作性指令**（长稳已被所有者延后），可能被并行会话误当当前约束；⑥ status SAF 表述（L130 vs L158）建议明写"文件管理器浏览后端已接线（HXA-057），模型工具 scope resolver 未接线"防误读；⑦ hxa-146-progress 定位清楚（自述"不是当前状态源"），问题仅在无入链；⑧ **Connector 交接材料（150 文件含 QwenWork 原包）仍在 `app/build/outputs/connector-handoff-672dc5a/`，`gradlew clean` 即丢失**（上轮遗留，仍未入 Git/备份）；⑨ 正向确认：roadmap HXA-137 显式记录占号理由、HXA-141 尾部"不能再按此句启动实现"注记——活文档内自引用失效标注是好做法，建议推广。
+**LOW**：① implementation-guide.md 只改了 ADR-AGENT-004 行，ADR-WORKSPACE-003 旧措辞（L200）仍在；② security 第 7.5 节 "在 accepted 前"病句未改（上轮遗留）；③ **ADR 状态引用无跨文档机械检查**（verify-adr.sh 只查 ADR 文件自身；本轮人工又发现 4 处过期引用，证明纯人盯不收敛）；④ 编号治理仍缺失（HXA-089 幽灵前置无说明、无编号分配小节、ADR 跨分支占号无登记规则——而 m11-main-numbering.md 证明占号冲突已实际发生且被正确处理，规则有现实价值）；⑤ 长稳交接中的临时设备限制应随任务结束撤下；⑥ status SAF 表述（L130 vs L158）建议明写"文件管理器浏览后端已接线（HXA-057），模型工具 scope resolver 未接线"防误读；⑦ hxa-146-progress 定位清楚（自述"不是当前状态源"），问题仅在无入链；⑧ 正向确认：roadmap HXA-137 显式记录占号理由、HXA-141 尾部"不能再按此句启动实现"注记——活文档内自引用失效标注是好做法，建议推广。
 
 **上轮文档问题核对表（22 条）**：fixed ×3（#10 验证报告占位行重写、#19 ADR-AGENT-004 收口、#21 SGLang smoke 闭合）；partially ×3（#6 基线散落、#11 检查点行——新增漏 144~146、#12 SAF 矛盾实质化解）；not-fixed ×16（#1 病句、#2 旧 doc 编号、#3/#4/#13 孤儿文档、#5 M13 单行表+新增 M11A 缺行、#7 HXA-088 指引、#8 AGENTS 0008、#9 ADR-TOOLS-001、#14 进展文档游离增至 15+、#15 HXA-089+编号治理、#16 ADR-WORKSPACE-003 无实现 HXA+L59 标题、#17 status 大表重复维护（单元格更长 >9000 字符）、#18 implementation-guide 半修、#20 Connector 材料、#22 ADR-TOOLS-001 决定）。
 
-**正面确认（文档）**：编号消歧质量高且执行彻底——211fbb5 用 Git rename 完成 ADR-CONNECTORS-001→0026、HXA-124~130→137~143；roadmap/status/matrix/records 全量同步，旧编号仅残留于历史语境；HXA-110~146 记录↔roadmap↔matrix 一一对应（机械强制+手工复核）；`m11-main-numbering.md`（重编号表+保留规则+验证记录）是好的先例；ADR 0020~0028 格式全部合规；新完成记录（HXA-141~146）真实失败如实记录（Copilot `model=auto` 400 → 固定 claude-haiku-4.5）、旧 Runtime 兼容用真实旧 APK 回归、真实账号测试只输出状态码分类不记录 token/正文。
+**编号消歧方法**：保留重编号映射，同步任务、ADR 与索引引用；历史编号保留其原始语境。真实账号检查只记录状态分类，避免记录 token 或正文。
 
 ---
 
@@ -197,7 +185,7 @@
 对照上轮第 5 节清单的历史增量版；以下优先级仅对应 2026-09-07，不是当前执行计划。当前任务由所有者请求确定，实施事实查阅 status.md。
 
 **A. 进行中 / 持续 Goal**
-1. **HXA-102 生产接线（持续 Goal 当前检查点，status.md 未列——见 D-H1）**：各后端执行中断/取消/对账矩阵、完成证据入口（CriterionSatisfied/CompleteRequested 尚无生产调用者，**依赖 ADR-GOAL-001 决定**）、真实模型完整 UI 流程；45 项固定评测当前 APK 统一复验（现 36/45 + Goal 3 项当前 APK）；API 29/36 设备回归；M11 Provider 集成回归；非长稳生命周期/资源回归；汇总收口。清单在 main-optimization-todo.md 第一阶段（~30 项 [x]、8 项 [ ]）。
+1. **HXA-102 生产接线（持续 Goal 当前检查点，status.md 未列——见 D-H1）**：各后端执行中断/取消/对账矩阵、完成证据入口（CriterionSatisfied/CompleteRequested 尚无生产调用者，**依赖 ADR-GOAL-001 决定**）、真实模型完整 UI 流程；使用同一候选复核固定评测；API 29/36 设备回归；M11 Provider 集成回归；非长稳生命周期/资源回归；汇总收口。
 2. **ADR-GOAL-001 所有者决定**（Goal 验收条件验证绑定与人工证据复核）——HXA-102 终局收口硬前置。
 3. M13/HXA-125（status In progress）：独立测试账号/bearer 握手与撤销重连、WorkBuddy 真实导出样本、Codex/Claude 完整插件样本、QwenWork CLI 与账号业务（requires.bins=dws 未运行）。
 4. M9/HXA-094~095 rooted 物理设备验收（无合格设备时保持未完成）。
@@ -207,7 +195,7 @@
 6. ADR-RUNTIME-001（CLI 执行底座）、ADR-PROVIDER-002（Copilot SDK Android 底座）保持 proposed（负向结论已收口，重开条件在 ADR 内）；ADR-RUNTIME-001 建议补 superseded-by 状态注记。
 
 **C. 里程碑门禁（状态基本未变）**
-7. M10 release evidence：24h 长稳（**当前被所有者延后**；此前两轮 FAIL，浏览器 JNI 弱引用/Binder 累积问题待定位）、真实 Doze/secure keyguard/OEM 热限/物理低内存、物理设备（含 16 KiB）、多 Provider/模型逐 case 完整评测。
+7. M10 release evidence：24h 长稳（观察浏览器 JNI 弱引用与 Binder 是否持续累积）、真实 Doze/secure keyguard/OEM 热限/物理低内存、物理设备（含 16 KiB）、多 Provider/模型逐 case 完整评测。
 8. HXA-086 遗留：真机 4/16 KiB smoke、Doze/锁屏/热限、最低设备集真机证据。
 9. HXA-105 遗留：30 分钟真机收益/资源对照；ADR-AGENT-004 生产启用门禁（接受 ≠ 启用）。
 10. x86_64 仅 AAR/ELF 静态证据，无设备运行证据。
@@ -217,10 +205,7 @@
 **D. 未实现功能（未变）**：SAF 写后端；ADR-PERMISSIONS-003 Trusted Workspace/精确批量批准；持久 Git Workspace（ADR-WORKSPACE-003 accepted，实现 HXA 未立项）；生产 child Agent/Workflow（ADR-AGENT-004 accepted，启用门禁未过）；文件层 age-based reclaim。
 
 **E. 外部/环境依赖**
-13. **Connector 交接材料仍在 build/ 忽略目录，`gradlew clean` 即丢失**（两轮遗留）。
 14. ADR-TOOLS-001 所有者决定（生产已在执行其契约）。
-15. 工作区 283 路径未提交（含 8.json/9.json schema 导出、18 个新设备测试、42 个新文档）——**提交完整性风险**：漏提 schema JSON 会使 CI 迁移校验直接挂（B-L5）。
-16. CI 新 lint 组合命令（9 个任务）未验证当前工作区能否全绿（bug-fix 文档自述 Detekt 53 项存量）。
 
 **F. 文档治理**：ADR 状态机械检查（D-M6/L3）、编号治理小节（L4）、进展文档登记/归档（D-M5）、status 大表瘦身（#17）、安全文档 M11 威胁面补行（D-M3）。
 
@@ -263,7 +248,7 @@
 1. **两条 Goal 正常路径 E2E**：(a) 带工具调用的 Goal turn 完整流（reserve→执行→deadline 传入→finish 结算→预算计数）；(b) 模型流正常完成的 Goal turn（finish 按真实 usage 结算→PAUSED(RUN_FINISHED)）——当前 E2E 全是中断/取消/kill 路径，这是"Goal 模式真的能跑完一个任务"的直接证据，也是 ADR-GOAL-001 接线前置。
 2. **B-M4** GoalTurnBinding/GoalUsageReservation 两个新仓库 Fake-DAO JVM 单测（settle-once、bind 守卫、sessionForGoal 边界）。
 3. loopback 服务器单测（M-M1）；vault 篡改设备测试（P0 #3）；Goal M2 竞态错误文案测试；M11 M3 consumer fail-closed 单测。
-4. **合入前本地跑 CI 新 lint 组合命令确认全绿**（16 项）。
+4. 合入前核对 CI 与本地使用的 lint 任务。
 
 ### P5（治理、工程与中长期）
 

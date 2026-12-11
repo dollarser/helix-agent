@@ -91,30 +91,19 @@ Turn N+1（重入，被 task-notification 唤醒）
 
 **对象**：claude.app 宿主 + `Bash run_in_background` 派生的 soak runner + `run-index.json` 持久化。
 
-### 5.1 实测进程树
+### 5.1 宿主与任务的关系
 
-```
-runner  29526  /bin/zsh -c '... python3 scripts/run-browser-autofill-soak.py ... > p2-api36-on-r3-launch.log 2>&1'
- └─ claude-code  14345  .../claude-code/2.1.260/claude.app/Content/MacOS/claude --input-format stream-json --output-format stream-json --resume=<session>
-     └─ Claude.app Helper  14344  (App Helper launcher)
-         └─ Claude.app 主进程  57175  (ppid=1)   ← 进程树根
-caffeinate  60015  -dims  (ppid=1)   ← 已 detach 到 launchd，独立于 app 树
-```
-
-事实：
-- **runner 活在 Claude.app 进程树内**（29526→14345→14344→57175）。
-- 输出重定向到 `p2-api36-on-r3-launch.log`（在 spawn 命令里 `> ... 2>&1`）。
-- **`caffeinate` 已 detach 到 launchd（ppid=1）**：能独立于 app 存活，但**只防 Mac 睡眠、不跟踪 runner**。
+在研究的 Claude.app 版本中，runner 是 claude-code 派生的子进程，输出经 shell 重定向到文件。独立的 `caffeinate` 只防止主机睡眠，不跟踪任务。进程树与通知机制应分开核对。
 
 ### 5.2 逐项对照
 
 | 组件 | 当前方案 | 结论 |
 |------|----------|------|
-| 1 派生 | `Bash run_in_background:true` → 独立 zsh+python 进程，拿 `task_id`(bezhf367f) + 输出路径 | ✅ 满足（harness 原语） |
-| 2 跟踪 | claude-code 进程(14345) 内建 watch 子进程退出 | ✅ 满足（harness 内建） |
-| 3 完成检测+事件 | 退出 → `task-notification`（R2 exit 1 实际发生过） | ✅ 满足（harness 内建） |
-| 4 重入 | 通知注入对话流 → 唤醒下一个 turn（R2→R3 即此流程） | ✅ 满足（harness 内建） |
-| 5 状态持久化 | `run-index.json` R3 条目：`kind`(目的) + `disambiguation`(**判据+下一步决策树**) + `evidence`(证据路径) + `apks`/`fix`(身份/改动)；+ forensics doc | ✅ 满足，且做得完整 |
+| 1 派生 | `Bash run_in_background:true` → 独立 zsh+python 进程，拿 `task_id` + 输出路径 | ✅ 满足（harness 原语） |
+| 2 跟踪 | claude-code 进程 内建 watch 子进程退出 | ✅ 满足（harness 内建） |
+| 3 完成检测+事件 | 退出 → `task-notification` | ✅ 满足（harness 内建） |
+| 4 重入 | 通知注入对话流 → 唤醒下一个 turn | ✅ 满足（harness 内建） |
+| 5 状态持久化 | `run-index.json` 条目：`kind`(目的) + `disambiguation`(**判据+下一步决策树**) + `evidence`(证据路径) + `apks`/`fix`(身份/改动)；+ forensics doc | ✅ 满足，且做得完整 |
 
 **5 组件：4 项由 harness 内建，1 项（持久化）由 agent 侧手动做全 → 全部满足。**
 
@@ -124,12 +113,12 @@ caffeinate  60015  -dims  (ppid=1)   ← 已 detach 到 launchd，独立于 app 
 
 当前选的是**方案 A**（runner 在 app 进程树内），且**没有方案 B 的"跨重启恢复 / 重新接管"逻辑**：
 
-- **缺口 1 — 无跨重启恢复。** Claude.app 全关 → 进程树(含 claude-code 14345 + runner 29526)一起被杀。重开后 claude-code 会 `--resume=<session>` 恢复**对话**，但旧 runner 进程已死、新会话没有实时句柄；只有 `run-index.json` 里 `status: IN FLIGHT` 的文字记录。没有机制去"对账：持久化表说 IN FLIGHT，实际进程已死（或还活着但没被跟踪）"并重新接管。
+- **缺口 1 — 无跨重启恢复。** Claude.app 全关 → 进程树一起被杀。重开后 claude-code 会 `--resume=<session>` 恢复**对话**，但旧 runner 进程已死、新会话没有实时句柄；只有 `run-index.json` 里 `status: IN FLIGHT` 的文字记录。没有机制去"对账：持久化表说 IN FLIGHT，实际进程已死（或还活着但没被跟踪）"并重新接管。
 - **缺口 2 — 通知依赖 app 存活。** app 关闭 → runner 死 + 通知丢。这是方案 A 的硬边界，不是 bug。
 
 ### 5.4 结论
 
-- **对当前 Helix 场景：够用。** 整个验证工作在一个连续会话里推进，Claude.app 持续开着，单个任务最长 ~3.5h（P2）< 会话存活期，方案 A 的边界不触碰。
+- **对当前 Helix 场景：够用。** 整个验证工作在一个连续会话里推进，Claude.app 持续开着，方案 A 的边界不触碰。
 - **对你要设计的独立 agent：需要补的是组件⑤。** 若 agent 要**长活 / 跨重启**，选**方案 B**（`setsid`/`tmux`/`systemd` detach）+ 加"**启动时对账持久化表、重新接管孤儿任务**"的逻辑。组件 1–4 用一个现成的运行时（如 Agent SDK 的外层 loop）即可获得，真正的工程重心在 ④ 持久化 和 ⑤ 恢复扫描。
 
 ---

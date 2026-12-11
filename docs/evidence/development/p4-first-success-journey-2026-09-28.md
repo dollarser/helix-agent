@@ -1,7 +1,5 @@
 # P4 首次成功联合旅程（2026-09-28）
 
-本记录对应 `docs/development/release-readiness.md` 的 P4。目标不是新增 onboarding/runtime，而是把已交付的 P3 local install、Session model binding、managed Workspace、Agent loop、Tool dispatch、artifact ownership 和 process reopen 串成一条可重复的 first-success 证据。P4 未修改 production Kotlin/Room/Engine；新增的是验收 fixture、driver 与 owned-emulator runner 的通用 clean-state/setup-arg 能力。
-
 ## 固定旅程
 
 `FirstSuccessJourneyDeviceTest` 采用两阶段 instrumentation：
@@ -16,48 +14,3 @@
 8. verify phase 在新 PID 打开同一 Session，只读验证 model binding、Workspace binding/revision、conversation messages、tool timeline、artifact 与文件 bytes；再等待 2 秒，确认没有新增 Turn/model call/tool call/message 或重复文件副作用。
 
 `run-owned-emulator.py` 为此新增两个通用 runner contract：`--clear-app-data` 在 instrumentation 前清除目标 app data；`--instrument-arg` 现在同样透传给 recovery setup。它仍拒绝借用既有 serial，并在 finally 中只关闭自己创建的 emulator process group。
-
-## 0.6B bounded 对照：任务未成功
-
-先使用 P3 默认的 `Qwen3-0.6B-Q4_K_M.gguf` 跑同一最小任务。安装与 real connection/capability probe 先通过，Session/Workspace 也正常建立，但 Turn 在第一 model call 结束：
-
-- state：`FAILED`
-- error：`LOCAL_OUTPUT_LIMIT`
-- stepCount：1
-- model usage：`inputTokens=1307, outputTokens=512`
-- tool calls：0
-
-这不是 Workspace、Tool executor 或 process recovery failure；模型在产生第一个 tool call 前就耗尽 output budget。P4 没有通过放宽 Harness truth 或修改 production 来“修复”它。该事实进入 P5 的模型质量/效率基线。
-
-## 4B first-success：通过
-
-成功轮输出目录：`build/p4-first-success/api36-developer-4b/`。
-
-- 模型：Qwen3 4B Instruct 2507 Q4_K_M
-- AVD：`Helix_HXA210_API36`，API 36，arm64-v8a，density 400；成功命令使用 8 GiB emulator memory / 4 cores。
-- HTTP fixture：单次 fresh `200` 下载；权重来自已存在、再次 size/SHA 校验的本地 pinned 文件，没有重新拉公网模型。
-- setup 主动结束进程，verify 在不同 PID 恢复；会话、Turn、工作区、产物及安装件的精确身份保留于该目录的原始快照。
-- Tool calls：2；`write:COMPLETED`、`read:COMPLETED`
-- Model calls：3
-- Persisted messages：6
-- verify instrumentation：`OK (1 test)`
-- 2 秒 duplicate guard：Turn 仍 1 条，tool/model/message 数不变，文件内容仍为固定字符串，`duplicateSideEffect=false`。
-- runner：`closed.json` exit 0；最终 `adb devices` 为空。
-
-## 工程门禁
-
-P4 fixture/runner/docs 收口后：
-
-- `./scripts/check-all.sh --source`：passed；592 Markdown files、35 current ADR、三语言 1782 resource keys parity、secret scan 均通过。
-- `./scripts/check-all.sh --all`：`BUILD SUCCESSFUL`，1313 actionable tasks（30 executed / 1283 up-to-date）。
-- dependency lock verification：36 files passed。
-- consumer/developer debug 与 release APK component/process/UID/payload/launcher boundary：passed。
-- variant boundary、managed subscription / Runtime boundary / consumer exclusion / normal chat path checks：passed。
-- P4 没有修改 production Kotlin/Room/Engine；完整 gate 主要证明新增 AndroidTest 与 runner 增强没有破坏现有工程基线。
-
-## 归因与边界
-
-- P4 证明的是当前本地产品组合闭环，不是 UI 手工点击每一个控件的录屏，也不是 4B 的普遍 Agent 质量结论。安装/会话选择 UI 在 P3 已单独通过；P4 复用同一 production orchestration 与正式 `ChatService.createSession`/Tool pipeline。
-- 没有 production 代码缺陷因 P4 被发现或修改。第一轮 draft helper 失败是测试绕过正常 materialization 状态机；改为仓库大量 eval/device journey 已使用的 `createSession()` production 入口后消失。
-- 0.6B 的 `LOCAL_OUTPUT_LIMIT` 与 4B 的成功必须分开记账：runtime/probe success != task correctness。
-- 未覆盖物理真机/OEM、热压、Doze、真实蜂窝/Wi-Fi CDN、长时间运行或广泛任务质量；这些进入 P5/P7，而不是反向扩张 P4。

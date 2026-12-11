@@ -4,8 +4,6 @@
 
 2026-09-30，所有者要求完成上一轮确定的主线：Provider 使用链路、回归与验证、文档和候选提交。基线为 `d9bac5019aca63b14d2cee47f8a30ed9091681f4`，工作树包含此前 Runtime F1～F6 与模型管理增量。保留不相关调试脚本，不推送。Project Memory、Mobile Use 视觉、PDF/Office、新 Workflow 等仍是独立候选，没有因本轮收口启动。
 
-设备与真实账号验证为 **not requested**。本轮仅允许主机验证、AndroidTest 编译及 APK 构建；下列设备旅程是待所有者执行或明确授权后的验收入口，不记作设备通过。
-
 ## 已实现的具体修复
 
 | 问题 | 当前实现与后置条件 |
@@ -30,19 +28,15 @@
 
 新增/增强设备用例：
 
-| 测试类 | 范围 | 本轮执行状态 |
-| --- | --- | --- |
-| `ProviderModelsIntegrationDeviceTest` | 真 Room/Service：选择不改历史；A 失败保留 B；账号更换清证据；迟到 probe 拒绝；factory 与请求均使用 B | 编译验证，不执行设备 |
-| `ProviderModelSelectionFeedbackDeviceTest` | 真实偏好服务加可控应用回执：BUSY 时保留窗口与原因，APPLIED 后关闭 | 编译验证，不执行设备 |
-| `SessionModelDeviceTest` | 真实会话选择和下一次请求，活动任务 BUSY、错误会话 SESSION_CHANGED | 编译验证，不执行设备 |
-| `ProviderTurnJourneyDeviceTest` | 真实 ChatService/AgentLoop/loopback 协议：选 B → 只读工具发现 → 工具回填 → 手动压缩 → 继续；逐次核验 model=B | 编译验证，不执行设备 |
-| `ProviderModelPickerDeviceTest` / `LocalModelDialogDeviceTest` | 复用候选筛选、隐藏当前项和本地安装 UI 边界 | 编译验证，不执行设备 |
+| 测试类 | 范围 |
+| --- | --- |
+| `ProviderModelsIntegrationDeviceTest` | 真 Room/Service：选择不改历史；A 失败保留 B；账号更换清证据；迟到 probe 拒绝；factory 与请求均使用 B |
+| `ProviderModelSelectionFeedbackDeviceTest` | 真实偏好服务加可控应用回执：BUSY 时保留窗口与原因，APPLIED 后关闭 |
+| `SessionModelDeviceTest` | 真实会话选择和下一次请求，活动任务 BUSY、错误会话 SESSION_CHANGED |
+| `ProviderTurnJourneyDeviceTest` | 真实 ChatService/AgentLoop/loopback 协议：选 B → 只读工具发现 → 工具回填 → 手动压缩 → 继续；逐次核验 model=B |
+| `ProviderModelPickerDeviceTest` / `LocalModelDialogDeviceTest` | 复用候选筛选、隐藏当前项和本地安装 UI 边界 |
 
 上述旅程使用合成模型或本机内的回环 fixture，不代表模型真实规划效果；公共模型服务、订阅或真实本地权重都没有调用。
-
-## 最终主机验证
-
-2026-09-30 收尾复验退出码 0、`BUILD SUCCESSFUL`：1013 个任务中 14 executed、999 up-to-date。常规 `test`、detekt、Spotless、两渠道 lint、App 与 QuickJS/CLI Client/PRoot App 的 AndroidTest Kotlin 编译、两渠道 Debug APK 和 AndroidTest APK 均通过。复用兼容结果不等于本次强制重跑全部测试。没有运行设备或真实账号。
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
@@ -54,8 +48,6 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest \
   --continue --configure-on-demand --no-configuration-cache --console=plain
 ```
-
-当时使用 `scripts/debug/2026-09-30/summarize-subscription-closeout.py provider-chain-closeout` 汇总了本轮报告计数和 APK 摘要。此前 Runtime F1～F6、模型管理与本轮链路共同组成收尾候选；只提交相关源码/测试/文档和证据统计脚本，一次性调试脚本不纳入。后续订阅扩展是另一提交，不追溯扩大本记录验收范围。
 
 ## 手动验收与任务效果基线
 
@@ -76,5 +68,3 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
 ## 边界与停止条件
 
 本轮修复的是本地提交、证据归属、登录生命周期与请求目标；不是跨进程/远端服务的全局事务。账号变化检查与远端受理之间仍可能存在时序窗口，已被服务端接受的请求不能假定撤销；不把状态检测或 token 轮换等同于撤回外部效果。内核冻结、OEM/Doze、真实账号、物理资源峰值、断电与完整 Runtime 矩阵仍以各自实测证据为准。
-
-达到源码/主机门禁、测试制品、文档及提交的范围后转入指定设备验收或用户内测，不继续借收口启动全局架构或所有候选功能。

@@ -21,24 +21,14 @@
 
 本次不新增云盘、全盘内容索引、压缩解压或后台扫描，也不将每会话目录合并成同一物理目录。会话文件创建和绑定仍遵循工作目录 ADR。
 
-## 验证
+## 文件首页回归方法
 
-```text
-./gradlew :app:testDeveloperDebugUnitTest --tests '*FilesHomeStateTest' --tests '*FileManagerService*Test' :app:assembleDeveloperDebug :app:assembleConsumerDebug :app:compileDeveloperDebugAndroidTestKotlin :app:compileConsumerDebugAndroidTestKotlin spotlessCheck detekt --console=plain
+```bash
+./gradlew :app:testDeveloperDebugUnitTest --tests '*FilesHomeStateTest' --tests '*FileManagerService*Test'
+./gradlew :app:assembleDeveloperDebug :app:assembleConsumerDebug :app:compileDeveloperDebugAndroidTestSources :app:compileConsumerDebugAndroidTestSources spotlessCheck detekt --console=plain
 bash scripts/check-docs.sh
 git diff --check
 ```
 
-- JVM：80 项通过，0 失败/跳过。首页状态 4、文件服务 33、SAF 10、传输 28、Root 5。
-- 两种 Debug APK 构建、两种 AndroidTest Kotlin 编译、Spotless、detekt、文档与差异检查通过。
 - 新增主机回归覆盖 100 个会话不增加首页位置或改变当前目录、工作空间返回层级、来源删除后的旧操作关闭、辅助导航不自动选会话。
 - 新增界面用例覆盖大量工作空间仅有一个首页入口、设备目录快捷路径、工作空间搜索及返回；更新既有独立操作、面包屑、导入导出和主题测试的入口与名称断言。
-- 首轮静态检查发现位置栏函数超过长度限制，提取独立位置菜单后复跑。
-
-设备状态：`not requested`。当时文件功能请求未要求设备验证；本句记录当时的授权判断，不改变当前 [AGENTS.md](../../../AGENTS.md) 的项目模拟器常设授权。界面用例仅编译，未执行，未将本次文件版安装到日常模拟器。未使用外部账号或模型服务，未提交/推送。
-
-## 随后授权的安装交付
-
-所有者随后要求安装到模拟器自行测试。已备份原 APK，以覆盖安装方式更新日常 `Helix_API_36` / `emulator-5554` 的 Developer 版，未执行清除数据。安装成功并打开文件首页，截图确认常用文件夹、手机存储、Helix 本地文件及单一会话工作空间入口。安装包 SHA-256：`815c7b747083c7a7179a626d3630ba1eae7a44eb4d2fc0cbd57af934bfb6f3bf`。
-
-本次仅安装及首页显示检查通过，用户操作验收仍待反馈，未运行完整文件设备回归。

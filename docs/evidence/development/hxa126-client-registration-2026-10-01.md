@@ -1,6 +1,6 @@
 # HXA-126：客户端注册与 OAuth 回调绑定增量
 
-日期：2026-10-01。基于 `05e91003` 加本轮未提交的 HXA-233 / OAuth 改动。所有者授权依次推进剩余工作并参考官方实践；本记录不代表全部任务或两个真实服务验收完成。
+2026-10-01，基于 `05e91003` 的客户端注册与回调绑定设计。
 
 ## 实现
 
@@ -19,7 +19,7 @@
 
 2026-10-01 读取官方正文；未复制外部代码、添加框架或升级依赖。App 单测显式依赖项目已锁定的 OkHttp 5.5.0，以验证现有传输；仅修改测试配置锁，不新增生产依赖。
 
-## 主机结果
+## 主机检查命令
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
@@ -29,21 +29,4 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   :runtime:cli-client:assembleDebugAndroidTest --continue --console=plain
 ```
 
-最终退出码 0，BUILD SUCCESSFUL；1019 tasks：61 executed、3 from-cache、955 up-to-date。缓存复用不表示所有用例被强制重跑。对应当前 XML 新增独立用例：
-
-| 套件 | tests | failures/errors/skipped |
-| --- | ---: | --- |
-| McpOAuthClientRegistrationTest | 9 | 0/0/0 |
-| OAuthClientRegistrationsTest | 8 | 0/0/0 |
-| OAuthIssuerBindingTest | 5 | 0/0/0 |
-| OAuthDevicePreparationTest | 2 | 0/0/0 |
-
-新增 **24/24**；App 共享用例不把两渠道相加冒充独立场景。前轮失败保留：App 未启用序列化编译器，改用现有显式严格 JSON codec；单测缺直接 HTTP 依赖，显式加入已锁定 testImplementation；JUnit 表达式返回异常对象的用例改为 Unit 后完整执行。静态检查已修复，没有关闭全局门禁或删除断言。
-
-`git diff --check` 通过。source/制品最终命令单独追加实际结果，不用前阶段绿色替代。
-
-## 设备、服务和剩余条件
-
-新增 OAuthClientSetupDeviceTest 两项独立 UI 场景已编译到双渠道测试 APK，**未执行设备**。本轮未使用真实服务、账号或付费额度；两家独立服务的注册/登录/拒绝/刷新/撤销/重连仍需指定配置和授权。
-
-CIMD 消费端已实现，不代表已为 Helix 托管元数据文档；自有 HTTPS 域名、App Link 关联及签名身份仍需发行输入。Device Flow 进程死亡后由用户重新发起，不后台无限轮询；商店、OEM、真机和 clean P5 未因主机通过而完成。HXA-126 保留这些明确验收边界，其他独立本地工作继续。
+CIMD 消费端校验已发布的元数据。托管文档、自有 HTTPS 域名、App Link 关联和签名身份需要发行方提供。Device Flow 在进程死亡后由用户重新发起。

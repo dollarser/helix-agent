@@ -2,13 +2,9 @@
 
 当前模型目录刷新、缓存与已选模型下线策略由 [Provider ADR](../../adr/provider/001-models-and-connection.md)维护；本页只描述 2026-09-30 基线，不能据“网络来源支持显式刷新”推断当前只有手动刷新。
 
-> 本页保留模型管理阶段的基线、命令和提交状态。后续所有者授权的使用链路修复、联合验证与整理提交见[收口记录](provider-chain-closeout-2026-09-30.md)，不从本页历史“未提交”推断当前工作区。
-
 ## 授权与基线
 
 2026-09-30 所有者要求优化 API/自建服务、订阅与设备内模型的管理界面，并参考主流竞品。基线为 `d9bac5019aca63b14d2cee47f8a30ed9091681f4` 加此前 Runtime F1～F6 修复工作树；本记录不把先前未提交的 Runtime 修复算作 Provider 新增工作。保留现有工作，当前任务不提交、不推送。
-
-设备、真实订阅/API 账号与本地真实模型验证：**not requested**。外部浏览仅用于阅读公开产品文档，未使用用户模型凭据。实现不修改认证协议、不把 token 移到 UI、不改变 Runtime 执行隔离或工具权限。
 
 ## 竞品依据与取舍
 
@@ -62,13 +58,11 @@ API 现有来源编辑页只管理名称、地址、协议、Key 和 Header，�
 
 没有新建 Provider 框架、执行域、依赖仓库或数据库迁移系统。沿用现有 LineStore 公共配置、服务、门禁和 ModelProvider 契约。
 
-## 回归与当前验证
+## 回归方法
 
 主机回归集中在 `ProviderModelSelectionTest` 与 `ProviderModelEvidenceTest`：显式空选择、全部来源候选一致、默认约束、自定义模型与顺序、过期保存、非法输入、配置失效不删除偏好、目录更新独立、来源/模型/endpoint 证据隔离、非默认工具与推理能力、连接与声明区别、手动视觉声明、畸形数据和名称改动。
 
 AndroidTest 新增 `ProviderModelsIntegrationDeviceTest` 的真实 Room/Service/gate 组合和 `ProviderModelPickerDeviceTest` 的 Compose 选择器用例。测试使用合成 Provider，不需要真实服务；文件存在或编译成功不记作设备通过。
-
-最终联合门禁退出码 **0，BUILD SUCCESSFUL**：1013 个任务中 57 executed、956 up-to-date（2m 4s）。受影响 App 单元测试、AndroidTest Kotlin 编译、lint 与 APK 重新执行，其余兼容结果由 Gradle 复用；不能表述为所有用例最后一轮都强制重跑。
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew \
@@ -81,19 +75,6 @@ python3 scripts/with-host-slot.py -- ./gradlew \
   :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest \
   --continue --configure-on-demand --no-configuration-cache --console=plain
 ```
-
-| 精确报告 | tests（含 skipped） | failures / errors | skipped |
-| --- | ---: | ---: | ---: |
-| App Consumer Debug | 1010 | 0 / 0 | 4 |
-| App Developer Debug | 1062 | 0 / 0 | 4 |
-| ProviderModelSelectionTest（两渠道共享） | 10 | 0 / 0 | 0 |
-| ProviderModelEvidenceTest（两渠道共享） | 7 | 0 / 0 | 0 |
-
-本次新增 **17 个独立主机回归用例**，全部执行通过，不将两渠道重复运行加倍计数。新增 **5 个 AndroidTest 用例**（Room/service 3、Compose picker 2）已在两渠道编译，未执行设备测试，不能记录为通过。可选 Spike 集合未启用，也未执行 release 或真实账号验收。
-
-由 `scripts/debug/2026-09-30/summarize-provider-model-management.py` 读取明确的当前测试目录，不扫描历史归档。中途编译标点、Compose/测试格式和方法复杂度问题均已修正并通过最终检查；没有删除失败用例、增加跳过或放宽全局门禁。
-
-联合构建后执行 `./scripts/check-all.sh --source`，退出码 0：655 Markdown、215 HXA、35 当前 ADR；839 个生产源码扫描通过，base/en/zh-rCN 共 1879 个资源键一致，秘密扫描通过。`git diff --check` 用于最终差异格式核验。新增 29 个界面资源键均有中英文，不复用硬编码的提示文本。
 
 ## 明确保留的边界
 

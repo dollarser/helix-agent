@@ -20,26 +20,9 @@ HXA-226 已完成 Drawer / Settings / recovery authority 收敛，并在 API 36 
 8. Permission preset 必须重新校正“名称 ↔ 实际规则”，不能把当前 mutation=ASK 的 `READ_ONLY` 继续叫真正的只读；
 9. 消息操作进一步图标化：Copy 维持现状，Edit & resend 改为铅笔图标，Fork 改为分支图标。
 
-## 2. 已验证基线：HXA-226
+## 2. 设计基线：HXA-226
 
-模拟器验证见：
-
-- `docs/evidence/development/hxa226-simulator-verification-2026-09-26.md`
-- 对应 screenshots 目录 `hxa226-simulator-verification-2026-09-26-screenshots/`
-
-关键结论：
-
-- Drawer 一级入口与 primary/secondary Back 模型通过；
-- Settings landing 恰好三个 authority；
-- Models / Extensions / Setup / Permissions focused surface 均可达；
-- 320 / 360 / 412dp × 1.0 / 1.3 / 2.0 字体矩阵没有裁剪、重叠或关键动作不可达；
-- active Turn 下 Stop + Send 同排且 Queue / Steer 仍可用；
-- 横屏及基础 TalkBack 首次焦点/语义树检查通过；未验证完整手势导航顺序；
-- 未发现 HXA-226 引入的 behavioral regression；
-- `TasksDashboardDeviceTest` 在两渠道各有一次既有失败；
-- 真机、TalkBack 手势逐项播报、CANCELLING 瞬态和 process-death 两阶段恢复仍未覆盖。
-
-因此 HXA-228 可以把 `2187f05d` 视为稳定 UI/IA checkpoint，不重新打开 HXA-226。
+HXA-228 以 `2187f05d` 的 UI/IA 作为设计起点：[HXA-226 导航与布局](../development/hxa226-simulator-verification-2026-09-26.md)。Drawer 为一级入口，Settings 按三个权限归属分组；活动 Turn 中 Stop 与 Send 共存，并保留 Queue / Steer。
 
 ## 3. 竞品启示
 

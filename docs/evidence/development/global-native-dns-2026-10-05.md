@@ -11,10 +11,6 @@
 - WebView、终端、外部浏览器及独立下载器不在本轮覆盖范围。HTTP 代理若自行解析目标域名，其解析行为不由此映射控制；本轮不绕过系统代理。
 - 本轮不兼容旧订阅 DNS 配置文件格式/位置；旧偏好文件不删除。此次日常模拟器备份中不存在旧订阅 DNS 配置文件，没有遗失已有映射。
 
-## 主机验证
-
-以下任务通过
-
 ```text
 :core:policy:test
 :provider:api:test
@@ -29,27 +25,7 @@ detekt
 spotlessCheck
 ```
 
-六个模块共 638 项 JVM 测试通过，0 失败、0 跳过。A2A 实际由 `testDebugUnitTest` 执行。新增/更新回归包括独立读取者看到持久更新、IPv6 字面量、非法配置不覆盖、映射过期/删除、本机真实 HTTP 与 Host 保持原域名，以及 MCP 不因映射到 loopback 而跳过地址授权。
-
-首次主机检查发现新增共用解析依赖缺少锁状态、请求构造器误加客户端配置、非法 IPv6 异常类型与格式规则不一致，均修复。只更新既有固定版本 JSON 依赖在 `core:policy` 的锁状态，未新增版本或仓库。设备用例适配后重跑测试 APK 编译及静态检查通过。
-
-## 模拟器验证
-
-设备：日常 `emulator-5554`，`Helix_API_36`，Android API36，Developer 包 `com.helix.agent.developer`。复用当前模拟器，未启动第二台；保留硬件键盘与软键盘配置。安装前数据库及偏好备份于忽略目录 `build/global-dns-device/preinstall-private-state.tar`，不提交用户数据。
-
-执行 `scripts/debug/2026-10-05/run-global-dns-device.sh`，覆盖安装本轮 APK 和测试 APK，定向运行：
-
-- `GlobalDnsDeviceTest.generalSettingsOpensTheSharedPage`：从通用设置点击进入共享页面。
-- `GlobalDnsDeviceTest.uiSaveConnectsAndUpdatesTheAlreadyRunningSubscriptionProcess`：通过真实表单保存保留测试域名，API 默认客户端连接本机服务器；在另一个 PID 的既有 `:subscriptions` 进程观察新增、更新、删除立即可见。仅使用 debug 非导出的只读探针，不调用订阅服务。
-- `IntegratedRuntimeUiDeviceTest.privateSubscriptionPagesRenderInTheHostApplication`：五个订阅账号页正常显示，不发起登录或模型请求。
-
-最终 **3/3 通过**。最初旧订阅页面回归把迁至宿主 Compose 的页面继续当原生文本页面查询，出现标题未找到；改为宿主 Compose 点击导航回归，订阅回归仅保留其实际远程页面。首轮及独立导航检查的失败分别记录。
-
-手工从抽屉设置进入通用再打开域名解析，确认页面实际可达、系统栏避让和三个有效期控件正常。测试只添加并移除 `helix-dns-fixture.invalid`，不清空其他映射。安装包与设备 `base.apk` 的 SHA-256 一致。
-
-## 边界
-
-设备检查 passed，仅覆盖上述 API36 Developer 用例；Consumer 只有构建验证，其他 API/OEM、真机、真实账号/模型、代理、真实公网 TLS 连接 not requested。未提交或推送；本次通过不代表所有原生下载器、浏览器或整机 DNS 已统一。
+首次主机检查发现新增共用解析依赖缺少锁状态、请求构造器误加客户端配置、非法 IPv6 异常类型与格式规则不一致，均修复。只更新既有固定版本 JSON 依赖在 `core:policy` 的锁状态，未新增版本或仓库。设备用例适配后。
 
 ## 后续调整：hosts 文本与内联关于（本轮仅主机验证）
 
@@ -59,9 +35,7 @@ spotlessCheck
 
 关于 Helix 直接显示在通用设置：一句授权范围内的产品说明、版本、项目源码和问题反馈。移除重复裸网址、开发者主页及弹窗层级；链接仅显式点击打开，无法打开仍显示错误。
 
-六模块 638 项 JVM 测试，覆盖完整文档校验、别名/注释、错误行号、保存失败、配置更新、清空后回退、本地真实 HTTP 及 MCP 地址授权；双渠道 APK、Developer AndroidTest APK 编译和静态检查。旧订阅配置单测按新契约迁入 core policy，过期用例改为持久 hosts 与清空回退，不保留已移除的 TTL 行为。初次静态检查发现格式、通配导入及页面函数过长问题，整理格式并拆分输入控件后重新验证。JSON 专用依赖与对应锁增量已移除。
-
-更新设备用例覆盖非法文本禁用保存、文本编辑、跨进程观察和关于内联显示，**仅编译，未执行**。本轮设备及真实账号 not requested，未覆盖安装、提交或推送；上节 API36 的 3/3 结果仅对应旧表单，不证明本次文本编辑器通过设备验证。
+更新设备用例覆盖非法文本禁用保存、文本编辑、跨进程观察和关于内联显示，**仅编译，未执行**。本轮设备及真实账号 not requested，未覆盖安装、提交或推送。
 
 ## 关于链接补充
 

@@ -1,6 +1,5 @@
 # HXA-196：Runtime 提交预算与文件描述符回收
 
-Status: verified slice
 Date: 2026-09-18
 Related HXA: HXA-196
 Affected modules: app, runtime/proot-client
@@ -31,8 +30,6 @@ Affected modules: app, runtime/proot-client
 bash scripts/debug/2026-09-18/run-job-submission-regression.sh hxa196-submit-v1
 python3 scripts/debug/2026-09-18/summarize-job-submission.py hxa196-submit-v1
 ```
-
-构建和设备测试均通过共享主机锁运行，最终完整流水线 exit 0。主机新增预算测试每个 flavor 3 项通过，完整格式/静态分析/lint/单元测试/双 flavor 构建/产物边界门禁通过。设备 API29/36 各 17 项通过，共 **34/34**；两个独占模拟器均正常退出，APK/test APK 哈希跨 API 一致。首次检查发现格式、函数数量及文档模板问题，修正后重新跑完整门禁；客户端将资源回收、预算准入与传输拆成方法，类函数数量作局部说明豁免，未删除或跳过测试。
 
 ## Residual risk
 

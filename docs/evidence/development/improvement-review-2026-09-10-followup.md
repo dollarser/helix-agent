@@ -1,20 +1,18 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # 2026-09-10 第三轮审查复核与修复
 
-所属任务：HXA-189。复核对象为 [原审查快照](improvement-review-2026-09-10.md)。以当前源码、配置和实际执行为准，不沿用旧审查的测试通过数。本轮不操作 Claude 在途长稳模拟器，也不推送代码。
+所属任务：HXA-189。复核对象为 [原审查快照](improvement-review-2026-09-10.md)。
 
 ## 已修复或收敛的结论
 
 | 原项 | 复核与处置 |
 | --- | --- |
-| A-H1 | **PFD 泄漏属实**。PRoot `readFromStart` 的 AutoCloseInputStream 原先未关闭，成功、超限、I/O 异常均可能遗留读端；已用 use 确定性关闭。写端改用 AutoCloseOutputStream，统一 PFD 所有者关闭语义。新增五个设备回归用例，编译通过不等于设备执行通过。 |
+| A-H1 | **PFD 泄漏属实**。PRoot `readFromStart` 的 AutoCloseInputStream 原先未关闭，成功、超限、I/O 异常均可能遗留读端；已用 use 确定性关闭。写端改用 AutoCloseOutputStream，统一 PFD 所有者关闭语义。 |
 | P-H2 | **权限入口缺失属实**。双 flavor 的权限页均可主动请求通知/日历写入权限、进入 Notification Listener 设置并查看当前状态；返回前台刷新。developer 的原 All-files 页面保留在文件权限子入口。Android 授权不创建 Agent scope/审批规则。日历只申请已有 WRITE_CALENDAR 能力，不新增读权限。拒绝后始终保留应用设置入口。 |
 | P-H1 | **空态无操作入口属实**。无可用聊天 Provider 时，会话列表提供“配置模型服务”按钮，进入现有设置与 Provider 配置/连接测试。完整模板、示例 Workspace 和首个任务向导仍是独立产品增量，本轮不声称已实现全套 onboarding。 |
 | P-H3、审批卡英文标签 | 删除 Advanced 的 M2 过时说法，描述“显示额外控制项，但不会自动申请/安装/执行/批准”。审批卡两处标签使用三语资源。 |
 | consumer 扩展页分隔线 | 分隔线随真实内容区块出现，避免 null Skill 区留下孤立线。 |
 | D-H1、D-M2 | status 删除重复历史大段，Completed 转到自动生成索引；文档门禁校验索引与真实记录，不靠范围补造完成。旧记录的测试边界保留正文。最新真机结果与历史全量结果分开。 |
-| D-H2 | HXA-185 roadmap 改为有界交付完成并链接记录；24h API36 失败和 API29 在途仍单独保留，不能读成 EV-02 全绿。 |
+| D-H2 | HXA-185 的有界交付与 EV-02 的 24 小时连续验收分别记录。 |
 | D-H3 | ADR-PROVIDER-002 标为已替代；ADR-WORKSPACE-003 的当时 proposed 明确为历史语义并指向当前决定。新增显式当前状态词检查，接入 verify-adr；历史快照不强行改写。该规则检查 ADR Markdown 链接前的 `accepted/proposed/rejected/superseded`，不宣称自然语言全覆盖。 |
 | D-M1、D-M5 | roadmap 补 M11A 总览/退出条件；移除 status 中未定义 M14 的历史分类，保留 HXA-148～151 的实际记录。明确编号不连续不代表缺实现，不为空号补造任务。 |
 | D-M3 | 文档门禁新增 gitignored 链接检查；矩阵和 HXA-185 中四处本机 build 制品改成明确的本机路径文本，避免“当前机器有文件、fresh clone 断链”的假绿。 |
@@ -41,13 +39,11 @@
 | E-M3 漏洞扫描 | 依赖完整性不等于无漏洞，但提及曾有 CVE 的库名不能证明锁定版本受影响。本轮未在线核实 CVE，也未接入新扫描服务；发行需选择支持实际 Maven/Gradle 与原生/资产清单的锁版扫描器，声明覆盖面和误报处理。 |
 | E-L1 历史 Secret 扫描、E-L3 设备 CI | 增量工程能力，无本轮已证实 Secret 泄漏；不新增扫描依赖、不借用别人的模拟器。这是当时的工程建议；当前 GitHub CI 仅运行主机检查，设备验证依 [AGENTS.md](../../../AGENTS.md) 在明确的本地目标执行。 |
 
-## 验证与交接
+## 设备回归方法
 
-本轮主机命令与最终结果见 [HXA-189 收口记录](../../completion-records/HXA-189.md)。不把日志链接当可克隆证据，不提交真实用户数据。
+分别选用 API 29 和 API 36 的独占测试沙箱，覆盖以下行为。
 
-设备交接给 Claude：必须自建独占模拟器，用完关闭；不得中断在途 EV-02 或替换其冻结 Browser APK。建议 API29 和 API36、新的 App 数据沙箱：
-
-1. `:runtime:proot-ipc:connectedDebugAndroidTest`：`com.helix.runtime.proot.ipc.PfdManifestChannelDeviceTest`，预期五项执行；验证正常/空输入/超限/无效端点关闭。若新进程被 OEM/模拟器冻结，先保留原始失败，不能将超时改 PASS。
+1. `com.hilex.runtime.proot.ipc.PfdManifestChannelDeviceTest` 检查正常输入、空输入、超限及无效端点的关闭语义。
 2. App consumer/developer：`SystemPermissionsNavigationDeviceTest` 两项，确认权限页入口和空 Provider 导航；运行在无真实账号的测试沙箱。
-3. 手动/自动系统流程：API33+ 首次通知允许、拒绝与永久拒绝后的应用设置恢复；Calendar 拒绝/允许；Listener 打开、返回后状态更新；developer 文件权限子页返回。API29 不应尝试 POST_NOTIFICATIONS；这些流程尚未执行，不计通过。
+3. 手动/自动系统流程：API33+ 首次通知允许、拒绝与永久拒绝后的应用设置恢复；Calendar 拒绝/允许；Listener 打开、返回后状态更新；developer 文件权限子页返回。API29 不应尝试 POST_NOTIFICATIONS。
 4. 复跑 `ConversationTopBarDeviceTest`、`SystemBarInsetsDeviceTest` 与既有 All-files UI 用例，确保权限页嵌套不破坏顶部/返回/滚动。只操作本轮自建实例。

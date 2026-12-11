@@ -1,6 +1,6 @@
 # 有界会话性能对照：夹具与执行准备
 
-日期：2026-10-10。范围：[HXA-261](../../completion-records/HXA-261.md)。首阶段仅主机准备；随后Owner明确允许本轮模拟器和既有真实模型，以下追加实际性能结果。此对照不调用模型，不宣称加速或真机黑屏修复。
+范围：[HXA-261](../../completion-records/HXA-261.md)。性能对照使用合成负载，无需调用模型。
 
 ## 固定输入与口径
 
@@ -34,37 +34,4 @@ FIXTURE_PACKAGE=com.helix.agent.developer python3 scripts/with-host-slot.py -- \
 Consumer对应consumer制品及com.helix.agent.test runner、FIXTURE_PACKAGE=com.helix.agent，另一授权空闲端口/fresh输出。基线只替换明确冻结的--apk，硬件/输入/采样/Test SHA一致。保留owner/artifacts/closed、原JUnit/进程/测量，报告失败/跳过；每渠道各项5个原值、median/范围，不合并渠道或删除失败。原PinyinComposer验证实际候选/中文commit，稳定runner应用键盘与IME偏好。
 
 HXA-259页面补验可另选同渠道原ProjectLifecycleUiDeviceTest、ProjectSessionsUiDeviceTest、ProviderSettingsFormDeviceTest、ProviderContextRecoveryDeviceTest、ProviderModelSelectionFeedbackDeviceTest、GroupedNavigationDeviceTest及PinyinComposer，先核对渠道前提。完整取消/恢复/并发、其他IME/OEM/长稳及真实模型故障矩阵为独立边界；真机黑屏仍需实体设备与日志。
-
-## 本轮主机结果
-
-报告、冷启动解析及错误serial/死亡owner的7项host回归通过，没有ADB调用。
-
-最终命令：`python3 scripts/with-host-slot.py -- ./gradlew spotlessApply test detekt spotlessCheck lintConsumerDebug lintDeveloperDebug :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，projection-load-host-final.log退出0，993任务（34执行、959up-to-date）。全仓JVM/静态、双渠道Debug lint/App/AndroidTest编译通过。`./scripts/check-all.sh --source`最终退出0，160项host及文档/ADR/国际化/秘密门禁通过（793 Markdown、244 HXA、36 ADR）；日志projection-load-source-final.log在ignored build/maintenance-followup-20261010/。设备not requested，不把AndroidTest编译写成pass。
-
-已在同一ignored目录projection-load-ready冻结双渠道App/Test四份制品及artifacts.json，并逐份SHA核对；用于后续授权对照，避免其他构建覆盖当前输入。fixture源码SHA256 `254900ee4594c7e6600b26430f9765ce9ff81a8516709e3b1e5e74f7de625992`；Developer App/Test为`557dce87f27db98129f22bd3c4505608b05203e73f01379d75c8b72d69b84633`/`5869c11205ea222c5a3e78e463dfab0b7dae0f0d801f65d5757892b1f4327edf`，Consumer App/Test为`b6c8a9972e7278d7c3a4564494ce88fe6a7b4a8a6f7a86ce690efd9eca5ffbe5`/`9d6a68d75020f44072f84c9e8822b1ac563554a508a1f4970c4045fc0ca26639`。不是日常安装或release来源证明。
-
-## 本轮授权实际测量
-
-API36 arm64、同一 Helix_Main_Verify_API36、4096MiB/2核、swiftshader；四个fresh只读实例，各2/2通过、零skip，包含真正拼音预编辑/中文commit。四组各5次目录/长会话/搜索及新PID首次显示，共20次实际进程SIGKILL后启动。每组另一次未计样本的暖启动，用于instrumentation正常结束主进程后建立诊断起点；PSS/gfx是这个重新启动后的单点/累计诊断，不是负载测量过程中内存峰值或独立帧率对照。日常5554未关闭、未覆盖安装。
-
-下面为median（min–max），每格5个样本：
-
-| 渠道/版本 | 目录刷新 ms | 1000消息投影 ms | 搜索 ms（含debounce） | 新PID首次显示 ms |
-| --- | --- | --- | --- | --- |
-| consumer/baseline | 62 (51–72) | 213 (150–250) | 267 (266–272) | 614 (526–631) |
-| consumer/candidate | 53 (49–70) | 248 (233–316) | 287 (262–310) | 569 (517–605) |
-| developer/baseline | 35 (33–51) | 266 (217–445) | 288 (269–300) | 601 (534–641) |
-| developer/candidate | 50 (49–69) | 217 (200–299) | 276 (267–322) | 625 (556–675) |
-
-这些debug模拟器样本范围重叠，夹具耗时包含轮询、Room写入和原debounce，没有一致退化或普遍加速的证据；不能外推OEM、长稳、完整渲染/主线程及真机黑屏。原始样本、PID和单点诊断在ignored build/maintenance-followup-20261010/projection-{flavor}-{baseline|candidate}-r3/，汇总projection-summary.json。
-
-首轮两项负载中一项失败。最终计时从导航与关闭完成后开始，保留全部 5 个样本及首尾完整性断言。新全仓主机门禁projection-navigation-host-r2.log通过（993任务、33执行）。r2 instrumentation 2/2通过但collector因正常结束主进程而pidof失败，不能算完整采集通过；改为一次未计时启动，7项host验证仍通过。r3基线完成后下一组因ADB登记尚未消失被安全拒绝；第二次交接登记消失但端口尚未释放，仍安全拒绝。未借用、清理或重置设备；等待自然退出后，剩余Developer使用分别空闲的5660/5662完成fresh实例。
-
-冻结制品（App来自原固定候选/基线，Test均为导航修正r2；基线混配仅证明上述两个公共接口测试兼容）：
-
-- consumer baseline App `3b6eb120c045e3a248055671b327baa06bfa0053d4a3bea87e0d41ec4aff969e`；Test `98c2fa072314b6db2d12101d7da9be16d2c02e383ddef09abecef9a83e726d17`。
-- consumer candidate App `b6c8a9972e7278d7c3a4564494ce88fe6a7b4a8a6f7a86ce690efd9eca5ffbe5`；Test `98c2fa072314b6db2d12101d7da9be16d2c02e383ddef09abecef9a83e726d17`。
-- developer baseline App `6a3958f20442f00bf596afbedc001713b095f49949fb739682142643027f5edd`；Test `0c29e74102d72b5d600d86f1b8e101b5002d540749feae811393175d82493674`。
-- developer candidate App `557dce87f27db98129f22bd3c4505608b05203e73f01379d75c8b72d69b84633`；Test `0c29e74102d72b5d600d86f1b8e101b5002d540749feae811393175d82493674`。
-
-最终fixture源码SHA256 `85af4617675eacb13d674d44798e02ec8fe3a3d6e6673766fddfefca72164891`，不是发布制品身份。页面迁移及真实模型压缩在下一独立检查点承接，不以这些性能结果代替。
+导航与关闭完成后才开始计时，保留全部五个样本及首尾完整性断言。

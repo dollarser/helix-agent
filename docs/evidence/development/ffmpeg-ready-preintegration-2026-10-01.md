@@ -10,23 +10,6 @@
 
 前序 [Lite](ffmpeg-lite-size-2026-10-01.md) 与 [Plus](ffmpeg-plus-size-2026-10-01.md) 记录继续作为历史，不覆盖原始失败或借用旧设备绿色。本轮唯一候选构建入口是 `ffmpeg-ready/build.py`；旧实验脚本只用于历史复现。新入口仅复用经 SHA 固定的旧依赖构建函数，外围增加独立源码快照、完整缓存身份及产物校验。
 
-## 交付摘要与阅读顺序
-
-**已完成的是独立媒体候选，不是 Helix 媒体功能上线。** Ready 和 Ready-AV1 已形成 Android ARM64 构建、macOS 功能回归、完整依赖测量与可校验候选包；Helix 接入、当前候选设备验收、最终 APK 增量仍未执行。`Ready` 是配置名，不表示已经达到生产发布条件。
-
-| 交付项 | 截至本交接的状态 | 证据位置 |
-| --- | --- | --- |
-| 常见媒体输入和编辑补齐 | 已编入并完成主机功能回归 | 下方“实际裁剪范围”、`test_media.py` 和 `host-results-ready.json` |
-| 可选 AV1 输入 | 已构建 dav1d 解码方案并验证主机 8-bit/10-bit 样例 | `ready-av1` 配方与对应测试记录；没有 AV1 编码器 |
-| 构建、缓存、来源、测试、打包问题 | 已修补独立候选工具链 | 下方“复核与修补”、`test_contract.py` |
-| 参数、颜色、基础输出检查样例 | 已实现独立纯函数 | `contract.py`；没有生产调用方，不提供授权或完整结果验证 |
-| Android ARM64 载荷和交付 ZIP | 已生成并记录精确身份 | 下方体积表、候选包表及 `manifest-*.json` |
-| 新候选 Android 实际执行、Helix 接入 | **未执行** | `device_status=not_requested`、`apk_integration=false` |
-
-接手时先读本页的授权边界、完成范围和遗留风险，再读配方及纯函数接口，最后按复现命令核对当前候选。Lite、Plus 仅用于追溯原实验、功能取舍和 MediaCodec 反例，不作为新候选的设备验收。
-
-本页于 2026-10-01 按所有者“将完成内容与交接内容写入文档”的要求补充。**本次文档核对时仓库 HEAD 为 `4d449fb93f8c7aeb77b93300fd719a69663ebd94`，独立实验开始基线仍是上方 `05e91003`，二者不能混用。** 本次只读复核已有候选包、逐文件哈希及历史测试代码绑定，没有重新编译、重跑媒体测试或执行设备任务；其他代理的生产修改不属于本交接的验收结果。
-
 ## 实际裁剪范围
 
 | 分组 | 本次内容 | 不宣称的能力 |
@@ -44,13 +27,6 @@
 ## 体积口径
 
 阈值为 25,000,000 bytes。两套都是 Android API 29 / arm64-v8a，使用 NDK 28.2.13676358；包含全部随包依赖代码与 FFmpeg/FFprobe CLI，Android 系统库和系统字体不重复打包。外部依赖静态 PIC 合入共享 FFmpeg 库，测量通过 DT_NEEDED 递归检查，没有漏算非系统动态库。
-
-| 候选 | 完整运行载荷 bytes | MB | 不压缩 16 KiB 对齐 bytes | 纯载荷 ZIP bytes |
-| --- | ---: | ---: | ---: | ---: |
-| Ready | 9,181,408 | 9.181 | 9,236,813 | 4,218,970 |
-| Ready + AV1 解码 | 10,080,568 | 10.081 | 10,138,045 | 4,652,260 |
-
-AV1 可选增量为 899,160 bytes，约 0.899 MB。两者均低于阈值。以上不是最终 Helix APK 增量，多 ABI、JNI/进程封装、合法字体资源及应用分发开销需要后续实际接入后测量。没有把复建源码/静态中间库/编译工具的大小算成手机运行体积，也没有把必要运行库排除。
 
 ## 复核与修补
 
@@ -79,15 +55,6 @@ AV1 可选增量为 899,160 bytes，约 0.899 MB。两者均低于阈值。以�
 | [`NOTICE.txt`](../../../scripts/experiments/ffmpeg/ffmpeg-ready/NOTICE.txt) | 配置、平台、许可和未验收边界声明 | 继续随候选分发；不得删除未接入、未设备验收和无字体说明 |
 | [`build-ffmpeg-plus.py`](../../../scripts/experiments/ffmpeg/build-ffmpeg-plus.py) | Ready 复用的外部依赖构建函数 | `build.py` 固定其 SHA；已随实验组件迁入按用途组织的目录，仍是必要依赖，不能当垃圾脚本删除 |
 | [`with-host-slot.py`](../../../scripts/with-host-slot.py) | 与其他工作树/代理共用的重型构建互斥 | 重型构建和测试保留该入口，不并行抢占或终止他人的验证 |
-
-| 生成目录内的路径 | 作用 |
-| --- | --- |
-| `build/ffmpeg-ready-2026-10-01/downloads/`、`source/`、`source-proof/` | 固定源码归档、独立解压结果及校验记录 |
-| `proof/<profile>-<target>.json`、`proof/deps-<target>.json` | 构建身份、工具链与安装文件清单；位于同一实验根目录下 |
-| `obj/<profile>/<target>/configure-argv.json`、`config_components.h`、`capabilities.json` | 实际编译选项与组件事实，不能用模型猜测代替 |
-| `manifest-ready.json`、`manifest-ready-av1.json` | Android 载荷身份、每个运行文件大小/哈希和静态检查 |
-| `host-results-<profile>.json`、`tests/<profile>/<run-id>/results.json` | 当前指针与每次不可混淆的历史测试记录，包括失败样例 |
-| `package-<profile>.json`、`packages/*.zip` | 最终 ZIP 的大小、SHA 及实际文件；包内 `MANIFEST.json` 校验精确条目 |
 
 ## 接入准备交接：仅规划，不执行
 
@@ -165,7 +132,7 @@ MediaCodec 编入包装器不等于设备有对应编码器。此前异步配方
 
 ## 复现
 
-已验证的宿主是 macOS，Android 目标为 API 29 / ARM64。准备环境需具备支持安全 `tarfile` data filter 的 Python 与 venv、clang/make、curl、CMake、pkg-config，以及项目固定 NDK 28.2.13676358 和 ZIP 对齐工具；Meson 1.9.1/Ninja 1.13.0 由 `prepare` 放入本实验 venv。未验收 Windows/Linux 或 x86_64，不能将现有入口描述为跨平台通用构建。
+构建宿主为 macOS，Android 目标为 API 29 / ARM64。准备环境需具备支持安全 `tarfile` data filter 的 Python 与 venv、clang/make、curl、CMake、pkg-config，以及项目固定 NDK 28.2.13676358 和 ZIP 对齐工具；Meson 1.9.1/Ninja 1.13.0 由 `prepare` 放入本实验 venv。未验收 Windows/Linux 或 x86_64，不能将现有入口描述为跨平台通用构建。
 
 所有命令从项目根目录执行。接手已有候选时先检查下方两条 SHA 命令和包内 `MANIFEST.json`，只需要文档/产物核对时不必重新构建。需要复建时保留下面完整顺序及 `build-ffmpeg-plus.py` 固定依赖；不要为绕过 SHA 不一致而更新常量。
 
@@ -189,39 +156,7 @@ python3 scripts/debug/2026-10-01/ffmpeg-ready/artifacts.py package --profile rea
 
 配方和工具链固定是可复建基础，不宣称不同 NDK/宿主路径下天然产生相同字节。所有复建材料放在用户项目中；生产公开分发仍需核对各依赖实际链接、对应源码、替换/重链接及归属义务。没有分享或复制系统字体。
 
-## 已完成构建轮的验证记录
-
-最终结果以本实验的 `host-results-ready.json`、`host-results-ready-av1.json`、`manifest-*.json`、`package-*.json` 和逐次 `tests/<profile>/<run-id>/results.json` 为准。历史 Plus 的 17 项 Android 用例不计入本轮。
-
-| 验证 | 当前真实结果 |
-| --- | --- |
-| ARM64 Ready / Ready-AV1 | 两套 configure/make/install 通过；全部请求组件验宏、动态依赖与 ELF/ZIP 16 KiB 静态检查通过 |
-| macOS 同配置 companion | 两套均实际编译；Android 专用 MediaCodec 不计入 host 功能验证 |
-| Ready 功能/约束测试 | **39 项通过，0 失败，0 跳过**；最新目录 `tests/ready/85c77508f4404c95bd35f61d3b805d81` |
-| Ready-AV1 功能/约束测试 | **40 项通过，0 失败，0 跳过**；最新目录 `tests/ready-av1/6bd2c2c3abbd4caaa82cbd6761056f7e`，包括 8-bit/10-bit AV1 生成样例的候选解码与抽帧 |
-| Python `-O` 独立边界回归 | **17 项通过**；这是两套 suite 中的共享测试子集，不另算17项独立功能 |
-| 六个新 Python 脚本语法 | `python3 -m py_compile` 通过 |
-| 文档检查 | `./scripts/check-docs.sh` 通过；执行时681个 Markdown、218个 HXA，仅证明文档门禁，不是全量 Helix 代码验收 |
-| 两套候选打包 | 精确二进制/测试身份校验通过；写出后逐条核对清单、长度、哈希与无字体条件 |
-| Android/MediaCodec 当前设备执行 | **not requested**，不沿用 Plus 17项设备绿色 |
-| Helix 生产接入与实际 APK 增量 | **not performed** |
-
-39/40 项共享大部分定义，按测试定义去重为 **40 项**，不能相加成79项不同功能。AMR 使用合成合法编码帧做解码链路检查，不是自然语音质量评测；AV1/HDR 等输入由宿主既有完整 FFmpeg 仅生成素材，解码/探测使用本轮 companion。真实 Android 性能、OEM、动态 HDR、长视频和加载生命周期仍需未来单独授权验收。
-
-最终候选包（位于 `build/ffmpeg-ready-2026-10-01/packages/`）：
-
-| 文件 | bytes | SHA-256 |
-| --- | ---: | --- |
-| `ffmpeg-9.0.2-ready-arm64-v8a.zip` | 4,303,760 | `1ccd4f438b7dde531b29d355d89f81dcfe84c5adfdcab7737402454c5d58c73b` |
-| `ffmpeg-9.0.2-ready-av1-arm64-v8a.zip` | 4,737,982 | `7fc77f64f27bcd56e1283b9e1233cc743da7b9ed3015accecd7ad7366bef2185` |
-
-包内附配方、许可、脚本、编译组件清单与明确绑定的 host 结果；没有源归档、字体或 APK。源归档、完整源码和构建对象保存在实验目录，可按固定来源复建。工作区其他代理的验证结果与本候选无关，本轮不宣称全量 Helix 门禁已通过。
-
-## 本次文档交接的只读核对（2026-10-01）
-
-在 `4d449fb9` 工作区核对两套候选：实际 ZIP 字节数/SHA 与上表一致；包内条目无重复且与 `MANIFEST.json` 精确匹配，每项长度与哈希通过；当前 staging 的每个运行文件与载荷清单一致，未发现字体文件。历史测试的构建身份与 host proof 一致，Android 载荷身份与 Android proof 一致；测试、契约、配方和打包校验代码的 SHA 与结果绑定相符。
-
-本次仅将已完成工作及条件性接入验收整理到同一文档，并在开发证据库入口增加链接。**没有重跑上表 39/40 项媒体测试、没有重编译或重新打包，因此候选包 SHA 不变；没有运行 ADB/设备或接入生产。** 历史 681 Markdown / 218 HXA 是构建轮的文档检查数量，不是本次工作区的数量或全量代码通过证明。
+包内附配方、许可、脚本、编译组件清单与明确绑定的 host 结果；没有源归档、字体或 APK。源归档、完整源码和构建对象保存在实验目录，可按固定来源复建。
 
 ## 外部依据
 
@@ -229,6 +164,5 @@ python3 scripts/debug/2026-10-01/ffmpeg-ready/artifacts.py package --profile rea
 - [Google WebP RIFF 规范](https://developers.google.com/speed/webp/docs/riff_container)：ANMF、时间、局部帧、混合与 disposal；测试使用自生成像素，不使用用户素材。
 - [VideoLAN dav1d](https://images.videolan.org/projects/dav1d.html) 与 [固定 1.5.4 源码目录](https://download.videolan.org/pub/videolan/dav1d/1.5.4/)：本轮只增加 AV1 解码，核验官方公开 SHA256。
 - [Android HDR/SDR](https://developer.android.com/media/media3/transformer/tone-mapping)：解释 HDR 为 SDR 与真正 tone mapping 的边界。
-
 
 2026-10-15 维护注：本页源文件链接已指向 `scripts/experiments/ffmpeg/`；原命令中的日期路径保留历史事实。17份迁移输入逐字节一致，包内旧路径和vendor制品未变，具体来源提交及原路径见[整理清单](../../../scripts/debug/archive/2026-10-15-script-curation.json)。本次仅重新运行主机合同及包检查，不继承或新增媒体/设备验收。

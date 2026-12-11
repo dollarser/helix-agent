@@ -1,7 +1,5 @@
 # 插件导入、更新与完成引导（2026-10-16）
 
-范围：[HXA-300](../../completion-records/HXA-300.md)。Owner 要求实施导入评审；原始工作区为 `main` / `6bbff42d`，开始前已保存 184 个既有修改文件。本轮主机验证；设备、真实模型与业务账号 not requested，不提交、推送或发布。
-
 ## 实施
 
 - 本地包与市场候选共用简洁预览：组件名称/数量、连接配置需求和无法自动运行的组件先展示，hash、URL、文件清单及正文放详情。依赖/stdio/安装脚本的限制说明直接使用解析诊断，不猜测账号或运行时已可用。
@@ -13,24 +11,6 @@
 
 竞品采用与取舍见[研究](../../research/topics/plugin-guidance-and-management-2026-10-16.md#导入体验优化hxa-300)，契约补入原 [Connector ADR](../../adr/connectors/003-ownership-and-installation.md)。
 
-## 验证
+本地与市场来源共用加载错误展示组件，保持原异常消息展示范围。
 
-各项通过仅覆盖其记录范围。
-
-| 检查 | 结果 |
-| --- | --- |
-| 定向 JVM：更新摘要、导入目标、错误/限制 | 两渠道各 18/18，0 skip；`targeted-final.log` 与 `targeted-xml/` |
-| 原始 QwenWork、WorkBuddy 和固定公开配置离线测试 | `python3 scripts/connector-samples.py test offline --output build/hxa300/offline-final`；两渠道各 3/3，0 skip；前两项增加实际包更新摘要断言 |
-| 两渠道 Debug AndroidTest APK | 已编译；最终接线编译复核日志 `android-test-final.log`。新增三个 UI/Room 方法尚未执行，不作为设备通过 |
-| 完整主机门禁 | `./scripts/check-all.sh --all`，`check-all-complete.log` exit 0；275 Python、全部适用 JVM/lint/spotless/detekt、双渠道 Debug/Release、Release smoke 测试 APK 构建、42 个锁文件和制品边界通过 |
-| 最终 App JVM | Consumer 1269 项：1265 pass/4 skip；Developer 1390 项：1386 pass/4 skip，均无失败。三类输入已有上方离线专项；第四项匿名联网 MCP 本轮 not requested，不继承 HXA-299 的网络通过 |
-
-主机 runner 的设备失败与恢复场景使用模拟夹具。
-
-本地与市场来源共用加载错误展示组件，保持原异常消息展示范围。最终文档、ADR、国际化、secret 与差异复核记录在 `source-final.log`；主机通过不代表 R8 已安装运行。
-
-## 边界
-
-本轮不运行包内脚本，不连接包内业务服务，不安装 CLI/浏览器依赖，不自动探测并运行市场中缺失的组件。纯文档/Skill 可读与业务可执行继续分开；长期 stdio、依赖管理和完整资源契约仍属 HXA-286/288。新增 UI/Room 场景只有编译证据；已有历史模拟器验收不覆盖本轮交互变化。
-
-本次保留既有工作：184 个原修改文件中 178 个内容不变，6 个重叠项仅为导入页面、扩展导航及相关任务/ADR/研究文档。本轮 25 个路径包括生产 Kotlin 10 个、测试 6 个、三套本地化资源和文档 6 个；具体清单见本地 `preservation.json`。关键实现为 `PluginImportReview`、`PluginUpdateSummary`、`PluginImportFailure`、`PluginImportPreview` 及本地/市场页面接线。没有修改 Mobile Use、Provider、会话存储或执行引擎，没有提交推送发布。
+本轮不运行包内脚本，不连接包内业务服务，不安装 CLI/浏览器依赖，不自动探测并运行市场中缺失的组件。纯文档/Skill 可读与业务可执行继续分开；长期 stdio、依赖管理和完整资源契约仍属 HXA-286/288。

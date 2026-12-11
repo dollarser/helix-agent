@@ -30,11 +30,7 @@
 
 ## 实测
 
-`./gradlew :extensions:mcp:test :app:assembleDeveloperDebugAndroidTest --max-workers=1` 通过。显式安装 developer 主 App 与测试 APK；确认两台既有 PRoot companion 已安装且非 force-stopped，然后分别运行 `ProotJobE2eDeviceTest` 的以下方法：
-
 - mcpStdioUsesLockedArgvStrictJsonRpcAndReconcilesTheJob
 - mcpStdioCancellationKillsAndReconcilesTheRuntimeJob
 - mcpStdioRejectsServerLogNoiseOnStdout
 - mcpStdioStderrFloodIsKilledAtItsOwnCap
-
-API29/36 均 `OK (4 tests)`，无跳过；验证真实 PRoot 子进程、跨 UID 协议、取消与对账，未运行第三方业务 CLI。原始日志与清单在忽略目录 build/reference-trace/hxa128-*。本轮未重新验证 M11 受保护账号，不以静态 cli-runtime-lock 的未打包资产证明官方 CLI 在 Android 可用。

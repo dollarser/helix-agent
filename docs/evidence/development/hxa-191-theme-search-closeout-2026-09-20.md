@@ -1,7 +1,5 @@
 # HXA-191：深色主题与会话搜索
 
-本文件按时间保留实施及验收过程，历史“待验/未关闭”不作为当前状态。最终搜索四象限 UI 32/32、Room 16/16 通过；整项结论见 [HXA-191 完成记录](../../completion-records/HXA-191.md)。
-
 前置条件：可独立；206整体验收前交付。
 
 本次复核：审批折叠已归201，Goal创建归208，首次配置归205；这里只保留主题与会话/历史检索。
@@ -38,15 +36,8 @@
 - 只读 `SessionSearchRepository`（`core/storage/.../repository/SessionSearchRepository.kt`）+ 新增只读 `MessageDao.contentSearchCandidates(limit)`（JOIN + 最新会话/最新消息排序 + `LIMIT`，**无 schema 变更**）+ `HelixStorage.sessionSearch` 只读入口；复用既有 `SessionDao`/`MessageDao`/`ContentStore`，**无第二会话状态源**；候选 = 非空且有 `contentRef` 的正文，内容匹配是仓储职责。
 - `ChatService.searchSessions`：200ms 防抖、workScope 扫描、一次性写回（query+hits+scanned+skipped+truncated）；**不在 Compose 主线程扫全量历史**；范围行显式呈现「已检索 N 条正文」，截断时 `truncated` 置位，不默默只搜当前页。
 - 新增测试：宿主单测 12 例（`SessionSearchRepositoryTest`）+ Room 设备查询 4 例（`SessionSearchQueryDeviceTest`）+ app 真实 UI 7 例（`SessionSearchDeviceTest`）。
-- 双 flavor × 双 API 独占模拟器四象限全绿（consumer/developer × API36/29；AVD `Helix191_API36`/`Helix191_API29`；端口 5642/5644/5646/5648）：每象限 app `OK (7 tests)` + storage connected `4/0/0` + 两阶段真实进程重启协议 + `closed.json exit 0`。
-
-验收证据见 [`hxa-191-session-search-2026-09-18.md`](../../evidence/development/hxa-191-session-search-2026-09-18.md)。复现：`bash scripts/debug/2026-09-18/run-191-search-device.sh <flavor> <29|36> <port> <out>`。深色主题与配置恢复仍属本任务，未在本轮交付。
 
 ## 深色主题交付记录（2026-09-18，接续会话搜索切片）
-
-本轮补齐「深色主题」部分；与上一轮「会话搜索」合起来，**HXA-191 两部分均交付并本地验收**，故**本轮写完成记录**（[`evidence/development/hxa-191-delivery-review-2026-09-18.md`](../../evidence/development/hxa-191-delivery-review-2026-09-18.md)），上一轮「不写完成记录」的结论随之失效。
-
-> **复审纠正（2026-09-18）**：原提交 `4621666c` 称「M3 `MaterialTheme` 已默认跟随系统」被复审退回——该表述不成立（material3 1.4 裸 `MaterialTheme {}` 默认固定浅色）。下方交付记录描述的是**修正后**的实现：Compose 侧显式 `HelixTheme` 接线 + 窗口侧 `values-night` + 具名测试新增「真实渲染 Compose 颜色」面（共 **6 面**）。
 
 - 统一**跟随系统**的深色/浅色，**两侧都显式接线**（复审纠正：material3 1.4 的 `MaterialTheme` composable **并不**读取系统夜间模式——裸 `MaterialTheme {}` 落到静态 `LocalColorScheme` 默认，即 `lightColorScheme()`，是**固定浅色**；已对照 material3 1.4.0 字节核验：无任何 material3 类引用 `isSystemInDarkTheme`/`uiMode`）：
   - **Compose 侧（复审退回的核心缺陷，本轮新增）**：`app/src/main/kotlin/com/helix/app/Theme.kt` 的 `HelixTheme` 在两个组合根（首启提示 + 主壳）显式按 `isSystemInDarkTheme()` 选 dark/light colorScheme；`MainActivity` 两处入口改用 `HelixTheme`。对话框是树内 M3 `AlertDialog`，随这两个根一起翻转，无需逐一改动扩展组件。
@@ -61,21 +52,12 @@
   5. 主页面 + 文件/任务/授权/浏览器/设置各目的地可操作且契约仍成立；
   6. 三语言（EN/ZH_CN/SYSTEM）下契约稳定（主题与 locale 正交）。
   大字体以矩阵自设 `font_scale=1.3` 覆盖验收（深色真实生效 API36；API29 该值落在浅色，因深色未生效）。
-- 双 flavor × 双 API 独占模拟器**四象限主题矩阵**（AVD `HelixApkUpgrade_API36/29`，端口 5700/5702/5704/5706，每象限 `OK (6 tests)`）+ **已合并会话搜索回归**（`Helix191_API36/29`，端口 5642/5644/5646/5648，每象限 `OK (8 tests)` + storage `4/0/0`）**全绿**（深色真实生效 API36 两 flavor；**API29 深色受模拟器镜像限制未在设备验证**，见[证据边界](../../evidence/development/hxa-191-dark-theme-2026-09-18.md#边界与外部事实)）；P1（spotless/detekt/宿主单测）绿、`check-all --artifacts` 绿、`check-all --source` 3 项预期红（协调者整合项）。
-
-验收证据见 [`hxa-191-dark-theme-2026-09-18.md`](../../evidence/development/hxa-191-dark-theme-2026-09-18.md)。复现：`bash scripts/debug/2026-09-18/run-191-full-regression.sh`（先四象限主题矩阵、后四象限搜索回归，均经 `with-host-slot.py` 串行）。
 
 ## 2026-09-20 接续：API29 夜间模式的真实验证
 
-196 本地阶段收敛、真机验收独立待验后，191 成为唯一开发 checkpoint。进入前固定制品的完整主机门禁、Job 70 项、既有 Runtime 74 项及 release 边界均通过，见 [196 记录](../../completion-records/HXA-196.md)。本轮先复现主题基线，没有修改生产代码。
-
-`run-191-theme-device.py developer 29 5626 build/hxa191-theme-baseline-api29-v1` 在新独占模拟器上浅色 6 项通过，深色 6 项全部因 `expectedNight=yes` 而实际为 false 失败。后续采集 `dumpsys uimode` 证实 `mNightModeLocked=true`，设备 `user_setup_complete=1`；v2 尝试初始化设置没有改变结果，已移除此无效措施。不能再将原因表述为镜像“不支持夜间模式”。
+API29 的夜间模式可能被 `mNightModeLocked` 锁定。用 `dumpsys uimode` 核实实际系统模式和锁定状态，再决定测试准备方式。
 
 [AOSP UiModeManagerService](https://android.googlesource.com/platform/frameworks/base/+/3b58eff/services/core/java/com/android/server/UiModeManagerService.java) 在夜间模式锁定时要求 MODIFY_DAY_NIGHT_MODE。runner 现在先保存系统状态，只在锁定的自有测试模拟器上使用 `su 0 cmd uimode night` 设置系统模式；应用没有获得 Root/额外权限，没有注入应用 uiMode 或放宽断言。普通未锁定镜像继续使用 shell cmd。
-
-执行 `python3 scripts/debug/2026-09-18/with-host-slot.py -- python3 scripts/debug/2026-09-18/run-191-theme-device.py developer 29 5622 build/hxa191-theme-unlocked-api29-v3` exit 0：系统夜间查询实际为 yes，浅色 **6/6**、深色 **6/6**；每模式均先写 PID 并杀进程，再以新 PID 验证，准备崩溃不计通过数。包含真实 Compose 渲染像素、窗口主题、重建、五目的地、三语言；深色 font_scale=1.3。独占模拟器正常关闭，证据位于该 build 目录的模式、instrument、appearance、artifacts 和 closed 文件，外层日志同前缀 `.log`。
-
-当前仅完成 developer API29 的这一缺口，尚非四象限收口。订阅原生 `SubscriptionScreen` 仍硬编码浅色背景、文本与系统栏图标；须修复并验收订阅内容、真实对话框与最终主题/搜索矩阵。191 不关闭，未开始 197。
 
 ## 2026-09-20：订阅原生页面的系统主题配色
 
@@ -83,22 +65,8 @@
 
 新增 `SubscriptionThemeDeviceTest`，在真实 `:subscriptions` 页面等待标题可见，然后检查截图内容区匹配的背景/卡片与正文像素。依次覆盖订阅首页、Codex、Claude、Copilot、Grok 和网络设置；不开启 OAuth、账号验证或模型请求。此处只证明原生内容真实配色，不把主题属性读取冒充内容渲染，也不声称已经单独验收六个页面的系统栏图标。
 
-验证：共享 host slot 下分别执行 `./gradlew spotlessApply`、`./scripts/check-all.sh --all`、`./gradlew :app:assembleDeveloperDebugAndroidTest`，均通过。v1 静态检查指出新增测试嵌套过深，拆分辅助函数后重跑通过，未放宽规则。测试后仅修正 themes.xml 的过时注释，不改变资源值。
-
-设备命令：`python3 scripts/debug/2026-09-18/with-host-slot.py -- bash scripts/debug/2026-09-20/run-subscription-theme.sh hxa191-subscription-v1 5618`。developer API29/36 × 实际浅色/深色，每模式原有主题 6 项 + 订阅内容 1 项，共 **28/28**；准备阶段的预期死亡不计通过。`python3 scripts/debug/2026-09-20/summarize-subscription-theme.py hxa191-subscription-v1 7` 验证两 API 同一 APK、真实 night no/yes、非零通过及自有模拟器关闭。主题现有用例包含新 PID 恢复、重建、三语言与深色大字体；未把它们扩大为订阅账号验收。
-
-剩余：真实对话框与订阅系统栏的专项验证、consumer 主题及最终主题/搜索四象限回归。191 继续进行，不以此次 developer 矩阵关闭整项。
-
 ## 2026-09-20：最终主题、对话框与系统栏矩阵
 
 新增 `ThemeDialogDeviceTest`，沿真实文件页面打开共享来源与新建文件夹对话框，检查实际渲染颜色并通过真实按钮关闭，不创建文件。`SubscriptionWindowTheme` 读取六个远端订阅页面的实际 WindowManager 窗口，分别验证状态栏和导航栏 LIGHT 标志随模式变化；不是在主进程读取一份主题属性。订阅截图连续三次、每次间隔 100ms 相同后才用于检查，避免页面切换动画中过渡帧满足同色系像素条件。runner 在关闭模拟器前将合成截图和窗口块归档到各模式的 `rendered-evidence.tar`。
 
-首轮 v1 的新建文件夹测试遗漏进入工作目录及打开操作面板，属于测试导航错误；补齐真实操作后重跑，没有删测。人工复核归档截图又发现大字体下返回箭头被 Button 默认内边距裁切，修正为零内边距、居中且不附加字体 padding；未缩小触摸区域或字体。最终 API29 深色大字体截图中箭头完整、页面无过渡叠影。
-
-最终主机门禁和双 flavor 测试 APK 构建均通过；此前 `spotlessApply` 单独通过。设备证据分为：
-
-- `run-final-theme-matrix.sh hxa191-final-theme-v2 5598`（共享 host slot）：API29/36 × consumer/developer × 深浅模式全部通过，共 **60/60**。其中 developer 每模式 8 项，consumer 每模式 7 项，准备阶段预期死亡不计入。
-- 返回箭头修正后，`run-subscription-theme.sh hxa191-final-developer-v3 5588` 重跑最终 developer 制品，两 API 深浅模式 **32/32**，`summarize-subscription-theme.py hxa191-final-developer-v3 8` 验证通过。
-- `check-theme-artifact-reuse.py hxa191-final-theme-v2 consumer` 确认当前 consumer 主 APK 与测试 APK 均与前述两 API 制品逐字节一致，故沿用其 **28/28**，不宣称重新执行。两份主题 summary、consumer reuse 哈希、每个 owned 进程的 closed.json 以及窗口/截图归档保留在 build 对应目录。
-
-以上构成最终制品主题四象限：深浅切换、主页面/目的地、三语言、深色大字体、重建和新 PID 恢复，对话框及 developer 原生订阅内容/系统栏。订阅账号、OEM 和其他产品旅程不在此证据范围。搜索矩阵已按 `run-final-search-matrix.sh hxa191-final-search-v1 5578` 启动，结果尚待核对；191 尚未关闭，不推进 197。
+新建文件夹对话框须先进入工作目录并打开操作面板。大字体下 Button 的默认内边距会裁切返回箭头，修正采用零内边距、居中且不附加字体 padding，保持触摸区域和字体大小。

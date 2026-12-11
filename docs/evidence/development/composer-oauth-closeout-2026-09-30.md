@@ -12,28 +12,16 @@
 - 参数会进入 APK，不能视作可保密的 confidential-client 凭据。构建缓存/制品也应按其配置管理；源码、日志、文档和提交中不得包含真实值。
 - 本地秘密扫描增加 Google OAuth 参数格式规则，与远端推送保护保持独立，不关闭或绕过 GitHub 防护。
 
-## 验证记录
-
-最终主机： 双渠道 unit/lint、APK/AndroidTest APK、Runtime unit 与 detekt 通过（875 tasks）。追加 Runtime 零网络反例后复验通过，Runtime 171 tests、0 failure/error/skip。最终另行核对了 Developer 夹具编译、detekt 和 Spotless。
-
-API36 / arm64，4096 MiB、4 cores：Consumer `build/composer-api36-r2` **24/24**；Developer `build/composer-api36-developer-r2` **19/19**，均无 skipped，具名源码改动未由此扩大到真实账号。Developer 捕获三张界面截图，已查看会话输入布局；两个 runner 均有 `closed.json`。制品 SHA-256 留在各目录 `artifacts.json`，新 fixture 的 test APK 与上一轮不同。
-
-本地 SGLang `127.0.0.1:30008/v1/models` 连通检查在 5 秒内超时，未开始真实服务上下文复验；当前上下文验证使用合成服务/持久化与 UI 夹具，不能声称本轮真实 SGLang 已通过。
-
 OAuth 登录页位于 `:subscriptions` 私有进程，`ActivityScenario` 无法跨进程启动该页。设备夹具通过系统无障碍节点验证真实界面，生产进程保持原配置。
 
 ## 历史清理
 
-清理前保存本地受限目录中的 Git bundle 和工作区差异；只重写未推送的 main 后代，远端已有提交与其他分支/工作树保持原样。已在独立临时仓库替换旧提交的两个字面量，核对最终 tree 完全一致后原子更新 main。旧证据内的提交号保留历史含义，不改写为新提交已通过相同验证。
-
-## 保留边界
-
-真实订阅登录/刷新、真实模型恢复完成率、完整 Runtime/OEM/低内存矩阵及正式签名升级仍需外部条件或另行授权；本轮不将其标记为完成。原始 P5 15/15 只对应原始源码/制品。
+清理前保存本地受限目录中的 Git bundle 和工作区差异；只重写未推送的 main 后代，远端已有提交与其他分支/工作树保持原样。已在独立临时仓库替换旧提交的两个字面量，核对最终 tree 完全一致后原子更新 main。。
 
 ## 提交与推送回执
 
 - 代码提交原始 `dc491fc6`，清理后为 `8e826c35`；最终 tree 均为 `8597337fd348d5dda93ee306b37d805a0164b68a`。因此历史清理没有改变设备验证所用代码内容。
 - 基点为远端已发布的 `b51687e0`，逐个扫描其后的 15 个待推送提交，无当前秘密扫描规则命中。本地归档的访问权限受限，未加入 Git；不向远端推送备份 refs。
 - `git push origin main` 已正常成功，远端从 `b51687e0` 快进到 `8e826c35`，随后 `ls-remote` 核对一致；没有 force push、GitHub 例外或防护关闭。后续仅文档提交不构成新一轮代码/设备验证。
-最终源码门禁覆盖 660 份 Markdown、215 项 HXA、35 份 ADR、858 份源文件和 1906 个资源键，并复核了 Developer lint 和 Spotless。原先 untracked debug 脚本保留，不混入提交。
+
 - 历史 P5 的 `92e93bf5` 仍指原始运行快照，原源码/制品哈希及本地 evidence 不变；不把清理后的历史提交标成新跑的正式 P5。

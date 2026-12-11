@@ -17,24 +17,4 @@
 - 完整 Skill 测试暴露已有 `helix-docs` 加入后两个目录/分页断言仍按八项计算；按当前九项目录修正，保留完整目录、schema、权限与分页断言。
 - 原 PRoot 设备测试改为验证解码后的锁定 tar，保留结构、哈希与损坏测试；本轮仅编译。
 
-## 验证
-
 基线为修改构建参数前重新生成的两个 Release APK；比较分别报告默认和单 ABI 产物，是三项配置及必要解码接线的组合效果，不宣称 R8 单变量收益，也不把旧发布包或 Debug 与 Release 混比。并行的文档/归档提交不改变该轮生产源码基线。
-
-| 检查 | 当前执行结果 |
-| --- | --- |
-| `./scripts/check-all.sh --source` | 242 项 Python 测试通过；文档、ADR、i18n、secret 门禁通过 |
-| `./scripts/check-all.sh --build` | 全仓 Spotless、detekt、Debug/Release lint、JVM 测试及两渠道四 APK 构建通过；41 份依赖锁稳定 |
-| JVM 报告汇总 | 5,921 项（包含变体重复），5,913 通过、8 条件跳过、0 失败；跳过项为未启用的外部验收和未提供的本地归档样本，没有新增跳过 |
-| 改动相关测试 | 解码 8/8、安装 20/20、Skill ZIP 10/10、Connector ZIP 10/10、Skill 工具 4/4；均未跳过 |
-| `./scripts/check-all.sh --artifacts` / `--release-artifacts` | 两渠道默认 Debug/优化 Release 最终制品边界通过 |
-| AndroidTest APK | `:app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest :runtime:proot-app:assembleDebugAndroidTest` 三包编译通过；没有运行设备 |
-| `./scripts/build-release-apks.sh all` | arm64-v8a/x86_64 × consumer/developer 四个 unsigned Release 构建及逐包边界通过；默认双 ABI 输出随后恢复 |
-
-主机分析记录了压缩率、条目分布和 SHA-256。实际 APK 的完整压缩资产另用生产 JVM 解码器在受限堆中读取，并核对原始锁定身份；Java 8 基础实现路径与 Java 9+ 多版本 JAR 路径均通过。这验证有界读取和字节一致性，不代表设备安装耗时或内存峰值。
-
-默认与 ARM64 Release 的体积均明显下降。可复核数据见该目录的 `size-comparison.json`，各 ABI 分发候选与 mapping 在 `build/distributions/<abi>/`；这些都是本轮未签名候选，不是已发布版本。主机通过不要求回退优化；若用于 v0.0.6，仍应对选定的签名候选补做实际 Release 启动、JNI、本地模型、文档解析、Mobile Use 各后端、首次 RootFS 安装及升级/修复验证，不能继承旧 Debug 的设备结果。
-
-设备、真实 Provider、媒体端到端：本轮 not requested，未运行。R8 运行行为、首次安装解码耗时和峰值内存仍需独立设备验证；构建和 JVM 测试不能代替该结论。HXA-122 的正式签名、商店审核和发布身份也不由本轮完成。
-
-Owner 随后明确授权的 OnePlus/API34 与真实模型验证见[后续记录](device-ui-model-validation-2026-10-15.md)。其中隔离 R8 Release 的启动、真实工具调用和首次 RootFS 解压/验证已有当前运行证据；只更新该后续范围，不把本主机轮次改写为已运行设备，也不推导完整 JNI/本地模型/媒体端到端或安装峰值内存通过。

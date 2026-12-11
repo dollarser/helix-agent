@@ -7,7 +7,7 @@
 | 改动 | 文件数 | 判断与处理 |
 | --- | --- | --- |
 | 插件架构研究、优化方案、待决策索引 | 3 | 文档补充已完成；主流对比、收敛尺度与待选择事项已落盘，修正旧版迁移冲突。按文档提交，HXA-272～279 仍未实施 |
-| 无障碍目标后台观察 | 3 | HXA-269 有界修复已完成但源码未提交：服务接线、AccessibilityTargetObserver 及其回归。当前三文件 SHA-256 与历史验证摘要逐项相同，沿用原验证边界提交 |
+| 无障碍目标后台观察 | 3 | HXA-269 修正服务接线与 AccessibilityTargetObserver，并保留相应回归。 |
 | Chat Reply 原型与接线 | 16 | 11 个模块文件，加 Gradle 接线、Developer 注册和 ChatDispatchRequests 数据来源兜底。作为原型检查点提交；补 README 明确未完成部分，不登记自动回复交付 |
 | 历史调试、改写和验收辅助脚本 | 130 | 2026-09-30～10-09 的本地未跟踪脚本。遵守既有[留存规则](../../development/README.md#git-跟踪与留存)，保留原路径和恢复副本，不整体晋升为当前受支持入口或纳入本次源码提交 |
 
@@ -15,23 +15,11 @@
 
 ## 无障碍修复证据
 
-按来源清单中的 `sourceSha256` 比对，三个文件均匹配：
-
-匹配文件为 `AccessibilityTargetObserver.kt`、`HelixAccessibilityService.kt` 和 `AccessibilityTargetObserverTest.kt`；逐文件完整性值保留在上述本地验收摘要，不在本页镜像。
-
-历史记录为 Mobile Use 224 项主机回归、既有主机门禁及 OnePlus/API35/Qwen 有界旅程通过，见[原证据](physical-mobile-use-black-screen-2026-10-10.md)和 [HXA-269](../../completion-records/HXA-269.md)。本轮只核对身份，不重跑设备/模型；视觉黑屏的全部原因、长后台及其他 OEM 边界仍按原任务保留。
+相关源码为 `AccessibilityTargetObserver.kt`、`HelixAccessibilityService.kt` 和 `AccessibilityTargetObserverTest.kt`。
 
 ## Chat Reply 的实际完成度
 
 Developer 已接 native plugin、manifest、Skill 及 `chat.assist`，草稿流程复用已有 Mobile Use 和主 Agent。`chat.assist` 仅返回下一步指导，没有实现聊天提取/分析执行器；`ChatConversation`、`NewIncomingMessageGate` 尚无生产观察调用方。后者以消息方向和文本判断重复，未处理完整会话/稳定消息身份，不作为自动发送依据。
-
-现有 2026-10-10 JUnit XML 记录两组共 4 项测试、零失败/错误/跳过；该结果未绑定当前源码 hash，仅作为历史线索。没有完整插件选择→读取实际聊天→生成草稿→确认插入旅程证据。原型仍依赖旧 bundled Skill 注入，后续与 HXA-272/273 统一路径衔接；本次提交不提前实施任务，也不把原型升级为已完成自动回复功能。
-
-## 本轮检查
-
-- 双渠道 Kotlin 编译命令 `./gradlew :app:compileConsumerDebugKotlin :app:compileDeveloperDebugKotlin` 成功，198 个任务均为 up-to-date，属于当前增量构建检查；没有重新运行单元测试或生成新的设备验收。
-- `bash scripts/check-docs.sh` 通过（824 份 Markdown、262 项 HXA），`bash scripts/check-secrets.sh` 与 `git diff --check` 通过；不将编译或文档检查解释为功能验收。
-- 对全部 152 个原文件与初始 manifest 做 hash 复核：151 个逐字节不变，唯一预期变化为 Chat Reply README 的原型状态说明；其余原代码按盘点内容保留。
-- 历史 130 个脚本原文保持不变。先前的[维护记录](test-script-maintenance-2026-10-10.md)已经说明这些未提交辅助不整体纳入提交；本轮不因工作区清单出现它们而恢复成正式执行入口。
-
 提交记录以 Git 历史为准；本次请求仅授权本地提交，没有推送或发布。
+
+原型仍依赖旧 bundled Skill 注入，衔接 HXA-272/273 时需覆盖从选择插件、读取聊天到确认插入草稿的完整旅程。

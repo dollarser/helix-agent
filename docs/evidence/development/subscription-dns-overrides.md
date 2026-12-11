@@ -30,11 +30,3 @@
 主机针对性覆盖：持久化恢复、过期/删除/更新、其他域名回退、非法输入不覆盖旧值、系统缓存与有效覆盖切换、损坏配置、时钟回拨。设备验证仅在显式启用 `helixDnsProbe` 时执行：确认无系统 hosts 映射，通过应用自定义解析进行无凭据 HTTPS GET，预期 HTTP 401 和有效 TLS；不发送模型生成请求。
 
 历史系统 hosts 临时挂载应在迁移配置后撤销，避免用系统层成功掩盖应用内配置缺陷。脚本位于 `scripts/debug/2026-09-10/`。本项不代表旧手机长回复中断已完成验收。
-
-### 本轮执行结果
-
-- `:runtime:cli-app:assembleDebug :runtime:cli-app:assembleDebugAndroidTest` 构建成功。
-- `:runtime:cli-app:testDebugUnitTest --tests '*SubscriptionDnsSettingsTest'`：4 通过，0 跳过/失败；改动文件 Spotless 与 diff 检查通过。
-- `migrate-phone-dns-to-app.py` 覆盖安装订阅组件，通过设置界面保存电脑当前解析的 `chatgpt.com` 地址，默认 24 小时；撤销旧 hosts 挂载并执行 ADB unroot。未清除登录或主应用数据。
-- 仅执行 `SubscriptionDnsDeviceTest`，显式参数 `helixDnsProbe=true`：1 通过，实际验证没有系统 hosts 映射、应用 UID 非 root、应用内解析和 TLS/HTTP 401 正常。未读取凭据、未发送模型生成。
-- 临时测试 APK 已卸载；手机停留在手动配置页。当前映射会自动到期，用户可随时编辑续期或删除。

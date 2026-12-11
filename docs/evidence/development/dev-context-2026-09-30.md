@@ -8,14 +8,6 @@
 >
 > 删除三个脚本并替换旧使用说明前，已在本机归档并校验这四份未提交文件。旧样例仅作历史记录，未提交源码摘录或自动清理其他文件。CodeGraph 配置、索引与 daemon 未主动更改或重建。
 
-## 退役后的本轮验证
-
-删除重复实现并更新入口后，完整 `./scripts/check-all.sh --source` 返回 **exit 0**：653 份 Markdown / 215 项 HXA、35 份当前 ADR、显式状态、三语言 1,849 个资源键和秘密扫描均通过，其他现有脚本自测通过。`scripts/check-all.sh` 仅撤下已删除工具的自测，恢复到引入该工具前的内容；未把 CodeGraph 加为测试依赖。
-
-定向核对：三个脚本均已不存在；当前 AGENTS/脚本/开发导航不再调用旧命令，残留名称只用于本历史记录及其导航链接；已跟踪改动的 `git diff --check` 通过。CodeGraph 常量查询及 `node --file ... --offset 241 --limit 12` 范围读取成功。指南由 94 行改为 49 行；移除脚本/测试共 936 行，不把代码量变化当作真实 token 收益。
-
-本轮没有构建 APK、操作设备或调用真实模型，没有修改 CodeGraph 安装/MCP 配置、主动重建索引或停止 daemon，也没有更改生产代码、ADR、HXA 或提交/推送。首个多文件编辑因原文匹配失败而整体拒绝、无文件改动，随后重读并使用同一 SHA 守卫的整页改写与精确编辑完成；没有绕过并发校验。
-
 ## 原实验交付范围
 
 当时实现 `scripts/dev-context.py` 的 find、outline、read、pack、check 五个命令，提供 Git-visible 文件的范围导航和显式原文任务包；加入 `scripts/tests/test_dev_context.py` 的 40 项测试并接入 source gate。全局入口改成任务定向读取。上述脚本与命令现在已退役，旧说明随本地原型归档；[context-navigation.md](../../development/context-navigation.md) 已改为 CodeGraph 使用约定。当时没有复制完整重构方案或启动向量库、服务端缓存、多 Agent 平台。
@@ -24,23 +16,7 @@ Kotlin 导航为注释/字符串屏蔽后的词法声明候选，非 LSP/类型�
 
 所有输出受完整 JSON UTF-8 字节预算控制，超限有截断和续读位置；不将字节数当精确 token 数。原子发布并拒绝覆盖；不执行包中的源码或测试命令。
 
-## 原实验主机验证
-
-`python3 -m unittest discover -s scripts/tests -p test_dev_context.py`：**40/40 passed**，无跳过；覆盖 Markdown 围栏/重名、Kotlin 注释/字符串/扩展函数/重载、Unicode/字节上限、未提交内容同大小变化、路径/链接/历史过滤、包格式/工作树/生成器识别、指令变化、文件删除、截断、增量基线和实际 CLI 退出码。
-
-完整 `./scripts/check-all.sh --source` **passed，exit 0**；其中专项再次 40/40 passed。文档检查为 653 Markdown / 215 HXA，35 份当前 ADR 及显式状态检查通过，三语言 1,849 key 对齐，Secret scan 通过。源代码门禁中的其他既有脚本测试一并通过；没有执行 Gradle/Android 构建、设备或真实模型测试。
-
-当时最终差异检查采用 `scripts/debug/2026-09-30/verify-dev-context.py`，同时覆盖已跟踪和新增文件的空白/结尾换行，并检查最终资料包新鲜度。中间一次 `git diff --no-index --check /dev/null <新增文件>` 组合命令在文档检查通过后以 exit 1 停止，未输出空白错误；该退出码不能直接作为新增文件的格式验收，已换成显式内容检查，不通过忽略退出码掩盖问题。该脚本当时不改源文件；现已随原型退役，当前工作区不再支持此复跑入口。
-
-## 原实验仓库试跑
-
-试跑材料是 `AutomationTools.action` 附近窗口及 Harness 方案 第 15.6 节，验证 CLI 在真实源码/中文长文档中能够定位、打包和检查新鲜度；不是完成一次 Mobile Use 修复所需的全部上下文。
-
-来源正文合计 **154,839 字节**，由 `AutomationTools.kt` 的 19,776 字节和 `harness-refactor-plan.md` 的 135,063 字节组成。最终同一任务/约束/选择的完整 JSON 包为 **7,386 字节**，引用该完整包的增量 JSON 为 **2,160 字节**；两包均 complete=true，新包新鲜度检查 exit 0。相较两文件全文，显式摘录包体积少约 95.23%；相较该完整包，增量体积少约 70.76%。这些不是同等信息量、实际模型用量或工程完成率的对比。
-
-实际验证了指令变化：本任务继续精简 AGENTS 后，对旧包执行 check 返回 **exit 1 / fresh=false**，准确列出 AGENTS 旧/新 SHA。这是预期反例，不是未解决测试失败。随后生成 `verification-final-base.json` / `verification-final-delta.json` 并重新检查通过，未覆盖旧产物。
-
-实际 ChatService 的 outline 找到 **205 个词法声明候选**，首批只返回 5 项，并提供下一页 offset；候选数不表示完整解析或真实调用图。源码与包均留在宿主，未调用模型。
+新增文件的空白检查可使用 `git diff --no-index --check`，区别内容差异的退出状态与实际空白错误。
 
 ## 原实验边界与复现条件
 

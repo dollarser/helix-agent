@@ -1,5 +1,3 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # Helix 全仓优化改进审查（2026-09-06）
 
 文档状态：快照（review snapshot）
@@ -8,26 +6,10 @@
 ## 0. 审查元信息
 
 - **审查日期**：2026-09-06
-- **基线**：`main` 61bad35 + 工作区 40 个文件未提交改动（HXA-125 进行中，含 CI、lockfile、核心代码）。结论基于工作区状态。
 - **方法**：六个领域并行深度审查（core 五模块 / app+feature 七 source set / runtime 七模块 / provider+tools+extensions+spikes / 构建系统与工程设施 / 文档体系），高严重度发现由父会话逐行回源码复核（含两处独立复现：S1 重定向、R-H1 stdoutBytes 上限）。
-- **范围**：780 个 Kotlin 文件 / 153,356 行；docs/ 全部 162 个 Markdown（20 ADR、91 份完成记录、roadmap、status、安全/架构/进展文档）；根构建文件、35 个 lockfile、20 个 scripts/ 脚本、CI workflow。
+- **范围**：生产 Kotlin 代码、架构与任务文档、根构建配置、依赖锁、门禁脚本及 CI 工作流。
 - **ADR 状态时点说明**：扫描时 `ADR-AGENT-004` 为 `proposed`；扫描后（2026-09-06）AGENTS.md 已将其引用为 `accepted`。凡涉及 ADR-AGENT-004 的决定项（M10 收口、bounded-orchestration spike 生命周期）需按当前 ADR 文件状态重新核对。
-
-### 基线扫描结果（父会话实测）
-
-| 项 | 结果 |
-| --- | --- |
-| TODO/FIXME/HACK（.kt） | **0**（6 处 grep 命中均为 `\uXXXX` 文档注释） |
-| 全仓静态门禁 | `check-i18n.sh`（697 键三套 parity）/ `check-secrets.sh` / `check-docs.sh`（162 md）/ `verify-adr.sh`（20 ADR）全部 exit 0 |
-| git 跟踪卫生 | `local.properties`/`.DS_Store`/`build/`/`.codegraph`/`.kotlin` 均未跟踪且被 .gitignore 覆盖 |
-| 测试/main 文件比 | 全模块 ≥0.72（多数 >1.0；仅 `runtime/cli-client` main=1 test=0，该模块为 M11 基线单文件，合理） |
-| 工作区 | **45 个路径有变更/未跟踪（40 文件 +689/-225 行未提交）** |
-| 提交节奏 | 近 7 天 144 个 commit |
-| 最大生产文件 | `ChatService.kt` 3041 / `FilesScreen.kt` 1871 / `BrowserTools.kt` 1537 / `ProotJobRunner.kt` 994 |
-
 ## 1. 总体评价
-
-工程质量显著高于平均水平：零 TODO、fail-closed 纪律贯彻彻底、错误文案稳定不泄漏、静态门禁完整且全绿、git 卫生干净、测试面广且失败如实记录（HXA-103 archive 失败、HXA-099 SGLang 超时均未掩盖）、版本全 pinned + lockfile 全覆盖 + 无 mutable 版本/无 DI 框架。
 
 问题集中在四个象限：**少数可造成数据外泄/越界的真实安全缺口**、**可稳定复现的用户可见缺陷**、**check-then-act 并发正确性**、**文档状态漂移**。跨域共性模式见 第 3.5 节。
 
@@ -376,7 +358,7 @@
 - **M2** CI 单 job 串行 + 缺失门禁：唯一 job `verify`（timeout 60，macos-15）把 spotless+detekt+test+6 个 lint+4 个 assemble 全串行；无 release assemble（`isMinifyEnabled=false` 是文档化 M0 决策，但 `proguard-rules.pro` 是空文件，开 minify 前 CI 没有 R8 回归通道）；`check-mcp-android-spike.sh`/两个 a2a spike gate（CI 已装 SDK 36，本可跑）、`check-cli-runtime-lock.sh`（依赖 CI 刚构建的 APK）均未接入。建议拆 2-3 个并行 job；spike gate 接入或 `workflow_dispatch` 化；minify 开启前预置 unsigned release assemble。
 - **M3** 脚本质量：无 shellcheck（全仓零命中）；`check-cli-runtime-lock.sh:21` 用 `shasum`（macOS-only；CI 是 macos-15 所以 CI 安全，Linux dev 机挂）——对比 `check-lockfiles.sh:29-33` 正确处理了 sha256sum/shasum 双栈，属遗漏；`check-mcp-android-spike.sh:41-43,60` 硬编码 pin（`kotlin-sdk-client:0.15.0`、`ktor-client-okhttp:3.5.2`、`okhttp:5.5.0`、`mcp-0.1.0-SNAPSHOT.jar`）与 libs.versions.toml 双写，升级 catalog 时脚本静默失配。建议 CI 加 5 分钟 shellcheck job；复用双栈模式；spike 脚本 pin 改从 libs.versions.toml 读取。
 - **M4** 工具链版本对齐疑点（需一次人工确认，非 blocker）：`libs.versions.toml:3`（kotlin=2.3.21）/`:9`（ksp=2.3.11）/`:28`（detekt=1.23.8）。KSP 历史要求与编译器精确配套的发布线，`2.3.11` vs `2.3.21` 确认发布线即可；detekt CLI 1.23.8 自带 `kotlin-compiler-embeddable 2.0.21`（root lockfile 可查），落后项目 Kotlin 两个小版本，2.1+ 新语法若进入生产代码 detekt 解析可能失真；detekt 配置仅 23 行，升级成本低，建议排期评估。
-- **M5** 设备测试 flake 治理靠文档，无构建层机制：已知 flake 记录规范做得好（HXA-055 `FilesScreenTest` ~1/12 全量轮次留档、HXA-059 双 flake 带 main 同签名复现证据、HXA-048 时序 flake 根因修复落 bug-fixes/），但"重跑必绿"是口头约定，`accept-*.sh` 无自动复跑/标记，CI 无设备矩阵。建议给设备脚本加"单类失败整类复跑一次并标记 FLAKE-RETRY"薄封装。
+- **M5** 设备测试 flake 治理靠文档，无构建层机制：历史案例区分同签名复现和时序根因修复，但"重跑必绿"是口头约定，`accept-*.sh` 无自动复跑/标记，CI 无设备矩阵。建议给设备脚本加"单类失败整类复跑一次并标记 FLAKE-RETRY"薄封装。
 
 **构建系统正面发现**：`local.properties`/`.DS_Store`/`build/` 未入库且被 .gitignore 覆盖；wrapper 有 sha256 pin；CI 所有 action 全 SHA pin + `concurrency: cancel-in-progress`；`gradle/verification-metadata.xml` 在位；35 个 lockfile 与 34 个 include 一一对应；版本 catalog 使用彻底（59 处 `dependencies.add` 全走别名）；minSdk 29/targetSdk 36/compileSdk 36 全仓一致；20 个 shell 脚本全部 `set -euo pipefail`；`check-secrets.sh` 对 rg 缺失/异常 fail-closed；evals/m10 fixture 组织好（TSV + sha256 pin + run-metadata 模板 + `:testing` 模块 `FixedEvalCatalogTest` 双重校验）。
 
@@ -392,7 +374,7 @@
 
 **文档体系 HIGH/MEDIUM 备忘**（完整条目见 第 6 节 未决事项与改进建议）：AGENTS.md 仍把 ADR-WORKSPACE-003 标为 proposed（ADR 文件已 accepted 2026-09-05）；ADR-TOOLS-001 已实现进生产（HXA-042 contractHash 门禁）但状态仍 proposed/Deciders pending；`main-merged-verification.md` 残留"最终矩阵仍在执行"占位行；status.md "当前检查点"漏 M10/M13 且 M10 收口条件无里程碑级表述；status.md 内部 SAF scope 三处表述互相矛盾（L95/L122 vs L123）；`verification-gaps-progress.md` 为孤儿文档（全仓无入链），8 份 worktree 进展文档游离于文档中心；HXA-089 幽灵前置 + HXA/ADR 编号缺口无治理说明；ADR-WORKSPACE-003 已 accepted 但 roadmap 无实现 HXA 且文件内 L59 小节标题仍写 "Status 仍为 proposed"；status.md "Current summary" 大表（单行 8,858 字符）与 Completed bullet 重复维护同一事实；`implementation-guide.md` 残留 ADR-WORKSPACE-003 接受前措辞。
 
-**文档体系正面发现**：507 条相对链接全部可解析；20 个 ADR 标题/编号/6 字段/7 章节全合规、superseded 链双向一致（0002→0010、0005→0012、0006→0013）；91/91 完成记录含"决策记录"字段且 check-docs 强制记录↔status 一致性；抽查 9 份完成记录（M3~M13）的验证命令中所有 gradle 模块、脚本、门禁均真实存在，失败也如实记录；CI 门禁与安全文档 第 8 节、第 9 节 描述一致。
+**文档审查方法**：检查相对链接、ADR 编号与替代链，核对完成记录的决策引用，并逐项确认复现命令所依赖的脚本仍受版本控制。
 
 ---
 
@@ -406,7 +388,7 @@
 **B. Next task**
 2. M9/HXA-094~095 rooted 物理设备验收：grant/revoke/loss、RootService crash、真实高阶读取门禁；无合格设备时保持未完成（不得用模拟器替代）。
 
-**C. 真机/设备门禁（模拟器证据已闭环，物理证据缺失）**
+**C. 真机与设备专项**
 3. HXA-086 遗留：真机 4 KiB/16 KiB 页 smoke、Doze/安全锁屏/OEM 热限、最低设备集真机证据。
 4. M10 release evidence（HXA-099~103 记录自留）：24 小时长稳、真实 Doze/secure keyguard/OEM 热限与物理低内存 kill、物理设备（含 16 KiB）、真实 crash/ANR `ApplicationExitInfo` 联合证据、多 Provider/模型逐 case 评测。
 5. HXA-105 遗留：30 分钟真机收益/资源对照；以及 ADR-AGENT-004 的所有者决定——**扫描后 AGENTS.md 已引用 ADR-AGENT-004 为 accepted，需按当前 ADR 文件状态重新核对 M10 收口条件与 bounded-orchestration spike 生命周期**。
@@ -426,7 +408,6 @@
 15. M13/HXA-126~130：OAuth 登录层（需独立 ADR）、大 catalog 渐进发现、CLI/stdio Spike、完整生命周期、市场设计。
 
 **F. 外部/环境依赖**
-16. **Connector 交接材料未入 Git**（`app/build/outputs/connector-handoff-672dc5a/`，150 文件含 QwenWork 原包与设备日志，受 build/ 忽略保护，`gradlew clean` 会删除，需另行备份）。
 17. HXA-103 记录遗留：API 36 全量中 1 例外部 SGLang endpoint smoke 超时失败，需开发机 endpoint 可达时重跑（不计为功能失败）。
 18. ADR-TOOLS-001 的 accept/reject 所有者决定（生产已在执行其契约）。
 

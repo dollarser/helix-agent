@@ -40,7 +40,7 @@
 - 支持 `--help`（明确标明 owned-device 调度接线为后续集成职责）。
 - 校验 8 大终端必跑场景及 5 大长稳硬件边界。
 - 校验虚假时长或虚假页大小：若 `full_lease_2h` 时长不足 7200 秒、`detach_idle_30m` 不足 1800 秒或 `real_16k_pagesize` 不为 16384 字节，立即拒绝并报错。
-- 双会话 PTY 场景绑定 HXA-198 的 `ProotMultiSessionDeviceTest::dualSessionsRunConcurrentlyAndIsolateWorkspaces`，8 项合成夹具终端场景校验通过（不是8项设备旅程通过）；5 项物理硬件/长稳边界如实保留 `skipped`，生成 `FIXTURE_INCOMPLETE`。
+- 双会话 PTY 场景绑定 `ProotMultiSessionDeviceTest::dualSessionsRunConcurrentlyAndIsolateWorkspaces`。合成夹具用于检查校验器能区分场景数据与缺少物理运行证据的 `FIXTURE_INCOMPLETE`。
 
 执行与自测命令：
 ```bash
@@ -49,6 +49,4 @@ python3 -m unittest discover -s scripts/tests -p 'test_terminal_reports.py'
 python3 scripts/verify-terminal-runtime.py --manifest scripts/fixtures/acceptance/valid_terminal_fixture_manifest.json --output build/test_199_out
 ```
 
-- 单元测试：8/8 PASS
-- 合成夹具校验：Exit Code 0，正确标记 `FIXTURE_INCOMPLETE`。
 - 本工作包完成仅代表报告契约就绪，不关闭 HXA-199 整体任务。

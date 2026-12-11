@@ -14,23 +14,7 @@ Scope: [HXA-295 A](../../completion-records/HXA-295.md)；B/C 为后续重构计
 新增宿主 `session.status/history/search/read/rename`。`SessionHistoryDao` 查询既有表并对标题做身份与旧值条件更新；`SessionHistoryRepository` 校验原调用与内容，`SessionTools` 提供具名 Schema、有界结果和取消检查。共用正常工具注册、可用性、Policy 与审计；rename 为普通本地变更，不增加 Plan 元数据豁免。
 
 只读取当前会话有效文本及已绑定引用快照；系统提示、被替代历史和其他会话的实时正文不在范围内。查询不启动 Turn，不执行原工具、不打开旧附件、不复制授权；超过正文上限报告未读。标题变更不改目录、模型或权限，通知失败仍保留已提交事实。
-
-## 本轮验证
-
-| 检查 | 本轮结果与范围 |
-| --- | --- |
-| 定向 JVM：`SessionToolsTest`、`SessionToolEffectClassifierTest`、`McpToolDiscoveryTest` | Developer 定向 74/74 通过、0 skipped：分别 11、30、33；完整门禁中 Consumer/Developer 各 74/74。本次新增 13 项，其余为相关回归 |
-| `detekt` 与本次路径的 Kotlin 格式检查/修正 | 通过；工具描述、查询输出与执行分别承担职责，未增加复杂度阈值豁免 |
-| `:core:storage:assembleDebugAndroidTest` | 通过；新增 2 项真实 Room 用例已编译，未执行 |
-| `./scripts/check-all.sh --all` | exit 0；Python 主机 254 项、全仓 JVM、Spotless/Detekt/全部 lint、双渠道 Debug/Release（R8）构建、Release Smoke 测试 APK 编译/lint、依赖锁和制品边界检查通过 |
-
-完整门禁的 source 检查：895 Markdown、278 HXA、37 ADR 通过；1119 个生产源码的国际化检查及 2297 个资源键对齐通过；secret scan 通过。最后仅回填验收文档，再运行文档/ADR 门禁与 `git diff --check`；未因文档状态回填重复执行 APK 构建。
-
 定向命令：`./gradlew -I scripts/local/debug/2026-10-16/session-format.init.gradle spotlessKotlinApply detekt :app:testDeveloperDebugUnitTest --tests com.helix.app.chat.SessionToolsTest --tests com.helix.app.tool.SessionToolEffectClassifierTest --tests com.helix.app.mcp.McpToolDiscoveryTest :core:storage:assembleDebugAndroidTest`。格式脚本只列出本次拥有的路径，未批量格式化其他工作。
-
-工具描述、查询和执行职责已拆分。主机门禁使用 `scripts/tests/` 的设备命令 mocks 验证失败与恢复路径。
-
-定向检查及完整主机门禁均通过。设备、真实 Provider、长稳：not requested；没有启动模拟器、连接真机或消费真实模型账号。实际 SQL/重开用例随 `SessionHistoryStorageDeviceTest` 准备，编译不记为运行。未提交、推送或发布。
 
 ## 改动定位
 

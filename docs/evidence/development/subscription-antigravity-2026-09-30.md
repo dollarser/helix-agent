@@ -4,9 +4,7 @@
 
 2026-09-30 所有者要求先收尾并提交此前修改，再参考 `dsh-plugin-subscriptions` 支持 Google Antigravity，调整账号顺序，排除标准版的订阅能力。随后明确：使用订阅 Key 但仍通过 endpoint/API Key 调用的方案不要放在订阅页。
 
-此前 Runtime F1～F6、模型管理与 Provider 完整链路已经通过联合主机门禁、源码门禁和差异检查，具名提交为 `15b89830`，100 个文件；不推送。一次性 debug 脚本不纳入。此前证据见[链路收尾](provider-chain-closeout-2026-09-30.md)。本接入使用该提交为基线，不把旧测试数字作为本次结果。
-
-本轮设备、模拟器、真实账号、配额消耗均为 **not requested**。测试使用合成输入、内存服务与受控 HTTP interceptor；不使用浏览器 Cookie、不导入本机用户 token、不访问账户。
+此前 Runtime F1～F6、模型管理与 Provider 链路收尾提交为 `15b89830`。
 
 ## 后续配置决定
 
@@ -39,11 +37,6 @@
 复核真实 `ChatHistoryBuilder` 后确认：同一次模型回复的可见 TEXT 与 TOOL_CALLS 分别持久化。Google 私有签名记录绑定原调用身份、模型和登录版本，不依赖 UI 消息是否合并；回填重组完整签名 parts，并仅移除与原回复可见文本精确匹配的重复相邻 TEXT，避免第二轮签名错绑或文本重复。实际 HTTP interceptor 双轮测试同时验证说明文字、函数参数、原始函数 ID 与签名保留。工具历史参数或账号身份不匹配仍拒绝。
 
 推理选项的显式请求按参考协议的模型家族映射到 internal `thinkingBudget`，不误发 public Gemini `thinkingLevel`；此映射不用于发现、推荐或认定模型支持。未知方言、无效选项和不足的输出预算拒绝；未设置时沿用上游默认。文本和 JSON 参数的增量切分保留 UTF-16 surrogate pair，防止独立 UTF-8 spool 写入损坏 emoji。
-
-## 验证记录
-
-最终联合命令退出码 **0、BUILD SUCCESSFUL**：1004 个任务中 54 executed、950 up-to-date。常规根 test、detekt、Spotless、consumer/developer lint、App 双渠道与 CLI Runtime/Client 的 AndroidTest Kotlin 编译、双渠道 Debug APK/AndroidTest APK 均通过。增量复用兼容测试结果，不表述为全部最后强制重跑；AndroidTest 仅编译，未运行设备。
-
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   :app:lintConsumerDebug :app:lintDeveloperDebug \
@@ -54,22 +47,6 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
   --continue --configure-on-demand --no-configuration-cache --console=plain
 ```
 
-| 当前精确测试目录 | tests（含 skipped） | failures / errors | skipped |
-| --- | ---: | ---: | ---: |
-| App consumer debug | 1028 | 0 / 0 | 4 |
-| App developer debug | 1081 | 0 / 0 | 4 |
-| CLI Runtime | 169 | 0 / 0 | 0 |
-| CLI Client | 59 | 0 / 0 | 0 |
-| Provider catalog | 17 | 0 / 0 | 0 |
-
-新增独立回归 **31 项**：Antigravity protocol 9、stream 8、thinking 2、transport 5、公共 channel 3、developer 顺序 1、图片/账号 IPC 2、API 套餐模板 1；全部执行通过。共享 channel 测试不因双渠道重复执行而翻倍计数。其中特别覆盖 9.6M 字符连续回复不受重放留存上限截断、EOF/长度截断不释放工具、签名持久化失败、文字/调用分开持久化后的回填、emoji 边界、迟到登录刷新、取消后零请求、401 不重发、图片错平台拒绝。
-
-`./scripts/check-cli-runtime-boundary.sh` 实际检查两份 APK 后退出码 0：组件、非导出/进程、runtime class、资源、launcher 与 consumer 排除全部通过。新增 Google activity 与 MIT notice 只出现在 developer；consumer APK 不含 CLI runtime classes。源码测试不是这项二进制结论的替代。
-
-`./scripts/check-all.sh --source` 退出码 0：657 Markdown、215 HXA、35 当前 ADR、857 生产 Kotlin 源文件、1905 个 base/en/zh-rCN 资源键一致；秘密扫描通过。中途发现的新提供商公共状态枚举遗漏、图片测试目标绑定错误、类型/格式/复杂度问题均已修正并复验；未放宽全局门禁、删除失败用例或新增跳过。
-
-由现有 `summarize-subscription-closeout.py subscription-antigravity` 生成，不扫描历史归档。最终文档修改后另跑文档检查与 `git diff --check`；提交保留源码/测试/契约和可复用门禁，一次性 formatter debug 脚本不纳入。
-
 ## 提交范围
 
 前一收尾提交 `15b89830` 已独立完成；本记录对应其后的 Antigravity/渠道/API 模板增量。提交后的精确 commit 以 Git log 为准，避免在提交内自引用尚不存在的 hash。本轮仅本地提交，不推送或发布 APK。
@@ -79,3 +56,5 @@ python3 scripts/with-host-slot.py -- ./gradlew test detekt spotlessCheck \
 本轮不声称 Google 授权第三方发行、所有地区/账号可用、X Premium 的具体套餐权益、真实订阅生成质量、Android OAuth 浏览器旅程或所有 OEM 可靠性已验收。Google 端点/协议与安装应用身份可能变化；遇到资格或授权拒绝正常返回错误，不搜索新身份绕过。
 
 已受理的外部请求不能因为本地取消或账号变化而被描述为撤销；SSE 展示也不等于工具执行。实际设备、真实账户、签名发行和商店合规分别按当前所有者授权验证。
+
+流式回归分别检查 EOF/长度截断、签名持久化失败、分开持久化的文本与工具回填、迟到登录刷新、取消及 401 后无重发、图片平台不匹配。

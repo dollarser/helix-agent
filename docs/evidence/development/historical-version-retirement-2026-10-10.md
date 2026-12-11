@@ -13,7 +13,3 @@
 原跟踪脚本可按清单baseCommit/path从Git查看，不恢复为当前安装或验收入口。当前使用`run-owned-emulator.py`、`run-acceptance-matrix.py`、`instrumentation_junit.py`、`summarize-owned-runs.py`等支持入口，并按维护手册重新授权/冻结/验证。历史报告保留当时结果和失败，不把旧数量当当前门禁。
 
 未删除当前回归、稳定runner、仍被调用的dated helper、FFmpeg配方/vendor/许可输入、PTY实验、未关闭偶发故障与最近有界验收原始材料、工作树恢复包和当前v0.0.5产物。不是对scripts/debug或build目录一键清空，也不是声明所有剩余历史文件必须保留。
-
-## 本轮验证
-
-`scripts/check-all.sh --source`通过：206项host回归、文档/ADR/国际化与秘密扫描。每个删除路径执行前hash复核，执行后62个文件均不存在；保留的tracked及untracked脚本没有调用已删入口。最终文档链接检查通过（808份Markdown、251个HXA）；暂存门禁通过（20个变更blob），git diff --check通过。日志在ignored的build/historical-retirement-20261010/source.log，删除核对在deletion-verification.json。未修改Android代码，本轮不重做Gradle/APK构建。设备和真实模型为not requested；历史21/21和6/6不计入本轮通过。

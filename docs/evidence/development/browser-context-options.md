@@ -46,8 +46,6 @@
 - 后台/前台切换、连续重建、迟到回调、取消中的工具调用；确保旧 Activity 无强引用残留、新宿主不被旧 owner 销毁、不重复提交副作用。
 - 对同一生产路径重新记录 native 引用配对与 Binder 代理采样。短时功能通过、长稳与真机分别报告。
 
-本轮设备回归使用当前 Application Context 实现，仅证明本次职责拆分没有在已测用例中引入回归；不作为上述未来迁移的验收证据。
-
 ## 竞品源码复核与收敛方案（2026-09-08 补充）
 
 本节是所有者后续要求的源码研究，补充前述分析，不重开 HXA-159，也不宣称迁移已实施。通过官方 GitHub API 固定以下提交并阅读相关文件；不是竞品设备实测。EinkBro/Fulguris 只参考设计，不复制源码。桌面 Agent 的浏览器自动化不能直接证明 Android Activity/Autofill 路径，因此本轮选取同平台浏览器。
@@ -110,4 +108,4 @@
 
 仅选中的、已 resumed 且窗口可用的标签显示 JS alert/confirm/prompt/beforeunload；后台、导航、停止、关闭和解绑取消待处理结果。没有 owner 时非空 browser.open 明确失败、不增加标签；navigate 返回 browser-host-unavailable，缺少真实页面的历史/重载不伪造成功。
 
-Autofill 使用系统绑定的测试服务完成真实填写、保存、Activity 重建和撤销。API36/WebView133 的夹具先定位真实输入框并通过 WebView 的公开 InputConnection 提交字符触发服务；选择填充和编辑后等待 DOM 反映结果再保存，避免把输入事件入队误当作页面已处理。详情、失败过程与 JNI/Binder 证据见 [HXA-160](../../completion-records/HXA-160.md)。这不是对所有密码管理器、OEM 或真机的兼容承诺，也不消除系统 JNI/Binder 问题。
+Autofill 使用系统绑定的测试服务完成真实填写、保存、Activity 重建和撤销。API36/WebView133 的夹具先定位真实输入框并通过 WebView 的公开 InputConnection 提交字符触发服务；选择填充和编辑后等待 DOM 反映结果再保存，避免把输入事件入队误当作页面已处理。

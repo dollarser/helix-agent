@@ -14,10 +14,10 @@
 ## 2. 一致性结果
 
 - 路线文档与验收矩阵均包含同一组 90 个 HXA，无缺失或额外任务；HXA-038/039 负责模型流状态拆分与批量语义 Turn Coordinator 收口，HXA-068/099 收编此前无主的规则管理与运行控制，HXA-088 负责 Git Workspace 语义，HXA-037 负责确定性 Tool Scheduler，HXA-105 只负责有界委托/Workflow Spike，不把规划误算为已实现能力。
-- 所有仓库内 Markdown 相对链接可解析；检查已固化为 `scripts/check-docs.sh` 并接入 CI。
+
 - 工具链版本与当前配置一致：JDK 17、AGP 9.3.2、Gradle 9.5.0、Kotlin 2.3.21、compile/target SDK 36、min SDK 29、Compose BOM 2026.06.01。
 - 架构模块清单与 `settings.gradle.kts` 的 28 个子项目一致。
-- M0 完成状态与现有代码、6 个变体单元测试执行结果、1 个 API 36 instrumentation 测试及 APK 冷启动证据一致。
+
 - Apache License 2.0 已同时反映在根许可证、README、路线和完成记录中。
 
 ## 3. 本次修正
@@ -32,7 +32,7 @@
 ## 4. 当前已知缺口
 
 - 仓库尚无首个 Git commit，全部基线仍处于未跟踪工作树；用户授权提交前，继续开发者必须谨慎保留这些文件。（补记：该缺口已于 2026-08-31 关闭——用户授权建立 Git 基线 `e5e3558`，此后每完成一个 HXA 提交一版。）
-- GitHub Actions 已有 4 次远端运行证据（最早 1 次失败，随后 3 次连续成功；截至 2026-08-31 最新为 [33364284426](https://github.com/dollarser/helix-agent/actions/runs/33364284426)），但仍未配置 emulator job；HXA-003 instrumentation 仍只有本机证据，远端构建成功不能替代设备验收。
+
 - M0 Compose 空壳中的中文说明仍硬编码在 Kotlin；这是原型壳层。原计划由 HXA-067 在语音输入中附带验收，2026-09-03 后拆分为独立 HXA-069，统一负责简体中文/英文资源化、App 语言切换和硬编码扫描。在此之前不能声称 UI 国际化完成。
 - 开源仓库状态、Android 政策、Provider/CLI 登录方式和依赖最新版本会变化。当前 lockfile 是可重复构建事实，不表示永久最新；进入相关 HXA 时按官方来源重新核实。
 - M1 之后的绝大多数模块仍为空骨架。模块存在、marker 存在或 route 可见不等于业务能力完成。
@@ -150,7 +150,7 @@
 - `tools:framework` 修正取消与真失败的审计分类，保留 audit sink 的原始 suppressed 异常；Scheduler 槽位改为全局 toolCallId、准入检查与占槽原子化，并按精确 `(name, version)` 解析 footprint。技术重试仍只接受逐 attempt 确认零副作用的结果。
 - `app` 将屏状态更新改为原子操作，保留跨会话待审批卡，清理取消槽和 Turn cancel 生命周期；工具参数 working set 设 1,048,576 UTF-16 code unit 上限，截断工具流 fail closed，空参数归一为 `{}`，审计页明确过滤只作用于已加载页。
 - 三个 Provider 解码器拒绝跨 index 重复 toolCallId；Responses 补齐孤儿/重复/未闭合工具流检查。`core:agent` 收紧 `CancelFinished` 的 uncertain call 归属。
-- 验证：JVM 全矩阵 747/0，设备 app 39/39 + storage 38/38（API 36 arm64 模拟器），app lint、Spotless、Detekt、五个门禁脚本和 `git diff --check` 通过。
+
 - 保留并显式记录的取舍：审计页只加载最近 200 行后内存过滤；`MAX_TOOL_ROUNDS_PER_TURN=8`；`SKIPPED_DEPENDENCY` v1 尚未触发；assistant TOOL_CALLS 行保存模型原始参数、binding 使用 canonical 参数；同 Turn 拒绝 check-then-mark 非原子；阶段时间戳遇时钟回拨 fail closed。真实资源信号接线已归 HXA-099。
 
 ## 15. 状态源与无主事项收口（2026-09-01）
@@ -166,7 +166,6 @@
 - 修复第二轮以后异常仍引用首个 ModelCall 的状态错误；终局 assistant/Turn/ModelCall、工具步骤 close/assistant ToolCalls、按序结果回填/下一 ModelCall/Turn 回环分别形成原子 Room 边界。外部工具副作用始终在事务外，恢复只对账、不盲目重放。
 - Scheduler 由“nullable outcome + 全批 first error”升级为每调用 `Outcome/Thrown(cause)`，未知副作用进入 `NEEDS_REVIEW`，重复 ToolCall identity 在准入前拒绝；同时修复异常 future 先唤醒、slot 后释放造成的漏唤醒死等。
 - Provider-neutral 流边界新增累计文本、调用数、聚合参数和事件序列失败关闭；发送路径增加模型可见长度/NUL 检查，并在可配置预算 UI 落地前使用固定输出 token 上限。
-- API 36 arm64-v8a 模拟器通过完整 consumer instrumentation；第二 ModelCall 失败、部分文本、合法状态边和进程恢复均有设备 fixture。当前状态转入 M4/HXA-040，不把本次架构收口扩写成文件业务工具已经可用。
 
 ## 17. M4 文件工具对抗性审查与复审（2026-09-02）
 
@@ -181,7 +180,6 @@
 - **复审补修（并入同一 commit）**：看门狗 Callable 的 `finally` 清粘滞中断标志（线程池复用不再让无辜的下一个 dispatch 虚假失败）；dispatch catch-all 的 model-visible detail 与 checked 异常包装只保留异常类名/固定消息（raw 消息可能含真实路径，doc 10 纵深防御；该 catch-all 在 MCP executor 落地前是 P1-1 保证的单点依赖）。另记录不修复项：executor 改在裸 daemon 线程执行后不再携带调用线程的 thread-local/协程上下文，MCP 接入时需迁移上下文（文档记录，非缺陷）。
 - **复审发现、不修复、显式推迟**：超时 abandon 会留下 `.helix-tmp-*` 孤儿，且唯一回收 API `reclaimTempFiles` 无生产调用点（temp 计入 scope 配额；触发需“不可中断 I/O 挂死 + 超时”，罕见且影响限于该 scope）。不在此 bolt-on：`reclaimTempFiles` 无 age 阈值，接入写路径会误删并发活写的 temp，需要 age-based reclaim 的 API 设计，归后续文件管理任务（与 HXA-046 同批）；`docs/development/status.md` 记为已知限制。
 - **两个 drive-by 的复审判定**：`ApprovalFlowTest` 期望 key set 补 `contractHash` 与 `ApprovalBinding.canonicalJson`（HXA-042/ADR-TOOLS-001 的 10 字段）1:1 一致——测试是 HXA-037 时代的过期断言，在 HEAD 即失败；`check-lockfiles.sh` 两处 find 排除 `.claude/` 正确且有效（本地 session worktree 携带自己的 29 份 lockfile 副本使计数 29→58；项目 lockfile 不可能位于 `.claude/` 下，不会放过真实回归）。
-- 验证（main checkout）：`:core:workspace`、`:tools:framework`、`:tools:files`、`:app`（consumer + developer 双变体）单元测试与全量 test 矩阵绿；Spotless、Detekt 与五个门禁脚本 exit 0。
 
 ## 18. 文档目录分层与命名收口（2026-09-02）
 
@@ -189,7 +187,6 @@
 - `docs/development/status.md` 继续作为唯一当前状态源；路线、验收矩阵、开发环境和实施指南集中在 `development/`。M0 证据并入 `completion-records/M0.md`，本文迁入 `history/`，两者只改变位置，不改变证据内容。
 - 新增 `docs/README.md`，按任务提供阅读入口并明确“状态、计划、决定、证据、历史”边界；根 README 只保留高频入口，避免维护第二份完整目录。
 - 对 12 份主文档、M0 记录和本文逐一检查独有职责。没有发现内容完全被替代且不含独有决定或验收证据的文件，因此本轮没有丢弃文档内容；旧路径由新路径取代。
-- `scripts/check-docs.sh` 同步新路径，并新增必需入口和“根 `docs/` 只允许 README”的结构门禁；全仓 Markdown 相对链接继续由同一脚本验证。
 
 ## 19. 能力优先的市场与产品定位复评（2026-09-02）
 
@@ -222,4 +219,3 @@
 - 产品需求不再复制当前 HXA 与实现快照；竞品和市场文档将实现描述明确标为核验日快照，并链接唯一状态源。实施指南不再内嵌可覆盖状态文件的旧模板。
 - 发布门禁删除 consumer/developer 作为产品等级的旧分法，改为 Standard 共同门禁、Google Play、国内应用商店、官网与 Advanced 四组渠道证据；本地代码执行文档也明确 flavor 只是当前构建/测试机制。
 - 文档中心新增维护约束：产品和架构不复制实时任务状态，渠道、flavor 与运行时安全配置不得合并为单一“受限/完整”开关。
-- 验证：`./scripts/verify-adr.sh`、`./scripts/check-docs.sh` 与 `git diff --check` 均通过。本轮只修改文档与文档门禁，没有修改业务代码或生成发布证据。

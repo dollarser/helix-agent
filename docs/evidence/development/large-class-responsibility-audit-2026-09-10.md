@@ -1,16 +1,14 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # 生产大文件与职责审查（2026-09-10）
 
 ## 范围与证据
 
-快照来自 `codex/phone-chat-polish` 的当前未提交工作树（HXA-182 后），不是 main 的实现清单。本轮只盘点与提出建议，没有再次重构生产代码，也未提交、推送或合并。
+审查对象为 HXA-182 后的生产实现，保留当时的职责判断供后续拆分复核。
 
-扫描 main/consumer/developer 下 642 个 Kotlin/Java/C/C++ 源文件，排除 build、生成制品和测试；两份 debug-only 源文件不计入生产统计。完整枚举所有不少于 400 行的文件，共 43 份；同时扫描较短文件里的 LargeClass/TooManyFunctions/LongMethod 标记（80 份），选出值得关注的边界。400 行只是检索门槛，不是设计规则。
+扫描 main、consumer、developer 下的 Kotlin、Java、C 和 C++ 源文件，排除测试、debug-only、构建及生成制品。先枚举不少于 400 行的文件，再检查较短文件中的 LargeClass、TooManyFunctions 和 LongMethod 标记。400 行仅用于检索。
 
 行数包括注释、schema、类型声明和空行，**不是类体行数或圈复杂度**。逐项结论来自声明、状态成员和关键执行路径的结构阅读；不冒充全仓逐行缺陷、安全或并发审计。未通过 AST 计算精确方法复杂度。
 
-复现脚本：[inventory-large-production-files.py](../../../scripts/debug/2026-09-10/inventory-large-production-files.py)。保存文件路径、行数和声明锚点。审查建议由历史生成器（现已退役，Git来源见 [删除清单](../../../scripts/debug/archive/2026-10-10-retired-scripts.json)）与该清单生成，后续代码改变需重新审查，不应仅重跑脚本便把旧建议当成新结论。
+用 [inventory-large-production-files.py](../../../scripts/debug/2026-09-10/inventory-large-production-files.py) 提取路径、行数和声明锚点，再沿状态读写路径判断职责。
 
 上轮只看 main source set，漏掉 developer 的 LinuxRunTool；本轮补齐。多类聚合文件、Compose 函数文件和单一状态机分别评估，避免把“大文件”误诊成“大类”。
 

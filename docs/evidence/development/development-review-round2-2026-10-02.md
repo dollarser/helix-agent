@@ -16,7 +16,7 @@ Chat Completions、Responses、Anthropic 三个独立 SSE reader 都在整个 ch
 - 多条短行共处一个大 chunk 时，累计 chunk 内容错误触发单行 1 MiB 限制。现在每行及时处理，单行及每事件的原容量限制保留；补充双 UTF-16 单元码点的行长计数。
 - UTF-8 surrogate 编码被接受，EOF 的不完整 UTF-8 被忽略，甚至仍分派待处理事件。现在拒绝 surrogate 与不完整 EOF，由既有 decoder 返回不可重试 PROTOCOL，不改变协议选择或增加请求重试。
 
-每个 reader 新增四项测试：遍历所有单个分块切点的 CRLF 多行事件、surrogate 拒绝、不完整 EOF、多个短行大 chunk。这 **12 项先在原实现实际失败**；三个模块原有测试未失败。另加三项 decoder 回归，确认畸形 UTF-8 / EOF 最终只产生一个不可重试 Error，重复 finish 不重复终态。共 15 项新增 JVM 方法，分块和字节案例在方法内部循环。
+每个 reader 新增四项测试：遍历所有单个分块切点的 CRLF 多行事件、surrogate 拒绝、不完整 EOF、多个短行大 chunk。另加三项 decoder 回归，确认畸形 UTF-8 / EOF 最终只产生一个不可重试 Error，重复 finish 不重复终态。共 15 项新增 JVM 方法，分块和字节案例在方法内部循环。
 
 ### 重启恢复与终结事务
 
@@ -41,25 +41,6 @@ Chat Completions、Responses、Anthropic 三个独立 SSE reader 都在整个 ch
 主机命令使用已有 JDK 17。Provider 修复前失败记录、修复后运行、编译及最终门禁分别保存在 `build/review-round2-2026-10-02/`。一次误用模块级 `spotlessKotlinApply` 在任务选择阶段失败，没有执行测试；随后使用根任务及精确文件列表，未批量格式化其他工作。首次最终静态检查发现三个新函数 return 数超限，已改写控制流，没有放宽规则或 suppression。
 
 主机任务：`:provider:api:test :provider:openai-chat:test :provider:openai-responses:test :provider:anthropic:test :core:agent:test :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`，另 `spotlessCheck detekt`。最终 Provider API 与 Core Agent 使用 task `--rerun`，保证本轮重新执行既有传输取消和 Agent 用例；其他依赖允许增量复用。
-
-最终联合命令包含上述任务和两渠道 AndroidTest Kotlin 编译，exit 0，38 秒，382 tasks（18 executed / 364 up-to-date），日志 `verified-host.log`。`./scripts/check-all.sh --source` exit 0，706 篇 Markdown / 227 个 HXA、35 份 ADR、907 个生产源文件 / 1962 个资源键与 Secret / 脚本门禁通过，日志 `source.log`。计数含并行任务新增文档，不视为本轮新增文件数。`git diff --check` exit 0。
-
-| JVM task | 报告总数 | 通过 | 跳过 |
-| --- | ---: | ---: | ---: |
-| provider:api:test | 115 | 115 | 0 |
-| provider:openai-chat:test | 69 | 69 | 0 |
-| provider:openai-responses:test | 69 | 69 | 0 |
-| provider:anthropic:test | 89 | 89 | 0 |
-| core:agent:test | 296 | 296 | 0 |
-| core:storage:testDebugUnitTest | 219 | 219 | 0 |
-| app:testConsumerDebugUnitTest | 1081 | 1077 | 4 |
-| app:testDeveloperDebugUnitTest | 1178 | 1174 | 4 |
-
-合计 3116 条报告记录、3108 通过、8 跳过，非不同方法总数。跳过仍是每渠道两项外部 Connector opt-in 和两项缺本地样本，条件未改，详见第一轮记录。复用 `scripts/summarize-android-tests.py` 分任务核验；App 报告因跳过为 INCOMPLETE，不伪装外部验收通过。
-
-编译范围：`:app:compileConsumerDebugAndroidTestKotlin :app:compileDeveloperDebugAndroidTestKotlin` 通过；`:core:storage:assembleDebugAndroidTest` 已生成测试 APK。没有打包新的 App APK，没有运行 instrumentation。设备状态 **not requested**；真实 Provider / OAuth 账号、FFmpeg / PRoot 媒体端到端、OEM / 进程强杀和长稳均未执行。
-
-上述增强的 ProcessRecoveryTest、TurnCommitStoreDeviceTest 及既有 ToolSettlementRecoveryDeviceTest 在本轮仅编译；今后复验按当前任务范围及 [AGENTS.md](../../../AGENTS.md#verification-and-device-authorization) 区分本地项目模拟器、物理设备和外部服务权限。ModelCall 在其他终态父 Turn 下的遗留 RUNNING 情况尚缺可达异常链证据，本轮不据猜测扩大修改。
 
 ## 第二轮文件清单
 

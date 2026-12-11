@@ -1,10 +1,8 @@
 # HXA-244：Conversation 持久 Mobile Use 授权与应用选择验收
 
-日期：2026-10-03。基线 `aa596b0c9fef17892f1d0621a2e6a0172c9d37bd`，在 main 收尾。所有者已授权本地提交，不推送；本轮未请求模拟器、真机或真实外部账号，不继承 HXA-241 的设备结果。
-
 ## 交付结论
 
-用户/系统应用选择器、Conversation 级持久授权、运行态重建和原生截图共享已经接入。当前完成主机与 Debug 制品验收；不是设备、发布版或商店验收。此前 HXA-243 的临时许可和切换接收方确认初稿由本轮契约替代，工具执行和图片来源校验仍走既有管线。
+用户/系统应用选择器、Conversation 级持久授权、运行态重建和原生截图共享已经接入。此前 HXA-243 的临时许可和切换接收方确认初稿由本轮契约替代，工具执行和图片来源校验仍走既有管线。
 
 ### 应用选择与会话配置
 
@@ -30,47 +28,3 @@
 真实 OnDeviceLocal 模型不走远端图片确认，仍验证图片来源和 Mobile Use 会话配置。没有视觉能力时保留图片产物并说明没有回填像素；普通附件、浏览器截图或文件读图不会借用 Mobile Use 的原生截图共享规则。图片文件保留/删除沿用现有会话产物机制，已外发数据不声称可以撤回。
 
 会话工具模式保持原义：FULL_ACCESS 不额外增加 Mobile Use 逐动作确认，APPROVAL_REQUIRED/READ_ONLY/CUSTOM 和工具禁用仍按用户设置执行。Android 自身权限、受保护窗口及真实物理资源边界不变。
-
-## 本轮收尾验证
-
-重新执行 `bash scripts/debug/2026-10-03/validate-hxa244-host.sh`。
-
-```text
-BUILD SUCCESSFUL
-1186 actionable tasks: 39 executed, 1147 up-to-date
-```
-
-覆盖根单测、detekt、Spotless、全模块 Debug lint、两渠道 App lint、两渠道 App/AndroidTest APK，以及 automation 模块 AndroidTest APK 构建。38 个依赖锁文件检查通过。该结果属于增量验收，未声称所有测试强制重跑。
-
-重点汇总为 227 个不同方法、264 次跨渠道结果，0 失败、0 跳过；包含已有及本轮新增/修订回归，不称为新增 227 项。其中持久授权 7 项、应用选择投影 7 项、Conversation 运行态 4 项、原生屏幕共享 9 项分别有逐用例结果；另外覆盖 Dispatcher 原始范围传递、普通图片规则与产物发布。
-
-App 完整报告：Consumer 1,081 项（1,077 通过、4 跳过），Developer 1,178 项（1,174 通过、4 跳过）。四项既有跳过依赖额外外部 Connector 服务或归档材料，名称保存在机器汇总中；跨渠道共享方法不重复视为独立场景。Mobile Use 的 Python 制品规则 6 项通过。
-
-文档回填后重新执行 `scripts/check-all.sh --source`、实际 APK 的 `--artifacts` 和 `git diff --check`。实际制品核对网络 XML、无障碍服务/原生能力声明、Advanced 应用列表查询权限、Standard 排除，以及原有订阅/PRoot/FFmpeg 渠道边界；APK 检查不代替设备运行。
-
-## 验收记录校正与复核入口
-
-此前主机验收汇总仍指向 02:30 构建，且 Scope 标签错误写成单个 lint task；当时 `EvaluationMetadata.kt` 与高级版 AndroidTest APK 已更新。不把过时文件当成最终通过证明。
-
-当前使用修正后的汇总入口，将最终主机日志、文档回填后的源码检查、制品检查、测试 XML、当前变化源码和五份 APK 重新绑定：
-
-```bash
-python3 scripts/debug/2026-10-03/summarize-hxa243-host.py \
-  --conversation-grants \
-  --host-run build/hxa244/host-20261003-024440-8727 \
-  --source-log build/hxa244/source-closeout.log \
-  --artifact-log build/hxa244/artifacts-closeout.log \
-  --mobile-use-log build/hxa244/mobile-use-closeout.log \
-  --output build/hxa244/host-acceptance.json
-
-python3 scripts/debug/2026-10-03/summarize-hxa243-host.py \
-  --verify-inputs --output build/hxa244/host-acceptance.json
-```
-
-`--verify-inputs` 在提交前后核对记录的源码与全部五份 APK；不重新盖章、不执行设备、不覆盖 HXA-243 历史验收。Git 状态以本次提交及其检查结果为准。提交只包含本任务源码、测试、文档及必要复验脚本；APK、原始日志、其他历史一次性调试文件不提交。
-
-## 验收边界
-
-设备状态 **not requested**。持久化/临时中止/服务恢复/跨会话隔离目前由主机存储及运行态回归验证，实际重启、锁屏/解锁、Android 服务重连和多 Conversation 的第三方 App 操作仍需要单独设备验收。新增应用选择器和视觉/授权 AndroidTest 仅完成编译，不能称为实机交互通过。
-
-本轮未使用真实外部账户/额度，也未完成 Release 或商店发布验收。截图后端与保护窗口边界仍遵守 HXA-243 实现；持久授权不会让 Android 不支持的窗口、锁屏认证或其他用户资料夹变得可操作。

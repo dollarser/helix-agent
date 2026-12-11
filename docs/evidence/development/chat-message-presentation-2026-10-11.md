@@ -20,9 +20,3 @@
   :app:assembleDeveloperDebugAndroidTest -PincludeSpikes=true
 ./scripts/check-all.sh --source
 ```
-
-新增MessagePresentationPolicyTest覆盖成功/运行/失败/取消/恢复/状态损坏、问题/系统节点、交叉Turn/失效记录、缺少最终可见回答、重开乱序、原文和身份保持。新增MessagePresentationDeviceTest准备折叠/展开、字号、搜索自动展开及披露不触发消息动作场景；仅编译不算设备通过。
-
-初次host-r1因格式化不可自动修复长行及分类函数复杂度失败，拆开边界与展示决策辅助函数并格式化；host-r2的lint发现新设备测试Composable命名错误，修正为Body，不删除/弱化断言。最终host-r3.log exit 0：全仓JVM、spotless/detekt、双渠道lint/APK及App AndroidTest APK通过，新增纯分类测试每渠道6/6，无skip。source-final.log exit 0：206项主机脚本测试及文档/ADR/I18n/秘密检查通过；日志中模拟的FAIL_FUNCTIONAL属于解析器负例，不是设备执行。
-
-四项新UI设备夹具已编译，尚未执行；设备/真实模型状态not requested，本轮未启动或使用模拟器/真机，未调用模型，未覆盖安装日常或手机。窄屏/字体/触摸/滚动及真实模型显示效果仍需下一次当轮授权验证，不能用前一天设备通过替代。既有无关在途改动保留，不整体暂存或提交；本地候选制品不能宣称纯净HEAD。

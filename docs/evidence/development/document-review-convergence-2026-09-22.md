@@ -31,9 +31,3 @@
 已执行 `git fetch --all --prune` 后复核：已知远端工作分支ci-gate-performance、ci-sdk-bootstrap、conversation-convergence、hxa-214-ui、marketplace-catalog、marketplace-ui-tests、worktree-harness-2.0均无超出本地HEAD的提交。没有待补合并的这类分支；未删除远端引用。
 
 继续保留main、BioHelix、browser-redesign三个worktree，以及历史v0.0.1本地分支。BioHelix为独立产品；browser-redesign的两项提交仍有[本轮合并审查记录](branch-convergence-2026-09-22.md)列出的未闭合问题，不因清理文档而盲合。v0.0.1是历史基线，不以其不属于main祖先为理由恢复旧行为。
-
-## 验证与边界
-
-5个定向探针实际执行，0失败/错误/跳过；其中R1验证修复不变量，其他四项验证诊断现象，不能称为5项缺陷修复。命令、输出身份和限制统一见[深度复审](../research-history/execution-engine-deep-review-2026-09-22.md)。本次没有重新执行全量主机或Android设备验收；上一轮920项仍是固定制品的历史证据。
-
-`./scripts/check-all.sh --source`通过：521份Markdown、202项HXA、36份当前ADR、1523个多语言资源键及密钥扫描均通过；审查Python脚本编译检查与 `git diff --check`通过。提交只包括本轮已审阅的docs与审查工具；不提交build证据、绝对主机路径、RootFS或账号数据。当前推送/CI仍未完成，不将本地提交当作远端验收。

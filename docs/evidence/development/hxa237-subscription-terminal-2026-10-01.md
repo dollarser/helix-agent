@@ -1,7 +1,5 @@
 # HXA-237：订阅引导、Codex 版本与终端交互
 
-日期：2026-10-01。所有者要求先提交已收尾代码，再完成本页体验优化。上一阶段已提交 `aca92e11`（回放/OAuth/R2-A/R3/J1 基础 join 与阶段文档），没有推送；独立 FFmpeg/设备调查材料没有混入。当前追加修改以该提交为基线，设备/真实账号未请求，不宣称已发行。
-
 ## 实现范围
 
 | 入口 | 当前行为 |
@@ -23,24 +21,8 @@ Inconsolata 来源 [googlefonts/Inconsolata](https://github.com/googlefonts/Inco
 
 Consumer 不包含订阅 Runtime 或手动终端字体/实现；关于入口和普通模型配置提示两渠道可用。键盘/帮助操作不启动/停止 shell、不改变租期、不自动输入命令；关闭软键盘不是取消原任务。
 
-## 回归与修复过程
-
-新增独立 JVM 用例 19 项：客户端版本设置 6、配置版本贯穿连接重试 1、订阅步骤 8、快捷键 4。保留原连接/刷新/权限回归。新增 UI/字体用例 8 项，扩展原真实 PRoot 旅程为单击正文显示 IME、收起及按需帮助；这些设备用例只编译、不运行。
-
 第一轮发现项目未生成 App BuildConfig，关于页改为读取已安装包身份，与现有诊断相同。修复新 Composer 回调参数影响旧尾随可组合 lambda 的问题，保留既有测试断言；触屏测试使用当前测试 API 的显式 click 扩展。
-
-定向主机复验已退出 0（369 tasks，16 executed / 353 up-to-date）：CLI Runtime 与双渠道 App 单测、双渠道 AndroidTest Kotlin 编译、格式化。随后布局小修和完整主机/制品门禁的最终结果以本页下节为准，不把中途绿色当最终验收。
 
 整合复核补齐“连接已通过但全部所选模型有失败记录”的提示边界，不能显示就绪。拆分终端主体及选模查询判断以保持原复杂度门槛；字体使用配置感知的 LocalResources，避免配置变更后的陈旧读取。
 
-## 最终验证
-
-完整主机已退出 0：最后一次 989 Gradle tasks，25 executed / 964 up-to-date。包含全仓 test、detekt、spotlessCheck、双渠道 lint/Debug APK/AndroidTest APK。属于增量整合，不声称所有测试最后一次强制重跑。此前 49 executed / 940 up-to-date 的较早批次也通过。
-
-`check-all.sh --source`、`--artifacts`、`git diff --check` 均通过。源码检查记录 687 Markdown、220 HXA、35 ADR 和秘密扫描；既有 i18n 检查报告 1941 strings.xml 键。此次额外执行 `check-hxa237-artifacts.py` 核验 31 个新增 XML 多语言键/格式占位符，以及 developer 字体/随包许可证的 APK 内 SHA；consumer APK 不含该字体或许可证。定向报告均无失败/错误/跳过，共享渠道测试不重复计作独立场景。
-
-最终暂存检查发现上游 OFL.txt 的一处行尾空白。只规范该空白、保留全部许可证文字与原始上游摘要，并在 NOTICE 中说明；字体文件没有修改。随包许可证 SHA-256 为 `11527366bb615a5246481b961bcc1f4e51cf5d44294a0bea01f59b61f400e299`。此后重新执行完整主机及制品验证，不用规范前的 APK 指纹冒充最终制品。
-
-使用既有 provenance 入口冻结的源码清单，主机验证前后逐字相同；后续只同步文档。本轮分别核对了两渠道 Debug 制品。
-
-19 项新增 JVM 用例已通过，8 项新增 UI/字体用例及扩展的原 PRoot/IME 旅程仅编译；设备与真实服务 not requested。代码作为 HXA-237 独立提交保存，不推送/发布；原 J1 上下文/可信类型进展判定、J2、Project Memory 及设备/真实服务/发行仍按原任务开放。
+随包 OFL.txt 规范了一处行尾空白，保留完整许可证文字。NOTICE 记录与上游原文的差异。

@@ -84,5 +84,3 @@ A/B 内可按权限存储、文件/浏览器 UI、Runtime、文档分工，但�
 ```sh
 ./gradlew :core:storage:testDebugUnitTest --tests '*SessionPermissionConfigRepositoryTest' :feature:browser:testDebugUnitTest --tests '*BrowserTabControllerTest'
 ```
-
-结果：BUILD SUCCESSFUL；XML 共 42 项（16 + 26），0 failure / 0 error；重复调用为 UP-TO-DATE。这是既有测试，不是新增缺陷复现。尤其权限测试目前期待缺行会话跟随最新默认，浏览器测试期待控制器超限抛异常：两者绿色不能证明 ADR 作用域或 UI 异常边界正确。本次不声称全量主机、设备或真实服务验收通过。

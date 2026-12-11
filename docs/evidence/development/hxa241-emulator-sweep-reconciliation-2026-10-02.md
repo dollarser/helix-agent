@@ -1,21 +1,5 @@
 # HXA-241：历史模拟器扫描与当前主线复核（2026-10-02）
 
-2026-10-12 已清理当时的 APK 编译产物，保留文本报告、逐轮日志和摘要。本文记录的结论对应 2026-10-02 源码快照，不表示当前版本已重新验收。
-
-> 本次 API36 / ARM64 模拟器专项验收 **passed**，覆盖历史报告 30 个失败类在该源码快照的适用场景。最终构建验收表列出各渠道、方法和专用断点。
-
-## 来源、当前基线与授权
-
-所有者要求复核此前模拟器扫描问题并修复当前分支。本轮开始 HEAD 为 `a94ccc212ac2c2fce656c8ea015fa96767956aa9`，main；保留前轮已提交的 FFmpeg 及其他代理工作，不提交、不推送、不调用真实服务或账号。
-
-用户指定 sibling worktree 中的 `docs/evidence/development/emulator-sweep-analysis-2026-10-01.md`。当前 Runner 无权读取该 worktree，因此使用主项目已有的[历史报告归档](../../../reviews/2026-10-01/emulator-sweep-analysis-2026-10-01.md)。接收时核对了原件摘要。归档仅替换宿主用户名和安装路径，因此其摘要与原件不同。不能保证 sibling 原文件此后没有变化；未越界读取，也未改写历史报告来使旧结果变绿。
-
-原报告基线为 `05e91003`，记录 52 个失败用例；它不是当前 main 的测试结果。最初主机复核阶段设备、真实账号和真实模型均为 **not requested**；所有者后来明确要求“完成模拟器验收”，已在独立模拟器执行下述专项。外部真实账号/付费额度和真机仍未使用。下述测试范围记录静态复核与修改，当前设备结论以文末最终构建证据为准。
-
-### 最初接收与分流（2026-10-01）
-
-主机门禁发现并行新增的根目录扫描笔记后，先接收到 reviews 作为历史输入；独立 worktree 中的修复不自动视为主线已合入。原报告混入多阶段宿主驱动场景，不能将所有失败计作产品故障，也不能将所有确定性失败降格为旧断言。接收时分别核查 UI 契约漂移、调用绑定/授权、Goal 持久语义与设备时序；不把 FAILED 当成功、不靠延长超时掩盖问题，不从笔记继承设备或账号授权。下文逐类复核和最终验收承接该分流，原始失败记录保持不变。
-
 ## 当前确认的产品问题
 
 `ChatToolSettlement.persistPreDispatchDenied` 对未知/未曝光工具等框架错误持久化 `FAILED`、审计来源 `FRAMEWORK`，但实时工具时间线却一律使用“已拒绝”标签。这会把框架错误呈现成权限拒绝，且和持久化状态不一致。
@@ -32,95 +16,22 @@
 
 模型管理生产侧仅增加稳定的刷新/添加/关闭/目录说明语义标记，未借测试改动引入新的产品流程。
 
-继续复核又补强两处端到端断言：重复 wire ID 的成功/框架失败/非默认模型场景，不仅核对数据库，还逐条检查实时工具时间线的本地 callId、中文完成/失败标签和审批卡清除；模型管理取消后先等待原对话框节点退出，避免下一次打开命中关闭中的旧窗口。上述设备断言本轮仅编译，不把代码可编译写成设备通过。
-
-## C 类：超时与时序逐项复核
-
-| 原失败类 | 当前处理 | 未验收边界 |
-| --- | --- | --- |
-| `SessionInputQueueDeviceTest` | 选 B 前先显式把 B 加入候选；正常结束后失效输入等待自动恢复最终 FAILED，检查唯一通知/claim、原附件与不重复发送；用户 Stop 停泊的输入仍要求 NEEDS_ATTENTION | 当前端到端设备运行未执行，不能只凭状态名变化称为已通过 |
-| `ChatStopProgressDeviceTest` | 用户 Stop 等待 Goal PAUSED 而非 CANCELLED，仍要求网络流断开、Turn CANCELLED 和预算结算 | 真实触控/取消到达时序需设备复测 |
-| `ProviderFlowTest` | 新模型选择器为对话框，改等待真实 search 节点；失败来源的模型可以显示修复引导，但不可选择 | 不再等待不存在的 Popup；设备点击和可见性未重新验证 |
-| `ConversationHeaderDeviceTest` | 关闭后等待实际 sheet 节点退出，再断言内容消失、计数不变 | 仅约束异步完成条件，不断言已证明原抖动由 CPU 争用导致 |
-| `MessageCopyDeviceTest` | 使用真实系统剪贴板，先清除旧值，等待完整新内容再断言；Markdown 原文/长文本完整性保留 | 不使用内存 fake；系统剪贴板和窗口焦点的设备表现仍需复测 |
-| `SessionSettingsDeviceTest` | 对滚动页面和专家表单先滚动到目标，输入完关闭软键盘；仍核查草稿是否只在持久配置操作后落库、原 session 归属和默认权限不被改写 | 未把所有超时归因于同一原因，也没有任意延长所有等待上限 |
+继续复核又补强两处端到端断言：重复 wire ID 的成功/框架失败/非默认模型场景，不仅核对数据库，还逐条检查实时工具时间线的本地 callId、中文完成/失败标签和审批卡清除；模型管理取消后先等待原对话框节点退出，避免下一次打开命中关闭中的旧窗口。
 
 ## A 类：宿主驱动前置而非普通产品失败
 
 原报告的 12 个两阶段类必须保留专用 setup/进程死亡/recover 或外部 fixture 驱动。主线原登记已有 9 类，本轮补齐 `MemoryProcessRecoveryDeviceTest`、`ModelPublicationRecoveryDeviceTest`、`FirstSuccessJourneyDeviceTest`。既有 runner 读取同一 `KNOWN_PHASE_RUNNER_CLASSES`，普通扫描应标记 `PHASE_RUNNER_REQUIRED`，不是 PASS。
 
-新增宿主回归核对完整 12 类登记，以及实际 FAIL 仍归入 NEW_REGRESSION，不凭类名掩盖新失败。真实模型、账号、平台能力和物理设备条件的既有跳过项不擅自启用；本任务没有执行 setup/recover、杀进程或 ADB。
+宿主回归核对两阶段类登记，并检查实际 FAIL 仍归入 NEW_REGRESSION。
 
 ## 宿主结果核验
 
-专用驱动由执行前登记的 13 个类确定。JUnit 判定核对逐方法事件、runner 终结和退出码，跳过单独计数。汇总校验清单、类身份和重复项，保留缺失类计数。新增 16 个宿主回归方法，合计 25 项，使用合成日志或 mock 命令，不访问设备。原扫描的 52 个失败结果保留。
-
-## 首次主机收尾记录（后续设备阶段另行验收）
-
-最终命令 `bash scripts/debug/2026-10-02/close-hxa241-host.sh` **exit 0**。该入口只做宿主验证，没有 ADB、模拟器、账号、Git 提交或推送操作。
-
-| 验证 | 实际结果与证据 |
-| --- | --- |
-| 根 test、detekt、Spotless、双渠道 Android lint、Debug APK / AndroidTest APK | **BUILD SUCCESSFUL**，990 个任务：31 实际执行、1 命中缓存、958 已是最新状态 |
-| `python3 -O -m unittest discover -s scripts/tests -p test_device_baseline_runner.py` | **25 项通过，0 失败/跳过**；`runner-final.log`。相对任务起点新增 18 项，其中此次继续修复新增 16 项 |
-| `python3 -O -m unittest discover -s scripts/tests -p test_instrumentation_junit.py` | **3 项既有共用 parser 回归通过**；`instrumentation-final.log`，不计为新增用例 |
-| 新增状态映射 JVM | `PreDispatchDenialKindTest` 两个方法；consumer/developer XML 均为 2 项、0 失败/错误/跳过 |
-| 按需发现 JVM | `McpToolDiscoveryTest` 类共 18 项通过，其中本任务新增 1 项验证可选工具、精确发现和跨会话不泄漏 |
-| `scripts/check-all.sh --source` | **通过**；`source-final.log`，697 个 Markdown、224 个 HXA、35 个当前 ADR、1941 个多语言资源键一致及秘密扫描通过 |
-| `scripts/check-all.sh --artifacts` | **通过**；`artifacts-final.log`，实际两渠道 APK 组件/UID/订阅排除/固定 FFmpeg 载荷与渠道边界检查通过 |
-| 差异格式 | `git diff --check` 通过 |
-
-全 HXA-241 相对起点的新增主机回归为 **18 项 Python + 3 项 JVM = 21 项独立方法**，不是将两渠道重复方法或多个断言/子场景相加。最后一轮 App JVM 测试复用了本轮较早、源码一致的 XML 结果，状态映射与发现报告时间为 2026-10-02T05:51Z；最后一轮新执行内容包括受改动的 AndroidTest 编译及静态门禁。增量通过不写成全量强制重跑。
-
-FFmpeg 的 Bionic-in-PRoot/MediaCodec 设备验收由其所属任务单独记录。
+JUnit 判定核对逐方法事件、runner 终结和退出码。汇总校验预登记清单、类身份和重复项，区分缺失和跳过。宿主回归使用合成日志或 mock 命令。
 
 设备验收使用 owned-emulator 驱动、只读 AVD 和串行宿主槽。
+
 ## 设备阶段追加修订
 
-本地模型首次成功样例的旧失败发生在 setup 杀进程之前：一次写入成功、第一次读取报告文件不存在、第二次读取成功，不能把它归因为进程恢复重放。为明确模型实际批次，保留并补强一次写入/一次读取及持久结果断言；基础提示补充“同一回复的工具可以并发、有依赖的调用须分轮等待前置成功”。最新 `first-success-dependency-guidance` 在最终 APK 上记录 `[[write], [read]]`，两工具均 COMPLETED；真实进程死亡后同 session/turn/workspace/artifact 保持，`duplicateSideEffect=false`。没有恢复全局文件锁、重排或伪造模型输出。`PromptEnvironmentSectionsTest` 增加一项覆盖各模式的打包提示回归，因此相对任务起点累计新增主机回归为 **18 项 Python + 4 项 JVM = 22 项独立方法**；上一节的 21 项是增加提示前的历史口径。
+写入和随后的读取存在依赖。基础提示明确同一回复中的工具可以并发，有依赖的调用须分轮等待前置成功。`PromptEnvironmentSectionsTest` 检查各模式打包的提示；设备夹具核对批次、持久结果及进程死亡后原会话、Turn、工作区和产物身份，检查写入只发生一次。
 
 附件测试取消了“会话未选模型时回退 Provider 默认”的旧断言，改为验证未选模型时附件保留且不发送，显式选择后才发送；这与当前 HXA-239 一致。Connector 恢复测试保存并逐项核对杀进程前的完整插件选择集合，包括合法的渠道内置插件，而非硬编码只剩一个插件。编辑重发 fixture 改走当前 TurnEngine 的实际准入；输入恢复 fixture 区分旧 INTERRUPTED attempt、独立 PLAN 核查和已授权队列后继，保留原输入、版本、哈希、HTTP 次数及恢复幂等断言。
-
-## 最终构建验收
-
-最终构建普通矩阵已完成：consumer / developer 各 **18 类、86 个方法，0 失败、0 跳过**；同一方法跨渠道的执行不能计成 172 个独立方法。`final-matrix` 的两渠道各 13 个 setup/kill/verify 断点及 developer 四阶段共享存储检查均已通过，owned emulator 已正常关闭。`composer-final` 两渠道和 `first-success-dependency-guidance` 本地模型旅程也匹配最终 APK。
-
-版本复核发现 `input-recovery-current` 与 `revision-admission-final` 使用了提示更新前的 APK，故保留为历史并通过 `hxa241-final-recoveries.sh` 重新跑最终构建，输出分别为 `input-recovery-final-build` 与 `revision-final-build`。两组已全部通过，执行 exit 0，执行前后冻结校验一致，不借用旧版本绿色。最终 `python3 -O scripts/debug/2026-10-02/verify-hxa241-final-evidence.py` **exit 0**：复用既有逐用例/owned-runner 解析器，核对当前 29 个变化的代码文件及四 APK、原始日志、适用断点集合、正常进程死亡/重开和历史 30 个失败类覆盖。
-
-| 本次最终验收范围 | 结果 |
-| --- | --- |
-| 普通功能/UI，consumer | 18 类 / 86 方法通过，0 失败、0 跳过 |
-| 普通功能/UI，developer | 18 类 / 86 方法通过，0 失败、0 跳过 |
-| 内存、模型发布、导出、Connector、Workspace、备份恢复断点 | consumer 13/13、developer 13/13，通过真实 setup 进程死亡与新进程 verify |
-| 手动共享存储授权/撤销 | developer 四阶段通过，涉及两个类；仍不扩大 Agent 文件权限 |
-| 输入队列 pending/appended/http-in-flight/cancelling | 两渠道各四场景，共 8/8 通过 |
-| 输入框/草稿与取消边界恢复 | 两渠道各一场景，共 2/2 通过 |
-| 编辑重发、版本历史与进程重开 | 两渠道各一场景，共 2/2 通过 |
-| 真实本地模型首次产物及进程恢复 | developer 1/1 通过；一次 write、一次 read，重开后工具数仍为 2、模型调用仍为 3，副作用未重复 |
-
-普通矩阵是 **86 个不同方法、两渠道 172 次执行**；恢复表统计的是带 setup/kill/verify 的场景或断点，不能与方法数直接相加来宣称更多独立用例。覆盖集合为原报告 18 个 B/C 类及 12 个需要专用驱动的 A 类，共 30 类。共享存储在适用 developer 渠道验证，本地模型首次成功使用既有固定 Qwen3-4B-Instruct-2507-Q4_K_M 素材，仅验证该样例，不宣称所有模型都能同样遵循依赖顺序。
-
-环境为本任务 owned 的只读 API36 / arm64-v8a 模拟器；正常进程恢复的 `device.json` 实测页大小 **4096 bytes**。过程实际更换主应用 PID，并核查 Room/HTTP/产物身份。全部最终 owned-runner 有对应正常 `closed.json`，没有借其他代理的设备或真机；前置 setup 的预期进程死亡不是未解决崩溃。
-
-### 最终源码和 APK 身份
-
-HEAD 基线仍为 `a94ccc212ac2c2fce656c8ea015fa96767956aa9`，这些已验收修改在 main 工作区、尚未提交。`final-source-identity.json` 固定变化的源码、基础提示和四份 APK，`freeze-hxa241-device-inputs.py verify` 在补跑前后及汇总时均通过。
-
-| 制品 | bytes | SHA-256 |
-| --- | ---: | --- |
-| consumer app | 86,965,458 | `b630c7db64799b202534efd79338ef1bbdacc3fbcc855a59fe956f6cbde126f0` |
-| consumer AndroidTest | 7,788,696 | `a971d55983b387cf375b0d8049123accf6b0036ba367754b51f253d19923a330` |
-| developer app | 150,086,689 | `2f4cfb53cee3edfb634a4fb7564902f8862f7b95f74cf9769f0e791c8a34ca2f` |
-| developer AndroidTest | 10,894,511 | `9c79645e1b2d8ac34b419648b4ad25a836e538df5cbf35b3731a60d727fe85f9` |
-
-最新源码对应的联合主机门禁仍为 **BUILD SUCCESSFUL**，`host-final.log` 为 990 tasks：45 executed、1 from cache、944 up-to-date；新增提示回归所在类 `PromptEnvironmentSectionsTest` 7 项通过。不是上方首次主机记录中的 31 executed，也不称为所有单测强制重跑。源码/制品门禁在最终文档回填后分别重新检查，日志使用 `source-acceptance-closeout.log`、`artifacts-acceptance-closeout.log`，不覆盖早期阶段记录。
-
-复核入口是 `python3 -O scripts/debug/2026-10-02/verify-hxa241-final-evidence.py`，只读取保留的原始设备证据并生成最终汇总，不启动设备。原补跑入口须放在 `with-host-slot.py` 下运行；再次做设备验收必须使用新的输出目录，不能覆盖本次记录。`build/` 为 ignored，本页保留 Git 可存的结论和关键身份，原始日志未自动成为仓库制品。
-
-### 验收边界
-
-提交说明（2026-10-02）：所有者在验收后另行授权本地提交。提交前重新核对最终证据与冻结的 29 个代码文件/四 APK，未重跑设备；未修改生产代码或测试逻辑。历史 `final-source-identity.json` 与冻结脚本绑定验收时 HEAD 和未提交路径集合，因此提交后不能直接重跑原冻结比较来判断代码变化；应比较记录的逐文件 SHA 与提交树内容，保留原验收快照，不为匹配新 HEAD 重写历史证据。以下“未提交”是验收完成时快照，当前提交号以 Git 日志为准；不推送。
-
-本任务请求的历史模拟器问题专项已通过，没有在该最终矩阵中留下失败、跳过或证据缺项；**不是重跑历史全部 782 个用例，也不是证明整个产品无 Bug**。原报告的 34 项账号/真实样本/物理设备等条件跳过未被擅自改成通过。API29、真机/OEM、真实 16 KiB 页设备、外部订阅账号、长期稳定性，以及 HXA-240 FFmpeg 在 PRoot 内的实际执行验收均不在本次结论中。未提交、未推送；其他代理的工作保持原样。
-
-历史材料维护（2026-10-10）：本页提及的`verify-hxa241-final-evidence.py`已退役；以上为当时执行记录，现行入口与删除来源见[整理摘要](historical-version-retirement-2026-10-10.md)。

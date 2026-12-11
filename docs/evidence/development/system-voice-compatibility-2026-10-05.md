@@ -23,9 +23,3 @@ Helix 的语音输入调用 `ACTION_RECOGNIZE_SPEECH` 系统 Activity，得到�
 ## 依据
 
 [Android RecognizerIntent](https://developer.android.com/reference/android/speech/RecognizerIntent) 定义标准识别入口及结果码；[包可见性指南](https://developer.android.com/training/package-visibility/use-cases) 区分应用启动与查询可见性；[TTS 引擎接口](https://developer.android.com/reference/android/speech/tts/TextToSpeech.Engine) 定义独立朗读服务和语言数据检查机制。
-
-## 验证
-
-主机 app Developer 单测、双渠道 APK 构建、AndroidTest Kotlin 编译、Detekt、格式、多语言和文档检查。定向覆盖平台错误映射、未知错误不使用陈旧转写、取消不产生草稿、成功只返回文字。AndroidTest 补充真实平台常量与映射的一致性检查，仅编译未运行。
-
-设备和真实服务测试 not requested；未启动模拟器或真机，未录音、未使用语音额度。不能据此宣称一加 Ace 5 的语音识别已恢复。

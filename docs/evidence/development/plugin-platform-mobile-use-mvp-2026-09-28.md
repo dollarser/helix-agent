@@ -1,10 +1,5 @@
 # Plugin Platform P0 / Mobile Use MVP 证据（2026-09-28）
 
-## 范围
-
-本记录只覆盖本轮 Plugin Platform P0 与 Mobile Use MVP，不把同一工作树中既有的
-P5/tool-exposure/public-agent/AndroidWorld 未提交工作当成本任务交付事实。
-
 本轮完成：
 
 - 以 Agent Plugins 1.0 的 plugin.json + skills/ + mcp.json 作为 portable floor；
@@ -95,45 +90,9 @@ ToolBindingRegistry 方向；本 P0 不在无运行缺陷证据下扩大 Dispatc
       :tools:automation:testDebugUnitTest :app:compileConsumerDebugKotlin \
       :app:compileDeveloperDebugKotlin :app:compileDeveloperDebugAndroidTestKotlin --no-daemon
 
-结果：BUILD SUCCESSFUL，306 actionable tasks（34 executed / 272 up-to-date）。
-
 APK 构建：
 
     ./gradlew :app:assembleDeveloperDebug :app:assembleDeveloperDebugAndroidTest --no-daemon
-
-结果：BUILD SUCCESSFUL。
-
-## API 36 owned emulator
-
-使用 Helix_API_36、owned console port 5678，通过 scripts/run-owned-emulator.py
-安装本轮 developer app/test APK，只执行 MobileUsePluginRegistrationDeviceTest。
-
-结果：
-
-    Time: 2.083
-    OK (1 test)
-
-真实 AppContainer 断言：
-
-- pluginRegistry.find("mobile-use") 存在；
-- version = 0.1.0；
-- runtime = mobile-use；
-- ToolRegistry 中恰好九个 ui.* contracts；
-- 九个 tool 均来自 PluginOrigin("mobile-use", "0.1.0", "mobile-use")；
-- contract hashes 均存在。
-
-本地证据：
-
-    build/mobile-use-plugin-device-20260928/instrumentation.txt
-    build/mobile-use-plugin-device-20260928/artifacts.json
-    build/mobile-use-plugin-device-20260928/closed.json
-
-APK SHA-256：
-
-- app: 90ca92db526e2d673ed8c48deb160b9395cb2ab4c047525ccd0780839bbd98d5
-- test: 2763d9a81b58c8ba6d70fcf01f59487f80080ef04daf86b716ffcd867d1702be
-
-owned emulator closure 为 pid 48160 / exit 0；验证后 adb devices 为空。
 
 ## 未宣称
 
@@ -147,5 +106,4 @@ owned emulator closure 为 pid 48160 / exit 0；验证后 adb devices 为空。
 - 物理真机/OEM Accessibility 验收；
 - TalkBack 实际体验；
 - Google Play Accessibility policy 可发行性；
-- Tool descriptor/executor registry 已完成原子合并；
-- push、merge 或 release。
+- Tool descriptor/executor registry 已完成原子合并。

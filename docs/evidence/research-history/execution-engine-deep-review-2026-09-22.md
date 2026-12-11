@@ -4,11 +4,11 @@
 
 ## 后续修复进展
 
-同日所有者授权实施后，R2/R3/R6/R7已修复并整合至本地main（完整主机门禁及最终四象限80项通过），见[修复与验证记录](../../bug-fixes/2026-09-22-engine-browser-convergence.md)。下文保留修复前`9a9b25dd`的审查与探针事实，不能再将其表格当作当前未修清单。R4仍属条件防护建议，R8完整终局通知故障注入仍待后续验证；本轮没有远端CI。
+同日所有者授权实施后，R2/R3/R6/R7已修复并整合至本地main，见[修复与验证记录](../../bug-fixes/2026-09-22-engine-browser-convergence.md)。下文保留修复前`9a9b25dd`的审查与探针事实，不能再将其表格当作当前未修清单。R4仍属条件防护建议，R8完整终局通知故障注入仍待后续验证；本轮没有远端CI。
 
 ## 修复前结论
 
-先处理调度和工具结果结算，再做结构拆分。**R1、R5、R9的原问题已修正；R4降为底层API防护建议；R8需按当前幂等保护重新定界。** 上一轮920项联合设备验证是特定交互/恢复范围，不能替代以下并发与写失败专项。
+先处理调度和工具结果结算，再做结构拆分。**R1、R5、R9的原问题已修正；R4降为底层API防护建议；R8需按当前幂等保护重新定界。** 交互与恢复验证不能替代并发与写失败专项。
 
 | ID | 当前状态 | 证据与优先级 |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ R1当前保留按turnId释放的保护，正常持久终局后允许显式释放
 
 ## 本轮可复跑证据
 
-审查工具位于[deep-review](../../../scripts/debug/2026-09-22/deep-review/README.md)。必须使用新的ignored输出目录；prepare拒绝复用已有基线，verify核对1944个生产/测试/构建文件的SHA及新生成探针XML，不能拿旧报告冒充本轮。
+审查工具位于[deep-review](../../../scripts/debug/2026-09-22/deep-review/README.md)。必须使用新的ignored输出目录；prepare拒绝复用已有基线，verify核对生产/测试/构建文件的SHA及新生成探针XML，不能拿旧报告冒充本轮。
 
 ```sh
 python3 scripts/debug/2026-09-22/deep-review/prepare-review.py --output build/document-review-convergence/probes-main
@@ -88,8 +88,6 @@ python3 scripts/debug/2026-09-18/with-host-slot.py -- ./gradlew \
 python3 scripts/debug/2026-09-22/deep-review/verify-review.py --output build/document-review-convergence/probes-main
 ```
 
-实际使用JDK17和配置的Android SDK：Gradle exit0，35个任务实际执行，构建18秒；5个探针、0失败/错误/跳过，生产文件SHA变化0。这里**R1通过表示修复不变量成立；R2/R3/R4/R7通过表示诊断行为仍可复现**，不是5项产品缺陷都已修好，也不能把这些诊断断言永久接入CI。
-
-新证据位于ignored `build/document-review-convergence/probes-main/`，含HEAD、源码/探针SHA、Gradle日志、XML及verification.json。旧基线曾执行683项（含5个旧诊断探针），保留于 `build/deep-review/`；这次只执行5项，不重复宣称683项通过。DAO/transport使用替身，R3使用反射受控交错；本轮没有新的Room设备、真实网络或性能结论。
+R1 的探针断言修复后的不变量；R2/R3/R4/R7 的探针断言诊断行为可复现，两者不可合并判分。DAO 和 transport 使用替身，R3 使用受控交错，这些探针不衡量设备或真实网络性能。
 
 旧 App Engine 源码入口固定到公开 v0.0.7，供历史结构导航，不表示逐字恢复审查时的未提交代码；当前落点见[实施状态](../../development/status.md)。

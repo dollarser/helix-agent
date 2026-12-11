@@ -1,23 +1,18 @@
-> 证据快照：本页的状态、分工、命令结果和设备仅对应记录时点，不作为当前开发指令；当前入口为[实施状态](../../development/status.md)。
-
 # Helix 全仓优化改进审查（2026-09-10，第三轮）
 
 文档状态：快照（review snapshot）
 
-2026-10-12 已清理当时的本机生成物。本审查记录仍保留当时发现的问题及结论。
 性质：在 [2026-09-06](improvement-review-2026-09-06.md) 与 [2026-09-07](improvement-review-2026-09-07.md) 两轮全仓审查之后，仓库经历 HXA-147～187 大波开发（会话/文件 UX、Goal ADR-GOAL-001、职责拆分 HXA-179/183/184、长稳取证 HXA-185、真机回归 HXA-186/187）后的第三轮全仓审查。本轮按四个维度并行扫描：**文档与流程 / 系统架构 / 产品设计与 UX / 工程最佳实践**，另对前两轮点名的文档治理项做了抽核。
 **范围声明**：本轮不是对 09-07 P0/P1 清单（S1～S8、U1～U8、C1～C11、G-H1 等）的逐条回归核对；这些代码级项本轮未重新验证，状态以各自文档为准。第 5 节 只列本轮证据直接覆盖到的前轮项。**不是当前状态源**，当前状态以 [status.md](../../development/status.md) 为准。
 
 ## 0. 审查元信息
 
 - **审查日期**：2026-09-10
-- **基线**：`main` `20bd6ae`（本地快进合入 `81d60e6`，未推送）+ 工作区 **82 个路径未提交**（docs 状态记录 + 测试夹具适配）。结论基于工作区（磁盘）状态。
-- **方法**：四个领域并行只读审查（文档体系 / 系统架构 / 产品 UX / 工程实践），架构与 UX 域经 codegraph 索引交叉验证；文档域批量验证 1424 条相对 Markdown 链接（0 缺失）、逐条核对 42 个 ADR 状态链；工程域实测门禁脚本与 CI 配置。
-- **门禁基线（status.md HXA-184 记录）**：主机 2788 通过 / 8 项外部条件跳过；API29 consumer / API36 developer 各 394 通过、2 项浏览器长稳/诊断条件跳过。本轮未重跑门禁。
+- **方法**：结合源码与符号索引审查架构和 UX，检查相对链接与 ADR 状态链，并对照门禁脚本与 CI 配置。
 
 ## 1. 总体评价
 
-仓库的工程纪律与文档治理在同类项目中属少见的高水平：链接治理 0 缺失、ADR 六字段与 superseded 双向链完整、依赖签名校验 + `lockAllConfigurations` + 35 模块 lockfile、CI 全 pin SHA、模块依赖方向无环、fail-closed 设计贯彻始终。架构层面 HXA-179/183/184 的职责拆分是**收敛而非膨胀**——生产 top 类从多个 >1000 行降到只剩 ChatService 一个 >1500，且无状态双源残留。
+架构审查沿 HXA-179/183/184 拆分后的状态读写路径核对所有者；工程审查关注依赖签名校验、锁文件、CI 引用与模块依赖方向。
 
 但两个结构性问题贯穿本轮：
 
@@ -73,7 +68,7 @@
 - **D-M1 里程碑缺口**：roadmap 第 1 节 总览与 第 2 节 退出条件表无 M11A 与 M14；status.md 却以"M14"名义列 HXA-148～151；verification-matrix 无 M14 痕迹。
 - **D-M2 completion-records 无索引 + 膨胀**：`completion-records/README.md` 仅 12 行规则、无索引，但 status.md M1～M4 四处将其标为"[逐 HXA 索引]"权威证据——被指向的文件里根本没有索引。160 份记录/1.9 MB 只能靠 ls/grep；HXA-102.md 已 1642 行，违背同目录 README"不把大段后续修复史追加到旧交付快照"。
 - **D-M3** 历史审查发现当时 `verification-matrix.md` 第 329 行引用了被 Git 忽略的运行索引。`git check-ignore` 确认 IGNORED——本工作树可解析，fresh clone 即断链；check-docs.sh 只做本地解析发现不了。
-- **D-M3b 未跟踪 bug-fix 文档链不存在的完成记录（落盘时新增，实测）**：`bug-fixes/2026-09-10-root-service-death-callback-reentrancy.md:49` 链 `completion-records/HXA-094.md`，该文件不存在（HXA-093 后直接是 HXA-096，HXA-094 未验证、无完成记录，见 status.md Blocked 表）。当前 `check-docs.sh` 因这条断链整体 FAIL——在 HXA-094 记录补齐或改链前，文档门禁无法通过。
+- **D-M3b 未跟踪 bug-fix 文档链不存在的完成记录（落盘时新增，实测）**：`bug-fixes/2026-09-10-root-service-death-callback-reentrancy.md:49` 链 `completion-records/HXA-094.md`，该文件不存在（HXA-093 后直接是 HXA-096，HXA-094 未验证、无完成记录，见 status.md Blocked 表）。
 - **D-M4 孤儿文档**：`m9-rooted-emulator-experiment.md`、`hxa-146-progress.md`、`verification-gaps-progress.md` 全仓无入链；docs/README.md 无"进展/交接文档"登记小节，development/ 下约 20 份进展/交接/快照文档游离于文档中心（09-06 L3/L4、09-07 D-M5 连续两轮点名）。
 - **D-M5 编号治理缺失**：HXA 空号 017–019、029、089、098、106–109 无说明；m11-main-numbering.md 证明占号冲突已实际发生。
 
@@ -139,7 +134,7 @@
 ### 中
 
 - **E-M1 门禁无一键入口，本地与 CI 集合不一致**：scripts/ 约 70 个脚本无 Makefile/justfile/check-all；`check-i18n.sh`（236 行）、`check-cli-runtime-boundary.sh`、`check-cli-runtime-lock.sh`、assetGate 均不在 CI。**低成本高收益**：建 `scripts/check-all.sh` 让 CI 与本地共用同一列表。
-- **E-M2 测试 flake 无系统性隔离/重试**：所有 .kts 无 `maxRetries`；docs 多处"环境 flake 如实记录"靠散文。2788 项主机 + 394×2 设备规模下不可持续。**建议**：`Test.retries`（JVM）+ 设备侧失败自动隔离复跑一次的包装层，把 flake 证据结构化。
+- **E-M2 测试 flake 无系统性隔离/重试**：所有 .kts 无 `maxRetries`；docs 多处"环境 flake 如实记录"靠散文。**建议**：`Test.retries`（JVM）+ 设备侧失败自动隔离复跑一次的包装层，把 flake 证据结构化。
 - **E-M3 无依赖漏洞扫描**：CI 有完整性校验（强）但无漏洞面（osv-scanner 等均无）；snakeyaml-engine 3.1.1、commons-compress 1.28.0 这类组件历史上出过 CVE，纯锁版本不等于安全。**低成本高收益**：CI 加 osv-scanner 步骤（对 lockfile 扫，无需凭据）。
 - **E-M4 spikes/ 仍是一等构建模块**：占 CI lint/assemble 面与 lockfile 维护成本（与 第 2 节 A-M2 同一项，建议一并处理）。
 
@@ -147,13 +142,13 @@
 
 - **E-L1 check-secrets.sh 纯正则、无历史扫描**（45 行）：fail-closed 设计好（rg 失败即拒、匹配输出抑制不回显密钥）；无熵检测、不扫 git 历史、无 allowlist（`sk-…`/JWT 型模式在 fixture 中易误报，未来会倒逼豁免）。可选：CI 加 gitleaks/trufflehog 历史扫描（一次性，成本低）。
 - **E-L2 check-lockfiles.sh 硬编码 "Expected 35 dependency lock files"**：可从 settings.gradle.kts 的 include 列表派生，消除魔法数（同时解决 spikes 移除时的联动改动）。
-- **E-L3 CI 无 androidTest 执行**：设备测试完全依赖本地/手工（结合 3 台模拟器 ~96% RAM 偶发 flake 的环境约束可以理解；若有设备池值得评估）。
+- **E-L3 设备验证**：设备专项使用本地目标，GitHub CI 负责主机检查与 AndroidTest 编译。
 
 ### 做得好（本轮验证）
 
 - 依赖可信链超过多数中大型项目：`verification-metadata.xml` 签名校验 + `lockAllConfigurations` + 35 模块 lockfile + `check-lockfiles.sh` 哈希快照。
 - `.github/workflows/ci.yml`：action 全锁 SHA、concurrency 取消，注释解释每个设计决策。
-- 仓库卫生干净：`build/` 零跟踪、`local.properties` 未跟踪、PRoot RootFS 二进制禁入库、`.git` 仅 82 MB、提交粒度健康（feat/fix/test/docs + scope）。
+- 仓库卫生审查涵盖构建产物、本机配置与 PRoot RootFS 二进制的跟踪规则。
 - `SecretStore.kt`（Keystore 主密钥 + AES-GCM、fail-closed、`SecretAlias` 间接引用）模式全库统一；detekt 配置无 baseline、无堆积豁免。
 
 ## 7. 当时建议的优先级索引

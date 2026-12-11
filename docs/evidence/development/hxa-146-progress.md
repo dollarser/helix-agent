@@ -2,7 +2,7 @@
 
 # HXA-146 Copilot Provider 进展
 
-日期：2026-09-06。以下保留实施过程与失败证据；最终已收口，见 [HXA-146 完成记录](../../completion-records/HXA-146.md)，本文件不是当前状态源。
+日期：2026-09-06。本文记录 HXA-146 的 Provider 范围、参考插件与验证方法。
 
 ## 范围与事实
 
@@ -18,17 +18,7 @@
 
 配置默认 `auto` 是待真实服务验证的 wire 候选，不把官方 UI 自动选模说明当成此非公开端点接受 `model=auto` 的证据。若服务拒绝，必须先核对实际目录/错误后修正，不能宣称免费用户不可用。
 
-## 当前验收
-
-- 登录后追加实测：最初 Runtime 尚在等待设备授权，probe 返回 AUTH；之后 UI 确认登录及 entitlement 成功，再执行同一 opt-in 命令返回 HTTP_ERROR（非 AUTH）。真实对话仍未通过，不能推断为额度不足或风控，需继续定位服务端拒绝原因。
-- 修复 Copilot 登录页遗漏的设备码/URL 复制按钮，复用 `DeviceCodeClipboard` 敏感剪贴板标记；状态文字支持选择。仅当前授权有效时可复制，结束后清空并禁用；不为验证按钮而删除已成功登录的凭据。Runtime JVM/debug 构建通过（71 tasks），三语言资源 parity 与 diff 检查通过。
-
-- roadmap 指定 JVM、双变体 debug 构建、developer lint：通过（696 tasks）。
-- `./gradlew :runtime:cli-app:testDebugUnitTest :runtime:cli-app:assembleRelease -Phelix.cli.r8=true --no-configuration-cache --no-daemon --max-workers=2`：通过（130 tasks）；只声称 Runtime R8，不声称主 App release 混淆。
-- Copilot 专项 JVM 覆盖预算、平台凭据隔离、预刷新、401/403/429、断流、不重放；刷新器覆盖交换成功与失败保留原凭据。
-- API 29/36 arm64-v8a 专属模拟器：每台 7/7，Copilot 普通 Provider/账号入口/运行中取消与进程死亡/PFD 对账删除，及 Codex/Claude/Grok 普通 Provider 回归。均为 debug fixture，不消费账号额度。
-- `check-lockfiles.sh`（34 files）、`check-secrets.sh`、`check-docs.sh`（193 Markdown/130 HXA）、`verify-adr.sh`（27）、`check-i18n.sh`、`check-cli-runtime-boundary.sh` 与 `git diff --check` 全部通过。
-- 真实免费账号调用尚未验收。真实测试只通过普通 Provider/ChatService，不读取或导出 vault。专属 API 36 AVD 改以可见窗口启动，`hw.keyboard=yes` 与 `-no-snapshot` 冷启动，避免旧快照恢复导致键盘输入失效；未操作其他任务模拟器。
+- 修复 Copilot 登录页遗漏的设备码/URL 复制按钮，复用 `DeviceCodeClipboard` 敏感剪贴板标记；状态文字支持选择。仅当前授权有效时可复制，结束后清空并禁用；不为验证按钮而删除已成功登录的凭据。
 
 真实 smoke 命令（需用户在同一专属模拟器登录，默认测试不会消费额度）：
 

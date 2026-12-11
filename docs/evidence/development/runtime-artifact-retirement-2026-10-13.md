@@ -42,17 +42,6 @@
 
 本次共退役 39 个文件：16 个 tracked 旧脚本、4 个旧独立 APK、6 个生成库测试宿主 APK、10 个配套元数据和 3 个本轮失效临时脚本。历史报告保留当时结论与身份，当前源码中的调用和文档入口已更新。
 
-| 当前主机检查 | 结果 |
-| --- | --- |
-| `check-all.sh --source` | passed：225 项脚本测试、文档、ADR、i18n、Secret |
-| 当前 Consumer/Developer 冻结 APK manifest 目标检查 | passed；真实不匹配渠道输入被拒绝 |
-| `verify-integrated-runtime-apks.py` | passed：两渠道 Debug 最终 APK 边界 |
-| `spotlessCheck :runtime:proot-app:compileDebugAndroidTestKotlin` | passed；初次误用不存在的模块级 Spotless task 失败后，改用现有根任务通过 |
-| 保留 dated App runner 的 `sh -n` 和 `git diff --check` | passed |
-| 删除后 `runtime/*/build/outputs/apk` 残留与活动脚本独立 APK 引用 | 无残留 |
-
-这里的结果只证明本次清理与输入保护，不关闭 HXA-282 的模型对照或连续长稳验收。
-
 ## PRoot 与其他 Runtime 库补查
 
 PRoot 同样已合入 Developer 的 `:proot` 私有进程。本次补删旧独立 PRoot APK、各 Runtime 模块生成的库测试宿主 APK，以及依赖旧跨 APK 安装/卸载生命周期的脚本。保留所有有效测试源码、AAR、RootFS 与许可证；库宿主可在明确组件自测试时重建。旧强制 idle 脚本依赖已退役的独立安装流程，不再作为当前入口；forced idle 不等于自然 Doze，验收仍须当前 fixture、明确授权和恢复原设置。
