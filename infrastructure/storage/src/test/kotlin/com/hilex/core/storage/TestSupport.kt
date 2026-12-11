@@ -1,9 +1,7 @@
 package com.hilex.core.storage
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Test
 
 /** Shared JUnit4 failure helper for the storage unit tests. */
 internal fun assertThrows(
@@ -30,16 +28,4 @@ internal fun assertThrowsAny(
         return
     }
     fail("$message: expected an exception, nothing thrown")
-}
-
-internal fun assertEqualsMessage(
-    message: String,
-    block: () -> Unit,
-) {
-    try {
-        block()
-        fail("$message: expected IllegalArgumentException, nothing thrown")
-    } catch (e: IllegalArgumentException) {
-        assertEquals(message, e.message)
-    }
 }

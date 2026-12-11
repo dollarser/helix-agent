@@ -687,7 +687,7 @@ class WorkspaceArtifactStore(
             } else {
                 usageBytes(trashRef.scopeId)
             }
-        return PurgeOutcome(trashRef.relativePath, usage)
+        return PurgeOutcome(usage)
     }
 
     /** Manual bulk deletion needs the item outcome, without recomputing workspace usage per item. */
@@ -909,6 +909,5 @@ data class TrashRestoreOutcome(
 
 /** Outcome of [WorkspaceArtifactStore.purgeTrashEntry] (HXA-043). */
 data class PurgeOutcome(
-    val purgedRelativePath: String,
     val usageBytesAfter: Long,
 )

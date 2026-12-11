@@ -11,12 +11,11 @@ data class CallTokenAccount(
     val requestBytes: Long,
     val inputTokens: Long? = null,
     val outputTokens: Long? = null,
-    val totalTokens: Long? = null,
     val responseBytes: Long = 0,
 ) {
     init {
         require(
-            listOf(requestBytes, responseBytes, inputTokens, outputTokens, totalTokens)
+            listOf(requestBytes, responseBytes, inputTokens, outputTokens)
                 .none { it != null && it < 0 },
         ) {
             "token accounting values must be >= 0"
@@ -28,9 +27,6 @@ data class CallTokenAccount(
 
     val effectiveOutput: Long
         get() = outputTokens ?: TokenEstimator.estimateTokens(responseBytes)
-
-    val effectiveTotal: Long
-        get() = totalTokens ?: effectiveInput + effectiveOutput
 }
 
 /**
