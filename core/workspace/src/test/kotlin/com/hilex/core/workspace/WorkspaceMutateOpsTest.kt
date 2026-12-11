@@ -2,6 +2,7 @@ package com.hilex.core.workspace
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,8 +123,10 @@ class WorkspaceMutateOpsTest {
                 ref("output/c.txt", scope = "other"),
                 WorkspaceLayout.OUTPUT,
                 false,
+                requireSha256 = false,
             )
         assertEquals("cross", String(Files.readAllBytes(target(b, "output/c.txt"))))
+        assertNull(out.sha256)
         assertTrue("the source stays in its own scope", Files.exists(target(a, "work/a.txt")))
         assertEquals(s.usageBytes("other"), out.usageBytesAfter)
     }
@@ -252,7 +255,15 @@ class WorkspaceMutateOpsTest {
         val b = freshScope("m2b")
         val s = WorkspaceArtifactStore(twoScopeResolver(a, b))
         write(a, "work/a.txt", "cross")
-        s.moveFile(ref("work/a.txt", scope = "ws"), ref("output/c.txt", scope = "other"), WorkspaceLayout.OUTPUT, false)
+        val out =
+            s.moveFile(
+                ref("work/a.txt", scope = "ws"),
+                ref("output/c.txt", scope = "other"),
+                WorkspaceLayout.OUTPUT,
+                false,
+                requireSha256 = false,
+            )
+        assertNull(out.sha256)
         assertEquals("cross", String(Files.readAllBytes(target(b, "output/c.txt"))))
         val srcPath = target(a, "work/a.txt")
         assertFalse("the source is deleted only after the destination is published", Files.exists(srcPath))
@@ -332,7 +343,6 @@ class WorkspaceMutateOpsTest {
         assertEquals("work/sub/a.txt", entry.originalRelativePath)
         assertTrue(WorkspaceArtifactStore.TRASH_ENTRY_NAME.matches(entry.trashName))
         assertEquals(7L, entry.sizeBytes)
-        assertEquals(hex("payload".toByteArray()), entry.sha256)
         assertFalse("the original path is gone", Files.exists(target(root, "work/sub/a.txt")))
         assertEquals("payload", String(Files.readAllBytes(target(root, WorkspaceLayout.TRASH + "/" + entry.trashName))))
     }

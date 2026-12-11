@@ -102,7 +102,7 @@ class WorkspaceArtifactStore(
         // A pre-existing metadata.json is preserved; a missing one is created atomically.
         val metadata = PathResolution.join(root, WorkspaceLayout.METADATA)
         if (!Files.exists(metadata)) {
-            AtomicFileWriter.writeAtomic(metadata, "{}".toByteArray())
+            AtomicFileWriter.writeAtomicBytes(metadata, "{}".toByteArray())
         }
     }
 
@@ -144,11 +144,7 @@ class WorkspaceArtifactStore(
         createOnly: Boolean = false,
         beforeReplace: (() -> Unit)? = null,
     ): WriteOutcome {
-        checkWriteAccess(path.scopeId)
-        require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
-        require(WorkspaceLayout.regionOf(path.relativePath) == region) {
-            "destination must stay inside the $region region"
-        }
+        checkWriteDestination(path, region)
         require(beforeReplace == null || expectedPreviousSha256 != null)
         require(!createOnly || expectedPreviousSha256 == null)
         documents(path)?.let { backend ->
@@ -156,17 +152,7 @@ class WorkspaceArtifactStore(
             if (sink != null && sessionId != null) sink.register(sessionId, outcome.record.copy(purpose = purpose))
             return outcome
         }
-        val root = privateMetadata(path) ?: resolve(path.scopeId)
-        val target = resolveContained(path, root)
-
-        // Quota admission before touching the disk (fail-closed; no temp is created on rejection).
-        if (!externalScope(
-                path.scopeId,
-            )
-        ) {
-            WorkspaceQuota.ensureRoom(root, bytes.size.toLong(), quotaPolicy.maxWorkspaceBytes)
-        }
-
+        val target = localWriteTarget(path, bytes.size)
         val writtenHash =
             AtomicFileWriter.writeAtomic(target, bytes, expectedPreviousSha256, createOnly) {
                 (rootResolver as? PublicationCheckedRoot)?.validatePublication(path, bytes)
@@ -201,6 +187,44 @@ class WorkspaceArtifactStore(
             sink.register(sessionId, record)
         }
         return WriteOutcome(record, probe, usageAfter)
+    }
+
+    /** Writes a workspace file when the caller needs no artifact record. */
+    fun writeFile(
+        path: FileScopePath,
+        bytes: ByteArray,
+        region: String,
+    ) {
+        checkWriteDestination(path, region)
+        val document = documents(path)
+        if (document != null) {
+            document.write(path, bytes, null, null, createOnly = false, beforeReplace = null)
+        } else {
+            AtomicFileWriter.writeAtomicBytes(localWriteTarget(path, bytes.size), bytes) {
+                (rootResolver as? PublicationCheckedRoot)?.validatePublication(path, bytes)
+            }
+        }
+    }
+
+    private fun checkWriteDestination(
+        path: FileScopePath,
+        region: String,
+    ) {
+        checkWriteAccess(path.scopeId)
+        require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
+        require(WorkspaceLayout.regionOf(path.relativePath) == region) {
+            "destination must stay inside the $region region"
+        }
+    }
+
+    private fun localWriteTarget(
+        path: FileScopePath,
+        size: Int,
+    ): Path {
+        val root = privateMetadata(path) ?: resolve(path.scopeId)
+        val target = resolveContained(path, root)
+        if (!externalScope(path.scopeId)) WorkspaceQuota.ensureRoom(root, size.toLong(), quotaPolicy.maxWorkspaceBytes)
+        return target
     }
 
     /**
@@ -427,44 +451,6 @@ class WorkspaceArtifactStore(
     }
 
     /**
-     * Searches the files under a directory referenced by [base] for those whose names contain
-     * [needle] as a case-insensitive substring (HXA-042 `files.search`). Returns matching
-     * [FileScopePath]s relative to [base], at most [maxResults]. A match whose name cannot be a
-     * legal [FileScopePath] (a control character or an over-long reference) is skipped, so one
-     * such file never aborts the search. The walk is depth-first and
-     * bounded by [maxScan] entries total and stops at the caps — a large tree is probed, not
-     * exhausted. Symlinked directories are never followed, so the walk cannot leave [base].
-     * @throws FileNotFoundException when [base] does not exist or is not a directory.
-     * @throws ScopeNotAvailable when the scope cannot be resolved.
-     * @throws PathResolutionError on a forbidden symlink or escaping segment (the [base] itself).
-     */
-    fun search(
-        base: FileScopePath,
-        needle: String,
-        maxResults: Int,
-        maxScan: Int,
-    ): SearchResult {
-        require(needle.isNotEmpty()) { "search needle must be non-empty" }
-        require(maxResults in 1..MAX_SEARCH_RESULTS) { "maxResults must be 1..$MAX_SEARCH_RESULTS (got $maxResults)" }
-        require(maxScan in 1..MAX_SEARCH_SCAN) { "maxScan must be 1..$MAX_SEARCH_SCAN (got $maxScan)" }
-        documents(base.scopeId)?.let { return it.search(base, needle, maxResults, maxScan) }
-        val root = resolve(base.scopeId)
-        val baseDir = resolveContained(base, root)
-        if (!Files.exists(baseDir) || !Files.isDirectory(baseDir)) {
-            throw FileNotFoundException("not a directory: ${base.toModelReference()}")
-        }
-        val needleLower = needle.lowercase()
-        // Relativize against baseDir (not the resolved root) so the result is correct even when
-        // the scope root is itself a symlink (macOS /var -> /private/var): baseDir and the walked
-        // paths come from the same starting object, so relativize is valid.
-        val baseRel = base.relativePath.removeSuffix("/")
-        val prefix = if (baseRel.isEmpty()) "" else "$baseRel/"
-        return Files.walk(baseDir).use { stream ->
-            boundedWalk(stream.iterator(), baseDir, base.scopeId, prefix, needleLower, maxResults, maxScan)
-        }
-    }
-
-    /**
      * Creates a directory referenced by [path] (HXA-042 `files_mkdir`). Intermediate segments are
      * created as needed. Fails closed when the target already exists (a file or a directory) so an
      * accidental `mkdir` never clobbers content. [region], when non-null, must be a writable user
@@ -519,6 +505,7 @@ class WorkspaceArtifactStore(
         dst: FileScopePath,
         region: String,
         overwrite: Boolean,
+        requireSha256: Boolean = true,
     ): CopyMoveOutcome {
         checkWriteAccess(dst.scopeId)
         require(WorkspaceLayout.isRegion(region)) { "destination region must be one of ${WorkspaceLayout.regions}" }
@@ -540,10 +527,10 @@ class WorkspaceArtifactStore(
         val size = Files.size(source)
         val sha =
             if (overwritten && Files.isSameFile(source, target)) {
-                AtomicFileWriter.sha256Hex(source)
+                receiptSha256(source, requireSha256)
             } else {
                 if (!externalScope(dst.scopeId)) WorkspaceQuota.ensureRoom(dstRoot, size, quotaPolicy.maxWorkspaceBytes)
-                streamCopyAndHash(source, target)
+                streamCopy(source, target, requireSha256)
             }
         return CopyMoveOutcome(dst.relativePath, size, sha, usageBytes(dst.scopeId), overwritten)
     }
@@ -593,6 +580,7 @@ class WorkspaceArtifactStore(
         dst: FileScopePath,
         region: String,
         overwrite: Boolean,
+        requireSha256: Boolean = true,
     ): CopyMoveOutcome {
         checkWriteAccess(dst.scopeId)
         checkWriteAccess(src.scopeId)
@@ -617,13 +605,13 @@ class WorkspaceArtifactStore(
             return CopyMoveOutcome(
                 dst.relativePath,
                 size,
-                AtomicFileWriter.sha256Hex(source),
+                receiptSha256(source, requireSha256),
                 usageBytes(dst.scopeId),
                 true,
             )
         }
         if (srcRoot == dstRoot) {
-            val sha = AtomicFileWriter.sha256Hex(source)
+            val sha = receiptSha256(source, requireSha256)
             if (overwritten) {
                 try {
                     Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -642,7 +630,7 @@ class WorkspaceArtifactStore(
         // Cross-scope: publish into the destination scope (quota-gated) before the source is
         // deleted, so the source can never be lost to an admission failure.
         if (!externalScope(dst.scopeId)) WorkspaceQuota.ensureRoom(dstRoot, size, quotaPolicy.maxWorkspaceBytes)
-        val sha = streamCopyAndHash(source, target)
+        val sha = streamCopy(source, target, requireSha256)
         // Publication cannot be rolled back safely: an overwritten destination is already gone.
         try {
             deleteMovedSource(source)
@@ -785,30 +773,36 @@ class WorkspaceArtifactStore(
         return PathResolution.resolveWithinRoot(base, PathResolution.join(base, relative), linkPolicy)
     }
 
+    private fun receiptSha256(
+        source: Path,
+        required: Boolean,
+    ): String? = if (required) AtomicFileWriter.sha256Hex(source) else null
+
     /**
      * Streams [source] into [target] through the writer's temp+fsync+rename path, hashing on the
      * way, so a quota-sized file is never held whole in memory (a full `readAllBytes` of a
      * 1 GiB file would OOM the process; the disk quota does not bound heap allocation).
      * Any failure deletes the temp and publishes nothing.
-     * @return the SHA-256 (hex) of the bytes as written.
+     * @return the SHA-256 (hex) of the bytes as written when requested.
      */
-    private fun streamCopyAndHash(
+    private fun streamCopy(
         source: Path,
         target: Path,
-    ): String {
-        val digest = MessageDigest.getInstance("SHA-256")
+        requireSha256: Boolean,
+    ): String? {
+        val digest = if (requireSha256) MessageDigest.getInstance("SHA-256") else null
         AtomicFileWriter.writeAtomicStream(target) { out ->
             Files.newInputStream(source).use { input ->
                 val buffer = ByteArray(COPY_CHUNK_SIZE)
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    digest.update(buffer, 0, n)
+                    digest?.update(buffer, 0, n)
                     out.write(buffer, 0, n)
                 }
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest?.digest()?.joinToString("") { "%02x".format(it) }
     }
 
     /**
@@ -852,13 +846,7 @@ class WorkspaceArtifactStore(
     private fun newArtifactId(): String = "art_" + UUID.randomUUID().toString().replace("-", "")
 
     companion object {
-        /** Hard ceiling on `files.search` matches returned in one call. */
-        const val MAX_SEARCH_RESULTS: Int = 512
-
-        /** Hard ceiling on total entries walked by one `files.search` call. */
-        const val MAX_SEARCH_SCAN: Int = 20_000
-
-        /** Copy chunk for [streamCopyAndHash] (a whole file never sits in memory at once). */
+        /** Copy chunk for [streamCopy] (a whole file never sits in memory at once). */
         const val COPY_CHUNK_SIZE: Int = 64 * 1024
 
         /**
@@ -867,65 +855,6 @@ class WorkspaceArtifactStore(
          * ([decodeTrashPath]) so a restore needs no sidecar record.
          */
         val TRASH_ENTRY_NAME: Regex = Regex("""^(\d{13})-([0-9a-f]{8})__(.+)$""")
-    }
-}
-
-/**
- * Bounded depth-first name walk used by [WorkspaceArtifactStore.search]: consumes [it] and stops
- * after [maxScan] entries or [maxResults] matches, whichever comes first. Reports
- * [SearchResult.truncated] when a cap stopped the walk while further entries (and possibly
- * matches) remain. The walked paths are relativized against [baseDir] by the caller's prefix; a
- * match whose name is not a legal [FileScopePath] is skipped so the search never aborts on it.
- */
-private fun boundedWalk(
-    it: Iterator<Path>,
-    baseDir: Path,
-    scopeId: String,
-    prefix: String,
-    needleLower: String,
-    maxResults: Int,
-    maxScan: Int,
-): SearchResult {
-    val matches = mutableListOf<FileScopePath>()
-    var scanned = 0
-    var truncated = false
-    while (scanned < maxScan && it.hasNext()) {
-        val p = it.next()
-        scanned++
-        val ref = candidateRef(p, baseDir, scopeId, prefix, needleLower)
-        if (ref != null) {
-            matches += ref
-            if (matches.size >= maxResults) {
-                truncated = true
-                break
-            }
-        }
-    }
-    if (!truncated && it.hasNext()) truncated = true
-    return SearchResult(matches, truncated)
-}
-
-/**
- * The [FileScopePath] for [p] when its name is a case-insensitive match for [needleLower], else
- * null. A match whose reference is not a legal [FileScopePath] (a C0/C1 control character in a
- * segment, or over the canonical length bound) is unaddressable and also reports null: it is
- * skipped so the remaining valid matches survive (fail-safe; the consumer scope never yields such
- * names, so this guards only a hostile all-files scope).
- */
-@Suppress("SwallowedException") // an unaddressable match is skipped, not a bug
-private fun candidateRef(
-    p: Path,
-    baseDir: Path,
-    scopeId: String,
-    prefix: String,
-    needleLower: String,
-): FileScopePath? {
-    val isMatch = p != baseDir && p.fileName.toString().contains(needleLower, ignoreCase = true)
-    if (!isMatch) return null
-    return try {
-        FileScopePath(scopeId, prefix + baseDir.relativize(p).joinToString("/"))
-    } catch (e: IllegalArgumentException) {
-        null
     }
 }
 
@@ -949,12 +878,6 @@ data class ListResult(
     val truncated: Boolean,
 )
 
-/** Bounded matches from [WorkspaceArtifactStore.search] (HXA-042 `files.search`). */
-data class SearchResult(
-    val matches: List<FileScopePath>,
-    val truncated: Boolean,
-)
-
 /** Outcome of a successful [WorkspaceArtifactStore.writeArtifact]. */
 data class WriteOutcome(
     val record: WorkspaceArtifactStore.ArtifactRecord,
@@ -966,7 +889,7 @@ data class WriteOutcome(
 data class CopyMoveOutcome(
     val destinationRelativePath: String,
     val sizeBytes: Long,
-    val sha256: String,
+    val sha256: String?,
     val usageBytesAfter: Long,
     val overwritten: Boolean,
 )
@@ -976,7 +899,6 @@ data class TrashEntry(
     val originalRelativePath: String,
     val trashName: String,
     val sizeBytes: Long,
-    val sha256: String,
 )
 
 /** Outcome of [WorkspaceArtifactStore.restoreFromTrash] (HXA-043). */

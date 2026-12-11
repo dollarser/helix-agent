@@ -20,6 +20,12 @@ interface DocumentStorage : DocumentReadAccess {
 
     override fun list(directory: String): List<File>
 
+    /** Inspect a fresh prefix of each file and finish reading only possible matches. */
+    fun candidates(
+        directory: String,
+        include: (name: String, prefix: ByteArray, count: Int) -> Boolean,
+    ): List<File> = list(directory).filter { include(it.name, it.bytes, minOf(it.bytes.size, DOCUMENT_PREFIX_BYTES)) }
+
     fun references(directory: String): List<String>
 
     data class Entry(
@@ -113,4 +119,26 @@ interface DocumentPendingCleanup {
 /** Explicit user open/share capability; private Agent history does not expose a URI. */
 interface DocumentShareAccess {
     fun shareReference(reference: String): String
+}
+
+internal const val DOCUMENT_PREFIX_BYTES = 4096
+
+internal fun java.io.InputStream.readDocumentBytes(
+    include: ((ByteArray, Int) -> Boolean)?,
+    checkSize: (Int) -> Unit,
+): ByteArray? {
+    val buffer = ByteArray(if (include == null) DEFAULT_BUFFER_SIZE else DOCUMENT_PREFIX_BYTES)
+    val output = java.io.ByteArrayOutputStream()
+    var inspect = include != null
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        checkSize(output.size() + count)
+        if (inspect) {
+            if (include?.invoke(buffer, count) == false) return null
+            inspect = false
+        }
+        output.write(buffer, 0, count)
+    }
+    return output.toByteArray()
 }

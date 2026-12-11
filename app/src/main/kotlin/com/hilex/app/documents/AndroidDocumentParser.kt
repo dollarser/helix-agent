@@ -69,7 +69,7 @@ internal class AndroidDocumentParser(
                     putString("operation", operation)
                     putInt("page", DocumentIntegerArguments.read(call.args, "page", 1))
                     putInt("textOffset", DocumentIntegerArguments.read(call.args, "offset", 0))
-                    putInt("textLimit", DocumentIntegerArguments.read(call.args, "limit", DocumentLimits.TEXT))
+                    putInt("textLimit", DocumentIntegerArguments.textLimit(call.args))
                     putInt("startBlock", DocumentIntegerArguments.read(call.args, "startBlock", 1))
                     putInt("startSlide", DocumentIntegerArguments.read(call.args, "startSlide", 1))
                     putString("imageId", call.args["imageId"]?.jsonPrimitive?.content)

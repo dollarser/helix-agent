@@ -1,6 +1,7 @@
 package com.hilex.app.files
 
 import com.hilex.app.R
+import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.ScopeNotAvailable
 import com.hilex.core.workspace.ScopeRootResolver
 import com.hilex.core.workspace.WorkspaceArtifactStore
@@ -176,6 +177,10 @@ class FileManagerServiceSafTest {
         safGrantStore.grant(tree, "Docs")
         val reader = FakeReader(mapOf("notes.txt" to "hello world".toByteArray()), emptySet())
         val service = makeService(liveCheck(tree), reader)
+        val entry = service.libraryFileEntry(FileScopePath(safScope, "notes.txt"))
+        assertEquals(11L, entry.sizeBytes)
+        assertEquals(123L, entry.mtimeEpochMillis)
+        assertEquals(0, reader.readCount)
         assertEquals("hello world", service.previewText(safScope, "notes.txt"))
         val info = service.fileInfo(safScope, "notes.txt")
         assertEquals(11L, info.sizeBytes)
@@ -270,6 +275,9 @@ class FileManagerServiceSafTest {
         private val files: Map<String, ByteArray>,
         private val dirs: Set<String>,
     ) : SafTreeReader {
+        var readCount = 0
+            private set
+
         private val all: List<String> get() = (files.keys + dirs).toList()
 
         override fun list(
@@ -297,6 +305,7 @@ class FileManagerServiceSafTest {
             offset: Long,
             maxBytes: Long,
         ): ByteArray {
+            readCount++
             val bytes = files[relativePath] ?: throw FileNotFoundException("not found: $relativePath")
             val start = offset.toInt()
             if (start >= bytes.size) return ByteArray(0)

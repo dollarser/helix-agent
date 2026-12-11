@@ -79,17 +79,6 @@ class FileContentStore(
         return ref
     }
 
-    /** Bounded binary IO is staged outside publication; callers retain ownership of [source]. */
-    fun writeBinary(
-        source: java.io.InputStream,
-        maxBytes: Long,
-        checkActive: () -> Unit,
-    ): ContentRef =
-        stageBinary().use { staged ->
-            staged.copyFrom(source, maxBytes, checkActive)
-            staged.publish(checkActive) { it }
-        }
-
     internal fun stageBinary(): BinaryContentStaging = BinaryContentStaging(this)
 
     /** Only trusted composition receives a file; workers receive a duplicated read-only FD. */

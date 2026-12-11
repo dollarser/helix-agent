@@ -1,10 +1,12 @@
 package com.hilex.tools.files
 
+import com.hilex.core.model.Hex
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.SymlinkEscapesRoot
 import com.hilex.core.workspace.SymlinkInPath
 import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -23,6 +25,7 @@ internal class WorkspaceSearch(
     private val store: WorkspaceArtifactStore,
     private val call: ExecutableToolCall,
     private val content: Boolean,
+    private val digest: (ByteArray) -> String = { Hex.encode(MessageDigest.getInstance("SHA-256").digest(it)) },
 ) {
     private val base = requireNotNull(filesMetaToolsParsePath(call.args))
     private val pattern = call.args["pattern"]?.jsonPrimitive?.content ?: "**/*"
@@ -32,8 +35,8 @@ internal class WorkspaceSearch(
             ?.content
             .orEmpty()
     private val ignoreCase = call.args["ignoreCase"]?.jsonPrimitive?.booleanOrNull ?: false
-    private val skip = filesMetaToolsIntArg(call.args, "offset") ?: 0
-    private val limit = filesMetaToolsIntArg(call.args, "maxResults") ?: 40
+    private val skip = call.args["offset"]?.let { requireNotNull(ToolJsonNumbers.intOrNull(it)) } ?: 0
+    private val limit = requireNotNull(call.args.requestedWindow("maxResults", 40, 100))
     private val excludes = (call.args["exclude"] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
     private val matches = mutableListOf<JsonObject>()
     private var seen = 0
@@ -55,7 +58,7 @@ internal class WorkspaceSearch(
     private fun validateSearch() {
         require(pattern.isNotBlank() && pattern.length <= 256)
         require(!content || (query.isNotEmpty() && query.length <= 256 && '\n' !in query && '\r' !in query))
-        require(skip in 0..SearchToolContract.MAX_OFFSET && limit in 1..100 && excludes.size <= 8)
+        require(skip in 0..SearchToolContract.MAX_OFFSET && excludes.size <= 8)
         require(store.stat(base).isDirectory) { "Search root is not a directory" }
         PathGlob.matches(pattern, "", ignoreCase)
         excludes.forEach { PathGlob.matches(it, "", ignoreCase) }
@@ -206,13 +209,14 @@ internal class WorkspaceSearch(
             omitted++
             return
         }
-        val hash = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+        val hash = lazy(LazyThreadSafetyMode.NONE) { digest(data) }
         text.lineSequence().forEachIndexed { index, line ->
             checkpoint()
             val column = line.indexOf(query, ignoreCase = ignoreCase)
-            if (!more && column >= 0) {
+            if (column >= 0) {
                 val start = (column - 80).coerceAtLeast(0)
                 emit(path, index + 1, line.drop(start).take(240), hash)
+                if (more) return
             }
         }
     }
@@ -221,7 +225,7 @@ internal class WorkspaceSearch(
         path: FileScopePath,
         line: Int?,
         text: String?,
-        hash: String?,
+        hash: Lazy<String>?,
     ) {
         if (seen++ < skip) return
         if (matches.size == limit) {
@@ -234,7 +238,7 @@ internal class WorkspaceSearch(
                 put("path", JsonPrimitive(path.referenceRelativeTo(base)))
                 if (line != null) put("line", JsonPrimitive(line))
                 if (text != null) put("text", JsonPrimitive(text))
-                if (hash != null) put("sha256", JsonPrimitive(hash))
+                if (hash != null) put("sha256", JsonPrimitive(hash.value))
                 put("versionKnown", JsonPrimitive(hash != null))
             }
     }

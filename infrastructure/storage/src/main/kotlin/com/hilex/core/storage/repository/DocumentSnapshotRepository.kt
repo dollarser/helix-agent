@@ -76,7 +76,8 @@ class DocumentSnapshotRepository(
         val entity = dao.find(session, reference) ?: throw Unavailable("REF_EXPIRED")
         // Revalidate the current source backend/grant; never use cached content as a bearer grant.
         open(entity.sourcePath).use { }
-        file(session, reference, checkActive)
+        // The parser obtains the body through file(), which verifies it at handoff.
+        checkActive()
         return entity
     }
 

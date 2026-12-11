@@ -86,37 +86,6 @@ internal class DocumentWorkspaceOperations(
         }
     }
 
-    @Suppress("ReturnCount", "NestedBlockDepth") // Bounded traversal stops at either independent resource limit.
-    fun search(
-        base: FileScopePath,
-        needle: String,
-        maxResults: Int,
-        maxScan: Int,
-    ): SearchResult {
-        val pending = java.util.ArrayDeque<FileScopePath>()
-        pending.add(base)
-        val matches = mutableListOf<FileScopePath>()
-        var scanned = 0
-        while (pending.isNotEmpty()) {
-            val directory = pending.removeFirst()
-            for (name in backend.children(directory.relativePath).sorted()) {
-                if (name == WorkspaceLayout.HELIX) continue
-                if (++scanned > maxScan) return SearchResult(matches, true)
-                val child =
-                    FileScopePath(
-                        base.scopeId,
-                        listOf(directory.relativePath, name).filter(String::isNotEmpty).joinToString("/"),
-                    )
-                if (name.contains(needle, ignoreCase = true)) {
-                    if (matches.size >= maxResults) return SearchResult(matches, true)
-                    matches += child
-                }
-                if (backend.stat(child.relativePath)?.directory == true) pending.add(child)
-            }
-        }
-        return SearchResult(matches, false)
-    }
-
     @Suppress("TooGenericExceptionCaught", "ThrowsCount") // Preserve every provider failure as mutation uncertainty.
     fun write(
         path: FileScopePath,

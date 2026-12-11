@@ -10,38 +10,23 @@ import com.hilex.core.workspace.FileScopePath
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.PublishedToolImage
-import com.hilex.tools.framework.ToolBinding
-import com.hilex.tools.framework.ToolDescriptor
-import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolImagePublication
-import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
-import com.hilex.tools.framework.VisualPreparationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.float
 import kotlinx.serialization.json.int
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -107,7 +92,7 @@ class DocumentToolsTest {
         val descriptor = DocumentTools.descriptor("read")
         val input =
             Json.parseToJsonElement(
-                """{"documentRef":"ref","page":57,"offset":25000,"limit":1000}""",
+                """{"documentRef":"ref","page":57,"offset":25000,"limit":1e30}""",
             )
         assertEquals(
             com.hilex.tools.framework.ToolSchemaValidation.Valid,

@@ -18,10 +18,11 @@ internal fun filesMetaToolsParsePath(args: JsonObject): FileScopePath? {
     return runCatching { FileScopePath.fromModelReference(ref) }.getOrNull()
 }
 
-internal fun filesMetaToolsIntArg(
-    args: JsonObject,
+internal fun JsonObject.requestedWindow(
     key: String,
-): Int? = ToolJsonNumbers.intOrNull(args[key])
+    default: Int,
+    maximum: Int,
+): Int? = if (key in this) ToolJsonNumbers.positiveWindowOrNull(this[key], maximum) else default
 
 internal fun filesMetaToolsStr(
     maxLength: Int,
@@ -35,14 +36,14 @@ internal fun filesMetaToolsStr(
 
 internal fun filesMetaToolsIntObject(
     min: Int,
-    max: Int,
+    max: Int?,
     default: Int,
     description: String,
 ): JsonObject =
     buildJsonObject {
         put("type", JsonPrimitive("integer"))
         put("minimum", JsonPrimitive(min))
-        put("maximum", JsonPrimitive(max))
+        max?.let { put("maximum", JsonPrimitive(it)) }
         put("default", JsonPrimitive(default))
         put("description", JsonPrimitive(description))
     }

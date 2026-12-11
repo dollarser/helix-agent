@@ -168,12 +168,14 @@ class ReadToolTest {
     fun suppliedInvalidWindowNeverFallsBackToDefault() {
         val root = root()
         val path = write(root, "work/numbers.txt", "abcdef".toByteArray())
-        for (key in listOf("offset", "maxBytes")) {
-            for (token in listOf("null", "true", "[]", "{}", "\"2\"", "1.5", "9223372036854775808", "1e10001")) {
+        for (key in listOf("offset", "maxBytes", "maxEntries")) {
+            val target = if (key == "maxEntries") FileScopePath("ws", "work") else path
+            val boundary = if (key == "offset") "9223372036854775808" else "0"
+            for (token in listOf("null", "true", "[]", "{}", "\"2\"", "1.5", "-1", "1e10001", boundary)) {
                 val args =
                     kotlinx.serialization.json.Json
                         .parseToJsonElement(
-                            """{"path":"${path.toModelReference()}","$key":$token}""",
+                            """{"path":"${target.toModelReference()}","$key":$token}""",
                         ).jsonObject
                 assertTrue(
                     "$key=$token",
@@ -241,6 +243,24 @@ class ReadToolTest {
         val bigOut = json(read(root, big))
         assertEquals(1024L * 1024L, num(bigOut, "windowLength"))
         assertEquals(false, flag(bigOut, "eof"))
+    }
+
+    @Test
+    fun oversizedByteWindowReturnsActualCappedPageAndContinuation() {
+        val root = root()
+        val cap = ReadTool.DEFAULT_MAX_BYTES
+        val path = write(root, "work/large.txt", ByteArray(cap.toInt() + 1) { 65 })
+        val args =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(
+                    """{"path":"${path.toModelReference()}","maxBytes":1e50}""",
+                ).jsonObject
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(ReadTool.descriptor().inputSchema, args))
+        val out = json(ReadTool.executor(store(root)).execute(call(args)))
+        assertEquals(cap, num(out, "windowLength"))
+        assertEquals(cap, num(out, "nextOffset"))
+        assertEquals(false, flag(out, "eof"))
+        assertEquals("A", str(json(read(root, path, offset = num(out, "nextOffset"))), "text"))
     }
 
     // ── 10 MiB chunking ─────────────────────────────────────────────────────────────────

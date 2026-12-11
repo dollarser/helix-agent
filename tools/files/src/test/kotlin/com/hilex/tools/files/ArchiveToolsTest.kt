@@ -382,6 +382,17 @@ class ArchiveToolsTest {
     }
 
     @Test
+    fun extractionChecksQuotaBeforeReplacingAMember() {
+        val root = freshScope("extract-quota")
+        writeBytes(root, "input/x.zip", ArchiveTestFixtures.zipWithEntry("a.txt", ByteArray(32)))
+        write(root, "work/out/a.txt", "original")
+        val tiny = WorkspaceArtifactStore(ScopeRootResolver { root }, WorkspaceQuotaPolicy(16L))
+        val detail = failed(extractExec(tiny, extractArgs("scope:ws:input/x.zip", "scope:ws:work/out")))
+        assertTrue(detail.contains("quota"))
+        assertEquals("original", String(Files.readAllBytes(root.resolve("work/out/a.txt"))))
+    }
+
+    @Test
     fun aQuotaExceedingArchiveFailsClosedAndWritesNothing() {
         val a = freshScope("a18a")
         val b = tmp.newFolder("a18b").toPath()

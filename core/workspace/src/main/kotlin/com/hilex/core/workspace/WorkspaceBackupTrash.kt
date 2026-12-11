@@ -42,7 +42,7 @@ internal class WorkspaceBackupTrash(
         } catch (failure: Exception) {
             throw WorkspaceMutationUncertain(failure)
         }
-        return TrashEntry(path.relativePath, name, bytes.size.toLong(), hash)
+        return TrashEntry(path.relativePath, name, bytes.size.toLong())
     }
 
     fun restore(ref: FileScopePath): TrashRestoreOutcome {
@@ -88,7 +88,7 @@ internal class WorkspaceBackupTrash(
         hash: String,
     ) {
         Files.createDirectories(receiptFile(name).parent)
-        AtomicFileWriter.writeAtomic(receiptFile(name), "$phase\n$hash".toByteArray())
+        AtomicFileWriter.writeAtomicBytes(receiptFile(name), "$phase\n$hash".toByteArray())
     }
 
     private fun receiptFile(name: String): Path = directory.resolveSibling("trash-receipts").resolve(name)

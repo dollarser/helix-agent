@@ -12,6 +12,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -76,7 +77,7 @@ class AppBackupArchive(
                 val name = descriptor.getValue("path").jsonPrimitive.content
                 zip.putNextEntry(ZipEntry(name))
                 files.getValue(name).inputStream().use { input ->
-                    val observed = copy(input, zip, limit(name), checkActive)
+                    val observed = copyAndHash(input, zip, limit(name), checkActive)
                     check(observed.first == descriptor.getValue("size").jsonPrimitive.long)
                     check(
                         observed.second == descriptor.getValue("sha256").jsonPrimitive.content,
@@ -107,11 +108,11 @@ class AppBackupArchive(
                 require(name !in files && files.size <= limits.entries)
                 val file = File(staging, files.size.toString())
                 val maximum = remainingLimit(name, content, metadata)
-                val observed = file.outputStream().use { copy(zip, it, maximum, checkActive) }
+                val copied = file.outputStream().use { copy(zip, it, maximum, checkActive) }
                 if (name.startsWith("blobs/")) {
-                    content += observed.first
+                    content += copied
                 } else if (name != "manifest.json") {
-                    metadata += observed.first
+                    metadata += copied
                 }
                 files[name] = file
                 zip.closeEntry()
@@ -188,13 +189,23 @@ class AppBackupArchive(
         name in setOf("state.json", "credentials.enc") ||
             name.matches(Regex("blobs/[0-9a-f]{64}"))
 
-    private fun copy(
+    private fun copyAndHash(
         input: InputStream,
         output: OutputStream,
         maximum: Long,
         checkActive: () -> Unit,
     ): Pair<Long, String> {
         val digest = MessageDigest.getInstance("SHA-256")
+        val count = copy(DigestInputStream(input, digest), output, maximum, checkActive)
+        return count to digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun copy(
+        input: InputStream,
+        output: OutputStream,
+        maximum: Long,
+        checkActive: () -> Unit,
+    ): Long {
         val buffer = ByteArray(8192)
         var count = 0L
         while (true) {
@@ -203,10 +214,9 @@ class AppBackupArchive(
             if (size < 0) break
             require(size > 0 && size <= maximum - count) { "BACKUP_SIZE_LIMIT" }
             output.write(buffer, 0, size)
-            digest.update(buffer, 0, size)
             count += size
         }
-        return count to digest.digest().joinToString("") { "%02x".format(it) }
+        return count
     }
 
     private val discard =
@@ -225,7 +235,7 @@ class AppBackupArchive(
         checkActive: () -> Unit,
     ): String =
         file.inputStream().use {
-            copy(it, discard, Long.MAX_VALUE, checkActive).second
+            copyAndHash(it, discard, Long.MAX_VALUE, checkActive).second
         }
 }
 

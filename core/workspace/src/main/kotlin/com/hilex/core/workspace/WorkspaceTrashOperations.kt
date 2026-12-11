@@ -28,11 +28,10 @@ internal class WorkspaceTrashOperations(
             }
         }
         val size = Files.size(source)
-        val sha = AtomicFileWriter.sha256Hex(source)
         val entryDir = PathResolution.join(root, WorkspaceLayout.TRASH)
         val entryName = uniqueTrashEntryName(entryDir, path.parent.relativePath)
         Files.move(parent, entryDir.resolve(entryName), StandardCopyOption.ATOMIC_MOVE)
-        return TrashEntry(path.parent.relativePath, entryName, size, sha)
+        return TrashEntry(path.parent.relativePath, entryName, size)
     }
 
     /**
@@ -53,11 +52,10 @@ internal class WorkspaceTrashOperations(
             throw FileNotFoundException("not a regular file: ${path.toModelReference()}")
         }
         val size = Files.size(source)
-        val sha = AtomicFileWriter.sha256Hex(source)
         val entryDir = PathResolution.join(root, WorkspaceLayout.TRASH)
         val entryName = uniqueTrashEntryName(entryDir, path.relativePath)
         Files.move(source, entryDir.resolve(entryName), StandardCopyOption.ATOMIC_MOVE)
-        return TrashEntry(path.relativePath, entryName, size, sha)
+        return TrashEntry(path.relativePath, entryName, size)
     }
 
     /**

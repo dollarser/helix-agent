@@ -603,6 +603,26 @@ class FileManagerService internal constructor(
         }
 
     @Synchronized
+    internal fun libraryFileEntry(path: FileScopePath): FileEntry {
+        val (size, modified) =
+            when {
+                isRoot(path.scopeId) -> {
+                    rootOperations?.stat(path.relativePath)?.let { it.size to 0L } ?: (-1L to -1L)
+                }
+
+                isSaf(path.scopeId) -> {
+                    val reader = verifySaf(path.scopeId, SafAccessMode.READ).reader
+                    reader.stat(path.scopeId, path.relativePath).let { it.sizeBytes to it.mtimeEpochMillis }
+                }
+
+                else -> {
+                    store.stat(path).let { it.sizeBytes to it.mtimeEpochMillis }
+                }
+            }
+        return FileEntry(path.name, path.relativePath, false, size, modified)
+    }
+
+    @Synchronized
     fun fileInfo(
         scopeId: String,
         relativePath: String,
@@ -802,9 +822,10 @@ class FileManagerService internal constructor(
                         dst,
                         region,
                         overwrite,
+                        requireSha256 = false,
                     )
                 } else {
-                    store.copyFile(src, dst, region, overwrite)
+                    store.copyFile(src, dst, region, overwrite, requireSha256 = false)
                 }
             FileOpResult.Ok(out.destinationRelativePath, out.overwritten)
         } catch (e: FileAlreadyExistsException) {

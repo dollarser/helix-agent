@@ -4,14 +4,13 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
@@ -20,7 +19,6 @@ import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
@@ -31,13 +29,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Explicit keyless local model, generated documents, independent answers and original-byte checks. */
+/** Built-in inference on generated documents, with independent answers and original-byte checks. */
 class DocumentModelDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val c get() = app.appContainer
@@ -49,31 +46,14 @@ class DocumentModelDeviceTest {
     @Suppress("LongMethod") // One owned provider/session; cleanup joins physical execution before deleting its fixture.
     private fun summarize(format: String) =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            assumeTrue(args.containsKey("documentModelPort"))
-            val port = requireNotNull(args.getString("documentModelPort")).toInt()
-            require(port in 1..65535)
-            val model = requireNotNull(args.getString("documentModel"))
-            require(model.isNotBlank())
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             val previous = c.runControlStore.current
 
             val originalSession = c.chatService.screen.value.openSessionId
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        "generic-openai",
-                        "Document fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var cleanupSession: String? = null
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 val session = c.chatService.createSession("Document $format fixture", provider, model)
                 cleanupSession = session
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
@@ -155,7 +135,6 @@ class DocumentModelDeviceTest {
                     c.chatService.closeSession()
                     c.storage.deleteSessionPermanently(session)
                 }
-                c.providerService.delete(provider)
                 c.runControlStore.setMode(previous.mode)
                 c.runControlStore.setReasoning(previous.reasoning)
                 c.runControlStore.setBudgets(previous.budgets)

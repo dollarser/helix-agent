@@ -40,14 +40,25 @@ class MediaStoreDocuments(
         namespaceLock = locks.computeIfAbsent(receipt) { Any() }
     }
 
-    override fun list(directory: String): List<DocumentStorage.File> =
+    override fun list(directory: String): List<DocumentStorage.File> = listDocuments(directory, null)
+
+    override fun candidates(
+        directory: String,
+        include: (String, ByteArray, Int) -> Boolean,
+    ): List<DocumentStorage.File> = listDocuments(directory, include)
+
+    private fun listDocuments(
+        directory: String,
+        include: ((String, ByteArray, Int) -> Boolean)?,
+    ): List<DocumentStorage.File> =
         operation {
             var total = 0L
             listEntries(directory).mapNotNull { entry ->
-                readIfPresent(entry.reference, MAX_TEXT_BYTES)?.also {
-                    total += it.bytes.size
+                val before = total
+                readIfPresent(entry.reference, MAX_TEXT_BYTES, include = include, checkSize = { size ->
+                    total = before + size
                     check(total <= MAX_CATALOG_BYTES) { "DOCUMENT_CATALOG_SIZE_LIMIT" }
-                }
+                })
             }
         }
 
@@ -89,22 +100,29 @@ class MediaStoreDocuments(
         reference: String,
         maxBytes: Int,
         expectedDirectory: String? = null,
-    ): DocumentStorage.File {
+    ): DocumentStorage.File = requireNotNull(readCandidate(reference, maxBytes, expectedDirectory, null) {})
+
+    private fun readCandidate(
+        reference: String,
+        maxBytes: Int,
+        expectedDirectory: String?,
+        include: ((String, ByteArray, Int) -> Boolean)?,
+        checkSize: (Int) -> Unit,
+    ): DocumentStorage.File? {
         require(maxBytes in 1..MAX_FILE_BYTES)
         val uri = uri(reference)
         val name = metadata(uri, expectedDirectory).first
         val bytes =
             requireNotNull(resolver.openInputStream(uri)).use { input ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (output.size() + count > maxBytes) throw RowConflict(reference, "DOCUMENT_SIZE_LIMIT")
-                    output.write(buffer, 0, count)
+                input.readDocumentBytes(
+                    include?.let { test ->
+                        { prefix, count -> test(name, prefix, count) }
+                    },
+                ) { size ->
+                    if (size > maxBytes) throw RowConflict(reference, "DOCUMENT_SIZE_LIMIT")
+                    checkSize(size)
                 }
-                output.toByteArray()
-            }
+            } ?: return null
         return DocumentStorage.File(reference, name, bytes, DocumentStorage.hash(bytes))
     }
 
@@ -128,7 +146,7 @@ class MediaStoreDocuments(
             try {
                 requireNotNull(resolver.openOutputStream(target, "w")).use { it.write(bytes) }
                 val written = readFile(reference, MAX_FILE_BYTES)
-                check(written.hash == DocumentStorage.hash(bytes)) { "DOCUMENT_WRITE_UNVERIFIED" }
+                check(written.bytes.contentEquals(bytes)) { "DOCUMENT_WRITE_UNVERIFIED" }
                 val record =
                     Properties().apply {
                         setProperty("format", "1")
@@ -139,7 +157,7 @@ class MediaStoreDocuments(
                     }
                 Files.createDirectories(receipt.parent)
                 val output = ByteArrayOutputStream().also { record.store(it, null) }
-                AtomicFileWriter.writeAtomic(receipt, output.toByteArray())
+                AtomicFileWriter.writeAtomicBytes(receipt, output.toByteArray())
                 prepared = true
                 recover()
                 check(draftRecords().none { it.second.getProperty("new") == reference }) { "DOCUMENT_CONFLICT_RELOAD" }
@@ -432,9 +450,11 @@ class MediaStoreDocuments(
         reference: String,
         maxBytes: Int = MAX_FILE_BYTES,
         expectedDirectory: String? = null,
+        include: ((String, ByteArray, Int) -> Boolean)? = null,
+        checkSize: (Int) -> Unit = {},
     ): DocumentStorage.File? =
         try {
-            readFile(reference, maxBytes, expectedDirectory)
+            readCandidate(reference, maxBytes, expectedDirectory, include, checkSize)
         } catch (missing: java.io.FileNotFoundException) {
             if (exists(uri(reference))) throw missing
             null
@@ -528,7 +548,7 @@ class MediaStoreDocuments(
             check(readFile(reference, MAX_FILE_BYTES).hash == file.hash) { "DOCUMENT_WRITE_UNVERIFIED" }
             record.setProperty("archive", reference)
             val output = ByteArrayOutputStream().also { record.store(it, null) }
-            AtomicFileWriter.writeAtomic(conflicts.resolve("$token.properties"), output.toByteArray())
+            AtomicFileWriter.writeAtomicBytes(conflicts.resolve("$token.properties"), output.toByteArray())
         } catch (failure: Exception) {
             try {
                 if (metadata(target, directory("recovered")).second) resolver.delete(target, null, null)

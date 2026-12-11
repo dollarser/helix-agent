@@ -2,9 +2,7 @@ package com.hilex.app.files
 
 import android.provider.DocumentsContract
 import androidx.test.platform.app.InstrumentationRegistry
-import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.ScopeRootResolver
-import com.hilex.core.workspace.WorkspaceArtifactStore
 import com.hilex.feature.files.SafGrantStore
 import com.hilex.feature.files.SafTreeGrantCheck
 import com.hilex.feature.files.SafTreeGrantFacts
@@ -22,6 +20,15 @@ import java.util.UUID
  * Grant facts are injected; OS persisted-grant/picker coverage belongs to WorkspaceSystemSafDeviceTest.
  */
 class SafDirectoryReliabilityDeviceTest {
+    @Test fun nestedGlobHonorsResultLimitsAndExcludesMetadata() =
+        withFixture { f ->
+            f.saf.create("owned", true)
+            val contract = SafNativeSearchContract(f.saf, f.scope, "owned")
+            contract.verifyNameSearch()
+            f.live = false
+            contract.verifyGlobRevoked()
+        }
+
     @Test fun readDotPagesUseTheDocumentProviderAndRejectRevocation() =
         withFixture { f ->
             f.saf.create("owned", true)
@@ -29,39 +36,6 @@ class SafDirectoryReliabilityDeviceTest {
             contract.verifyReadPages()
             f.live = false
             contract.verifyReadRevoked()
-        }
-
-    @Test fun nestedSearchHonorsResultAndScanLimitsAndHidesMetadata() =
-        withFixture { f ->
-            f.saf.create("nested", true)
-            f.put("Match-root.txt", "root")
-            f.put("nested/match-child.txt", "child")
-            f.saf.create(".helix", true)
-            f.put(".helix/match-secret.txt", "metadata")
-            f.saf.create("nested/.helix", true)
-            f.put("nested/.helix/match-hidden.txt", "nested metadata")
-            val store = f.store()
-            val base = FileScopePath(f.scope, "")
-            val all = store.search(base, "MATCH", 10, 10)
-            assertEquals(setOf("Match-root.txt", "nested/match-child.txt"), all.matches.map { it.relativePath }.toSet())
-            assertTrue(all.matches.all { it.scopeId == f.scope })
-            assertFalse(all.truncated)
-            val exactLimits = store.search(base, "match", 2, 3)
-            assertEquals(all.matches, exactLimits.matches)
-            assertFalse(exactLimits.truncated)
-            val limited = store.search(base, "match", 1, 10)
-            assertEquals(listOf("Match-root.txt"), limited.matches.map { it.relativePath })
-            assertTrue(limited.truncated)
-            val scanned = store.search(base, "match", 10, 1)
-            assertEquals(listOf("Match-root.txt"), scanned.matches.map { it.relativePath })
-            assertTrue(scanned.truncated)
-            val nested = store.search(FileScopePath(f.scope, "nested"), "match", 10, 10)
-            assertEquals(listOf("nested/match-child.txt"), nested.matches.map { it.relativePath })
-            assertFalse(nested.truncated)
-            f.live = false
-            assertThrows(Exception::class.java) { store.search(base, "match", 10, 10) }
-            f.live = true
-            assertEquals("metadata", f.text(".helix/match-secret.txt"))
         }
 
     @Test fun bidirectionalAdditionsAndSingleSideEditsUseVerifiedProviderBytes() =
@@ -326,15 +300,6 @@ class SafDirectoryReliabilityDeviceTest {
                 { state.takeIf { it.exists() }?.readText() },
                 { state.writeText(it) },
                 { _, _ -> },
-            )
-
-        fun store() =
-            WorkspaceArtifactStore(
-                ScopeRootResolver { error("SAF search must not use NIO") },
-                documentBackend = { requested ->
-                    check(requested == scope)
-                    saf
-                },
             )
 
         override fun close() {

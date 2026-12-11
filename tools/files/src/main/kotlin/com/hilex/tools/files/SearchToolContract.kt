@@ -116,7 +116,10 @@ internal object SearchToolContract {
                             "Omit initially; then copy nextOffset. Counts matches, not bytes; each page rescans.",
                         ),
                     )
-                    put("maxResults", filesMetaToolsIntObject(1, 100, 40, "Maximum matches per page (default 40)"))
+                    put(
+                        "maxResults",
+                        filesMetaToolsIntObject(1, null, 40, "Requested matches per page (default 40, capped at 100)"),
+                    )
                 },
             )
             val required = if (content) listOf("path", "query") else listOf("path")

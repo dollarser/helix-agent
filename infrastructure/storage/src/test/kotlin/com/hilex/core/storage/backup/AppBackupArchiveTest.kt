@@ -99,6 +99,27 @@ class AppBackupArchiveTest {
             assertEquals(3, checks)
         }
 
+    @Test fun sameLengthChangeToStagedEntryFailsManifestVerification() =
+        fixture { root ->
+            val state = File(root, "state").apply { writeText("{}") }
+            val output = ByteArrayOutputStream()
+            val archive = AppBackupArchive(limits)
+            archive.write(mapOf("state.json" to state), output) {}
+            val staging = File(root, "import")
+            val stagedState = File(staging, "1")
+            var replaced = false
+            val failure =
+                assertThrows(IllegalStateException::class.java) {
+                    archive.read(output.toByteArray().inputStream(), staging) {
+                        if (!replaced && stagedState.length() == state.length()) {
+                            stagedState.writeText("[]")
+                            replaced = true
+                        }
+                    }
+                }
+            assertEquals("BACKUP_HASH_INVALID", failure.message)
+        }
+
     private fun blob(file: File): String {
         val hash = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         return "blobs/$hash"

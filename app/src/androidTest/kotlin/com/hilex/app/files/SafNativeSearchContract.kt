@@ -12,6 +12,7 @@ import com.hilex.tools.files.GrepTool
 import com.hilex.tools.files.ReadTool
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -30,6 +31,7 @@ internal class SafNativeSearchContract(
     owned: String,
 ) {
     private val readBase = FileScopePath(scope, "$owned/read-pages")
+    private val names = "$owned/search"
     private val base = "$owned/native"
     private val store =
         WorkspaceArtifactStore(
@@ -82,7 +84,48 @@ internal class SafNativeSearchContract(
             ),
         )
 
+    fun verifyNameSearch() {
+        saf.create(names, true)
+        saf.create("$names/nested", true)
+        put("$names/Match-root.txt", "root")
+        put("$names/nested/match-child.txt", "child")
+        for (parent in listOf(names, "$names/nested")) {
+            saf.create("$parent/.helix", true)
+            put("$parent/.helix/match-hidden.txt", "metadata")
+        }
+
+        fun page(
+            directory: String,
+            limit: Int,
+        ) = output(
+            false,
+            "pattern" to "**/*MATCH*",
+            "ignoreCase" to true,
+            "exclude" to listOf("**/.helix"),
+            "maxResults" to limit,
+            directory = directory,
+        )
+
+        val exact = page(names, 2)
+        assertEquals(FileScopePath(scope, names).toModelReference(), exact.getValue("path").jsonPrimitive.content)
+        assertEquals(
+            listOf("Match-root.txt", "nested/match-child.txt"),
+            hits(exact).map { it.getValue("path").jsonPrimitive.content },
+        )
+        assertEquals(JsonPrimitive(true), exact["complete"])
+        val limited = page(names, 1)
+        assertEquals(JsonPrimitive("Match-root.txt"), hits(limited).single()["path"])
+        assertEquals(JsonPrimitive(true), limited["truncated"])
+        val nested = page("$names/nested", 1)
+        assertEquals(JsonPrimitive("match-child.txt"), hits(nested).single()["path"])
+        assertEquals(JsonPrimitive(true), nested["complete"])
+        for (parent in listOf(names, "$names/nested")) {
+            assertEquals("metadata", saf.read("$parent/.helix/match-hidden.txt").bufferedReader().use { it.readText() })
+        }
+    }
+
     fun verify() {
+        verifyNameSearch()
         verifyReadPages()
         saf.create(base, true)
         saf.create("$base/nested", true)
@@ -122,6 +165,10 @@ internal class SafNativeSearchContract(
 
     fun verifyRevoked() {
         verifyReadRevoked()
+        verifyGlobRevoked()
+    }
+
+    fun verifyGlobRevoked() {
         val result =
             GlobTool.executor(store).execute(
                 ExecutableToolCall(
@@ -129,7 +176,7 @@ internal class SafNativeSearchContract(
                     "glob",
                     "1",
                     buildJsonObject {
-                        put("path", JsonPrimitive("scope:$scope:$base"))
+                        put("path", JsonPrimitive(FileScopePath(scope, names).toModelReference()))
                         put("pattern", JsonPrimitive("**/*"))
                     },
                     ExecutionTargetType.LOCAL_ANDROID,
@@ -155,6 +202,7 @@ internal class SafNativeSearchContract(
     private fun output(
         content: Boolean,
         vararg arguments: Pair<String, Any>,
+        directory: String = base,
     ): JsonObject {
         val tool = if (content) GrepTool.executor(store) else GlobTool.executor(store)
         val result =
@@ -164,9 +212,17 @@ internal class SafNativeSearchContract(
                     if (content) "grep" else "glob",
                     "1",
                     buildJsonObject {
-                        put("path", JsonPrimitive("scope:$scope:$base"))
+                        put("path", JsonPrimitive(FileScopePath(scope, directory).toModelReference()))
                         arguments.forEach { (key, value) ->
-                            put(key, if (value is Int) JsonPrimitive(value) else JsonPrimitive(value.toString()))
+                            put(
+                                key,
+                                when (value) {
+                                    is Int -> JsonPrimitive(value)
+                                    is Boolean -> JsonPrimitive(value)
+                                    is List<*> -> JsonArray(value.map { JsonPrimitive(it.toString()) })
+                                    else -> JsonPrimitive(value.toString())
+                                },
+                            )
                         }
                     },
                     ExecutionTargetType.LOCAL_ANDROID,

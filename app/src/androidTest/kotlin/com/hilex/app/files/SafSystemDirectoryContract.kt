@@ -1,8 +1,6 @@
 package com.hilex.app.files
 
-import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.ScopeRootResolver
-import com.hilex.core.workspace.WorkspaceArtifactStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,48 +19,8 @@ internal class SafSystemDirectoryContract(
     private val nio = NioManualFileBackend("app", ScopeRootResolver { privateRoot.toPath() }, false) {}
 
     fun verify() {
-        verifySearch()
         SafNativeSearchContract(saf, scope, owned).verify()
         verifySync()
-    }
-
-    private fun verifySearch() {
-        val base = "$owned/search"
-        saf.create(base, true)
-        saf.create("$base/nested", true)
-        put("$base/Match-root.txt", "root")
-        put("$base/nested/match-child.txt", "child")
-        saf.create("$base/.helix", true)
-        put("$base/.helix/match-hidden.txt", "metadata")
-        saf.create("$base/nested/.helix", true)
-        put("$base/nested/.helix/match-hidden.txt", "nested metadata")
-        val store =
-            WorkspaceArtifactStore(
-                ScopeRootResolver { error("System SAF search must not fall back to a native path") },
-                documentBackend = { requested ->
-                    require(requested == scope)
-                    saf
-                },
-            )
-        val root = FileScopePath(scope, base)
-        val result = store.search(root, "MATCH", 2, 3)
-        assertEquals(
-            listOf("$base/Match-root.txt", "$base/nested/match-child.txt"),
-            result.matches.map { it.relativePath },
-        )
-        assertTrue(result.matches.all { it.scopeId == scope })
-        assertFalse(result.truncated)
-        val resultLimited = store.search(root, "match", 1, 10)
-        assertEquals(listOf("$base/Match-root.txt"), resultLimited.matches.map { it.relativePath })
-        assertTrue(resultLimited.truncated)
-        val scanLimited = store.search(root, "match", 10, 1)
-        assertEquals(listOf("$base/Match-root.txt"), scanLimited.matches.map { it.relativePath })
-        assertTrue(scanLimited.truncated)
-        val nested = store.search(FileScopePath(scope, "$base/nested"), "match", 1, 1)
-        assertEquals(listOf("$base/nested/match-child.txt"), nested.matches.map { it.relativePath })
-        assertFalse(nested.truncated)
-        assertEquals("metadata", text("$base/.helix/match-hidden.txt"))
-        assertEquals("nested metadata", text("$base/nested/.helix/match-hidden.txt"))
     }
 
     @Suppress("LongMethod") // One baseline crosses both-direction edits, conflict, reopen and explicit resolution.

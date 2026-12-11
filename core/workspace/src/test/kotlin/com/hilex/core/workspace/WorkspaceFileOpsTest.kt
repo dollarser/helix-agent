@@ -490,7 +490,7 @@ class WorkspaceFileOpsTest {
         assertEquals(ContentProbe.Encoding.BINARY, r.encoding)
     }
 
-    // ── stat / list / search / mkdir (HXA-042 store seam) ──────────────────────────────
+    // ── stat / list / mkdir (HXA-042 store seam) ──────────────────────────────
 
     @Test
     fun statReportsSizeAndKindAndMissingIsNotAnError() {
@@ -537,54 +537,6 @@ class WorkspaceFileOpsTest {
         store(root).writeArtifact(ref("work/a.txt"), "x".toByteArray(), WorkspaceLayout.WORK)
         assertThrows(java.io.FileNotFoundException::class.java) { store(root).listDir(ref("work/absent"), 10) }
         assertThrows(java.io.FileNotFoundException::class.java) { store(root).listDir(ref("work/a.txt"), 10) }
-    }
-
-    @Test
-    fun searchFindsCaseInsensitiveMatchesAndStopsAtCaps() {
-        val root = tmp.newFolder("ws").toPath()
-        store(root).ensureLayout("ws")
-        val dir = target(root, "work")
-        Files.write(dir.resolve("a.txt"), "x".toByteArray())
-        Files.createDirectories(dir.resolve("nested"))
-        Files.write(dir.resolve("nested").resolve("b.TXT"), "x".toByteArray())
-        Files.write(dir.resolve("unrelated.md"), "x".toByteArray())
-
-        val r = store(root).search(ref("work"), "txt", maxResults = 10, maxScan = 100)
-        assertEquals(2, r.matches.size)
-        assertFalse(r.truncated)
-        assertTrue(r.matches.any { it.name == "a.txt" })
-        assertTrue(r.matches.any { it.name == "b.TXT" })
-
-        // A tiny cap truncates and returns at most maxResults.
-        val capped = store(root).search(ref("work"), "t", maxResults = 1, maxScan = 100)
-        assertEquals(1, capped.matches.size)
-        assertTrue(capped.truncated)
-    }
-
-    @Test
-    fun searchSkipsAnUnaddressableFileNameInsteadOfAborting() {
-        val root = tmp.newFolder("ws").toPath()
-        store(root).ensureLayout("ws")
-        val dir = target(root, "work")
-        Files.write(dir.resolve("photo.txt"), "x".toByteArray())
-        // A legal-on-disk name that is NOT a legal FileScopePath segment (a C0 control
-        // character): before the fix the walk threw IllegalArgumentException on it and the
-        // whole search aborted (zero results); now it is skipped and the valid match survives.
-        Files.write(dir.resolve("photo.txt"), "y".toByteArray())
-
-        val r = store(root).search(ref("work"), "photo", maxResults = 10, maxScan = 100)
-        assertEquals("only the addressable file survives", 1, r.matches.size)
-        assertEquals("photo.txt", r.matches.single().name)
-        assertFalse(r.truncated)
-    }
-
-    @Test
-    fun searchWithEmptyNeedleIsRejected() {
-        val root = tmp.newFolder("ws").toPath()
-        store(root).ensureLayout("ws")
-        assertThrows(IllegalArgumentException::class.java) {
-            store(root).search(ref("work"), "", maxResults = 10, maxScan = 100)
-        }
     }
 
     @Test

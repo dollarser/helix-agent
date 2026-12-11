@@ -26,18 +26,18 @@ class BinaryContentStagingTest {
                     closed.set(true)
                 }
             }
-        val ref = store.writeBinary(stream, 100) { }
+        val ref = store.publishTestBinary(stream)
         assertFalse(closed.get())
         val target = File(store.root, ref.relativePath)
         target.writeBytes(ByteArray(BYTES.size))
-        assertThrows(IllegalArgumentException::class.java) { store.writeBinary(BYTES.inputStream(), 100) { } }
+        assertThrows(IllegalArgumentException::class.java) { store.publishTestBinary(BYTES.inputStream()) }
         assertTrue(ByteArray(BYTES.size).contentEquals(target.readBytes()))
         assertFalse(store.root.walkTopDown().any { it.name.startsWith("binary.tmp-") })
     }
 
     @Test fun reuseStagingDeletionFailureCannotCommitAReference() {
         val store = FileContentStore(temporary.newFolder())
-        val ref = store.writeBinary(BYTES.inputStream(), 100) { }
+        val ref = store.publishTestBinary(BYTES.inputStream())
         val committed = AtomicBoolean()
         store.stageBinary().use { stage ->
             stage.copyFrom(BYTES.inputStream(), 100) { }

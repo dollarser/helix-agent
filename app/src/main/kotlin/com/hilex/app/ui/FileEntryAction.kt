@@ -27,9 +27,13 @@ internal fun FilesScreenActions.entryActions(entry: FileEntry): List<FileEntryAc
             add(FileEntryAction(R.string.files_rename, "files-entry-rename") { state.renameTarget = entry })
         }
         if (transferDestinations().isNotEmpty()) {
-            val copyLabel = if (entry.isDirectory) R.string.files_copy_folder else ConversationR.string.files_copy
             val copyTag = if (entry.isDirectory) "files-copy-folder" else "files-entry-copy"
-            add(FileEntryAction(copyLabel, copyTag) { state.copyMove = CopyMoveTarget(move = false, paths) })
+            add(
+                FileEntryAction(ConversationR.string.files_copy, copyTag) {
+                    state.copyMove =
+                        CopyMoveTarget(move = false, paths)
+                },
+            )
         }
         if (state.canMutate) {
             add(
@@ -39,14 +43,19 @@ internal fun FilesScreenActions.entryActions(entry: FileEntry): List<FileEntryAc
             )
             add(FileEntryAction(R.string.files_delete, "files-entry-delete") { requestDelete(paths) })
         }
-        if (canCopyToHelix(entry.relativePath)) {
+        val localFolder = entry.isDirectory && state.selectedScopeId == state.localScopeId
+        if (!localFolder && canCopyToHelix(entry.relativePath)) {
             add(
                 FileEntryAction(R.string.files_copy_to_helix, "files-copy-to-helix") {
                     requestCopyToHelix(entry.relativePath)
                 },
             )
         }
-        if (state.canMutate) add(FileEntryAction(R.string.files_select, "files-entry-select") { toggleSelect(entry) })
+        if (state.canMutate) {
+            add(
+                FileEntryAction(R.string.files_multi_select, "files-entry-select") { toggleSelect(entry) },
+            )
+        }
     }
 
 @Composable

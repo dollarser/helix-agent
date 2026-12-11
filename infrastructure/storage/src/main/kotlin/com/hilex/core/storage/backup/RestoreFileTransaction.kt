@@ -231,7 +231,7 @@ class RestoreFileTransaction(
         roots: JsonArray,
     ) {
         val data = JsonObject(mapOf("phase" to JsonPrimitive(phase), "roots" to roots)).toString().toByteArray()
-        AtomicFileWriter.writeAtomic(journal.toPath(), data)
+        AtomicFileWriter.writeAtomicBytes(journal.toPath(), data)
     }
 
     private fun <T> locked(block: () -> T): T =

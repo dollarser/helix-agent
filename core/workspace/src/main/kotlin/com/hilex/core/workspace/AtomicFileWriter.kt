@@ -1,5 +1,6 @@
 package com.hilex.core.workspace
 
+import com.hilex.core.model.Hex
 import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -49,9 +50,20 @@ object AtomicFileWriter {
         createOnly: Boolean = false,
         beforePublish: (() -> Unit)? = null,
     ): String {
-        val hash = sha256HexOf(bytes)
-        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforePublish = beforePublish) { it.write(bytes) }
+        val hash = Hex.encode(MessageDigest.getInstance("SHA-256").digest(bytes))
+        writeAtomicBytes(target, bytes, expectedPreviousSha256, createOnly, beforePublish)
         return hash
+    }
+
+    /** Publishes bytes with the same preconditions and durability as [writeAtomic], without a digest receipt. */
+    fun writeAtomicBytes(
+        target: Path,
+        bytes: ByteArray,
+        expectedPreviousSha256: String? = null,
+        createOnly: Boolean = false,
+        beforePublish: (() -> Unit)? = null,
+    ) {
+        writeAtomicStream(target, expectedPreviousSha256, createOnly, beforePublish = beforePublish) { it.write(bytes) }
     }
 
     /**
@@ -218,11 +230,6 @@ object AtomicFileWriter {
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun sha256HexOf(bytes: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
     }
 
     /**

@@ -230,6 +230,21 @@ class FilesMetaToolsTest {
     }
 
     @Test
+    fun oversizedDirectoryPageCapsEntriesAndResumesAtNextName() {
+        val root = root()
+        repeat(1001) { Files.createFile(root.resolve("work").resolve("f$it")) }
+        val args = JsonObject(pathArgs(FileScopePath("ws", "work")) + ("maxEntries" to JsonPrimitive(Long.MAX_VALUE)))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(ReadTool.descriptor().inputSchema, args))
+        val page = json(run(root, "read", ReadTool::executor, args))
+        assertEquals(1000, page.getValue("entries").jsonArray.size)
+        assertFalse(flag(page, "eof"))
+        val next = JsonObject(args + ("offset" to page.getValue("nextOffset")))
+        val last = json(run(root, "read", ReadTool::executor, next))
+        assertEquals(listOf(JsonPrimitive("f999")), last.getValue("entries").jsonArray.toList())
+        assertTrue(flag(last, "eof"))
+    }
+
+    @Test
     fun readRejectsMissingPathAndDistinguishesFiles() {
         val root = root()
         val missing = run(root, "read", ReadTool::executor, pathArgs(FileScopePath("ws", "work/nope")))

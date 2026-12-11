@@ -33,6 +33,7 @@ import com.hilex.tools.framework.ToolImagePublication
 import com.hilex.tools.framework.ToolRegistry
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -57,7 +58,18 @@ internal class SnapshotDispatchFixture(
             DocumentTools
                 .bindings(
                     snapshots,
-                    DocumentParser { _, _, _ -> DocumentResult(buildJsonObject { put("pageCount", 1) }) },
+                    DocumentParser { _, _, _ ->
+                        DocumentResult(
+                            buildJsonObject {
+                                put("status", "INSPECTED")
+                                put("coverage", "metadata")
+                                put("partial", false)
+                                put("truncated", false)
+                                putJsonArray("warnings") { }
+                                put("pageCount", 1)
+                            },
+                        )
+                    },
                     ToolImagePublication { _, _, _ -> error("Inspect must not publish an image") },
                 ).single { it.descriptor.name.value == "documents_inspect" }
         registry.register(

@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hilex.app.R
 import com.hilex.app.files.FileLibrary
-import com.hilex.app.files.FileManagerService.FileEntry
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.ui.shared.IndicatedLazyColumn
 import kotlinx.coroutines.CancellationException
@@ -201,8 +200,7 @@ private fun FilesScreenActions.openLibraryEntry(
                         fileManager.listing(path.scopeId, path.relativePath)
                         null
                     } else {
-                        val info = fileManager.fileInfo(path.scopeId, path.relativePath)
-                        FileEntry(path.name, path.relativePath, false, info.sizeBytes, info.mtimeEpochMillis)
+                        fileManager.libraryFileEntry(path)
                     }
                 }
             if (fromRecent && (!state.recentOpen || state.openFile != null)) return@launch

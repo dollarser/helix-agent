@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -115,6 +116,36 @@ class WorkspaceSearchTest {
         assertEquals("3", output.getValue("nextOffset").jsonPrimitive.content)
     }
 
+    @Test fun oversizedSearchWindowsReturnCappedMatchesForBothTools() {
+        repeat(101) { write("record$it.txt", "needle") }
+        for (content in listOf(false, true)) {
+            val base = if (content) args("query" to "needle") else args()
+            val size = Json.parseToJsonElement("1e50")
+            val input = JsonObject(base + ("maxResults" to size))
+            val schema = SearchToolContract.descriptor(content).inputSchema
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
+            val page = (execute(content, input) as ToolExecutorResult.Completed).output.jsonObject
+            assertEquals(100, page.getValue("matches").jsonArray.size)
+            assertEquals(JsonPrimitive(true), page["truncated"])
+            val next = JsonObject(input + ("offset" to page.getValue("nextOffset")))
+            val last = (execute(content, next) as ToolExecutorResult.Completed).output.jsonObject
+            assertEquals(
+                JsonPrimitive(101),
+                last
+                    .getValue("matches")
+                    .jsonArray
+                    .single()
+                    .jsonObject["number"],
+            )
+            assertEquals(JsonPrimitive(true), last["complete"])
+            for (token in listOf("0", "-1", "1.2", "null", "\"2\"", "1e10001")) {
+                val invalid = JsonObject(base + ("maxResults" to Json.parseToJsonElement(token)))
+                assertTrue(ToolSchemaValidator.validate(schema, invalid) is ToolSchemaValidation.Invalid)
+                assertTrue(execute(content, invalid) is ToolExecutorResult.Failed)
+            }
+        }
+    }
+
     @Test fun omittedPathPatternUsesAllFilesAndValidatesForBothTools() {
         write("nested/record.txt", "unique needle")
         for (content in listOf(false, true)) {
@@ -205,6 +236,63 @@ class WorkspaceSearchTest {
         assertTrue(PathGlob.matches("**/*REPORT?*", "deep/report1.txt", true))
         assertFalse(PathGlob.matches("**/(a+)+", "aaaa", false))
         assertFalse(PathGlob.matches("*a".repeat(120) + "b", "a".repeat(400), false))
+    }
+
+    @Test fun globSkipsUnaddressableNamesAndMatchesCaseInsensitively() {
+        write("work/photo\u0001.txt", "invalid path")
+        write("work/sub/Photo.TXT", "valid path")
+        val out = result(false, "path" to "scope:ws:work", "pattern" to "**/*photo*", "ignoreCase" to true)
+        assertEquals(
+            JsonPrimitive("sub/Photo.TXT"),
+            out
+                .getValue("matches")
+                .jsonArray
+                .single()
+                .jsonObject["path"],
+        )
+        assertEquals(JsonPrimitive(1), out["unreadableEntries"])
+        assertEquals(JsonPrimitive(false), out["truncated"])
+        assertTrue(execute(false, args("pattern" to "")) is ToolExecutorResult.Failed)
+    }
+
+    @Test fun globReportsTruncationAtTheEntryBudget() {
+        val entries = List(20_001) { "file$it" }
+        val source = documentListingStore(entries) {}
+        val result = execute(false, args("exclude" to listOf("*")), source = source) as ToolExecutorResult.Completed
+        val out = result.output.jsonObject
+        assertEquals(JsonPrimitive(20_000), out["scannedEntries"])
+        assertEquals(JsonPrimitive(true), out["truncated"])
+        assertTrue(out.getValue("matches").jsonArray.isEmpty())
+    }
+
+    @Test fun grepHashesOnlyEmittedFilesAndReusesTheirVersionAcrossLines() {
+        write("a", "absent")
+        write("b", "hit before offset")
+        write("c", "hit one\nhit two")
+        write("d", "hit beyond page")
+        val input = args("query" to "hit", "offset" to 1, "maxResults" to 2)
+        val call =
+            ExecutableToolCall(
+                "call",
+                "grep",
+                "1",
+                input,
+                ExecutionTargetType.LOCAL_ANDROID,
+                Instant.now().plusSeconds(30),
+                active,
+            )
+        val hashed = mutableListOf<String>()
+        val output =
+            WorkspaceSearch(store, call, true) { bytes ->
+                hashed += bytes.decodeToString()
+                "version"
+            }.run()
+        assertEquals(listOf("hit one\nhit two"), hashed)
+        assertEquals(
+            listOf(JsonPrimitive("version"), JsonPrimitive("version")),
+            output.getValue("matches").jsonArray.map { it.jsonObject["sha256"] },
+        )
+        assertEquals(JsonPrimitive(3), output["nextOffset"])
     }
 
     @Test fun exclusionsPruneDirectoriesAndHiddenFilesAreExplicitlyIncluded() {
@@ -380,7 +468,7 @@ class WorkspaceSearchTest {
         val cancelled =
             java.util.concurrent.atomic
                 .AtomicBoolean(false)
-        val source = emptyDocumentStore { cancelled.set(true) }
+        val source = documentListingStore { cancelled.set(true) }
         val signal =
             object : CancelSignal {
                 override fun isCancelled() = cancelled.get()
@@ -394,7 +482,7 @@ class WorkspaceSearchTest {
     @Test fun deadlineDuringFinalEmptyProviderListingDoesNotReportComplete() {
         val deadline = Instant.now().plusMillis(100)
         val source =
-            emptyDocumentStore {
+            documentListingStore {
                 while (!Instant.now().isAfter(deadline)) Thread.sleep(5)
             }
         assertEquals(
@@ -403,14 +491,17 @@ class WorkspaceSearchTest {
         )
     }
 
-    private fun emptyDocumentStore(onList: () -> Unit): WorkspaceArtifactStore {
+    private fun documentListingStore(
+        entries: List<String> = emptyList(),
+        onList: () -> Unit,
+    ): WorkspaceArtifactStore {
         val backend =
             object : WorkspaceFileBackend {
                 override fun stat(path: String) = WorkspaceFileInfo(true, 0)
 
                 override fun children(path: String): List<String> {
                     onList()
-                    return emptyList()
+                    return entries
                 }
 
                 override fun read(path: String) = error("read-only empty fixture")

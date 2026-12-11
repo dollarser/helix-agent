@@ -46,20 +46,20 @@ internal class CopyMoveRequest(
 ) {
     fun execute(
         store: WorkspaceArtifactStore,
-        transfer: (FileScopePath, FileScopePath, String, Boolean) -> CopyMoveOutcome,
+        transfer: (FileScopePath, FileScopePath, String, Boolean, Boolean) -> CopyMoveOutcome,
     ): ToolExecutorResult {
         if (store.stat(destination).isDirectory) {
             return ToolExecutorResult.Failed(
                 "destination is a directory, not a file: ${destination.toModelReference()}",
             )
         }
-        val outcome = transfer(source, destination, region, overwrite)
+        val outcome = transfer(source, destination, region, overwrite, true)
         return fileMutationResult(
             buildJsonObject {
                 put("source", JsonPrimitive(source.toModelReference()))
                 put("destination", JsonPrimitive(destination.toModelReference()))
                 put("sizeBytes", JsonPrimitive(outcome.sizeBytes))
-                put("sha256", JsonPrimitive(outcome.sha256))
+                put("sha256", JsonPrimitive(requireNotNull(outcome.sha256)))
                 put("overwritten", JsonPrimitive(outcome.overwritten))
                 put("usageBytesAfter", JsonPrimitive(outcome.usageBytesAfter))
             },

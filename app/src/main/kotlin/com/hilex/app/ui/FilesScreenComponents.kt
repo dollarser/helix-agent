@@ -1,6 +1,5 @@
 package com.hilex.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,6 @@ import com.hilex.app.files.ConflictPolicy
 import com.hilex.app.files.FileManagerService.BatchItem
 import com.hilex.app.files.FileManagerService.FileEntry
 import com.hilex.app.files.FileManagerService.TrashEntryView
-import com.hilex.app.files.SortKey
 import com.hilex.app.files.TransferResult
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,31 +56,6 @@ internal fun BreadcrumbCrumb(
     TextButton(onClick, modifier = Modifier.testTag("files-breadcrumb-crumb-$label")) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-@Composable
-@Suppress("FunctionName")
-internal fun SortButton(
-    label: String,
-    key: SortKey,
-    current: SortKey,
-    onPick: (SortKey) -> Unit,
-) {
-    Text(
-        label,
-        style = MaterialTheme.typography.bodyMedium,
-        color =
-            if (current == key) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        modifier =
-            Modifier
-                .testTag("files-sort-${key.name}")
-                .clickable { onPick(key) }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
 }
 
 @Composable

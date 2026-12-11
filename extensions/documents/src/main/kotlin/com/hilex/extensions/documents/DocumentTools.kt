@@ -1,14 +1,11 @@
 package com.hilex.extensions.documents
 
-import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.ExecutionTargetType
-import com.hilex.core.model.NoCancellation
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
-import com.hilex.tools.framework.PublishedToolImage
 import com.hilex.tools.framework.ToolBinding
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
@@ -18,18 +15,11 @@ import com.hilex.tools.framework.ToolImagePublication
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.VisualPreparationException
 import com.hilex.tools.framework.withModelInputShape
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.float
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -342,8 +332,7 @@ object DocumentTools {
                     "limit",
                     inputInteger(
                         "PDF only: maximum code points (default ${DocumentLimits.TEXT}).",
-                        1,
-                        DocumentLimits.TEXT,
+                        maximum = null,
                     ),
                 )
                 put("startBlock", inputInteger("DOCX only: 1-based body block (default 1)."))
@@ -365,12 +354,12 @@ object DocumentTools {
 private fun inputInteger(
     description: String,
     minimum: Int = 1,
-    maximum: Int = Int.MAX_VALUE,
+    maximum: Int? = Int.MAX_VALUE,
 ) = buildJsonObject {
     put("type", "integer")
     put("description", description)
     put("minimum", minimum)
-    put("maximum", maximum)
+    maximum?.let { put("maximum", it) }
 }
 
 private fun readingObject(

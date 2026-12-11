@@ -90,9 +90,9 @@ object ReadTool {
                         "maxEntries",
                         filesMetaToolsIntObject(
                             1,
-                            MAX_ENTRIES,
+                            null,
                             DEFAULT_ENTRIES,
-                            "Directory entries per page (default $DEFAULT_ENTRIES)",
+                            "Directory entries requested per page (default $DEFAULT_ENTRIES, capped at $MAX_ENTRIES)",
                         ),
                     )
                     put(
@@ -112,12 +112,11 @@ object ReadTool {
                         buildJsonObject {
                             put("type", JsonPrimitive("integer"))
                             put("minimum", JsonPrimitive(1))
-                            put("maximum", JsonPrimitive(ReadWindow.MAX_WINDOW_BYTES))
                             put("default", JsonPrimitive(DEFAULT_MAX_BYTES))
                             put(
                                 "description",
                                 "Byte window size; request a small preview when sufficient. " +
-                                    "Default 1048576; continue with nextOffset.",
+                                    "Default and effective cap 1048576; continue with nextOffset.",
                             )
                         },
                     )
@@ -326,22 +325,17 @@ object ReadTool {
         val path = ref?.let { runCatching { FileScopePath.fromModelReference(it) }.getOrNull() } ?: return null
         val hash = args["includeSha256"]
         val includeHash = if (hash == null) false else (hash as? JsonPrimitive)?.booleanOrNull
-        val offset = pageNumber(args, "offset", 0, 0..Long.MAX_VALUE)
-        val bytes = pageNumber(args, "maxBytes", DEFAULT_MAX_BYTES, 1..DEFAULT_MAX_BYTES)
-        val entries = pageNumber(args, "maxEntries", DEFAULT_ENTRIES.toLong(), 1..MAX_ENTRIES.toLong()) ?: return null
-        return if (includeHash != null && offset != null && bytes != null) {
-            Parsed(path, offset, bytes, includeHash, entries.toInt())
-        } else {
-            null
-        }
+        val offset = if ("offset" in args) ToolJsonNumbers.longOrNull(args["offset"])?.takeIf { it >= 0 } else 0L
+        val bytes = args.requestedWindow("maxBytes", DEFAULT_MAX_BYTES.toInt(), ReadWindow.MAX_WINDOW_BYTES.toInt())
+        val entries = args.requestedWindow("maxEntries", DEFAULT_ENTRIES, MAX_ENTRIES)
+        return Parsed(
+            path,
+            offset ?: return null,
+            bytes?.toLong() ?: return null,
+            includeHash ?: return null,
+            entries ?: return null,
+        )
     }
-
-    private fun pageNumber(
-        args: JsonObject,
-        name: String,
-        default: Long,
-        range: LongRange,
-    ): Long? = if (name !in args) default else ToolJsonNumbers.longOrNull(args[name])?.takeIf { it in range }
 
     private fun output(
         window: ReadWindow,

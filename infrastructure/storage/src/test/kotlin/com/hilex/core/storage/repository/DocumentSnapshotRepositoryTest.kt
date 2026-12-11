@@ -78,11 +78,20 @@ class DocumentSnapshotRepositoryTest {
     @Test fun missingOrTamperedBytesExpireRatherThanReopenOriginal() =
         fixture { repository, _, content ->
             val snapshot = repository.create("s", "scope:ws:a.pdf", { "%PDF-data".byteInputStream() }) { }
-            content.delete(ContentRef.parse(snapshot.contentRef))
+            val resolved = repository.resolve("s", snapshot.id, { "%PDF-new".byteInputStream() }) { }
+            val ref = ContentRef.parse(resolved.contentRef)
+            content.root.resolve(ref.relativePath).writeText("%PDF-fake")
             assertEquals(
                 "REF_EXPIRED",
                 assertThrows(DocumentSnapshotRepository.Unavailable::class.java) {
-                    repository.resolve("s", snapshot.id, { "%PDF-new".byteInputStream() }) { }
+                    repository.file("s", resolved.id) { }
+                }.code,
+            )
+            content.delete(ref)
+            assertEquals(
+                "REF_EXPIRED",
+                assertThrows(DocumentSnapshotRepository.Unavailable::class.java) {
+                    repository.file("s", resolved.id) { }
                 }.code,
             )
         }

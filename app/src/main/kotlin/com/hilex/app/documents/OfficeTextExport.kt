@@ -1,7 +1,7 @@
 package com.hilex.app.documents
 
 import com.hilex.app.APP_SCOPE_ID
-import com.hilex.core.storage.content.FileContentStore
+import com.hilex.core.model.Hex
 import com.hilex.core.workspace.ContentProbe
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.PreconditionHashMismatch
@@ -19,6 +19,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
 import java.nio.file.Files
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 
 internal class OfficeTextExport(
     private val workspace: WorkspaceArtifactStore,
@@ -148,14 +150,18 @@ internal class OfficeTextExport(
         require(stat.isRegularFile && stat.sizeBytes <= DocumentLimits.SOURCE_BYTES)
         val source = File.createTempFile("office-source-", ".tmp", staging)
         try {
+            val digest = MessageDigest.getInstance("SHA-256")
             workspace.openRead(path).use { input ->
-                source.outputStream().use { copyDocumentBytes(call, input, it, DocumentLimits.SOURCE_BYTES.toInt()) }
+                DigestOutputStream(source.outputStream(), digest).use { outputStream ->
+                    copyDocumentBytes(call, input, outputStream, DocumentLimits.SOURCE_BYTES.toInt())
+                }
             }
-            if (FileContentStore.sha256Hex(source) !=
+            DocumentLimits.checkActive(call)
+            val expected =
                 call.args
                     .getValue("sourceSha256")
                     .jsonPrimitive.content
-            ) {
+            if (Hex.encode(digest.digest()) != expected) {
                 throw DocumentException("SOURCE_CHANGED_INSPECT_AGAIN")
             }
             edit(call, source, output, format)

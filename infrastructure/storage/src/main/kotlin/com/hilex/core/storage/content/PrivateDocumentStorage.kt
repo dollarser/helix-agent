@@ -38,6 +38,23 @@ internal class PrivateDocumentStorage(
 
     override fun list(directory: String): List<DocumentStorage.File> = references(directory).map { read(it, MAX_BYTES) }
 
+    override fun candidates(
+        directory: String,
+        include: (String, ByteArray, Int) -> Boolean,
+    ): List<DocumentStorage.File> =
+        references(directory).mapNotNull { reference ->
+            val file = path(reference)
+            require(Files.isRegularFile(file, NOFOLLOW_LINKS) && Files.size(file) <= MAX_BYTES)
+            val name = file.fileName.toString()
+            val bytes =
+                Files.newInputStream(file).use { input ->
+                    input.readDocumentBytes(
+                        { prefix, count -> include(name, prefix, count) },
+                    ) { require(it <= MAX_BYTES) }
+                }
+            bytes?.let { DocumentStorage.File(reference, name, it, DocumentStorage.hash(it)) }
+        }
+
     @Synchronized
     override fun read(
         reference: String,
@@ -74,7 +91,7 @@ internal class PrivateDocumentStorage(
                         ).hash == previous.hash
                     ),
             ) { "DOCUMENT_CONFLICT_RELOAD" }
-            AtomicFileWriter.writeAtomic(file, bytes, previous?.hash)
+            AtomicFileWriter.writeAtomicBytes(file, bytes, previous?.hash)
             read(reference, MAX_BYTES)
         }
 

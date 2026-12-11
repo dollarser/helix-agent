@@ -184,7 +184,7 @@ object FilesExtractTool {
 
                             is ArchiveFile -> {
                                 archiveToolsEnsureDir(store, target.parent, WorkspaceLayout.WORK, ensured)
-                                store.writeArtifact(target, member.content, WorkspaceLayout.WORK)
+                                store.writeFile(target, member.content, WorkspaceLayout.WORK)
                                 files++
                             }
                         }
