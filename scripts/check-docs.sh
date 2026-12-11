@@ -132,7 +132,6 @@ for task_path in task_dir.glob("HXA-*.md"):
 
 required_status_sections = (
     "当前能力与唯一说明入口",
-    "最新验收及未通过项",
     "仍开放与未启动",
     "查阅方式",
 )

@@ -53,13 +53,13 @@ Reusable entry points live directly in `scripts/`; logs and generated evidence b
 
 Use `--help` for runner arguments. Retired dated shims are recovered through Git provenance; retained callers use stable paths. Use the project-emulator standing authorization or current explicit physical-device authorization in [AGENTS](../AGENTS.md#verification-and-device-authorization); always select the verified target serial. Owned runners retain their exclusive-process requirements. Successful helper tests do not constitute device acceptance.
 
-`scripts/debug/` contains retained diagnostics and task-specific fixtures. Consult [its README](debug/README.md) before execution; promote supported utilities here. Repository-wide tracking and deletion rules live in [Git 跟踪与留存](../docs/development/README.md#git-跟踪与留存), including the distinction between ignored outputs and irreplaceable local evidence.
+`scripts/debug/` contains retained diagnostics and task-specific fixtures. Consult [its README](debug/README.md) before execution; promote supported utilities here. Repository-wide tracking and deletion rules live in [Git 跟踪与留存](../docs/development/README.md#git-跟踪与留存). Keep run outputs and acceptance summaries in Git-ignored `build/` directories for the current task.
 
 ## Experimental Gradle projects
 
 Ordinary Gradle builds exclude the `spikes` modules. To reproduce experiments use `./gradlew -PincludeSpikes=true ...`, including for historical commands that name a Spike project. Product tests in `check-all.sh` do not opt in; `check-lockfiles.sh` still includes experimental projects for lock verification. The A2A Spike checks explicitly select their experiments. `gradle-projects.py` inventories all declared projects, including optional experiments.
 
-Spike sources and historical evidence remain tracked. This changes default project participation, not product capability or experimental acceptance. Fixed-evaluation catalog checks live in `scripts/tests/test_fixed_eval_catalog.py` and run through `run-host-tests.py` (also `check-all.sh --source` / `--debug`); they validate catalog coverage, reproduction metadata and integrity, not model task success. Module or test counts are not an acceptance target.
+Git tracks the Spike sources, fixtures and research references needed to reproduce experiments. Fixed-evaluation catalog checks live in `scripts/tests/test_fixed_eval_catalog.py` and run through `run-host-tests.py` (also `check-all.sh --source` / `--debug`); they validate catalog coverage, reproduction metadata and integrity, not model task success. Module or test counts are not an acceptance target.
 
 ## 测试与调试维护
 
