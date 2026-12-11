@@ -76,6 +76,7 @@ class DataSyncForegroundService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
+        stoppingNormally = false
         latestStartId = startId
         if (!startAsForeground()) return START_NOT_STICKY
         if (intent?.action == ACTION_STOP) {
@@ -100,6 +101,7 @@ class DataSyncForegroundService : Service() {
         startId: Int,
         fgsType: Int,
     ) {
+        if (runningInstance.get() !== this) return
         stopTasks("FGS_TIMEOUT")
         stopDataSync()
     }
@@ -114,8 +116,12 @@ class DataSyncForegroundService : Service() {
         val container = app.readyAppContainerOrNull() ?: return
         val chat = container.chatService
         chat.stopContinuousGoals(systemReason, source)
-        container.taskDashboard.tasks.value.filter { it.running && it.goalId == null }.forEach { task ->
-            chat.stopTask(task.id, systemReason = systemReason, source = source)
+        if (systemReason != null) {
+            container.taskDashboard.stopOrdinaryDataSyncTurns { chat.stopTask(it, systemReason = systemReason) }
+        } else {
+            container.taskDashboard.tasks.value.filter { it.running && it.goalId == null }.forEach {
+                chat.stopTask(it.id, source = source)
+            }
         }
     }
 
@@ -152,6 +158,7 @@ class DataSyncForegroundService : Service() {
     }
 
     private fun stopDataSync() {
+        stoppingNormally = true
         lifecycleHandler.removeCallbacks(idleStop)
         transportRequested.set(false)
         stopForeground(STOP_FOREGROUND_REMOVE)

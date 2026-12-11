@@ -1,9 +1,5 @@
 package com.hilex.app.ui
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
 import com.hilex.app.provider.ProviderRowUi
 import com.hilex.feature.conversation.R as ConversationR
@@ -16,9 +12,3 @@ internal fun builtInCatalogMessage(row: ProviderRowUi?): Int? =
         row.builtInCatalog.checkedAt > 0 && row.conversationModels.isEmpty() -> R.string.builtin_model_catalog_empty
         else -> null
     }
-
-@Composable
-@Suppress("FunctionName")
-internal fun BuiltInCatalogFeedback(row: ProviderRowUi?) {
-    builtInCatalogMessage(row)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-}

@@ -7,11 +7,13 @@ import com.hilex.app.tool.ToolPipeline
 import com.hilex.core.agent.runtime.TurnCancelSignal
 import com.hilex.core.agent.runtime.TurnExecutionHandles
 import com.hilex.core.model.AgentMode
+import com.hilex.core.model.Capability
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolVersion
 import com.hilex.core.policy.DataOrigin
+import com.hilex.core.policy.PluginSelectionScope
 import com.hilex.extensions.plugin.executionContext
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
@@ -78,8 +80,25 @@ internal class ToolDispatchRequests(
         val workflowDocument =
             descriptor?.origin == com.hilex.tools.framework.ToolOrigin.BuiltInOrigin &&
                 AppWorkspaceTools.isDocument(toolName.value, (args["path"] as? JsonPrimitive)?.content)
+        val documentScope =
+            if (workflowDocument) {
+                AutomationModule
+                    .workflowSelectionId(
+                        turn.sessionId,
+                    )?.let(::PluginSelectionScope)
+            } else {
+                null
+            }
+        val navigationScope =
+            if (descriptor?.origin == com.hilex.tools.framework.ToolOrigin.BuiltInOrigin &&
+                toolName.value in navigationTools
+            ) {
+                AutomationModule.Navigation.scope(turn.sessionId)
+            } else {
+                null
+            }
         val accessibilityOrigin =
-            workflowDocument || pluginContext?.dataOrigin == DataOrigin.ACCESSIBILITY ||
+            navigationScope != null || pluginContext?.dataOrigin == DataOrigin.ACCESSIBILITY ||
                 (
                     pluginContext == null &&
                         com.hilex.core.model.Capability.MOBILE_USE in descriptor?.requiredCapabilities.orEmpty()
@@ -97,6 +116,7 @@ internal class ToolDispatchRequests(
             executionTarget = descriptor?.executionTarget ?: ExecutionTargetType.LOCAL_ANDROID,
             dataOrigin =
                 when {
+                    workflowDocument -> DataOrigin.LOCAL
                     pluginContext != null -> pluginContext.dataOrigin
                     accessibilityOrigin -> DataOrigin.ACCESSIBILITY
                     descriptor?.executionTarget == ExecutionTargetType.LOCAL_ROOT -> DataOrigin.ROOT
@@ -105,7 +125,9 @@ internal class ToolDispatchRequests(
             scope =
                 RootModule.scopeFor(descriptor?.name?.value)
                     ?: pluginContext?.scope
-                    ?: if (workflowDocument) AutomationModule.workflowScope(turn.sessionId) else null,
+                    ?: navigationScope
+                    ?: documentScope,
+            routeCapabilities = if (navigationScope != null) setOf(Capability.MOBILE_USE) else emptySet(),
             uiToken = "chat:${turn.id}",
             egress = egressFacts?.first,
             originSeenInSession = egressFacts?.second ?: true,
@@ -118,5 +140,10 @@ internal class ToolDispatchRequests(
                 liveHandles.goalTime(turn.id)?.let { timer -> { timer.remainingExecutionMillis() } }
                     ?: { Long.MAX_VALUE },
         )
+    }
+
+    private companion object {
+        val navigationTools =
+            setOf(com.hilex.tools.android.AndroidOpenSettingsTool.NAME, com.hilex.tools.android.AndroidOpenUriTool.NAME)
     }
 }

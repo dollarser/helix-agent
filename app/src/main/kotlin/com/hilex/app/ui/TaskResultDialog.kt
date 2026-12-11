@@ -32,7 +32,6 @@ internal fun TaskResultDialog(
     load: suspend (String) -> List<MessageUi>,
     collect: (String) -> Unit,
     turnId: String,
-    allowCollect: Boolean = true,
     onDismiss: () -> Unit,
 ) {
     var result by remember(turnId) { mutableStateOf<List<MessageUi>?>(null) }
@@ -76,16 +75,14 @@ internal fun TaskResultDialog(
             }
         },
         confirmButton = {
-            if (allowCollect) {
-                TextButton(
-                    enabled = result != null && !failed && !loading,
-                    modifier = Modifier.testTag("task-collect-$turnId"),
-                    onClick = {
-                        collect(turnId)
-                        onDismiss()
-                    },
-                ) { Text(stringResource(R.string.background_task_collect)) }
-            }
+            TextButton(
+                enabled = result != null && !failed && !loading,
+                modifier = Modifier.testTag("task-collect-$turnId"),
+                onClick = {
+                    collect(turnId)
+                    onDismiss()
+                },
+            ) { Text(stringResource(R.string.background_task_collect)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.goal_close)) } },
     )

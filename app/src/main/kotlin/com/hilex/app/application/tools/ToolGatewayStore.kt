@@ -57,7 +57,8 @@ internal interface ToolGatewayStore {
 internal data class ToolDispatchTurn(
     val id: String,
     val sessionId: String,
-    val recoveryInspection: Boolean,
+    val readOnlyInspection: Boolean,
+    val permitsLiveInspection: Boolean,
 )
 
 internal data class PrepareToolCall(

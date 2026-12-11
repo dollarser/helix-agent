@@ -2,7 +2,6 @@ package com.hilex.app.tool
 
 import com.hilex.app.approval.StorageApprovalBroker
 import com.hilex.core.model.ToolName
-import com.hilex.core.model.ToolVersion
 import com.hilex.core.policy.DataSensitivity
 import com.hilex.extensions.a2a.A2aToolDispatchFacts
 import com.hilex.extensions.mcp.McpToolDispatchFacts
@@ -102,10 +101,6 @@ class ToolPipeline(
         runCatching { ToolName(name) }
             .getOrNull()
             ?.let { registry.resolveLatest(it) }
-
-    /** The version the registry binds to [name] (0 when unregistered — a placeholder the
-     * dispatcher rejects as unknown before the version is ever consulted). */
-    fun versionFor(name: String): ToolVersion = resolveLatest(name)?.version ?: ToolVersion(0)
 
     /** Clears the dispatcher's same-turn denial set for [turnId] (called at turn end). */
     fun endTurn(turnId: String) {

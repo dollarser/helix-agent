@@ -1,5 +1,6 @@
 package com.hilex.app.foreground
 
+import com.hilex.app.chat.BackgroundTaskUi
 import com.hilex.core.model.TurnState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +16,18 @@ import java.util.concurrent.atomic.AtomicInteger
  * [DataSyncForegroundServiceDeviceTest]; these tests lock the decision against a recording fake.
  */
 class DataSyncForegroundControllerTest {
+    @Test
+    fun anApprovalWaitIsRunningButDoesNotOwnDataSyncTransport() {
+        val active = BackgroundTaskUi("turn", "session", "Task", TurnState.RUNNING_TOOL, null, false, false)
+        val waiting = active.copy(awaitingApproval = true)
+        assertTrue(active.usesDataSync)
+        assertFalse(waiting.usesDataSync)
+        assertTrue(waiting.running)
+        assertTrue(waiting.copy(executingTool = true).usesDataSync)
+        assertFalse(active.copy(state = TurnState.CREATED).usesDataSync)
+        assertFalse(active.copy(state = TurnState.CANCELLING).usesDataSync)
+    }
+
     @Test
     fun servicePromotionRefusalUsesTheSameStopBoundary() {
         var rejected = 0

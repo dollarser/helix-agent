@@ -618,6 +618,7 @@ class DiagnosticArchiveTest {
                 DiagnosticArchiveChild::class.java,
                 DiagnosticArchive::class.java,
                 com.hilex.core.workspace.AtomicFileWriter::class.java,
+                com.hilex.core.model.Hex::class.java,
                 Json::class.java,
                 kotlinx.serialization.KSerializer::class.java,
                 Unit::class.java,

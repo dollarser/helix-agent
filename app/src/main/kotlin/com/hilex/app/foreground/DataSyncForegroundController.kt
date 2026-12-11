@@ -58,6 +58,12 @@ class DataSyncForegroundController(
     }
 
     companion object {
+        fun usesDataSync(
+            state: TurnState,
+            awaitingApproval: Boolean,
+            executingTool: Boolean,
+        ): Boolean = state in TRANSPORT_ACTIVE && (!awaitingApproval || executingTool)
+
         /**
          * The turn phases that move the user's data on the wire. Deliberately excludes
          * [TurnState.CREATED] (no transport yet), [TurnState.CANCELLING] / [TurnState.INTERRUPTED]

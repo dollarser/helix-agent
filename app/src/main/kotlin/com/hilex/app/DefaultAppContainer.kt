@@ -297,8 +297,8 @@ internal class DefaultAppContainer(
     private val dataSyncController =
         DataSyncForegroundController(dataSyncLauncher) {
             chatService.stopContinuousGoals("FGS_START_REJECTED")
-            taskDashboard.tasks.value.filter { it.running && it.goalId == null }.forEach {
-                chatService.stopTask(it.id, systemReason = "FGS_START_REJECTED")
+            taskDashboard.stopOrdinaryDataSyncTurns { turnId ->
+                chatService.stopTask(turnId, systemReason = "FGS_START_REJECTED")
             }
         }
 
@@ -343,6 +343,7 @@ internal class DefaultAppContainer(
                 pluginCatalog.skillAvailable(key, session) && pluginRegistry.skillAvailable(key, session)
             },
             contributedDocuments = pluginRegistry::skillDocuments,
+            sessionReferences = pluginRegistry::sessionReferences,
             independentlySelectable = pluginCatalog::independentlyInstalled,
             pluginAvailable = pluginCatalog::pluginSkillAvailable,
             expertEnablement = pluginCatalog::expertSkillSelected,
@@ -1210,11 +1211,6 @@ internal class DefaultAppContainer(
         PrivacyDeletionService(
             storage = storage,
             workspace = workspaceStore,
-            browser = browser,
-            providers = providerService,
-            mcp = mcpService,
-            a2a = a2aService,
-            skills = skillRepository,
             chat = chatService,
             stopSessionJobs = { ProotToolModule.stopSessionJobsForDeletion(context, storage, it, executionOwnership) },
             cleanProviderEvidence = { after ->

@@ -35,7 +35,6 @@
     <string name="common_remove">移除</string>
     <string name="common_back">返回</string>
     <string name="common_list_separator">、</string>
-    <string name="common_unknown">未知</string>
     <string name="common_save">保存</string>
     <string name="common_operation_failed">操作未完成，请重试；设置以重新读取的结果为准</string>
     <string name="common_discard_edit">放弃修改</string>

@@ -29,7 +29,10 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDispatchRequest
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -266,12 +269,25 @@ internal class ApplicationToolGateway(
         val calls = request.calls
         val control = request.control
         val prepareds = prepareBatchCalls(turn, calls, control, request.modelCallId)
-        val requests = prepareds.mapNotNull { it.request }
+        val dispatched = prepareds.filter { it.request != null }
         val batch =
-            if (requests.isEmpty()) {
-                ToolScheduler.BatchResult(emptyList())
-            } else {
-                toolPipeline.scheduler.scheduleBatch(requests)
+            toolPipeline.scheduler.scheduleBatch(dispatched.map { requireNotNull(it.request) }) { index, result ->
+                val call = dispatched[index]
+                val outcome = result.outcome
+                val duration =
+                    executionStartTimes
+                        .remove(
+                            call.callId,
+                        )?.let { (clock.now().toEpochMilli() - it).coerceAtLeast(0L) }
+                outcomeStore.settleToolCall(
+                    requireNotNull(call.row).id,
+                    call.callId,
+                    call.toolNameRaw,
+                    outcome,
+                    (outcome as? ToolDispatchOutcome.ExecutionFailed)?.requiresReview == true,
+                    duration,
+                )
+                emit(ToolPresentationFact.CallFinished(turn.id, call.callId))
             }
         var slot = 0
         var settlementFailure: Exception? = null
@@ -279,31 +295,12 @@ internal class ApplicationToolGateway(
         val settled =
             prepareds.map { p ->
                 val settlement = if (p.preSettled == null) batch.settlements[slot++] else null
-                val unknown = requiresSettlementReview(settlement)
-                val outcome =
-                    p.preSettled ?: when (settlement) {
-                        is ToolScheduler.BatchSettlement.Outcome -> settlement.outcome
-                        is ToolScheduler.BatchSettlement.Thrown -> unsettledSlotSettlement(settlement.cause)
-                        null -> error("Missing scheduled settlement")
-                    }
+                val outcome = p.preSettled ?: requireNotNull(settlement).outcome
+                val unknown = (outcome as? ToolDispatchOutcome.ExecutionFailed)?.requiresReview == true
                 try {
-                    val durationMs =
-                        executionStartTimes.remove(p.callId)?.let { start ->
-                            (clock.now().toEpochMilli() - start).coerceAtLeast(0L)
-                        }
-                    if (p.preSettled == null) {
-                        outcomeStore.settleToolCall(
-                            p.row!!.id,
-                            p.callId,
-                            p.toolNameRaw,
-                            outcome,
-                            unknown,
-                            durationMs,
-                        )
-                    }
                     observer.settled(p.callId, sideEffectUnknown = unknown)
                     if (unknown) reviewCallIds += p.callId
-                    emit(ToolPresentationFact.CallFinished(turn.id, p.callId))
+                    if (p.preSettled != null) emit(ToolPresentationFact.CallFinished(turn.id, p.callId))
                 } catch (failure: Exception) {
                     val first = settlementFailure
                     if (first == null) settlementFailure = failure else first.addSuppressed(failure)
@@ -314,8 +311,24 @@ internal class ApplicationToolGateway(
             batch.firstError?.let(failure::addSuppressed)
             throw failure
         }
-        handleBatchError(batch.firstError, reviewCallIds)
-        return SettledBatch(settled, reviewCallIds)
+        currentCoroutineContext().ensureActive()
+        batch.checkAfterSettlement(liveHandles.cancelSignal(turn.id)?.isCancelled() == true, reviewCallIds.isNotEmpty())
+        val inspect = batch.firstError == null && turn.canInspectClicks(request, reviewCallIds)
+        return SettledBatch(settled, reviewCallIds, inspect)
+    }
+
+    private fun ToolDispatchTurn.canInspectClicks(
+        request: com.hilex.core.agent.ToolBatchRequest,
+        reviewCallIds: List<String>,
+    ): Boolean {
+        if (!permitsLiveInspection || readOnlyInspection || request.control.mode == AgentMode.GOAL) return false
+        val calls = request.calls.associateBy { it.callId }
+        return reviewCallIds.isNotEmpty() &&
+            reviewCallIds.all { id ->
+                val binding = calls[id]?.bindingRef
+                binding?.owner == com.hilex.app.agent.WorkflowReviewTarget.owner &&
+                    binding.name.value in setOf("ui_click", "ui_click_match")
+            }
     }
 
     private fun prepareBatchCalls(
@@ -346,34 +359,6 @@ internal class ApplicationToolGateway(
                     ),
             )
         }
-
-    private fun handleBatchError(
-        error: Throwable?,
-        reviewCallIds: List<String>,
-    ) {
-        error?.let {
-            if (it is ApprovalWaitCancelledException) {
-                // The turn is over (doc 11: cancel leaves a durable outcome for every
-                // queued call — all slots above are settled). However an UNKNOWN sibling
-                // wins this race: uncertain external state must be reviewed and cannot be
-                // erased by a simultaneous clean approval cancellation.
-                if (reviewCallIds.isEmpty()) throw it
-                return
-            }
-            // Non-approval scheduler/executor failure was durably written as NEEDS_REVIEW.
-            // It is normal parked control flow, not an exception for the generic INTERNAL catch.
-            check(reviewCallIds.isNotEmpty()) { "batch error had no durable review settlement" }
-        }
-    }
-
-    private fun requiresSettlementReview(settlement: ToolScheduler.BatchSettlement?): Boolean {
-        val thrown = (settlement as? ToolScheduler.BatchSettlement.Thrown)?.cause
-        return (thrown != null && thrown !is ApprovalWaitCancelledException) ||
-            (
-                (settlement as? ToolScheduler.BatchSettlement.Outcome)?.outcome
-                    as? ToolDispatchOutcome.ExecutionFailed
-            )?.requiresReview == true
-    }
 
     private fun emit(fact: ToolPresentationFact) = publishToolProjection(fact.callId) { presentation.publish(fact) }
 
@@ -615,7 +600,7 @@ internal class ApplicationToolGateway(
         modelIntent: String?,
         origin: ToolSettlementOrigin?,
     ): PreparedToolCall? {
-        val inspection = turn.recoveryInspection
+        val inspection = turn.readOnlyInspection
         if (descriptor == null ||
             UnresolvedEffectPolicy.permitsInspection(inspection, descriptor.operationClass)
         ) {
@@ -767,12 +752,8 @@ internal class ApplicationToolGateway(
         prepared.preSettled?.let { return it }
         val batch = toolPipeline.scheduler.scheduleBatch(listOf(prepared.request!!), parent?.toolCallId)
         val settlement = batch.settlements.single()
-        val unknown = requiresSettlementReview(settlement)
-        val outcome =
-            when (settlement) {
-                is ToolScheduler.BatchSettlement.Outcome -> settlement.outcome
-                is ToolScheduler.BatchSettlement.Thrown -> unsettledSlotSettlement(settlement.cause)
-            }
+        val outcome = settlement.outcome
+        val unknown = (outcome as? ToolDispatchOutcome.ExecutionFailed)?.requiresReview == true
         val durationMs =
             executionStartTimes.remove(toolCallId)?.let { start ->
                 (clock.now().toEpochMilli() - start).coerceAtLeast(0L)
@@ -785,9 +766,7 @@ internal class ApplicationToolGateway(
             unknown,
             durationMs,
         )
-        batch.firstError?.let { error ->
-            throw error
-        }
+        batch.checkAfterSettlement(liveHandles.cancelSignal(turnId)?.isCancelled() == true, false)
         if (toolNameRaw == "read") {
             reads?.settled(toolCallId, outcome) { store.verifiedReadPayloadHash(turn.sessionId, turnId, toolCallId) }
         }
@@ -868,27 +847,21 @@ internal class ApplicationToolGateway(
             )
         }
 
-    /**
-     * The durable settlement for a slot the dispatcher threw away instead of returning
-     * (the scheduler records it as that slot's [ToolScheduler.BatchSettlement.Thrown]).
-     * The honest outcome depends on the cause: the broker's cancel exception is the ONLY proof that
-     * nothing executed ("cancelled before start, no side effects" -> CANCELLED); every
-     * other throw (executor crash, pool rejection, framework ISE) means the side-effect
-     * state is UNKNOWN -> FAILED. Settling an unknown as "no side effects" would tell
-     * the model the call never happened while the audit row says it failed — the exact
-     * settlement/audit disagreement the audit page exists to prevent.
-     */
-    private fun unsettledSlotSettlement(error: Throwable?): ToolDispatchOutcome =
-        if (error is ApprovalWaitCancelledException) {
-            ToolDispatchOutcome.Cancelled
-        } else {
-            ToolDispatchOutcome.ExecutionFailed(
-                DispatchOutcomeCode.TOOL_FAILED,
-                "Tool execution interrupted by orchestrator: ${error?.javaClass?.simpleName ?: "Unknown"}",
-            )
-        }
-
     private companion object {
         const val TAG = "HelixChatTools"
+    }
+}
+
+internal fun ToolScheduler.BatchResult.checkAfterSettlement(
+    turnStopped: Boolean,
+    parkingForReview: Boolean,
+) {
+    if (turnStopped) throw CancellationException("Turn stopped during tool dispatch")
+    if (!parkingForReview) {
+        settlements
+            .filterIsInstance<ToolScheduler.BatchSettlement.Thrown>()
+            .firstOrNull {
+                it.cause !is CancellationException && it.cause !is ApprovalWaitCancelledException
+            }?.let { throw it.cause }
     }
 }

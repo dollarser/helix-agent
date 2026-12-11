@@ -303,6 +303,8 @@ class HelixApplication : RuntimeStorageApplication() {
         com.hilex.app.diagnostics.DiagnosticArchives
             .install(this)
         processDiagnostics = ProcessDiagnostics.install(this)
+        com.hilex.app.automation.AutomationModule
+            .observeBackgroundConversations(this)
         // Schedule before recovery/UI access, preserving the private Runtime process guard.
         containerInitialization
     }

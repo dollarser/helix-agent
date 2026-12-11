@@ -46,7 +46,12 @@ internal class RoomToolGatewayStore(
 
     override fun turn(turnId: String): ToolDispatchTurn {
         val row = storage.turns.resolve(turnId)
-        return ToolDispatchTurn(row.id, row.sessionId, AutomaticRecoveryPolicy.isInspection(row))
+        return ToolDispatchTurn(
+            row.id,
+            row.sessionId,
+            AutomaticRecoveryPolicy.requiresReadOnlyTools(storage, row),
+            row.recoveryFromTurnId == null && storage.goalTurnBindings.byTurn(row.id) == null,
+        )
     }
 
     override fun batchTurn(

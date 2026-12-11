@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
     private var startupFailed by mutableStateOf(false)
     private val pendingIntents = mutableListOf<Intent>()
     private var startupIntent: Intent? = null
+    internal var backgroundConversationTarget: (() -> FloatingSessionTarget?)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -426,6 +427,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                 .distinctUntilChanged()
         }
     val drawerScreen by drawerIdentity.collectAsStateWithLifecycle(initialValue = null to "")
+    BindBackgroundConversation(container, navController, mobileUseDialog, drawerState)
     val conversationDrawerState =
         ConversationDrawerState(
             currentSessionId = drawerScreen.first,

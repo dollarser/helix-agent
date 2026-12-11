@@ -23,6 +23,22 @@ class ToolPurposeTest {
         assertNull(ToolPurpose.target("""{"text":"private input","targetToken":"opaque-node-id"}"""))
     }
 
+    @Test fun browserTitlesUseTheDestinationOrQueryAndOmitOpaqueHandles() {
+        assertNull(ToolPurpose.target("""{"tabId":"tab-42","token":"node-7"}""", "browser_click"))
+        assertEquals("Receipts", ToolPurpose.target("""{"tabId":"tab-42","query":"Receipts"}""", "browser_find"))
+        val url = "https://example.com/report"
+        assertEquals(url, ToolPurpose.target("""{"tabId":"tab-42","url":"$url"}""", "browser_navigate"))
+    }
+
+    @Test fun skillTitlesUseNamesAndResourceFilenames() {
+        val bound = """{"source":"PROJECT","ownerId":"owner-1","snapshotHash":"abc","name":"guide"}"""
+        assertEquals("guide", ToolPurpose.target(bound, "skills_read"))
+        assertEquals("guide", ToolPurpose.target("""{"skill":"guide"}""", "skills_scripts"))
+        val resource = """{"name":"guide","path":"references/intro.md"}"""
+        assertEquals("intro.md", ToolPurpose.target(resource, "skills_read_resource"))
+        assertNull(ToolPurpose.target("""{"source":"PROJECT","ownerId":"owner-1"}""", "skills_remove"))
+    }
+
     @Test fun officeEditShowsTheOriginalOrNewCopyWithoutReplacementText() {
         val tool = "documents_edit"
         val original = """{"path":"scope:ws:source.docx","newText":"private"}"""

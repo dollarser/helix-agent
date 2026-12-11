@@ -35,7 +35,6 @@
     <string name="common_remove">Remove</string>
     <string name="common_back">Back</string>
     <string name="common_list_separator">, </string>
-    <string name="common_unknown">Unknown</string>
     <string name="common_save">Save</string>
     <string name="common_operation_failed">Operation failed. Retry and check the reloaded settings.</string>
     <string name="common_discard_edit">Discard edit</string>

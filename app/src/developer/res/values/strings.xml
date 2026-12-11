@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_proot_not_verified">需要准备或修复</string>
-    <string name="settings_proot_disabled">被禁用/强制停止</string>
     <string name="proot_recovery_running">原作业仍在运行。</string>
     <string name="proot_recovery_succeeded">原作业已完成；结果尚未导入或验证。</string>
     <string name="proot_recovery_stopped">原作业已停止。</string>

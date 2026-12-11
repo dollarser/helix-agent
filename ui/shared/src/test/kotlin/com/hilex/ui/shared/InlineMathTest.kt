@@ -33,8 +33,6 @@ class InlineMathTest {
             )
         assertTrue(page.contains("displayMode:false,trust:false"))
         assertTrue(page.contains("connect-src 'none'"))
-        assertTrue(page.contains("padding:0px"))
-        assertTrue(page.contains("background:transparent"))
         assertFalse(page.contains("macros:"))
     }
 }

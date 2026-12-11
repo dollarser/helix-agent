@@ -85,6 +85,7 @@ class FloatingChatActivity : ComponentActivity() {
         if (ready) {
             lifecycle.withResumed { presentPanel(container, selection) }
         } else if (owner === this) {
+            if (visitCurrent?.invoke() == false) settle(PluginConversationLaunchResult.WITHDRAWN)
             finishAndRemoveTask()
         }
     }
@@ -95,7 +96,10 @@ class FloatingChatActivity : ComponentActivity() {
     ) {
         if (owner !== this || requested == null || isFinishing) return
         val chat = container.chatService
-        if (selection != null && !selection.matches(chat.navigationRevision.value, chat.screen.value.openSessionId)) {
+        val withdrawn = visitCurrent?.invoke() == false
+        val changed = selection?.matches(chat.navigationRevision.value, chat.screen.value.openSessionId) == false
+        if (withdrawn || changed) {
+            settle(if (withdrawn) PluginConversationLaunchResult.WITHDRAWN else PluginConversationLaunchResult.FAILED)
             finishAndRemoveTask()
             return
         }
@@ -187,14 +191,27 @@ class FloatingChatActivity : ComponentActivity() {
             onResult: (PluginConversationLaunchResult) -> Unit = {},
         ) = launch(context, task.conversationId, onResult)
 
+        private var visitCurrent: (() -> Boolean)? = null
+
+        internal fun openSelectedConversation(
+            context: Context,
+            target: FloatingSessionTarget,
+            current: () -> Boolean,
+            onResult: (PluginConversationLaunchResult) -> Unit,
+        ) = launch(context, target.session, onResult, target, current)
+
         private fun launch(
             context: Context,
             session: String,
             onResult: (PluginConversationLaunchResult) -> Unit,
+            selection: FloatingSessionTarget? = null,
+            current: (() -> Boolean)? = null,
         ) {
             check(Looper.myLooper() == Looper.getMainLooper())
             if (openState.value) return onResult(PluginConversationLaunchResult.WITHDRAWN)
             pending = onResult
+            openingTarget = selection
+            visitCurrent = current
             val ticket = ++generation
             requested = session
             openState.value = true
@@ -266,6 +283,7 @@ class FloatingChatActivity : ComponentActivity() {
             val callback = pending
             pending = null
             openingTarget = null
+            visitCurrent = null
             callback?.invoke(result)
         }
     }
