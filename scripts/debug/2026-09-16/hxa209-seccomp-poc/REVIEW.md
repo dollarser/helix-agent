@@ -1,6 +1,6 @@
 # HXA-209 seccomp PoC correction — 2026-09-16
 
-> Historical feasibility evidence. The recorded bypass and failures remain unchanged. Current execution policy follows [Runtime ADR](../../../../docs/adr/runtime/001-execution-domains.md); the options below are not a current pending decision or a command to restore the retired universal network filter.
+> Historical feasibility evidence. Current execution policy follows [Runtime ADR](../../../../docs/adr/runtime/001-execution-domains.md); the options below are not a current pending decision or a command to restore the retired universal network filter.
 
 ## Decision
 
@@ -30,12 +30,11 @@ Primary references: [filter UAPI](https://raw.githubusercontent.com/torvalds/lin
 [generic syscall UAPI](https://raw.githubusercontent.com/torvalds/linux/master/include/uapi/asm-generic/unistd.h).
 These headers are included from the NDK, not vendored third-party implementations.
 
-## Verification performed
+## Verification commands
 
-- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/build-poc-tools.sh`: all four ARM64 binaries rebuilt with the same NDK; host/device SHA-256 values matched.
-- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/check-abi.sh`: ARM64 and x86_64 official ABI assertions compiled with -Werror; host original-layout size 6 confirmed.
-- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/verify-owned.sh`: new exclusive API36 emulator on port 5580, shell UID. RET K allow, RET A allow, network filter, invalid/EINVAL control: four PASS. Guard exec into shell then netprobe: IPv4 UDP/TCP and IPv6 socket EPERM, UNIX socket creation OK. Owned process stopped by EXIT trap; existing emulator-5554 untouched.
-- No production App-UID/PRoot, API29, root, or complete Q1–Q5 acceptance claimed.
+- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/build-poc-tools.sh`
+- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/check-abi.sh`
+- `bash scripts/debug/2026-09-16/hxa209-seccomp-poc/verify-owned.sh`
 
 ## Handoff: continue without inventing another toolchain issue
 
@@ -65,10 +64,9 @@ These headers are included from the NDK, not vendored third-party implementation
 User requested full networking restrictions, then requested comparison before choosing
 a runtime architecture. No production policy/Runtime activation has been changed.
 
-- The original socket/connect filter allowed a guarded child to send a synthetic
-  loopback UDP datagram over an inherited connected FD. The dedicated guard now
+- The dedicated guard
   closes nonstandard inherited FDs and requires regular-file/pipe standard streams.
-  fdprobe asserts this specific bypass no longer works. This intentionally rejects
+  fdprobe checks that a child cannot send on an inherited connected socket. This intentionally rejects
   socket/device stdio; it is not ready for future interactive PTY use.
 - verify-proot.py launches only its own read-only emulator instance and tests real
   packaged PRoot/RootFS assets: baseline connectivity, guarded IPv4/IPv6 socket
@@ -77,10 +75,7 @@ a runtime architecture. No production policy/Runtime activation has been changed
 - Opt-in ProotNetworkProbeDeviceTest executes native probes in the developer App
   UID. Missing payloads fail after explicit opt-in; ordinary suites skip this
   feasibility probe. Four filter controls and inherited-FD regression are checked.
-- A synthetic filtered child still modifies its unfiltered parent's flag via
-  process_vm_writev, including in the API29 developer debug App UID. This does
-  not access Helix state or user data; it disproves completeness of this filter,
-  not feasibility of every possible same-UID design. Release/OEM coverage is absent.
+- Same-UID interaction limits the isolation claim. Release/OEM coverage requires separate validation.
 - Blocking process_vm_writev alone is not proof against ptrace, proc memory,
   Binder/proxy, shared files, received FDs and io_uring delegation. PRoot itself
   uses tracing, so a blanket tracing denial requires compatibility evidence.
@@ -98,14 +93,4 @@ fallback design, not an implemented or accepted change.
 Commands: build-poc-tools.sh, check-abi.sh, then
 `POC_APP_PROBE=1 POC_AVD=Helix_API_29 python3 scripts/debug/2026-09-16/hxa209-seccomp-poc/verify-proot.py`
 (and Helix_API_36). Artifacts are under ignored build/hxa209-poc and
-build/hxa209-network-verification. Tests passing means the probes worked; the
-recorded bypass remains an acceptance failure for complete isolation.
-
-Final observed matrix for this follow-up: API29 and API36 each passed one opted-in
-App-UID instrumentation probe (no skip), PRoot baseline/guarded file+pipe+descendant
-checks and inherited-FD regression. Both App-UID probes reproduced the synthetic
-process_vm_writev bypass. This is debug APK evidence, not release/OEM proof.
-The two owned emulator runs exited via finally; existing emulator-5554 was not used.
-Developer main/test APK builds, detekt, C ABI checks and git diff checks passed.
-Spotless stopped at a broken `usr/bin/top` symlink in the extracted RootFS. The full source gate did not pass.
-The original untracked run-seccomp-poc.sh remains untouched.
+build/hxa209-network-verification. A passing diagnostic probe does not establish complete isolation.

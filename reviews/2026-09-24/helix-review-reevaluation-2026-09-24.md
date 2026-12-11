@@ -52,7 +52,7 @@ feature:browser -> tools:browser
 
 
 
-但不能进一步推导成“项目缺乏设备测试”。当前 `status.md` 已经记录了 2026-09-24 OnePlus 6T/API34 的 184 项物理设备验收以及大量历史模拟器矩阵。所以更准确的说法应该是：
+但不能进一步推导成“项目缺乏设备测试”。当前 `status.md` 已经记录了 物理设备验收与模拟器矩阵。所以更准确的说法应该是：
 
 > **设备验证很多，但没有成为远端 CI 的持续自动门禁。**
 
@@ -458,7 +458,7 @@ NoChange("page-requires-navigation")
 
 当前 `.github/workflows/ci.yml` 确实没有 emulator / `connectedAndroidTest` / managed device job。
 
-但 `docs/development/status.md` 已记录 9 月 24 日 OnePlus 6T/API34 物理设备 184 项验收，以及历史双 API 模拟器矩阵。
+但 `docs/development/status.md` 已记录 物理设备验收与双 API 模拟器矩阵。
 
 因此准确结论是：
 

@@ -6,181 +6,181 @@
       "path": "scripts/debug/2026-09-26/run-isolated.py",
       "destination": "scripts/device_baseline/run.py",
       "action": "replace",
-      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+      "reason": "Promoted into device_baseline; both active callers updated; shell shim replaced by explicit --serial CLI."
     },
     {
       "path": "scripts/debug/2026-09-26/summarize-current-device-baseline.py",
       "destination": "scripts/device_baseline/summary.py",
       "action": "replace",
-      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+      "reason": "Promoted into device_baseline; both active callers updated; shell shim replaced by explicit --serial CLI."
     },
     {
       "path": "scripts/debug/2026-09-26/generate-current-device-class-list.py",
       "destination": "scripts/device_baseline/manifest.py",
       "action": "replace",
-      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+      "reason": "Promoted into device_baseline; both active callers updated; shell shim replaced by explicit --serial CLI."
     },
     {
       "path": "scripts/debug/2026-09-26/run-isolated.sh",
       "destination": "scripts/device_baseline/run.py",
       "action": "replace",
-      "reason": "Promoted into device_baseline; 28 host checks pass, both active callers updated; shell shim replaced by explicit --serial CLI."
+      "reason": "Promoted into device_baseline; both active callers updated; shell shim replaced by explicit --serial CLI."
     },
     {
       "path": "scripts/debug/2026-09-22/composer-process-after.py",
       "destination": "scripts/fixtures/conversation/composer-recovery.py",
       "action": "merge",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-22/revision-process-after.py",
       "destination": "scripts/fixtures/conversation/revision-recovery.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-22/input-process-after.py",
       "destination": "scripts/fixtures/conversation/input-recovery.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-22/input-process-loopback.py",
       "destination": "scripts/fixtures/conversation/input-server.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-18/hxa207-restart-recover.py",
       "destination": "scripts/fixtures/extensions/restart-recovery.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-21/collect-product-fixtures.py",
       "destination": "scripts/fixtures/product/collect-artifacts.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-10-10/projection-load-after.py",
       "destination": "scripts/fixtures/performance/projection-load.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-10-05/run-capability-eval.py",
       "destination": "scripts/run-mobile-use-eval.py",
       "action": "move",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-09-29/merged-composer-process-after.py",
       "destination": "scripts/fixtures/conversation/composer-recovery.py",
       "action": "merge",
-      "reason": "Current source callers updated; all 234 host tests pass, including 3 bounded conversation lookup cases. Existing device assertions preserved."
+      "reason": "Current source callers updated. Host coverage includes bounded conversation lookup. Existing device assertions preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/build-ffmpeg-plus.py",
       "destination": "scripts/experiments/ffmpeg/build-ffmpeg-plus.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-lite-experiment.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-lite-experiment.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-plus-sources.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-plus-sources.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/measure-ffmpeg-lite.py",
       "destination": "scripts/experiments/ffmpeg/measure-ffmpeg-lite.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/measure-ffmpeg-plus.py",
       "destination": "scripts/experiments/ffmpeg/measure-ffmpeg-plus.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/package-ffmpeg-plus.py",
       "destination": "scripts/experiments/ffmpeg/package-ffmpeg-plus.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/probe-ffmpeg-plus-android.py",
       "destination": "scripts/experiments/ffmpeg/probe-ffmpeg-plus-android.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/probe-mediacodec-modes.py",
       "destination": "scripts/experiments/ffmpeg/probe-mediacodec-modes.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/smoke-ffmpeg-lite.py",
       "destination": "scripts/experiments/ffmpeg/smoke-ffmpeg-lite.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/NOTICE.txt",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/NOTICE.txt",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/artifacts.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/artifacts.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/build.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/build.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/contract.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/contract.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/kit.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/kit.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/recipe.json",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/recipe.json",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/test_contract.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/test_contract.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-10-01/ffmpeg-ready/test_media.py",
       "destination": "scripts/experiments/ffmpeg/ffmpeg-ready/test_media.py",
       "action": "move",
-      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved. 17 contract and 4 locked-package host tests passed."
+      "reason": "Byte-identical experimental source and license relocation; pinned builder/relative depth/archive member names preserved."
     },
     {
       "path": "scripts/debug/2026-09-10/format-dynamic-subscription.py",

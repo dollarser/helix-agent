@@ -32,8 +32,8 @@
 | 14 | status.md:13 HXA-214 发送回执/草稿保留 + HXA-215 会话内修订 | `ChatService.kt:1466-1541`（`acceptedComposerReceipt`/`acknowledgeSubmission` CAS）、`:1568 prepareLatestRevision`；`ui/MessageRevisionDialog.kt` | 一致 |
 | 15 | status.md:14 HXA-216 默认排队/显式转向 | `ui/SessionInputQueuePanel.kt`、`ui/SessionInputDeliverySelector.kt`、`ChatSubmission.kt` | 一致 |
 | 16 | status.md:19 HXA-213 按消息创建会话分支 | `ChatService.kt` fork 实现；ADR-AGENT-007 accepted；完成记录 HXA-213.md | 一致 |
-| 17 | status.md:16 214/215/216/218/219 已整合本地 main、920 项联合验证 | git：`1c1b8ab7` 是 HEAD 祖先（`git merge-base --is-ancestor` 通过）；`branch-convergence-2026-09-22.md` 记 "final-summary.json PASS：30/30 批、920 项" | 一致 |
-| 18 | status.md:9 物理真机 184 项（OnePlus 6T，0 失败）含 HXA-196 SIGKILL 后 `:proot` 存活 | `docs/evidence/development/physical-oneplus-acceptance-2026-09-24.md` 存在；HEAD commit `3cf89027` 即"close HXA-196 and HXA-199 with full physical device acceptance" | 一致 |
+| 17 | status.md:16 214/215/216/218/219 已整合本地 main | git：`1c1b8ab7` 是 HEAD 祖先（`git merge-base --is-ancestor` 通过）；`branch-convergence-2026-09-22.md` 记录同一次整合 | 一致 |
+| 18 | status.md:9 HXA-196 物理设备验收记录 | `docs/evidence/development/physical-oneplus-acceptance-2026-09-24.md` 存在；HEAD commit `3cf89027` 即"close HXA-196 and HXA-199 with full physical device acceptance" | 一致 |
 | 19 | ADR 纪律：36 个 ADR = 34 accepted + 2 proposed（TOOLS-001、WORKSPACE-004） | 逐文件提取 `Status:` 行；两主题 README（`adr/tools/README.md:7`、`adr/workspace/README.md:13`）与 `adr/README.md:25` 状态表一致 | 一致 |
 | 20 | AGENTS.md"Child agents 与声明式 workflows 未实现"；ADR-AGENT-004 accepted 但不代表已接线 | app/src/main grep `childagent` 0 命中（仅 spikes）；`adr/agent/004:38` Verification 明言"不声明生产子 Agent/Workflow 已接线" | 一致（缺口被文档显式声明） |
 | 21 | ADR-CONNECTORS-002 accepted；HXA-126 核心切片已整合、外部验收未完成（status.md:25） | `app/.../mcp/oauth/` 7 个生产类 + manifest 回调 Activity `AndroidManifest.xml:101-110`；`adr/connectors/README.md:8` 与 `tasks/HXA-126.md:3` 同口径声明"外部验收未完成" | 一致 |
@@ -138,7 +138,7 @@
 #### P2-4 HXA-218/219 完成记录仍称"未合入main/独立工作树交付"（历史发现复验：仍成立）
 
 **问题描述**：记录正文为交付时点快照，未注记后续已合并，与 status.md:16 的"已整合至本地 main"形成需要跳转收敛记录才能弥合的证据链。
-**证据**：`docs/completion-records/HXA-218.md`（"本次改动保留在独立工作树，未合入main、推送或发布"）；`docs/completion-records/HXA-219.md:3`（"在 codex/ui-interaction-refactor 独立工作树交付"）；git 证据 `1c1b8ab7` 为 HEAD 祖先；`branch-convergence-2026-09-22.md` 记载合并与 920 项验证。
+**证据**：`docs/completion-records/HXA-218.md`（"本次改动保留在独立工作树，未合入main、推送或发布"）；`docs/completion-records/HXA-219.md:3`（"在 codex/ui-interaction-refactor 独立工作树交付"）；git 证据 `1c1b8ab7` 为 HEAD 祖先；`branch-convergence-2026-09-22.md` 记载该次合并。
 **严重度**：P2（链路可追溯，但记录本身滞后）。**建议**：在两条记录"边界与后续"节追加一行"2026-09-22 已随分支收敛整合入 main（见收敛记录）"。
 
 #### P2-5 `TurnReducer` 在文档中作为已交付核心状态机，但生产路径零引用（历史发现复验：仍成立）

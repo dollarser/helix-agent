@@ -23,9 +23,7 @@
 
 PRoot 的执行占用检查复用同一辅助函数，资源退出清理和日志结束独立；确认恢复独立于 Provider 创建/能力探测。修复不修改全局 detekt 阈值，不新增依赖、不放宽审批、不重放原命令或模型请求。
 
-### 本次验证
-
-**最终联合门禁退出码 0，BUILD SUCCESSFUL（2m 43s；1013 个任务，104 executed / 909 up-to-date）。** 四个 Runtime 模块曾单独强制重跑，86 个任务全部 executed；随后增加查询中断与 App ACK 组合回归，最终联合命令重新执行受影响套件，其余兼容结果由 Gradle 复用。不是全部用例在最后一次命令中强制重跑。
+### 主机验证命令
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew \
@@ -40,26 +38,11 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 ./scripts/check-all.sh --source
 ```
 
-源码门禁退出码 0：654 Markdown、215 HXA、35 当前 ADR；835 个生产源码参与 i18n 检查，base/en/zh-rCN 1850 资源键一致，secret scan 通过。`git diff --check` 通过。可选 Spike 集合未启用，未运行 release 门禁。
-
-| 精确测试报告范围 | tests（含 skipped） | failures / errors | skipped |
-| --- | ---: | ---: | ---: |
-| App Consumer Debug | 993 | 0 / 0 | 4 |
-| App Developer Debug | 1045 | 0 / 0 | 4 |
-| CLI App | 141 | 0 / 0 | 0 |
-| CLI Client | 54 | 0 / 0 | 0 |
-| PRoot App | 12 | 0 / 0 | 0 |
-| PRoot Client | 31 | 0 / 0 | 0 |
-
-本次聚焦 **8 个测试类、27 个独立主机回归用例，全部通过且无跳过**：PostCommitCancellationAuditTest（3）、SubscriptionCancellationTest（2）、SubscriptionAckIntegrationTest（2）、CliJobRecordFileTest（4）、CliResultAckQueueTest（3）、ProotProcessOwnerTest（3）、ProotJobAwaiterTest（8）、SubscriptionAckCollectionTest（2）。最后一个在 App 两渠道共享运行，只计一次。原取消反例由红变绿，关键断言仍是取消后请求数 0；还保留了旧的取消/编码/结果清理回归。
-
 统计入口：`scripts/debug/2026-09-30/summarize-post-commit-fixes.py`，读取精确 `build/test-results/<task>`。历史测试缓存与最终增量复验分别记账，不把 App 两渠道共享用例相加为独立场景。
-
-双渠道 Debug APK 与 AndroidTest APK 构建目标通过，制品位于 `app/build/outputs/apk/` 的 consumer/developer 对应目录；未安装或执行设备用例。所有本次验证 Job 已正常结束，代码和文档未提交/未推送。
 
 ### 未验收的环境边界
 
-设备、真实模型/订阅账户均为 **not requested**。本次没有启动模拟器、使用真机、运行 instrumentation 或消耗真实服务额度；AndroidTest 编译与 APK 构建不是设备通过。实际 Binder 阻塞、主进程骤停、断电/OEM/Doze、未受控子进程与远端已受理动作仍需各自证据。
+AndroidTest 编译与 APK 构建不涵盖设备运行。实际 Binder 阻塞、主进程骤停、断电/OEM/Doze、未受控子进程与远端已受理动作仍需各自证据。
 
 已持久化的 ORPHANED 不因随后某个 Process 退出而改成成功；同启动周期内缺少完整退出证明仍保留物理占用与 UNKNOWN。ACK 重试有界，持续不可用时保留待确认项，待后续恢复触发或应用重开再观察；不承诺永久故障下无限重试或固定时间恢复。
 

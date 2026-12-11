@@ -3,7 +3,7 @@
 > 复核更正（2026-11-18）：保留下方原观察、建议与优先级以追溯历史，但以下推论不再采信：
 >
 > - GitHub CI 不运行设备测试不能证明设备测试是一次性、没有本地回归；当前 CI 明确 host-only，本地入口见[验证矩阵](../../docs/development/verification-matrix.md)，不采纳在 GitHub runner 启动 Managed Devices 的建议。
-> - 9 月 7 日 Detekt 失败与后续门禁通过可以先后成立；不能仅凭不同日期的 18/42 项记录判定门禁自相矛盾，须绑定相同源码输入及运行证据。
+> - 不同日期的 Detekt 记录可能对应不同源码。比较门禁状态须绑定相同源码输入及运行证据。
 > - APK 文件体积与 ZIP 内 DEX 解压大小不能直接相除；原表未明确共同压缩口径，撤回“DEX 占 APK 约 90%”比例结论，保留原始数值。
 > - `versionCode = 1` 本身不是缺陷。当前[AGENTS](../../AGENTS.md)要求正式发布并获所有者授权前保持为 1；旧版本提升建议不构成授权。
 
@@ -54,14 +54,13 @@
 | `:app` | 114 | **194** |
 | `:core` | 94 | 15 |
 
-`:app` 的 androidTest 文件数是 unit test 的 **1.7 倍**。`docs/bug-fixes/` 里反复以设备测试作为验收证据，例如：
+`:app` 的 androidTest 文件数是 unit test 的 **1.7 倍**。`docs/bug-fixes/` 里反复以设备测试作为验收证据。
 
-- `2026-09-07-cli-interrupt-wait-cancel.md:32`：「修复后 Client JVM 30/30、Developer 300 通过/3 既有跳过，**API 34 跨进程 fixture 9/9**」
-- `2026-09-07-cli-job-remote-exception.md:32`：「**修复后 3/3 设备测试通过**」
+- `2026-09-07-cli-interrupt-wait-cancel.md:32` 和 `2026-09-07-cli-job-remote-exception.md:32` 均引用跨进程 CLI 设备测试。
 
 **结论**：这 194 个设备测试是**一次性证据生成器，不是回归门禁**。
 
-**影响范围**：全部核心路径。任何一次设备测试通过后都不会再被重跑——`2026-09-07` 通过的跨进程 CLI fixture 今天是否仍通过，无人知道；审批/审计链路在此后所有改动中**没有任何回归保护**。
+**影响范围**：全部核心路径。任何一次设备测试通过后都不会再被重跑——历史跨进程 CLI fixture 今天是否仍通过，无人知道；审批/审计链路在此后所有改动中**没有任何回归保护**。
 
 **严重程度**：**P0**。它使项目"有测试"的自我认知与"有回归保护"的事实之间存在缺口，且缺口在核心路径上。
 
@@ -218,15 +217,15 @@ versionName = "0.1.0"
 - `config/detekt/detekt.yml` 全文 **23 行**，唯一关闭的规则是 `style.MagicNumber`（`:21-23`），其余走 detekt 默认（`build.gradle.kts:85` 的 `--build-upon-default-config`）。
 - `build.gradle.kts:58-94` 的 `detekt` 任务：`JavaExec`，`--input projectDir.absolutePath`，`--excludes "**/build/**,**/.gradle/**,**/*.gradle.kts"`，**无 `--baseline`、无 `ignoreFailures`、无 `maxIssues`**。
 - `scripts/check-all.sh:25` 在 `analysis_checks()` 中执行 `./gradlew spotlessCheck detekt lintDebug ...`。
-- **但** `docs/bug-fixes/` 多处记录根 detekt 未通过：`2026-09-07-cli-interrupt-wait-cancel.md:32`「**根 Detekt 仍有 18 项**」、`2026-09-07-cli-job-remote-exception.md:32`「**根 Detekt 剩余 42 项未通过**」。
+- `docs/bug-fixes/` 中两份 CLI 修复记录讨论根 detekt，比较时需要核对输入。
 
-**矛盾**：`JavaExec` 非零退出即门禁失败，且无 baseline 豁免——这与"仍有 18/42 项未通过"不能同时为真。三种可能，需实跑 `./gradlew detekt` 一次裁定：
+`JavaExec` 非零退出即门禁失败，且无 baseline 豁免。需针对相同源码实跑 `./gradlew detekt` 才能区分以下可能：
 
 1. 那些记录描述的是**该配置生效之前**的状态（文档滞后）；
 2. detekt 实际通过，记录中的数字来自不同调用方式（如按模块跑）；
 3. **门禁实际是红的**，即 `check-all.sh --all` 目前不能通过——这是最需要排除的情况。
 
-**另注**：`--excludes` **未排除测试源码**，`**/src/test/**` 与 `**/src/androidTest/**` 都在扫描范围内。若那 18/42 项主要来自测试代码，则说明门禁对测试代码的规则严格度与生产代码相同，这本身值得重新权衡（测试代码对 `LongMethod`/`MagicNumber` 的容忍度通常应更高）。
+**另注**：`--excludes` **未排除测试源码**，`**/src/test/**` 与 `**/src/androidTest/**` 都在扫描范围内。若报告项主要来自测试代码，则说明门禁对测试代码的规则严格度与生产代码相同，这本身值得重新权衡（测试代码对 `LongMethod`/`MagicNumber` 的容忍度通常应更高）。
 
 **严重程度**：P2（但若属第 3 种情况则升级为 P0——门禁失效）。**改进建议**：实跑一次并记录结果到 `status.md`；若确有存量，建 baseline 并锁死"不再新增"，而不是长期容忍。
 
@@ -263,7 +262,7 @@ versionName = "0.1.0"
 | 4 | 4 个 ABI 全量打包，x86/x86_64 约 1.62 MiB 对真机无用 | 发布就绪 | P1 | 高 |
 | 5 | `versionCode=1`/`versionName="0.1.0"` 自 M0 未动，与 HXA-087 更新链路不匹配 | 发布就绪 | P1 | 高 |
 | 6 | `UnusedResources` 被 lint 主动忽略，死资源不可见 | 门禁盲区 | P2 | 高 |
-| 7 | detekt 门禁通过状态自相矛盾（无 baseline/ignoreFailures vs 文档记录 18/42 项未通过） | 门禁盲区 | P2（可能升 P0） | 中——需实跑裁定 |
+| 7 | detekt 门禁通过状态自相矛盾（无 baseline/ignoreFailures vs 文档记录 的历史状态） | 门禁盲区 | P2（可能升 P0） | 中——需实跑裁定 |
 | 8 | 无 release 签名配置 | 发布就绪 | P2 | 高 |
 | 9 | 12 个 `check-*.sh` 中无一是端到端行为门禁 | 验证体系 | P2 | 高 |
 

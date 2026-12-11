@@ -46,7 +46,7 @@
 | E 编译边界 | `:feature:conversation`、`:ui:shared`、`:infrastructure:storage` 已成实际 Gradle 模块。 | 维护禁依赖方向。Room 的包名、schema 与运行身份可保持稳定。[模块声明](../../settings.gradle.kts) |
 | F 综合验收 | 已有多项代表用例和有界 Debug/API36 记录。本次未找到覆盖蓝图全部代表路径、禁止依赖及资源收益的同一候选总验收。 | 将尚需证明的命题与候选、检查、结果逐一对应。引用旧记录时保留候选和范围，资源收益需同工作负载前后测量。[有界收尾](../../docs/evidence/development/architecture-closeout.md) · [总体蓝图](../../docs/architecture/harness-refactor-plan.md) |
 
-两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/completion-records/HXA-291.md) 已更新这一判断。模块迁移也已有实证：历史迁移候选记录 JVM 7,440 项通过、10 项跳过，API36 共 151 次方法执行通过；随后 SAF 修复候选的 storage 33 项另计。相关数字取自[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)，本次未重新运行这些制品。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
+两个容易影响排期的时间差值得单列。10 月蓝图还将 MCP Resources 描述为待实现，现有 [生产读取](../../extensions/mcp/src/main/kotlin/com/hilex/extensions/mcp/SdkMcpResources.kt) 与 [二进制引用回填记录](../../docs/completion-records/HXA-291.md) 已更新这一判断。模块迁移与后续 SAF 修复分别见[蓝图交付记录](../../docs/architecture/harness-refactor-plan.md)。策略收益另见 [293-B 更正记录](../../docs/completion-records/HXA-293.md)。
 
 ## 剩余项与处理顺序
 

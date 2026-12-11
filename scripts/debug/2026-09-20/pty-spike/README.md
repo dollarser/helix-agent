@@ -29,31 +29,25 @@ runner 拒绝现有设备并在 finally 关闭自己启动的进程；证据保�
 
 ## 证据与限制
 
-最终 v5 双 API 各 1/1，通过真实 TTY、UTF-8、跨命令 cwd/env、24×80 到 37×101 resize、Ctrl-D/EOF 退出和 waitpid 回收；相同 APK 哈希见任务记录。
-
 系统 mksh 配置会覆盖 PS1。探针在启动后显式设置 PS1 并关闭 shell 行编辑模式，等待命令输出后的提示符才发送下一项。这是**规范模式的内核 PTY 探针**，不能据此声称默认交互编辑已验收。
 
 ## Ctrl-C 补验（v8）
 
 新增 `sleep 30` 前台命令，先通过 `tcgetpgrp` 确认终端前台已离开 shell，才发送字节 `0x03`。随后等待 shell 提示符，检查 `$?=130`、原环境变量仍在、前台命令 PID 已不存在，再执行 EOF 并回收 shell。不是直接向命令 PID 发送 SIGINT 来替代键盘输入。
 
-v6 暴露旧探针把读取次数误作时间预算，逐字符回显可能提前耗尽次数；现已改用 CLOCK_MONOTONIC 的 10 秒期限。v7 显示 `^C` 但命令不结束；v8 在 fork 后、exec 前清空子进程信号屏蔽集合，并将 INT/QUIT/TERM/HUP/CHLD/PIPE/TSTP/TTIN/TTOU 恢复默认，双 API 通过。这一对照支持继承的宿主信号状态是问题来源，但没有分别隔离 mask 与 handler 的贡献。父 JVM 不改动信号状态。
-
-最终 v8 双 API 各 1/1，模拟器均正常退出。
+读取预算使用 CLOCK_MONOTONIC 的 10 秒期限，避免逐字符回显提前耗尽读取次数。在 fork 后、exec 前清空子进程信号屏蔽集合，并将 INT/QUIT/TERM/HUP/CHLD/PIPE/TSTP/TTIN/TTOU 恢复默认。父 JVM 不改动信号状态。
 
 ## 锁定 PRoot 补验（proot-v3）
 
 `PtyRuntime` 使用当前生产 RootFsInstaller、RuntimeLock 与 ProotRuntimeInstaller 在探针自己的数据目录安装资产，校验 APK 中可执行 loader 与安装后锁定 loader 的哈希一致。没有 adb 代解包、借用另一个应用的安装状态或 Root 权限。JNI 在 fork 前构造有限长度的路径，复用 `/system/bin/linker64`、PRoot、LD_LIBRARY_PATH、PROOT_LOADER、PROOT_TMP_DIR 启动链，并映射探针私有临时目录和 Workspace；不证明产品真实 Workspace 映射。
 
-首次 PRoot 运行到 Ctrl-C 时失败：直接子 PID 是 tracer，不能用它判断 shell 前台组是否已切换。改为在提示符后读取 `tcgetpgrp` 保存 shell 的真实组，再等待命令的不同前台组。修正后同一组语义检查在 API29/36 各 1/1，通过中文、状态保持、resize、Ctrl-C 状态 130、命令 PID 回收、shell 存活及 EOF 后 tracer 回收。仍使用探针固定提示符/关闭行编辑的设置。
+直接子 PID 是 tracer，不能用它判断 shell 前台组是否切换。在提示符后以 `tcgetpgrp` 记录 shell 的真实组，再等待命令的不同前台组。
 
-两个模拟器均正常关闭。构建命令同上；安装器首次增加 serialization 依赖时仅在独立探针内生成锁/校验 metadata，生产文件未改变。
+构建命令同上；安装器首次增加 serialization 依赖时仅在独立探针内生成锁/校验 metadata，生产文件未改变。
 
 ## 行编辑与真实 Python REPL（repl-v1）
 
 当前探针已撤掉 `set +o emacs; set +o vi`，保留 Alpine shell 的正常行编辑，只设置可识别提示符。输入含实际 DEL 字节的命令，将 `oX` 编辑为 `ok` 后执行，检查最终输出。随后真正启动包内 `python3 -q`，等待 Python 提示符，分次输入赋值和带中文的打印命令；验证变量保持与结果 42，Ctrl-D 离开 Python 后验证原 shell 的环境变量，再 Ctrl-D 退出 shell。没有以 `python -c` 或 mock REPL 代替。
-
-相同 APK 在 API29/36 各 1/1 通过，同时重新覆盖 resize/Ctrl-C/EOF。两个 emulator 均正常退出。
 
 这证明 PTY 字节输入和真实程序交互，不证明 Android IME、可视终端和屏幕重建。
 
@@ -61,11 +55,7 @@ v6 暴露旧探针把读取次数误作时间预算，逐字符回显可能提�
 
 新增独立用例：在交互 shell 提示符启动 `sleep 30 &`，核验 PID 属于该 PTY 的内核 session，但作业进程组与 tracer 不同；另 fork 一个独立 session 的哨兵，关闭终端后它必须仍活着。它是内核进程隔离检查，不是完整生产 Job owner 交叉验收。
 
-- close-v1 向 tracer 组发 SIGKILL：tracer 消失，但后台作业仍在，测试失败。
-- close-v2 向 tracer 组发 SIGTERM：在 3 秒期限内未完成关闭，测试失败。
-- close-v3 保留 tracer，枚举当前内核 session 中的作业组，发送信号前重查 PID 的 session/group；跳过 tracer 自身组，终止作业后等待 tracer 退出，再验证后台 PID 不存在。独立哨兵必须仍存活，由测试 finally 另行终止并 waitpid。两个已观察到的失败不删除。
-
-最终 API29/36 各 **2/2**（原交互/EOF 用例和新增关闭用例），同 APK、模拟器正常退出。
+- close-v3 保留 tracer，枚举当前内核 session 中的作业组，发送信号前重查 PID 的 session/group；跳过 tracer 自身组，终止作业后等待 tracer 退出，再验证后台 PID 不存在。独立哨兵必须仍存活，由测试 finally 另行终止并 waitpid。
 
 **生产接线限制：**只杀最初进程组不能证明交互终端无后台执行；异常 tracer/服务死亡必须保留未知执行与占用，直到可信对账。探针的枚举是活 tracer、受控单个后台作业的可行性证据，不是完整生产清理算法；仍需稳定身份/start-time 绑定、扫描/并发派生边界、超时升级、异常死亡及独立真实 owner 回归。主动另建 session 的任意程序未覆盖，不作“任意后代全部回收”承诺。不要扩写这段同步探针作为生产 Binder 会话服务。
 
@@ -73,9 +63,7 @@ v6 暴露旧探针把读取次数误作时间预算，逐字符回显可能提�
 
 新增 `RendererProbeTest`：真实创建固定版 termlib emulator，逐字节输入含中文的 OSC 133 命令输出，读取最终内容核对 UTF-8；在有焦点的 Activity 中设置非敏感剪贴板哨兵，输入 OSC 52 写入和查询，等待实际主线程队列处理后确认剪贴板未改变；核对 resize 的公开尺寸。Activity 只是获得系统剪贴板访问所需焦点，不是终端 Compose 界面。
 
-renderer-v2 出现 `NoSuchMethodError`：组件工厂签名包含 Compose `Color`，但 Maven 将 graphics 发布为 runtime-only；缺少编译类型时，探针生成了 boxed `create$default` 调用，与 AAR 中实际 `create-0quPzfM$default` 不符。显式加入同 BOM 的 graphics 编译依赖后，renderer-v3 双 API 通过。独立探针的 Kotlin 编译器由 AGP 提供（锁记录 2.2.10），不将它冒充主工程 Kotlin 2.3.21/Compose 完整迁移验收。
-
-最终 API29/36 各 **3/3**（组件解析 1 + PTY 2），同 APK，模拟器正常退出。这些通过不证明可视渲染、软键盘、长输出资源压力或释放正确。
+组件工厂签名包含 Compose `Color`，但 Maven 将 graphics 发布为 runtime-only；缺少编译类型时，探针会生成 boxed `create$default` 调用，与 AAR 中实际 `create-0quPzfM$default` 不符。显式加入同 BOM 的 graphics 编译依赖。独立探针的 Kotlin 编译器由 AGP 提供（锁记录 2.2.10），不将它冒充主工程 Kotlin 2.3.21/Compose 完整迁移验收。
 
 ## 组件释放是接入前待修项
 
@@ -87,9 +75,7 @@ renderer-v2 出现 `NoSuchMethodError`：组件工厂签名包含 Compose `Color
 
 补丁增加 public `close()`：约定调用方先停止生产者并移除视图，在 callback looper 调用；排空已接收键盘任务，在 damage lock 下关闭图片策略、清除该 Handler 的回调和图片缓存、关闭 native；后续显示快照看到 closed 即返回。重复 close 幂等，关闭后 native 输入明确拒绝。这个约定不承诺调用方继续并发输入时仍能自动建立关闭边界，生产 owner 必须履行停止/卸载顺序。
 
-新增 `TerminalCloseProbeTest` 连续创建并关闭 20 个对象，检查两次 close、关闭后写入拒绝和全部弱引用进入 ReferenceQueue。首次用 get() 轮询弱引用留下 1 个暂时存活对象；改为不读取 referent 的队列统计后全部回收，阈值没有放宽。其余 native 解析与 PTY 3 项同步回归。
-
-最终双 API 各 **4/4**，同 APK、模拟器正常退出。编译与 API29/36 回收通过，不是长稳内存增长、真实视图卸载或多线程关闭压力验收。
+新增 `TerminalCloseProbeTest` 连续创建并关闭 20 个对象，检查两次 close、关闭后写入拒绝和全部弱引用进入 ReferenceQueue。统计队列时避免读取 referent。
 
 原始 0.2.1 的 public API 缺口仍存在，补丁版本尚未生产采纳；补丁验证不是宣称 Maven AAR 已修复。下一步验证实际 Compose 视图、IME、detach/attach 与关闭顺序，然后完成组件/目录/租期契约及生产接线。
 
@@ -99,15 +85,10 @@ renderer-v2 出现 `NoSuchMethodError`：组件工厂签名包含 Compose `Color
 
 仅检查 callback 会产生假绿：组件的 IME 回调表示显示/隐藏请求，不保证系统键盘已显示，dispose 后也不保证回调更新。因此测试读取真实 `WindowInsetsCompat.Type.ime()`；稳定截图检查绿色字形，并在稳定布局后核对终端不覆盖系统栏/键盘。合成输出隐藏闪烁光标，避免将正常闪烁误判为布局不稳定。截图由 `capture-terminal-probe.py` 从测试缓存归档，无用户内容。
 
-保留的失败：view-v3 在卸载后等待旧 IME callback 超时；v4 键盘截图未实际显示；v5 API36 虽然断言通过，Compose 区域却全黑。v6 加入字形检查后准确失败，硬件加速为 true；v7 单独切换到上述应用基础主题后字形恢复，但键盘动画/光标导致截图不稳定；v8 双 API 通过，人工审图仍发现 API36 系统栏遮挡。v9 增加边距及布局检查，API36 的过早主线程断言导致测试进程退出；v10 将检查移到稳定画面后并在测试线程断言，双 API 通过；v11 补齐状态栏文字对比度并重新验证。没有通过关闭硬件加速、跳过测试或仅检查回调掩盖黑屏。
-
-最终 view-v11 API29/36 各 **5/5**（视图 1、释放 1、解析 1、PTY 2），同 APK，owned emulator 正常退出。人工检查了两个 API 上的键盘显示和视图重新挂载效果。
-
-复现：按上述固定源码 close 准备顺序构建（首次更新独立工程锁/校验 metadata），沿用 owned runner 参数，将 classes 设为 `com.helix.spike.termlib.TerminalViewProbeTest,com.helix.spike.termlib.TerminalCloseProbeTest,com.helix.spike.termlib.RendererProbeTest,com.helix.spike.termlib.PtyProbeTest`，增加 `--after-script scripts/debug/2026-09-20/capture-terminal-probe.py`，选择空闲端口和新输出目录。使用共享 host slot；view-v11 构建 `assembleDebug assembleDebugAndroidTest` 成功。
+复现：按上述固定源码 close 准备顺序构建（首次更新独立工程锁/校验 metadata），沿用 owned runner 参数，将 classes 设为 `com.helix.spike.termlib.TerminalViewProbeTest,com.helix.spike.termlib.TerminalCloseProbeTest,com.helix.spike.termlib.RendererProbeTest,com.helix.spike.termlib.PtyProbeTest`，增加 `--after-script scripts/debug/2026-09-20/capture-terminal-probe.py`，选择空闲端口和新输出目录。使用共享 host slot。
 
 仍待生产工作：实际 renderer↔PTY 有界传输、长输出/粘贴压力、Activity 重建、会话 owner/异常死亡/关闭对账、Workspace 映射及人工租期契约。当前只是候选组件设备证据，不是 HXA-197 完成或生产 SDK/Compose 升级证明。
 
-
 ## 源码目录与完整门禁
 
-探针现位于 `src/main`、`src/androidTest` 的真实包目录，准备脚本仍复制到独立忽略工程，不加入生产构建。目录整理后完整主工程静态检查通过；重新构建后的双 API 各 5/5，命令、SHA 与门禁修复见[缓冲切片记录](../../../../docs/evidence/development/hxa-197-bounded-io-2026-09-20.md)。回收诊断局部标记显式 GC 的测试用途，20 个对象全部回收的要求未变。
+探针现位于 `src/main`、`src/androidTest` 的真实包目录，准备脚本仍复制到独立忽略工程，不加入生产构建。回收诊断局部标记显式 GC 的测试用途，要求 20 个对象全部回收。

@@ -6,7 +6,7 @@
 
 ## 最新：Provider 完整使用链路收口
 
-所有者追加要求完成选择回执、来源/模型失败隔离、账号状态同步、非默认模型完整请求链路、验证与整理提交。当前修复、测试制品、设备未执行边界及提交口径见[收口记录](../../docs/evidence/development/provider-chain-closeout-2026-09-30.md)。下文的“当前/未提交/测试数”均是各阶段历史快照，不覆盖此后已验证和提交的内容。
+所有者追加要求完成选择回执、来源/模型失败隔离、账号状态同步、非默认模型完整请求链路、验证与整理提交。当前修复、测试制品、设备未执行边界及提交口径见[收口记录](../../docs/evidence/development/provider-chain-closeout-2026-09-30.md)。
 
 ## Provider 界面与模型候选统一（2026-09-30）
 
@@ -14,9 +14,7 @@
 
 ## 当前增量：提交后 F1～F6 继续修复
 
-F1～F6 已完成代码修复与主机验证：27 个独立重点回归用例通过，最终联合 test/detekt/Spotless/双渠道 lint/AndroidTest 编译与 APK 构建通过。详见下方独立记录；不表示真实设备或全部 Runtime 平台故障已经验收。
-
-此前代码已提交到 `d9bac501`，其后的独立复审确认取消投递、PRoot 启动所有权、订阅结果 ACK 和 CLI journal 仍有六项缺口。本次按所有者“继续优化”要求实施修复，具体生产改动、反例转回归、最终命令与验收边界统一见[提交后审查及修复记录](2026-09-30-post-commit-audit.md)。本次增量未提交、未推送，设备与真实账号未请求；下文“本轮/当前”数字均属于各节所标历史验证，不覆盖本次增量。
+此前代码已提交到 `d9bac501`，其后的独立复审确认取消投递、PRoot 启动所有权、订阅结果 ACK 和 CLI journal 仍有六项缺口。本次按所有者“继续优化”要求实施修复，具体生产改动、反例转回归、最终命令与验收边界统一见[提交后审查及修复记录](2026-09-30-post-commit-audit.md)。
 
 ## 2026-09-30 Runtime 故障矩阵追加修复
 
@@ -24,13 +22,11 @@ F1～F6 已完成代码修复与主机验证：27 个独立重点回归用例通
 
 新增修复包括：native/前台 PRoot 在提交前持久保留物理执行 owner，宿主重启只对账/退役原执行，不重放；订阅取消区分 CANCEL_REQUESTED 与实际退出；订阅运行中不提前读取成功归档；PRoot 存活进程不伪装成已停止终态，损坏 journal 不视为从未提交；全部新增查询/取消/结果回执核验原身份；本地模型 IPC 使用独立有界 IO/控制/强退通道，未确认提交时的取消先终止原进程；QuickJS 部分 Parcel/拒绝请求关闭 PFD；PTY 绑定失败和迟到 callback 不留下或复活连接。
 
-矩阵逐项区分主机回归、AndroidTest 编译和设备未实测。最终门禁/数量以矩阵验证记录为准，下方前轮测试统计仅属于当时变更。**不将“退出通知/代码已修复/编译通过”推导为完整 OEM、内核冻结、脱管子进程或远端副作用故障都已验收。**
-
-本轮最终 `test + detekt + spotlessCheck + 双渠道 lint + AndroidTest 编译 + Debug/AndroidTest APK 构建` 联合门禁通过（退出码 0）。源码门禁通过。32 项矩阵分别标识实现/主机/设备边界，新增 20 个独立主机用例通过，5 个新增设备用例只编译。当前 App Consumer/Developer 测试分别 991/1043（各保留 4 个历史跳过），QuickJS 101、PRoot app/client/core/ipc 9/23/136/45、CLI app/client 134/47、工具框架 221，全部 0 failure/error。完整命令、增量执行说明和制品路径见上方矩阵，不能把它表述为全部设备/OEM 故障已经实测关闭。
+矩阵逐项区分主机回归、AndroidTest 编译和设备未实测。**不将“退出通知/代码已修复/编译通过”推导为完整 OEM、内核冻结、脱管子进程或远端副作用故障都已验收。**
 
 ## 2026-09-30 后续优化：退出证据、容量预检与预览身份
 
-所有者在第一轮交付后要求“继续优化”。本节记录后续增量，基线为 `5fe01812` 加第一轮未提交工作树；下方第一轮测试数字不作为本增量的验证结果。既有并行修改保留，未提交、未推送，也未调用设备或真实模型账户。
+所有者在第一轮交付后要求“继续优化”。本节记录后续增量，基线为 `5fe01812` 加第一轮未提交工作树。
 
 ### 新确认的问题与处理
 
@@ -40,11 +36,9 @@ F1～F6 已完成代码修复与主机验证：27 个独立重点回归用例通
 | 清理 IPC 饥饿 | 原生脚本进入阻塞 Java API 或 Binder 线程不足时，不能仅依赖新的同步终止请求。 | 原生服务增加独立看门狗：绑定后初始 45 秒，合法执行只缩短为原截止时间加 2 秒，终止通知为单向。看门狗不依赖执行线程、Binder 池或主 Looper 执行退出动作。 |
 | 异常与取消语义 | 取消意图原先仅在中断通知发送成功后记录，通知失败可被误报为超时；清理自身异常也不能绕过退出等待。 | 先记录取消意图；`stopAndAwait` 在 finally 等待原始死亡，原异常在确认后继续传播，不返回假成功。资源释放采用嵌套 finally；恢复线程中断标记，不用中断替代退出。 |
 | Goal 容量预检 | `contextFitsChecked` 对已经包含系统提示词的 persistedHistory 再次添加同一提示词，重复计入 token 和消息数，可能误阻止继续。 | 请求复用已组装历史，`ContextCapacity.forContinuation` 只添加一次候选用户输入。新增临界容量、重复计数反例、原历史不变及新增输入越过消息上限的回归。 |
-| 图片预览 | produceState 的任务 key 改变不等于状态容器立刻替换，新图解码时可能短暂保留旧图。 | `rememberArtifactBitmap` 用图片身份隔离整个状态容器，新图立即从空预览开始；保留后台采样解码，不改变保存文件。此项为源码与编译验证，未做设备视觉验收。 |
+| 图片预览 | produceState 的任务 key 改变不等于状态容器立刻替换，新图解码时可能短暂保留旧图。 | `rememberArtifactBitmap` 用图片身份隔离整个状态容器，新图立即从空预览开始；保留后台采样解码，不改变保存文件。 |
 
 ### 验证与边界
-
-**本增量最终联合主机门禁通过（2026-09-30）。** 最后一次联合命令退出码 0，844 个任务中 43 个执行、801 个 UP-TO-DATE；不能把所有任务描述为重新执行。采用以下命令，未启用可选 Spike、设备或真实服务：
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew \
@@ -58,17 +52,7 @@ python3 scripts/with-host-slot.py -- ./gradlew \
 git diff --check
 ```
 
-三条命令分别通过。源码门禁验证 653 个 Markdown、215 个 HXA、35 个当前 ADR、1850 个多语言资源键一致及秘密扫描。精确报告目录统计如下，不递归计入 build 历史归档：
-
-| 当前报告 | 用例数（包含跳过） | 失败/错误 | 跳过 |
-| --- | --- | --- | --- |
-| QuickJS `testDebugUnitTest` | 101 | 0 / 0 | 0 |
-| App `testConsumerDebugUnitTest` | 983 | 0 / 0 | 4 |
-| App `testDeveloperDebugUnitTest` | 1031 | 0 / 0 | 4 |
-
-本增量新增 7 个原生生命周期 JVM 用例及 2 个上下文容量用例，均通过；后两项在 App 双渠道共享，不合计为独立功能场景。两渠道各 4 项既有跳过不计通过。统计脚本为 `scripts/debug/2026-09-30/summarize-optimization-followup.py`。Device status: **not requested**；测试 APK 源码编译不等于设备运行或 Binder 故障注入通过。
-
-新增 `JsNativeLifecycleTest` 使用真实 `ExecutionOwnership` 许可覆盖中断/终止失败不提前放行写操作、原异常不丢失、已观察死亡、只缩短期限和单次看门狗。`NativeJavascriptDeviceTest` 增加成功及阻塞调用返回前原 Binder 已死亡的两个用例，额外观察者仍持有连接，避免把单纯 unbind 当作退出；本轮只编译这些设备用例，不运行。
+新增 `JsNativeLifecycleTest` 使用真实 `ExecutionOwnership` 许可覆盖中断/终止失败不提前放行写操作、原异常不丢失、已观察死亡、只缩短期限和单次看门狗。`NativeJavascriptDeviceTest` 增加成功及阻塞调用返回前原 Binder 已死亡的两个用例，额外观察者仍持有连接，避免把单纯 unbind 当作退出。
 
 **剩余边界：** 这关闭的是当前宿主存活时的同步清理等待和无退出证据放行路径，不是全部 Runtime R2 或故障矩阵完成。内核冻结、进程整体暂停、宿主骤停后重启、恶意同 UID 代码、外部子进程/已提交远端任务及 OEM 行为仍需专门验证。没有死亡证据时许可保持，外层 Dispatcher 可超时，但不得伪造执行退出或副作用回滚。实际设备死亡通知、UI 闪图及功耗未运行验收，不报告性能百分比。长期契约已更新到[QuickJS ADR](../../docs/adr/runtime/003-quickjs.md)。
 
@@ -148,9 +132,7 @@ P3-29 中，Goal 检查预算还受原 Goal 累计账本约束；一次恢复 cl
 | OAuth | v1-only 拒绝未知格式是 fail-closed；不凭空加入旧数据迁移。S256 缺元数据不走 plain 降级；exported callback 的 DoS 只是边界风险，本轮未证实可利用漏洞。 |
 | 构建告警/缓存 | build/cxx 可随 clean 清理，不因告警迁移到新的永久隐藏缓存；忽略的历史证据不删除。测试统计必须指向本次任务实际的报告目录，不能递归把 build 下归档一起加总。 |
 
-### E. 验证记录与剩余边界
-
-**最终联合主机门禁通过。** 运行 `b5539e82-9065-4520-a890-233d2b055db3` 返回 exit 0 / `BUILD SUCCESSFUL`，842 个任务中 27 执行、815 up-to-date。此前同一修复验证中已实际执行过其余未变模块的测试；最终 App 两渠道单元测试重新执行，缓存命中不被表述为本轮每条测试都强制重跑。命令如下：
+### E. 验证方法与剩余边界
 
 ```bash
 python3 scripts/with-host-slot.py -- ./gradlew \
@@ -162,34 +144,10 @@ python3 scripts/with-host-slot.py -- ./gradlew \
   --configure-on-demand --no-configuration-cache --console=plain --continue
 ```
 
-| 门禁 | 实际结果 |
-| --- | --- |
-| root `test` 的常规 JVM/App 单元测试集合 | PASS；没有启用可选 `includeSpikes`，不能称全部 Spike 验收 |
-| Consumer / Developer Android lint | 均 PASS；保留非阻断 hints，未新增 lint baseline 来掩盖错误 |
-| detekt / spotlessCheck | 均 PASS |
-| App 双渠道 AndroidTest Kotlin 编译 | 均 PASS，仅编译，没有运行设备测试 |
-| core:storage AndroidTest Kotlin 编译 | PASS，包含新增真实 Room future-defaults 与 startup-query 回归夹具 |
-| 源码/文档/ADR/i18n/秘密扫描 | 最终 `./scripts/check-all.sh --source` PASS，exit 0；运行 `cab96c2a-4cde-41c5-ad39-055bb9569d30`。验证 653 个 Markdown、215 个 HXA、35 个当前 ADR；扫描 818 个生产源码文件，base/en/zh-rCN 的 1850 个资源键一致，秘密扫描通过 |
+统计时只读取活动的 `build/test-results/<task>/TEST-*.xml`，排除历史归档。总数包含跳过，App 双渠道共享的测试不能相加为独立场景。
 
-当前精确测试报告目录的关键模块摘录如下；只读取这些模块的活动 `build/test-results/<task>/TEST-*.xml`，未递归加总 build 下历史归档。表中的“总数”包含跳过，不是新增测试数或独立产品场景数，App 双渠道共享大量测试。
-
-| 模块 / 任务 | 总数 | 失败 / 错误 | 跳过 |
-| --- | ---: | ---: | ---: |
-| core:model / test | 161 | 0 / 0 | 0 |
-| core:agent / test | 198 | 0 / 0 | 0 |
-| core:policy / test | 189 | 0 / 0 | 0 |
-| core:storage / testDebugUnitTest | 219 | 0 / 0 | 0 |
-| tools:framework / test | 221 | 0 / 0 | 0 |
-| extensions:mcp / test | 52 | 0 / 0 | 0 |
-| extensions:plugin / test | 7 | 0 / 0 | 0 |
-| runtime:quickjs / testDebugUnitTest | 94 | 0 / 0 | 0 |
-| tools:automation / testDebugUnitTest | 55 | 0 / 0 | 0 |
-| feature:browser / testDebugUnitTest | 134 | 0 / 0 | 0 |
-| app / testConsumerDebugUnitTest | 981 | 0 / 0 | 4 |
-| app / testDeveloperDebugUnitTest | 1029 | 0 / 0 | 4 |
-
-联合门禁通过。浏览器脚本按 JSON 编码契约校验并覆盖恶意名称；三个 Compose 组件通过 Flow 观察状态。
+浏览器脚本按 JSON 编码契约校验并覆盖恶意名称；三个 Compose 组件通过 Flow 观察状态。
 
 新增回归位于 App 的 QuestionAnswerAttempt/RuntimeCollectionRecovery/DiscoveryOwnership/ProviderProbeGate/ProviderStatusConcurrency/ProviderProbePublication/RecoveryEvidence/SessionActionQueue 测试，以及工具框架的消费证明锁测试和 QuickJS 的有界输出测试。既有 Goal/启动门闩/scope 解码/流式文件修复一并复验。测试失败不通过删除断言或跳过用例解决。
 
-设备、真实账号/模型、OEM/Doze/低内存、Binder 饥饿及进程骤停：**not requested**。本轮无设备通过声明；新增 Room 用例只有编译证据，不能替代实际执行。QuickJS 清理 IPC 极端阻塞风险 R2 仍开放；恢复输出目前是有界摘录，不是完整归档分页；实际 UI 帧率/功耗与一般任务完成率未测。没有为尚未证明的风险擅自扩大到全局引擎/插件重构。
+QuickJS 清理 IPC 极端阻塞风险 R2 仍开放；恢复输出目前是有界摘录，不是完整归档分页；实际 UI 帧率/功耗与一般任务完成率未测。没有为尚未证明的风险擅自扩大到全局引擎/插件重构。

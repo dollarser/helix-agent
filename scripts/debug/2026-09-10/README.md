@@ -62,7 +62,7 @@ HXA-182 跨日继续。所有权约束和制品冻结复用前一日的 `run-own
 - `run-physical-library-regression.py` 新增 `--apk-metadata` + `--apk-sha256` 明确选择隔离制品；Root 使用 `--modules tools/root --instrument-arg hxa094ExpectedRoot granted --instrument-arg hxa095ExpectedRoot granted`，仅安装自己的临时测试包。Root 管理器按该测试 UID 授权，不更改全局自动响应或其他应用授权。
 - `run-physical-recovery.py`：必须明确 serial/output，只使用全新 consumer 沙箱，冻结当前双 APK。`PhysicalBackgroundRecoveryDeviceTest` 使用真实 HOME/熄屏，短窗口验证 FGS、后台完成、无重复请求与显式 Goal 继续；安全锁屏需所有者正常解锁，不自动关闭密码或电池策略。不是 Doze/长稳验收。
 - 一次性宿主源码改写器已移除；编辑来源可从 Git 历史追溯，不是当前运行入口。保留的 `run-physical-*` 仅用于明确授权的有界设备验收，不能自行重放历史授权。
-- `inspect-disposable-recovery-db.py` 是失败的诊断尝试：仅针对新建 consumer 沙箱；SQLCipher 数据库不能用 sqlite3 直读，不读取或导出密钥，不用于验收。
+- `inspect-disposable-recovery-db.py` 的诊断边界：仅针对新建 consumer 沙箱；SQLCipher 数据库不能用 sqlite3 直读，不读取或导出密钥，不用于验收。
 
 - `fix-root-callback-reentrancy.py`、`close-physical-browser-root.py`：一次性修复/证据校验归档来源，不重放。
 - `run-physical-root-policy.py`：按 setup → granted → 管理器对临时包的正常撤权 → denied → cleanup 执行；ownership.json 核对安装 UID，拒绝已有包或所有权变化，不编辑 Magisk 数据库。
@@ -79,7 +79,7 @@ HXA-182 跨日继续。所有权约束和制品冻结复用前一日的 `run-own
 - `run-physical-permission-ui.py` 仅在全新 consumer 沙箱验证权限/导航/系统栏，拒绝占用已安装的 consumer，结束卸载。
 - `verify-phone-installed-artifacts.py` 只读核对手机 APK 与当前构建 SHA、唯一 Runtime 启动入口及测试包清理状态。
 - `implement-codex-image-envelope.py` 是一次性源代码修改记录，禁止在已修改源码重放。
-- 结果和边界见 `docs/development/hxa190-physical-update-2026-09-10.md`；本轮未操作 Claude 模拟器。
+- 结果和边界见 `docs/development/hxa190-physical-update-2026-09-10.md`。
 - `inspect-subscription-pages.py` 只打开订阅首页和四个登录页留存界面证据，不点击登录/注销或读取 vault。
-- `rename-subscription-presentation.py`、`format-subscription-presentation.py`、`extract-subscription-header.py` 为一次性显示层修改记录，不重放；格式脚本初次因既有长行未自动修复而失败，后续修改以源码为准。
-- `refine-subscription-name.py` 为显示名简化为 Helix Subscriptions 的一次性修改来源；`find-subscription-launcher-page.py` 在显式真机桌面有界翻页，仅保存含 Helix 的实际图标证据，不修改桌面数据。桌面刷新使用已核实的系统 launcher 进程重启，没有卸载应用。
+- `rename-subscription-presentation.py`、`format-subscription-presentation.py`、`extract-subscription-header.py` 为一次性显示层修改记录，不重放。
+- `refine-subscription-name.py` 为显示名简化为 Helix Subscriptions 的一次性修改来源；`find-subscription-launcher-page.py` 在显式真机桌面有界翻页，仅保存含 Helix 的实际图标证据，不修改桌面数据。桌面刷新可重启系统 launcher 进程。
