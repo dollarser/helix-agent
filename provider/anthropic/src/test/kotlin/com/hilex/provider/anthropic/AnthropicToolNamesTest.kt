@@ -9,6 +9,9 @@ import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
 import com.hilex.provider.api.ProviderToolNames
+import com.hilex.provider.api.wire.WireResponse
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -30,7 +33,9 @@ class AnthropicToolNamesTest {
                     ),
             )
         val names = ProviderToolNames(request)
-        val body = Json.parseToJsonElement(adapter().requestBodyEncoder.encode(request)).jsonObject
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(toolCallStream(names.encode(retired.name.value)))))
+        val events = runBlocking { provider(wire).stream(request).toList() }
+        val body = Json.parseToJsonElement(requireNotNull(wire.requests.single().body).decodeToString()).jsonObject
         assertEquals(
             names.encode("tools_search"),
             body
@@ -51,9 +56,7 @@ class AnthropicToolNamesTest {
                 .last()
                 .jsonObject
         assertEquals(names.encode(retired.name.value), oldCall.getValue("name").jsonPrimitive.content)
-        assertTrue(
-            adapter().newDecoder(request).feed(start(names.encode(retired.name.value))).single() is ModelEvent.Error,
-        )
+        assertTrue(events.single() is ModelEvent.Error)
         assertEquals(
             "tools_search",
             request.tools
@@ -66,15 +69,12 @@ class AnthropicToolNamesTest {
         val request = request()
         val names = ProviderToolNames(request)
         for (size in listOf(1, 3, 64, 4096)) {
-            val decoder = adapter().newDecoder(request)
-            val events =
-                start(
-                    names.encode("tools_search"),
-                ).toList().chunked(size).flatMap { decoder.feed(it.toByteArray()) }
+            val events = decode(request, names.encode("tools_search"), size)
+            assertTrue(events.last() is ModelEvent.Completed)
             assertEquals("tools_search", events.filterIsInstance<ModelEvent.ToolCallStarted>().single().name)
         }
         for (name in listOf("tools.search", "unknown", "files_read")) {
-            val events = adapter().newDecoder(request).feed(start(name))
+            val events = decode(request, name, 1)
             assertTrue(events.single() is ModelEvent.Error)
         }
     }
@@ -86,12 +86,21 @@ class AnthropicToolNamesTest {
             tools = listOf(ModelToolSchema(ToolName("tools_search"), "search", """{"type":"object"}""")),
         )
 
-    private fun adapter() = AnthropicAdapter { error("no images") }
+    private fun decode(
+        request: ModelRequest,
+        name: String,
+        chunkSize: Int,
+    ): List<ModelEvent> {
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(toolCallStream(name), chunkSize)))
+        return runBlocking { provider(wire).stream(request).toList() }
+    }
 
-    private fun start(name: String) =
+    private fun toolCallStream(name: String) =
         (
             "event: content_block_start\n" +
                 "data: {\"type\":\"content_block_start\",\"index\":0," +
-                "\"content_block\":{\"type\":\"tool_use\",\"id\":\"call1\",\"name\":\"$name\",\"input\":{}}}\n\n"
+                "\"content_block\":{\"type\":\"tool_use\",\"id\":\"call1\",\"name\":\"$name\",\"input\":{}}}\n\n" +
+                "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
+                "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n"
         ).toByteArray()
 }

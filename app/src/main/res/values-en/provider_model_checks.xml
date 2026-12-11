@@ -1,5 +1,4 @@
 <resources>
-    <string name="provider_row_protocol">Protocol: %1$s</string>
     <string name="provider_directory_passed">Model directory retrieved</string>
     <string name="provider_model_connection_passed">Model request verified</string>
     <string name="provider_directory_unsupported_short">Directory check unsupported</string>

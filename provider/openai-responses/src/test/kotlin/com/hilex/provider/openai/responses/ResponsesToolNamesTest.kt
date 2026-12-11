@@ -10,6 +10,9 @@ import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
 import com.hilex.provider.api.ProviderToolNames
+import com.hilex.provider.api.wire.WireResponse
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -50,8 +53,9 @@ class ResponsesToolNamesTest {
                         ModelMessage(ModelRole.TOOL, "ok", toolCallId = historical.id, toolName = historical.name),
                     ),
             )
-        val adapter = OpenAiResponsesAdapter { error("no images") }
-        val json = Json.parseToJsonElement(adapter.requestBodyEncoder.encode(request)).jsonObject
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(toolCallStream("files_read"))))
+        val events = runBlocking { provider(wire).stream(request).toList() }
+        val json = Json.parseToJsonElement(requireNotNull(wire.requests.single().body).decodeToString()).jsonObject
         val alias =
             json
                 .getValue("tools")
@@ -78,25 +82,20 @@ class ResponsesToolNamesTest {
                 .getValue("call_id")
                 .jsonPrimitive.content,
         )
-        val event = adapter.newDecoder(request).feed(start(alias)).single() as ModelEvent.ToolCallStarted
+        assertTrue(events.last() is ModelEvent.Completed)
+        val event = events.filterIsInstance<ModelEvent.ToolCallStarted>().single()
         assertEquals("files_read", event.name)
     }
 
     @Test fun historicalOnlyToolsAreEncodedAndIndependentRequestsDoNotLeakNames() {
         val first = request(listOf("files_read"))
         val second = request(listOf("browser_click"))
-        val firstMap = ProviderToolNames(first)
-        val secondMap = ProviderToolNames(second)
-        val firstDecoder = OpenAiResponsesAdapter { error("no images") }.newDecoder(first)
-        val secondDecoder = OpenAiResponsesAdapter { error("no images") }.newDecoder(second)
-        assertEquals(
-            "browser_click",
-            (secondDecoder.feed(start(secondMap.encode("browser_click"))).single() as ModelEvent.ToolCallStarted).name,
-        )
-        assertEquals(
-            "files_read",
-            (firstDecoder.feed(start(firstMap.encode("files_read"))).single() as ModelEvent.ToolCallStarted).name,
-        )
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(toolCallStream("files_read"))))
+        val provider = provider(wire)
+        val accepted = runBlocking { provider.stream(first).toList() }
+        val rejected = runBlocking { provider.stream(second).toList() }
+        assertEquals("files_read", accepted.filterIsInstance<ModelEvent.ToolCallStarted>().single().name)
+        assertEquals(ModelErrorCode.PROTOCOL, (rejected.single() as ModelEvent.Error).code)
         val historyOnly =
             first.copy(
                 tools = emptyList(),
@@ -117,11 +116,8 @@ class ResponsesToolNamesTest {
             )
         val map = ProviderToolNames(historyOnly)
         assertEquals(null, map.decode(map.encode("mcp_old_tool")))
-        val json =
-            Json
-                .parseToJsonElement(
-                    ResponsesRequestEncoder { error("no images") }.encode(historyOnly),
-                ).jsonObject
+        runBlocking { provider.stream(historyOnly).toList() }
+        val json = Json.parseToJsonElement(requireNotNull(wire.requests.last().body).decodeToString()).jsonObject
         assertEquals(
             map.encode("mcp_old_tool"),
             json
@@ -145,13 +141,22 @@ class ResponsesToolNamesTest {
             )
         val map = ProviderToolNames(request)
         for (name in listOf("unknown", "files.read", "helix_tool_999", map.encode(old.name.value), "a".repeat(65))) {
-            val decoder = OpenAiResponsesAdapter { error("no images") }.newDecoder(request)
-            val events = start(name).flatMap { decoder.feed(byteArrayOf(it)) } + decoder.finish() + decoder.finish()
-            assertEquals(listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, false)), events)
+            val events = decode(request, name)
+            val error = events.single() as ModelEvent.Error
+            assertEquals(ModelErrorCode.PROTOCOL, error.code)
+            assertEquals(false, error.retryable)
         }
-        val decoder = OpenAiResponsesAdapter { error("no images") }.newDecoder(request)
-        val events = start(map.encode("files_read")).flatMap { decoder.feed(byteArrayOf(it)) }
+        val events = decode(request, map.encode("files_read"))
+        assertTrue(events.last() is ModelEvent.Completed)
         assertEquals("files_read", events.filterIsInstance<ModelEvent.ToolCallStarted>().single().name)
+    }
+
+    private fun decode(
+        request: ModelRequest,
+        name: String,
+    ): List<ModelEvent> {
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(toolCallStream(name), 1)))
+        return runBlocking { provider(wire).stream(request).toList() }
     }
 
     private fun request(names: List<String>) =
@@ -161,10 +166,12 @@ class ResponsesToolNamesTest {
             tools = names.map { ModelToolSchema(ToolName(it), "test", """{"type":"object","properties":{}}""") },
         )
 
-    private fun start(name: String): ByteArray =
+    private fun toolCallStream(name: String): ByteArray =
         (
             "event: response.output_item.added\n" +
                 "data: {\"output_index\":0,\"item\":{\"type\":\"function_call\"," +
-                "\"call_id\":\"call1\",\"name\":\"$name\"}}\n\n"
+                "\"call_id\":\"call1\",\"name\":\"$name\"}}\n\n" +
+                "event: response.function_call_arguments.done\ndata: {\"output_index\":0,\"arguments\":\"{}\"}\n\n" +
+                "event: response.completed\ndata: {\"response\":{\"status\":\"completed\"}}\n\n"
         ).toByteArray()
 }

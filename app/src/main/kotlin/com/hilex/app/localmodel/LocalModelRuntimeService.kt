@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
-import java.security.MessageDigest
+import android.system.Os
+import android.system.OsConstants
+import com.hilex.provider.api.local.verifyModelBytes
 import java.util.concurrent.Executors
 
 /** Single native owner, no Room, credentials, Agent state, or network access initiated here. */
@@ -30,24 +32,7 @@ class LocalModelRuntimeService : Service() {
                         checkCaller()
                         check(active == null)
                         require(contextTokens in 512..32768 && threads in 1..8)
-                        require(size in 1..com.hilex.provider.api.local.ModelAssetRef.MAX_ASSET_BYTES)
-                        require(sha256.matches(Regex("[a-f0-9]{64}")))
-                        // Hash the handed-off descriptor, not a re-opened path.
-                        val digest = MessageDigest.getInstance("SHA-256")
-                        var actual = 0L
-                        val duplicate = ParcelFileDescriptor.dup(asset.fileDescriptor)
-                        ParcelFileDescriptor.AutoCloseInputStream(duplicate).use { input ->
-                            val buffer = ByteArray(65536)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                actual += count
-                                require(actual <= size)
-                                digest.update(buffer, 0, count)
-                            }
-                        }
-                        require(actual == size && digest.digest().joinToString("") { "%02x".format(it) } == sha256)
-                        android.system.Os.lseek(asset.fileDescriptor, 0, android.system.OsConstants.SEEK_SET)
+                        verifyDescriptor(asset, size, sha256)
                         LlamaNative.unload()
                         loaded = false
                         val memory = android.app.ActivityManager.MemoryInfo()
@@ -126,6 +111,27 @@ class LocalModelRuntimeService : Service() {
                 Process.killProcess(Process.myPid())
             }
         }
+
+    private fun verifyDescriptor(
+        asset: ParcelFileDescriptor,
+        expectedSize: Long,
+        expectedSha256: String,
+    ) {
+        try {
+            val fd = asset.fileDescriptor
+            val stat = Os.fstat(fd)
+            require(OsConstants.S_ISREG(stat.st_mode) && stat.st_size == expectedSize)
+            Os.lseek(fd, 0, OsConstants.SEEK_SET)
+            ParcelFileDescriptor.AutoCloseInputStream(ParcelFileDescriptor.dup(fd)).use {
+                verifyModelBytes(it, expectedSize, expectedSha256)
+            }
+            Os.lseek(fd, 0, OsConstants.SEEK_SET)
+        } catch (failure: java.io.IOException) {
+            throw IllegalArgumentException("Unreadable model asset", failure)
+        } catch (failure: android.system.ErrnoException) {
+            throw IllegalArgumentException("Invalid model descriptor", failure)
+        }
+    }
 
     private fun runGeneration(
         request: ParcelFileDescriptor,

@@ -18,7 +18,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 - HXA-307 增加 `BUNDLED_SERVICE` provisioning：项目提供的固定 HTTPS 云端服务，连接元数据仍为 Network + None（无用户自配 Key alias），请求鉴权改由应用账号会话注入 Bearer。地址固定，登录入口位于抽屉固定顶部、设置及对话选模；不把账号令牌写进 Provider 配置。模型链路仅允许固定 `GET /v1/models?output_modalities=all`（及编码后的 `after_id`）、`POST /v1/chat/completions` 与 `POST /v1/responses`；显式语义检索另走固定 `/v1/embeddings`，拒绝重定向、路径/端口/来源变化、调用方覆盖认证头；同时发送固定公开 ClientID 作为客户端标识（不能单独鉴权），不直连推理端口、不回退其他 Provider。
 - 内置服务不暴露地址、凭据或协议编辑；内置聊天模型直接在会话选择器按网关目录和明确用途启用，无需 API 管理勾选。成功目录缓存 5 分钟、失败或部分目录 1 分钟，打开选择器时仅过期才刷新，另有显式刷新与短暂防连点；查询单飞合并，取消不发布半份结果。失败保留已有目录，无历史则为空；目录不能证明推理授权、连通性或模型能力，不发送推理健康探测、不伪造连接通过。已知 Qwen3.8-27B 与 gpt-6-luna 分别采用各自已核实的部署能力，后续新 ID 不继承视觉/工具/思考强度支持；窗口从同一账号目录中精确模型的合法元数据发现，缺失保持未知，不能把模型名或目录成员身份当作窗口证据。已知 Qwen3.8-27B 的思考档位按下述固定官方模板契约提供，不从目录成员关系推断。新草稿不自动选静态模型，已有明确选择、Session/Turn 目标不改写，错误仍由真实调用处理。
-- 内置服务的数据处理范围在项目文档说明；会话窗口不显示传输消息、上下文、工具结果或图片至服务器的提醒。未知留存/训练政策不作承诺。账号权限与额度由服务端管理，额度页面使用独立账号接口的真实快照；目录、客户端用量估算和本地扣减都不冒充可用余额。401 显示登录/重新登录或账号权限错误，并与用户 API Key 错误区分，429 不猜测具体配额原因/重置时间，502/504 分别呈现服务故障/超时；可恢复的空模型请求最多自动重试五次；认证、确定性错误和部分流不自动重放，不自动切换付费模型。错误显示读取原调用快照身份，不使用后来改变的会话默认值。
+- 内置服务的数据处理范围在项目文档说明；会话窗口不显示传输消息、上下文、工具结果或图片至服务器的提醒。未知留存/训练政策不作承诺。账号权限与额度由服务端管理，额度页面使用独立账号接口的真实快照；目录、客户端用量估算和本地扣减都不冒充可用余额。401 显示登录/重新登录或账号权限错误，并与用户 API Key 错误区分，429 不猜测具体配额原因/重置时间，502/504 分别呈现服务故障/超时；可恢复的纯推理请求共用五次额外尝试；仅当适配器确认允许重发且有流阶段提前 EOF 或读超时证据时可替换已显示的纯文本，不自动切换付费模型。错误显示读取原调用快照身份，不使用后来改变的会话默认值。
 
 - Endpoint 分类只描述首跳连接地址，不能证明下游数据驻留或此前已按 host:port 授权。回环可能是转发器；UI 使用本机/局域网/公网/自定义地址等连接标签，不宣称数据不会离开设备。`ON_DEVICE_LOCAL` 仍表示直接设备内推理，连接标签不改变网络、工具或会话授权。
 
@@ -84,7 +84,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 ### On-device runtime baseline
 
 - `LocalModelProvider` 只依赖 framework-free `LocalInferenceRuntimePort`，复用现有 `ModelEvent`；主进程通过非导出的 `:model_runtime` 服务和 typed Binder 调用 JNI，llama.cpp 是 backend，不运行 HTTP server。
-- 首版 CPU、一个 loaded model、一个 active generation；资产只读 PFD handoff，主进程与服务分别验证 SHA-256/大小。模型及 generation handle 是进程本地 ownership，不是 durable Turn identity。
+- 首版 CPU、一个 loaded model、一个 active generation；主进程按内容 ID、普通文件类型和大小定位资产，以只读 PFD 交接。私有服务核对收到的 FD 类型、大小、GGUF 头和完整 SHA-256，再将偏移归零交给 JNI。模型及 generation handle 是进程本地 ownership，不是 durable Turn identity。
 - 大请求/结果通过文件描述符传输，各限 1 MiB；首版 native 完整生成后解析为 text/reasoning/tool/usage/terminal，再发出既有事件。此版本为有界缓冲输出，不承诺首 token 流式延迟。使用资产内置 chat template，不按模型名字猜格式；工具最终仍由 Harness 校验。
 - 取消必须得到 executor exit 或 Binder death 证明；仅收到请求/ACK 不释放 owner。强制终止后的请求返回 `LOCAL_CANCEL_TIMEOUT`，不能返回成功；进程死亡不重放旧 generation。
 - 默认 context 4096、2 threads、greedy decoding；现有上下文设置允许显式选择 1024–32768，实际不超过模型 metadata 上限。metadata/probe/generation 使用同一配置，不因查询 metadata 重置 context。首版不接受图片、非零 temperature 或自定义 stop sequences。模板自身 stop markers 和工具 grammar 由 backend 处理，grammar 不替代工具校验或保证答案正确。
@@ -546,3 +546,15 @@ Chat 与 Responses 在 Luna 本地字节拒绝或服务端实际 HTTP 413 后，
 Luna 已有的 OFF 映射只在协议选择处执行一次。Provider 不再按部署的历史限额模拟网关转发、裁剪历史结果或图片，也不在 HTTP 413 后自动缩减内容重发。截图与其他工具图片共用同一归一化流程，根据源格式和通用视觉字节上限生成制品。图片来源、哈希、披露授权、账号及请求绑定仍在各自边界校验。应用保留实际 HTTP 状态、请求标识和经筛选的错误，重试由用户决定。
 
 双渠道完整 Debug 门禁及 AndroidTest APK 构建通过。宿主回归覆盖 HTTPS 默认端口正规化后的字段选择、显式与省略预算、长历史与工具结果的保留，以及收到 HTTP 413 时只发送一次请求。API 36 模拟器上两个渠道均通过内置模型多轮工具回填和本地图片授权检查，Developer 另通过 8 项图片归一化检查。日用 `Helix_API_36` 已覆盖安装该 Developer 候选，设备 APK 摘要与验收候选一致。
+
+官方网关的 Luna Chat 流结束检查与预算字段选择共用正规化端点标识。先前流结束检查遗漏 HTTPS 默认端口，导致该检查未启用。双渠道宿主测试从内置 Provider 入口验证：工具参数收齐后，完整流正常完成，单独缺少用量块或 `[DONE]` 均以协议错误结束，每次仅发送一个请求。
+
+该修复通过完整 Debug 门禁和 API 36 双渠道模拟器验证。Standard 首次真实模型会话正常结束但未读取指定章节；同一候选、相同断言在干净安装后复测通过。Developer 通过真实模型工具回填及 8 项图片归一化检查。日用 `Helix_API_36` 覆盖安装后，设备端 Developer APK 摘要与双渠道验收所用候选一致。
+
+## Decision history — 2026-12-09：本地模型加载只扫描实际交接的 FD
+
+首次加载或切换模型时，主进程省去打开 FD 前的整文件扫描。下载发布和复用仍各自验证内容。服务校验失败在客户端返回 `MODEL_ASSET_INVALID`，加载期间取消仍需终止私有运行时并确认退出。
+
+## Decision history — 2026-12-11：流阶段的纯文本重试资格
+
+自配网络适配器识别流阶段的缺终态 EOF、读取超时，以及仅缺可选 usage 的合法终态。已见工具片段、原生搜索、已提交托管执行或无充分诊断的订阅调用不会因此获得重放资格。适配器提供资格，Agent Loop 统一计数和发送。五次额外尝试沿用既有产品决定。[竞品依据及协议差异](../../research/topics/agent-turn-stop-behavior-2026-12-10.md)

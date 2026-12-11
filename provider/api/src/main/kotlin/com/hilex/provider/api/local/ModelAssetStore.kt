@@ -31,15 +31,6 @@ class ModelAssetStore(
     @Synchronized
     fun find(id: String): ModelAssetRef? = if (HASH.matches(id)) metadata(File(root, "$id.gguf"), id) else null
 
-    private fun metadata(
-        file: File,
-        id: String,
-    ): ModelAssetRef? {
-        if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return null
-        val size = file.length()
-        return if (size in 1..ModelAssetRef.MAX_ASSET_BYTES) ModelAssetRef(id, id, size) else null
-    }
-
     @Suppress("NestedBlockDepth") // Bounded streaming into one owned temporary file with guaranteed cleanup.
     @Synchronized
     fun publish(
@@ -114,28 +105,21 @@ class ModelAssetStore(
         ) { "Model asset quota exceeded" }
     }
 
-    /** Re-check at every runtime handoff; enumeration is not integrity evidence. */
+    /** Resolve the published path without reading its payload. The runtime verifies the opened descriptor. */
+    @Synchronized
+    fun fileForRuntime(asset: ModelAssetRef): File =
+        file(asset).also {
+            require(Files.isRegularFile(it.toPath(), LinkOption.NOFOLLOW_LINKS) && it.length() == asset.sizeBytes)
+        }
+
     @Synchronized
     fun verifiedFile(
         asset: ModelAssetRef,
         checkCancelled: () -> Unit = {},
-    ): File {
-        val file = file(asset)
-        require(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() == asset.sizeBytes)
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(65536)
-            while (true) {
-                checkCancelled()
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
+    ): File =
+        fileForRuntime(asset).also { file ->
+            file.inputStream().use { verifyModelBytes(it, asset.sizeBytes, asset.sha256, checkCancelled) }
         }
-        require(digest.digest().hex() == asset.sha256) { "Model asset changed" }
-        requireGguf(file)
-        return file
-    }
 
     /** Caller must hold the runtime load/delete coordination lock and confirm unload first. */
     @Synchronized
@@ -153,12 +137,53 @@ class ModelAssetStore(
     }
 }
 
+private fun metadata(
+    file: File,
+    id: String,
+): ModelAssetRef? {
+    if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return null
+    val size = file.length()
+    return if (size in 1..ModelAssetRef.MAX_ASSET_BYTES) ModelAssetRef(id, id, size) else null
+}
+
 private fun requireGguf(file: File) {
-    file.inputStream().use { input ->
-        val header = ByteArray(8)
-        require(input.read(header) == header.size && header.take(4) == listOf<Byte>(71, 71, 85, 70))
-        require(header[4] in 2..3 && header.drop(5).all { it == 0.toByte() }) { "Unsupported GGUF version" }
+    file.inputStream().use { readGgufHeader(it) }
+}
+
+private fun readGgufHeader(input: InputStream): ByteArray {
+    val header = ByteArray(8)
+    try {
+        java.io.DataInputStream(input).readFully(header)
+    } catch (failure: java.io.EOFException) {
+        throw IllegalArgumentException("Incomplete GGUF header", failure)
     }
+    require(header.take(4) == listOf<Byte>(71, 71, 85, 70))
+    require(header[4] in 2..3 && header.drop(5).all { it == 0.toByte() }) { "Unsupported GGUF version" }
+    return header
+}
+
+fun verifyModelBytes(
+    input: InputStream,
+    expectedSize: Long,
+    expectedSha256: String,
+    checkCancelled: () -> Unit = {},
+) {
+    require(expectedSize in 1..ModelAssetRef.MAX_ASSET_BYTES && expectedSha256.matches(Regex("[a-f0-9]{64}")))
+    checkCancelled()
+    val header = readGgufHeader(input)
+    val digest = MessageDigest.getInstance("SHA-256").apply { update(header) }
+    var actual = header.size.toLong()
+    val buffer = ByteArray(65536)
+    while (true) {
+        checkCancelled()
+        val count = input.read(buffer)
+        if (count < 0) break
+        actual += count
+        require(count > 0 && actual <= expectedSize) { "Model asset size changed" }
+        digest.update(buffer, 0, count)
+    }
+    checkCancelled()
+    require(actual == expectedSize && digest.digest().hex() == expectedSha256) { "Model asset changed" }
 }
 
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }

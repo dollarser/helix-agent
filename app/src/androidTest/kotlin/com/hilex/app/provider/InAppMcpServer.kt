@@ -26,8 +26,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class InAppMcpServer(
     concurrentRequests: Boolean = false,
     private val readText: String = READ_TEXT,
-    private val toolReply: (() -> JSONObject)? = null,
+    private val toolReply: ((JSONObject) -> JSONObject)? = null,
     private val readOnlyHint: Boolean = true,
+    private val toolError: JSONObject? = null,
     private val onMethod: (String) -> Unit = {},
 ) : AutoCloseable {
     private val workers =
@@ -113,16 +114,19 @@ internal class InAppMcpServer(
             return
         }
         val id = request.opt("id")
-        val result = respond(method, request.optJSONObject("params") ?: JSONObject())
         val envelope =
             JSONObject()
                 .put("jsonrpc", "2.0")
                 .put("id", id)
-                .put("result", result)
+        if (method == "tools/call" && toolError != null) {
+            envelope.put("error", toolError)
+        } else {
+            envelope.put("result", respond(method, request.optJSONObject("params") ?: JSONObject()))
+        }
         writeJson(output, 200, envelope.toString())
     }
 
-    @Suppress("UnusedParameter", "UseCheckOrError") // params unused; a bad request is IllegalStateException
+    @Suppress("UseCheckOrError") // An unexpected request fails this fixture exchange.
     private fun respond(
         method: String,
         params: JSONObject,
@@ -167,7 +171,7 @@ internal class InAppMcpServer(
             }
 
             "tools/call" -> {
-                toolReply?.invoke() ?: JSONObject()
+                toolReply?.invoke(params.getJSONObject("arguments")) ?: JSONObject()
                     .put(
                         "content",
                         JSONArray().put(JSONObject().put("type", "text").put("text", readText)),

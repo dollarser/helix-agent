@@ -1,5 +1,4 @@
 <resources>
-    <string name="provider_row_protocol">接口：%1$s</string>
     <string name="provider_directory_passed">模型目录已读取</string>
     <string name="provider_model_connection_passed">模型请求已通过</string>
     <string name="provider_directory_unsupported_short">不支持目录验证</string>

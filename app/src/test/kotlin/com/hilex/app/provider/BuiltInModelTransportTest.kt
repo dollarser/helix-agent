@@ -553,6 +553,23 @@ class BuiltInModelTransportTest {
             assertEquals(2, requests.size)
         }
 
+    @Test fun lunaChatToolCompletionRequiresBothUsageAndDone() =
+        runBlocking {
+            val withoutUsage = TOOL_STREAM.lineSequence().filterNot { "\"usage\"" in it }.joinToString("\n")
+            val withoutDone = TOOL_STREAM.substringBefore("data: [DONE]")
+            for (body in listOf(TOOL_STREAM, withoutUsage, withoutDone)) {
+                reply = { respond(it, 200, body) }
+                val events = provider.stream(toolRequest()).toList()
+                val complete = body == TOOL_STREAM
+                assertEquals(complete, events.any { it is ModelEvent.Completed })
+                // The tool arguments finish before the gateway's stream trailer arrives.
+                assertEquals(1, events.filterIsInstance<ModelEvent.ToolCallFinished>().size)
+                val expectedErrors = if (complete) emptyList() else listOf(ModelErrorCode.PROTOCOL)
+                assertEquals(expectedErrors, events.filterIsInstance<ModelEvent.Error>().map { it.code })
+            }
+            assertEquals(3, requests.size)
+        }
+
     @Test fun incompleteToolStreamIsNotCompletedOrReplayed() =
         runBlocking {
             reply = { respond(it, 200, TOOL_STREAM.substringBefore("\"finish_reason\"")) }
@@ -566,7 +583,7 @@ class BuiltInModelTransportTest {
             events.forEach { stream.apply(it) }
             org.junit.Assert.assertNull(
                 com.hilex.core.agent.ModelRecoveryPolicy.retryDelayMillis(
-                    provider.allowsEmptyInferenceRetry,
+                    provider.allowsInferenceRetry,
                     0,
                     stream,
                 ),

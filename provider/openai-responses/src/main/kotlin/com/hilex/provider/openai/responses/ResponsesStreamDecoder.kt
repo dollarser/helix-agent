@@ -71,6 +71,8 @@ public class ResponsesStreamDecoder(
     private var terminalEmitted = false
     private var protocolFailed = false
     private var pendingRefusal = false
+    public override var blocksInferenceReplay: Boolean = false
+        private set
     private var hasFunctionCall = false
     private var toolCallCount = 0
     private val openSearches = mutableSetOf<Int>()
@@ -151,6 +153,8 @@ public class ResponsesStreamDecoder(
         event: SseEvent,
         out: MutableList<ModelEvent>,
     ) {
+        // Hosted-tool progress can arrive independently of the corresponding output item.
+        if (event.type.startsWith("response.") && "_call." in event.type) blocksInferenceReplay = true
         when (event.type) {
             "response.output_item.added" -> {
                 handleOutputItemAdded(event, out)
@@ -264,6 +268,7 @@ public class ResponsesStreamDecoder(
         val item =
             obj["item"] as? JsonObject
                 ?: throw ProtocolViolation("output_item.added: missing item")
+        if (stringOf(item["type"]) !in setOf("message", "reasoning")) blocksInferenceReplay = true
         if (stringOf(item["type"]) == "web_search_call") {
             if (!openSearches.add(requireIndex(obj))) {
                 throw ProtocolViolation("duplicate web search output index")
@@ -366,6 +371,7 @@ public class ResponsesStreamDecoder(
     ) {
         val obj = parsePayload(event)
         val item = obj["item"] as? JsonObject ?: return
+        if (stringOf(item["type"]) !in setOf("message", "reasoning")) blocksInferenceReplay = true
         if (stringOf(item["type"]) == "web_search_call") {
             finishSearch(requireIndex(obj), item, out)
         }
@@ -378,6 +384,7 @@ public class ResponsesStreamDecoder(
         // (carrying the usage) or by finish() when the vendor sends no
         // response-level event.
         if (stringOf((item["incomplete_details"] as? JsonObject)?.get("reason")) == "content_filter") {
+            blocksInferenceReplay = true
             pendingRefusal = true
         }
     }

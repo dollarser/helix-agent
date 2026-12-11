@@ -114,7 +114,13 @@ internal class LoopbackModelServer(
     private fun handle(socket: Socket) {
         val (path, body) = readLoopbackRequest(socket.getInputStream())
         val output = socket.getOutputStream()
-        if (path == "/v1/chat/completions") lastChatRequest.set(body)
+        if (path == "/v1/chat/completions") {
+            lastChatRequest.set(body)
+            scriptedChatExchange?.let { exchange ->
+                exchange(socket, body)
+                return
+            }
+        }
         if (path == "/v1/chat/completions" && failNextChatRequest.compareAndSet(true, false)) {
             writeJson(output, 503, "{\"error\":\"temporary fixture failure\"}")
         } else if (holdChatStreams.get() && path == "/v1/chat/completions") {
@@ -206,6 +212,8 @@ internal class LoopbackModelServer(
     @Volatile var reasoningOnlyResponses = false
 
     @Volatile var goalReportStatus: String? = null
+
+    @Volatile var scriptedChatExchange: ((Socket, String) -> Unit)? = null
 
     @Volatile var scriptedChat: ((String) -> String)? = null
 

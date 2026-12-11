@@ -132,10 +132,11 @@ class WireModelProviderTest {
             credentials = credentials,
             wire = wire,
             encoder = requestEncoder,
-            newDecoder = newTestDecoder,
             secretAlias = config.secretAlias,
             extraHeaders = config.headers,
         ) {
+        override fun decoderFor(request: ModelRequest): StreamDecoder = newTestDecoder()
+
         override fun streamPath(): String = streamResource
 
         override fun modelsPath(): String? = modelsResource
@@ -332,7 +333,7 @@ class WireModelProviderTest {
             val events = provider.stream(request()).toList()
             val failure = events.single() as ModelEvent.Error
             assertEquals(ModelErrorCode.TIMEOUT, failure.code)
-            assertEquals(false, failure.retryable)
+            assertEquals(true, failure.retryable)
             org.junit.Assert.assertNotNull(failure.diagnostic)
             assertTrue(closed[0])
         }

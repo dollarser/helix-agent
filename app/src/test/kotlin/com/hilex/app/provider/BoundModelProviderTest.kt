@@ -1,5 +1,8 @@
 package com.hilex.app.provider
 
+import com.hilex.core.agent.HeadlessLoopFixture
+import com.hilex.core.agent.ModelStreamTerminal
+import com.hilex.core.agent.TurnLoopResult
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
@@ -10,6 +13,7 @@ import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
+import com.hilex.core.model.TurnState
 import com.hilex.provider.api.ModelCatalogResult
 import com.hilex.provider.api.ModelProvider
 import com.hilex.provider.api.ProviderCheckResult
@@ -43,7 +47,7 @@ class BoundModelProviderTest {
 
     @Test fun boundApplicationProviderPreservesInferenceRecoveryCapabilityWithoutEnablingManagedAdapters() {
         val bound = BoundModelProvider(Fixture(recovery = true), "b") { null }
-        assertTrue(bound.allowsEmptyInferenceRetry)
+        assertTrue(bound.allowsInferenceRetry)
         val failed =
             com.hilex.core.agent.ModelStreamState().apply {
                 apply(ModelEvent.Error(ModelErrorCode.TRANSPORT, true))
@@ -51,15 +55,15 @@ class BoundModelProviderTest {
         assertEquals(
             1000L,
             com.hilex.core.agent.ModelRecoveryPolicy.retryDelayMillis(
-                bound.allowsEmptyInferenceRetry,
+                bound.allowsInferenceRetry,
                 0,
                 failed,
                 jitter = 0.5,
             ),
         )
-        assertTrue(!BoundModelProvider(Fixture(), "b") { null }.allowsEmptyInferenceRetry)
+        assertTrue(!BoundModelProvider(Fixture(), "b") { null }.allowsInferenceRetry)
         assertTrue(
-            BuiltInModelProvider(bound, catalog = { bound.listModels() }, window = { null }).allowsEmptyInferenceRetry,
+            BuiltInModelProvider(bound, catalog = { bound.listModels() }, window = { null }).allowsInferenceRetry,
         )
     }
 
@@ -110,6 +114,38 @@ class BoundModelProviderTest {
             val bound = BoundModelProvider(delegate, "b", subscriptionAccount = account) { null }
             val request = ModelRequest("b", listOf(ModelMessage(ModelRole.USER, "task")))
             assertEquals(listOf(ModelEvent.Completed("stop")), bound.stream(request).toList())
+        }
+
+    @Test fun authorityChangedDuringRetryBackoffBlocksTheBoundTransport() =
+        runBlocking {
+            for (accountChanged in listOf(false, true)) {
+                var authorized = true
+                val fixture =
+                    HeadlessLoopFixture {
+                        listOf(ModelEvent.Error(ModelErrorCode.TRANSPORT, true))
+                    }
+                fixture.inferenceRecovery = true
+                fixture.bindProvider = { delegate ->
+                    BoundModelProvider(delegate, delegate.descriptor.model, configurationCurrent = {
+                        authorized ||
+                            accountChanged
+                    }) {
+                        if (!authorized && accountChanged) ModelEvent.Error(ModelErrorCode.AUTH, false) else null
+                    }
+                }
+                fixture.retryBackoff = { authorized = false }
+                val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+                val code = if (accountChanged) "AUTH" else "PROTOCOL"
+                assertEquals(
+                    TurnLoopResult.Terminal(
+                        ModelStreamTerminal(TurnState.FAILED, code),
+                    ),
+                    result,
+                )
+                assertEquals(1, fixture.requests.size)
+                assertEquals(1, fixture.observedEvents.count { it == "model.retry_scheduled" })
+                assertTrue(fixture.dispatched.isEmpty())
+            }
         }
 
     @Test fun changedAccountStopsLaterCallsWithoutReplayingTheFirst() =
@@ -164,7 +200,7 @@ class BoundModelProviderTest {
     private class Fixture(
         private val recovery: Boolean = false,
     ) : ModelProvider {
-        override val allowsEmptyInferenceRetry get() = recovery
+        override val allowsInferenceRetry get() = recovery
         val requests = mutableListOf<ModelRequest>()
         override val descriptor =
             ProviderDescriptor(

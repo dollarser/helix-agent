@@ -45,7 +45,6 @@ public class AnthropicProvider(
         credentials = credentials,
         wire = wire,
         encoder = AnthropicRequestEncoder(imageResolver),
-        newDecoder = { AnthropicStreamDecoder() },
         secretAlias = (config.auth as? com.hilex.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
     ) {

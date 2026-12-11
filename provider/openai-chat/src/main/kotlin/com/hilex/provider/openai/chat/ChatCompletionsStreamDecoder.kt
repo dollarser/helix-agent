@@ -13,7 +13,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /**
@@ -65,6 +64,7 @@ import kotlinx.serialization.json.longOrNull
 public class ChatCompletionsStreamDecoder(
     private val decodeToolName: (String) -> String? = { it },
     private val requireUsageAndDone: Boolean = false,
+    private val awaitOptionalUsage: Boolean = false,
 ) : StreamDecoder {
     public override var protocolEnded: Boolean = false
         private set
@@ -86,6 +86,16 @@ public class ChatCompletionsStreamDecoder(
     /** Every started call id and the index that started it (duplicate-id guard, see
      * [handleToolCallFragment]). */
     private val startedIds = LinkedHashMap<ToolCallId, Int>()
+    private var legacyFunctionFragment = false
+    public override val blocksInferenceReplay: Boolean get() = toolCallCount != 0 || legacyFunctionFragment
+
+    public override fun takeOptionalTailTerminal(): List<ModelEvent> =
+        if (awaitOptionalUsage && !requireUsageAndDone && !protocolFailed) {
+            pendingTerminal.toList().also { pendingTerminal.clear() }
+        } else {
+            emptyList()
+        }
+
     private var toolCallCount = 0
     private var failureDetail: String? = null
 
@@ -105,8 +115,11 @@ public class ChatCompletionsStreamDecoder(
         return projectCompletion(out)
     }
 
-    private fun projectCompletion(events: List<ModelEvent>): List<ModelEvent> {
-        if (!requireUsageAndDone) return events
+    private fun projectCompletion(
+        events: List<ModelEvent>,
+        eof: Boolean = false,
+    ): List<ModelEvent> {
+        if (!requireUsageAndDone && !awaitOptionalUsage) return events
         val result =
             events
                 .filter { event ->
@@ -117,7 +130,8 @@ public class ChatCompletionsStreamDecoder(
                         true
                     }
                 }.toMutableList()
-        if (protocolEnded && usageSeen && !protocolFailed) {
+        val tailComplete = if (requireUsageAndDone) protocolEnded && usageSeen else protocolEnded || eof
+        if (tailComplete && !protocolFailed) {
             result += pendingTerminal
             pendingTerminal.clear()
         }
@@ -133,7 +147,8 @@ public class ChatCompletionsStreamDecoder(
             if (protocolFailed) break
         }
         val cloudIncomplete = requireUsageAndDone && (!protocolEnded || !usageSeen)
-        if (reader.isFailed && !protocolFailed) {
+        if (protocolFailed) return projectCompletion(out)
+        if (reader.isFailed) {
             failProtocol(out, "sse: ${reader.failure}")
         } else if (!terminalEmitted || cloudIncomplete) {
             // No termination: the stream ended (or the connection dropped) before
@@ -143,7 +158,7 @@ public class ChatCompletionsStreamDecoder(
             failureDetail = "missing terminal"
             out += ModelEvent.Error(ModelErrorCode.PROTOCOL, retryable = true)
         }
-        return projectCompletion(out)
+        return projectCompletion(out, eof = true)
     }
 
     private fun handle(
@@ -223,6 +238,8 @@ public class ChatCompletionsStreamDecoder(
         out: MutableList<ModelEvent>,
     ) {
         if (delta == null) return
+        // Older compatible endpoints can still send a function_call fragment rather than tool_calls.
+        if (delta["function_call"]?.let { it !is JsonNull } == true) legacyFunctionFragment = true
         reasoningDelta(delta)?.let { out += it }
         val content = (delta["content"] as? JsonPrimitive)?.contentOrNull
         if (content != null && content.isNotEmpty()) out += ModelEvent.TextDelta(content)
@@ -238,7 +255,10 @@ public class ChatCompletionsStreamDecoder(
                 else -> throw ProtocolViolation("delta.tool_calls must be an array or null")
             }
         if (fragments != null) {
-            for (fragment in fragments) handleToolCallFragment(fragment.jsonObject, out)
+            for (fragment in fragments) {
+                val obj = fragment as? JsonObject ?: throw ProtocolViolation("tool call fragment must be an object")
+                handleToolCallFragment(obj, out)
+            }
         }
     }
 

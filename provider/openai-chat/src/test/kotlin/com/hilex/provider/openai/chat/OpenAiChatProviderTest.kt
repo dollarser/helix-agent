@@ -2,6 +2,7 @@ package com.hilex.provider.openai.chat
 
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic.Reason
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
@@ -13,10 +14,12 @@ import com.hilex.provider.api.ModelCatalogResult
 import com.hilex.provider.api.ProviderCapabilities
 import com.hilex.provider.api.ProviderCheckResult
 import com.hilex.provider.api.ProviderConfig
+import com.hilex.provider.api.wire.OkHttpWireClient
 import com.hilex.provider.api.wire.WireBody
 import com.hilex.provider.api.wire.WireClient
 import com.hilex.provider.api.wire.WireRequest
 import com.hilex.provider.api.wire.WireResponse
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.toList
@@ -29,6 +32,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetSocketAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class OpenAiChatProviderTest {
     @Test fun providerBindsConcurrentWireAliasesToEachRequestAndRejectsUnknownNames() =
@@ -151,64 +158,64 @@ class OpenAiChatProviderTest {
             assertTrue(closed)
         }
 
-    private class FakeBody(
-        bytes: ByteArray,
-    ) : WireBody {
-        private val data = bytes
-
-        override suspend fun bytes(): ByteArray = data.copyOf()
-
-        override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
-            if (data.isNotEmpty() && !onChunk(data.copyOf())) return
+    @Test fun partialInferenceDistinguishesCleanEofFromReadTimeoutAndToolEvidence() =
+        runBlocking {
+            val text = chunk("""{"choices":[{"delta":{"content":"partial"}}]}""")
+            val name = """{"index":0,"id":"call_1","type":"function","function":{"name":"frag"}}"""
+            val tool = chunk("""{"choices":[{"delta":{"tool_calls":[$name]}}]}""")
+            for ((tail, canRetry) in listOf("" to true, tool to false)) {
+                for (timeout in listOf(false, true)) {
+                    val events = interruptedChat(text + tail, stall = timeout)
+                    val error = events.last() as ModelEvent.Error
+                    assertEquals(listOf(ModelEvent.TextDelta("partial")), events.dropLast(1))
+                    assertEquals(if (timeout) ModelErrorCode.TIMEOUT else ModelErrorCode.PROTOCOL, error.code)
+                    assertEquals(if (timeout) Reason.TIMEOUT else Reason.MISSING_TERMINAL, error.diagnostic?.reason)
+                    assertEquals(canRetry, error.retryable)
+                    assertEquals(canRetry, error.diagnostic?.adapterRetryable)
+                }
+            }
         }
 
-        override fun close() = Unit
-    }
+    @Test fun optionalTailTimeoutAfterAValidatedFinishDoesNotInventUsageOrFailure() =
+        runBlocking {
+            val text = chunk("""{"choices":[{"delta":{"content":"answer"}}]}""")
+            val stop = chunk("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""")
+            assertEquals(
+                listOf(ModelEvent.TextDelta("answer"), ModelEvent.Completed("stop")),
+                interruptedChat(text + stop, stall = true),
+            )
+        }
 
-    private class FakeWire(
-        private val response: WireResponse,
-    ) : WireClient {
-        val requests = ArrayList<WireRequest>()
-
-        override suspend fun open(request: WireRequest): WireResponse {
-            requests += request
-            return response
+    private suspend fun interruptedChat(
+        prefix: String,
+        stall: Boolean,
+    ): List<ModelEvent> {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val release = CountDownLatch(1)
+        val requests = AtomicInteger()
+        server.createContext("/v1/chat/completions") { exchange ->
+            exchange.use {
+                requests.incrementAndGet()
+                it.requestBody.readBytes()
+                it.responseHeaders.add("Content-Type", "text/event-stream")
+                it.sendResponseHeaders(200, 0)
+                it.responseBody.write(prefix.toByteArray())
+                it.responseBody.flush()
+                if (stall) release.await(5, TimeUnit.SECONDS)
+            }
+        }
+        server.start()
+        return try {
+            val endpoint = "http://127.0.0.1:${server.address.port}/v1"
+            provider(OkHttpWireClient(readTimeoutMillis = 500), config(endpoint = endpoint))
+                .stream(userRequest())
+                .toList()
+                .also { assertEquals(1, requests.get()) }
+        } finally {
+            release.countDown()
+            server.stop(0)
         }
     }
-
-    private val baseSnapshot =
-        ProviderCapabilities.toJsonString(
-            ProviderCapabilities(
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                null,
-                CapabilitySource.PROBED,
-            ),
-        )
-
-    private fun config(
-        protocol: ProviderProtocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-        endpoint: String = "http://127.0.0.1:11434/v1",
-    ): ProviderConfig =
-        ProviderConfig(
-            id = "p1",
-            displayName = "Chat",
-            protocol = protocol,
-            endpoint = NormalizedEndpoint.parse(endpoint),
-            model = "llama-test",
-            headers = emptyMap(),
-            secretAlias = SecretAlias("alias_1"),
-            capabilitySnapshot = baseSnapshot,
-        )
-
-    private fun provider(
-        wire: WireClient,
-        config: ProviderConfig = config(),
-    ): OpenAiChatProvider = OpenAiChatProvider(config, { "sekret" }, wire) { ImagePayload.Base64("aW1hZ2U=") }
 
     private fun userRequest(): ModelRequest =
         ModelRequest(
@@ -344,3 +351,66 @@ class OpenAiChatProviderTest {
         assertEquals(true, failed.retryable)
     }
 }
+
+internal class FakeBody(
+    private val data: ByteArray,
+    private val chunkSize: Int = Int.MAX_VALUE,
+) : WireBody {
+    override suspend fun bytes(): ByteArray = data.copyOf()
+
+    override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
+        var offset = 0
+        while (offset < data.size) {
+            val end = offset + minOf(chunkSize, data.size - offset)
+            if (!onChunk(data.copyOfRange(offset, end))) return
+            offset = end
+        }
+    }
+
+    override fun close() = Unit
+}
+
+internal class FakeWire(
+    private val response: WireResponse,
+) : WireClient {
+    val requests = ArrayList<WireRequest>()
+
+    override suspend fun open(request: WireRequest): WireResponse {
+        requests += request
+        return response
+    }
+}
+
+private val baseSnapshot =
+    ProviderCapabilities.toJsonString(
+        ProviderCapabilities(
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            null,
+            CapabilitySource.PROBED,
+        ),
+    )
+
+private fun config(
+    protocol: ProviderProtocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+    endpoint: String = "http://127.0.0.1:11434/v1",
+): ProviderConfig =
+    ProviderConfig(
+        id = "p1",
+        displayName = "Chat",
+        protocol = protocol,
+        endpoint = NormalizedEndpoint.parse(endpoint),
+        model = "llama-test",
+        headers = emptyMap(),
+        secretAlias = SecretAlias("alias_1"),
+        capabilitySnapshot = baseSnapshot,
+    )
+
+internal fun provider(
+    wire: WireClient,
+    config: ProviderConfig = config(),
+): OpenAiChatProvider = OpenAiChatProvider(config, { "sekret" }, wire) { ImagePayload.Base64("aW1hZ2U=") }

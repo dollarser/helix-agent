@@ -166,10 +166,18 @@ internal class LocalModelDownloader(
         }
     }
 
-    private fun existingVerified(asset: ModelAssetRef): ModelAssetRef? =
-        store.list().singleOrNull { it.id == asset.id && it.sizeBytes == asset.sizeBytes }?.takeIf {
-            runCatching { store.verifiedFile(it) }.isSuccess
+    private suspend fun existingVerified(asset: ModelAssetRef): ModelAssetRef? {
+        if (store.find(asset.id) != asset) return null
+        val transferContext = coroutineContext
+        return try {
+            store.verifiedFile(asset) { transferContext.ensureActive() }
+            asset
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: java.io.IOException) {
+            null
         }
+    }
 
     private suspend fun publishPartial(
         partial: File,

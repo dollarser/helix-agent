@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.provider.api.CapabilitySource
 import com.hilex.provider.api.ModelMetadata
@@ -26,7 +28,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -133,20 +134,11 @@ class LocalInferenceRuntimeClient(
                 ?.let { return@withLock it }
             check(active == null)
             val service = connect()
-            val file =
-                try {
-                    withContext(Dispatchers.IO) {
-                        store.verifiedFile(request.asset) { coroutineContext.ensureActive() }
-                    }
-                } catch (failure: IllegalArgumentException) {
-                    throw LocalRuntimeException(ModelErrorCode.MODEL_ASSET_INVALID)
-                } catch (failure: java.io.IOException) {
-                    throw LocalRuntimeException(ModelErrorCode.MODEL_ASSET_INVALID)
-                }
             val window =
                 try {
                     io.call {
-                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                        val file = store.fileForRuntime(request.asset)
+                        openModelDescriptor(file).use {
                             service.load(
                                 it,
                                 request.asset.sizeBytes,
@@ -159,6 +151,10 @@ class LocalInferenceRuntimeClient(
                 } catch (failure: CancellationException) {
                     withContext(NonCancellable) { terminate() }
                     throw failure
+                } catch (failure: IllegalArgumentException) {
+                    throw LocalRuntimeException(ModelErrorCode.MODEL_ASSET_INVALID)
+                } catch (failure: java.io.IOException) {
+                    throw LocalRuntimeException(ModelErrorCode.MODEL_ASSET_INVALID)
                 } catch (failure: android.os.RemoteException) {
                     loaded = null
                     throw LocalRuntimeException(ModelErrorCode.LOCAL_RUNTIME_CRASHED)
@@ -178,6 +174,20 @@ class LocalInferenceRuntimeClient(
             modelWindow = minOf(window.toLong(), request.contextTokens.toLong())
             LoadedLocalModel(UUID.randomUUID().toString(), request).also { loaded = it }
         }
+
+    private fun openModelDescriptor(file: File): ParcelFileDescriptor {
+        val flags = OsConstants.O_RDONLY or OsConstants.O_NOFOLLOW or OsConstants.O_NONBLOCK or OsConstants.O_CLOEXEC
+        try {
+            val fd = Os.open(file.path, flags, 0)
+            return try {
+                ParcelFileDescriptor.dup(fd)
+            } finally {
+                Os.close(fd)
+            }
+        } catch (failure: android.system.ErrnoException) {
+            throw java.io.IOException("Cannot open model asset", failure)
+        }
+    }
 
     override fun generate(request: LocalGenerationRequest) =
         flow {

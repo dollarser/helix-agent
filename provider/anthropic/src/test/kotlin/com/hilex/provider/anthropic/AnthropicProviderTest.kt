@@ -67,65 +67,6 @@ class AnthropicProviderTest {
             }
         }
 
-    private class FakeBody(
-        bytes: ByteArray,
-    ) : WireBody {
-        private val data = bytes
-
-        override suspend fun bytes(): ByteArray = data.copyOf()
-
-        override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
-            if (data.isNotEmpty() && !onChunk(data.copyOf())) return
-        }
-
-        override fun close() = Unit
-    }
-
-    private class FakeWire(
-        private val response: WireResponse,
-    ) : WireClient {
-        val requests = ArrayList<WireRequest>()
-
-        override suspend fun open(request: WireRequest): WireResponse {
-            requests += request
-            return response
-        }
-    }
-
-    private val baseSnapshot =
-        ProviderCapabilities.toJsonString(
-            ProviderCapabilities(
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                null,
-                CapabilitySource.PROBED,
-            ),
-        )
-
-    private fun config(
-        protocol: ProviderProtocol = ProviderProtocol.ANTHROPIC_MESSAGES,
-        endpoint: String = "https://api.anthropic.com",
-    ): ProviderConfig =
-        ProviderConfig(
-            id = "p1",
-            displayName = "Anth",
-            protocol = protocol,
-            endpoint = NormalizedEndpoint.parse(endpoint),
-            model = "claude-test",
-            headers = emptyMap(),
-            secretAlias = SecretAlias("alias_1"),
-            capabilitySnapshot = baseSnapshot,
-        )
-
-    private fun provider(
-        wire: WireClient,
-        config: ProviderConfig = config(),
-    ): AnthropicProvider = AnthropicProvider(config, { "sekret" }, wire) { ImagePayload.Base64("aW1hZ2U=") }
-
     private fun userRequest(): ModelRequest =
         ModelRequest(
             "claude-test",
@@ -253,3 +194,66 @@ class AnthropicProviderTest {
             assertEquals("tools-2024", wire.requests.single().headers["anthropic-beta"])
         }
 }
+
+internal class FakeBody(
+    private val data: ByteArray,
+    private val chunkSize: Int = Int.MAX_VALUE,
+) : WireBody {
+    override suspend fun bytes(): ByteArray = data.copyOf()
+
+    override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
+        var offset = 0
+        while (offset < data.size) {
+            val end = offset + minOf(chunkSize, data.size - offset)
+            if (!onChunk(data.copyOfRange(offset, end))) return
+            offset = end
+        }
+    }
+
+    override fun close() = Unit
+}
+
+internal class FakeWire(
+    private val response: WireResponse,
+) : WireClient {
+    val requests = ArrayList<WireRequest>()
+
+    override suspend fun open(request: WireRequest): WireResponse {
+        requests += request
+        return response
+    }
+}
+
+private val baseSnapshot =
+    ProviderCapabilities.toJsonString(
+        ProviderCapabilities(
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            null,
+            CapabilitySource.PROBED,
+        ),
+    )
+
+private fun config(
+    protocol: ProviderProtocol = ProviderProtocol.ANTHROPIC_MESSAGES,
+    endpoint: String = "https://api.anthropic.com",
+): ProviderConfig =
+    ProviderConfig(
+        id = "p1",
+        displayName = "Anth",
+        protocol = protocol,
+        endpoint = NormalizedEndpoint.parse(endpoint),
+        model = "claude-test",
+        headers = emptyMap(),
+        secretAlias = SecretAlias("alias_1"),
+        capabilitySnapshot = baseSnapshot,
+    )
+
+internal fun provider(
+    wire: WireClient,
+    config: ProviderConfig = config(),
+): AnthropicProvider = AnthropicProvider(config, { "sekret" }, wire) { ImagePayload.Base64("aW1hZ2U=") }

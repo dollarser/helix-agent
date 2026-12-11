@@ -17,6 +17,14 @@ class ChatCompletionsStreamDecoderTest {
         }
     }
 
+    @Test
+    fun nonObjectToolFragmentFailsWithProtocolError() {
+        val wire = chunk("""{"choices":[{"delta":{"tool_calls":[null]}}]}""")
+        for (ending in listOf(wire, wire.removeSuffix("\n"))) {
+            assertEquals(listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, false)), decodeAll(ending))
+        }
+    }
+
     // Fixture payloads are built by concatenation so the JSON escaping stays
     // auditable (raw strings cannot express the required backslash escapes).
     private fun chunk(json: String): String = "data: $json\n\n"

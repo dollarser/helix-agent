@@ -50,8 +50,9 @@ internal class WireFailureEvidence {
         error: IOException,
         stage: Stage,
     ): ModelEvent.Error {
-        // No proof that the upstream did not accept the body: do not replay on an empty response.
-        val retryable = false
+        // A read timeout after response headers is distinct from ambiguous submission in open().
+        // Request and decoder replay exclusions are applied by the caller.
+        val retryable = stage == Stage.STREAM && error is SocketTimeoutException
         val reason = reason(error)
         val code =
             when {

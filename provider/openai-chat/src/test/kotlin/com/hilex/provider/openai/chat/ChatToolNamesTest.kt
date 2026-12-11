@@ -10,6 +10,9 @@ import com.hilex.core.model.ModelToolSchema
 import com.hilex.core.model.ToolCallId
 import com.hilex.core.model.ToolName
 import com.hilex.provider.api.ProviderToolNames
+import com.hilex.provider.api.wire.WireResponse
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,7 +44,9 @@ class ChatToolNamesTest {
                         },
             )
         val map = ProviderToolNames(request)
-        val body = Json.parseToJsonElement(adapter().requestBodyEncoder.encode(request)).jsonObject
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(FINISH_SSE.toByteArray())))
+        runBlocking { provider(wire).stream(request).toList() }
+        val body = Json.parseToJsonElement(requireNotNull(wire.requests.single().body).decodeToString()).jsonObject
         assertEquals(
             names.map(map::encode),
             body.getValue("tools").jsonArray.map {
@@ -84,9 +89,8 @@ class ChatToolNamesTest {
 
     @Test fun exactPrefixDoesNotPrematurelyBindAndEmptyArgumentsDoNotCloseName() {
         val request = request(listOf("read", "read_more"))
-        val decoder = adapter().newDecoder(request)
-        assertTrue(decoder.feed(fragment(0, "a", "read", "").toByteArray()).isEmpty())
-        val events = decoder.feed((fragment(0, name = "_more", arguments = "{}") + FINISH_SSE).toByteArray())
+        val stream = fragment(0, "a", "read", "") + fragment(0, name = "_more", arguments = "{}") + FINISH_SSE
+        val events = decode(request, stream, 1)
         assertEquals("read_more", events.filterIsInstance<ModelEvent.ToolCallStarted>().single().name)
         assertFalse(events.any { it is ModelEvent.Error })
     }
@@ -127,10 +131,8 @@ class ChatToolNamesTest {
                     "{\"index\":0,\"id\":\"a\",\"function\":{$field}}]}}]}\n\n"
             assertProtocolFailure(request, stream)
         }
-        val decoder = adapter().newDecoder(request)
-        assertTrue(decoder.feed(fragment(0, "a", "rea").toByteArray()).isEmpty())
-        assertEquals(listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, true)), decoder.finish())
-        assertTrue(decoder.finish().isEmpty())
+        val truncated = decode(request, fragment(0, "a", "rea"))
+        assertEquals(listOf(ModelEvent.Error(ModelErrorCode.PROTOCOL, false)), truncated)
     }
 
     @Test fun countIndexAndWireNameBoundariesRemainEnforced() {
@@ -229,17 +231,11 @@ class ChatToolNamesTest {
         stream: String,
         size: Int = 7,
     ): List<ModelEvent> {
-        val decoder = adapter().newDecoder(request)
-        return stream
-            .toByteArray()
-            .asList()
-            .chunked(
-                size,
-            ).flatMap { decoder.feed(it.toByteArray()) } + decoder.finish() +
-            decoder.finish()
+        val wire = FakeWire(WireResponse(200, emptyMap(), FakeBody(stream.toByteArray(), size)))
+        return runBlocking { provider(wire).stream(request).toList() }.map { event ->
+            if (event is ModelEvent.Error) event.copy(diagnostic = null) else event
+        }
     }
-
-    private fun adapter() = OpenAiChatAdapter { error("no images") }
 
     private fun request(names: List<String>) =
         ModelRequest(

@@ -3,6 +3,7 @@ package com.hilex.provider.api
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelFailureDiagnostic.Reason
+import com.hilex.core.model.ModelFailureDiagnostic.ResponseType
 import com.hilex.core.model.ModelFailureDiagnostic.Stage
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
@@ -14,6 +15,7 @@ import com.hilex.provider.api.wire.WireRequestRejectedException
 import com.hilex.provider.api.wire.WireResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -32,8 +34,8 @@ import java.net.SocketTimeoutException
  * [stream] maps every transport outcome onto the stream contract (HXA-021):
  * - non-2xx HTTP → one terminal [ModelEvent.Error] from [mapHttpStatus];
  * - connection-level [java.io.IOException] → [ModelErrorCode.TRANSPORT]
- *   (retryable: DNS/TLS/peer reset are connection-level per the doc 02 mapping);
- *   [java.net.SocketTimeoutException] → [ModelErrorCode.TIMEOUT] (retryable);
+ *   (not evidence that the upstream never received the request);
+ *   [java.net.SocketTimeoutException] → [ModelErrorCode.TIMEOUT] (only an eligible stream read can retry);
  * - 2xx → the decoder's event sequence, which ends with a terminal (the
  *   decoders guarantee exactly one).
  *
@@ -46,11 +48,10 @@ public abstract class WireModelProvider(
     protected val credentials: CredentialLookup,
     protected val wire: WireClient,
     protected val encoder: RequestEncoder,
-    protected val newDecoder: () -> StreamDecoder,
     protected val secretAlias: SecretAlias?,
     protected val extraHeaders: Map<String, String>,
 ) : ModelProvider {
-    override val allowsEmptyInferenceRetry: Boolean get() = true
+    override val allowsInferenceRetry: Boolean get() = true
 
     @Volatile private var discoveredMetadata: Map<String, ModelMetadata> = emptyMap()
 
@@ -190,7 +191,7 @@ public abstract class WireModelProvider(
     }
 
     /** Override only for request-scoped protocol decoding state; never share it across streams. */
-    protected open fun decoderFor(request: ModelRequest): StreamDecoder = newDecoder()
+    protected abstract fun decoderFor(request: ModelRequest): StreamDecoder
 
     private suspend fun readResponse(
         response: WireResponse,
@@ -210,37 +211,48 @@ public abstract class WireModelProvider(
                     } else {
                         event
                     }
-                emit(cloudStreamFailure(annotated))
+                emit(streamFailure(annotated, request, decoder))
                 if (event is ModelEvent.Error) failed = true
                 if (isTerminalEvent(event)) {
                     terminalEmitted = true
                 }
             }
         }
+        var readingBody = true
         try {
             response.body.forEachChunk { chunk ->
+                readingBody = false
                 evidence.bytes += chunk.size
                 evidence.chunks++
                 feedEvents(decodeEvents(evidence) { decoder.feed(chunk) })
+                readingBody = true
                 !decoder.protocolEnded && !failed
             }
+            readingBody = false
             if (!failed) feedEvents(decodeEvents(evidence) { decoder.finish() })
-        } catch (error: SocketTimeoutException) {
-            if (!terminalEmitted) emit(cloudStreamFailure(evidence.transport(error, Stage.STREAM)))
         } catch (error: IOException) {
-            if (!terminalEmitted) emit(cloudStreamFailure(evidence.transport(error, Stage.STREAM)))
+            if (!readingBody) throw error // Decoder/consumer I/O is not a transport observation.
+            currentCoroutineContext().ensureActive()
+            if (!terminalEmitted) emit(streamFailure(evidence.transport(error, Stage.STREAM), request, decoder))
         }
     }
 
     /** An interrupted submitted cloud inference is not safe to replay, even before text arrives. */
-    private fun cloudStreamFailure(event: ModelEvent): ModelEvent {
+    private fun streamFailure(
+        event: ModelEvent,
+        request: ModelRequest,
+        decoder: StreamDecoder,
+    ): ModelEvent {
+        if (event !is ModelEvent.Error || !event.retryable) return event
         val cloudEndpoint =
             wireUrl(streamPath()) in
                 setOf(
                     "https://api.hilex.me/v1/chat/completions",
                     "https://api.hilex.me/v1/responses",
                 )
-        return if (cloudEndpoint && event is ModelEvent.Error) {
+        val notSse = event.diagnostic?.responseType in setOf(ResponseType.HTML, ResponseType.JSON)
+        val requestExcludesReplay = cloudEndpoint || request.nativeWebSearch
+        return if (requestExcludesReplay || decoder.blocksInferenceReplay || notSse) {
             event.copy(retryable = false, diagnostic = event.diagnostic?.copy(adapterRetryable = false))
         } else {
             event

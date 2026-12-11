@@ -387,6 +387,15 @@ class AnthropicStreamDecoderTest {
         )
     }
 
+    @Test fun unprojectedHostedToolBlockStillPreventsInferenceReplay() {
+        val decoder = AnthropicStreamDecoder()
+        val block = """{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}"""
+        val start = """{"type":"content_block_start","index":0,"content_block":$block}"""
+        assertTrue(decoder.feed((messageStart(1) + sse("content_block_start", start)).toByteArray()).isEmpty())
+        assertTrue(decoder.blocksInferenceReplay)
+        assertTrue(decoder.finish().single() is ModelEvent.Error)
+    }
+
     @Test
     fun unknownBlockKindIgnored() {
         val stream =

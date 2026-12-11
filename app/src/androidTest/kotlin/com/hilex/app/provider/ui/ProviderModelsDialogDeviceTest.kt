@@ -35,6 +35,7 @@ class ProviderModelsDialogDeviceTest {
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = managed).use { f ->
                 prepare(f)
+                val storedModel = f.service.storedConfig("p").model
                 val baseline =
                     f.service.rows.value
                         .single()
@@ -59,7 +60,7 @@ class ProviderModelsDialogDeviceTest {
                         .single()
                         .modelSelection,
                 )
-                assertEquals("a", f.service.storedConfig("p").model)
+                assertEquals(storedModel, f.service.storedConfig("p").model)
                 assertNoRequests(f)
             }
         }
@@ -101,6 +102,7 @@ class ProviderModelsDialogDeviceTest {
         runBlocking {
             ProviderModelsIntegrationDeviceTest.Fixture(managed = managed).use { f ->
                 prepare(f)
+                val storedModel = f.service.storedConfig("p").model
                 val baseline =
                     f.service.rows.value
                         .single()
@@ -132,7 +134,7 @@ class ProviderModelsDialogDeviceTest {
                 compose.onNodeWithTag("provider-context-choice-a").assertDoesNotExist()
                 compose.onNodeWithTag("provider-context-close").performClick()
                 assertPersistedSelection(f, baseline)
-                assertEquals("a", f.service.storedConfig("p").model)
+                assertEquals(storedModel, f.service.storedConfig("p").model)
                 click("provider-models-close")
                 awaitClosed()
                 assertPersistedSelection(f, baseline)

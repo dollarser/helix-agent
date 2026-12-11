@@ -47,7 +47,6 @@ public class OpenAiResponsesProvider(
                 imageResolver,
                 bundledNativeSearch || supportsNativeWebSearch(config),
             ),
-        newDecoder = { ResponsesStreamDecoder() },
         secretAlias = (config.auth as? com.hilex.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
     ) {

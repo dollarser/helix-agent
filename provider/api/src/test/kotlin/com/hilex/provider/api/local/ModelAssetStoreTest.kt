@@ -84,7 +84,14 @@ class ModelAssetStoreTest {
         val asset = store.publish(hash, bytes.size.toLong(), bytes.inputStream())
         assertEquals(listOf(asset), ModelAssetStore(directory.root).list())
         val file = store.verifiedFile(asset)
+        file.writeBytes(bytes.copyOf().also { it[it.lastIndex]++ })
+        assertEquals(file, store.fileForRuntime(asset))
+        assertThrows(IllegalArgumentException::class.java) { store.verifiedFile(asset) }
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            store.verifiedFile(asset) { throw java.util.concurrent.CancellationException() }
+        }
         file.writeBytes(bytes + 0)
+        assertThrows(IllegalArgumentException::class.java) { store.fileForRuntime(asset) }
         assertThrows(IllegalArgumentException::class.java) { store.verifiedFile(asset) }
         store.delete(asset)
         assertTrue(store.list().isEmpty())

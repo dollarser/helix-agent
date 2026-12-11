@@ -2,6 +2,7 @@ package com.hilex.provider.openai.responses
 
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic.Reason
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
@@ -25,66 +26,36 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
 
 class OpenAiResponsesProviderTest {
-    // --- fakes ---------------------------------------------------------------
-
-    private class FakeBody(
-        bytes: ByteArray,
-    ) : WireBody {
-        private val data = bytes
-
-        override suspend fun bytes(): ByteArray = data.copyOf()
-
-        override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
-            if (data.isNotEmpty() && !onChunk(data.copyOf())) return
+    @Test fun partialInferenceDistinguishesCleanEofFromReadTimeoutAndToolEvidence() =
+        runBlocking {
+            val text = sse("response.output_text.delta", textDeltaJson(1, "partial"))
+            val item = """{"type":"web_search_call","id":"ws_1","status":"in_progress"}"""
+            val added = """{"type":"response.output_item.added","output_index":1,"item":$item}"""
+            val search = sse("response.output_item.added", added)
+            val progress = sse("response.web_search_call.searching", """{"output_index":1}""")
+            for ((tail, nativeSearch, canRetry) in listOf(
+                Triple("", false, true),
+                Triple(search, false, false),
+                Triple(progress, false, false),
+                Triple("", true, false),
+            )) {
+                for (timeout in listOf(false, true)) {
+                    val body = FakeBody((text + tail).toByteArray(), chunkSize = 7, timeout = timeout)
+                    val wire = FakeWire(WireResponse(200, mapOf("Content-Type" to listOf("text/event-stream")), body))
+                    val events = provider(wire).stream(userRequest().copy(nativeWebSearch = nativeSearch)).toList()
+                    val error = events.last() as ModelEvent.Error
+                    assertEquals(ModelEvent.TextDelta("partial"), events.first())
+                    assertEquals(if (timeout) ModelErrorCode.TIMEOUT else ModelErrorCode.PROTOCOL, error.code)
+                    assertEquals(if (timeout) Reason.TIMEOUT else Reason.MISSING_TERMINAL, error.diagnostic?.reason)
+                    assertEquals(canRetry, error.retryable)
+                    assertEquals(canRetry, error.diagnostic?.adapterRetryable)
+                    assertEquals(1, wire.requests.size)
+                }
+            }
         }
-
-        override fun close() = Unit
-    }
-
-    private class FakeWire(
-        private val response: WireResponse,
-    ) : WireClient {
-        val requests = ArrayList<WireRequest>()
-
-        override suspend fun open(request: WireRequest): WireResponse {
-            requests += request
-            return response
-        }
-    }
-
-    private val baseSnapshot =
-        ProviderCapabilities.toJsonString(
-            ProviderCapabilities(
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                null,
-                CapabilitySource.PROBED,
-            ),
-        )
-
-    private fun config(protocol: ProviderProtocol = ProviderProtocol.OPENAI_RESPONSES): ProviderConfig =
-        ProviderConfig(
-            id = "p1",
-            displayName = "Resp",
-            protocol = protocol,
-            endpoint = NormalizedEndpoint.parse("https://api.openai.com/v1"),
-            model = "gpt-test",
-            headers = emptyMap(),
-            secretAlias = SecretAlias("alias_1"),
-            capabilitySnapshot = baseSnapshot,
-        )
-
-    private fun provider(
-        wire: WireClient,
-        credentials: CredentialLookup = { "sekret" },
-    ): OpenAiResponsesProvider =
-        OpenAiResponsesProvider(config(), credentials, wire) { ImagePayload.Base64("aW1hZ2U=") }
 
     private fun userRequest(): ModelRequest =
         ModelRequest(
@@ -344,3 +315,65 @@ class OpenAiResponsesProviderTest {
             assertEquals(ProviderCheckResult.Ok, p.validateConfiguration())
         }
 }
+
+internal class FakeBody(
+    private val data: ByteArray,
+    private val chunkSize: Int = Int.MAX_VALUE,
+    private val timeout: Boolean = false,
+) : WireBody {
+    override suspend fun bytes(): ByteArray = data.copyOf()
+
+    override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
+        var offset = 0
+        while (offset < data.size) {
+            val end = offset + minOf(chunkSize, data.size - offset)
+            if (!onChunk(data.copyOfRange(offset, end))) return
+            offset = end
+        }
+        if (timeout) throw SocketTimeoutException("fixture read deadline")
+    }
+
+    override fun close() = Unit
+}
+
+internal class FakeWire(
+    private val response: WireResponse,
+) : WireClient {
+    val requests = ArrayList<WireRequest>()
+
+    override suspend fun open(request: WireRequest): WireResponse {
+        requests += request
+        return response
+    }
+}
+
+private val baseSnapshot =
+    ProviderCapabilities.toJsonString(
+        ProviderCapabilities(
+            true,
+            true,
+            false,
+            false,
+            false,
+            false,
+            null,
+            CapabilitySource.PROBED,
+        ),
+    )
+
+private fun config(protocol: ProviderProtocol = ProviderProtocol.OPENAI_RESPONSES): ProviderConfig =
+    ProviderConfig(
+        id = "p1",
+        displayName = "Resp",
+        protocol = protocol,
+        endpoint = NormalizedEndpoint.parse("https://api.openai.com/v1"),
+        model = "gpt-test",
+        headers = emptyMap(),
+        secretAlias = SecretAlias("alias_1"),
+        capabilitySnapshot = baseSnapshot,
+    )
+
+internal fun provider(
+    wire: WireClient,
+    credentials: CredentialLookup = { "sekret" },
+): OpenAiResponsesProvider = OpenAiResponsesProvider(config(), credentials, wire) { ImagePayload.Base64("aW1hZ2U=") }

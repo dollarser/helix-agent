@@ -27,6 +27,12 @@ public interface StreamDecoder {
     /** Protocol terminator consumed; distinct from a completion event followed by usage. */
     public val protocolEnded: Boolean get() = false
 
+    /** A decoded item (including a buffered tool name) rules out pure-inference replay. */
+    public val blocksInferenceReplay: Boolean get() = false
+
+    /** Already validated terminal held only to receive optional usage; never flush incomplete bytes here. */
+    public fun takeOptionalTailTerminal(): List<ModelEvent> = emptyList()
+
     /** Feed one raw body chunk; returns the internal events it produced. */
     public fun feed(chunk: ByteArray): List<ModelEvent>
 

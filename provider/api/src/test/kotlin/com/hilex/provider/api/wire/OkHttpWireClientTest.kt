@@ -6,12 +6,18 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 
 /**
  * Real-socket tests of the OkHttp transport against a localhost
@@ -301,6 +307,46 @@ class OkHttpWireClientTest {
             }
             response.body.close()
         }
+
+    @Test
+    fun saturatedLoopbackListenerTimesOutBeforePostBodyIsWritten() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { listener ->
+            val endpoint = InetSocketAddress(listener.inetAddress, listener.localPort)
+            val fillers = mutableListOf<Socket>()
+            try {
+                assertTrue("loopback listener queue did not fill", fillListenerQueue(endpoint, fillers))
+                val request = WireRequest("POST", "http://127.0.0.1:${listener.localPort}/", emptyMap(), byteArrayOf(1))
+                val receipt = BodyWriteReceipt(request)
+                val client = OkHttpWireClient(connectTimeoutMillis = 300, readTimeoutMillis = 5_000)
+                val start = System.nanoTime()
+                assertThrows(SocketTimeoutException::class.java) {
+                    runBlocking(receipt) { client.open(request).body.close() }
+                }
+                val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)
+                assertTrue("elapsed=$elapsed ms", elapsed in 250..4_999)
+                assertFalse(receipt.written)
+            } finally {
+                fillers.forEach { it.close() }
+            }
+        }
+    }
+
+    private fun fillListenerQueue(
+        endpoint: InetSocketAddress,
+        fillers: MutableList<Socket>,
+    ): Boolean {
+        // The effective backlog varies by kernel. Keep only this listener's queue full.
+        repeat(8) {
+            val socket = Socket()
+            fillers.add(socket)
+            try {
+                socket.connect(endpoint, 250)
+            } catch (_: SocketTimeoutException) {
+                return true
+            }
+        }
+        return false
+    }
 
     @Test
     fun connectionRefusedThrowsIo() {

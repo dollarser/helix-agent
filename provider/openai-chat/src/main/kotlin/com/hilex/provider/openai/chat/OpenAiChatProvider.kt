@@ -47,7 +47,6 @@ public class OpenAiChatProvider(
                 imageResolver,
                 config.endpoint.full.trimEnd('/') in COMPLETION_TOKEN_ENDPOINTS,
             ),
-        newDecoder = { ChatCompletionsStreamDecoder() },
         secretAlias = (config.auth as? com.hilex.core.model.ProviderAuth.Secret)?.alias,
         extraHeaders = config.headers,
     ) {
@@ -57,7 +56,7 @@ public class OpenAiChatProvider(
         }
     }
 
-    private val completeCloudStream = config.endpoint.full.trimEnd('/') == "https://api.hilex.me/v1"
+    private val completeCloudStream = config.endpoint.full.trimEnd('/') == HILEX_GATEWAY_ENDPOINT
 
     override fun decoderFor(request: com.hilex.core.model.ModelRequest): StreamDecoder =
         ChatCompletionsStreamDecoder(
@@ -74,7 +73,8 @@ public class OpenAiChatProvider(
         secretAlias?.let { mapOf("Authorization" to "Bearer ${resolveCredential(credentials, it)}") }.orEmpty()
 
     internal companion object {
-        private val COMPLETION_TOKEN_ENDPOINTS = setOf("https://api.openai.com:443/v1", "https://api.hilex.me:443/v1")
+        private const val HILEX_GATEWAY_ENDPOINT = "https://api.hilex.me:443/v1"
+        private val COMPLETION_TOKEN_ENDPOINTS = setOf("https://api.openai.com:443/v1", HILEX_GATEWAY_ENDPOINT)
 
         const val STREAM_PATH = "chat/completions"
         const val MODELS_PATH = "models"

@@ -87,6 +87,8 @@ public class AnthropicStreamDecoder(
     /** Every started tool-call id and the block that started it (duplicate-id guard,
      * see [startToolBlock]); stream-scoped. */
     private val startedIds = LinkedHashMap<ToolCallId, Int>()
+    private var opaqueBlockSeen = false
+    public override val blocksInferenceReplay: Boolean get() = toolCallCount != 0 || opaqueBlockSeen
     private var toolCallCount = 0
     private var failureDetail: String? = null
 
@@ -209,16 +211,25 @@ public class AnthropicStreamDecoder(
             obj["content_block"] as? JsonObject
                 ?: throw ProtocolViolation("content_block_start: missing content_block")
         when (stringOf(block["type"])) {
-            "text" -> openBlocks[i] = BlockKind.TEXT
+            "text" -> {
+                openBlocks[i] = BlockKind.TEXT
+            }
 
-            "thinking" -> openBlocks[i] = BlockKind.THINKING
+            "thinking" -> {
+                openBlocks[i] = BlockKind.THINKING
+            }
 
-            "tool_use" -> startToolBlock(block, i, out)
+            "tool_use" -> {
+                startToolBlock(block, i, out)
+            }
 
             // Unknown block kinds (redacted_thinking, future kinds) are
             // ignored (forward compatible); their deltas and stop are
             // tracked but produce no events.
-            else -> openBlocks[i] = BlockKind.IGNORED
+            else -> {
+                opaqueBlockSeen = true
+                openBlocks[i] = BlockKind.IGNORED
+            }
         }
     }
 
