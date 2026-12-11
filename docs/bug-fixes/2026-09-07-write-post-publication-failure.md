@@ -27,9 +27,7 @@ Treating every IOException as a confirmed pre-publication failure repeats the de
 
 ## Regression verification
 
-The regression performs a real store publication and then injects IOException. It verifies the published bytes, requiresReview=true, sideEffectFree=false, and absence of the false no-write statement and private exception text. Before the fix, write-after-publish-red-compiled.log records 14 passing tests and this one failing assertion. The earlier write-after-publish-red.log was a test compilation error, not a reproduced behavior failure.
-
-After the fix, tools/files 110/110, tools/framework 150/150 and core/workspace 87/87 pass with no skips. Commands: ./gradlew spotlessApply :tools:files:test :tools:framework:test :core:workspace:test detekt; ./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug spotlessCheck lintDebug. Both commands exited 0. Evidence: build/main-verification/write-after-publish-green.log and write-after-publish-build.log. Unchanged related tasks may use Gradle up-to-date results; this is not a forced full-repository rerun.
+Publish through the real store and inject IOException after publication. Check published bytes, `requiresReview=true`, `sideEffectFree=false` and absence of a false no-write statement or private exception text.
 
 ## Residual risk
 

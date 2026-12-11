@@ -58,8 +58,7 @@ at ChatService.refreshScreen(ChatService.kt:1983)`；设备套件表现为
 
 ## Regression verification
 
-- `ChatSessionLifecycleDeviceTest` ×2（新设备回归测试，两台设备均通过）。
-- API 29/36 的 `:app:connectedDeveloperDebugAndroidTest` 全量复验通过，含审批与审计 9 项及 `GoalReminderTest` 两项。API 29 的 `AllFilesDeviceTest` 为 5 项通过、1 项按平台条件跳过。
+使用 `:app:connectedDeveloperDebugAndroidTest` 运行 `ChatSessionLifecycleDeviceTest`，调用 `ChatService.openSession(id)` 打开尚未持久化的会话，检查刷新后进程仍存活且能正常打开有效会话。
 
 ## Residual risk
 

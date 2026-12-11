@@ -36,9 +36,11 @@ libsu 6.0.0 的连接清理在遍历 ArrayMap 时先通知断开，再由迭代�
 
 ## Regression verification
 
-[HXA-188](../completion-records/HXA-188.md) 保留修复前实际崩溃与修复后制品/原文。API35 Root 模块6通过、1rootless条件跳过；LibsuRootAccessDeviceTest.d_repeatedServiceDeathAllowsOnlyExplicitRebind 连续3轮真实杀死自身 RootService 后确认 LOST、无PID、无自动重连，再显式连接。RootHighLevelToolsDeviceTest 同时验证有界读取、越界拒绝和服务死亡后工具失败；Root JVM21通过。
+`LibsuRootAccessDeviceTest.d_repeatedServiceDeathAllowsOnlyExplicitRebind` 反复终止自身 RootService，检查 LOST、无 PID、无自动重连，再显式连接。`RootHighLevelToolsDeviceTest` 检查有界读取、越界拒绝和服务死亡后工具失败。
 
-复跑：`python3 scripts/debug/2026-09-10/run-physical-library-regression.py --serial "$PHONE_SERIAL" --output "$OUTPUT" --modules tools/root --instrument-arg hxa094ExpectedRoot granted --instrument-arg hxa095ExpectedRoot granted`。脚本拒绝模拟器与已有测试包；必须使用明确授权的 Root 真机，Android SDK 由 ANDROID_HOME 指定。
+`python3 scripts/debug/2026-09-10/run-physical-library-regression.py --serial "$PHONE_SERIAL" --output "$OUTPUT" --modules tools/root --instrument-arg hxa094ExpectedRoot granted --instrument-arg hxa095ExpectedRoot granted`。
+
+[HXA-188](../completion-records/HXA-188.md)
 
 ## Residual risk
 

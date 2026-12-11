@@ -23,9 +23,6 @@ On an API 29 (Android 10) device the v1→v2 upgrade throws
 `android.database.sqlite.SQLiteException: near "COLUMN": syntax error` and the app crashes
 on launch for any existing user still on Room schema v1.
 
-Discovered during HXA-048 device verification: both `ProductionMigrationDeviceTest` cases
-failed on the `Helix_API_29` emulator while passing on `Helix_API_36`.
-
 ## Impact
 
 Any real Android 10 (API 29) user whose on-disk database is still schema v1 hits a fatal
@@ -88,36 +85,13 @@ copy-and-swap removes the need entirely.
 
 ## Regression verification
 
-The regression is exercised on a real Room/SQLite runtime (JVM cannot reach it). Actual run,
-2026-09-03, `./gradlew :app:connectedConsumerDebugAndroidTest` on the two consumer emulators:
+Run `ProductionMigrationDeviceTest` through the production builder on API 29 to exercise the platform SQLite version. Check that the migrated row retains its decision and is permanently expired. `RoomMigrationFixtureTest.v1ToV2MigrationRenamesBindingHashAndExpiresLegacyApprovals` checks the `bindingHash` column, row expiry and unique index after copy-and-swap.
 
-- `:core:storage:test` (JVM): `BUILD SUCCESSFUL` (compiles the new `MIGRATION_1_2`; contract
-  suite green).
-- **API 29 — `Helix_API_29(AVD) - 10`** (`TEST-Helix_API_29*.xml`): both migration cases now
-  **PASS** (both were the API 29 failures before this fix):
-  - `ProductionMigrationDeviceTest.openUpgradesAV1DatabaseThroughTheProductionBuilder` → PASS
-  - `ProductionMigrationDeviceTest.theMigratedRowKeepsItsDecisionAndIsPermanentlyExpired` → PASS
-
-  API 29 total: 47 tests, 8 failures — down from the 10 recorded in the HXA-048 record. The
-  8 remaining are unrelated pre-existing issues (`GoalReminderTest` ×2
-  `POST_NOTIFICATIONS` grant on an API 29 device; `FilesScreenTest` ×6 `ComposeTimeoutException`
-  whose cause was not yet established in this checkpoint).
-- **API 36 — `Helix_API_36(AVD) - 16`** (`TEST-Helix_API_36*.xml`): 47 tests, **0 failures** —
-  no regression, both migration cases PASS.
-
-The copy-and-swap is also covered on-device by
-`RoomMigrationFixtureTest.v1ToV2MigrationRenamesBindingHashAndExpiresLegacyApprovals`
-(`:core:storage:connectedDebugAndroidTest`), which asserts the post-migration column is
-`bindingHash`, the legacy row is expired, and the unique index survives.
+- `./gradlew :app:connectedConsumerDebugAndroidTest`
 
 ## Residual risk
 
-The API 29 device matrix is still not fully green for reasons unrelated to this fix:
-`GoalReminderTest` calls `grantRuntimePermission("POST_NOTIFICATIONS")` (API 33+) without an
-SDK guard, and `FilesScreenTest` timed out. The file failures were subsequently traced to
-[missing Java APIs](2026-09-03-jvm-stdlib-calls-missing-on-api29.md), not established emulator slowness.
-These separate failures do not change the two migration passes reported above; those passes
-do not prove all supported devices or OEM SQLite builds.
+SQLite capabilities vary by Android runtime and OEM build. Separate API 29 issues involve an unguarded `POST_NOTIFICATIONS` grant and [missing Java APIs](2026-09-03-jvm-stdlib-calls-missing-on-api29.md) in the file screen.
 
 ## Related records
 

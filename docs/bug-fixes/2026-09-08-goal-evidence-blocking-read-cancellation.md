@@ -31,9 +31,7 @@ Affected modules: app
 
 ## Regression verification
 
-`ProotEvidenceCancellationTest` 在实际归档读取检查点使用受控 latch 暂停 IO，取消调用协程后要求在释放 latch 之前退出、没有返回内容、提取目录已清理，随后可重新读取原归档。旧 `withContext(IO)` 对照中，读取线程未因取消退出，持续至 10 秒 latch 超时而失败；随后强化为释放 latch 前 3 秒内必须退出的断言，并对修复版本强制复验通过。对照后原生产实现立即恢复。该对照不是自然磁盘阻塞或进程死亡验收。
-
-修复后执行了读取 JVM 测试、构建与 Detekt。恢复生产实现后再次运行读取测试，最终强制执行严格断言，6 项全部通过，无跳过。两个 API 各执行 33 项 Goal 测试和 6 项证据 UI 测试，共 78/78 通过。
+`ProotEvidenceCancellationTest` 在实际归档读取检查点用 latch 暂停 IO。取消协程，要求在释放 latch 前 3 秒内退出、无返回内容、提取目录已清理，并可重新读取原归档。该夹具控制读取检查点，覆盖协程取消。
 
 ## Residual risk
 

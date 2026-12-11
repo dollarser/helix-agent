@@ -27,7 +27,7 @@ Ignoring the mismatch would leave a completed Turn with a RUNNING Goal. Treating
 
 ## Regression verification
 
-Initial failures are retained in build/main-verification/criterion-completion-emulator-5596.log and criterion-completion-emulator-5598.log. After the fix each API passed 22 evidence/completion tests including missing-content pause, explicit outer rollback, idempotent completion, pending-call rejection and Continue-based manual consumption; each also passed 30 existing Goal tests. The five affected JVM tasks passed 1,032 cases with no failures/errors/skips. APK hashes and logs are recorded in build/main-verification/criterion-completion-result.json.
+Exercise missing-content pause, explicit outer rollback, idempotent completion, pending-call rejection and Continue-based manual consumption on the Room runtime.
 
 ## Residual risk
 

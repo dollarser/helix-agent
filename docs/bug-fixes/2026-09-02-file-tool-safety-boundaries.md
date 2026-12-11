@@ -37,7 +37,7 @@ HXA-040～044 后的对抗性审查发现四类契约只有部分落位：部分
 - Dispatcher 测试以 30 秒阻塞 executor 验证 400 ms 超时、恰一结算，并验证 deadline 前异常保持普通失败语义。
 - `AtomicFileWriter`/stream 测试覆盖发布顺序、中途 abandon、temp 清理和目录 fsync 降级。
 - 多 chunk copy/move 测试断言字节、全文件 hash、源文件和 temp；edit/write 测试覆盖硬上限、严格 UTF-8、NUL 与后段非法字节。
-- 已记录回归命令：`./gradlew :core:workspace:test :tools:framework:test :tools:files:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`。
+- 回归命令：`./gradlew :core:workspace:test :tools:framework:test :tools:files:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`。
 
 ## Residual risk
 

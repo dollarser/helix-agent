@@ -33,10 +33,9 @@ API36 的 `FilesScreenTest.previewsTextFileWithHashInfo` 在完整套件和独�
 
 ## Regression verification
 
-- 修复前的复现保留了包含失败用例的 JUnit 结果、深层语义树和日志。诊断时另加观察日志，记录了读取与发布各自所在的线程。
-- 修复后：在三个独立启动的 API 36 实例上各通过 1/1；没有调大测试超时。
-- 最终文件测试在 API 29 和 API 36 各通过 18/18，包括原预览、长文本、二进制元信息、读取失败后修复重开及完整文件操作。
-- 命令和主机证据见 [HXA-180](../completion-records/HXA-180.md)。
+用 JUnit 失败断言、深层语义树和线程日志区分读取与发布。检查长文本、二进制元信息、读取失败后修复并重开以及完整文件操作，沿用原超时。
+
+[HXA-180](../completion-records/HXA-180.md)
 
 ## Residual risk
 

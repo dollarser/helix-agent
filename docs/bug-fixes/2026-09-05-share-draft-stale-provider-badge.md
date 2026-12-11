@@ -33,11 +33,9 @@ badge 只从当前可解析会话计算；无 Provider 或无会话必须发布 
 
 ## Regression verification
 
-`ChatSessionLifecycleDeviceTest.providerFreeSessionAndShareDraftNeverRetainThePreviousProviderBadge`
-先在旧实现证明从有 Provider 会话切换至无 Provider 会话时 badge 错误非空；
-修复后还验证分享草稿 badge 与存储 providerId 都为 null。
-`ShareDraftUiDeviceTest` 保留文字、图片预览与未发送断言。
-命令和最终 API 29/36 双 flavor 全量结果见 [main 验证报告](../evidence/development/main-merged-verification.md)。
+`ChatSessionLifecycleDeviceTest.providerFreeSessionAndShareDraftNeverRetainThePreviousProviderBadge` 从有 Provider 的会话切换到无 Provider 的会话，再打开分享草稿；检查 badge 与存储的 providerId 都为 null。`ShareDraftUiDeviceTest` 检查文字、图片预览与未发送状态。
+
+[main 验证报告](../evidence/development/main-merged-verification.md)
 
 ## Residual risk
 

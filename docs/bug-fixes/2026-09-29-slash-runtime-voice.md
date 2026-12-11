@@ -33,15 +33,7 @@ Affected modules: app, runtime/proot-app
 
 ## Regression verification
 
-双渠道 app JVM、lint、Debug APK、AndroidTest APK、detekt 通过。前轮编译和静态检查发现的问题已修正。
-
-- JVM：consumer 918 pass / 4 skipped，developer 966 pass / 4 skipped，0 failure。
-- API36 arm64、4 GiB 独占 AVD `Helix_HXA229_Closeout_API36`：consumer **18/18**、developer **19/19**。覆盖输入布局、补全选择不执行、发送才切模式/压缩、模式附带任务、运行时模式锁、新会话 ACT 与旧会话隔离、Standard Runtime 说明与语音 Intent 结果。两轮均记录了对应源码的制品 SHA 和设备身份。
-- Developer 增加私有进程维护页顶部坐标断言；截图首轮采到转场帧，追加等待平台转场后的视觉检查 **1/1**。已核对维护页截图，确认文字、按钮可读且标题在状态栏下方。此前 r2 截图仍带淡入效果，保留原证据。最终测试 APK 编译、spotlessCheck/detekt 通过。全部独占模拟器已关闭，不修改功能测试结果。
-- 主机执行了源码、文档、i18n、密钥及格式检查，`git diff --check` 通过。
-- consumer APK SHA-256 `942044be532f0aa367709c3488f1d5570a8d446824191d02a54ab7082c627443`；developer `22b9f5190e0f20535b1eaa03560a72b69e46b96e8f530e5caaf7c045e1fa9c6b`。当前 APK 与定向设备实际安装制品一致。
-
-所有者已明确授权本轮独占 API36；真实手机、真实录音转写、账号与外部模型服务 not requested。
+从补全、发送到切换模式或压缩检查输入布局、附带任务、运行时模式锁、新会话 ACT 隔离、Standard Runtime 说明和语音 Intent 结果。Developer 私有进程维护页在转场结束后检查标题在状态栏下方，按钮和文字可读。
 
 ## Residual risk
 

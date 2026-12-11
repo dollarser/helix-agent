@@ -27,11 +27,13 @@ PfdManifestChannel.readFromStart 的接口承诺消费并关闭 PFD，但旧实�
 
 ## Regression verification
 
-新增 PfdManifestChannelDeviceTest：正常读写、空流、超限写入、超限输入、无效读端五项；断言发生在测试 finally 清理之前，不能由夹具补关掩盖产品泄漏。设备 APK 已编译，尚未执行；独占模拟器执行条件见 [审查复核交接](../evidence/development/improvement-review-2026-09-10-followup.md)。主机 PRoot IPC 40项及全量门禁通过，详见 [HXA-189](../completion-records/HXA-189.md)。
+`PfdManifestChannelDeviceTest` 覆盖正常读写、空流、超限写入、超限输入与无效读端。在夹具 finally 清理前断言描述符状态，以暴露产品泄漏。
+
+[审查复核交接](../evidence/development/improvement-review-2026-09-10-followup.md) · [HXA-189](../completion-records/HXA-189.md)
 
 ## Residual risk
 
-Android PFD 关闭行为仍需 API29/36 设备回归；本轮源码修复和 JVM 通过不能冒充设备泄漏曲线通过，也不关闭 EV-02、OEM 系统引用问题或 24h 验收。
+PFD 的关闭时机依赖 Android 平台；在 API 29/36 用真实描述符验证，长期泄漏曲线及 OEM 系统引用需要单独观察。
 
 ## Related records
 

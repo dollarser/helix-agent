@@ -29,9 +29,7 @@ Deleting the complete directory loses identity. Acknowledging unread evidence fa
 
 ## Regression verification
 
-Initial valid expiry regression failed while the pre-expiry boundary passed. Three final JVM tests cover expiry/codec/reopen, duplicate non-execution, rollback/boundary preservation and failed deletion with subsequent cleanup. Runtime107/107 and Client30/30 passed without skips; App Consumer300/300 and Developer312/312 also passed. Production builds, root lintDebug, Spotless and Detekt passed.
-
-Dedicated API29/36 emulators ran four successful owner-kill scenarios: fetched without a local copy and persisted with a local copy, each followed by two actual recovery UI passes. The production Binder returned the marker without events. UI showed expiry, preserved INTERRUPTED state and displayed HELIX_OK only from the existing local copy. Host inspection confirmed only record.json remained. Another two kills/four recoveries verified unexpired result behavior. Evidence: build/main-verification/cli-evidence-expiry-summary.json, cli-evidence-expiry-verified.log, cli-expiry-device-locale-build.log and cli-expiry-app-jvm.log. Earlier API29 language/scroll test failures and subsequent original-fixture recovery are retained separately.
+Test expiry across codec round-trip and reopen, duplicate non-execution, clock rollback, the expiry boundary and cleanup after failed deletion. Kill the owner after fetching and after local persistence. Query via production Binder and check the expiry marker, absence of events, INTERRUPTED state, and that HELIX_OK is displayed only from the local copy. Inspect the journal for `record.json` and repeat with unexpired evidence as a control.
 
 ## Residual risk
 

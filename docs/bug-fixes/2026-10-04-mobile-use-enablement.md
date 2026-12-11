@@ -30,7 +30,7 @@ Affected modules: app, tools/automation, extensions/mobile-use
 
 ## Regression verification
 
-本次主机联合检查通过（41 秒）：automation 128 项与 mobile-use 10 项 JVM 测试，0 失败/错误/跳过；双渠道 Debug APK、Developer 设备测试 Kotlin 编译、spotlessCheck、detekt 通过。单元测试覆盖部分可用、无可用操作、无会话许可、服务断开后的工具差异和保存失败。设备回归更新为无障碍撤销后仅查询仍可用；设备 not requested，编译不等于执行。
+单元测试检查部分可用、无可用操作、无会话许可、服务断开后的工具差异和保存失败。撤销无障碍权限后检查仅查询仍可用。
 
 ```bash
 ./gradlew :tools:automation:testDebugUnitTest :extensions:mobile-use:testDebugUnitTest \
@@ -39,8 +39,6 @@ Affected modules: app, tools/automation, extensions/mobile-use
 bash scripts/check-docs.sh
 git diff --check
 ```
-
-保留其他未提交工作。
 
 ## Residual risk
 

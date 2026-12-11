@@ -50,10 +50,6 @@ Affected modules: app, core/storage, tools/framework
 - `ContentPublicationRaceTest`：GC 已检查后发布同 hash、复用旧文件至引用提交、canonical 等价根协调和孤立文件仍可回收。使用真实文件与受控 reference checker；不是 Android Room 进程骤停验收。
 - `ToolExecutionCapacityTest`：不响应中断的 executor 在取消和超时后仍占容量，连续饱和不增线程、不排队；独立 control 可执行，实际退出后计数归零。
 
-### 主机验证
-
-通过共享 host slot 执行以下完整门禁（包含 UP-TO-DATE，不声称全部强制重跑）：
-
 ```sh
 ./gradlew spotlessApply detekt test \
   :app:lintConsumerDebug :app:lintDeveloperDebug \
@@ -61,20 +57,9 @@ Affected modules: app, core/storage, tools/framework
   :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest
 ```
 
-最终 `BUILD SUCCESSFUL`，989 tasks（51 executed / 938 up-to-date）。本轮生成的关键模块 JUnit XML：
+JGit 读取 cached blob 前显式检查 size，并处理损坏对象的 `JGitInternalException`。
 
-| 模块 | 通过 | 失败 | 跳过 |
-| --- | ---: | ---: | ---: |
-| core/storage debug | 219 | 0 | 0 |
-| tools/framework | 208 | 0 | 0 |
-| app Consumer debug | 955 | 0 | 4 |
-| app Developer debug | 1003 | 0 | 4 |
-
-每渠道 4 项跳过是原有外部账号/本地归档 fixture 未提供，没有删除或弱化测试。新增/扩展的 Provider、Git、内容交错与执行容量用例均无跳过。核心定向套件本轮执行，最终重复门禁部分任务复用输出。
-
-追加 `./gradlew -PincludeSpikes=true test spotlessCheck` 通过：508 tasks（4 executed / 504 up-to-date），保留实验模块而不冒充重新执行全部测试。`check-all.sh --source` 通过文档、ADR、国际化、秘密扫描及脚本测试；最终 `spotlessCheck`、tracked/staged `git diff --check` 均通过。未执行 release 构建、设备安装或仪器测试。
-
-JGit 读取 cached blob 前显式检查 size，并处理损坏对象抛出的 `JGitInternalException`。首次全量 JVM 执行中，已有 `BrowserDownloaderTest.aRedirectToANonHttpSchemeIsRefused` 返回 `http-404` 而非 `redirect`；未改其断言，强制独立重跑 11/11 通过，当前未证明根因，不声称已修复这一偶发边界。
+- `./gradlew -PincludeSpikes=true test spotlessCheck`
 
 ## Residual risk
 

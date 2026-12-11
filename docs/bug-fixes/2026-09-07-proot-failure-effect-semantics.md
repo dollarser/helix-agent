@@ -27,9 +27,7 @@ Leaving the flag true because the guest is isolated confuses isolation with proo
 
 ## Regression verification
 
-LinuxRunToolE2eDeviceTest now runs a real guest command that writes a file then exits 3, asserting the stable failure with sideEffectFree=false and requiresReview=false. API 29/36 each passed all five tests, including normal output import, environment refusal and Standard target denial. Installed main/test APK hashes match current artifacts in build/main-verification/proot-failure-semantics-device-summary.json. This directly tests the known failed-terminal path; unknown wait and malformed-submit branches are source-verified here, not claimed as newly fault-injected device passes.
-
-Developer JVM passed 307/307, zero skips, in proot-failure-semantics-jvm-forced.log with Connector sample conditions and forced Test execution. An earlier run lacked those conditions and skipped three tests; preserved logs are not counted as full passes. Developer main/test builds, root lintDebug, Spotless and Detekt passed. Evidence resides under build/main-verification/proot-failure-semantics-*.
+`LinuxRunToolE2eDeviceTest` runs a guest command that writes a file then exits 3. Check the failure, `sideEffectFree=false` and `requiresReview=false`, alongside normal output import, environment refusal and Standard target denial.
 
 ## Residual risk
 

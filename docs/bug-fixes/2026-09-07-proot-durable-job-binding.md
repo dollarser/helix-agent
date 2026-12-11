@@ -29,11 +29,7 @@ Logging IDs only after success misses the failure boundary. Searching Runtime Jo
 
 ## Regression verification
 
-ProotGoalProcessKillDeviceTest and run-proot-goal-process-kill.py use scripted model HTTP plus the production Goal/Chat/Dispatcher/approval/PRoot pipeline. The host observes a real guest shell start marker before SIGKILL of the main App. API 29/36 both passed two restarts: the original binding survives, Runtime execution ID/input hash match, original Job query/cancel/reconcile works, terminal commit is stable within reconciliation, Goal stays PAUSED, approval remains consumed, budget is not refunded and model requests are not replayed. Evidence: build/main-verification/proot-goal-binding-summary.json and per-device logs/hash records.
-
-LinuxRunToolE2eDeviceTest additionally injects a beforeSubmit persistence failure and verifies the prepared Job is unknown to the real Runtime. All six tests passed on each device (12/12), including normal output import and failed guest execution. These later test APKs add that failure test; the full Goal matrix retains its earlier test APK hash. Production APK is unchanged between them.
-
-Developer JVM 307/307 passed with forced Test execution and supplied Connector sample conditions, zero skips; root lintDebug, Spotless, Detekt and developer main/test builds passed. Logs: proot-binding-host.log, proot-binding-jvm.json, proot-binding-failure-test-build.log and proot-binding-failure-emulator-*.log.
+`ProotGoalProcessKillDeviceTest` and `run-proot-goal-process-kill.py` drive production Goal/Chat/Dispatcher/approval/PRoot with scripted model HTTP. Wait for the guest start marker before killing the main app. On repeated restart, check binding, execution ID, input hash, original Job query/cancel/reconcile, terminal commit, paused Goal, consumed approval, charged budget and absence of model replay. `LinuxRunToolE2eDeviceTest` injects a beforeSubmit persistence failure and verifies the prepared Job is unknown to the Runtime.
 
 ## Residual risk
 

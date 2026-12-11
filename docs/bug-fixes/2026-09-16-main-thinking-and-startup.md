@@ -36,18 +36,16 @@ thinking 后端可能被错误标记连接失败；冷启动容器访问存在�
 
 主机回归覆盖 reasoning-only、尾随 Usage、空白/截断/错误，以及初始化并发单实例、后台线程和失败传播。设备回归使用真实 Room（不允许主线程访问）、主线程首次读取、实际 Activity 重建；本地 HTTP fixture 经过真实 ProviderService、OkHttp 和 SSE decoder，不需外部账号或网络 profile。
 
-实际执行：
+`BackgroundInitializationTest`、`ProviderConnectionCheckTest` 与 `StartupAndThinkingDeviceTest` 分别覆盖初始化、协议事件和实际 Activity 路径。
 
-- `./scripts/check-all.sh --all` exit 0：source、Spotless、Detekt、全模块主机测试、Debug/Release lint与构建、35份依赖锁及APK/Runtime边界检查均通过。
-- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --console=plain` 通过。两个 flavor 的 ProviderConnectionCheckTest 各 9/9，BackgroundInitializationTest 各 2/2，全量 app 主机单测同时通过。
-- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.hilex.app.StartupAndThinkingDeviceTest` 通过：API29/36 × consumer/developer 各 2/2，共 8 次用例通过，0 失败、0 跳过。每个 API 使用新建独占模拟器进程，finally 关闭，最终 adb 列表为空。
-- 本轮不重跑全部设备套件，不声称真实服务或长稳验收。
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest detekt --console=plain`
+- `python3 scripts/debug/2026-09-16/run-pre-hxa-regressions.py --class com.hilex.app.StartupAndThinkingDeviceTest`
 
 ## Residual risk
 
 保留同步 getter：首次读取仍可能等待初始化，此修复不是异步启动界面或启动耗时优化，也不宣称消除了所有 ANR 风险。
 
-后续 Developer 在 API 29/36 分别使用同一套 APK 验证本地 SGLang（Qwen3.8-27B）。每个 API 的 Provider 模型发现 4/4、真实端点 1/1，另各有 1 项默认 profile 跳过。两端能力快照均为 PROBED，streaming、toolCalls、vision、reasoning 为 true，parallelToolCalls、jsonSchemaOutput 为 false，maxContextTokens 未知。限于该端点和短时探测。
+能力快照来自短时端点探测；streaming、toolCalls、vision、reasoning、parallelToolCalls、jsonSchemaOutput 及 maxContextTokens 必须按实际端点分别判断。
 
 ## Related records
 

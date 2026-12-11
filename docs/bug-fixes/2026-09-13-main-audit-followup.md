@@ -51,13 +51,9 @@ Related HXA: HXA-190
 
 ## Regression verification
 
-脚本：`scripts/debug/2026-09-13/verify-main-review.py`（main 分支检查、指定路径格式、主机测试、双 flavor 编译、设备测试编译和 lint）、`summarize-main-review.py`（限定结果目录统计）、`check-a2a-cas.py`（实际 DAO SQL 的 SQLite 过期写入对照）。
+用 `check-a2a-cas.py` 对实际 DAO SQL 做 SQLite 过期写入对照。`summarize-main-review.py` 只读取指定结果目录。
 
-最终主机测试 367 项，0 failure/error/skip：app 26、storage 89、provider API 95、browser tools 38、PRoot capture 2、browser feature 117。双 flavor 编译、app Developer 与 CLI instrumented 测试编译、app 双 flavor lint 和 CLI/PRoot client/app lint 通过；SQLite CAS、i18n 与 diff 检查通过。不是全仓测试或设备验收。
-
-文档检查仍被两份已有根目录方案文档的分类阻塞：`docs/helix-agent-complete-research-and-product-plan.md`、`docs/helix-mermaid-architecture-diagrams.md`；本轮保留其路径，避免改变重构工作的引用。
-
-2026-11-05 入口退役：上述 `verify-main-review.py` 是当时的验证包装器，已因固定旧源码路径与测试选择而移除；原文可从 Git 对象 `3d6a2b5777663a53de71871b5ba053a04beb55dc:scripts/debug/2026-09-13/verify-main-review.py` 恢复，仅用于历史追溯，不应在当前源码重跑。现行宿主验证使用 [共享 Debug 门禁](../../scripts/README.md)，按当前模块执行原有测试与编译检查；未删除测试或断言。其余诊断工具不在本次清理范围，上述 367 项结果仍仅代表历史验收。
+2026-11-05 入口退役：上述 `verify-main-review.py` 是当时的验证包装器，已因固定旧源码路径与测试选择而移除；原文可从 Git 对象 `3d6a2b5777663a53de71871b5ba053a04beb55dc:scripts/debug/2026-09-13/verify-main-review.py` 恢复，仅用于历史追溯，不应在当前源码重跑。现行宿主验证使用 [共享 Debug 门禁](../../scripts/README.md)，按当前模块执行原有测试与编译检查。
 
 ## Residual risk
 

@@ -12,7 +12,7 @@ Related HXA: HXA-102, HXA-110
 
 ### CLI 状态握手遗漏 Binder 远端死亡异常
 
-`CliStatusHandshakeClient.transact` 仅捕获 `RuntimeException`；Android 的 `DeadObjectException` 属于 `RemoteException`，可直接逃逸到 Runtime 验证调用方，而不是返回已有的 `Outcome.Failed`。专用 API 34 上通过本地 Binder 的 `onTransact` 注入 `DeadObjectException`，4 项设备测试中该项失败，其余未处理事务、空状态文档、调用者不匹配通过。
+`CliStatusHandshakeClient.transact` 仅捕获 `RuntimeException`；Android 的 `DeadObjectException` 属于 `RemoteException`，可直接逃逸到 Runtime 验证调用方，而不是返回已有的 `Outcome.Failed`。专用 API 34 上通过本地 Binder 的 `onTransact` 注入 `DeadObjectException`，并以未处理事务、空状态文档和调用者不匹配作对照。
 
 这是实际 Android Parcel/Binder API 的异常注入测试，不是对真实 companion 进程执行 SIGKILL。
 
@@ -22,7 +22,7 @@ Related HXA: HXA-102, HXA-110
 
 Affected modules: runtime/cli-client
 
-Job Binder 调用只捕获 DeadObjectException，其他 RemoteException 可逃逸。API 34 本地 Binder 注入测试中，普通通信异常失败，远端死亡和缺少状态文档两项通过。
+Job Binder 调用只捕获 DeadObjectException，其他 RemoteException 可逃逸。用本地 Binder 分别注入普通通信异常、远端死亡和缺少状态文档。
 
 <a id="case-2026-09-07-cli-job-pfd-read-failure"></a>
 
@@ -30,7 +30,7 @@ Job Binder 调用只捕获 DeadObjectException，其他 RemoteException 可逃�
 
 Affected modules: runtime/cli-client
 
-对账回复携带不可读的 PFD 时，CliPfdChannel.read 抛出的 IOException 未被 Job 传输层捕获。API 34 实际 Android Parcel/PFD 测试得到 EBADF；新增三项中该项失败，有效结果和 hash 不匹配两项通过。
+对账回复携带不可读的 PFD 时，CliPfdChannel.read 抛出的 IOException 未被 Job 传输层捕获。API 34 实际 Android Parcel/PFD 测试得到 EBADF；有效结果和 hash 不匹配是对照输入。
 
 <a id="case-2026-09-07-cli-request-pipe-writer"></a>
 
@@ -114,31 +114,7 @@ CliRequestPipe 负责单次上传，记录 IOException，关闭描述符并有�
 
 ## Regression verification
 
-### CLI 状态握手遗漏 Binder 远端死亡异常
-
-`CliStatusHandshakeDeviceTest` 验证异常转换与回复分类。真实跨进程死亡、超时及 Job ID 恢复矩阵仍需独立验证，不能以本测试替代。
-
-修复后 API 34 **4/4 通过**；CLI Client JVM 24/24、Developer JVM 300 通过/3 既有跳过。CLI Client Lint、构建及 Spotless 通过，根 Detekt 剩余 44 项未通过。
-
-### CLI Job Binder 普通通信异常逃逸
-
-新增 CLI Client 模块设备测试，使用仓库固定版本的 AndroidX 测试依赖及锁文件。测试同时断言通信失败时事务发送次数为一。
-
-修复后 3/3 设备测试通过，CLI Client JVM 24/24、Developer JVM 300 通过/3 既有条件跳过；模块 Lint/构建/Spotless 通过，根 Detekt 剩余 42 项未通过。
-
-### CLI Job PFD 读取异常逃逸
-
-CliModelPfdDeviceTest 使用真实 ParcelFileDescriptor 管道：验证有效结果事件一致、错误 hash 拒绝、不可读描述符返回失败；每例对账事务一次。
-
-修复后 PFD/Binder 组合 6/6 通过。CLI Client JVM 24/24、Developer 300 通过/3 既有跳过，模块 Lint/构建/Spotless 通过；根 Detekt 42 项未通过。
-
-### CLI 请求管道写线程未捕获 EPIPE
-
-CliRequestPipeDeviceTest 覆盖拒绝 256 KiB 上传时无未捕获异常、线程退出、事务一次，以及完整读取请求字节后仍接受。
-
-修复后上传/PFD/Binder 8/8 通过，CLI Client JVM 24/24、Developer 300 通过/3 既有跳过；模块 Lint、构建和 Spotless 通过，根 Detekt 仍 42 项未通过。
-
-追加提前 ACCEPTED 与保留读取端但不消费两项回归，组合 10/10 通过；保留读取端场景在三秒内返回失败，释放后线程退出。仅覆盖该有界本地夹具，不扩展为所有跨进程阻塞保证。
+`CliStatusHandshakeDeviceTest` 检查异常转换与回复分类。对 Binder 通信失败断言事务只发送一次。`CliModelPfdDeviceTest` 使用真实 ParcelFileDescriptor 管道检查有效结果事件、错误 hash 与不可读描述符。`CliRequestPipeDeviceTest` 覆盖拒绝 256 KiB 上传、完整读取后接受、提前 ACCEPTED，以及保留读取端但不消费。检查事务次数、线程退出、无未捕获异常和有界等待。
 
 ## Residual risk
 

@@ -30,7 +30,7 @@ Repository映射丢弃规则ID、revision和scopeRef，Dispatcher只保留折叠
 
 ## Regression verification
 
-最终命令、数量和设备进程证据收录于HXA-200验收记录。真实用户路径通过`ChatService.send/stop`、本地HTTP模型夹具、生产Dispatcher/Broker/Room验证。进程恢复使用一次安装、两次直接instrumentation，中间force-stop并校验PID变化；不使用会重置应用数据的两个独立Gradle安装任务冒充恢复。
+通过 `ChatService.send/stop`、本地 HTTP 模型夹具和生产 Dispatcher/Broker/Room 验证用户路径。进程恢复使用一次安装、两次直接 instrumentation，中间 force-stop 并校验 PID 变化，保留同一应用数据。
 
 ## Residual risk
 

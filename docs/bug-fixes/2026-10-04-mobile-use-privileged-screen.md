@@ -32,7 +32,7 @@ Affected modules: core/model, core/policy, tools/automation, extensions/mobile-u
 
 ## Regression verification
 
-本次主机门禁通过：793 项 JVM 测试（model 162、policy 198、framework 255、automation 135、mobile-use 10、app 定向 33）及 10 项 Python 合同测试均无失败或跳过。Developer/Consumer debug APK、两个 app AndroidTest APK 和 automation AndroidTest APK 编译通过；两个渠道 Lint、Spotless、Detekt、集成 APK 合同校验、文档检查与 git diff --check 通过。设备 not requested，不沿用上一轮安装授权。回归覆盖能力分离、跨会话/旧 frame、撤销期间丢弃图片、受限截图不进入整屏后端、遮挡/方向/版本变化、轨迹边界、多指顺序、取消前后及清理失败。
+回归覆盖能力分离、跨会话或旧 frame、撤销期间丢弃图片、受限截图不进入整屏后端、遮挡/方向/版本变化、轨迹边界、多指顺序、取消前后和清理失败。
 
 ```bash
 ./gradlew :core:model:test :core:policy:test :tools:framework:test \
@@ -48,10 +48,6 @@ python3 scripts/verify-integrated-runtime-apks.py
 bash scripts/check-docs.sh
 git diff --check
 ```
-
-补充 lint 揭示两处已有文件工作流问题：FileConversationActions 在 composition 直接读取 StateFlow.value，改为订阅状态；FileLibrary 的同步 commit 被 UseKtx 建议替换，但 KTX 不返回提交成功与否，故抽成窄 helper 并保留 Boolean 失败检查及有理由的局部 lint 标注。没有删除测试、建立新 lint baseline 或清理其他工作树改动。高权限桥已有反射按 shell/root-only 边界作局部 PrivateApi 标注，并增加 UID 守卫；不能将静态通过当作系统版本兼容性证明。
-
-本轮未安装、提交、推送或发布。
 
 ## Residual risk
 

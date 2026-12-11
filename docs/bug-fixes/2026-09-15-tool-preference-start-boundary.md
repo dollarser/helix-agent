@@ -34,17 +34,10 @@ Related HXA: HXA-200
 
 ## Regression verification
 
-本轮新增/修订范围：跨scope ASK的主机与真实Room设备断言；等待中DENY后批准旧卡的零执行/未消费/单卡断言；新ASK只获取一次proof且等待/执行在锁外；开始后DENY不取消当前调用；真实service写入与开始边界串行的线程测试。
+用 JVM 和真实 Room 检查跨 scope ASK、等待时 DENY 后批准旧卡（零执行、未消费、单卡）、新 ASK 只获取一次 proof 且等待和执行在锁外、开始后 DENY 不取消当前调用。线程测试将真实 service 写入与开始边界交错。设备入口 `verify-apref-closeout.py` 接收 JDK 17 和 Android SDK 环境，在自有 AVD 上归档每组的新鲜 XML。
 
-精确设备入口：`scripts/debug/2026-09-15/verify-apref-closeout.py`，要求调用者提供 JDK17/Android SDK 环境变量。自建只读 AVD，拒绝已有设备（含offline），finally结束自有进程，归档XML并要求每组9项偏好+13项调度共22项、零fail/error/skip。
-
-首次设备运行 API29 consumer 的22项通过，但脚本XML归档路径错误；已改为实际AGP目录，不将脚本异常当产品失败或完整设备验收通过。
-
-最终源码（含纯函数提取）设备运行：`verify-apref-closeout.py` exit 0，API29/36 × consumer/developer各22/22（9偏好+13调度），合计88通过，零fail/error/skip。每组完成后关闭自有模拟器，最终 adb 设备列表为空。前一轮同矩阵也通过，但最终结论仅计本轮结果，不累计成176个独立用例。
-
-最终主机命令（JDK17）：`./gradlew spotlessApply spotlessCheck detekt :core:model:test :core:policy:test :core:agent:test :tools:framework:test :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，exit 0。核心819项通过；consumer 508通过/4条件skip，developer 534通过/4条件skip，零失败。关键Dispatcher 64项、service 18项通过。主机测试计数由以下脚本汇总：`scripts/debug/2026-09-15/summarize-apref-host.py`。
-
-单独执行`./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug --continue --console=plain`，exit 1；两个flavor各报告同一锁定JGit jar的2项TrustAllX509TrustManager错误、0 warning、9 hint，没有本次改动新增错误。未suppress，未将P3记为全绿。`./scripts/check-all.sh --source`与`git diff --check`通过。
+- `./gradlew spotlessApply spotlessCheck detekt :core:model:test :core:policy:test :core:agent:test :tools:framework:test :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`
+- `./gradlew :app:lintConsumerDebug :app:lintDeveloperDebug --continue --console=plain`
 
 ## Residual risk
 

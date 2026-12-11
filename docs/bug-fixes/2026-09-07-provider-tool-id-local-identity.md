@@ -29,15 +29,11 @@ A new random database primary key alone would leave approvals, results and audit
 
 ## Regression verification
 
-The app consumer/developer JVM suites declare 295/307 tests, with 292/304 passes, no failures and three existing assumptions each. New identity/history cases pass in both variants. Developer main/test APK build, developer lint, Spotless and Detekt pass. The current JVM run does not count its existing skipped sample-dependent tests as passed.
-
-With the original colliding `fixture-call` preserved in the API 29 database, two successive new host MCP kill runs using that same Provider ID pass independently. Each requires actual execution, consumed approval, SIGKILL/socket EOF and two startup recoveries with no request replay. API 36 uses the same installed APK hashes in the additional recorded run. These are scripted Provider/remote fixtures, not real-service acceptance.
-
-The broader core device matrix additionally exposed an old budget-test lookup that assumed wire IDs `one`/`two` were local primary keys. The test now resolves the persisted `id` to `localId` mapping before asserting the first call completed, the second was budget-rejected, both results are durable and exactly one tool was charged.
+Keep a colliding `fixture-call` in the database and reuse the same Provider ID in independent scripted MCP requests. Check actual execution, consumed approval, SIGKILL/socket EOF and repeated startup without replay. Resolve persisted `id` to `localId` before checking that the first call completed, the second was budget-rejected, both results are durable and exactly one tool was charged.
 
 ## Residual risk
 
-The full JVM/root lint verification has now been refreshed: 2610/2610 tests, zero skips or failures across 34 actual XML-producing tasks, with root lintDebug, Spotless and Detekt passing. Remaining fixed-evaluation and device snapshots need refresh after this production change. Normal completion/backfill, valid unknown-tool rejection and same-Turn repeated-round cases now pass 16/16 across API 29/36 and both variants. Malformed names/arguments intentionally fail earlier in protocol/history validation and are not represented as multi-round rejection passes. Physical and long-duration gates remain excluded from this stage.
+Malformed names and arguments fail earlier in protocol/history validation. Exercise normal completion/backfill, valid unknown-tool rejection and repeated rounds in the same Turn separately.
 
 ## Related records
 

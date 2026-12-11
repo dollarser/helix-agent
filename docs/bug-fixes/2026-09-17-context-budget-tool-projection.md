@@ -38,18 +38,9 @@ Affected modules: app（agent、chat、runcontrol、UI），无数据库迁移
 
 ## Regression verification
 
-独立切片最初基于 `73e574f6`；合并前按所有者要求整合 main `584adf9d` 的批次 A/P0 修复。测试使用自建临时 Room/内容目录、离线 WireClient 与专属模拟器。下述原切片设备证据与后续整合主机证据分开记录。
+使用独立临时 Room/内容目录和离线 WireClient。主机覆盖统一估算、预算原因、整数边界、缺 usage 的工具参数、Unicode 无损分页与未知格式。设备检查读取归属、取消、期限、缺失及重开，未知副作用阻止继续、历史出站与附件复核、设置重建、工具配对、摘要失败及 Goal 用量。
 
-- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`：consumer 584 项（580 passed、4 条件跳过），developer 618 项（614 passed、4 条件跳过）。覆盖统一估算、预算原因、整数边界、缺 usage 的工具参数、Unicode 多页无损恢复与未知格式保留。
-- `./gradlew :app:assembleConsumerDebug :app:assembleDeveloperDebug :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`：双 flavor 应用与测试 APK 构建通过。
-- 定向设备类：`ToolResultReadDeviceTest`、`ChatScreenProjectionDeviceTest`、`ChatServiceAttachmentRetryDeviceTest`、`RunControlSettingsUiDeviceTest`、`LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`。覆盖读取归属/取消/期限/缺失/重开、未知副作用阻止继续、真实 ChatService 保留历史出站、附件复核、设置保存与重建、工具配对、摘要失败和 Goal 用量。
-- 最终设备结果：API29 consumer **30/30**、API36 developer **30/30**，无跳过；专属串号 `emulator-5566` / `emulator-5564`，只启动和关闭本次拥有的进程，两个模拟器进程均以 0 退出。使用 `scripts/debug/2026-09-09/run-owned-emulator.py`，分别指定 `Helix_API_29` / `Helix_API_36_test`、对应 flavor 的 app/test APK、上述六个 `--classes`、正确包名下的 `HelixAndroidJUnitRunner` 与 `--timeout 300`。
-- `./scripts/check-all.sh --source` 与 `git diff --check` 通过。全量 `./gradlew spotlessCheck detekt lintDebug lintConsumerDebug lintDeveloperDebug --continue` 未通过：分支基线的 6 个未修改文件共 12 条 Detekt，5 个未修改文件存在格式问题，`CommandResultDetailScreen.streamSection` 的 Compose 命名检查在两个 flavor 各失败 1 项。没有新增 lint baseline、跳过测试或关闭规则；本次所改文件已完成格式检查和问题修复。
-- 继承的 `ArtifactVisionImageSourceTest` fake DAO 缺 `listByTurn`，导致初始 app 测试无法编译；仅补齐该夹具。PRoot 资产使用忽略目录内的已有本地制品并通过仓库校验，不提交制品。
-
-统计脚本为 `scripts/debug/2026-09-17/summarize-context-budget.py`，同时比较继承问题文件与分支起点的字节一致性。未运行或宣称完整产品 `--all` / 真机 P0 通过。
-
-整合 main `584adf9d` 后，合并检查发现双方分别补齐的 fake DAO `listByTurn` 被 Git 合成了重复声明；去重后运行 `./gradlew spotlessCheck detekt :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest :app:assembleConsumerDebug :app:assembleDeveloperDebug lintDebug lintConsumerDebug lintDeveloperDebug --continue --console=plain` 全部通过。consumer 615 项（611 passed、4 跳过），developer 649 项（645 passed、4 跳过）；原切片继承的静态检查问题已随 main 修复消除。源检查亦通过。此次合并未重做真机/模拟器全套，不将此前设备结果描述为整合后的新验收。
+`ToolResultReadDeviceTest`、`ChatScreenProjectionDeviceTest`、`ChatServiceAttachmentRetryDeviceTest`、`RunControlSettingsUiDeviceTest`、`LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`。
 
 ## Residual risk
 

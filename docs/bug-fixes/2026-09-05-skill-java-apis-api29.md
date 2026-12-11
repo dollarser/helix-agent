@@ -38,10 +38,10 @@ Android 10 用户无法可靠扫描或导入本地 Skill；即使已有 Skill �
 
 ## Regression verification
 
-- `./gradlew :app:testConsumerDebugUnitTest :extensions:mcp:test :extensions:skills:test`：App 262、MCP 35、Skills 31 tests，均 0 failed/0 skipped。
-- `SkillToolsDeviceTest`：专用 API 29/36 arm64-v8a 模拟器各 1/1，0 failed/0 skipped。
-- `./gradlew :app:connectedConsumerDebugAndroidTest`：API 29 为 118 tests、0 failed、1 个 SDK 条件 skip；API 36 为 117 tests、0 failed、0 skipped。
-- 修复后 `javap` 扫描 `SkillImportService`、`SkillCatalogLoader`、`SkillRepository` 已无 `Stream.toList` 或 `Files.writeString` 调用。
+在 API 29/36 上运行 `SkillToolsDeviceTest`。用 `javap` 扫描 `SkillImportService`、`SkillCatalogLoader`、`SkillRepository`，检查字节码是否仍调用 `Stream.toList` 或 `Files.writeString`。
+
+- `./gradlew :app:testConsumerDebugUnitTest :extensions:mcp:test :extensions:skills:test`
+- `./gradlew :app:connectedConsumerDebugAndroidTest`
 
 ## Residual risk
 

@@ -33,7 +33,7 @@ Tool Scheduler 的早期实现有三个可以使批次无法稳定结算的缺�
 
 - JVM Scheduler/footprint 测试覆盖并发上限、公平准入、排他屏障、异常 future 和取消。
 - API 36 arm64-v8a 设备套件用 900 ms/40 ms 乱序完成、READ_ONLY 重叠与排他屏障、资源门 2→1、单失败不牵连其余调用证明稳定结算。
-- 已记录验收命令：`./gradlew :tools:framework:test :core:agent:test :core:storage:testDebugUnitTest` 与 `./gradlew :app:connectedConsumerDebugAndroidTest`。
+- 回归命令：`./gradlew :tools:framework:test :core:agent:test :core:storage:testDebugUnitTest` 与 `./gradlew :app:connectedConsumerDebugAndroidTest`。
 
 ## Residual risk
 

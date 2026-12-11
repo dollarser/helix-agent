@@ -27,11 +27,7 @@ An in-memory map or success-only logging cannot survive the boundary. Reissuing 
 
 ## Regression verification
 
-CliGoalProcessKillDeviceTest and run-cli-goal-process-kill.py cover production Goal/Chat/subscription adapter and independent Runtime with an account-free DEBUG wait model. API29/36 times CODEX/CLAUDE/GROK/COPILOT passed 8/8 actual main-process kills and 16 recovery checks. The original binding/request hash survives, no new cli.job_prepared entry appears, Goal remains PAUSED, budget is not refunded, and explicit original-Job cancellation/reconciliation ends CANCELLED. Evidence: build/main-verification/cli-goal-binding-summary.json with matching main/test/Runtime APK hashes.
-
-The Runtime OOM occurred during TLS certificate initialization. The test restored its model, profile, mode and budget settings and preserved Runtime data and credentials.
-
-Consumer JVM295/295, developer307/307 and CLI Runtime102/102 passed, zero skips. Root lintDebug, Spotless, Detekt and applicable builds passed; cli-binding-host-summary.json, cli-binding-final-host.log and cli-lazy-runtime-host.log retain the evidence. These results do not refresh all earlier APK matrices.
+`CliGoalProcessKillDeviceTest` and `run-cli-goal-process-kill.py` use an account-free DEBUG wait model with the production Goal, Chat, subscription adapter and independent Runtime. Kill the main process with an active Job. Check that the original binding and request hash survive, no new `cli.job_prepared` appears, Goal stays PAUSED and budget stays charged. Cancel and reconcile the original Job, then restore the fixture settings.
 
 ## Residual risk
 

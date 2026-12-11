@@ -27,7 +27,7 @@ Gradle 脚本扫描先用全目录 glob 建立 target，再通过单独的 `targ
 
 ## Regression verification
 
-修改后 `spotlessApply` 与双变体 Debug/AndroidTest 构建通过，随后正常并行配置下 `bash scripts/check-all.sh --all` exit 0。完整主机测试、lint、Debug/Release、锁与打包边界通过。
+在正常并行配置下同时触发 Spotless 与双变体 Debug/AndroidTest 构建，检查生成目录不被源码扫描纳入，再运行 `bash scripts/check-all.sh --all`。
 
 ## Residual risk
 

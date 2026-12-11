@@ -31,12 +31,9 @@ HXA-182 实现 ADR-WORKSPACE-002 手动传输恢复时，在 `FilesScreen.kt` �
 
 ## Regression verification
 
-1. 静态检查与规范：
-   - `./gradlew spotlessApply spotlessCheck detekt` 全通过；
-   - `./scripts/check-all.sh --source` 验证通过。
-2. 单元与集成测试：
-   - `FileTransferRecoveryDeviceTest` 的节点查找与点击路径兼容验证；
-   - 手动真机操作确认：进入文件首页可在底部管理卡片中看到“传输恢复”操作，点击能正常拉起恢复弹窗；在进入任何子目录（如 `/`、`/data`、`/sdcard`）后，顶部恢复按钮彻底消失，界面干净整洁。
+`FileTransferRecoveryDeviceTest` 检查节点定位与点击。打开文件首页底部管理卡片的“传输恢复”，核对弹窗；进入 `/`、`/data` 或 `/sdcard` 后检查顶部没有恢复按钮。
+
+- `./gradlew spotlessApply spotlessCheck detekt`
 
 ## Residual risk
 

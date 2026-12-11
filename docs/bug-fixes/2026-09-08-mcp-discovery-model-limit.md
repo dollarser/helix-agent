@@ -27,7 +27,7 @@ McpToolDiscovery.visible 将非 MCP 工具全部排在 MCP 之前；ChatService.
 
 ## Regression verification
 
-McpToolDiscoveryTest 的 discoveryAndLoadedWindowSurviveTheModelToolLimit、searchedSmallCatalogToolAlsoSurvivesTheModelToolLimit 均在旧实现失败，在修复后通过。覆盖搜索入口、16 项结果、去重、小目录和停用。实际命令及结果见 HXA-157 完成记录。
+`McpToolDiscoveryTest` 的 `discoveryAndLoadedWindowSurviveTheModelToolLimit` 和 `searchedSmallCatalogToolAlsoSurvivesTheModelToolLimit` 覆盖搜索入口、16 项结果、去重、小目录和停用。
 
 ## Residual risk
 

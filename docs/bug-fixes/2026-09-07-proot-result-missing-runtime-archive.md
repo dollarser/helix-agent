@@ -27,7 +27,7 @@ Rebuilding output from workspace files during recovery could return changed evid
 
 ## Regression verification
 
-The same real cross-APK PRoot execution failed on API29/36 before the fix because the first fetch returned null. Both passed after the fix: repeated fetch, wrong-commit rejection, private Room artifact persistence before exact ACK, receipt identity/idempotence, unavailable Runtime payload after ACK, and local archive read after cleanup. The interrupted Turn binding is seeded; the command itself runs under PRoot. Evidence: build/main-verification/proot-cross-uid-result-emulator-5596.log and proot-cross-uid-result-emulator-5598.log (red); proot-cross-uid-result-fixed-emulator-5596.log and proot-cross-uid-result-fixed-emulator-5598.log (green). Runtime/test APK builds, Spotless, Detekt and root lintDebug passed.
+Seed an interrupted Turn binding and execute a real cross-APK PRoot command. Fetch repeatedly, reject the wrong commit, persist the private Room artifact before exact ACK, and verify receipt identity and idempotence. After cleanup, check that the Runtime payload is unavailable and the local archive is readable.
 
 ## Residual risk
 

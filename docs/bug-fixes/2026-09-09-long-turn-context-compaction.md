@@ -34,7 +34,7 @@ HXA-174 保护整个当前 Turn，只能摘要更早轮次。一个长工具循�
 
 ## Regression verification
 
-LongTurnCompactionDeviceTest 覆盖长 Goal 步骤、立即下一 Turn、未完成批次、连续三次 checkpoint、数据库重开、实际 usage、无收益回退与硬限制、非可重试错误。ChatCompactionFlowDeviceTest 通过真实 ChatService 和 loopback HTTP 验证摘要后继续、503 重试/账本、Goal 结算和取消/预算。ContextCompactionDeviceTest 保留旧 checkpoint 与恢复验收。具体命令及最终结果见 HXA-176 完成记录。
+LongTurnCompactionDeviceTest 覆盖长 Goal 步骤、立即下一 Turn、未完成批次、连续三次 checkpoint、数据库重开、实际 usage、无收益回退与硬限制、非可重试错误。ChatCompactionFlowDeviceTest 通过真实 ChatService 和 loopback HTTP 验证摘要后继续、503 重试/账本、Goal 结算和取消/预算。ContextCompactionDeviceTest 保留旧 checkpoint 与恢复验收。
 
 ## Residual risk
 

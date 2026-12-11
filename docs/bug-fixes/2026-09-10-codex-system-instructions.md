@@ -31,11 +31,7 @@ Codex 订阅适配器复用了公共 Responses 编码器，将 SYSTEM 作为 inp
 
 ## Regression verification
 
-`scripts/debug/2026-09-10/verify-subscription-instructions.py`：4 项订阅编码/别名回归和 1 项重试源定位回归通过，两包和单项诊断 APK 构建通过。
-
-`scripts/debug/2026-09-10/check-subscription-instructions-phone.py` 在当前 OnePlus 6T 上只执行 `systemInstructionCompatibility`：同一合成 HELIX_OK 输入，旧格式 HTTP 400（安全分类命中 system），新格式 HTTP 200，完整终态通过；共 1 项设备用例/2 次合成请求，耗时约 4.7 秒。未向模型发送用户原会话，未执行工具。
-
-两包已覆盖安装，账号和会话保留；诊断测试 APK 已卸载并返回 Helix。
+用 `verify-subscription-instructions.py` 检查订阅编码、别名和重试源定位。`check-subscription-instructions-phone.py` 的 `systemInstructionCompatibility` 对旧格式与新格式发送相同的合成 HELIX_OK 输入，比较 HTTP 分类与流的完整终态。
 
 ## Residual risk
 

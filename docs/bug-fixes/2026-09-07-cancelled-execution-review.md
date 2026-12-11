@@ -90,23 +90,9 @@ Accepting malformed output would bypass the registered schema. Treating rejectio
 
 ## Regression verification
 
-### Cancellation after execution lost its unknown-effect review signal
+Exercise cancellation before start, executor-reported cancellation and watchdog interruption of a blocked executor. Check review and effect flags against whether the executor was entered. Exhaust the budget before submission and check both flags without entering the executor. For a watchdog timeout, verify the deadline and a single executor entry. Feed invalid output after execution and check that validation preserves uncertainty and review.
 
-Two existing dispatcher tests now assert the review flag and nonzero-effect uncertainty: an executor-reported cancellation and a blocked executor interrupted by the dispatch watchdog. Both assertions fail before the fix in build/main-verification/cancel-review-red.log (148 pass, two fail). After the fix, framework150/150 and files110/110 pass with no skips. The before-start cancellation test remains in the same suite.
-
-Command: ./gradlew spotlessApply :tools:framework:test :tools:files:test detekt :app:assembleConsumerDebug :app:assembleDeveloperDebug lintDebug. Exit0, evidence build/main-verification/cancel-review-green.log. Related unchanged Gradle tasks can use up-to-date results; this is not a forced full-repository run.
-
-### Timeout outcomes did not distinguish executor submission
-
-The exhausted-budget test proves the executor was never entered and checks both flags. The watchdog test enters a blocked executor exactly once and checks uncertain effects/review while preserving its deadline assertion. Both fail before the fix: build/main-verification/timeout-review-red.log (148 pass/two fail). Final framework150/150 and files110/110 pass, zero skips.
-
-Command: ./gradlew spotlessApply :tools:framework:test :tools:files:test detekt :app:assembleConsumerDebug :app:assembleDeveloperDebug lintDebug. Final exit0 in timeout-review-final.log. The first implementation passed tests but failed Detekt ReturnCount; timeout-review-green.log preserves that failure. The control flow was adjusted without a suppression. Unchanged Gradle tasks may use up-to-date results; this is not a forced full-repository run.
-
-### Invalid executor output lost the effect-review signal
-
-The existing schema test now records an executor-side counter increment and checks the review signal, non-effect-free flag, INVALID_OUTPUT and absent output hash. Before the fix, one of150 framework tests failed on the new flag assertion; after it, framework150/150 and files110/110 pass with no skips. This is a JVM executor-effect fixture, not a physical or file-write claim.
-
-Commands: ./gradlew :tools:framework:test (red); ./gradlew spotlessApply :tools:framework:test :tools:files:test :app:assembleConsumerDebug :app:assembleDeveloperDebug lintDebug detekt (green, exit0). Evidence: build/main-verification/invalid-output-review-red.log and invalid-output-review-green.log. Both debug builds and static gates passed; unchanged tasks may use Gradle up-to-date results.
+For invalid output, increment an executor-side counter and assert `INVALID_OUTPUT`, no output hash, review required and `sideEffectFree=false`.
 
 ## Residual risk
 

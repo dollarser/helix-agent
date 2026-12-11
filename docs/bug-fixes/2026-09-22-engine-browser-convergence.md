@@ -28,9 +28,7 @@ Affected modules: app, core/storage, tools/framework, provider/api, provider/ope
 
 R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，本轮不新增CAS。R8原“成功被二次改失败”的断言不成立；本轮强化工具结果提交/投影边界和重复结算，整条Turn通知/队列drain的故障注入仍是后续P2验证项，不宣称全部覆盖。Room不回滚正文文件；事务失败可能留下未引用内容对象，本轮不引入通用文件journal或全盘GC。
 
-引擎主机验证：`:tools:framework:test`、`:provider:api:test`、`:provider:openai-chat:test`、`:provider:openai-responses:test`、`:provider:anthropic:test`及Detekt通过；`:core:storage:testDebugUnitTest`通过。日志在同目录engine-r3.log及settlement-build日志。
-
-真实Room设备验证：`ToolSettlementRecoveryDeviceTest`在自建API29/36 consumer模拟器各3项通过，覆盖正文失败、结果insert/verified/调用state/Goal预算写入故障回滚、重复结算、数据库关闭重开、终态父级下子调用对账和预算只计一次。没有用主进程SIGKILL冒充此次数据库重开。
+`ToolSettlementRecoveryDeviceTest` 在真实 Room 上覆盖正文失败、结果insert/verified/调用state/Goal预算写入故障回滚、重复结算、数据库关闭重开、终态父级下子调用对账和预算只计一次。没有用主进程SIGKILL冒充此次数据库重开。
 
 ### 浏览器
 
@@ -42,9 +40,7 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 - 延迟创建及重建WebView时应用无图/桌面设置。
 - 下载菜单接入实际下载列表及空状态，替换占位Toast；修复10处硬编码中文，补齐三套资源。
 
-浏览器JVM测试、Detekt通过。`BrowserRedesignDeviceTest`、`BrowserOwnerDeviceTest`、`BrowserSecurityDeviceTest`在自建API29/36模拟器各18项通过；包含满额准入、延迟创建/替换宿主设置、超限保存失败与原内容保留，以及原有宿主/安全回归。原子提交失败另有JVM故障注入。API29后仅移除误导性的Tampermonkey标题文字，API36使用更新后的APK；各批APK身份分别保留，不声称两批制品字节相同。
-
-整合后的完整门禁与设备验证另外记账，不用分支历史数字冒充整合结果。
+`BrowserRedesignDeviceTest`、`BrowserOwnerDeviceTest`、`BrowserSecurityDeviceTest` 检查满额准入、延迟创建或替换宿主设置、超限保存失败和原内容保留。使用 JVM 故障注入检查原子提交失败。
 
 ## Alternatives considered
 
@@ -52,29 +48,15 @@ R4的旧Stop竞态已被前序修正，未找到当前写者的同等复现，�
 
 ## Regression verification
 
-### 基线与构建整理
-
-基线 `03e4d59e` 的完整门禁发现4份审查探针以普通`.kt`文件存放在脚本目录，被全仓Detekt扫描，触发20项规范错误。`abc61596`将其明确为`.kt.txt`诊断模板，专用prepare仍按原字节复制为build内测试源码，没有删除测试或放宽生产扫描。随后 `./scripts/check-all.sh --all`完整通过，包括36份依赖锁、Debug/Release构建与APK边界。
-
-整合设备命令：
+诊断探针保留为 `.kt.txt` 模板，由 prepare 按原字节复制到 build 内，避免 Detekt 将模板视为普通源码。设备回归覆盖工具结算恢复、浏览器 Activity 生命周期、页面导航、Goal 用量预留、停泊 Turn 取消与会话停止一致性。用稳定 testTag 断言按钮禁用，以子串断言验证带图标的按钮文案。
 
 ```sh
 python3 scripts/with-host-slot.py -- env ANDROID_HOME="$ANDROID_HOME" python3 scripts/debug/2026-09-22/accept-engine-browser-convergence.py --output build/local-engine-convergence/device-integration-r4
 ```
 
-API29/36 × consumer/developer各20项，共80/80通过，runner退出0；每批独占模拟器均已关闭。覆盖ToolSettlementRecovery、BrowserActivityLifecycle、BrowserRedesignUi、GoalUsageReservations、ParkedTurnCancelSettlement及ConversationStopConsistency。这是本轮定向回归，不替代全产品设备套件。
-
-前一轮72项通过后增加页面两项与未执行调用取消断言。扩展矩阵首批曾19/20通过：按钮带图标前缀导致精确文本查找失败；改用稳定testTag验证禁用，并保留substring文案可见断言后重跑四象限80项全部通过，未删除或跳过失败测试。随后修正完整Lint检出的浏览器问题，对最终提交重新执行r4四象限，仍为80/80通过。
-
-最终代码提交`77b423e6`（此前浏览器合并`16056928`、引擎`128eb33e`/`747291c5`），完整主机门禁通过：
-
 ```sh
 python3 scripts/with-host-slot.py -- env JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ./scripts/check-all.sh --all
 ```
-
-上述命令以 0 退出。源码/文档检查、Spotless、Detekt、JVM测试、Debug/Release Lint与组装、36份依赖锁及四种APK变体边界、订阅/Runtime边界全部通过。
-
-本轮已将浏览器与引擎修复收敛到本地main；按所有者要求未push、未触发或核验远端CI。浏览器原工作树保留其分支验收日志，BioHelix工作树未改动。
 
 ## Residual risk
 

@@ -29,9 +29,7 @@ length 结束记为 TOKEN_BUDGET_LIMIT，Turn 失败，保留已有文字；不�
 
 ## Regression verification
 
-新增空回答/部分文字截断、已闭合工具调用随后截断的两项反例，修复前失败，修复后通过。
-API 34 真实三协议 Plan 评测通过；规范材料在 Plan turn 前准备，未扩大 Plan 工具权限。
-最新源全量 JVM 回归另见收尾跟进记录。
+分别构造空回答截断、部分文字截断、已闭合工具调用后截断。按三种协议检查 Plan 处理，在 turn 前准备规范材料并保持 Plan 工具权限。
 
 ## Residual risk
 

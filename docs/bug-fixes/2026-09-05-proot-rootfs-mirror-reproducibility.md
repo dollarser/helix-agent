@@ -32,7 +32,7 @@ Affected modules: `scripts/build-proot-assets.sh`, `runtime/proot-app` assets
 
 ## Regression verification
 
-`ALPINE_MIRROR=https://mirrors.aliyun.com/alpine bash scripts/build-proot-assets.sh --generate-lock` 后，以相同环境执行 verify：两次均得到 raw tar 137,287,680 B、SHA-256 `674aa3ac68200bfe67b01964573fce2c6780c726fe23ca640e998337cf47f509`，并扫描 360 个 ELF，最小 `PT_LOAD p_align=16384`、asset gate PASS。该资产随后在 API 29/36 完成 companion 18/18 与主 App 跨 APK 8/8。
+运行 `ALPINE_MIRROR=https://mirrors.aliyun.com/alpine bash scripts/build-proot-assets.sh --generate-lock`，在相同环境执行 verify。比较两次 raw tar 的字节数和 SHA-256，并扫描 ELF 的 `PT_LOAD p_align` 是否满足 16 KiB 对齐。在设备上检查 companion 和主 App 的跨 APK 调用。
 
 ## Residual risk
 

@@ -32,10 +32,7 @@ ChatService.toolResultDraft 将完整成功 payload 通过 boundedSummary 截为
 
 ## Regression verification
 
-- 原真实浏览器固定用例 8 次调用后 MODEL_CALL_LIMIT；修复后一次快照读取即完成标题和标题节点。
-- 新增离线生产 ChatService/真实 adapter/文件工具回归，验证超过 512 字的尾标记进入下一次请求，
-  且持久化 TOOL 消息仍包含尾标记。API 34 实际执行 1/1 通过，无跳过。
-- 完整 JVM/Lint 回归按最新源在收尾记录中单独更新。
+浏览器固定用例读取快照中的标题和标题节点。离线使用生产 ChatService、真实 adapter 与文件工具，核对超过 512 字的尾标记进入下一次请求，且持久化 TOOL 消息仍包含尾标记。
 
 ## Residual risk
 

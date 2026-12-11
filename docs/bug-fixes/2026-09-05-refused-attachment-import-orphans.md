@@ -44,11 +44,7 @@ CASCADE 或 Artifact 删除路径不会看到这份未注册文件。
 
 ## Regression verification
 
-- `AttachmentE2eDeviceTest.unsupportedTypesAreStablyRefusedWithoutSideEffects`
-  对 PDF、OLE2 DOC、WAVE 和 UTF-16LE 逐一断言稳定拒绝、pending 为空、wire call 为 0，
-  且 `input/attachments` 不存在或为空。
-- 该测试包含在合并后的 `:app:connectedConsumerDebugAndroidTest` 与
-  `:app:connectedDeveloperDebugAndroidTest` API 29/36 全量回归中，四组均 0 失败。
+`AttachmentE2eDeviceTest.unsupportedTypesAreStablyRefusedWithoutSideEffects` 对 PDF、OLE2 DOC、WAVE 和 UTF-16LE 逐一断言稳定拒绝、pending 为空、wire call 为 0，且 `input/attachments` 不存在或为空。
 
 ## Residual risk
 

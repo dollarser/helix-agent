@@ -90,21 +90,9 @@ Renaming the persisted App state or treating all terminal calls as successful wo
 
 ## Regression verification
 
-### Expired PRoot success was presented as recoverable success
+`ProotRecoveryReportTest` constructs a SUCCEEDED record with `evidenceExpired=true` and checks the expiry label and disabled stop. Damage the App's transient archive after a real cross-UID command, before consumption. Check that empty and invalid archives require review and the original result can be persisted and acknowledged. Seed FAILED/NEEDS_REVIEW and check unchanged Turn state and stdout, one artifact and one submission. Check recovery eligibility across all TurnState/ToolCallState pairs.
 
-ProotRecoveryReportTest constructs a valid SUCCEEDED record with evidenceExpired=true and asserts the expired label and disabled stop. It failed against the old mapping and passed after the precedence correction. The red log is build/main-verification/proot-expiry-report-red.log. The full related test and build outcomes are recorded in HXA-102, including any external Connector failure and rerun.
-
-### PRoot output verification failures lacked review and recovery access
-
-The real production executor and cross-UID Runtime execute a command; the test damages only the App's transient archive before the executor consumes it. API29 red test returned OUTPUT_MISSING with requiresReview=false. Empty and invalid archives now both require review, then the original Runtime result is recovered, persisted and acknowledged. The recovery fixture seeds FAILED/NEEDS_REVIEW state and verifies the Turn stays FAILED, stdout is unchanged, one artifact is registered and submit count remains one.
-
-API29/36 each passed 15/15 executor, result-store and UI component tests. A JVM test checks all TurnState/ToolCallState pairs against recovery eligibility. Evidence: build/main-verification/proot-output-review-summary.json, proot-output-review-red-api29.log and proot-output-review-verified-emulator-5596.log / proot-output-review-verified-emulator-5598.log. App builds, Spotless, Detekt and root lintDebug passed in proot-output-review-eligibility-build.log; the corrected fixture build passed in proot-output-review-fixture-final-build.log.
-
-### Completed PRoot result access compared the wrong state domain
-
-The corrected expected-pair JVM test failed against the old predicate; its XML is retained in build/main-verification/proot-completed-state-red.xml. After the fix the state matrix passed. API29/36 both passed a real normal Goal: model requests the approved PRoot job then finishes its response, the App persists COMPLETED Turn/Call and PAUSED Goal with RUN_FINISHED, saved stdout is viewed and an exact ACK is repeated through production UI actions. Goal/Turn/Call and settled budget remain identical before and after viewing/confirmation. Each endpoint observed five requests including probes.
-
-The output-loss Goal branch also passed both APIs with four requests each and unchanged INPUT_REQUIRED state. Evidence: build/main-verification/proot-normal-goal-summary.json and proot-normal-goal-verified-emulator-*/result.json / proot-after-normal-failure-emulator-*/result.json. App/test builds, Spotless, Detekt and root lintDebug passed in proot-normal-goal-fixed-build.log.
+Drive a normal Goal through the production UI, view saved stdout and repeat the exact ACK. Check that COMPLETED Turn/Call, PAUSED Goal with RUN_FINISHED and the settled budget stay unchanged. For output loss, check that INPUT_REQUIRED is preserved.
 
 ## Residual risk
 

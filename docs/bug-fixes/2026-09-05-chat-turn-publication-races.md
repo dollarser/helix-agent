@@ -45,12 +45,9 @@ active-turn 登记前开始运行，用户此时停止任务会找不到待取�
 
 ## Regression verification
 
-- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`，其中
-  `SessionTurnAdmissionTest.aDurablyTerminalTurnFreesItsSlotBeforeTheJobCompletes` 固定终态
-  提前释放语义，`staleTerminalCleanupDoesNotDropANewerTurn` 固定 turn-id 条件清理。
-- 合并后分别执行 `:app:connectedConsumerDebugAndroidTest` 与
-  `:app:connectedDeveloperDebugAndroidTest`：API 29 为 117/136 项、API 36 为 116/135 项，
-  均 0 失败；覆盖停止、附件拒绝、流式状态和连续发送相关设备路径。
+`SessionTurnAdmissionTest.aDurablyTerminalTurnFreesItsSlotBeforeTheJobCompletes` 检查持久化终态释放槽位；`staleTerminalCleanupDoesNotDropANewerTurn` 检查按 turn ID 清理。两渠道设备测试覆盖停止、附件拒绝、流式状态和连续发送。
+
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`
 
 ## Residual risk
 

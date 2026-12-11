@@ -27,9 +27,7 @@ submitAndAwait 的 InterruptedException 分支只恢复线程中断标志。单�
 
 ## Regression verification
 
-JVM 新增六项状态机测试，修复前中断取消断言失败。API 34 首轮单连接用例通过，但保留额外观察连接后真实跨进程复现 expected CANCELLED but was RUNNING。两轮日志分别保留，没有用单连接结果替代多连接验收。
-
-修复后 Client JVM 30/30、Developer 300 通过/3 既有跳过，API 34 跨进程 fixture 9/9，模块 Lint/构建/Spotless 通过；根 Detekt 仍有 18 项。设备测试在持有观察连接时中断提交线程，随后查询原 Job 的 CANCELLED 终态、重复查询一致及对账无结果；finally 清理测试 Job 与连接。
+用 JVM 状态机和跨进程 fixture 测试中断取消。持有额外观察连接时中断提交线程，再查询原 Job 的 CANCELLED 终态、重复查询一致及对账无结果；finally 清理 Job 与连接。
 
 ## Residual risk
 

@@ -32,10 +32,7 @@ Standard 与 metadata 地址仍遵循原策略。
 
 ## Regression verification
 
-- 5 项 JVM 回归：持久化/撤销、输入与数量边界、Standard/metadata/端口不匹配、写入失败。
-- API 34 设置页 1 项：实际新增后重建存储读取，再撤销并重读。
-- 真实模型与 Android MCP SDK 的 4 项固定评测通过；合成服务执行计数为 0/1/1/1，取消后未重发。
-- 当前源全量门禁记录见收尾检查点。
+JVM 检查持久化和撤销、输入与数量边界、Standard/metadata/端口不匹配、写入失败。设置页实际新增后重建存储读取，再撤销并重读。用 Android MCP SDK、真实模型和合成服务计数检查执行与取消后的重发。
 
 ## Residual risk
 

@@ -27,7 +27,7 @@ startForegroundService 的提升延迟至 onStartCommand。运输状态可以在
 
 ## Regression verification
 
-DataSyncForegroundServiceDeviceTest.rapidStartAndStopDoesNotLeaveAPendingForegroundPromotionOrNotification 执行 20 次短 start/stop 并等待 12 秒观察迟到错误、实例与通知清理；既有通知停止、等待审批停止和 API 35 timeout 断言保留。
+`DataSyncForegroundServiceDeviceTest.rapidStartAndStopDoesNotLeaveAPendingForegroundPromotionOrNotification` 连续执行 20 次短 start/stop，再等待 12 秒，让迟到的前台提升错误有机会出现。检查服务实例和通知均已清理，同时覆盖从通知停止、等待审批时停止和 API 35 timeout。
 
 ## Residual risk
 

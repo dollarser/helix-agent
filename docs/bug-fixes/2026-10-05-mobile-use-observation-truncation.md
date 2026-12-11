@@ -6,7 +6,7 @@ Related HXA: HXA-244
 
 ## Problem
 
-复核[两轮自主安装证据](../evidence/development/mobile-use-privileged-semantics-2026-10-05.md)：首轮 124 次工具调用中包含 30 次结果分页，最后已打开 APK，并进入“允许来自此来源”设置页，随后被测试 fixture 的 600 秒限时取消；不是在最终安装按钮处再次证明识别失败。第二轮约 30 秒结束，最后观察只有文件行外框，没有文件名，且采集自身 truncated=true。模型说要截图，但没有提交截图调用。最后一次请求仍包含截图工具，不能归因于工具未曝光或额度不足。
+[自主安装排查](../evidence/development/mobile-use-privileged-semantics-2026-10-05.md)区分了两种中断：进入“允许来自此来源”设置后触及夹具限时，以及观察仅返回文件行外框、缺少文件名并带有 `truncated=true`。后一种情形中截图工具仍在请求内，模型提到截图却没有发起调用。
 
 ## Impact
 
@@ -37,7 +37,7 @@ Related HXA: HXA-244
 
 ## Residual risk
 
-本轮设备验证 **not requested**，未启动或操作模拟器，未安装新版，也未调用真实模型。前轮自主安装失败仍是当前设备事实，主机通过不能替代安装回归。
+采集改进不能保证模型会继续调用可用的截图工具。完整安装路径仍需同时观察工具调用、设置页返回和安装完成状态。
 
 ## Related records
 

@@ -42,7 +42,9 @@ ExecutionOwnership 仍 fail-closed，但返回细分原因 `RETAINED_EXECUTION`�
 
 ## Regression verification
 
-九项新增 TerminalStartTransaction JVM 用例覆盖旧反例、修复后双语言准入、未知提交保留、成功后互斥、拒绝回滚、二级终端、其他 owner、存储提交后异常和细分诊断。原 ExecutionOwnership/NativeJavascriptOwnership 测试保留。完整主机和设备编译结果随 [HXA-236 后续验证](../evidence/development/hxa236-context-progress-2026-10-01.md)记账。本轮设备与真实服务 not requested，不宣称用户手机已复测通过；没有推送、发布或安装新 APK。
+`TerminalStartTransaction` 覆盖双语言准入、未知提交保留、成功后互斥、拒绝回滚、二级终端、其他 owner、存储提交后异常和细分诊断。结合 `ExecutionOwnership` 与 `NativeJavascriptOwnership` 核对所有权。
+
+[HXA-236 后续验证](../evidence/development/hxa236-context-progress-2026-10-01.md)
 
 ## Residual risk
 

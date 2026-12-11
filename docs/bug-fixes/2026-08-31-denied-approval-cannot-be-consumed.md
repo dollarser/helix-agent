@@ -33,7 +33,7 @@ Affected modules: `core:model`, `core:storage`, `core:policy`
 
 - `RoomGuardAndConfigTablesTest` 覆盖任意字符串写入被拒绝、pending/denied/重复消费全部 fail closed。
 - `ApprovalProofLifecycleTest` 在真实 Room/SQLite 上覆盖 pending、denied、过期、binding 不匹配和 8 线程并发消费恰一成功。
-- 已记录验收命令：`./gradlew :core:policy:test :core:storage:testDebugUnitTest` 与 `./gradlew :core:storage:connectedDebugAndroidTest`。
+- 回归命令：`./gradlew :core:policy:test :core:storage:testDebugUnitTest` 与 `./gradlew :core:storage:connectedDebugAndroidTest`。
 
 ## Residual risk
 

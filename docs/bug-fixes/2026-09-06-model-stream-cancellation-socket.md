@@ -27,9 +27,9 @@ OkHttpWireClient.open 使用阻塞 execute，正文直接阻塞 source.read。�
 
 ## Regression verification
 
-新增 JVM 真实 socket 回归分别在等待响应头、已收到部分正文时取消；要求 2 秒内完成取消并由服务端观察连接 EOF。API 34 生产 ChatService/OkHttp/SSE/Room 回归：Stop 后 Goal CANCELLED，单次时限后 PAUSED/BUDGET_EXHAUSTED；run 关闭、模型计数为 1、时间已计账、无未结算 reservation/ToolCall，socket EOF 且无重复模型请求。修复后 2/2，原实现 2/2 超时失败。
+在等待响应头、已收到部分正文时分别取消真实 socket 请求，要求 2 秒内退出且服务端观察到 EOF。设备上经过 ChatService/OkHttp/SSE/Room，分别检查 Stop 后 Goal CANCELLED、单次时限后 PAUSED/BUDGET_EXHAUSTED；核对 run 关闭、模型调用和时间计账、预留与 ToolCall 清理以及没有重复请求。
 
-`./gradlew :provider:api:test :provider:openai-chat:test :provider:openai-responses:test :provider:anthropic:test :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`：Provider API 89、Chat 56、Responses 58、Anthropic 73 全通过；consumer JVM 291 项中 288 通过/3 项既有跳过，consumer Lint、APK、Spotless 通过。Detekt 仍既有 53 项，联合命令 exit 1。
+- `./gradlew :provider:api:test :provider:openai-chat:test :provider:openai-responses:test :provider:anthropic:test :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`
 
 ## Residual risk
 

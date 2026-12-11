@@ -32,9 +32,7 @@ ChatContextProjection 在选择完成的 ModelCall 前先过滤 Turn 终态，�
 
 ## Regression verification
 
-主机 JVM 测试 556 项通过（core:agent 297、core:storage 230、app 定向 29），无失败或跳过。Developer/Consumer debug APK、两个 app AndroidTest APK 与 storage AndroidTest APK 编译通过；双渠道 Lint、Spotless、Detekt、集成 APK 合同校验与 git diff --check 通过。当前设备验证为 not requested；未启动、使用或安装模拟器，未访问真实模型账号。
-
-新增/扩展用例覆盖：提交模型结果后先刷新再执行工具、下一模型调用尚未完成时保持中间用量、真实 Room 中 RUNNING_TOOL 的占用投影、队列转换与重复提交去重、旧 Turn 拒绝、跨会话/终态/停泊拒绝、转换与撤回的 revision 竞争、可见预览和单击当前会话。AndroidTest 用例仅编译，不宣称已执行。
+新增/扩展用例覆盖：提交模型结果后先刷新再执行工具、下一模型调用尚未完成时保持中间用量、真实 Room 中 RUNNING_TOOL 的占用投影、队列转换与重复提交去重、旧 Turn 拒绝、跨会话/终态/停泊拒绝、转换与撤回的 revision 竞争、可见预览和单击当前会话。
 
 ```bash
 ./gradlew :core:agent:test :core:storage:testDebugUnitTest \
@@ -48,10 +46,6 @@ bash scripts/check-all.sh --source
 python3 scripts/verify-integrated-runtime-apks.py
 git diff --check
 ```
-
-源码总门禁首次遇到既有 ADR-WORKSPACE-005 的全角标题冒号及缺失元数据/必备节；补齐 HXA 和结构说明，未修改项目决定或放宽校验。修复后源码总门禁通过，包括脚本回归、文档、ADR、国际化和密钥扫描。
-
-本次未提交、推送或发布。
 
 ## Residual risk
 

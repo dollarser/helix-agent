@@ -27,7 +27,9 @@ API29 consumer 的产物中心回归中，删除文件后再次点击产物，�
 
 ## Regression verification
 
-`ArtifactCenterDeviceTest.aToolWrittenFileListsPreviewsAndInvalidatesWhenGone` 在修复前能稳定失败，修复后与五项会话预览和另一项产物中心测试一起通过。定向命令：`python3 scripts/debug/2026-09-22/accept-ui-refactor.py --output build/ui-artifact-focus2 --artifacts-only --api 29 --flavor consumer --capture --first-port 5678`，在共享host slot中执行。7/7通过、0失败/跳过/未完成，自有模拟器退出码0。完整矩阵以HXA-219交付记录为准。
+`ArtifactCenterDeviceTest.aToolWrittenFileListsPreviewsAndInvalidatesWhenGone` 经过工具写文件、产物列表、预览和文件消失后的失效路径。用 `accept-ui-refactor.py --artifacts-only --api 29 --flavor consumer --capture` 检查操作可达。
+
+- `python3 scripts/debug/2026-09-22/accept-ui-refactor.py --output build/ui-artifact-focus2 --artifacts-only --api 29 --flavor consumer --capture --first-port 5678`
 
 ## Residual risk
 

@@ -45,13 +45,10 @@ HXA-069 建立国际化门禁时，MCP/A2A production UI 尚未合入；扫描�
 
 ## Regression verification
 
-- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`，其中
-  `ApprovalCardUiMapperTest.sourceAndProviderLabels` 覆盖三种 origin，
-  `executionFailureLabelsNeverExposeExecutorDetail` 覆盖 generic/MCP/A2A/review 映射。
-- `./scripts/check-i18n.sh` 验证三套资源 key parity、App/feature/extension 生产源码 CJK
-  字面量边界，以及 raw `outcome.detail` 不进入两个 Compose-facing sink。
-- `./gradlew lintConsumerDebug lintDeveloperDebug` 在 `extensions:a2a` 的 producer 模块
-  应用 OkHttp JVM artifact substitution 后通过；对应模块 lockfile 已同步。
+`ApprovalCardUiMapperTest.sourceAndProviderLabels` 覆盖三种 origin，`executionFailureLabelsNeverExposeExecutorDetail` 覆盖 generic/MCP/A2A/review 映射。`./scripts/check-i18n.sh` 检查三套资源的 key parity、生产源码 CJK 字面量边界，以及 raw `outcome.detail` 不进入两个 Compose-facing sink。在 `extensions:a2a` 的 producer 模块应用 OkHttp JVM artifact substitution，使用模块 lockfile 运行两渠道 Lint。
+
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`
+- `./gradlew lintConsumerDebug lintDeveloperDebug`
 
 ## Residual risk
 

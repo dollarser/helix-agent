@@ -27,7 +27,7 @@ Ignoring cleanup failures violates the receipt's meaning. Deleting the whole Job
 
 ## Regression verification
 
-On API29, a read-only payload subdirectory reproduced the old failure: reconciliation returned without throwing. After the fix, the same failure leaves the original record unchanged. API29/36 each passed five tests covering cleanup failure, wrong/exact/repeated acknowledgement, result retrieval and a real PRoot job's legacy reconciliation. Evidence: build/main-verification/proot-ack-red-api29.log, proot-ack-summary.json and proot-ack-api29/36.log. Runtime/test builds, root lintDebug, Spotless and Detekt passed in proot-ack-build.log; existing Client/IPC JVM tasks also passed.
+Make a payload subdirectory read-only and attempt reconciliation. Check that cleanup failure leaves the original record intact. Exercise wrong, exact and repeated acknowledgements, result retrieval and reconciliation of a real PRoot job.
 
 ## Residual risk
 

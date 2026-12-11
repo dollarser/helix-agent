@@ -37,34 +37,15 @@ Affected modules: app
 
 ## Regression verification
 
-### 主机验证
+用应用服务确认投影指向当前临时草稿，再核对身份稳定且无数据库行。设置测试覆盖工具超时不生成建议、建议不自动生效、原会话确认、错误会话或模型拒绝、OFF 思考强度与安全 profile 保持。通过 UI 重新生成，核对单条用户消息、新 Turn 与旧回答被替代。独立终端 Activity 检查无会话启动、连接、结算和长命令租约到期。
 
-- 双渠道 app unit：consumer 921 项（4 条件跳过），developer 969 项（4 条件跳过），共 1,882 通过、0 失败、8 跳过。跳过不计通过。
-- 双渠道 debug APK、AndroidTest APK、lint、detekt 通过。最后一次夹具修正后重新构建。
-- 最终运行格式、静态分析、源码门禁及 `git diff --check`。
-- 本轮没有修改 Dispatcher、effect classifier 或授权执行逻辑；权限、Provider、终端 ADR 在原主题文件更新。
+`ConversationComposerDeviceTest`、`GroupedNavigationDeviceTest`、`HierarchicalNavigationDeviceTest`、`ProviderSettingsFormDeviceTest`、`ProviderOptionalKeyDeviceTest`、`ChatSubmissionReceiptDeviceTest`、`MessageRegenerateDeviceTest`、`SessionSearchDeviceTest`、`ChatSessionLifecycleDeviceTest`。
 
-### API36 定向验证
-
-独占 `Helix_HXA229_Closeout_API36`，API36 / arm64-v8a / 4 GiB。通过 `scripts/with-host-slot.py` 串行运行 `scripts/run-owned-emulator.py`，每轮 fresh/read-only emulator，`--clear-app-data --raw-results`。仅清理测试模拟器，不触碰手机。
-
-共同完整集合：`ConversationComposerDeviceTest`、`GroupedNavigationDeviceTest`、`HierarchicalNavigationDeviceTest`、`ProviderSettingsFormDeviceTest`、`ProviderOptionalKeyDeviceTest`、`ChatSubmissionReceiptDeviceTest`、`MessageRegenerateDeviceTest`、`SessionSearchDeviceTest`、`ChatSessionLifecycleDeviceTest`。developer 额外运行 `ProotTerminalSessionDeviceTest`，从独立终端 Activity 验证无会话启动、连接/结算及长命令租约到期。
-
-| 渠道与验证阶段 | 原始结果 | 解释 |
-| --- | --- | --- |
-| consumer 第四轮 | 37/37 通过 | 包含历史列表搜索；不是进程重启阶段 |
-| developer 收尾回归 | 45/45 通过 | 包含草稿竞争修复后的生命周期和真实终端 |
-| consumer 收尾回归 | 41/42 通过 | 此轮未全数通过；最终 APK 的定向结果单列 |
-| developer 最终定向验证 | 12/12 通过 | 最终 APK：生命周期 5、导航 5、重新生成 1、设置确认 1 |
-| consumer 最终定向验证 | 12/12 通过 | 同上；确认修正后的草稿夹具及配置卡可读连接名称 |
-
-最终 12 项使用本轮最后的 app/test APK：压力夹具先通过应用服务确认投影确实指向当前临时草稿，再断言身份稳定且没有数据库行；没有降低身份、不入库、发送/停止或权限边界断言。设置验收包含工具超时不生成建议、建议不自动生效、原会话确认、错误会话/模型拒绝、OFF 思考强度与安全 profile 不变。重新生成通过 UI 点击，验证保留一条用户消息、产生新 Turn、旧回答被 supersede。
-
-验收包摘要、平台与 runner 结果见各最终设备回执。终端无会话场景从独立终端 Activity 进入，避免聊天首页自动建立空会话。发送场景在主线程选定会话后核对持久会话和输入。弹窗与抽屉通过系统返回键验证，操作前确认目标已显示。首次发送超时的原因未确定。
+`ProotTerminalSessionDeviceTest` 从独立 Activity 进入，避开聊天首页自动建会话。发送前在主线程选定会话，核对持久身份与输入；对话框和抽屉在确认目标可见后用系统返回键退出。
 
 ## Residual risk
 
-这是本轮交互与配置建议的定向验收，不是全产品 device baseline；组合证据不把 consumer 的 41/42 运行改称完整 42/42。本轮没有新的真实 SGLang/云端调用或协议服务端兼容性结论，UI 协议选择测试不替代历史在线兼容性证据。真机安装与验收为 not requested。模型偶发额外调用、历史输出截断、OEM/长稳及发行边界没有由本次测试关闭。
+UI 协议选择夹具无法观测真实 SGLang 或云端服务的兼容性。模型额外调用、历史输出截断以及 OEM 行为须在对应层验证。
 
 ## Related records
 

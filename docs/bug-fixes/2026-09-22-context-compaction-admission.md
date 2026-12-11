@@ -43,11 +43,7 @@ Affected modules: app/agent, app/chat, app/provider, core/agent, core/storage
 
 ## Regression verification
 
-独立分支基于 `c36d556b`，未修改并行 marketplace 工作。主机执行 `./scripts/check-all.sh --all`，以及 `./gradlew :app:assembleConsumerDebugAndroidTest :app:assembleDeveloperDebugAndroidTest`，均 exit 0。覆盖格式、静态分析、全模块 JVM、debug/release Lint、APK 组装与变体/Runtime 边界。前序格式、复杂度及英文数量词 Lint 失败均修正后重新执行，不算通过。
-
-`ContextCapacityTest` 新增 4 项，consumer/developer debug 各 4/4：边界与溢出、摘要校准和软阈值回退、UTF-8 计数（含不配对代理字符）、窗口来源。
-
-设备命令（JDK 17、已配置 Android SDK；所有构建及设备运行均串行持有共享 host slot）：
+`ContextCapacityTest` 覆盖边界与溢出、摘要校准、软阈值回退、含不配对代理字符的 UTF-8 计数和窗口来源。在设备上检查缩小摘要后比率保留、不可拆分工具批、发布前取消后的重规划、发布后取消保留检查点、跨页消息、超大活跃正文拒绝与已覆盖正文排除。
 
 ```sh
 python3 scripts/debug/2026-09-18/with-host-slot.py -- \
@@ -55,18 +51,7 @@ python3 scripts/debug/2026-09-18/with-host-slot.py -- \
   --output build/compaction/devices-1
 ```
 
-API29/36 × consumer/developer 各 49/49，共 **196 PASS、0 FAIL、0 SKIP**，命令 exit 0。四个独占模拟器均有 owner 与 closed 记录。严格收集器校验预期方法集合、实际结果、进程生命周期及 APK SHA-256，四组均为 `DEVICE_BATCH_PASS`。
-
-覆盖 `LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`、`ContextHistoryDeviceTest`、`ChatCompactionFlowDeviceTest`、`GoalRunCoordinatorDeviceTest`、`GoalUsageReservationsDeviceTest`、`GoalTurnBindingDeviceTest`。新增设备回归 7 项验证：比例校准后选取更小摘要并在发布及缺失 usage 后保留比例、不可拆分工具批、发布前取消后新 Turn 重规划、发布后取消保留检查点、跨页保留消息、超大活跃正文拒绝、已覆盖大正文不计活跃预算。
-
-验收 APK SHA-256：
-
-| Flavor | 主 APK | 测试 APK |
-| --- | --- | --- |
-| consumer | `88a1dbee8b5856c2fbe35df26565980e07b8b70c2bab7f0599492ffac8c5c50c` | `216298fbe2bf63cfdf0977dc49cd7ee33cb333e47b615f0f92af81f222cf48d8` |
-| developer | `91d680ad400f469711fa6d51196f82b6adce3f7360724e4ba8acd0336d82f9a5` | `ee6c5d9a90b6ce829bf757f2d03f1058462997990e07d8f4059958afed59410f` |
-
-以上为本地定向压缩/Goal 回归，不冒充全产品设备验收或远端 CI。本轮未调用需要外部账号的 live Provider 测试。
+对应设备入口包括 `LongTurnCompactionDeviceTest`、`ContextCompactionDeviceTest`、`ContextHistoryDeviceTest`、`ChatCompactionFlowDeviceTest`、`GoalRunCoordinatorDeviceTest`、`GoalUsageReservationsDeviceTest` 与 `GoalTurnBindingDeviceTest`。
 
 ## Residual risk
 

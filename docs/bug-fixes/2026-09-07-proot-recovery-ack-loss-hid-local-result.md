@@ -27,9 +27,7 @@ Treating ACK response loss as confirmed cleanup would fabricate a receipt. Dropp
 
 ## Regression verification
 
-API29 red test exposed RemoteException after successful persistence. The revised fixture simulates a lost ACK response with Runtime already acknowledged; a later query returns that same original terminal record with its receipt timestamp. API29/36 each passed 14/14 result-store and real executor tests. The new test verifies acknowledged=false initially, local-only read without another ACK, explicit retry success, unchanged local hash, one fetch, one artifact, and unchanged INTERRUPTED Turn.
-
-Evidence: build/main-verification/proot-recovery-ack-summary.json, proot-recovery-ack-red-api29.log and proot-recovery-ack-emulator-5596.log / proot-recovery-ack-emulator-5598.log. App/test builds, Spotless, Detekt and root lintDebug passed in proot-recovery-ack-build.log.
+Simulate loss of the ACK response after Runtime acknowledgement. Query the same terminal record and receipt timestamp. Check the initial unacknowledged local state, local-only read, explicit retry, unchanged hash, single fetch and artifact, and unchanged INTERRUPTED Turn.
 
 ## Residual risk
 

@@ -27,10 +27,9 @@ GoalEditor 与 GoalReminderControls 将 IllegalStateException 转为本地化错
 
 ## Regression verification
 
-新增真实 Compose 回归断言取消后保存 Job.isCancelled 且没有错误状态；状态错误可见后重试成功会清除旧错误。修复前取消断言确实失败。另一项早期断言使用应用 Context 的翻译文本定位测试 Activity，未能命中错误文本，随后改为稳定状态标记；这项初始定位失败不算生产缺陷证据。
+在 Compose 测试中检查取消后保存 Job.isCancelled 且没有错误状态；用稳定状态标记定位错误，再重试并检查旧错误被清除。
 
-最终 GoalEditor、提醒/预算/删除 UI、删除协调器、实际 HTTP 模型取消组合 API 34 11/11。`./gradlew :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`：consumer/测试 APK、JVM 288 通过/3 项既有条件跳过、consumer Lint 与 Spotless 通过；Detekt 仍既有 53 项，联合命令 exit 1。
-
+- `./gradlew :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:testConsumerDebugUnitTest :app:lintConsumerDebug spotlessCheck detekt --continue`
 
 ## Residual risk
 

@@ -29,9 +29,7 @@ Affected modules: app
 
 ## Regression verification
 
-`TurnBudgetTrackerTest` 7/7 通过，包括连续调用、显式更小上限、输入耗尽总额度、拒绝不消费调用次数和 Provider 超额报告。consumer 单元测试共 287 项，284 通过、3 条既有外部条件测试跳过，0 failure/error；consumer Debug Lint、APK 构建、Spotless 通过。
-
-专用 API 34 模拟器 `AttachmentE2eDeviceTest` 16/16 通过、0 skipped，包括实际 wire `max_tokens=19`（总额度 20、输入估算 1）、没有输出空间时 wire 调用数为 0，以及原有附件、工具循环、取消和历史恢复。本轮记录了所测 APK 的哈希。
+`TurnBudgetTrackerTest` 检查连续调用、显式更小上限、输入耗尽总额度、拒绝不消费调用次数和 Provider 超额报告。`AttachmentE2eDeviceTest` 对总额度 20、输入估算 1 的请求断言 wire `max_tokens=19`，无输出空间时断言没有 wire 调用。
 
 ## Residual risk
 

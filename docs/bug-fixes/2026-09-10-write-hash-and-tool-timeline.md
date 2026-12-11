@@ -30,7 +30,7 @@ write v3 将空白可选 hash 当作未提供；非空非法值返回字段专�
 
 ## Regression verification
 
-scripts/debug/2026-09-10/verify-write-timeline.py 执行 WriteToolTest、ToolPurposeTest 和 developer 构建；覆盖空 hash 新建、已有文件无覆盖许可拒绝、伪造 hash 不创建文件、原有匹配/冲突、取消/配额/发布失败及用途不暴露正文。设备布局用例同步增加默认隐藏与展开步骤，本轮未执行，由所有者人工验收 UI。实际主机计数与安装见 status.md。
+用 `verify-write-timeline.py` 中的 `WriteToolTest` 和 `ToolPurposeTest` 检查空 hash 新建、无覆盖许可拒绝、伪造 hash 不创建文件、匹配/冲突、取消、配额和发布失败。检查用途不暴露正文，设备布局默认隐藏且可展开。
 
 ## Residual risk
 

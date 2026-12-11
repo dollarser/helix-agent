@@ -27,9 +27,9 @@ HXA-195 双流压力设备测试中，合法的 6 MiB 输出任务最终成为 F
 
 ## Regression verification
 
-新增 `ProotJobRecordTest.outputCountersUseTheExecutionCapRatherThanTheJournalDocumentSize`：6 MiB 双流计数与 64 MiB 边界 round-trip，超过合计上限、负数及极大计数拒绝；最大合法计数的记录仍小于 1 KiB。
+`ProotJobRecordTest.outputCountersUseTheExecutionCapRatherThanTheJournalDocumentSize` 用 6 MiB 双流、64 MiB 边界及非法计数检查 round-trip。`ProotLogStreamDeviceTest.slowReaderAndBothStreamPressureDoNotTruncateTheVerifiedArchive` 让 stdout/stderr 各产生 3 MiB，执行预算 8 MiB，期间不读预览。检查命令成功、预览标明截断且不超过 4 MiB，完整最终归档的 manifest hash 匹配。使用 `head /dev/zero` 与内建 `printf` 排除单一输出命令的影响。
 
-设备测试保留 `ProotLogStreamDeviceTest.slowReaderAndBothStreamPressureDoNotTruncateTheVerifiedArchive`：stdout/stderr 各 3 MiB、执行预算 8 MiB，期间不读取预览；要求命令成功、预览明确截断且不超过 4 MiB、两份最终输出完整并校验归档 manifest hash。最初 API36 的 `head /dev/zero` 和 API29 的内建 `printf` 均复现失败，排除了单一输出命令解释。修复后 API29/36 各6项日志测试与35项既有回归通过，具体范围见[HXA-195交付证据](../completion-records/HXA-195.md)。
+[HXA-195交付证据](../completion-records/HXA-195.md)
 
 ## Residual risk
 

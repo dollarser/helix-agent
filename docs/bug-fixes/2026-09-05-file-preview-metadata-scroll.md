@@ -27,7 +27,7 @@ API 36 文件预览出现 SHA 元数据等待超时；长文本详情中 SHA 没
 
 ## Regression verification
 
-FilesScreenTest.longTextPreviewKeepsTheMetadataReachable 在旧布局报没有 Scroll SemanticsAction 的父布局；新布局实际滚动到 SHA 并断言显示。短文本用例同样断言 SHA 可达；完整矩阵见验证报告。
+`FilesScreenTest.longTextPreviewKeepsTheMetadataReachable` 从长文本实际滚动到 SHA 并断言可见；短文本用例检查同一元数据可达。
 
 ## Residual risk
 

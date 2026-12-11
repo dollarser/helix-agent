@@ -27,9 +27,7 @@ Changing the stored call to DENIED would invent a user decision. Recreating an a
 
 ## Regression verification
 
-JavascriptProcessKillDeviceTest now opens the recovered production session and asserts the interrupted label and absent live card, while still asserting AWAITING_APPROVAL in storage. API 29 and 36 each passed actual approval-wait SIGKILL plus three recovery phases, including explicit service-level denial and a subsequent process restart. Logs and installed APK hashes are under build/main-verification/recovered-approval-label-emulator-5596/ and recovered-approval-label-emulator-5598/. These are production screen-state assertions, not screenshot or UI-tap acceptance.
-
-Normal ApprovalFlowDeviceTest also passed 3/3 on each device: profile switching while pending, denial without another prompt, and stop while pending. Consumer JVM 295/295 and developer JVM 307/307 passed with Connector sample conditions supplied, zero skips. Root lintDebug, Spotless, Detekt and both debug APK builds passed. Evidence: recovered-approval-label-host.log, recovered-approval-label-jvm.json, recovered-approval-label-build.log and recovered-approval-live-emulator-*.log.
+`JavascriptProcessKillDeviceTest` kills the process during approval wait and opens the recovered production session. Check the interrupted label and absent live card against AWAITING_APPROVAL in storage, deny through the service and restart. `ApprovalFlowDeviceTest` checks profile switching, denial without another prompt and stop while pending.
 
 ## Residual risk
 

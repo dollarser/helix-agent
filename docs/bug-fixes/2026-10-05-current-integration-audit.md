@@ -8,7 +8,6 @@ Related HXA: HXA-231、HXA-244；当前所有者要求整体审查、修复明�
 
 重点复核最近整合的文件工具模型投影、Mobile Use 节点与错误反馈、当前模型评测/清理、共享原生 DNS 和插件入口；结合主机回归核对权限、订阅、MCP/A2A 的相关接线。保留原有未提交工作，没有提交、推送或清空设备数据。
 
-本次没有新的设备或真实模型授权，未连接或操作模拟器、未消耗模型额度。以下修复完成主机验证，不能直接继承上一轮模型实测的 5/5。审查未声称整个仓库不存在其他缺陷。
 
 ## Impact
 
@@ -38,6 +37,8 @@ Related HXA: HXA-231、HXA-244；当前所有者要求整体审查、修复明�
 
 ## Regression verification
 
+用主机 mock 检查能力 runner，通过双渠道应用、扩展、权限、文件与 Runtime 单测检查整合路径。
+
 ```text
 ./gradlew :app:testDeveloperDebugUnitTest :app:testConsumerDebugUnitTest \
   :extensions:mobile-use:testDebugUnitTest :tools:files:test :core:policy:test \
@@ -47,10 +48,6 @@ Related HXA: HXA-231、HXA-244；当前所有者要求整体审查、修复明�
 python3 scripts/debug/2026-10-05/test-capability-runner.py
 bash scripts/check-docs.sh
 ```
-
-主机整合检查通过，报告包含 3198 个测试实例：3190 通过，8 条条件性跳过，0 失败/错误。两个渠道重复实例不算独立不同场景；跳过为本地 Connector/WorkBuddy 样本和 opt-in 外部验收缺少输入，不计通过。部分未变化模块使用 Gradle up-to-date 结果，不冒称本次全部重新执行。Python 驱动 11 项主机 mock 通过，没有访问 ADB 或真实服务。
-
-另行复验了设备测试 APK 构建和静态检查，并核对测试计数、运行文档检查。
 
 ## Residual risk
 

@@ -37,7 +37,9 @@ Activity 恢复时可能将旧会话缓冲与当前页面绑定，导致后续�
 
 ## Regression verification
 
-双渠道 app JVM tests、Debug APK 和 AndroidTest APK 编译已通过；最终 API36 双渠道功能76/76、大字体24/24、两个普通进程恢复闭环及三协议9/9通过，见[设备证据](../evidence/development/merged-api36-regression-2026-09-29.md)。SGLang `30008` 的 OpenAPI 自报 `SGLang compatibility proxy`；协议结果只证明该实际部署链路，不外推原生服务端接口范围。
+用两渠道、普通和大字体布局检查恢复的会话输入，覆盖进程恢复与三种协议。SGLang 端口 `30008` 的 OpenAPI 标识为 `SGLang compatibility proxy`，协议观察限于该部署链路。
+
+[设备证据](../evidence/development/merged-api36-regression-2026-09-29.md)
 
 ## Residual risk
 

@@ -49,26 +49,12 @@ ACK 表示调用方已消费结果，持久 ACK 后清理 payload；清理预检
 
 ## Regression verification
 
-修复前和修复后均执行 `./scripts/check-all.sh --all`。修复后 exit 0，涵盖源检查、格式、静态检查、主机测试、lint、Debug/Release 构建、锁及 variant/Runtime 边界。
-
-授权修复阶段，API29/36 × consumer/developer 四次独占运行各 15 项通过（共 60），包括两阶段真实进程死亡恢复。这是该阶段的 APK 证据，后续额外 SAF/Secret 测试及 196 整合需要新制品验证。
-
-Runtime 修复后、196 合并前执行：
+使用本地 Runtime fixture。权限恢复分 setup/verify 两阶段；在 detached Job 已进入执行后单独结束主进程，检查 Runtime PID 不变并查询原 Job。存储/Secret 与 SAF 回归使用合法 Unicode 大事件检查字节边界，用非空目录模拟输出不能覆盖。用 `verify-integrated-runtime-apks.py --build-type release` 检查探针不会进入 Release。
 
 ```sh
 python3 scripts/verify-integrated-runtimes.py --avd HelixApkUpgrade_API29_20260918 --port 5670 --memory-mb 4096 --cores 4 --output build/review-runtime-final-29
 python3 scripts/verify-integrated-runtimes.py --avd HelixApkUpgrade_API36_20260918 --port 5672 --memory-mb 4096 --cores 4 --output build/review-runtime-final-36
 ```
-
-两次 exit 0，各 35/35（36.921 / 70.333 秒），owned 进程退出记录为 0；使用本地 fixture，不证明真实付费账号通过。
-
-### 合并后的验证入口
-
-`./scripts/check-all.sh --all` 在合并后的 main 再次 exit 0；`python3 scripts/verify-integrated-runtime-apks.py --build-type release` exit 0，consumer/developer 的 Release 边界均通过，196 调试探针没有进入 Release。CI 分片契约 `python3 scripts/debug/2026-09-18/verify-ci-gates.py` 及 shell 语法检查通过。
-
-最终 `./scripts/check-all.sh --all` 再次 exit 0，包括最新测试源码的 lint/编译检查；不是只沿用修正前的主机绿灯。
-
-设备脚本 `run-review-merged-device.py` 对 consumer 运行 16 项修复回归及 47 项存储/Secret 测试，对 developer 运行 16 项修复 + 35 项原 Runtime + 7 项 detached 行为 + 1 项死亡探针准备；准备测试之后必须另验主进程单独死亡，不能只看 instrumentation 绿灯。所有组均先完成权限恢复的 setup/verify 两阶段，owned runner 记录进程与 APK 身份。
 
 ```sh
 python3 scripts/debug/2026-09-18/run-review-merged-device.py consumer 29 5676 build/review-merged-consumer29-r2
@@ -77,23 +63,9 @@ python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 29 5680 b
 python3 scripts/debug/2026-09-18/run-review-merged-device.py developer 36 5682 build/review-merged-developer36
 ```
 
-四次运行和对应的模拟器进程均以 0 退出；`python3 scripts/debug/2026-09-18/summarize-review-matrix.py` 再核对数量、退出、死亡证据与同 flavor 制品一致性。
-
-| flavor / API | app instrumentation | storage instrumentation | 独立主进程死亡检查 |
-| --- | --- | --- | --- |
-| consumer / 29 | 16/16 | 47/47 | 不适用 |
-| consumer / 36 | 16/16 | 47/47 | 不适用 |
-| developer / 29 | 59/59 | 不重复执行 | 通过，原 Runtime PID 不变，原 Job SUCCEEDED |
-| developer / 36 | 59/59 | 不重复执行 | 通过，原 Runtime PID 不变，原 Job SUCCEEDED |
-
-合计 244 项 instrumentation，其中 2 项仅为死亡探针准备，另有 2 次宿主独立死亡检查；不是 244 项新增测试，也不是全产品套件。最后现场 `adb devices -l` 无设备，未借用他人模拟器。
-
-同 flavor 两 API APK SHA-256 完全相同：
-
-- consumer app：`12c8d44af2d56f83e26c10c61a6c4de50ac4093e6a3a569781add7b0f2a2b500`；test：`6431b6f3b13a220190193969c32b463e61a963804a2c6faa4ce77f7da02ff7b9`。
-- developer app：`372363cb0e8ba53674ccc25e87188ae2755c6f112ebe17bd118b004dfb2e5865`；test：`072ee0fd0418fde5fda052f7cccdf152d5063a14e289876d5fdac818034eda40`。
-
-设备夹具补入 v22 schema，以合法 Unicode 大事件覆盖字节边界，并使用非空目录验证输出无法覆盖。共享 KSP 缓存的构建串行执行，完整门禁通过。未删除或跳过失败测试。
+- `python3 scripts/verify-integrated-runtime-apks.py --build-type release`
+- `python3 scripts/debug/2026-09-18/verify-ci-gates.py`
+- `python3 scripts/debug/2026-09-18/summarize-review-matrix.py`
 
 ## Residual risk
 

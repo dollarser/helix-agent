@@ -32,12 +32,9 @@ Subscriptions 极小测试失败只显示 `job-failed / HTTP none`，无法区�
 
 ## Regression verification
 
-- 当时的一次性源码改写器执行 scoped Spotless、`:runtime:cli-app:testDebugUnitTest --tests '*CodexSmoke*' --tests '*CodexModelJobTest'`、两包构建及 app 测试 APK 构建：通过。32 用例，0 失败、0 跳过。改写器已退出版本管理，历史可从 Git 追溯；当前回归直接运行上述测试类，不重放旧补丁。
-- 新增完成后连接异常不影响成功、网络失败传递且不持久化异常正文的回归；既有取消、刷新、失效凭据处理、协议和上限测试继续通过。
-- `bash scripts/check-i18n.sh` 通过；`git diff --check` 通过。
-- 独占 PLC110 真机：初始极小测试失败，恢复异常传递后确认 IOException；后续同一登录与 DNS 配置下极小测试两次成功，其中一次使用最终流读取修复。
-- 主 App 的真实设置页面点击连接测试成功。仅验证连接，未运行能力检测或对话任务。
-- 自动 instrumentation 连接检查遇到本地 BIND_REFUSED 并失败，未算通过；实际 App 前台界面随后通过。测试 APK 已删除，两个产品 APK 保留数据覆盖更新。
+直接运行 `:runtime:cli-app:testDebugUnitTest --tests '*CodexSmoke*' --tests '*CodexModelJobTest'`。检查完成后的连接异常不覆盖成功、网络失败传递且异常正文不持久化，以及取消、刷新、失效凭据、协议和上限。从实际设置页面发起连接测试，区分 instrumentation 的本地绑定失败与前台连接结果。
+
+- `bash scripts/check-i18n.sh`
 
 ## Residual risk
 

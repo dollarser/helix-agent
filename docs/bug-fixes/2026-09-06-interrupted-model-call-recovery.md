@@ -27,16 +27,15 @@ RecoveryCoordinatorApp 只处理 Turn、ToolCall、Goal/run 与预算预留，�
 
 ## Regression verification
 
-ModelCallRecoveryDeviceTest 修复前 1/1 失败，修复后与 ProcessRecoveryTest、GoalUsageReservationsDeviceTest、GoalProcessKillDeviceTest 的默认 control 路径组合 20/20。断言当前及历史记录修复、已完成状态及 usage/requestId 保留、审计幂等。
+用 `ModelCallRecoveryDeviceTest` 核对当前及历史记录、已完成状态、usage/requestId 与审计幂等。让独立 HTTP fixture 持有生产 ChatService 的请求，在预算预留持久化后 SIGKILL 主进程并观察 socket EOF。重复启动后检查 Turn/run/ModelCall 为 INTERRUPTED、Goal 为 PAUSED，用量保守计账，无挂起预留或 ToolCall；对比服务端 POST 计数检查未重发。
 
-独立宿主 HTTP fixture 在生产 ChatService 发出模型请求并持久化预算预留后，确认 App PID 9764 再实际 SIGKILL，服务端观察 socket EOF。两次重新启动均断言 Turn、run、ModelCall 为 INTERRUPTED，Goal PAUSED；保守计入 5076 tokens / 5000 ms，模型调用数为 1，无 pending reservation 或 ToolCall。宿主 POST 计数恢复前后均为 4（含探测），其中实际持有的模型请求始终为 1；两轮各有 2 秒恢复后观察窗口，未出现重发。最后恢复原运行控制配置并清理本次 Goal/Provider/marker，保留归档测试会话。
+设备回归入口包括 `ProcessRecoveryTest`、`GoalUsageReservationsDeviceTest` 和 `GoalProcessKillDeviceTest`。
 
-`./gradlew :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:lintConsumerDebug spotlessCheck detekt --continue`：storage JVM 73 全通过，consumer JVM 288 通过/3 项既有跳过，consumer Lint、APK、Spotless 通过；Detekt 仍既有 53 项，联合命令 exit 1。
-
+- `./gradlew :core:storage:testDebugUnitTest :app:testConsumerDebugUnitTest :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest :app:lintConsumerDebug spotlessCheck detekt --continue`
 
 ## Residual risk
 
-设备请求经过真实 HTTP/OkHttp/SSE 与生产 App 启动恢复，但模型输出由宿主脚本生成，不是真实模型服务验收。首组仅 OpenAI Chat。后续在同一 APK 补齐 Chat/Responses/Anthropic × 等待响应头/部分正文，六组真实 SIGKILL 均通过。仍只覆盖 API 34；工具后端、其他网络阶段及完整主分支矩阵继续。测试需要配套 host runner，无参数的通用 instrumentation 会按明确外部 fixture 条件跳过，不能据此算通过。真机与长稳未运行。
+宿主 HTTP fixture 可在 Chat/Responses/Anthropic 的响应头等待或部分正文阶段注入 SIGKILL。配套 runner 提供模型输出并观察 socket；其他网络阶段、工具后端中断和真实服务行为需要各自的观测。
 
 ## Related records
 

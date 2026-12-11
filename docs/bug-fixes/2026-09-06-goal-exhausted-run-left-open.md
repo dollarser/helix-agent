@@ -31,11 +31,7 @@ Affected modules: app
 
 ## Regression verification
 
-专用 API 34 模拟器上 `ProcessRecoveryTest` 9/9 通过、0 skipped：保留既有恢复测试，扩充预算边界断言，新增重开数据库/重复恢复/墙钟回拨与双时长限制优先级测试。验收时记录了所测 APK 的 SHA-256。
-
-consumer Debug 与 androidTest APK、CLI androidTest APK 构建完成；CLI app 单元测试执行通过。Spotless 通过。全仓 Detekt 失败，共 53 项，已单独记录在当前待办；不把整个联合 Gradle 命令计为通过。
-
-consumer Debug Lint、core agent JVM 和 CLI client JVM 回归联合命令 exit 0。
+`ProcessRecoveryTest` 覆盖预算边界、重开数据库、重复恢复、墙钟回拨及双时长限制的优先级。
 
 ## Residual risk
 

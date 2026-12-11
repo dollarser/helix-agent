@@ -40,12 +40,7 @@ ChatService 在该回调中写 RUNNING 并更新已有时间线，保留批准�
 
 ## Regression verification
 
-- API 34 真实 App pipeline 的阻塞执行反例：执行器已进入时实际 PENDING，期望 RUNNING，红测已保存。
-- JavaScript 映射反例：后端接收用户取消后返回 INTERRUPTED，期望工具 CANCELLED，红测已保存。
-- 新增回调顺序、拒绝/取消不启动、持久化失败阻止副作用的 JVM 测试。
-- 修复后的框架/QuickJS JVM 测试与 API 34 完整 ToolSchedulerDeviceTest（9 项）通过。
-- 真实模型 JavaScript 4 项固定评测通过，取消项验证 CANCELLED_AFTER_START，
-  不把它错误要求成仅适用于执行前取消的 ToolCall CANCELLED。
+在生产 App pipeline 阻塞执行器并查询 RUNNING 状态；检查 JavaScript 后端 INTERRUPTED 的取消映射。JVM 覆盖回调顺序、拒绝或取消不启动，以及持久化失败阻止副作用。用 `ToolSchedulerDeviceTest` 和真实模型用例区分执行后 CANCELLED_AFTER_START 与执行前 ToolCall CANCELLED。
 
 ## Residual risk
 

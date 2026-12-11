@@ -29,17 +29,11 @@ Affected modules: app UI, browser androidTest, host test scripts
 
 ## Regression verification
 
-- `python3 -m unittest discover -s scripts/tests -p test_summarize_android_tests.py`：6项通过，覆盖根suite/wrapper、失败和skip、空结果、计数矛盾、重复case。
-- `scripts/run-android-test-attempt.py`：必须显式传serial、单一connectedAndroidTest task、新output，可选class。每次保留完整Gradle日志、新鲜XML副本及SHA-256，避免重跑覆盖。已知opt-in仍输出INCOMPLETE并保留case身份；调用者复核预期skip后报告已执行范围，不把skip写成通过。
-- `JAVA_HOME=JDK17 ./gradlew :feature:browser:assembleDebugAndroidTest :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest --max-workers=1`：通过；两flavor各0 errors/0 warnings/5 hints。
-- `JAVA_HOME=JDK17 ./gradlew spotlessApply :feature:browser:assembleDebugAndroidTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt --max-workers=1`：通过；Consumer336项、Developer360项，各4项既有条件skip，零failure/error。
+`test_summarize_android_tests.py` 覆盖根 suite/wrapper、失败和 skip、空结果、计数矛盾和重复 case。`scripts/run-android-test-attempt.py` 接收显式 serial、单一 connectedAndroidTest task、新输出目录和可选 class，归档新鲜 XML 与 SHA-256。核对 opt-in 跳过的 case 身份，保留 INCOMPLETE。对照 API 29/WebView 91 与 API 36/WebView 133 的 Autofill 单例，再运行浏览器和输入界面组合检查。
 
-
-这两个脚本仅修短测结果归档/判断，不是完整长稳runner，不宣称实现APK安装身份校验、72设备小时或EV-00～12验收。正式长稳仍需先按计划补齐夹具、冻结产物和pilot。
-
-决策记录：不适用；不改变ADR-PLATFORM-002、生产浏览器生命周期、权限、依赖或外部协议。
-
-最终设备验收：专用API29/WebView91与API36/WebView133各三次Autofill单例通过；完整浏览器各38项=36通过、2既有opt-in跳过、零失败；两API的ConversationComposer/ModeLayout/FilesScreen/MainActivity组合各11项通过、零skip。短测runner完整套件结果保留INCOMPLETE及精确skip身份，不伪造38项执行通过。
+- `python3 -m unittest discover -s scripts/tests -p test_summarize_android_tests.py`
+- `JAVA_HOME=JDK17 ./gradlew :feature:browser:assembleDebugAndroidTest :app:lintConsumerDebug :app:lintDeveloperDebug :app:assembleConsumerDebug :app:assembleConsumerDebugAndroidTest --max-workers=1`
+- `JAVA_HOME=JDK17 ./gradlew spotlessApply :feature:browser:assembleDebugAndroidTest :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest detekt --max-workers=1`
 
 ## Residual risk
 

@@ -27,7 +27,7 @@ ShellTopBar 给非会话页面统一应用 safeDrawing 顶部和水平 Insets。
 
 ## Regression verification
 
-SystemBarInsetsDeviceTest 比较真实 WindowInsets 和语义节点 boundsInWindow；六个非会话目的地、重复导航和 Activity 重建。修复前 API36 文件页断言失败（0px < 136px），修复后相同用例通过。ConversationTopBarDeviceTest 同时守住顶栏同高及会话不重复显示标题的行为。最终批次证据见 HXA-175。
+`SystemBarInsetsDeviceTest` 比较真实 WindowInsets 与语义节点 boundsInWindow，覆盖非会话目的地、重复导航和 Activity 重建。`ConversationTopBarDeviceTest` 检查顶栏同高且会话标题不重复。
 
 ## Residual risk
 

@@ -36,7 +36,7 @@ Affected modules: app, tools/automation
 
 ## Regression verification
 
-通过共享 host slot 执行：
+通过共享 host slot 运行主机回归。
 
 ```sh
 ./gradlew spotlessApply \
@@ -49,12 +49,8 @@ Affected modules: app, tools/automation
 bash scripts/check-all.sh --source
 ```
 
-最终 r4 主机批次成功。automation 55、QuickJS 88、model 158、agent 193、storage 217 项通过；consumer 928 项通过/4 项跳过，developer 976 项通过/4 项跳过，均零失败。跳过来自既有 Connector 外部材料/账号测试，不算验收。双渠道 lint/APK/test APK、detekt、源码门禁通过；追加 spotlessCheck 和 git diff --check 均通过。
-
-
 ## Residual risk
 
-所有者明确要求 QuickJS 完成后再用模拟器，本轮设备 **not requested**；测试 APK 编译不等于执行。未使用真实模型、账号或真机，未提交/推送。
 
 HXA-232 仍开放：UNKNOWN 的自动执行器对账/有依据核查、Runtime 结果自动回收、队列失败/进程重开的统一自动恢复，以及配置/数据外发统一审批均尚未实现。既有相应 UI 和契约仍存在；没有为了减少按钮而丢掉执行事实或自动解除权限。QuickJS 可配置权限也尚未完成。
 

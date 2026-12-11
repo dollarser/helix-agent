@@ -27,10 +27,7 @@ Affected modules: app Git viewer
 
 ## Regression verification
 
-- consumer/developer JVM 各 15/15，包括根目录和子目录 required filter、不执行标记、配置不变及现有状态/diff 回归。
-- API29/36 × consumer/developer debug 实际 status/diff 恶意 filter/hooks/transport fixture 通过，指定 loopback listener 无连接。
-- 四象限实际安装非 debuggable release 包，普通 UI 打开 diff；配置未变、命令标记不存在、指定 HTTP fixture 请求数为 0，安装 APK 哈希与测试包一致。
-- 全量主机门禁和 release APK 边界通过。release 使用本机 debug 证书，仅为替换安装验证，不是签名发行。
+分别在根目录和子目录配置 required filter，从 status/diff 入口及普通 Release UI 打开 diff。核对仓库配置不变、命令标记不存在、指定 loopback listener 无连接，同时覆盖 hooks/transport fixture。
 
 ## Residual risk
 

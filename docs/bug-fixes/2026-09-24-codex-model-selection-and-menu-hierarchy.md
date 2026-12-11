@@ -30,7 +30,7 @@ Affected modules: core/storage, app/chat, app/ui
    - 在 `GroupedNavigation.kt` 中引入按 `navigationGroup()` 分组的二级折叠抽屉机制；
    - 默认根据当前所在路由自动展开对应的大类组（如处于文件或终端时自动展开“工作”组），支持点击组标题（带 ▴/▾ 指示符）展开或收起；
    - 保持所有语义标签（如 `navigation-group-work`、`navigation-files` 等）兼容。
-3. **版本更新与对齐**：更新 `CodexSubscriptionSmoke.kt` 与测试用例中的版本标识至 0.156.1，并保持冒烟测试通过。
+3. **版本更新与对齐**：更新 `CodexSubscriptionSmoke.kt` 与测试用例中的版本标识至 0.156.1。
 
 ## Alternatives considered
 
@@ -39,14 +39,9 @@ Affected modules: core/storage, app/chat, app/ui
 
 ## Regression verification
 
-以下保留原交付记录的验证声明；该页未提供独立运行目录、设备身份或 APK 绑定。本次文档核查通过 Git `c5d452168` 确认上述代码变更，未重新执行这些测试，也不据此扩展其验证范围。
+`GroupedNavigationDeviceTest` 和 `MainActivityTest` 检查抽屉“工作”组展开与收起及子项缩进；在会话中切换模型，退出并重新进入，验证选择仍生效。
 
-1. 单元测试与端到端测试：
-   - `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest` 全部通过；
-   - `GroupedNavigationDeviceTest` 与 `MainActivityTest` 全部通过；
-2. 真机验证：
-   - 在真机上测试侧边栏抽屉：点击“工作”组可平滑展开并收起，“文件”、“任务”、“终端”等按层级缩进显示；
-   - 在会话界面切换模型，退出应用重新进入后验证所选模型保持生效。
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`
 
 ## Residual risk
 

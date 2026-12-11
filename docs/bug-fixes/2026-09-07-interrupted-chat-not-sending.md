@@ -27,9 +27,7 @@ Changing INTERRUPTED to globally terminal would alter recovery semantics. Hiding
 
 ## Regression verification
 
-After actual Goal/PRoot main-process SIGKILL, both devices reopen the production session and assert isSending=false, render the production recovery component, click query and stop, query again, and verify the original Runtime Job reaches CANCELLED. A second restart repeats identity/state checks. Final evidence is build/main-verification/proot-recovery-ui-summary.json (two kills/four recoveries/two actual stop clicks); prior failed cleanup runs and subsequent scoped cleanup are retained.
-
-Consumer JVM298/298 and developer310/310 passed, zero skips; root lintDebug, Spotless, Detekt and both debug builds passed. The initial developer run had one unrelated public Cloudflare MCP socket timeout, preserved under proot-recovery-ui-first-jvm-xml and proot-recovery-ui-host.log. The corrected-state run is proot-recovery-ui-final-host.log, with counts in proot-recovery-ui-jvm.json. These passes do not erase the first network failure.
+After guest execution starts, kill the main process and reopen the production session. Check `isSending=false`, render the recovery component, query and stop through its buttons, then query again for the original Runtime Job's CANCELLED state. Restart again and compare identity and state.
 
 ## Residual risk
 

@@ -27,7 +27,7 @@ A separate isBinderAlive check races with subsequent death. Registering after qu
 
 ## Regression verification
 
-An injected owner delays link registration then throws RemoteException. Before the fix API29 returned SUCCEEDED instead of CANCELLED. After the fix API29/36 each passed all 12 runner tests, including CANCELLED and absence of the command-created file for this owner. Evidence: build/main-verification/proot-dead-owner-red-api29.log and proot-dead-owner-emulator-5596.log / proot-dead-owner-emulator-5598.log. Runtime/test builds, Spotless, Detekt and root lintDebug passed in proot-dead-owner-build.log.
+Delay owner link registration and throw `RemoteException`. Check that the runner settles CANCELLED and the file the command would have created is absent.
 
 ## Residual risk
 

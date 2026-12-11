@@ -37,14 +37,10 @@ Affected modules: tools/root, app/files, app/ui
 
 ## Regression verification
 
-1. **主机验证**：
-   - `./gradlew spotlessApply spotlessCheck detekt` 通过；
-   - `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`（824 项 developer 单元测试全部通过，含 `FileManagerServiceRootTest` 5 项测试）；
-   - `./scripts/verify-variant-boundaries.sh` 与 `./scripts/check-all.sh --source` 100% 通过。
-2. **真机验证（OnePlus 6T / Android 14 / APatch）**：
-   - 在该 OnePlus 6T 上安装 `app-developer-debug.apk`；
-   - 导航至 `/data/data`，成功突破沙盒列出全量 271 个应用的私有目录；
-   - 导航至 `/storage/emulated`，成功列出 `0`；进入 `0` -> `Android` -> `data` 完整列出各应用包名目录并支持子文件预览与属性详情查看。
+`FileManagerServiceRootTest` 检查 Root 文件列表。在具备授权的设备上分别枚举 `/data/data` 和 `/storage/emulated/0/Android/data`，进入子目录检查包名、文件预览与属性。
+
+- `./gradlew spotlessApply spotlessCheck detekt`
+- `./gradlew :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest`
 
 ## Residual risk
 

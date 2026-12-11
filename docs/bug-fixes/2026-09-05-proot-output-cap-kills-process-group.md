@@ -32,8 +32,7 @@ PRoot Job 的 stdout/stderr capture 达到预算后只停止继续读取；若 g
 
 ## Regression verification
 
-- `mcpStdioStderrFloodIsKilledAtItsOwnCap`：server 写满 1,024 B 独立 stderr cap 后执行 `sleep 60`；API 29/36 均在 15 秒硬上限内稳定得到输出超限。
-- `ProotJobE2eDeviceTest`：API 29/36 各 8/8、0 skip，覆盖成功、噪声拒绝、取消和 stderr flood。
+`mcpStdioStderrFloodIsKilledAtItsOwnCap` 让 server 写满 1,024 B 独立 stderr cap 后执行 `sleep 60`，要求在 15 秒内报告输出超限。`ProotJobE2eDeviceTest` 覆盖成功、噪声拒绝、取消和 stderr flood。
 
 ## Residual risk
 

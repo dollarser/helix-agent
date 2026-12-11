@@ -11,7 +11,7 @@ Affected modules: runtime/quickjs
 
 ## Impact
 
-The shared JSON validator runs at the client input, service input and client output boundaries. Recursive validation could throw instead of accepting valid bounded input, even though the JVM tests passed. The original Android group passed only 74/75.
+The shared JSON validator runs at the client input, service input and client output boundaries. Recursive validation could throw instead of accepting valid bounded input.
 
 ## Root cause
 
@@ -29,14 +29,7 @@ Reducing the depth limit would reject previously supported input and defeat the 
 
 ## Regression verification
 
-On API 34, 74 of 75 tests passed before the fix. The failing stack trace showed recursive calls in the parser. The same round-trip test was rerun after the fix.
-
-- QuickJS JVM 85/85, no skips/failures/errors.
-- API 29/34/36 module instrumentation each 75/75: 225/225, no skips, including the unchanged failing round-trip. Each installed test APK hash matches the same built artifact.
-- QuickJS Debug/Release Lint, root Spotless and Detekt pass.
-- Consumer/developer Debug/Release App APK builds pass; their four hashes are recorded. Those new App APKs have not been installed by this verification.
-
-The first static check reported TooManyFunctions and ReturnCount. Simplifying the parser cleared both findings without new suppressions.
+Run the unchanged QuickJS round-trip test on the Android runtime, including API 29, 34 and 36. Exercise deeply nested input through the parser and inspect the stack if the round trip fails.
 
 ## Residual risk
 

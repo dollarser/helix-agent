@@ -39,9 +39,10 @@ Codex 模型请求保留连接 20 秒、写入 20 秒；读取与总调用时间
 
 ## Regression verification
 
-执行入口：`scripts/debug/2026-09-10/verify-act-recovery.py`。限定文件格式化通过；`:provider:openai-responses:test --tests '*ResponsesStreamDecoderTest'` 28/28、`:app:testDeveloperDebugUnitTest --tests '*ChatHistoryBuilderTest'` 14/14；`:app:assembleDeveloperDebug :runtime:cli-app:assembleDebug` 通过。未启动或借用模拟器，未发送真实模型对话；构建成功不等于真实 Act 验收。
+使用 `scripts/debug/2026-09-10/verify-act-recovery.py` 定向运行 `ResponsesStreamDecoderTest` 与 `ChatHistoryBuilderTest`，分别检查流解码与历史重建，再编译 Developer 和 CLI Runtime。
 
-两包已覆盖安装至当前 OnePlus 6T，保留登录、网络设置和会话数据，启动成功。安装记录位于忽略目录 `build/debug/2026-09-10/act-recovery/install/`；未提交或推送共享工作树。
+- `:provider:openai-responses:test --tests '*ResponsesStreamDecoderTest'`
+- `:app:testDeveloperDebugUnitTest --tests '*ChatHistoryBuilderTest'`
 
 ## Residual risk
 

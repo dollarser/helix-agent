@@ -13,8 +13,7 @@ main 各工作线单独验证后，应用端 `code_javascript_run` 仍返回 `BI
 
 ## Impact
 
-QuickJS 库级测试通过不能证明主 APK 的隔离服务能够启动。真实应用的四项 JavaScript
-审批/执行/异常/串行化测试失败。合法的大图片无法按既有像素/字节限制归一化；
+QuickJS 库级测试通过不能证明主 APK 的隔离服务能够启动。隔离服务不可用时，真实应用中的 JavaScript 审批、执行、异常处理和串行化路径都受影响。合法的大图片无法按既有像素/字节限制归一化；
 renderer 退出无法成为可重试的 tab 错误。
 
 ## Root cause
@@ -50,12 +49,9 @@ WebView client 未实现 `onRenderProcessGone`；destroy 路径还创建了无 h
 
 ## Regression verification
 
-`CodeJavascriptRunDeviceTest` 的四项失败在修复后 consumer/API 36、developer/API 29
-均通过；最终完整矩阵见 [本轮验证报告](../evidence/development/main-merged-verification.md)。
-`ImageNormalizerDeviceTest.oversizedEncodedPngUsesTheDownscaleLadder` 使用固定随机图片，
-先证明旧代码 BUDGET_EXCEEDED，再在 API 29/36 证明缩图后成功；另两项覆盖 WebP 与 EXIF。
-`BrowserSecurityDeviceTest` 在 API 29/36 实际终止 renderer 并验证 retry 使用新 view。
-所有命令和完整复测统计集中于同一报告，不用构建结果代替功能验收。
+`CodeJavascriptRunDeviceTest` 检查脚本执行。`ImageNormalizerDeviceTest.oversizedEncodedPngUsesTheDownscaleLadder` 使用固定随机图片验证超预算时逐级缩图，同时覆盖 WebP 与 EXIF。`BrowserSecurityDeviceTest` 实际终止 renderer 并验证 retry 使用新 view。
+
+[本轮验证报告](../evidence/development/main-merged-verification.md)
 
 ## Residual risk
 

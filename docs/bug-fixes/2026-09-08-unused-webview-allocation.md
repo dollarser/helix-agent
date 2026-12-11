@@ -15,7 +15,7 @@ WebViewTabHost 在构造时无条件创建 WebView，即使调用者只销毁宿
 
 ## Root cause
 
-资源所有者 WebViewTabHost 没有把昂贵平台 View 的分配与实际使用绑定。两台旧实现各 240 次未使用宿主产生 480 个目标引用残留。平台 RFH 映射的候选机制和验证边界保存在原生追踪报告，App 无法通过 Java GC 替代其 DeleteWeakGlobalRef。
+资源所有者 WebViewTabHost 没有把昂贵平台 View 的分配与实际使用绑定。反复创建并销毁未使用的宿主，可观察到目标引用残留。平台 RFH 映射的候选机制和验证边界保存在原生追踪报告，App 无法通过 Java GC 替代其 DeleteWeakGlobalRef。
 
 ## Fix and invariants
 
@@ -27,7 +27,7 @@ WebViewTabHost 在构造时无条件创建 WebView，即使调用者只销毁宿
 
 ## Regression verification
 
-两台各 240 次旧/新宿主对照：目标残留 480→0；新 evaluate、正常导航与 HTTP 取消均目标残留 0，裸平台正对照仍残留。新增 unusedHostLifecycleNeverAllocatesOrResurrectsAWebView 与 firstUseAllocatesOnceAndDestroyDropsLateEvaluation；既有安全、renderer 退出、动作、snapshot、资源测试回归。精确结果见 HXA-158。
+对照裸平台、未使用的宿主与首次使用后的宿主，反复创建、销毁并检查 WebView 残留。`unusedHostLifecycleNeverAllocatesOrResurrectsAWebView` 与 `firstUseAllocatesOnceAndDestroyDropsLateEvaluation` 检查首次分配和迟到回调，同时覆盖 evaluate、导航、HTTP 取消、renderer 退出与快照。
 
 ## Residual risk
 

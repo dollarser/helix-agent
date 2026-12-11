@@ -27,7 +27,7 @@ Only checking liveJobs misses pending work. Deleting a queued record loses the o
 
 ## Regression verification
 
-On API29 the new queued-job test failed before the fix: expected CANCELLED but observed SUCCEEDED. After the fix API29/36 each passed all 11 ProotJobRunnerDeviceTest methods. The new test queues behind a sleeping job, cancels while PENDING, and verifies both CANCELLED and absence of the command-created file. Evidence: build/main-verification/proot-pending-cancel-red-api29.log and proot-pending-cancel-emulator-5596.log / proot-pending-cancel-emulator-5598.log. Runtime/test builds, Spotless and Detekt passed.
+In `ProotJobRunnerDeviceTest`, queue behind a sleeping job, cancel while PENDING and check both CANCELLED and absence of the command-created file.
 
 ## Residual risk
 

@@ -27,15 +27,11 @@ Changing the Provider default to match each session would mutate other sessions.
 
 ## Regression verification
 
-CliGoalProcessKillDeviceTest and run-cli-goal-process-kill.py cover production Goal/Chat/subscription adapter and independent Runtime with an account-free DEBUG wait model. API29/36 times CODEX/CLAUDE/GROK/COPILOT passed 8/8 actual main-process kills and 16 recovery checks. The original binding/request hash survives, no new cli.job_prepared entry appears, Goal remains PAUSED, budget is not refunded, and explicit original-Job cancellation/reconciliation ends CANCELLED. Evidence: build/main-verification/cli-goal-binding-summary.json with matching main/test/Runtime APK hashes.
-
-The Runtime OOM occurred during TLS certificate initialization. The test restored its model, profile, mode and budget settings and preserved Runtime data and credentials.
-
-Consumer JVM295/295, developer307/307 and CLI Runtime102/102 passed, zero skips. Root lintDebug, Spotless, Detekt and applicable builds passed; cli-binding-host-summary.json, cli-binding-final-host.log and cli-lazy-runtime-host.log retain the evidence. These results do not refresh all earlier APK matrices.
+`CliGoalProcessKillDeviceTest` and `run-cli-goal-process-kill.py` use an account-free DEBUG wait model with the production Goal, Chat, subscription adapter and independent Runtime. Kill the main process with an active Job. Check that the original binding and request hash survive, no new `cli.job_prepared` appears, Goal stays PAUSED and budget stays charged. Cancel and reconcile the original Job, then restore the fixture settings.
 
 ## Residual risk
 
-The CLI Goal matrix proves initial requests select helix-fixture-wait while the Provider default is helix-fixture. The dedicated differing-model and legacy-null-model regressions now each validate all three outgoing requests (initial plus two tool backfills), including the existing duplicate-wire-ID execution/result assertions. Full AttachmentE2eDeviceTest passed 28 tests on each API29/36 and consumer/developer combination (112/112, zero skips), with matching installed artifact hashes per group in session-model-backfill-summary.json. Earlier first-run failures also encountered Runtime OOM; they are not attributed solely to model selection.
+Set the Provider default to `helix-fixture` and the selected model to `helix-fixture-wait`. Check both a differing selection and a legacy null model on the initial request and two tool backfills, including duplicate-wire-ID execution and result assertions. Runtime OOM is a separate failure mode.
 
 ## Related records
 

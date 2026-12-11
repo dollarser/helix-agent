@@ -27,9 +27,7 @@ Making the test wait for recovery before opening the screen would hide the produ
 
 ## Regression verification
 
-RecoveryPublicationDeviceTest opens a CREATED conversation, commits INTERRUPTED, invokes the production notification and confirms that the recovery entry appears and sending state clears. API29/36 passed1/1 each. The original result UI fixture was then repeated across three result handoff boundaries on both APIs:6 actual main-process kills and12 recoveries passed, using production ChatScreen query/recover buttons and asserting HELIX_OK while Turn/modelCall remain INTERRUPTED.
-
-Evidence: build/main-verification/recovery-publication-api29.log, recovery-publication-api36.log and cli-result-ui-final-api*-*/. Original API36 timeout and scoped fixture cleanup remain in cli-result-ui-api36-fetched/ and cli-result-ui-api36-failed-cleanup.log. Two Consumer JVM external Connector HTTP read timeouts remain in the earlier logs; a serial full Consumer rerun passed300/300 and Developer passed312/312, zero skips. Their network root cause is not claimed. Builds, root lintDebug, Spotless and Detekt passed their tasks; an intermediate misplaced KDoc was corrected without suppressing the rule.
+`RecoveryPublicationDeviceTest` opens a CREATED conversation, commits INTERRUPTED and triggers the production notification. Check that the recovery entry appears and sending clears. Kill the main process at the result handoff boundaries, use the production ChatScreen query/recover buttons and check HELIX_OK while Turn and ModelCall remain INTERRUPTED.
 
 ## Residual risk
 

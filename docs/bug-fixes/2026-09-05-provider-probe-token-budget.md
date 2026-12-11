@@ -7,7 +7,7 @@ Affected modules: provider:api, app
 
 ## Problem
 
-SGLang 真实 UI 连接测试偶发在最小工具调用阶段失败；此前 API 29 同一服务通过。
+SGLang 真实 UI 连接测试偶发在最小工具调用阶段失败。
 
 ## Impact
 
@@ -15,7 +15,7 @@ SGLang 真实 UI 连接测试偶发在最小工具调用阶段失败；此前 AP
 
 ## Root cause
 
-工具探测默认仅 64 output tokens，思考与 ToolCall 共用预算。独立 Stream 请求前 9 次完成，随后一次 finish_reason=length、completion_tokens=64，证明不依赖 Android UI 或 Helix parser 也能复现。
+工具探测默认仅 64 output tokens，思考与 ToolCall 共用预算。独立 Stream 请求也可能返回  finish_reason=length、completion_tokens=64，证明不依赖 Android UI 或 Helix parser 也能复现。
 
 ## Fix and invariants
 
@@ -27,14 +27,7 @@ SGLang 真实 UI 连接测试偶发在最小工具调用阶段失败；此前 AP
 
 ## Regression verification
 
-同一独立流式请求在 256-token 预算下 10/10 tool_calls。CapabilityProbeTest.boundedReasoningCanFinishAToolProbeButTruncatedCallsStillFail 验证短预算仍失败、默认预算可完成；两台真实 UI 完整结果见验证报告。
-
-### 2026-09-06 Responses 复核
-
-完整文件评测在 phase 3 复现相同类别问题：文本/视觉探测仍只有 16 tokens。
-独立 Responses SSE 在 16 时返回 `status=incomplete`、`max_output_tokens`；256 时完成并返回 ok。
-文本/视觉探测预算也调整为 256，保持截断错误失败，增加不足预算与默认预算的回归对照。
-实际 Android 全链路结果继续记入 M10 收尾记录。
+`CapabilityProbeTest.boundedReasoningCanFinishAToolProbeButTruncatedCallsStillFail` 对照短预算与默认预算，检查完整工具调用和截断错误。对文本、视觉探测使用独立 Responses SSE 请求，对照 16 与 256 tokens，区分 `status=incomplete`、`max_output_tokens` 和完整响应。
 
 ## Residual risk
 

@@ -34,9 +34,7 @@ host runner 随后启动新进程读取真实生产诊断预览。
 
 ## Regression verification
 
-API 34/36 `scripts/accept-hxa104-process-death.py` crash 阶段通过：
-系统 CRASH 与新进程类型/hash/时间窗口、正文排除同时满足。
-另以真实 input dispatch timeout 和系统关闭对话框验证 ANR，未把 force-stop reason 当作 ANR。
+用 `scripts/accept-hxa104-process-death.py` 的 crash 阶段对照系统 CRASH 与新进程记录的类型、hash、时间窗口，并检查正文排除。用真实 input dispatch timeout 和系统关闭对话框验证 ANR，区分 force-stop reason。
 
 ## Residual risk
 

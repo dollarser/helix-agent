@@ -27,9 +27,7 @@ Increasing the cap merely postpones exhaustion. Removing all terminal records co
 
 ## Regression verification
 
-CodexJournalRetentionTest first produced two assertion failures with valid record fixtures, then passed after the fix. It covers oldest acknowledged eviction at capacity and expired acknowledged cleanup while preserving fresh and unacknowledged records. The existing full-unacknowledged-cap rejection test also passes. CLI Runtime104/104 and Client30/30 JVM tests passed, zero skips, with forced execution; Runtime build, root lintDebug, Spotless and Detekt passed. Logs: build/main-verification/cli-journal-retention-valid-red.log and cli-journal-retention-green.log. An earlier invalid test fixture failure is retained separately in cli-journal-retention-red.log.
-
-After installing the fixed Runtime on both previously full emulators, all four adapters completed production Goal successful-result recovery: 8 host SIGKILLs and16 recoveries. The running CODEX branch additionally passed2 kills/4 recoveries. Evidence: build/main-verification/cli-goal-success-summary.json; installed APK hashes are included. Models are debug synthetic fixtures, with no paid-account or remote-model invocation.
+`CodexJournalRetentionTest` fills the journal and checks oldest acknowledged eviction, expiry cleanup, preservation of fresh and unacknowledged records, and rejection at an all-unacknowledged cap. Use synthetic debug models to kill the owner during a running Job and after a successful result, then recover through the production Goal path.
 
 ## Residual risk
 

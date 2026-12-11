@@ -27,7 +27,7 @@ Cancelling on every unbind breaks normal cold query/polling. Keeping a started s
 
 ## Regression verification
 
-API29/36 each ran a production Goal/Chat/Dispatcher/approval/PRoot job and SIGKILLed the App after guest execution started. Host-side journal inspection proved CANCELLED before restarting App. Each then passed two restart/recovery phases with unchanged model request count and original job identity. Evidence: build/main-verification/proot-owner-death-emulator-5596/result.json and proot-owner-death-emulator-5598/result.json. Root lintDebug, Spotless, Detekt, Runtime/App/test builds and Client/IPC JVM tasks passed.
+Run the production Goal/Chat/Dispatcher/approval/PRoot path and kill the App after guest execution starts. Inspect the Runtime journal for CANCELLED before restarting the App. Across repeated restarts, compare the original Job identity and model request count.
 
 ## Residual risk
 

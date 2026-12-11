@@ -7,7 +7,7 @@ Affected modules: provider:anthropic（影响共享 ModelEvent usage 的 Turn/Go
 
 ## Problem
 
-真实 Goal 完成矩阵中，API 29/36 的 Anthropic Messages 两次模型调用仅记录 769/834 token，而同模型其他协议约 19,000。完成状态、真实文件和审批流程通过，但计量差异不能视为正确预算验收。
+使用缓存的 Anthropic Messages 调用在 Goal 用量记录中明显少计了输入 token。完成状态、真实文件和审批流程通过，但计量差异不能视为正确预算验收。
 
 ## Impact
 
@@ -29,10 +29,7 @@ AnthropicUsage 统一计算完整输入量并交给原 ModelEvent.Usage 和共�
 
 ## Regression verification
 
-JDK 17，`./gradlew :provider:anthropic:test :core:agent:test :app:testConsumerDebugUnitTest :app:testDeveloperDebugUnitTest -I build/main-verification/force-tests.gradle --max-workers=1`（既有 Connector 环境）强制执行 78/184/308/326，共 896 项，0 失败/错误/跳过。新增 AnthropicUsageTest 覆盖缓存读/写、全缓存、未缓存、细分不重复、畸形字段、溢出及真实 SSE decoder 终态 Usage。
-
-Developer App/test APK、Spotless、Detekt 通过。API 29/36 的 GoalRealCompletionUiTest 使用本地 SGLang Qwen3.8-27B、Anthropic Messages，真实 UI 创建/绑定/Continue/审批写入/完成各 1 项通过；仍为两次模型调用/一次工具调用，token 变为 19,067/19,107。
-
+`AnthropicUsageTest` 涵盖缓存读写、全缓存、未缓存、细分不重复、畸形字段、溢出及真实 SSE decoder 的终态 Usage。`GoalRealCompletionUiTest` 通过本地 SGLang 的 Anthropic Messages 接口，从 UI 创建、绑定、Continue、审批写入到完成，核对模型及工具计数和 token 计账。
 
 ## Residual risk
 

@@ -32,9 +32,7 @@ HXA-190/191 所有者授权：精简审批、工具详情默认收起、改善�
 
 ## Regression verification
 
-`scripts/debug/2026-09-10/verify-agent-file-ux.py`：限定文件格式、运行配置迁移/上下文引用与文件工具 JVM 回归、developer 构建。审批设备用例已更新为先检查默认折叠再展开验证完整参数；未运行模拟器或真实模型任务。真实文件写入和审批体验由所有者人工验收。
-
-实际结果：RunControlStoreTest 6/6、ChatEnvironmentContextTest 1/1、WriteToolTest 15/15、FilesMetaToolsTest 19/19，共 41 项通过；限定格式化、developer 构建及 `git diff --check` 通过。主 App 已覆盖安装当前真机，保留登录和会话数据；未修改订阅组件或提交推送。
+`verify-agent-file-ux.py` 检查运行配置迁移、上下文引用与文件工具。用 `RunControlStoreTest`、`ChatEnvironmentContextTest`、`WriteToolTest` 和 `FilesMetaToolsTest` 覆盖主机路径；设备审批用例先检查默认折叠，再展开核对完整参数。
 
 ## Residual risk
 

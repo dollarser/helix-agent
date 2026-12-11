@@ -27,7 +27,7 @@ Retrying the command could repeat effects. Returning a manifest before persisten
 
 ## Regression verification
 
-A real runner command receives a read-only initial output PFD. API29 before the fix returned FAILED instead of expected SUCCEEDED. API29/36 after the fix each passed 13/13 runner tests. The new test checks successful exit, empty initial destination, equality of fetched and queried records, archive manifest verification and original stdout. Evidence: build/main-verification/proot-delivery-summary.json, proot-delivery-red-api29.log, and proot-delivery-emulator-5596.log / proot-delivery-emulator-5598.log. Runtime/test APK builds, Spotless, Detekt and root lintDebug passed in proot-delivery-final-build.log.
+Supply a read-only initial output PFD to a real runner command. Check successful exit, empty initial destination, equality of fetched and queried records, archive manifest and original stdout.
 
 ## Residual risk
 
