@@ -146,6 +146,37 @@ class ContextCompactionPreflightTest {
             assertEquals(blocked.failure, fixture.round.prepare(original).failure)
         }
 
+    @Test fun calibratedInputJustAboveHardWindowCannotDeferToOrdinaryRequest() =
+        runBlocking {
+            val request = PreflightFixture(targetRows(), 10195).request()
+            val window = request.inputTokens() + request.maxOutputTokens
+            val fixture = PreflightFixture(targetRows(), 10195, window = window)
+            assertOrdinary(fixture.round.prepare(request), request)
+            val previous = request.copy(messages = request.messages + ModelMessage(ModelRole.USER, "next"))
+            fixture.round.observe(previous, previous.inputTokens() + 1)
+            val blocked = fixture.round.prepare(request)
+            assertNull(blocked.request)
+            assertEquals("CONTEXT_WINDOW_LIMIT", blocked.failure?.errorCode)
+        }
+
+    @Test fun manualAndAutomaticPlanningRequireTheCheckpointActuallyPresentInHistory() =
+        runBlocking {
+            for (manual in listOf(false, true)) {
+                val fixture = PreflightFixture(sourceRows(), 8276, manual = manual)
+                fixture.inputFloor = 13_108
+                fixture.checkpoint = ContextCheckpoint(0, "Persisted notes")
+                val request = fixture.request()
+                val summary = fixture.summaries.summaryMessage(requireNotNull(fixture.checkpoint))
+                val history = listOf(request.messages.first(), summary) + request.messages.drop(1)
+                val valid = request.copy(messages = history)
+                assertNotNull(fixture.plan(valid))
+                val changed = history.toMutableList().apply { this[1] = summary.copy(text = "Different notes") }
+                val blocked = fixture.round.prepare(valid.copy(messages = changed))
+                assertNull(blocked.request)
+                assertEquals("CONTEXT_NOT_COMPACTABLE", blocked.failure?.errorCode)
+            }
+        }
+
     @Test fun disabledAutomaticCompactionDoesNotTurnPressureIntoAMaintenanceRequest() =
         runBlocking {
             val fixture = PreflightFixture(sourceRows(), 8276, autoCompact = false)
@@ -198,6 +229,7 @@ private class PreflightFixture(
     window: Long = 16384,
 ) {
     val settings = ProviderContextSettings(manualWindow = window, autoCompact = autoCompact)
+    var checkpoint: ContextCheckpoint? = null
     var inputFloor = 0L
     private val emptyFrameBytes =
         TokenEstimator.utf8Bytes(ContextSummaryFormat("Summarize.", "").summaryMessage(ContextCheckpoint(6, "")).text)
@@ -218,7 +250,7 @@ private class PreflightFixture(
 
     fun plan(request: TurnContextRequest) = compiler.plan(snapshot(), request, settings, true)
 
-    private fun snapshot() = ContextSourceSnapshot(rows, null, "current", null, inputFloor)
+    private fun snapshot() = ContextSourceSnapshot(rows, checkpoint, "current", null, inputFloor)
 
     fun request(): TurnContextRequest {
         val prefix = "{\"type\":\"object\",\"description\":\""

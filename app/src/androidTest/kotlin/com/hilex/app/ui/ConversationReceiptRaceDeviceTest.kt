@@ -246,7 +246,7 @@ class ConversationReceiptRaceDeviceTest {
         }
 
     @Test
-    fun attachmentMessageEditPreservesBindingsAndDoesNotSendAgain() =
+    fun cancellingAttachmentMessageEditPreservesBindingsAndDoesNotSendAgain() =
         runBlocking {
             compose.resetDeterministicUiState()
             val container = compose.container()
@@ -320,15 +320,15 @@ class ConversationReceiptRaceDeviceTest {
                     val bindings = storage.messageAttachments.listByMessage(target)
                     val before = storage.messages.resolve(target)
                     compose.onNodeWithTag("message-edit-input").performTextReplacement(REVISED_TEXT)
-                    compose.onNodeWithTag("message-edit-save").performClick()
+                    compose.onNodeWithTag("message-edit-save").assertDoesNotExist()
+                    compose.onNodeWithTag("message-edit-cancel").performClick()
                     compose.waitUntil(WAIT_MILLIS) {
                         compose.onAllNodesWithTag("message-edit-input").fetchSemanticsNodes().isEmpty()
                     }
-                    val edited = storage.messages.resolve(target)
-                    assertEquals(before.turnId, edited.turnId)
-                    assertEquals(before.supersededBy, edited.supersededBy)
+                    assertTrue(bindings.isNotEmpty())
+                    assertEquals(before, storage.messages.resolve(target))
                     assertEquals(bindings, storage.messageAttachments.listByMessage(target))
-                    assertTrue(storage.messages.readContent(edited)?.contains(REVISED_TEXT) == true)
+                    assertTrue(storage.messages.readContent(before)?.contains(ORIGINAL_TEXT) == true)
                     assertEquals(1, storage.turns.listBySession(session).size)
                     assertNull(chat.screen.value.pendingDisclosure)
                     assertNull(chat.loadComposerDraft(session))

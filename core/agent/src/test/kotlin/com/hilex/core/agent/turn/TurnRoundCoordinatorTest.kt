@@ -6,7 +6,9 @@ import com.hilex.core.agent.PromptSnapshot
 import com.hilex.core.agent.ResponseInputBoundary
 import com.hilex.core.agent.TurnMessageDraft
 import com.hilex.core.agent.TurnTerminalCheckpoint
+import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
 import com.hilex.core.model.ModelRole
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,36 @@ class TurnRoundCoordinatorTest {
         store.fail = null
         kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
         assertTrue(coordinator.terminalCheckpoint().summaryStream)
+    }
+
+    @Test fun replacementPublishesNewIdentityAndEmptyStreamOnlyAfterHandoffCommits() {
+        val store = FakeStore().apply { fail = "retry" }
+        val round = coordinator(store)
+        val stream = kotlinx.coroutines.runBlocking { round.beginModelStream() }
+        stream.apply(ModelEvent.TextDelta("draft"))
+        stream.apply(ModelEvent.Usage(4, 2))
+        stream.apply(
+            ModelEvent.Error(
+                ModelErrorCode.PROTOCOL,
+                true,
+                ModelFailureDiagnostic(
+                    ModelFailureDiagnostic.Stage.STREAM,
+                    ModelFailureDiagnostic.Reason.MISSING_TERMINAL,
+                ),
+            ),
+        )
+        val prior = round.terminalCheckpoint()
+        assertThrows(IllegalStateException::class.java) {
+            kotlinx.coroutines.runBlocking { round.retryModelStream("replacement") }
+        }
+        assertEquals(prior, round.terminalCheckpoint())
+        store.fail = null
+        kotlinx.coroutines.runBlocking { round.retryModelStream("replacement") }
+        assertEquals(prior, store.retried)
+        assertEquals(TurnState.WAITING_MODEL, round.snapshot().phase)
+        assertEquals("replacement", round.snapshot().modelCallId)
+        assertEquals("", round.currentStream().text)
+        assertEquals(null, round.currentStream().usageJson)
     }
 
     @Test fun failedModelToolCommitDoesNotCloseTheLiveModelCall() {
@@ -81,6 +113,30 @@ class TurnRoundCoordinatorTest {
         assertEquals(listOf("first", "second"), checkpoint.batchCalls.keys.toList())
         coordinator.markRuntimeParked(checkpoint.reviewCallIds)
         assertEquals(TurnState.NEEDS_REVIEW, coordinator.snapshot().phase)
+    }
+
+    @Test fun liveInspectionRequiresAllUnknownIdsInOriginalOrderBeforeCommit() {
+        val store = FakeStore()
+        val coordinator = coordinator(store)
+        kotlinx.coroutines.runBlocking {
+            coordinator.beginModelStream()
+            coordinator.beginToolBatch(listOf("first", "second", "third"))
+            coordinator.commitModelToolStep("[]")
+        }
+        coordinator.settleBatchCall("third", true)
+        coordinator.settleBatchCall("second", false)
+        coordinator.settleBatchCall("first", true)
+        val messages = listOf("first", "second", "third").map { TurnMessageDraft(ModelRole.TOOL, "tool_result", it) }
+        for (ids in listOf(listOf("third"), listOf("third", "first"), listOf("first", "second", "third"))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                kotlinx.coroutines.runBlocking { coordinator.openNextModelCall(messages, "next", ids) }
+            }
+        }
+        assertFalse("next" in store.events)
+        kotlinx.coroutines.runBlocking { coordinator.openNextModelCall(messages, "next", listOf("first", "third")) }
+        assertEquals(messages, store.collected)
+        assertEquals(TurnState.WAITING_MODEL, coordinator.snapshot().phase)
+        assertEquals("next", coordinator.snapshot().modelCallId)
     }
 
     @Test fun responseReviewKeepsOriginalAnswerAndAdvancesOnlyOnCommit() {
@@ -160,10 +216,15 @@ class TurnRoundCoordinatorTest {
             toolCallsJson: String,
         ) = commit("tool-step")
 
-        override fun retryEmptyModelStream(
+        var retried: TurnTerminalCheckpoint? = null
+
+        override fun retryModelStream(
             checkpoint: TurnTerminalCheckpoint,
             nextModelCallId: String,
-        ) = commit("retry")
+        ) {
+            commit("retry")
+            retried = checkpoint
+        }
 
         override fun openNextModelCall(
             checkpoint: TurnTerminalCheckpoint,
@@ -225,9 +286,7 @@ class TurnRoundCoordinatorTest {
             checkpoint: TurnTerminalCheckpoint,
             plan: ContextCompactionPlan,
             nextModelCallId: String?,
-            notice: String?,
             failureReason: String?,
-            saveSummary: Boolean,
         ) = commit("compaction")
     }
 }

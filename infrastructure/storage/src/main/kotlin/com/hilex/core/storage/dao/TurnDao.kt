@@ -99,7 +99,8 @@ interface TurnDao {
     @Query(
         "SELECT t.id AS turnId, s.title, b.runId, r.goalId, r.outcome AS goalOutcome, " +
             "EXISTS(SELECT 1 FROM tool_calls c WHERE c.turnId = t.id AND c.state = 'AWAITING_APPROVAL') " +
-            "AS awaitingApproval FROM turns t JOIN sessions s ON s.id = t.sessionId " +
+            "AS awaitingApproval, EXISTS(SELECT 1 FROM tool_calls c WHERE c.turnId = t.id AND c.state = 'RUNNING') " +
+            "AS executingTool FROM turns t JOIN sessions s ON s.id = t.sessionId " +
             "LEFT JOIN goal_turn_bindings b ON b.turnId = t.id LEFT JOIN goal_runs r ON r.id = b.runId " +
             "WHERE t.id IN (:ids)",
     )

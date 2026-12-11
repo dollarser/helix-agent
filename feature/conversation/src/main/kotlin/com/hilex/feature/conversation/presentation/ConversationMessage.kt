@@ -88,7 +88,6 @@ fun MessageRow(
     onEdit: ((String) -> Unit)? = null,
     onRegenerate: ((String) -> Unit)? = null,
     onSaveReply: ((String) -> Unit)? = null,
-    onOpenTaskResult: ((String) -> Unit)? = null,
     searchQuery: String? = null,
     isCurrentMatch: Boolean = false,
     readAloud: Boolean = true,
@@ -136,7 +135,6 @@ fun MessageRow(
             ) {
                 Column {
                     imageContent()
-                    MessageHistoryNotice(message)
                     referenceContent(message)
                     val bodyModifier =
                         Modifier
@@ -174,7 +172,7 @@ fun MessageRow(
                     }
                 }
             }
-            MessageInterruptionNotice(message, onOpenTaskResult)
+            AssistantRecoveryNotice(message)
             if (actionsVisible) {
                 LaunchedEffect(message.id) {
                     androidx.compose.runtime.withFrameNanos { }
@@ -310,24 +308,4 @@ fun TurnOperations(
             }
         }
     }
-}
-
-@Composable
-@Suppress("FunctionName")
-private fun MessageHistoryNotice(message: MessageUi) {
-    if (message.role != "assistant") return
-    val text =
-        when (message.historyContext) {
-            MessageHistoryContext.CURRENT -> return
-            MessageHistoryContext.BEFORE_EDIT -> R.string.message_edit_stale_reply
-            MessageHistoryContext.UNAVAILABLE -> R.string.message_edit_history_unavailable
-        }
-    Text(
-        stringResource(text),
-        Modifier
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .testTag("message-history-context-${message.id}"),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

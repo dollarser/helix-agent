@@ -1,14 +1,10 @@
 package com.hilex.app.review
 
 import com.hilex.core.agent.runtime.TurnEngine
-import com.hilex.core.agent.turn.ReviewResolutionCommand
-import com.hilex.core.agent.turn.ToolReviewSubmission
-import com.hilex.core.agent.turn.TurnReviewResolutionResult
 import com.hilex.core.model.Clock
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.ToolEffectReviewDecision
-import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.ToolCallReviewEntity
 import com.hilex.core.storage.repository.ToolCallRepository
@@ -71,16 +67,4 @@ class ToolEffectReviewService internal constructor(
         decision: ToolEffectReviewDecision,
         reviewedAt: Long = clock.now().toEpochMilli(),
     ): ToolCallReviewEntity = toolCallReviewRepository.review(toolCallId, decision, reviewedAt)
-
-    suspend fun resolveTurnReview(
-        turnId: String,
-        expectedTurnState: TurnState? = null,
-        clientActionId: String,
-        submissions: List<ToolReviewSubmission> = emptyList(),
-    ): TurnReviewResolutionResult {
-        val engine = checkNotNull(turnEngine) { "review lifecycle mutation requires TurnEngine" }
-        return engine.resolveReview(
-            ReviewResolutionCommand(turnId, clientActionId, expectedTurnState, submissions),
-        )
-    }
 }

@@ -1,6 +1,5 @@
 package com.hilex.app.agent
 
-import com.hilex.app.R
 import com.hilex.app.infrastructure.agent.TurnRuntimeAccounting
 import com.hilex.app.provider.ProviderService
 import com.hilex.core.agent.AgentLoop
@@ -11,8 +10,6 @@ import com.hilex.core.agent.AgentToolGateway
 import com.hilex.core.agent.ContextCommands
 import com.hilex.core.agent.ContextCompactionCycles
 import com.hilex.core.agent.LoopExecutionControl
-import com.hilex.core.agent.LoopNotice
-import com.hilex.core.agent.LoopNotices
 import com.hilex.core.agent.RunControlConfig
 import com.hilex.core.agent.ToolMessageMaterializer
 import com.hilex.core.agent.TurnContextAssembler
@@ -43,9 +40,8 @@ internal class AgentLoopHost(
     private val clock: Clock,
     private val idGenerator: () -> String,
     private val liveHandles: TurnExecutionHandles,
-    strings: (Int, Array<out Any>) -> String,
     refreshScreen: () -> Unit,
-    onTextChanged: (String, String) -> Unit,
+    onTextChanged: (String, String, String) -> Unit,
     private val plugins: com.hilex.extensions.plugin.PluginRegistry? = null,
     private val inputDelivery: TurnInputDelivery? = null,
     private val beforeModelStream: (suspend (String, String, ProviderDescriptor, ModelRequest) -> Unit)? = null,
@@ -104,21 +100,11 @@ internal class AgentLoopHost(
 
                     override fun isCancelled(turnId: String) = liveHandles.cancelSignal(turnId)?.isCancelled() == true
                 },
-            notices =
-                LoopNotices { notice ->
-                    strings(
-                        when (notice) {
-                            LoopNotice.COMPACTED -> R.string.context_compacted
-                            LoopNotice.COMPACTION_UNCHANGED -> R.string.context_compaction_unchanged
-                        },
-                        emptyArray(),
-                    )
-                },
             events =
                 AgentLoopEvents { event ->
                     when (event) {
                         AgentLoopEvent.Refresh -> refreshScreen()
-                        is AgentLoopEvent.TextChanged -> onTextChanged(event.turnId, event.text)
+                        is AgentLoopEvent.TextChanged -> onTextChanged(event.turnId, event.modelCallId, event.text)
                     }
                 },
             clock = clock,
@@ -232,7 +218,7 @@ private fun reviewEvidenceBinding(
 }
 
 /** CompactManifestCodec stores exposed name, canonical name, version, hash, owner, revision and incarnation. */
-private fun exposedOwnerNames(
+internal fun exposedOwnerNames(
     manifest: String?,
     owner: String,
 ): Set<String> {

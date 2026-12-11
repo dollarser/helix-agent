@@ -1,13 +1,20 @@
 package com.hilex.app.chat
 
 import com.hilex.app.goal.GoalLifecycleTools
+import com.hilex.core.agent.ModePolicy
+import com.hilex.core.agent.ToolModeProfile
+import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
+import com.hilex.runtime.quickjs.tool.CodeJavascriptRunTool
+import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
+import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolOrigin
+import com.hilex.tools.framework.ToolRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +38,20 @@ class ModelToolExposureOrderTest {
             "ui_gesture",
             "device_open_url",
         )
+
+    @Test fun planExcludesRegisteredJavascriptToolButKeepsReadTool() {
+        val registry = ToolRegistry()
+        val executor =
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): Nothing = error("Exposure must not execute tools")
+            }
+        val read = registry.register(descriptor("read"), executor)
+        val javascript = registry.register(CodeJavascriptRunTool.descriptor(), executor)
+        val registered = registry.all()
+        assertEquals(setOf(read, javascript), registered.toSet())
+        val planView = ModePolicy.filterTools(AgentMode.PLAN, registered, false) { ToolModeProfile(it.operationClass) }
+        assertEquals(listOf(read), planView)
+    }
 
     @Test fun essentialBuiltInsSurviveTheModelToolLimit() {
         val optional = (0 until 80).map { descriptor("optional_$it") }

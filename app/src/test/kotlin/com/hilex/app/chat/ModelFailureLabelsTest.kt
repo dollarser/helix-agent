@@ -44,7 +44,7 @@ class ModelFailureLabelsTest {
         ModelFailureLabels.format(
             "TRANSPORT",
             "base",
-            """{"recoveryDecision":"PARTIAL_OR_TERMINAL_STREAM"}""",
+            """{"hasText":true,"recoveryDecision":"RETRY_LIMIT_REACHED"}""",
             strings,
         )
         assertTrue(rendered.contains(R.string.model_response_interrupted))

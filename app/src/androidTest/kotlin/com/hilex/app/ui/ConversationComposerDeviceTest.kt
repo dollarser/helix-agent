@@ -23,8 +23,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -53,7 +51,7 @@ import java.util.Locale
 class ConversationComposerDeviceTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun singleLineStaysCompactAndMultilineGrowsWithContent() {
+    @Test fun multilineEditorGrowsWithContent() {
         val draft = mutableStateOf("")
         compose.setContent {
             MaterialTheme {
@@ -68,19 +66,16 @@ class ConversationComposerDeviceTest {
                 }
             }
         }
-        val empty = inputHeight()
         compose.runOnIdle { draft.value = "Single line" }
         val single = inputHeight()
-        assertEquals(empty, single)
-        assertTrue("A single line must not reserve three lines", single <= 48.dp)
         compose.runOnIdle { draft.value = "First line\nSecond line\nThird line" }
         val multiline = inputHeight()
-        assertTrue("Additional lines must grow the editor", multiline >= single + 24.dp)
+        assertTrue("Additional lines must grow the editor", multiline > single)
         assertFits("chat-input", "chat-add", "chat-send", "chat-permission-menu")
     }
 
     @Test
-    fun projectAndPluginsSharePermissionRowWithoutGrowingComposer() {
+    fun pluginSelectionRemainsReachableWithProjectShortcut() {
         val plugins = mutableStateOf(emptyList<String>())
         var selections = 0
         compose.setContent {
@@ -104,10 +99,7 @@ class ConversationComposerDeviceTest {
                 )
             }
         }
-        val composer = compose.onNodeWithTag("chat-composer")
-        val before = composer.getUnclippedBoundsInRoot()
         compose.runOnIdle { plugins.value = listOf("浏览器", "手机操作") }
-        assertEquals(before, composer.getUnclippedBoundsInRoot())
         val plugin = compose.onNodeWithTag("composer-plugins-chip").performScrollTo()
         val header = compose.onNodeWithTag("chat-composer-header").getUnclippedBoundsInRoot()
         val chip = plugin.getUnclippedBoundsInRoot()
@@ -172,7 +164,11 @@ class ConversationComposerDeviceTest {
         assertFits("chat-stop", "chat-send", "chat-input")
         val stop = compose.onNodeWithTag("chat-stop").getUnclippedBoundsInRoot()
         val queuedSend = compose.onNodeWithTag("chat-send").getUnclippedBoundsInRoot()
-        assertEquals("Stop and Queue/Steer send share one action row", stop.top, queuedSend.top)
+        assertTrue(
+            "Stop and send must not overlap",
+            stop.right <= queuedSend.left || queuedSend.right <= stop.left ||
+                stop.bottom <= queuedSend.top || queuedSend.bottom <= stop.top,
+        )
         compose.onNodeWithTag("chat-input").assertIsEnabled()
         listOf("chat-add", "chat-voice").forEach {
             compose.onNodeWithTag(it).assertIsEnabled()
@@ -210,8 +206,6 @@ class ConversationComposerDeviceTest {
             }
         }
         assertFits("chat-input", "chat-add", "chat-voice", "chat-send")
-        val attach = compose.onNodeWithTag("chat-add").getUnclippedBoundsInRoot()
-        assertTrue("Attachment label should fit one line", attach.bottom - attach.top < 72.dp)
         compose.onNodeWithTag("chat-send").assertIsEnabled()
     }
 

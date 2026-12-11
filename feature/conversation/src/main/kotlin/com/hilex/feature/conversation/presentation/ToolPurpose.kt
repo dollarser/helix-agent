@@ -183,7 +183,10 @@ object ToolPurpose {
             when (tool) {
                 "documents_html_to_pdf" -> listOf("filename")
                 "documents_edit" -> listOfNotNull(officeEditTargetField(fields))
-                else -> listOf("destination", "path", "source", "packageName", "url", "query", "tabId", "name")
+                "skills_read_resource", "skills_run" -> listOf("path", "name", "skill")
+                "skills_read", "skills_scripts" -> listOf("name", "skill")
+                "skills_enable", "skills_disable", "skills_remove" -> listOf("name")
+                else -> listOf("destination", "path", "source", "packageName", "url", "query", "name")
             }
         return if (tool == "documents_html_to_pdf" && "filename" !in fields) {
             "scope:app:output/"

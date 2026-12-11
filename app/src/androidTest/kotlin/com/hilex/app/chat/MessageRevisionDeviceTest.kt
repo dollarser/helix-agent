@@ -23,6 +23,7 @@ import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.content.ContentRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -63,9 +64,31 @@ class MessageRevisionDeviceTest {
             assertEquals("wrong answer", storage.messages.readContent(storage.messages.resolve("answer")))
             assertEquals(2, storage.turns.listBySession("s").size)
             assertEquals(1, storage.sessions.list().size)
+            assertTrue(
+                storage.sessionSearch
+                    .search("wrong input")
+                    .hits
+                    .isEmpty(),
+            )
+            assertTrue(
+                storage.sessionSearch
+                    .search("correct input")
+                    .hits
+                    .isNotEmpty(),
+            )
+            val reply = storage.messages.append("reply", "s", "edit", "ASSISTANT", "TEXT", "new reply")
+            SessionFork(storage).create("s", reply.id, "branch", "Revised branch", 2)
+            assertEquals(
+                listOf("keep prefix", "correct input", "new reply"),
+                storage.messages
+                    .listBySession("branch")
+                    .filter { it.kind == "TEXT" }
+                    .map { storage.messages.readContent(it) },
+            )
+            assertTrue(storage.turns.listBySession("branch").isEmpty())
         }
 
-    @Test fun staleEarlierTargetAndRunningTurnLeaveAllHistoryUnchanged() =
+    @Test fun earlierTargetCanBeRevisedButBusyStaleContentAndSupersededTargetsCannot() =
         fixture { storage ->
             val running = start(storage, "old", "original")
             val target = storage.messages.latestUser("s")!!.id
@@ -74,13 +97,30 @@ class MessageRevisionDeviceTest {
             assertEquals(listOf("old"), storage.turns.listBySession("s").map { it.id })
             running.settleFixtureTerminal(ModelStreamTerminal(TurnState.CANCELLED, null))
             start(storage, "next", "new latest").settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
-            // A stale (no longer latest) revision target still fails closed inside `reviseLatest`.
-            assertThrows(IllegalArgumentException::class.java) { admit(storage, "stale", "edit", target) }
+            assertThrows(IllegalArgumentException::class.java) {
+                admit(storage, "stale", "edit", target, expectedVersion = "0".repeat(64))
+            }
             assertEquals(
                 listOf("original", "new latest"),
                 storage.messages.listBySession("s").map { storage.messages.readContent(it) },
             )
             assertTrue(storage.messages.allRevisions("s").all { it.supersededBy == null })
+            assertNull(storage.turns.find("stale"))
+            start(
+                storage,
+                "revision",
+                "edit",
+                target,
+            ).settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+            assertEquals("edit", storage.messages.readContent(storage.messages.listBySession("s").single()))
+            assertThrows(IllegalArgumentException::class.java) { admit(storage, "superseded", "edit", target) }
+            assertEquals(
+                setOf("old", "next", "revision"),
+                storage.turns
+                    .listBySession("s")
+                    .map { it.id }
+                    .toSet(),
+            )
         }
 
     @Test fun failedAtomicTurnCreationRollsBackSupersedingAndRepeatedRevisionsKeepPrefix() =
@@ -134,6 +174,14 @@ class MessageRevisionDeviceTest {
         id: String,
         text: String,
         target: String? = null,
+        expectedVersion: String? =
+            target?.let { id ->
+                storage.messages
+                    .resolve(id)
+                    .contentRef
+                    ?.let { ContentRef.parse(it).sha256 }
+                    .orEmpty()
+            },
     ): TurnAdmissionResult {
         val engine =
             createRoomTurnEngine(storage, testClock, idGenerator = {
@@ -150,6 +198,7 @@ class MessageRevisionDeviceTest {
                         userText = text,
                         clientRequestId = id,
                         revisedMessageId = target,
+                        revisionContentVersion = expectedVersion,
                     ),
                     control = control,
                     wakeReason = GoalWakeReason.USER_OPEN,

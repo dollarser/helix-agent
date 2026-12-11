@@ -7,8 +7,5 @@
     <string name="model_failure_tls">TLS 连接失败</string>
     <string name="model_failure_missing_terminal">响应流提前结束</string>
     <string name="model_failure_invalid_response">服务返回的响应格式无效</string>
-    <string name="model_failure_account_changed">账号已切换，原任务已停止</string>
-    <string name="model_failure_account">账号状态不可用，请检查登录状态</string>
-    <string name="model_failure_configuration">连接配置或协议不兼容</string>
     <string name="model_failure_incomplete_tool_output_limit">模型输出达到上限，工具参数未生成完整。该未完成调用没有执行。</string>
 </resources>

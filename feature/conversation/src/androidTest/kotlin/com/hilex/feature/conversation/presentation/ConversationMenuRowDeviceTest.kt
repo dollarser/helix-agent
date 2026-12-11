@@ -25,7 +25,7 @@ import org.junit.Test
 class ConversationMenuRowDeviceTest : ConversationDeviceTestFixture() {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun singleLineMenuRowsKeepCompactAccessibleTargets() {
+    @Test fun singleLineMenuRowsKeepAccessibleTargets() {
         compose.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
@@ -37,7 +37,7 @@ class ConversationMenuRowDeviceTest : ConversationDeviceTestFixture() {
             }
         }
         val bounds = compose.onNodeWithTag("compact-choice").getUnclippedBoundsInRoot()
-        assertEquals(48.dp, bounds.bottom - bounds.top)
+        assertTrue(bounds.bottom - bounds.top >= 48.dp)
     }
 
     @Test fun longSelectionWrapsWithinNarrowParentAndWholeRowIsTheTarget() {

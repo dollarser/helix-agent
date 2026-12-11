@@ -1,7 +1,9 @@
 package com.hilex.app.agent
 
 import com.hilex.app.infrastructure.agent.assistantResponseKind
+import com.hilex.app.infrastructure.agent.terminalResponseKind
 import com.hilex.core.model.ModelRole
+import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.MessageEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -11,6 +13,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatHistoryBuilderTest {
+    @Test fun incompleteInferenceTextIsDisplayOnlyAfterFailure() {
+        val facts = """{"pureInference":true,"streamCompleted":false}"""
+        val kind = terminalResponseKind(emptyList(), TurnState.FAILED, facts)
+        assertEquals(ChatHistoryBuilder.KIND_TOOL_PROGRESS, kind)
+        val partial = ChatHistoryBuilder.PersistedRow("t", "ASSISTANT", kind, "partial")
+        assertTrue(ChatHistoryBuilder.toModelMessagesStrict(listOf(partial)).isEmpty())
+        assertEquals(ChatHistoryBuilder.KIND_TEXT, terminalResponseKind(emptyList(), TurnState.CANCELLED, facts))
+        assertEquals(
+            ChatHistoryBuilder.KIND_TEXT,
+            terminalResponseKind(emptyList(), TurnState.FAILED, """{"pureInference":true,"streamCompleted":true}"""),
+        )
+    }
+
+    @Test fun incompleteReplyFromProviderWithoutReplayIsDisplayOnly() {
+        val facts = """{"providerAllowsRetry":false,"pureInference":false,"hasText":true,"streamCompleted":false}"""
+        assertEquals(ChatHistoryBuilder.KIND_TOOL_PROGRESS, terminalResponseKind(emptyList(), TurnState.FAILED, facts))
+    }
+
     @Test fun finalTextSurvivesDeclineAndReceiptUntilUserSteers() {
         for (decision in listOf("nothing reusable", "saved revision")) {
             val rows = mutableListOf<MessageEntity>()

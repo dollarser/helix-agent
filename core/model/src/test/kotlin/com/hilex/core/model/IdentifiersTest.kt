@@ -11,33 +11,24 @@ private data class IdFactory(
 private val ID_FACTORIES: List<IdFactory> =
     listOf(
         IdFactory("sessionId") { SessionId(it) },
-        IdFactory("messageId") { MessageId(it) },
         IdFactory("turnId") { TurnId(it) },
         IdFactory("modelCallId") { ModelCallId(it) },
         IdFactory("toolCallId") { ToolCallId(it) },
-        IdFactory("toolResultId") { ToolResultId(it) },
         IdFactory("approvalId") { ApprovalId(it) },
         IdFactory("executionId") { ExecutionId(it) },
-        IdFactory("artifactId") { ArtifactId(it) },
-        IdFactory("auditEventId") { AuditEventId(it) },
         IdFactory("providerId") { ProviderId(it) },
-        IdFactory("runtimeInstallId") { RuntimeInstallId(it) },
         IdFactory("planId") { PlanId(it) },
         IdFactory("goalId") { GoalId(it) },
-        IdFactory("goalRunId") { GoalRunId(it) },
         IdFactory("mcpServerId") { McpServerId(it) },
         IdFactory("skillId") { SkillId(it) },
         IdFactory("executionTargetId") { ExecutionTargetId(it) },
-        IdFactory("operationId") { OperationId(it) },
         IdFactory("correlationId") { CorrelationId(it) },
-        IdFactory("scopeId") { ScopeId(it) },
-        IdFactory("workspaceId") { WorkspaceId(it) },
     )
 
 class IdentifiersTest {
     @Test
     fun allIdTypesArePresent() {
-        assertEquals(22, ID_FACTORIES.size)
+        assertEquals(13, ID_FACTORIES.size)
     }
 
     @Test

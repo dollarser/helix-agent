@@ -70,7 +70,7 @@ class OriginalTargetSelectionTest {
 
     @Test fun workflowReadUsesTheExactAuthorizedDocumentShapeNotAFileStatOrDirectory() {
         val selection = OriginalTargetSelection()
-        val path = "scope:mobile-use:com.example.app/Check.md"
+        val path = "scope:mobile-use:com.example.app/check.md"
         selection.record(move.copy(name = "write", workspace = null, args = obj("""{"path":"$path"}""")))
         assertEquals(JsonPrimitive(path), selection.targets("move").single().arguments["path"])
         val other = OriginalTargetSelection()

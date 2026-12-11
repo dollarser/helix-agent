@@ -6,17 +6,25 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.agent.GoalRunSettlement
 import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.infrastructure.agent.GoalTurnStart
+import com.hilex.app.infrastructure.agent.RoomGoalBlockerResolution
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.recovery.GoalDurableUsageLedger
 import com.hilex.app.test.FixtureGoalRunCoordinator
 import com.hilex.app.test.settleFixtureTerminal
 import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelFailureDiagnostics
+import com.hilex.core.agent.ModelRecoveryPolicy
 import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.model.Clock
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.GoalState
+import com.hilex.core.model.ModelErrorCode
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelFailureDiagnostic
 import com.hilex.core.model.TurnBudgets
+import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -300,6 +308,81 @@ class GoalRunCoordinatorDeviceTest {
                 storage.goalRuns.checkpointUsage(stale, 3, 4, 50, 600)
             }
             assertEquals(closed, storage.goalRuns.resolve(started.runId))
+        }
+
+    @Test
+    fun exhaustedInferenceBlocksGoalUntilExplicitResolutionAndNewRun() {
+        for (code in listOf(ModelErrorCode.PROTOCOL, ModelErrorCode.TIMEOUT)) {
+            withStorage { storage ->
+                val coordinator = coordinator(storage)
+                val id = coordinator.create("Check output", emptyList(), budgets)
+                val first = requireNotNull(coordinator.start(request(id, "first")))
+                val round = first.coordinator
+                val reason =
+                    if (code ==
+                        ModelErrorCode.TIMEOUT
+                    ) {
+                        ModelFailureDiagnostic.Reason.TIMEOUT
+                    } else {
+                        ModelFailureDiagnostic.Reason.MISSING_TERMINAL
+                    }
+                val failure =
+                    ModelEvent.Error(
+                        code,
+                        true,
+                        ModelFailureDiagnostic(ModelFailureDiagnostic.Stage.STREAM, reason),
+                    )
+                runBlocking {
+                    repeat(ModelRecoveryPolicy.MAX_RETRIES + 1) { retries ->
+                        val stream = round.beginModelStream()
+                        stream.apply(failure)
+                        val recovery = ModelRecoveryPolicy.decide(true, retries, stream)
+                        round.recordDiagnostic(
+                            ModelFailureDiagnostics.TYPE,
+                            ModelFailureDiagnostics.record(code.name, stream, recovery),
+                        )
+                        if (recovery.delayMillis != null) round.retryModelStream("retry-$retries")
+                    }
+                }
+                round.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, code.name))
+                assertEquals(code.name, storage.turns.resolve("first").errorCode)
+                assertEquals(TurnState.FAILED.name, storage.turns.resolve("first").state)
+                val calls = storage.modelCalls.listByTurn("first")
+                assertEquals(ModelRecoveryPolicy.MAX_RETRIES + 1, calls.size)
+                assertTrue(calls.all { it.state == "FAILED" })
+                assertTrue(requireNotNull(calls.last().failureFacts).contains("RETRY_LIMIT_REACHED"))
+                assertEquals(GoalState.BLOCKED.name, storage.goals.resolve(id).state)
+                val closed = storage.goalRuns.resolve(first.runId)
+                assertEquals("FAILED(${code.name})", closed.outcome)
+                assertNotNull(closed.endedAt)
+                GoalRunSettlement(storage, clock).settle("first")
+                assertNull(coordinator.start(request(id, "blocked")))
+                assertTrue(RoomGoalBlockerResolution(storage).resolve(id, "session", contextFits = true))
+                assertEquals(listOf(closed), storage.goalRuns.listByGoal(id))
+                assertNotNull(coordinator.start(request(id, "second")))
+                assertEquals(2, storage.goalRuns.listByGoal(id).size)
+            }
+        }
+    }
+
+    @Test
+    fun protocolFailureWithoutExhaustionKeepsOriginalGoalFailure() =
+        withStorage { storage ->
+            val coordinator = coordinator(storage)
+            val id = coordinator.create("Check output", emptyList(), budgets)
+            val first = requireNotNull(coordinator.start(request(id, "first")))
+            runBlocking {
+                val stream = first.coordinator.beginModelStream()
+                stream.apply(ModelEvent.Error(ModelErrorCode.PROTOCOL, false))
+                val decision = ModelRecoveryPolicy.decide(true, 0, stream)
+                first.coordinator.recordDiagnostic(
+                    ModelFailureDiagnostics.TYPE,
+                    ModelFailureDiagnostics.record("PROTOCOL", stream, decision),
+                )
+            }
+            first.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.FAILED, "PROTOCOL"))
+            assertEquals(GoalState.FAILED.name, storage.goals.resolve(id).state)
+            assertEquals("FAILED", storage.goalRuns.resolve(first.runId).outcome)
         }
 
     private fun request(

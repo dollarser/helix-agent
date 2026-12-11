@@ -7,7 +7,6 @@
     <string name="turn_log_unlinked">Tools without a linked model call</string>
     <string name="turn_log_model">Model call %1$d</string>
     <string name="turn_log_tool">Tool · %1$s</string>
-    <string name="turn_log_attempt">Attempt %1$d</string>
     <string name="turn_log_millis">%1$d ms</string>
     <string name="turn_log_elapsed">Call duration %1$s</string>
     <string name="turn_log_input_tokens">Input tokens %1$d</string>

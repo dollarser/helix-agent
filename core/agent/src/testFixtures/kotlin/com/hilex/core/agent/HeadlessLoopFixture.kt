@@ -29,9 +29,13 @@ class HeadlessLoopFixture(
     turnId: String = "turn",
     private val modelEvents: (Int) -> List<ModelEvent>,
 ) {
-    var observations = com.hilex.core.model.RunObservationSink.NONE
+    val observedEvents = mutableListOf<String>()
+    var observations =
+        com.hilex.core.model
+            .RunObservationSink { _, event, _, _ -> observedEvents += event }
     val journal = HeadlessTurnJournal(turnId)
     val requests = mutableListOf<ModelRequest>()
+    var bindProvider: (ModelProvider) -> ModelProvider = { it }
     var verifyProviderSnapshot: (String?) -> Unit = {}
     val backfillRetryIds = mutableListOf<String?>()
     val events = mutableListOf<AgentLoopEvent>()
@@ -39,6 +43,7 @@ class HeadlessLoopFixture(
     val control = RunControlConfig(AgentMode.ACT, true, TurnBudgets(maxOutputTokens = 4096))
     var cancelled = false
     var inferenceRecovery = false
+    var retryBackoff: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }
     var cancelAfterEvent: Int? = null
     var unknown = false
     var reverseResults = false
@@ -72,7 +77,7 @@ class HeadlessLoopFixture(
 
     private val provider =
         object : ModelProvider {
-            override val allowsEmptyInferenceRetry get() = inferenceRecovery
+            override val allowsInferenceRetry get() = inferenceRecovery
             override val descriptor: ProviderDescriptor
                 get() =
                     ProviderDescriptor(
@@ -264,7 +269,7 @@ class HeadlessLoopFixture(
                     providerId: String,
                     model: String,
                     providerSnapshot: String?,
-                ) = provider.also { verifyProviderSnapshot(providerSnapshot) }
+                ) = bindProvider(provider.also { verifyProviderSnapshot(providerSnapshot) })
 
                 override suspend fun contextSettings(
                     providerId: String,
@@ -318,7 +323,6 @@ class HeadlessLoopFixture(
 
                 override fun isCancelled(turnId: String) = cancelled
             },
-            LoopNotices { it.name },
             AgentLoopEvents {
                 check(!failEvents) { "presentation failure" }
                 events += it
@@ -327,6 +331,7 @@ class HeadlessLoopFixture(
                 override fun now() = Instant.ofEpochMilli(1000)
             },
             { "local-${++ids}" },
+            retryBackoff = retryBackoff,
             beforeModelStream = guard,
             observations = observations,
         )

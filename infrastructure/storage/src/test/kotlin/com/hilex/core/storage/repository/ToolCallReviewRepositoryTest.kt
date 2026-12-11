@@ -308,6 +308,8 @@ class ToolCallReviewRepositoryTest {
     }
 
     private class FakeToolCallReviewDao : ToolCallReviewDao {
+        override fun supersededUnresolvedTurns(sessionId: String): List<String> = error("unused")
+
         private val reviews = mutableMapOf<String, ToolCallReviewEntity>()
         var toolCallsLookup: ((String) -> ToolCallEntity?)? = null
         var raceWinner: ToolCallReviewEntity? = null

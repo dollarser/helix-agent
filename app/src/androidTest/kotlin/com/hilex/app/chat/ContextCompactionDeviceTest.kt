@@ -71,8 +71,6 @@ class ContextCompactionDeviceTest {
                             stream.terminal(false),
                             coordinator,
                             next(),
-                            "Compacted",
-                            "Unchanged",
                         )
                     if (attempt < 2) assertNull(result)
                 }
@@ -393,7 +391,7 @@ class ContextCompactionDeviceTest {
                         2_000,
                     ),
                 ) as com.hilex.core.storage.repository.SessionInputAcceptResult.Accepted
-            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null, "Compacted") }
+            kotlinx.coroutines.runBlocking { coordinator.commitCompaction(plan, null) }
             assertEquals(
                 com.hilex.core.agent.ResponseInputBoundary.RECHECK,
                 coordinator.completeResponseOrContinueFixture(null, "after-manual"),

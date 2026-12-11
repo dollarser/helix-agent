@@ -13,7 +13,7 @@ internal fun processHistoryRows(
 
         fun appendContents(contents: List<ConversationContent>) {
             for (content in contents) {
-                val tool = content !is ConversationContent.Message
+                val tool = content.isToolRow()
                 add(ConversationRow.Content(entry, content, tool && !seenTool))
                 if (tool) seenTool = true
             }
@@ -47,6 +47,9 @@ internal fun processHistoryRows(
         flush()
     }
 
+private fun ConversationContent.isToolRow(): Boolean =
+    this is ConversationContent.Tool || this is ConversationContent.ToolGroup
+
 private fun ConversationEntry.lastVisibleAnswerSequence(): Long? =
     messages
         .filter { it.role == "assistant" && it.presentation == MessagePresentation.NORMAL && it.content.isNotBlank() }
@@ -64,7 +67,7 @@ private fun ConversationContent.isProcessCandidate(beforeAnswer: Boolean): Boole
                 value.isFoldableProgress()
         }
 
-        is ConversationContent.ToolGroup -> {
+        is ConversationContent.Compacted, is ConversationContent.ToolGroup -> {
             false
         }
     }
@@ -72,5 +75,5 @@ private fun ConversationContent.isProcessCandidate(beforeAnswer: Boolean): Boole
 internal fun MessageUi.isFoldableProgress(): Boolean =
     role == "assistant" && sequence != null &&
         presentation in setOf(MessagePresentation.COMPLETED_PROGRESS, MessagePresentation.PROGRESS) &&
-        interruptionNotice == null && historyContext == MessageHistoryContext.CURRENT &&
+        interruptionNotice == null &&
         images.isEmpty() && knowledgeReferences.isEmpty()

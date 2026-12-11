@@ -27,7 +27,6 @@ import com.hilex.core.model.input.SessionInputDelivery
 import com.hilex.core.storage.repository.SessionInputState
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.feature.conversation.application.ChatService
-import com.hilex.feature.conversation.application.MessageEditResult
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.ProbeOutcome
@@ -236,7 +235,7 @@ class SessionInputQueueDeviceTest {
             }
         }
 
-    @Test fun queuedKnowledgeIsMetadataOnlyAndEditingDoesNotSend() =
+    @Test fun queuedKnowledgeIsMetadataOnlyAndOpeningTheEditorDoesNotSend() =
         runBlocking {
             val bodies = java.util.concurrent.CopyOnWriteArrayList<String>()
             fixture(needsReferences = true, observe = { bodies += it }) { chat, session, entered, release, requests ->
@@ -279,13 +278,10 @@ class SessionInputQueueDeviceTest {
                     assertFalse(bodies.last().contains("FrozenSelectedEvidence"))
                     assertFalse(bodies.last().contains("LaterChangedEvidence"))
                     assertEquals(0, Regex("FrozenSelectedEvidence").findAll(bodies.last()).count())
-                    val editor = UserMessageEditor(storage)
-                    assertEquals("Question with citation", editor.load(session, message.id).text)
-                    val editResult = editor.save(editor.load(session, message.id), "Edited question")
-                    assertEquals(MessageEditResult.SAVED, editResult)
-                    assertEquals("Edited question", editor.load(session, message.id).text)
-                    val editedBody = requireNotNull(storage.messages.readContent(storage.messages.resolve(message.id)))
-                    assertTrue(editedBody.contains(reference.sourceHash))
+                    val snapshot = UserMessageEditor(storage).load(session, message.id)
+                    assertEquals("Question with citation", snapshot.text)
+                    assertTrue(snapshot.hasBoundMaterials)
+                    assertTrue(storedBody.contains(reference.sourceHash))
                     assertEquals(2, requests.get())
                     assertEquals(2, storage.turns.listBySession(session).size)
                 } finally {

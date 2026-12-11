@@ -2,6 +2,7 @@ package com.hilex.app.agent
 
 import com.hilex.app.infrastructure.agent.durableModelFailurePayload
 import com.hilex.core.agent.ModelFailureDiagnostics
+import com.hilex.core.agent.ModelRecoveryPolicy
 import com.hilex.core.agent.ModelStreamState
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
@@ -23,7 +24,7 @@ class ModelFailureAuditPayloadTest {
                 errorParameter = "max_tokens",
             )
         stream.apply(ModelEvent.Error(ModelErrorCode.PROTOCOL, false, diagnostic))
-        val full = ModelFailureDiagnostics.record("PROTOCOL", stream, true, null, 0)
+        val full = ModelFailureDiagnostics.record("PROTOCOL", stream, ModelRecoveryPolicy.decide(true, 0, stream))
         assertTrue(full.contains("Maximum context length"))
         val durable = durableModelFailurePayload(full)
         assertFalse(durable.contains("serverMessage"))

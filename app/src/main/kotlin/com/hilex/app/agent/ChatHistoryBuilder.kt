@@ -25,8 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
  *   argument JSON object string; mapped back to an assistant [ModelMessage] with
  *   [ModelMessage.toolCalls] in the ORIGINAL call sequence. The first element may
  *   carry assistantText from that same response; it is message text, never arguments;
- * - [KIND_TOOL_PROGRESS]: a display copy of that response text, excluded from model
- *   history because the canonical tool step already carries it;
+ * - [KIND_TOOL_PROGRESS]: display-only text from a tool step or an incomplete failed reply;
  * - [KIND_TOOL_RESULT] (TOOL): one row per tool call, persisted as a JSON object
  *   `{"id","tool","status","summary"}`; mapped to a TOOL [ModelMessage] keyed by
  *   the call id (the vendor protocols key results by the call id — doc 02 5.3).

@@ -16,11 +16,13 @@ import org.junit.Test
 
 class ReviewSaveAvailabilityTest {
     @Test fun journalRestoresOnlyConcreteFileMaintenanceTargets() {
-        val path = "scope:mobile-use:org.example.app/打开列表.md"
+        val path = "scope:mobile-use:org.example.app/open-list.md"
         val target = requireNotNull(WorkflowReviewTarget.create(path, setOf("edit", "files_delete")))
         val restored = requireNotNull(WorkflowReviewTarget.parse(target.kind()))
         assertTrue(restored.path == path && restored.tools == target.tools)
-        for (invalid in listOf("", "/sdcard/test.md", path.replace("打开列表", "../other"), path.removeSuffix(".md"))) {
+        val invalidPaths =
+            listOf("", "/sdcard/test.md", path.replace("open-list", "../other"), path.removeSuffix(".md"))
+        for (invalid in invalidPaths) {
             assertTrue(WorkflowReviewTarget.create(invalid, setOf("write")) == null)
         }
         assertTrue(WorkflowReviewTarget.parse(target.kind().replace("mobile-use", "other")) == null)
@@ -32,19 +34,19 @@ class ReviewSaveAvailabilityTest {
         val target = requireNotNull(WorkflowReviewTarget.create(directory, setOf("write")))
         val restored = requireNotNull(WorkflowReviewTarget.parse(target.kind()))
         assertTrue(restored.path == directory && restored.tools == setOf("write"))
-        assertTrue(restored.matches("write", """{"path":"$directory/打开列表.md"}"""))
-        assertFalse(restored.matches("write", """{"path":"$directory/打开列表.md","append":true}"""))
+        assertTrue(restored.matches("write", """{"path":"$directory/open-list.md"}"""))
+        assertFalse(restored.matches("write", """{"path":"$directory/open-list.md","append":true}"""))
         assertTrue(WorkflowReviewTarget.create(directory, setOf("write", "edit")) == null)
     }
 
     private val directory = "scope:mobile-use:org.example.app"
-    private val document = "$directory/打开列表.md"
+    private val document = "$directory/open-list.md"
     private val initial = requireNotNull(WorkflowReviewTarget.create(directory, setOf("read")))
     private val exposed = WorkflowReviewTarget.evidenceTools
     private val readDirectory = """{"path":"$directory"}"""
     private val listing =
         """{"path":"$directory","type":"directory","offset":0,"nextOffset":2,""" +
-            """"eof":true,"entries":["打开列表.md","notes.txt"]}"""
+            """"eof":true,"entries":["open-list.md","notes.txt"]}"""
     private val miss = """{"path":"$directory","offset":0,"matches":[],"truncated":false,"complete":true}"""
 
     private fun call(
@@ -63,28 +65,30 @@ class ReviewSaveAvailabilityTest {
     ) = reviewAfterCall(target, call(name, args), success, tools, true) { Json.parseToJsonElement(body).jsonObject }
 
     @Test fun completeDirectoryEnablesOnlyTheNextBoundedOperation() {
-        val empty = listing.replace("[\"打开列表.md\",\"notes.txt\"]", "[]").replace("Offset\":2", "Offset\":0")
+        val empty = listing.replace("[\"open-list.md\",\"notes.txt\"]", "[]").replace("Offset\":2", "Offset\":0")
         assertEquals(setOf("write"), next(initial, "read", readDirectory, empty)?.tools)
         assertNull(next(initial, "read", readDirectory, empty, setOf("read")))
         val target = requireNotNull(next(initial, "read", readDirectory, listing))
         assertEquals(setOf(document), target.listedDocuments)
         assertEquals(setOf("read", "glob"), target.tools)
-        val text = """{"path":"$document","type":"file","offset":0,"eof":true,"text":"route"}"""
+        val text =
+            """{"path":"$document","type":"file","offset":0,"eof":true,""" +
+                """"text":"---\nname: open-list\ndescription: Open the list\n---\nOpen the list."}"""
         val args = """{"path":"$document"}"""
         val edit = requireNotNull(next(target, "read", args, text))
         assertEquals(document, edit.path)
         assertEquals(setOf("edit", "files_delete"), edit.tools)
         assertNull(next(target, "read", args, text.replace("true", "false")))
-        assertNull(next(target, "read", args, text.replace("打开列表", "Other")))
-        assertNull(next(target, "read", args.replace("打开列表", "Other"), text))
-        val glob = """{"path":"$directory","pattern":"New.md"}"""
-        assertEquals("$directory/New.md", next(target, "glob", glob, miss)?.path)
-        assertNull(next(target, "glob", glob.replace("New", "*"), miss))
+        assertNull(next(target, "read", args, text.replace("open-list", "other")))
+        assertNull(next(target, "read", args.replace("open-list", "other"), text))
+        val glob = """{"path":"$directory","pattern":"new.md"}"""
+        assertEquals("$directory/new.md", next(target, "glob", glob, miss)?.path)
+        assertNull(next(target, "glob", glob.replace("new", "*"), miss))
         assertNull(next(target, "glob", glob, miss.replace("[]", "[{}]")))
         assertNull(next(target, "glob", glob, miss.replace("false", "true")))
         assertEquals(
             setOf("glob"),
-            next(initial, "read", readDirectory, listing.replace("打开列表.md", "other.txt"))?.tools,
+            next(initial, "read", readDirectory, listing.replace("open-list.md", "other.txt"))?.tools,
         )
     }
 
@@ -105,7 +109,7 @@ class ReviewSaveAvailabilityTest {
             "true" to "false",
             "Offset\":2" to "Offset\":0",
             "offset\":0" to "offset\":1",
-            "打开列表.md" to "../outside.md",
+            "open-list.md" to "../outside.md",
             "\"notes.txt\"" to "{}",
         )) {
             assertNull(next(initial, "read", readDirectory, listing.replace(bad.first, bad.second)))

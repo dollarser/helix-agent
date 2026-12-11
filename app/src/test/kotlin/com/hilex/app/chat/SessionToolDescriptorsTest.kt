@@ -1,5 +1,6 @@
 package com.hilex.app.chat
 
+import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
@@ -47,8 +48,13 @@ class SessionToolDescriptorsTest {
         )
     }
 
-    @Test fun readDefaultsOnlyAbsentOffsetAndKeepsContentIdentityRequired() {
-        val schema = SessionToolDescriptors.descriptor("session_read").inputSchema
+    @Test fun readAllowsOmittedContentHashAndRejectsInvalidOffsets() {
+        val descriptor = SessionToolDescriptors.descriptor("session_read")
+        val projection = ToolModelSchemaProjection.project(descriptor)
+        val modelSchema = Json.parseToJsonElement(projection.inputSchemaJson).jsonObject
+        assertEquals(listOf(JsonPrimitive("messageId")), modelSchema.getValue("required").jsonArray.toList())
+        assertTrue("contentHash" in modelSchema.getValue("properties").jsonObject)
+        val schema = descriptor.inputSchema
         val args = Json.parseToJsonElement("""{"messageId":"m","contentHash":"${"a".repeat(64)}"}""").jsonObject
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, args))
         for (offset in listOf(JsonNull, JsonPrimitive(-1), JsonPrimitive(2147483648L))) {
@@ -59,9 +65,7 @@ class SessionToolDescriptorsTest {
                 ) is ToolSchemaValidation.Invalid,
             )
         }
-        assertTrue(
-            ToolSchemaValidator.validate(schema, JsonObject(args - "contentHash")) is ToolSchemaValidation.Invalid,
-        )
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, JsonObject(args - "contentHash")))
     }
 
     @Test fun cursorGuidancePreservesOptionalNonNullableCursorContract() {

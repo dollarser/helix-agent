@@ -30,6 +30,17 @@ class ToolJsonNumbersTest {
     }
 
     @Test
+    fun requestedWindowCapsOnlyValidPositiveIntegers() {
+        fun window(token: String) = ToolJsonNumbers.positiveWindowOrNull(number(token), 16)
+
+        assertEquals(1, window("10e-1"))
+        listOf("16", "17.0", "1e10000").forEach { assertEquals(it, 16, window(it)) }
+        listOf("0", "-1", "17.1", "1e10001", "\"17\"", "null", "1".repeat(4097)).forEach {
+            assertNull(it.take(40), window(it))
+        }
+    }
+
+    @Test
     fun integerAndBoundsRemainExactBeyondDoublePrecision() {
         val integer = JsonObject(mapOf("type" to JsonPrimitive("integer")))
         assertTrue(ToolSchemaValidator.validate(integer, number("9007199254740993")) is ToolSchemaValidation.Valid)

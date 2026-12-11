@@ -3,7 +3,7 @@ package com.hilex.core.agent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Correlated with the original ModelCall; explains the actual decision, not a proposed retry. */
+/** Records the recovery policy decision for the failed ModelCall before any successor is registered. */
 object ModelFailureDiagnostics {
     const val TYPE = "model.failure"
     const val MAX_BYTES = 4096
@@ -12,31 +12,22 @@ object ModelFailureDiagnostics {
     fun record(
         code: String?,
         stream: ModelStreamState,
-        providerAllowsRetry: Boolean,
-        retryDelayMillis: Long?,
-        retries: Int,
+        recovery: ModelRecoveryPolicy.Decision,
     ): String =
         buildJsonObject {
             put("code", code ?: "UNKNOWN")
             put("retryable", stream.retryableError)
-            put("providerAllowsRetry", providerAllowsRetry)
-            put("attempt", retries + 1)
+            put("providerAllowsRetry", recovery.providerAllowsRetry)
+            put("attempt", recovery.retries + 1)
             put("receiving", stream.receiving)
             put("hasText", stream.text.isNotBlank())
             put("hasToolFragments", stream.hasToolCallFragments)
             put("completedToolCalls", stream.finishedToolCalls.size)
             put("streamCompleted", stream.completed)
-            put(
-                "recoveryDecision",
-                when {
-                    retryDelayMillis != null -> "RETRY_SCHEDULED"
-                    !providerAllowsRetry -> "PROVIDER_RETRY_DISABLED"
-                    !stream.retryableError -> "NOT_RETRYABLE"
-                    stream.completed || stream.receiving || stream.hasToolCallFragments -> "PARTIAL_OR_TERMINAL_STREAM"
-                    else -> "TECHNICAL_RECOVERY_EXHAUSTED"
-                },
-            )
-            retryDelayMillis?.let { put("retryDelayMillis", it) }
+            put("recoveryDecision", recovery.reason.name)
+            put("pureInference", recovery.pureInference)
+            put("retryLimit", ModelRecoveryPolicy.MAX_RETRIES)
+            recovery.delayMillis?.let { put("retryDelayMillis", it) }
             stream.failureDiagnostic?.let { failure ->
                 put("stage", failure.stage.name)
                 put("reason", failure.reason.name)

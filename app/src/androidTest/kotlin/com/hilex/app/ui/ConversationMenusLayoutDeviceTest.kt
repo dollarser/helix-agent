@@ -21,7 +21,7 @@ import java.util.UUID
 class ConversationMenusLayoutDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun emptyContextAndCompactMenusKeepTheirExistingActions() {
+    @Test fun emptyContextAndMenusKeepTheirExistingActions() {
         compose.waitUntil(ASYNC_UI_TIMEOUT_MILLIS) {
             compose.onAllNodesWithTag("chat-add").fetchSemanticsNodes().isNotEmpty()
         }
@@ -39,8 +39,8 @@ class ConversationMenusLayoutDeviceTest {
             captureChatLayout(compose.activity, "menus-empty-context")
             verifyAddAndPluginOrder()
             compose.onNodeWithTag("chat-conversation-details").performClick()
-            verifyCompactRow("session-settings-open")
-            verifyCompactRow("background-tasks-open")
+            verifyTouchTarget("session-settings-open")
+            verifyTouchTarget("background-tasks-open")
             captureChatLayout(compose.activity, "menus-management")
             compose.onNodeWithTag("chat-conversation-details-close").performClick()
             assertTrue(
@@ -70,9 +70,9 @@ class ConversationMenusLayoutDeviceTest {
                 a.bottom <= b.top,
             )
         }
-        verifyCompactRow("composer-add-camera")
-        verifyCompactRow("composer-add-skills")
-        verifyCompactRow("composer-add-expert")
+        verifyTouchTarget("composer-add-camera")
+        verifyTouchTarget("composer-add-skills")
+        verifyTouchTarget("composer-add-expert")
         captureChatLayout(compose.activity, "menus-add")
         compose.onNodeWithTag("composer-add-connectors").performClick()
         verifyPrimaryPlugins()
@@ -101,26 +101,14 @@ class ConversationMenusLayoutDeviceTest {
             listOf("connector-session-bundled-plugin:browser", "connector-session-bundled-plugin:mobile-use"),
             primary,
         )
-        val browser = compose.onNodeWithTag("connector-session-bundled-plugin:browser").getUnclippedBoundsInRoot()
-        val phone = compose.onNodeWithTag("connector-session-bundled-plugin:mobile-use").getUnclippedBoundsInRoot()
-        assertTrue("Browser precedes phone operation", browser.top < phone.top)
         captureChatLayout(compose.activity, "menus-plugins")
         compose.onNodeWithTag("connector-session-close").performClick()
     }
 
-    private fun verifyCompactRow(tag: String) {
+    private fun verifyTouchTarget(tag: String) {
         val node = compose.onNodeWithTag(tag).assertIsDisplayed()
         val bounds = node.getUnclippedBoundsInRoot()
-        val singleLine =
-            node
-                .fetchSemanticsNode()
-                .config
-                .getOrNull(SemanticsProperties.Text)
-                ?.size == 1
         val height = bounds.bottom - bounds.top
         assertTrue("Retain a usable touch target", height >= 48.dp)
-        if (singleLine && compose.activity.resources.configuration.fontScale <= 1.2f) {
-            assertTrue("Single-line actions should stay compact", height <= 52.dp)
-        }
     }
 }

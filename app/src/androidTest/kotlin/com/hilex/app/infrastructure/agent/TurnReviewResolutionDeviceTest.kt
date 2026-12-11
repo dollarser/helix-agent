@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.app.agent.ChatHistoryBuilder
 import com.hilex.app.agent.TurnStartSpec
+import com.hilex.app.chat.loadTurnRecoverySources
 import com.hilex.app.infrastructure.agent.TurnReviewResolution
 import com.hilex.app.infrastructure.agent.createRoomTurnEngine
 import com.hilex.app.test.FixtureGoalRunCoordinator
@@ -12,8 +13,12 @@ import com.hilex.app.test.bindFixtureLifecycle
 import com.hilex.app.test.fixtureAdmissionCommand
 import com.hilex.app.test.parkFixtureForReview
 import com.hilex.core.agent.GoalWakeReason
+import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.RunControlConfig
+import com.hilex.core.agent.TerminalCommitCommand
 import com.hilex.core.agent.TurnMessageDraft
+import com.hilex.core.agent.TurnTerminalCheckpoint
+import com.hilex.core.agent.requireOutcome
 import com.hilex.core.agent.turn.ReviewResolutionCommand
 import com.hilex.core.agent.turn.ToolReviewSubmission
 import com.hilex.core.agent.turn.TurnAdmissionResult
@@ -32,6 +37,7 @@ import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.repository.ProviderConfigSpec
+import com.hilex.feature.conversation.presentation.recoverySummary
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -142,6 +148,100 @@ class TurnReviewResolutionDeviceTest {
                 storage.close()
             }
         }
+
+    @Test
+    fun laterObservationAndAssistantTextLeaveOriginalCallReviewable() =
+        runBlocking {
+            val storage = isolatedStorage()
+            try {
+                seedObservationHistory(storage)
+                val checkpoint =
+                    TurnTerminalCheckpoint(
+                        SESSION,
+                        TURN,
+                        TurnState.RECEIVING_MODEL,
+                        MODEL_CALL_2,
+                        2,
+                        false,
+                        false,
+                        "observed",
+                        null,
+                    )
+                val clock = FixedClock(2_000L)
+                val commit = TerminalCommitCommand(checkpoint, ModelStreamTerminal(TurnState.COMPLETED, null))
+                val terminal = TurnSettlement(storage, clock) { "answer" }.commitTerminal(commit).requireOutcome()
+                assertEquals(TurnState.INTERRUPTED, terminal.state)
+                assertEquals("RECOVERY_HOST_FINISHED", storage.turns.resolve(TURN).recoveryEndedReason)
+                assertTrue(!storage.turns.claimRecovery(TURN, 3_000L))
+                assertEquals("COMPLETED", storage.modelCalls.resolve(MODEL_CALL_2).state)
+                assertEquals("observed", storage.messages.readContent(storage.messages.resolve("answer")))
+                val facts = loadTurnRecoverySources(storage, SESSION).single().facts
+                val summary = recoverySummary(facts)
+                assertEquals(listOf(LOCAL_UNKNOWN), summary.pendingReview.map { it.callId })
+                val command =
+                    ReviewResolutionCommand(
+                        TURN,
+                        "manual-review",
+                        TurnState.INTERRUPTED,
+                        listOf(ToolReviewSubmission(LOCAL_UNKNOWN, ToolEffectReviewDecision.CONFIRMED_APPLIED)),
+                    )
+                val resolution = TurnReviewResolution(storage, clock)
+                val wrongTarget =
+                    command.copy(
+                        submissions =
+                            listOf(
+                                ToolReviewSubmission(LOCAL_OK, ToolEffectReviewDecision.CONFIRMED_APPLIED),
+                            ),
+                    )
+                val rejected = runCatching { resolution.resolve(wrongTarget) }.exceptionOrNull()
+                assertTrue(rejected?.message.orEmpty().contains("REVIEW_TARGET_MISMATCH"))
+                assertEquals(null, storage.turnReviewReceipts.find(TURN))
+                assertEquals(resolution.resolve(command), resolution.resolve(command))
+                assertEquals("CONFIRMED_APPLIED", storage.toolCallReviews.findByToolCallId(LOCAL_UNKNOWN)?.decision)
+                assertEquals("NEEDS_REVIEW", storage.toolCalls.resolve(LOCAL_UNKNOWN).state)
+                assertEquals("NEEDS_REVIEW", storage.toolResults.byToolCall(LOCAL_UNKNOWN)?.status)
+                assertEquals(listOf("later-result"), toolResultMessageIds(storage))
+            } finally {
+                storage.close()
+            }
+        }
+
+    private fun seedObservationHistory(storage: HelixStorage) {
+        storage.sessions.create(SESSION, "Review", null, null, 1_000L)
+        var turn = storage.turns.start(TURN, SESSION, 1_000L)
+        for (phase in listOf(TurnState.BUILDING_CONTEXT, TurnState.WAITING_MODEL, TurnState.RECEIVING_MODEL)) {
+            turn = storage.turns.updateState(turn, phase, 2, null, null)
+        }
+        storage.messages.append(
+            "original-batch",
+            SESSION,
+            TURN,
+            "ASSISTANT",
+            ChatHistoryBuilder.KIND_TOOL_CALLS,
+            """[{"id":"wire-unknown","localId":"local-unknown","name":"bash","arguments":"{}"}]""",
+        )
+        storage.toolCalls.append(LOCAL_UNKNOWN, TURN, LOCAL_UNKNOWN, "bash", "1", "{}", "NEEDS_REVIEW")
+        storage.toolResults.append("result-unknown", LOCAL_UNKNOWN, "NEEDS_REVIEW", "effect uncertain", null)
+        storage.messages.append(
+            "later-batch",
+            SESSION,
+            TURN,
+            "ASSISTANT",
+            ChatHistoryBuilder.KIND_TOOL_CALLS,
+            """[{"id":"wire-ok","localId":"local-ok","name":"time_now","arguments":"{}"}]""",
+        )
+        storage.toolCalls.append(LOCAL_OK, TURN, LOCAL_OK, "time_now", "1", "{}", "COMPLETED")
+        storage.toolResults.append("result-ok", LOCAL_OK, "SUCCEEDED", "observed", null)
+        storage.messages.append(
+            "later-result",
+            SESSION,
+            TURN,
+            "TOOL",
+            ChatHistoryBuilder.KIND_TOOL_RESULT,
+            "observed",
+        )
+        storage.modelCalls.append(MODEL_CALL_2, TURN, SNAPSHOT, "RUNNING")
+    }
 
     private fun assertResolvedAttempt(
         storage: HelixStorage,

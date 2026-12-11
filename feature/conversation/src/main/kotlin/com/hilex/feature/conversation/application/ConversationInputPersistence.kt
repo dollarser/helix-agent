@@ -33,23 +33,14 @@ interface ConversationSubmissionHistory {
 }
 
 data class MessageEditSnapshot(
-    val sessionId: String,
-    val messageId: String,
     val contentVersion: String?,
     val text: String,
+    val hasBoundMaterials: Boolean = false,
 )
 
-enum class MessageEditResult { SAVED, BUSY, CHANGED, UNAVAILABLE, FAILED }
-
-/** The implementation owns edit eligibility, content CAS, derived-history invalidation and audit together. */
-interface ConversationMessageEditor {
+fun interface ConversationMessageEditor {
     fun load(
         sessionId: String,
         messageId: String,
     ): MessageEditSnapshot
-
-    fun save(
-        snapshot: MessageEditSnapshot,
-        text: String,
-    ): MessageEditResult
 }

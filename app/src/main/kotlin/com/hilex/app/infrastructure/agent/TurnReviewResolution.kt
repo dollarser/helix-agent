@@ -2,10 +2,10 @@ package com.hilex.app.infrastructure.agent
 
 import com.hilex.app.diagnostics.runObservationSink
 import com.hilex.core.agent.turn.ReviewResolutionCommand
-import com.hilex.core.agent.turn.ToolReviewSubmission
 import com.hilex.core.agent.turn.TurnReviewResolutionResult
 import com.hilex.core.model.Clock
 import com.hilex.core.model.RunLogScope
+import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.ToolEffectReviewDecision
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.observe
@@ -30,7 +30,12 @@ internal class TurnReviewResolution(
         val receiptBefore = storage.turnReviewReceipts.find(command.turnId)
         receipts.replay(receiptBefore, before, command, fingerprint)?.let { return it }
         requireReviewable(before, command.expectedTurnState)
-        val batch = batches.capture(before)
+        val batch =
+            if (storage.goalTurnBindings.byTurn(before.id) != null || AutomaticRecoveryPolicy.isInspection(before)) {
+                batches.capture(before)
+            } else {
+                null
+            }
         var committed: TurnReviewResolutionResult? = null
         var resolvedUnknown: Boolean? = null
         storage.withTransaction {
@@ -49,20 +54,28 @@ internal class TurnReviewResolution(
     private fun resolveTransaction(
         command: ReviewResolutionCommand,
         fingerprint: String,
-        batch: ReviewParkedBatch,
+        batch: ReviewParkedBatch?,
         resolved: (Boolean) -> Unit,
     ): TurnReviewResolutionResult {
         val turn = storage.turns.resolve(command.turnId)
         val receipt = storage.turnReviewReceipts.find(command.turnId)
         receipts.replay(receipt, turn, command, fingerprint)?.let { return it }
         requireReviewable(turn, command.expectedTurnState)
-        batches.revalidate(batch, turn)
-        batches.applySubmissions(command, batch)
-
-        val uncertain = batch.calls.filter { it.state in ReviewResolutionConstants.parkedCallStates }
-        require(uncertain.isNotEmpty()) { "REVIEW_NOT_REQUIRED: no uncertain calls" }
-        val decisions = batches.decisions(batch)
-        val acknowledgedUnknown = decisions.values.any { it == ToolEffectReviewDecision.ACKNOWLEDGED_UNKNOWN }
+        batch?.let { batches.revalidate(it, turn) }
+        // The UI reviews original execution identities across the entire Turn. Later observation
+        // batches and model-visible results neither create nor discharge an effect review.
+        val uncertainIds =
+            if (batch == null) {
+                storage.toolCalls
+                    .listByTurn(turn.id)
+                    .filter { ToolCallState.valueOf(it.state).isParked }
+                    .map { it.id }
+            } else {
+                batch.calls.filter { it.state.isParked }.map { it.entity.id }
+            }.toSet()
+        require(uncertainIds.isNotEmpty()) { "REVIEW_NOT_REQUIRED: no uncertain calls" }
+        batches.applySubmissions(command, uncertainIds)
+        val acknowledgedUnknown = ToolEffectReviewDecision.ACKNOWLEDGED_UNKNOWN in batches.decisions(uncertainIds)
 
         storage.turnReviewReceipts.claim(
             turn.id,

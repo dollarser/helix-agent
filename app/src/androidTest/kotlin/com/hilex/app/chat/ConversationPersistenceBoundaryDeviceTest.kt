@@ -7,11 +7,12 @@ import com.hilex.app.infrastructure.conversation.RoomConversationTurnHistory
 import com.hilex.app.infrastructure.conversation.UserMessageEditor
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
-import com.hilex.feature.conversation.application.MessageEditResult
 import com.hilex.feature.conversation.application.MessageRevisionAvailability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.util.UUID
@@ -48,20 +49,16 @@ class ConversationPersistenceBoundaryDeviceTest {
             assertEquals(MessageRevisionAvailability.TARGET_CHANGED, reader.revisionAvailability("s", "missing"))
         }
 
-    @Test fun parkedTurnAllowsNewRevisionAndEditWhileCancellingTurnBlocksBoth() =
+    @Test fun parkedTurnAllowsRevisionWhileCancellingTurnBlocksIt() =
         withStorage { storage ->
             storage.sessions.create("s", "Session", null, null, 1)
             val turn = storage.turns.start("original", "s", 2)
             storage.messages.append("user", "s", turn.id, "USER", "TEXT", "original text")
-            val editor = UserMessageEditor(storage)
-            val snapshot = editor.load("s", "user")
             val history = RoomConversationTurnHistory(storage)
             val stopping = storage.turns.updateState(turn, TurnState.CANCELLING, 0, null, null)
             assertEquals(MessageRevisionAvailability.BUSY, history.revisionAvailability("s", "user"))
-            assertEquals(MessageEditResult.BUSY, editor.save(snapshot, "changed"))
             val parked = storage.turns.updateState(stopping, TurnState.NEEDS_REVIEW, 0, null, null)
             assertEquals(MessageRevisionAvailability.READY, history.revisionAvailability("s", "user"))
-            assertEquals(MessageEditResult.SAVED, editor.save(snapshot, "changed"))
             assertEquals(listOf(parked), storage.turns.listBySession("s"))
         }
 
@@ -88,9 +85,46 @@ class ConversationPersistenceBoundaryDeviceTest {
             val editor = UserMessageEditor(storage)
             val first = editor.load("s", "user")
             assertNotEquals(storage.messages.resolve("user").contentRef, first.contentVersion)
-            assertEquals(MessageEditResult.SAVED, editor.save(first, "first edit"))
-            assertEquals(MessageEditResult.CHANGED, editor.save(first, "stale edit"))
-            assertEquals("first edit", editor.load("s", "user").text)
+            assertThrows(IllegalArgumentException::class.java) { editor.load("other", "user") }
+            storage.messages.reviseFrom("s", "user", "revision", first.contentVersion)
+            assertThrows(IllegalArgumentException::class.java) { editor.load("s", "user") }
+            assertNull(storage.messages.revisionTarget("s", "user", first.contentVersion))
+        }
+
+    @Test fun abortedRevisionRestoresEffectiveHistoryAndSearch() =
+        withStorage { storage ->
+            storage.sessions.create("s", "Revision rollback", null, null, 1)
+            val original = storage.messages.append("user", "s", null, "USER", "TEXT", "original needle")
+            val editor = UserMessageEditor(storage)
+            val snapshot = editor.load("s", original.id)
+            assertThrows(IllegalStateException::class.java) {
+                storage.withTransaction {
+                    storage.messages.reviseFrom("s", original.id, "revision", snapshot.contentVersion)
+                    storage.messages.append("new", "s", null, "USER", "TEXT", "replacement")
+                    assertTrue(
+                        storage.sessionSearch
+                            .search("replacement")
+                            .hits
+                            .isNotEmpty(),
+                    )
+                    error("Synthetic transaction abort")
+                }
+            }
+            assertEquals(snapshot, editor.load("s", original.id))
+            assertEquals(listOf(original), storage.messages.allRevisions("s"))
+            assertTrue(
+                storage.sessionSearch
+                    .search("needle")
+                    .hits
+                    .isNotEmpty(),
+            )
+            assertTrue(
+                storage.sessionSearch
+                    .search("replacement")
+                    .hits
+                    .isEmpty(),
+            )
+            assertTrue(storage.turns.listBySession("s").isEmpty())
         }
 
     private fun withStorage(block: (HelixStorage) -> Unit) {

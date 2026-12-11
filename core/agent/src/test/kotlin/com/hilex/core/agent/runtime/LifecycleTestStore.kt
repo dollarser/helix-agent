@@ -238,7 +238,7 @@ internal class LifecycleTestStore(
         inspectionFailed: Boolean,
     ) = unsupported()
 
-    override fun retryEmptyModelStream(
+    override fun retryModelStream(
         checkpoint: TurnTerminalCheckpoint,
         nextModelCallId: String,
     ) = unsupported()
@@ -324,9 +324,7 @@ internal class LifecycleTestStore(
         checkpoint: TurnTerminalCheckpoint,
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String?,
         failureReason: String?,
-        saveSummary: Boolean,
     ) = unsupported()
 
     private fun unsupported(): Nothing = error("Unexpected persistence operation in lifecycle scenario")

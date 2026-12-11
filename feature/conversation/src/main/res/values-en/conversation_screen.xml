@@ -26,7 +26,7 @@
     <string name="chat_submission_rejected_invalid_input">Input is empty or invalid. Please check your message.</string>
     <string name="chat_submission_rejected_preparing_draft">Preparing the conversation, please wait.</string>
     <string name="chat_submission_rejected_attachment_prep_failed">Attachment preparation failed. Please re-add the attachment.</string>
-    <string name="chat_submission_rejected_request_id_reused">Request ID already used or conflicted; please resend.</string>
+    <string name="chat_submission_rejected_request_id_reused">This message conflicts with an earlier submission. Please resend it.</string>
     <string name="chat_submission_rejected_confirmation_changed">Confirmation expired or target changed; please resend.</string>
     <string name="chat_submission_rejected_turn_not_accepted">Could not start turn; please try again.</string>
     <string name="session_input_needs_attention">Needs attention. Review before resuming.</string>

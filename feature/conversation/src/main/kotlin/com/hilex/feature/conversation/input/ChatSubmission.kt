@@ -24,6 +24,7 @@ data class ChatSubmission(
     val referenceKind: com.hilex.core.model.input.ConversationReferenceKind? = null,
     val skillActivations: List<com.hilex.core.model.input.InputSkillActivation> = emptyList(),
     val knowledgeReferences: List<com.hilex.core.model.input.KnowledgeReference> = emptyList(),
+    val revisionContentVersion: String? = null,
 ) {
     init {
         require(sessionId.isNotBlank() && clientRequestId.isNotBlank())

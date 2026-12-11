@@ -3,6 +3,7 @@ package com.hilex.tools.framework
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.BoundToolResult
 import com.hilex.core.model.CancelSignal
+import com.hilex.core.model.Capability
 import com.hilex.core.model.Clock
 import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.ExecutionTargetType
@@ -86,6 +87,7 @@ data class ToolDispatchRequest(
     val bindingPinned: Boolean = false,
     /** Trusted caller persistence hook, after approval consumption and before each executor attempt. */
     val onExecutionStarting: () -> Unit = {},
+    internal val onExecutorEntry: () -> Unit = {},
     /** Trusted runtime budget, sampled after approval and persistence; never supplied by tool arguments. */
     val remainingExecutionMillis: () -> Long = { Long.MAX_VALUE },
     val observedFileVersion: Sha256? = null,
@@ -94,6 +96,8 @@ data class ToolDispatchRequest(
     val queuedNanos: Long? = null,
     /** Original model request bindings for Skill list annotations; never accepted from tool arguments. */
     val skillListBindings: Map<String, Map<String, String>> = emptyMap(),
+    /** Additional capabilities of the user-selected execution route, bound by the trusted caller. */
+    val routeCapabilities: Set<Capability> = emptySet(),
 )
 
 /**
@@ -226,7 +230,7 @@ class ToolDispatcher(
         } catch (failure: Throwable) {
             ctx.stopped =
                 DispatchContext.StopResult(
-                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    thrownDispatchOutcome(request.cancel.isCancelled(), ctx.workerStartNanos != null, failure),
                     DecisionSource.FRAMEWORK,
                 )
             auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
@@ -240,9 +244,6 @@ class ToolDispatcher(
         if (!isCompletion(request)) return CompletableFuture.completedFuture(dispatch(request))
         return observeAttempt(request)
     }
-
-    internal fun isObservation(request: ToolDispatchRequest): Boolean =
-        request.bindingRef?.let(registry::resolveBinding)?.executor is JobObservationExecutor
 
     internal fun isCompletion(request: ToolDispatchRequest): Boolean =
         request.bindingRef?.let(registry::resolveBinding)?.executor.let {
@@ -263,7 +264,7 @@ class ToolDispatcher(
         } catch (failure: Throwable) {
             ctx.stopped =
                 DispatchContext.StopResult(
-                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    thrownDispatchOutcome(request.cancel.isCancelled(), ctx.workerStartNanos != null, failure),
                     DecisionSource.FRAMEWORK,
                 )
             auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
@@ -359,7 +360,7 @@ class ToolDispatcher(
         } catch (failure: Throwable) {
             ctx.stopped =
                 DispatchContext.StopResult(
-                    thrownDispatchOutcome(request.cancel, ctx.executionStartedAt, failure),
+                    thrownDispatchOutcome(request.cancel.isCancelled(), ctx.workerStartNanos != null, failure),
                     DecisionSource.FRAMEWORK,
                 )
             auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
@@ -416,7 +417,7 @@ class ToolDispatcher(
         ctx: DispatchContext,
         admissionProof: ApprovalProof? = null,
     ): ApprovalProof? {
-        val evaluation = capabilityCenter.evaluate(descriptor.requiredCapabilities)
+        val evaluation = capabilityCenter.evaluate(descriptor.requiredCapabilities + request.routeCapabilities)
         val policy =
             policyEngine.evaluate(
                 buildDispatchPolicyInput(request, descriptor, evaluation.missing.toSet()),
@@ -706,7 +707,16 @@ class ToolDispatcher(
                     imageRecipient = recipient,
                 ).let { lifecycle.observeApproval(it, request, ctx.sessionPermissionEvaluated) },
             )
-        ctx.approvalAcquiredAt = clock.now().toEpochMilli()
+        return resolveAcquisition(acquisition, request.turnId, fingerprint, ctx)
+    }
+
+    private fun resolveAcquisition(
+        acquisition: ApprovalAcquisition,
+        turnId: String,
+        fingerprint: String,
+        ctx: DispatchContext,
+    ): ApprovalProof? {
+        if (acquisition != ApprovalAcquisition.DeliveryFailed) ctx.approvalAcquiredAt = clock.now().toEpochMilli()
         return when (acquisition) {
             is ApprovalAcquisition.Approved -> {
                 ctx.attemptProof = acquisition.proof
@@ -722,7 +732,7 @@ class ToolDispatcher(
                 // not-found, pending, expired window) and say nothing about the action:
                 // a materially changed action (new fingerprint) must still be approvable.
                 if (acquisition.code == MintRejectionCode.DENIED) {
-                    markDenied(request.turnId, fingerprint)
+                    markDenied(turnId, fingerprint)
                 }
                 stopped(
                     ctx,
@@ -734,8 +744,20 @@ class ToolDispatcher(
                 )
             }
 
+            ApprovalAcquisition.DeliveryFailed -> {
+                stopped(
+                    ctx,
+                    ToolDispatchOutcome.ExecutionFailed(
+                        DispatchOutcomeCode.TOOL_FAILED,
+                        "Approval request delivery failed before tool execution.",
+                        sideEffectFree = true,
+                    ),
+                    DecisionSource.FRAMEWORK,
+                )
+            }
+
             ApprovalAcquisition.Denied -> {
-                markDenied(request.turnId, fingerprint)
+                markDenied(turnId, fingerprint)
                 stopped(
                     ctx,
                     ToolDispatchOutcome.Denied(
@@ -784,8 +806,10 @@ class ToolDispatcher(
         request: ToolDispatchRequest,
         ctx: DispatchContext,
     ) {
-        ctx.workerStartNanos = System.nanoTime()
         lifecycle.event(request, "execution_started")
+        ctx.executionStartedAt = clock.now().toEpochMilli()
+        ctx.workerStartNanos = System.nanoTime()
+        request.onExecutorEntry()
     }
 
     private fun recordFrameworkStop(
@@ -939,7 +963,6 @@ class ToolDispatcher(
         }
         proof?.let { approvals.consume(it) }
         val started = clock.now()
-        ctx.executionStartedAt = started.toEpochMilli()
         ctx.sessionPermissionAtStart = ctx.sessionPermissionEvaluated
         return started
     }
@@ -970,7 +993,7 @@ class ToolDispatcher(
             )
             return false
         }
-        val capabilities = capabilityCenter.evaluate(descriptor.requiredCapabilities)
+        val capabilities = capabilityCenter.evaluate(descriptor.requiredCapabilities + request.routeCapabilities)
         val policy =
             policyEngine.evaluate(
                 buildDispatchPolicyInput(request, descriptor, capabilities.missing.toSet()),

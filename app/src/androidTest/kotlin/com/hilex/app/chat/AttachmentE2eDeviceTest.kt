@@ -22,12 +22,15 @@ import com.hilex.app.test.ForegroundDeviceTestHost
 import com.hilex.app.test.registeredFixtureToolName
 import com.hilex.app.vision.BoundImageAccess
 import com.hilex.app.vision.ToolVisionConsent
+import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ModelRole
 import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.SystemClock
 import com.hilex.core.model.TurnState
 import com.hilex.core.model.VisionLimits
+import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.content.FileContentStore
 import com.hilex.core.storage.entity.transportIdentity
@@ -46,8 +49,13 @@ import com.hilex.feature.files.SafSourceMetadata
 import com.hilex.feature.files.SafSourceOpener
 import com.hilex.provider.api.CapabilitySource
 import com.hilex.provider.api.CredentialLookup
+import com.hilex.provider.api.ModelProvider
 import com.hilex.provider.api.ProviderCapabilities
+import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolExecutor
+import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +67,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -73,6 +82,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import com.hilex.feature.conversation.R as ConversationR
@@ -106,6 +116,8 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
 
     /** The fake SAF uri -> the local file it serves (the uri is never a real path). */
     private val sourceFiles = HashMap<String, File>()
+    private var disableProviderReplay = false
+    private val copyExecutions = AtomicInteger()
     private val fixturePipelines = HashMap<HelixStorage, com.hilex.app.tool.ToolPipeline>()
 
     @Test
@@ -1524,6 +1536,44 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
     }
 
     @Test
+    fun lengthStopAfterCompleteArgumentsFailsBeforeLocalToolDispatch() {
+        val fixture = newFixture(vision = false)
+        try {
+            stageTextAttachment(fixture, "synthetic output limit fixture")
+            fixture.wire.scriptForRequest { body ->
+                val name = org.json.JSONObject.quote(registeredFixtureToolName(body, "time_now"))
+                val stream = toolCallStream("truncated", name, "{}")
+                sseResponse(stream.replace("\"finish_reason\":\"tool_calls\"", "\"finish_reason\":\"length\""))
+            }
+            sendToDisclosure(fixture)
+            fixture.service.confirmSend()
+            await(fixture, "output limit settles the turn") { turnIsTerminal(fixture) }
+            val turn =
+                fixture.storage.turns
+                    .listBySession(SESSION_ID)
+                    .single()
+            assertEquals(TurnState.FAILED.name, turn.state)
+            assertEquals("PROTOCOL", turn.errorCode)
+            val facts =
+                requireNotNull(
+                    fixture.storage.modelCalls
+                        .listByTurn(turn.id)
+                        .single()
+                        .failureFacts,
+                )
+            assertEquals("INCOMPLETE_TOOL_OUTPUT_LIMIT", org.json.JSONObject(facts).getString("reason"))
+            assertEquals(1, fixture.wire.callCount)
+            assertTrue(
+                fixture.storage.toolCalls
+                    .listByTurn(turn.id)
+                    .isEmpty(),
+            )
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
     fun selectedSessionModelIsUsedForInitialAndBackfillRequests() {
         verifyRepeatedWireId("COMPLETED", sessionModel = "session-selected-model")
     }
@@ -1779,8 +1829,218 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             assertTrue(attachment.contains("【附件 1/1"))
             assertTrue(attachment.contains(hash.take(16)))
             assertTrue(attachment.contains(AttachmentContext.UNTRUSTED_MARKER))
-            verifyTimeBackfill(messages, registeredFixtureToolName(body, call.name), payload)
+            verifyToolBackfill(messages, registeredFixtureToolName(body, call.name), payload)
         } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    @Test
+    fun incompleteReplyWithoutReplayIsExcludedFromNextRequestAndSummary() {
+        disableProviderReplay = true
+        val fixture = newFixture(vision = false)
+        val partial = "UNFINISHED_DISPLAY_ONLY"
+        val prompt = "Original question for history projection"
+        val service = fixture.service
+        try {
+            fixture.storage.sessionPermissionConfigs.setForSession(
+                SESSION_ID,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
+            service.setMode(AgentMode.ACT)
+            await(fixture, "Act mode is active") { service.runControl.value.mode == AgentMode.ACT }
+            fixture.wire.scriptToolCall("original-clock", "time_now", "{}")
+            fixture.wire.script(interruptedTextResponse(partial, readTimeout = false) {})
+            service.sendTestMessage(prompt + " context".repeat(1500))
+            await(fixture, "original turn fails") { turnIsTerminal(fixture) }
+            verifyFailedReplyWasNotReplayed(fixture)
+            service.closeSession()
+            await(fixture, "session closes") { service.screen.value.openSessionId == null }
+            service.openSession(SESSION_ID)
+            await(fixture, "partial reply is visible after reopen") {
+                service.screen.value.messages
+                    .any { it.content == partial }
+            }
+            fixture.wire.script(sseResponse(textAnswerStream("A complete answer")))
+            service.sendTestMessage("New question")
+            await(fixture, "new question completes") {
+                service.screen.value.messages
+                    .any { it.content == "A complete answer" } &&
+                    !service.screen.value.isSending
+            }
+            assertEquals(3, fixture.wire.callCount)
+            verifyHistoryAfterFailedReply(fixture, prompt, partial)
+            fixture.wire.script(sseResponse(textAnswerStream("Conversation summary")))
+            service.compactContext()
+            await(fixture, "summary receives source history") { fixture.wire.callCount == 4 && turnIsTerminal(fixture) }
+            assertTrue(fixture.wire.lastRequestBody.contains("HISTORY DATA:"))
+            assertTrue(fixture.wire.lastRequestBody.contains(prompt))
+            assertFalse(fixture.wire.lastRequestBody.contains(partial))
+        } finally {
+            settleAndClose(fixture)
+        }
+    }
+
+    private fun verifyFailedReplyWasNotReplayed(fixture: Fixture) {
+        val turn =
+            fixture.storage.turns
+                .listBySession(SESSION_ID)
+                .single()
+        assertEquals(TurnState.FAILED.name, turn.state)
+        val models =
+            fixture.storage.modelCalls
+                .listByTurn(turn.id)
+                .sortedBy { it.ordinal }
+        assertEquals(listOf("COMPLETED", "FAILED"), models.map { it.state })
+        val model = models.last()
+        val facts = org.json.JSONObject(requireNotNull(model.failureFacts))
+        assertEquals("PROTOCOL", facts.getString("code"))
+        assertFalse(facts.getBoolean("providerAllowsRetry"))
+        assertTrue(facts.getBoolean("hasText"))
+        assertEquals(2, fixture.wire.callCount)
+    }
+
+    private fun verifyHistoryAfterFailedReply(
+        fixture: Fixture,
+        prompt: String,
+        partial: String,
+    ) {
+        val messages =
+            Json
+                .parseToJsonElement(
+                    fixture.wire.lastRequestBody,
+                ).jsonObject
+                .getValue("messages")
+                .jsonArray
+        val receipt = messages.map { it.jsonObject }.single { it["role"]?.jsonPrimitive?.content == "tool" }
+        assertEquals("original-clock", receipt.getValue("tool_call_id").jsonPrimitive.content)
+        assertTrue(
+            receipt
+                .getValue("content")
+                .jsonPrimitive.content
+                .startsWith("[SUCCEEDED]"),
+        )
+        assertTrue(fixture.wire.lastRequestBody.contains(prompt))
+        assertFalse(fixture.wire.lastRequestBody.contains(partial))
+    }
+
+    @Test
+    fun missingTerminalAfterCopyReplacesPartialReplyInSameTurn() = interruptedReplyAfterCopy(readTimeout = false)
+
+    @Test
+    fun readTimeoutAfterCopyReplacesPartialReplyInSameTurn() = interruptedReplyAfterCopy(readTimeout = true)
+
+    @Suppress("LongMethod") // Observe one live preview, its replacement, and the reloaded conversation.
+    private fun interruptedReplyAfterCopy(readTimeout: Boolean) {
+        val fixture = newFixture(vision = false)
+        val interrupt = CompletableDeferred<Unit>()
+        val preview = "UNFINISHED_PREVIEW_ONLY"
+        val answer = "The copy is complete."
+        try {
+            val storage = fixture.storage
+            val service = fixture.service
+            storage.sessionPermissionConfigs.setForSession(
+                SESSION_ID,
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
+            service.setMode(AgentMode.ACT)
+            await(fixture, "Act mode is active") { service.runControl.value.mode == AgentMode.ACT }
+            val directory = FileScopePath.fromModelReference(storage.workspaces.defaultDirectory(SESSION_ID, 1))
+            val root = storage.workspaces.managedDirectory(directory.scopeId).toFile()
+            val contents = UUID.randomUUID().toString()
+            File(root, "source.txt").writeText(contents)
+            val source = FileScopePath(directory.scopeId, "source.txt").toModelReference()
+            val destination = FileScopePath(directory.scopeId, "copy.txt").toModelReference()
+            val args = """{"source":"$source","destination":"$destination"}"""
+            fixture.wire.scriptToolCall("copy-call", "files_copy", args)
+            fixture.wire.script(
+                interruptedTextResponse(preview, readTimeout) { interrupt.await() },
+                sseResponse(textAnswerStream(answer)),
+            )
+            service.sendTestMessage("Copy source.txt to copy.txt and confirm.")
+            await(fixture, "partial reply is visible before the stream breaks") {
+                service.screen.value.activeTurn
+                    ?.streamingText == preview
+            }
+            interrupt.complete(Unit)
+            await(fixture, "original turn settles") { turnIsTerminal(fixture) }
+            val turn = storage.turns.listBySession(SESSION_ID).single()
+            assertEquals(TurnState.COMPLETED.name, turn.state)
+            assertEquals(3, fixture.wire.callCount)
+            val models = storage.modelCalls.listByTurn(turn.id).sortedBy { it.ordinal }
+            assertEquals(listOf("COMPLETED", "FAILED", "COMPLETED"), models.map { it.state })
+            val facts = org.json.JSONObject(requireNotNull(models[1].failureFacts))
+            assertEquals(if (readTimeout) "TIMEOUT" else "PROTOCOL", facts.getString("code"))
+            assertEquals(if (readTimeout) "TIMEOUT" else "MISSING_TERMINAL", facts.getString("reason"))
+            assertTrue(facts.getBoolean("hasText"))
+            assertEquals(contents, File(root, "copy.txt").readText())
+            val call = storage.toolCalls.listByTurn(turn.id).single()
+            assertEquals("files_copy", call.name)
+            assertEquals("COMPLETED", call.state)
+            assertEquals(1, copyExecutions.get())
+            val result = requireNotNull(storage.toolResults.byToolCall(call.id))
+            assertEquals("SUCCEEDED", result.status)
+            assertTrue(result.verified)
+            val saved = Json.parseToJsonElement(requireNotNull(storage.toolResults.readContent(result))).jsonObject
+            assertEquals(
+                FileContentStore.sha256Hex(contents.toByteArray()),
+                saved.getValue("sha256").jsonPrimitive.content,
+            )
+            val payload = JsonObject(saved - "usageBytesAfter").toString()
+            val wireName = registeredFixtureToolName(fixture.wire.allBodies.first(), call.name)
+            fixture.wire.allBodies.drop(1).forEach { body ->
+                assertFalse(body.contains(preview))
+                val messages =
+                    Json
+                        .parseToJsonElement(
+                            body,
+                        ).jsonObject
+                        .getValue("messages")
+                        .jsonArray
+                        .map { it.jsonObject }
+                verifyToolBackfill(messages, wireName, payload, "copy-call")
+            }
+            val replies =
+                storage.messages.listBySession(SESSION_ID).filter {
+                    it.role == ModelRole.ASSISTANT.name && it.kind == ChatHistoryBuilder.KIND_TEXT
+                }
+            assertEquals(listOf(answer), replies.map { storage.messages.readContent(it) })
+            service.closeSession()
+            await(fixture, "session closes") { service.screen.value.openSessionId == null }
+            service.openSession(SESSION_ID)
+            await(fixture, "final reply is restored") {
+                service.screen.value.messages
+                    .any { it.content == answer }
+            }
+            assertTrue(
+                service.screen.value.messages
+                    .none { it.content.contains(preview) },
+            )
+            fixture.wire.script(sseResponse(textAnswerStream("History checked.")))
+            service.sendTestMessage("What was the outcome?")
+            await(fixture, "next turn consumes restored history") {
+                fixture.wire.callCount == 4 &&
+                    turnIsTerminal(fixture)
+            }
+            val history =
+                Json
+                    .parseToJsonElement(
+                        fixture.wire.lastRequestBody,
+                    ).jsonObject
+                    .getValue("messages")
+                    .jsonArray
+            assertFalse(history.toString().contains(preview))
+            val priorReplies =
+                history
+                    .map {
+                        it.jsonObject
+                    }.filter { it["role"]?.jsonPrimitive?.content == "assistant" }
+            assertEquals(1, priorReplies.count { it["content"]?.jsonPrimitive?.content == answer })
+            assertEquals(1, copyExecutions.get())
+        } finally {
+            interrupt.complete(Unit)
             settleAndClose(fixture)
         }
     }
@@ -1805,22 +2065,23 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 put("content", kotlinx.serialization.json.JsonPrimitive("[SUCCEEDED] $time"))
             },
         )
-        verifyTimeBackfill(messages("call-e2e", stored), "time_now", stored)
+        verifyToolBackfill(messages("call-e2e", stored), "time_now", stored)
         org.junit.Assert.assertThrows(NoSuchElementException::class.java) {
-            verifyTimeBackfill(listOf(assistant), "time_now", stored)
+            verifyToolBackfill(listOf(assistant), "time_now", stored)
         }
         org.junit.Assert.assertThrows(AssertionError::class.java) {
-            verifyTimeBackfill(messages("another-call", stored), "time_now", stored)
+            verifyToolBackfill(messages("another-call", stored), "time_now", stored)
         }
         org.junit.Assert.assertThrows(AssertionError::class.java) {
-            verifyTimeBackfill(messages("call-e2e", "{}"), "time_now", stored)
+            verifyToolBackfill(messages("call-e2e", "{}"), "time_now", stored)
         }
     }
 
-    private fun verifyTimeBackfill(
+    private fun verifyToolBackfill(
         messages: List<kotlinx.serialization.json.JsonObject>,
         wireName: String,
         payload: String,
+        expectedCallId: String = "call-e2e",
     ) {
         val assistant =
             messages.single {
@@ -1836,7 +2097,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                 .single()
                 .jsonObject
         val id = call.getValue("id").jsonPrimitive.content
-        assertEquals("call-e2e", id)
+        assertEquals(expectedCallId, id)
         assertEquals(
             wireName,
             call
@@ -2326,12 +2587,7 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
         providerService =
             ProviderService(
                 storage = storage,
-                factory =
-                    ProviderFactory(
-                        credentials = CredentialLookup { ProviderFactory.NO_KEY_PLACEHOLDER },
-                        wire = wire.wireClient,
-                        imageSource = { imageSource },
-                    ),
+                factory = fixtureProviderFactory(wire, imageSource),
                 testStatus = statusStore,
                 idGenerator = { "prov-$suffix" },
             )
@@ -2362,6 +2618,21 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
             attachmentStaging = stagingFor(workspaceRoot),
             strings = { resId, args -> zh.getString(resId, *args) },
         ).also { it.start() }.chatService
+    }
+
+    private fun fixtureProviderFactory(
+        wire: ScriptedSseWire,
+        imageSource: ArtifactVisionImageSource,
+    ): ProviderFactory {
+        val credentials = CredentialLookup { ProviderFactory.NO_KEY_PLACEHOLDER }
+        val direct = ProviderFactory(credentials, wire.wireClient, { imageSource })
+        if (!disableProviderReplay) return direct
+        return ProviderFactory(credentials, wire.wireClient, { imageSource }) { config ->
+            val adapter = direct.create(config)
+            object : ModelProvider by adapter {
+                override val allowsInferenceRetry = false
+            }
+        }
     }
 
     /** Keep authorization, approval foreign keys and audit in the same fixture database. */
@@ -2461,8 +2732,15 @@ class AttachmentE2eDeviceTest : ForegroundDeviceTestHost() {
                     }
 
                     "files_copy" -> {
-                        com.hilex.tools.files.FilesCopyTool
-                            .executor(store)
+                        val copy =
+                            com.hilex.tools.files.FilesCopyTool
+                                .executor(store)
+                        object : ToolExecutor by copy {
+                            override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                                copyExecutions.incrementAndGet()
+                                return copy.execute(call)
+                            }
+                        }
                     }
 
                     else -> {

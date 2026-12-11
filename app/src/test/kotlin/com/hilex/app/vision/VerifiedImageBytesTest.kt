@@ -41,7 +41,10 @@ class VerifiedImageBytesTest {
         var closed = false
         val input =
             object : InputStream() {
-                override fun read(): Int = error("bulk read expected")
+                override fun read(): Int {
+                    readBytes++
+                    return 1
+                }
 
                 override fun read(
                     buffer: ByteArray,

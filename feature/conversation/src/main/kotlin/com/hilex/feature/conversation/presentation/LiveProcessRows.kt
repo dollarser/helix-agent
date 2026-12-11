@@ -31,7 +31,11 @@ internal fun liveProcessRows(
 }
 
 private fun ConversationContent.isActivityDetail(): Boolean =
-    this !is ConversationContent.Message || value.isFoldableProgress()
+    when (this) {
+        is ConversationContent.Compacted -> false
+        is ConversationContent.Message -> value.isFoldableProgress()
+        else -> true
+    }
 
 private fun ToolTimelineRow.isRoutineActivity(): Boolean =
     canFoldInHistory() || (

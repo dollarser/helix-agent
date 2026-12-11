@@ -17,6 +17,10 @@ import com.hilex.core.model.ModelRole
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.entity.MessageEntity
+import com.hilex.core.storage.entity.TurnEntity
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** Engine-owned Room adapter. Core sees one command and no database/entity/transaction callbacks. */
 internal class TurnSettlement(
@@ -69,7 +73,7 @@ internal class TurnSettlement(
             )
         return when (val decision = TurnCommitPolicy.terminal(expected, actual)) {
             TurnCommitDecision.Apply -> {
-                TerminalCommitResult.Applied(persist(command, requireNotNull(durable)))
+                TerminalCommitResult.Applied(persist(command, requireNotNull(durable), model?.failureFacts))
             }
 
             is TurnCommitDecision.AlreadyApplied -> {
@@ -88,24 +92,26 @@ internal class TurnSettlement(
 
     private fun persist(
         command: TerminalCommitCommand,
-        durable: com.hilex.core.storage.entity.TurnEntity,
+        durable: TurnEntity,
+        failureFacts: String?,
     ): ModelStreamTerminal {
         val checkpoint = command.checkpoint
-        if (!checkpoint.modelCallClosed && !checkpoint.summaryStream && checkpoint.assistantText.isNotBlank()) {
-            storage.messages.append(
-                idGenerator(),
-                checkpoint.sessionId,
-                checkpoint.turnId,
-                ModelRole.ASSISTANT.name,
-                assistantResponseKind(storage.messages.byTurn(checkpoint.turnId)),
-                checkpoint.assistantText,
-            )
-        }
         var turn = durable
-        val settled = TurnCommitPolicy.outcome(command.outcome, TurnState.valueOf(turn.state))
-        if (settled.state == TurnState.CANCELLED && turn.state != TurnState.CANCELLING.name) {
+        val modelOutcome = TurnCommitPolicy.outcome(command.outcome, TurnState.valueOf(turn.state))
+        appendAssistantResponse(checkpoint, modelOutcome.state, failureFacts)
+        if (modelOutcome.state == TurnState.CANCELLED && turn.state != TurnState.CANCELLING.name) {
             turn = storage.turns.updateState(turn, TurnState.CANCELLING, checkpoint.modelStep, null, null)
         }
+        val needsReview = needsEffectReview(turn)
+        val settled =
+            if (needsReview) {
+                modelOutcome.copy(
+                    state = TurnState.INTERRUPTED,
+                    errorCode = modelOutcome.errorCode ?: "TURN_NEEDS_REVIEW",
+                )
+            } else {
+                modelOutcome
+            }
         storage.turns.updateState(
             turn,
             settled.state,
@@ -113,7 +119,40 @@ internal class TurnSettlement(
             clock.now().toEpochMilli().coerceAtLeast(turn.startedAt),
             settled.errorCode,
         )
-        settled.reviewFailure?.let { failure ->
+        persistModelOutcome(checkpoint, modelOutcome)
+        if (needsReview && modelOutcome.state == TurnState.COMPLETED) {
+            AutomaticRecoverySettlement(storage, clock).finish(turn.id, "RECOVERY_HOST_FINISHED", false)
+        }
+        GoalRunSettlement(storage, clock).settle(checkpoint.turnId)
+        return settled
+    }
+
+    private fun needsEffectReview(turn: TurnEntity): Boolean =
+        storage.toolCallReviews.hasUnresolvedEffects(turn.id) &&
+            storage.goalTurnBindings.byTurn(turn.id) == null && !AutomaticRecoveryPolicy.isInspection(turn)
+
+    private fun appendAssistantResponse(
+        checkpoint: TurnTerminalCheckpoint,
+        state: TurnState,
+        failureFacts: String?,
+    ) {
+        if (!checkpoint.modelCallClosed && !checkpoint.summaryStream && checkpoint.assistantText.isNotBlank()) {
+            storage.messages.append(
+                idGenerator(),
+                checkpoint.sessionId,
+                checkpoint.turnId,
+                ModelRole.ASSISTANT.name,
+                terminalResponseKind(storage.messages.byTurn(checkpoint.turnId), state, failureFacts),
+                checkpoint.assistantText,
+            )
+        }
+    }
+
+    private fun persistModelOutcome(
+        checkpoint: TurnTerminalCheckpoint,
+        modelOutcome: ModelStreamTerminal,
+    ) {
+        modelOutcome.reviewFailure?.let { failure ->
             storage.messages.append(
                 idGenerator(),
                 checkpoint.sessionId,
@@ -124,24 +163,17 @@ internal class TurnSettlement(
             )
         }
         if (!checkpoint.modelCallClosed) {
-            val reviewFailed = settled.reviewFailure != null && settled.state == TurnState.COMPLETED
+            val reviewFailed = modelOutcome.reviewFailure != null && modelOutcome.state == TurnState.COMPLETED
             storage.modelCalls.update(
                 storage.modelCalls.resolve(checkpoint.modelCallId),
-                if (reviewFailed) "FAILED" else callState(settled.state),
+                if (reviewFailed) "FAILED" else callState(modelOutcome.state),
                 checkpoint.usageJson,
                 null,
             )
         }
-        GoalRunSettlement(storage, clock).settle(checkpoint.turnId)
-        return settled
     }
 
     companion object {
-        internal fun settleOutcomeAfterCancelling(
-            outcome: ModelStreamTerminal,
-            persistedState: String,
-        ): ModelStreamTerminal = TurnCommitPolicy.outcome(outcome, TurnState.valueOf(persistedState))
-
         private fun callState(turn: TurnState): String =
             when (turn) {
                 TurnState.COMPLETED -> "COMPLETED"
@@ -149,6 +181,20 @@ internal class TurnSettlement(
                 else -> "FAILED"
             }
     }
+}
+
+internal fun terminalResponseKind(
+    rows: List<MessageEntity>,
+    state: TurnState,
+    failureFacts: String?,
+): String {
+    if (state == TurnState.FAILED && failureFacts != null) {
+        val facts = Json.parseToJsonElement(failureFacts).jsonObject
+        if (facts["streamCompleted"] == JsonPrimitive(false)) {
+            return ChatHistoryBuilder.KIND_TOOL_PROGRESS
+        }
+    }
+    return assistantResponseKind(rows)
 }
 
 /** A learning decision is recorded separately so the user's original answer remains the final TEXT reply. */

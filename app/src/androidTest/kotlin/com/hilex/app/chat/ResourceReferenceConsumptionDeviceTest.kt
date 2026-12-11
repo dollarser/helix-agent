@@ -416,7 +416,7 @@ class ResourceReferenceConsumptionDeviceTest {
                         }
 
                         4 -> {
-                            // History is an index, not message bodies. Read exactly the delivered identity/hash.
+                            // Read the current body by its authorized message ID.
                             val output = toolOutput(body, "history")
                             check(output.startsWith("[SUCCEEDED] ")) { "History did not succeed: $output" }
                             val history =
@@ -428,7 +428,6 @@ class ResourceReferenceConsumptionDeviceTest {
                                 JSONObject()
                                     .put("targetSessionId", target)
                                     .put("messageId", entry.getString("messageId"))
-                                    .put("contentHash", entry.getString("contentHash"))
                                     .put("offset", 0)
                             toolCallStream(
                                 "read",
@@ -461,10 +460,9 @@ class ResourceReferenceConsumptionDeviceTest {
                     val history = result(c, source, "session_history", "history")
                     assertFalse(history.toString().contains(marker))
                     val read = result(c, source, "session_read", "read")
-                    assertEquals(
-                        history.getJSONArray("entries").getJSONObject(0).getString("messageId"),
-                        read.getString("messageId"),
-                    )
+                    val entry = history.getJSONArray("entries").getJSONObject(0)
+                    assertEquals(entry.getString("messageId"), read.getString("messageId"))
+                    assertEquals(entry.getString("contentHash"), read.getString("contentHash"))
                     assertTrue(read.toString().contains(marker))
                     assertTrue(
                         c.storage.turns

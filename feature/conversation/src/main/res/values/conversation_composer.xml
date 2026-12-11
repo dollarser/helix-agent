@@ -56,6 +56,7 @@
     <string name="chat_context_excess">分类估算之和超过实测输入。容量条按实测输入和后续增长绘制。</string>
     <string name="chat_context_empty">当前输入占用为零。</string>
     <string name="chat_context_missing">暂无分类估算。</string>
+    <string name="chat_context_compaction_notice">上下文已压缩</string>
     <string name="chat_context_compacted">当前占用为压缩后的本地估算。</string>
     <string name="chat_context_provider">窗口大小由服务端报告</string>
     <string name="chat_context_manual">窗口大小由用户设置</string>

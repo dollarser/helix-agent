@@ -27,6 +27,23 @@ class ConversationHistoryRowsTest {
         )
     }
 
+    @Test fun compactionSeparatesProcessGroupsWithoutBeingFoldedIntoEither() {
+        val checkpoint = ConversationContent.Compacted("checkpoint", turn.id, 4)
+        val later = progress.copy(id = "later", sequence = 5)
+        val history = screen(messages = listOf(user, progress, later, answer), tools = listOf(first))
+        val screen = history.copy(compactions = listOf(checkpoint))
+        val rows = conversationHistoryRows(screen)
+        assertEquals(
+            listOf(user.id, "process-progress", checkpoint.key, "process-later", answer.id),
+            rows.map { it.key },
+        )
+        val expanded = conversationHistoryRows(screen, setOf("process-progress", "process-later"))
+        assertEquals(
+            listOf(user.id, progress.id, first.timelineKey, checkpoint.key, later.id, answer.id),
+            contentKeys(expanded),
+        )
+    }
+
     @Test fun revealingProcessesMakesOriginalMessageAndIndividualCallsSearchable() {
         val screen = screen(tools = listOf(first, second))
         val projection = conversationTimelineProjection(screen, conversationHistoryRows(screen, revealProcesses = true))
@@ -106,12 +123,11 @@ class ConversationHistoryRowsTest {
         )
     }
 
-    @Test fun onlyPositionedConfirmedProgressInCurrentHistoryIsFolded() {
+    @Test fun onlyPositionedConfirmedProgressIsFolded() {
         val visibleMessages =
             listOf(
                 progress.copy(presentation = MessagePresentation.PROGRESS),
                 progress.copy(sequence = null),
-                progress.copy(historyContext = MessageHistoryContext.BEFORE_EDIT),
             )
         for (message in visibleMessages) {
             val screen = screen(messages = listOf(user, message, answer))
@@ -161,6 +177,7 @@ class ConversationHistoryRowsTest {
     private fun contentKeys(rows: List<ConversationRow>): List<String> =
         rows.filterIsInstance<ConversationRow.Content>().flatMap { row ->
             when (val content = row.content) {
+                is ConversationContent.Compacted -> listOf(content.key)
                 is ConversationContent.Message -> listOf(content.value.id)
                 is ConversationContent.Tool -> listOf(content.value.timelineKey)
                 is ConversationContent.ToolGroup -> content.values.map { it.timelineKey }

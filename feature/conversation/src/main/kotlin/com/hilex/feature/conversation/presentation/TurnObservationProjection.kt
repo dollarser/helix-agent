@@ -18,9 +18,12 @@ fun applyTurnObservation(
         return current
     }
     val previous = current.activeTurn
+    val olderStep = previous?.id == observed.id && previous.modelStep > modelStep
+    val matchesDurableStream = observed.modelStep == modelStep && observed.state == persistedState
+    val staleStream = observed.streamingText != null && (olderStep || !matchesDurableStream)
     val contradictsSettlement = persistedState.isTerminal && observed.state != persistedState
     val resurrectsPrevious = previous?.id == observed.id && previous.state.isTerminal && !observed.state.isTerminal
-    return if (contradictsSettlement || resurrectsPrevious) {
+    return if (staleStream || contradictsSettlement || resurrectsPrevious) {
         current
     } else {
         current.copy(activeTurn = observed.copy(modelStep = modelStep))

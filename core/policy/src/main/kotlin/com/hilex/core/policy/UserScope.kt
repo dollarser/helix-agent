@@ -31,6 +31,18 @@ sealed interface UserScope {
     }
 }
 
+/** The host's durable identity for a plugin selection in a conversation. */
+data class PluginSelectionScope(
+    val selectionId: String,
+) : UserScope {
+    init {
+        require(selectionId.isNotBlank() && selectionId.none(Char::isISOControl))
+        requireRefLength(toScopeRef())
+    }
+
+    override fun toScopeRef(): String = "plugin-selection:$selectionId"
+}
+
 /** Session-private workspace directory; the default scope for file tools (doc 9 sections 2 and 4.1). */
 data class WorkspaceScope(
     val workspaceId: String,

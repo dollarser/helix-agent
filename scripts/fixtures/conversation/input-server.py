@@ -36,7 +36,7 @@ class FixtureState:
         self.event("reset")
 
     def set_mode(self, mode):
-        if mode not in {"complete", "hold"}:
+        if mode not in {"complete", "hold", "successor-registration"}:
             raise ValueError("unsupported mode")
         with self.lock:
             self.mode = mode
@@ -106,6 +106,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
         self.wfile.flush()
 
+    def tool_response(self, name, arguments):
+        call = {"index": 0, "id": "call_fixture", "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments)}}
+        frames = [{"index": 0, "delta": {"tool_calls": [call]}, "finish_reason": None},
+                  {"index": 0, "delta": {}, "finish_reason": "tool_calls"}]
+        body = ("".join("data: " + json.dumps({"choices": [choice]}) + "\n\n" for choice in frames)
+                + "data: [DONE]\n\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path == "/__control/state":
             self.json_response(200, self.fixture.snapshot())
@@ -131,7 +144,26 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(404, {"error": "not found"})
             return
         ordinal, mode = self.fixture.chat(body)
-        if mode == "complete":
+        request = json.loads(body)
+        tool_names = [item.get("function", {}).get("name", "") for item in request.get("tools", [])]
+        if mode == "successor-registration" and ordinal == 2:
+            if not any(m.get("role") == "tool" and m.get("tool_call_id") == "call_fixture"
+                       for m in request.get("messages", [])):
+                self.json_response(400, {"error": "missing original tool receipt"})
+                return
+            self.send_response(503)
+            self.send_header("Retry-After", "60")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if mode == "successor-registration" and ordinal == 1:
+            search = next(name for name in tool_names if name == "tools_search" or name.endswith("__tools_search"))
+            self.tool_response(search, {"query": "read", "limit": 1})
+            return
+        if mode == "complete" and tool_names == ["echo"]:
+            self.tool_response("echo", {"text": "probe"})
+            return
+        if mode in {"complete", "successor-registration"}:
             payload = (
                 'data: {"choices":[{"index":0,"delta":{"content":"fixture answer"},'
                 '"finish_reason":null}]}\n\n'

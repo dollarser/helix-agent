@@ -18,6 +18,7 @@ class HeadlessTurnJournal(
     val runtime = BatchTurnRuntime("model-1")
     val history = mutableListOf(ModelMessage(ModelRole.USER, "Read the two fixture values and report the result."))
     val log = mutableListOf<String>()
+    val modelFailures = mutableListOf<String>()
     var failManifest = false
     var compactions = 0
     val promptSnapshots = mutableListOf<Pair<PromptSnapshot?, Boolean>>()
@@ -31,7 +32,7 @@ class HeadlessTurnJournal(
         return runtime.beginModelStream()
     }
 
-    override suspend fun retryEmptyModelStream(nextModelCallId: String) {
+    override suspend fun retryModelStream(nextModelCallId: String) {
         log += "retry:$nextModelCallId"
         runtime.closeSummary(nextModelCallId)
     }
@@ -46,6 +47,7 @@ class HeadlessTurnJournal(
         body: String,
     ) {
         log += "diagnostic:$kind"
+        if (kind == ModelFailureDiagnostics.TYPE) modelFailures += body
     }
 
     override suspend fun recordPromptSnapshot(
@@ -96,6 +98,7 @@ class HeadlessTurnJournal(
     override suspend fun openNextModelCall(
         messages: List<TurnMessageDraft>,
         nextModelCallId: String,
+        reviewCallIds: List<String>,
     ) {
         messages.forEach { draft ->
             if (draft.role == ModelRole.TOOL) {
@@ -112,17 +115,15 @@ class HeadlessTurnJournal(
             }
         }
         log += "results-committed"
-        runtime.advanceModelCall(nextModelCallId)
+        runtime.advanceModelCall(nextModelCallId, reviewCallIds)
     }
 
     override suspend fun commitCompaction(
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String?,
         failureReason: String?,
-        saveSummary: Boolean,
     ) {
-        if (saveSummary && failureReason == null) {
+        if (failureReason == null) {
             compactions++
             history.clear()
             history.addAll(
@@ -132,7 +133,7 @@ class HeadlessTurnJournal(
                 ).summarizedRequest(plan, currentStream().text).messages,
             )
         }
-        log += "compaction-committed:$saveSummary"
+        log += "compaction-committed:${failureReason == null}"
         runtime.closeSummary(nextModelCallId)
     }
 }

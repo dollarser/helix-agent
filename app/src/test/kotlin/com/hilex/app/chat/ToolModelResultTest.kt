@@ -1,5 +1,8 @@
 package com.hilex.app.chat
 
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -43,6 +46,25 @@ class ToolModelResultTest {
             )
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
                 ToolResultReadTool.requestedOffset(args)
+            }
+        }
+    }
+
+    @Test fun savedResultWindowCapsPositiveIntegersAndDefaultsOnlyWhenOmitted() {
+        val schema = ToolResultReadTool.descriptor.inputSchema
+
+        fun args(value: String) = Json.parseToJsonElement("""{"resultRef":"t/c","maxCharacters":$value}""").jsonObject
+        assertEquals(8192, ToolResultReadTool.requestedMaxCharacters(Json.parseToJsonElement("{}").jsonObject))
+        for ((token, expected) in listOf("2.0" to 2, "8192" to 8192, "8193" to 8192, "1e30" to 8192)) {
+            val input = args(token)
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
+            assertEquals(expected, ToolResultReadTool.requestedMaxCharacters(input))
+        }
+        for (token in listOf("0", "-1", "1.5", "null", "\"2\"")) {
+            val input = args(token)
+            assertTrue(ToolSchemaValidator.validate(schema, input) is ToolSchemaValidation.Invalid)
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                ToolResultReadTool.requestedMaxCharacters(input)
             }
         }
     }

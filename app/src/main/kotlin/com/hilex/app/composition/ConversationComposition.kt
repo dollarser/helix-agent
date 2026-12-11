@@ -193,9 +193,8 @@ internal class ConversationComposition(
             clock,
             idGenerator,
             turnEngine.liveHandles,
-            strings,
             refreshScreen = { chatService.refreshScreen() },
-            onTextChanged = { turn, text -> chatService.publishModelText(turn, text) },
+            onTextChanged = { turn, call, text -> chatService.publishModelText(turn, call, text) },
             beforeModelStream = scheduledModelGuard::verify,
             plugins = toolPipeline.plugins,
             inputDelivery =

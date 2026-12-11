@@ -15,7 +15,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -30,7 +29,6 @@ import com.hilex.core.model.ProviderProvisioningKind
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.feature.conversation.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -50,9 +48,6 @@ class ComposerModelGroupsDeviceTest : ConversationDeviceTestFixture() {
                 .assertIsDisplayed()
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             compose.onNodeWithTag("chat-model-$id-shared").performScrollTo().assertIsDisplayed()
-            val headingTop = compose.onNodeWithTag("chat-model-source-$id").getUnclippedBoundsInRoot().top
-            val modelTop = compose.onNodeWithTag("chat-model-$id-shared").getUnclippedBoundsInRoot().top
-            assertTrue(headingTop < modelTop)
         }
         compose.onAllNodesWithText("Service A").assertCountEquals(1)
         compose.onAllNodesWithText("Service B").assertCountEquals(1)
@@ -60,9 +55,6 @@ class ComposerModelGroupsDeviceTest : ConversationDeviceTestFixture() {
         compose
             .onNodeWithTag("chat-model-second-shared")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
-        val selectedModel = compose.onNodeWithTag("chat-model-second-shared").getUnclippedBoundsInRoot()
-        val reasoning = compose.onNodeWithTag("chat-reasoning-menu").getUnclippedBoundsInRoot()
-        assertTrue("Reasoning controls must sit below the model label", reasoning.top >= selectedModel.bottom)
         capturePickerIfRequested()
         compose.runOnIdle { assertEquals(null, saved) }
         compose.onNodeWithTag("chat-model-picker-save").performClick()

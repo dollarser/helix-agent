@@ -54,7 +54,20 @@ data class ConversationHistoryRequest(
 }
 
 /** Decoded display categories, not the persistence format or model-history protocol. */
-enum class ConversationMessageVisibility { CONVERSATION, INPUT_RECOVERY_NOTICE, HIDDEN }
+enum class ConversationMessageVisibility {
+    CONVERSATION,
+    INPUT_RECOVERY_NOTICE,
+    COMPACTION_CHECKPOINT,
+    HIDDEN,
+    ;
+
+    fun showsText(role: String): Boolean =
+        when (this) {
+            CONVERSATION -> role == "USER" || role == "ASSISTANT"
+            INPUT_RECOVERY_NOTICE -> role == "SYSTEM" || role == "USER" || role == "ASSISTANT"
+            COMPACTION_CHECKPOINT, HIDDEN -> false
+        }
+}
 
 data class ConversationMessageSnapshot(
     val presentation: MessagePresentationFact,
@@ -107,7 +120,6 @@ data class ConversationHistorySnapshot(
     val sessionId: String?,
     val messages: List<ConversationMessageSnapshot> = emptyList(),
     val hasOlderMessages: Boolean = false,
-    val editRanges: List<LongRange>? = emptyList(),
     val turnStates: Map<String, String> = emptyMap(),
     val notices: Map<String, ConversationNoticeSnapshot> = emptyMap(),
     val tools: List<ConversationToolSnapshot> = emptyList(),

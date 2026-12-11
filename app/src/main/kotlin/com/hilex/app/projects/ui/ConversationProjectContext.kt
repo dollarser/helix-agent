@@ -192,7 +192,7 @@ internal fun DraftProjectShortcut(
                     .testTag("chat-draft-project")
                     .clickable(enabled = enabled, role = Role.Button, onClick = open)
                     .padding(horizontal = 2.dp),
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = if (clear == null) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 val colors =
                     androidx.compose.material3.ButtonDefaults
@@ -207,11 +207,13 @@ internal fun DraftProjectShortcut(
             }
             if (clear != null) {
                 IconButton(clear, Modifier.testTag("chat-draft-project-clear"), enabled = enabled) {
-                    Icon(
-                        painterResource(SharedR.drawable.ic_close),
-                        stringResource(R.string.draft_clear_project),
-                        Modifier.size(16.dp),
-                    )
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        Icon(
+                            painterResource(SharedR.drawable.ic_close),
+                            stringResource(R.string.draft_clear_project),
+                            Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }

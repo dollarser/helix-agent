@@ -33,7 +33,7 @@ class ModelRequestRecoveryTest {
             assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)), result)
             assertEquals(18, fixture.requests.size)
             assertEquals(12, fixture.dispatched.sumOf { it.calls.size })
-            assertEquals(5, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+            assertEquals(5, fixture.observedEvents.count { it == "model.retry_scheduled" })
             assertEquals(
                 1,
                 fixture.requests
@@ -54,7 +54,7 @@ class ModelRequestRecoveryTest {
             assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "TIMEOUT")), result)
             assertEquals(18, fixture.requests.size)
             assertEquals(12, fixture.dispatched.sumOf { it.calls.size })
-            assertEquals(5, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+            assertEquals(5, fixture.observedEvents.count { it == "model.retry_scheduled" })
         }
 
     @Test fun subscriptionRetriesLocalAccountPreflightOnly() =
@@ -106,6 +106,7 @@ class ModelRequestRecoveryTest {
             val fixture =
                 HeadlessLoopFixture { listOf(ModelEvent.Error(ModelErrorCode.SERVER_ERROR, true)) }
                     .also { it.inferenceRecovery = true }
+            fixture.retryBackoff = { error("Summary requests must not enter ordinary inference backoff") }
             fixture.source =
                 object : ContextCompactionSource {
                     override suspend fun inputFloor(model: String) = 0L
@@ -130,7 +131,7 @@ class ModelRequestRecoveryTest {
             val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
             assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "SERVER_ERROR")), result)
             assertEquals(3, fixture.requests.size)
-            assertEquals(0, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+            assertEquals(2, fixture.observedEvents.count { it == "model.retry_scheduled" })
             assertTrue(fixture.dispatched.isEmpty())
         }
 }

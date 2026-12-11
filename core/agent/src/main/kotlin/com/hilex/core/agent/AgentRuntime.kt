@@ -116,6 +116,7 @@ data class SubmitTurnCommand(
     val revisedMessageId: String? = null,
     val regenerateMessageId: String? = null,
     val expectedProviderSnapshot: String? = null,
+    val revisionContentVersion: String? = null,
 ) {
     init {
         require(goalContinuation == null || !directUserRequest) { "automatic continuation is not a human request" }

@@ -77,7 +77,6 @@ import com.hilex.feature.conversation.application.DraftProject
 import com.hilex.feature.conversation.application.DraftSession
 import com.hilex.feature.conversation.application.EgressDisclosure
 import com.hilex.feature.conversation.application.HumanHandoffPort
-import com.hilex.feature.conversation.application.MessageEditResult
 import com.hilex.feature.conversation.application.MessageEditSnapshot
 import com.hilex.feature.conversation.application.MessageRevisionAvailability
 import com.hilex.feature.conversation.application.SessionActionQueue
@@ -403,11 +402,6 @@ class ChatService(
                 null
             }
         }
-
-    suspend fun materializeOpenSession(): String? {
-        val id = screen.value.openSessionId ?: return null
-        return materializeDraftSession(id)
-    }
 
     fun setTurnBudgets(budgets: TurnBudgets) =
         updateSessionRunControl("budgets") {
@@ -2085,7 +2079,7 @@ class ChatService(
             inputCache.clear(request.sessionId, request.revision, request.clientRequestId)
         }
 
-    /** Independent history editor, serialized with input admission but never submitted as a Turn. */
+    /** Loads the selected message and its version before an explicit resend. */
     fun prepareMessageEdit(
         sessionId: String,
         messageId: String,
@@ -2104,37 +2098,6 @@ class ChatService(
                 } catch (_: IllegalArgumentException) {
                     null
                 }
-            }
-        }
-
-    fun saveMessageEdit(
-        snapshot: MessageEditSnapshot,
-        text: String,
-    ): kotlinx.coroutines.Deferred<MessageEditResult> =
-        workScope.async {
-            submissionGate.withLock {
-                if (openSessionId != snapshot.sessionId) return@withLock MessageEditResult.UNAVAILABLE
-                if (pendingSubmission != null || pendingInputResume != null ||
-                    preparingDraft
-                ) {
-                    return@withLock MessageEditResult.BUSY
-                }
-                val result =
-                    try {
-                        messageEditor.save(snapshot, text)
-                    } catch (
-                        _: java.io.IOException,
-                    ) {
-                        MessageEditResult.FAILED
-                    } catch (
-                        _: android.database.sqlite.SQLiteException,
-                    ) {
-                        MessageEditResult.FAILED
-                    } catch (_: IllegalArgumentException) {
-                        MessageEditResult.UNAVAILABLE
-                    }
-                if (result == MessageEditResult.SAVED) refreshScreen()
-                result
             }
         }
 
@@ -2220,7 +2183,9 @@ class ChatService(
         referenceModelProblem(request, selection)?.let { return submissionBlocked(it) }
         if (!validHumanInput(request)) return ChatSubmissionOutcome.Rejected("INVALID_INPUT")
         if (preparingDraft) return ChatSubmissionOutcome.Rejected("PREPARING_DRAFT")
-        if (request.attachmentIds != stagedAttachments.map { it.artifactId }) {
+        if ((request.revisedMessageId == null || request.attachmentIds.isNotEmpty()) &&
+            request.attachmentIds != stagedAttachments.map { it.artifactId }
+        ) {
             return ChatSubmissionOutcome.Rejected("ATTACHMENTS_CHANGED")
         }
         val draft = sessionDraft
@@ -2240,21 +2205,34 @@ class ChatService(
                 refreshScreen()
             }
         }
-        if (request.revisedMessageId != null) {
-            when (turnHistory.revisionAvailability(request.sessionId, requireNotNull(request.revisedMessageId))) {
-                MessageRevisionAvailability.TARGET_CHANGED -> return ChatSubmissionOutcome.Rejected(
-                    "REVISION_TARGET_CHANGED",
-                )
-
-                MessageRevisionAvailability.BUSY -> return ChatSubmissionOutcome.Rejected("REVISION_SESSION_BUSY")
-
-                MessageRevisionAvailability.READY -> Unit
-            }
-            return sendNow(request.text, submission = request, attachmentDestination = attachmentDestination)
-        }
+        request.revisedMessageId?.let { return admitRevision(request, it, attachmentDestination) }
         if (openSessionId != request.sessionId) return ChatSubmissionOutcome.Rejected("SESSION_CHANGED")
         return sendNow(request.text, submission = request, attachmentDestination = attachmentDestination)
     }
+
+    private suspend fun admitRevision(
+        request: ChatSubmission,
+        messageId: String,
+        attachmentDestination: String?,
+    ): ChatSubmissionOutcome =
+        when (turnHistory.revisionAvailability(request.sessionId, messageId, request.revisionContentVersion)) {
+            MessageRevisionAvailability.TARGET_CHANGED -> {
+                ChatSubmissionOutcome.Rejected("REVISION_TARGET_CHANGED")
+            }
+
+            MessageRevisionAvailability.BUSY -> {
+                ChatSubmissionOutcome.Rejected("REVISION_SESSION_BUSY")
+            }
+
+            MessageRevisionAvailability.READY -> {
+                sendNow(
+                    request.text,
+                    submission = request,
+                    textOnly = request.attachmentIds.isEmpty(),
+                    attachmentDestination = attachmentDestination,
+                )
+            }
+        }
 
     private suspend fun referenceModelProblem(
         request: ChatSubmission,
@@ -2676,11 +2654,12 @@ class ChatService(
         boundSnapshot: String?,
         verified: List<AttachmentMaterialization>? = null,
     ): ChatSubmissionOutcome {
-        // A question answer has its own text-only input identity, independent of the composer.
-        val questionAnswer =
-            submission.clientRequestId.startsWith("answer:question:") && submission.attachmentIds.isEmpty()
+        // Text-only answers and revisions are independent of the ordinary composer attachments.
+        val independentText =
+            submission.attachmentIds.isEmpty() &&
+                (submission.revisedMessageId != null || submission.clientRequestId.startsWith("answer:question:"))
         val staged =
-            if (questionAnswer) {
+            if (independentText) {
                 if (approvedAttachmentIds.isNotEmpty()) {
                     return submissionBlocked(str(ConversationR.string.chat_blocked_attachments_changed))
                 }
@@ -3275,6 +3254,7 @@ class ChatService(
         isBudgetContinuation: Boolean = false,
         expectedSessionId: String? = null,
         revisedMessageId: String? = null,
+        revisionContentVersion: String? = null,
         regenerateMessageId: String? = null,
         boundSnapshot: String? = null,
     ): Boolean {
@@ -3317,6 +3297,7 @@ class ChatService(
                     // fresh intent and gets a fresh id.
                     clientRequestId = clientRequestId ?: idGenerator(),
                     revisedMessageId = revisedMessageId,
+                    revisionContentVersion = revisionContentVersion,
                     regenerateMessageId = regenerateMessageId,
                     expectedProviderSnapshot = boundSnapshot,
                     continuousGoal = control.mode == AgentMode.GOAL || goalId != null,
@@ -3375,6 +3356,7 @@ class ChatService(
                 expectedSessionId = submission.sessionId,
                 boundSnapshot = boundSnapshot,
                 revisedMessageId = submission.revisedMessageId,
+                revisionContentVersion = submission.revisionContentVersion,
             )
         return if (!started) {
             ChatSubmissionOutcome.Rejected("TURN_NOT_ACCEPTED")
@@ -3767,9 +3749,13 @@ class ChatService(
     /** Presentation consumes the immutable text already reduced by Core. */
     fun publishModelText(
         turnId: String,
+        modelCallId: String,
         text: String,
     ) {
-        publishTurn(TurnUi(turnId, TurnState.RECEIVING_MODEL, text, null, false))
+        val turn = turnHistory.turn(turnId, runningModelCallId = modelCallId) ?: return
+        val clearsPreview = turn.state == TurnState.WAITING_MODEL && text.isEmpty()
+        if (turn.state != TurnState.RECEIVING_MODEL && !clearsPreview) return
+        publishTurn(TurnUi(turnId, turn.state, text, null, false, modelStep = turn.modelStep))
     }
 
     fun executionHooks(sessionId: String): TurnExecutionHooks =

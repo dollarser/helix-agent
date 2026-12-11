@@ -292,7 +292,7 @@ internal class ChatRequestAssembler(
             modelTools(
                 sessionId,
                 control,
-                turn?.let(AutomaticRecoveryPolicy::isInspection) == true,
+                turn?.let { AutomaticRecoveryPolicy.requiresReadOnlyTools(storage, it) } == true,
                 goalNames + directSkillToolNames(contributions) + directSearchNames,
                 skillSelectors,
             )

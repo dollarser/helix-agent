@@ -44,6 +44,11 @@ sealed class ConversationRow(
         val active: Boolean,
     ) : ConversationRow(if (active) "turn-error" else "error-${turn.id}")
 
+    class Notice(
+        val turnId: String,
+        val notice: com.hilex.core.agent.TurnInterruptionNotice,
+    ) : ConversationRow("turn-notice-$turnId")
+
     class Recovery(
         val panel: TurnRecoveryPanelUi,
         val error: Error?,
@@ -51,6 +56,7 @@ sealed class ConversationRow(
 
     class Progress(
         val turn: TurnUi,
+        val showState: Boolean = true,
     ) : ConversationRow("streaming-${turn.id}-${turn.modelStep}")
 }
 
@@ -101,8 +107,14 @@ internal fun conversationHistoryRows(
                     ),
             )
             if (entry.recoveries.isNotEmpty()) add(ConversationRow.Operations(entry.copy(tools = emptyList())))
+            screen.replylessNotices[entry.key]?.let { add(ConversationRow.Notice(entry.key, it)) }
             if (entry.key != screen.activeTurn?.id) {
-                addErrorAndRecovery(turn, false, screen.recoveryPanels[entry.key], entry.messages)
+                addErrorAndRecovery(
+                    turn,
+                    false,
+                    screen.recoveryPanels[entry.key],
+                    entry.key in screen.replylessNotices || entry.messages.any { it.interruptionNotice != null },
+                )
             }
         }
     }
@@ -122,10 +134,24 @@ fun conversationTimelineProjection(
             }
             addAll(historyRows)
             if (active != null) {
+                val noticeShown =
+                    active.id in screen.replylessNotices ||
+                        screen.messages.any { it.turnId == active.id && it.interruptionNotice != null }
                 if (!active.state.isTerminal || active.state == TurnState.CANCELLED) {
-                    add(ConversationRow.Progress(active))
+                    add(
+                        ConversationRow.Progress(
+                            active,
+                            showState =
+                                active.state != TurnState.NEEDS_REVIEW || !noticeShown,
+                        ),
+                    )
                 }
-                addErrorAndRecovery(active, true, screen.recoveryPanels[active.id], screen.messages)
+                addErrorAndRecovery(
+                    active,
+                    true,
+                    screen.recoveryPanels[active.id],
+                    noticeShown,
+                )
             }
         }
     return ConversationTimelineProjection(rows)
@@ -133,14 +159,16 @@ fun conversationTimelineProjection(
 
 private fun ChatScreenState.showEmptyHint(): Boolean {
     val hasHistory = messages.isNotEmpty() || toolTimeline.isNotEmpty() || subscriptionRecoveries.isNotEmpty()
-    return activeTurn == null && !hasHistory && taskLedger.isEmpty()
+    return activeTurn == null && !hasHistory && compactions.isEmpty() && replylessNotices.isEmpty() &&
+        taskLedger.isEmpty() &&
+        turns.none { it.id in recoveryPanels }
 }
 
 private fun MutableList<ConversationRow>.addErrorAndRecovery(
     turn: TurnUi?,
     active: Boolean,
     panel: TurnRecoveryPanelUi?,
-    messages: List<MessageUi>,
+    noticeShown: Boolean,
 ) {
     val error =
         if (turn?.state == TurnState.FAILED && turn.errorLabel != null) {
@@ -150,7 +178,6 @@ private fun MutableList<ConversationRow>.addErrorAndRecovery(
         }
     error?.let(::add)
     if (panel != null) {
-        val inline = messages.any { it.turnId == panel.turnId && it.interruptionNotice != null }
-        add(ConversationRow.Recovery(panel.copy(inlineNoticeShown = inline), error))
+        add(ConversationRow.Recovery(panel.copy(inlineNoticeShown = noticeShown), error))
     }
 }

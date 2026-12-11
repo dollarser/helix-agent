@@ -43,11 +43,11 @@ class AgentLoop(
     private val goalBudget: GoalModelBudget,
     private val compactionCycles: ContextCompactionCycles,
     private val execution: LoopExecutionControl,
-    private val notices: LoopNotices,
     private val events: AgentLoopEvents,
     private val clock: Clock,
     private val idGenerator: () -> String,
     private val monotonicClock: () -> Long = System::nanoTime,
+    private val retryBackoff: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     private val observations: RunObservationSink = RunObservationSink.NONE,
     private val beforeModelStream: (
         suspend (String, String, com.hilex.provider.api.ProviderDescriptor, ModelRequest) -> Unit
@@ -240,60 +240,64 @@ class AgentLoop(
             val recoveryElapsed =
                 recoveryStartedNanos?.let { (System.nanoTime() - it).coerceAtLeast(0) / 1_000_000 } ?: 0
             val mayRetry =
-                ModelRecoveryPolicy.beforeAccountDispatch(acc) ||
-                    (provider.allowsEmptyInferenceRetry && !request.nativeWebSearch)
-            val retryDelay =
-                ModelRecoveryPolicy.retryDelayMillis(
-                    mayRetry && compaction == null && !context.responseReview,
+                (!acc.receiving && ModelRecoveryPolicy.beforeAccountDispatch(acc)) ||
+                    (provider.allowsInferenceRetry && !request.nativeWebSearch)
+            val recovery =
+                ModelRecoveryPolicy.decide(
+                    mayRetry,
                     modelRetries,
                     acc,
+                    requestEligible = compaction == null && !context.responseReview,
                 )
+            val retryDelay = recovery.delayMillis
             if (decision.state == TurnState.FAILED) {
                 coordinator.recordDiagnostic(
                     ModelFailureDiagnostics.TYPE,
                     ModelFailureDiagnostics.record(
                         decision.errorCode,
                         acc,
-                        mayRetry,
-                        retryDelay,
-                        modelRetries,
+                        recovery,
                     ),
                 )
             }
             if (retryDelay != null && decision.state == TurnState.FAILED) {
                 if (recoveryStartedNanos == null) recoveryStartedNanos = System.nanoTime()
-                coordinator.recordDiagnostic(
-                    ModelRecoveryPolicy.DIAGNOSTIC_TYPE,
-                    "{\"attempt\":${modelRetries + 1},\"delayMillis\":$retryDelay," +
-                        "\"elapsedMillis\":$recoveryElapsed,\"phase\":\"BACKOFF\"}",
-                )
                 val nextModelCallId = idGenerator()
-                coordinator.retryEmptyModelStream(nextModelCallId)
+                coordinator.retryModelStream(nextModelCallId)
                 observations.observe(
                     attemptScope,
                     "model.retry_scheduled",
                     kotlinx.serialization.json.buildJsonObject {
+                        put("elapsedMillis", JsonPrimitive(recoveryElapsed))
                         put("delayMillis", JsonPrimitive(retryDelay))
                         put("nextModelCallId", JsonPrimitive(nextModelCallId))
                     },
                 )
+                if (recovery.reason == ModelRecoveryPolicy.Reason.PARTIAL_REPLACEMENT_PLANNED) {
+                    events.emit(AgentLoopEvent.TextChanged(turnId, nextModelCallId, ""))
+                }
                 modelRetries += 1
-                kotlinx.coroutines.delay(retryDelay)
+                retryBackoff(retryDelay)
                 continue
             }
-            modelRetries = 0
-            recoveryStartedNanos = null
-            if (finalResponsePending && compaction == null) {
-                // Never dispatch even if a provider ignores the empty schema and emits a call.
-                val terminal =
-                    if (decision.state == TurnState.COMPLETED) {
-                        ModelStreamTerminal(TurnState.FAILED, "TOOL_LOOP_NO_PROGRESS")
-                    } else {
-                        decision
-                    }
-                return TurnLoopResult.Terminal(terminal)
+            // A summary interposed during re-admission does not buy another ordinary inference retry.
+            if (compaction == null && decision.state == TurnState.COMPLETED) {
+                modelRetries = 0
+                recoveryStartedNanos = null
             }
-            if (compaction != null) {
+            if (finalResponsePending && compaction == null) {
+                if (decision.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(decision)
+                if (!acc.completed || acc.text.isBlank() || acc.finishedToolCalls.isNotEmpty()) {
+                    return TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "TOOL_LOOP_NO_PROGRESS"))
+                }
+                finishResponseOrReturn(sessionId, coordinator, decision, inputDelivery)?.let {
+                    return TurnLoopResult.Terminal(it)
+                }
+                // Steering was accepted at the response boundary. Rebuild for the new input.
+                finalResponsePending = false
+                toolExecutor.resetLoopProgress(turnId)
+                context = contextAssembler.buildBackfill(sessionId, turnId, retryTurnId, control)
+            } else if (compaction != null) {
                 val finished =
                     compactionRound
                         .finish(
@@ -302,8 +306,6 @@ class AgentLoop(
                             summaryDecision,
                             coordinator,
                             idGenerator(),
-                            notices.text(LoopNotice.COMPACTED),
-                            notices.text(LoopNotice.COMPACTION_UNCHANGED),
                         )
                 if (finished != null) {
                     if (finished.state != TurnState.COMPLETED) return TurnLoopResult.Terminal(finished)
@@ -468,7 +470,7 @@ class AgentLoop(
         val outcome = state.terminal(execution.isCancelled(coordinator.id))
         coordinator.recordDiagnostic(
             ModelFailureDiagnostics.TYPE,
-            ModelFailureDiagnostics.record(outcome.errorCode, state, false, null, 0),
+            ModelFailureDiagnostics.record(outcome.errorCode, state, ModelRecoveryPolicy.decide(false, 0, state)),
         )
         return TurnLoopResult.Terminal(outcome)
     }
@@ -514,7 +516,13 @@ class AgentLoop(
                     val update = acc.apply(it)
                     observation.event(it, update.textChanged)
                     if (publishText && update.textChanged) {
-                        events.emit(AgentLoopEvent.TextChanged(coordinator.id, acc.text))
+                        events.emit(
+                            AgentLoopEvent.TextChanged(
+                                coordinator.id,
+                                requireNotNull(attemptScope.modelCallId),
+                                acc.text,
+                            ),
+                        )
                     }
                 }
             }
@@ -572,7 +580,9 @@ class AgentLoop(
         check(
             settled.calls.map { it.callId } == localBatch.calls.map { it.callId },
         ) { "TOOL_BATCH_RESULT_IDENTITY_MISMATCH" }
-        if (settled.requiresReview) return ToolRoundReviewRequired(settled.reviewCallIds)
+        if (settled.requiresReview && !settled.inspectInCurrentTurn) {
+            return ToolRoundReviewRequired(settled.reviewCallIds)
+        }
         val progress = toolExecutor.loopProgress(turnId)
         val nextCallId = idGenerator()
         coordinator.openNextModelCall(
@@ -583,6 +593,7 @@ class AgentLoop(
                     )
                 },
             nextCallId,
+            settled.reviewCallIds,
         )
         // Publish the committed model round before context backfill or a slow first response.
         events.emit(AgentLoopEvent.Refresh)

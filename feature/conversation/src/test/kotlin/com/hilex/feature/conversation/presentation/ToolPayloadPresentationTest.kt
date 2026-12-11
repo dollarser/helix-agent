@@ -99,6 +99,42 @@ class ToolPayloadPresentationTest {
         assertTrue(shown.contains("emptyValue: \"\""))
     }
 
+    @Test fun knowledgeHitsShowTheirTitleAndExcerptWithoutRevisionHandles() {
+        val hit =
+            """{"id":"private-id","title":"Roadmap","contentHash":"private-hash","excerpt":"contentHash is text"}"""
+        val raw = """{"items":[$hit],"nextCursor":"private-cursor","hasMore":true}"""
+        val shown = presentToolPayload("knowledge_search", raw).text
+        assertFalse(shown.contains("private-"))
+        assertTrue(shown.contains("Roadmap"))
+        assertTrue(shown.contains("contentHash is text"))
+        assertTrue(shown.contains("hasMore"))
+        assertTrue(presentToolPayload("mcp_business_search", raw).text.contains("private-hash"))
+    }
+
+    @Test fun delegationReceiptShowsDeliveryAndKeepsIdentifiersInsideUserText() {
+        val raw = """{"requestKey":"technical-key","inputId":"technical-id","accepted":true,"text":"requestKey=mine"}"""
+        val shown = presentToolPayload("session_queue", raw).text
+        assertFalse(shown.contains("technical-"))
+        assertTrue(shown.contains("accepted"))
+        assertTrue(shown.contains("requestKey=mine"))
+    }
+
+    @Test fun toolReceiptsKeepTheirOutcomeAndOmitExecutionHandles() {
+        val cases =
+            listOf(
+                "browser_find" to """{"matches":[{"token":"private-node","text":"visible"}]}""",
+                "session_create" to """{"requestKey":"private-key","title":"visible"}""",
+                "bash" to """{"stdout":"visible","execution":{"jobId":"private-job"}}""",
+                "code_linux_job_read_log" to """{"content":"visible","nextCursor":"private-cursor"}""",
+            )
+        cases.forEach { (name, raw) ->
+            val shown = presentToolPayload(name, raw).text
+            assertFalse(name, shown.contains("private-"))
+            assertTrue(name, shown.contains("visible"))
+        }
+        assertTrue(presentToolPayload(cases.last().first, cases.last().second).text.contains("hasMore"))
+    }
+
     @Test fun emptyArgumentsDoNotGeneratePlaceholderContent() {
         assertEquals("", presentToolPayload("read", "{}").text)
         assertEquals("", presentToolPayload("skills_read", """{"snapshotHash":"hidden","ownerId":"hidden"}""").text)

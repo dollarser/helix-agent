@@ -1,6 +1,5 @@
 package com.hilex.core.agent
 
-import com.hilex.core.agent.ContextCheckpoint
 import com.hilex.core.agent.TurnContextRequest
 import com.hilex.core.model.ModelRole
 
@@ -96,6 +95,7 @@ object ContextSegments {
         snapshot: ContextSourceSnapshot,
         removed: Set<String>,
         request: TurnContextRequest,
+        summaries: ContextSummaryFormat? = null,
     ): TurnContextRequest? {
         val history = snapshot.rows
         val previous = snapshot.checkpoint
@@ -105,19 +105,25 @@ object ContextSegments {
                 .filter { row -> RecoveryContextFilter.keep(row.turnId, row.role, predecessorId) }
                 .flatMap { row -> row.mappedMessages().map { row.id to it } }
                 .filter { !it.second.leadingSystem }
-        val actual = request.messages.filterNot { it.leadingSystem }.drop(if (previous == null) 0 else 1)
-        // A reordered retry uses a different history: do not infer positional identity.
-        if (actual.size != source.size ||
-            actual.zip(source).any { (message, row) ->
-                !sameHistoryMessage(message, row.second)
+        val projected = request.messages.filterNot { it.leadingSystem }
+        val actual =
+            if (previous == null) {
+                projected
+            } else {
+                if (summaries == null || projected.firstOrNull() != summaries.summaryMessage(previous)) return null
+                projected.drop(1)
             }
-        ) {
-            return null
+        // A reordered retry uses a different history: do not infer positional identity.
+        val matchesSource =
+            actual.size == source.size && actual.indices.all { sameHistoryMessage(actual[it], source[it].second) }
+        return if (matchesSource) {
+            request.copy(
+                messages =
+                    request.messages.filter { it.leadingSystem } +
+                        actual.filterIndexed { index, _ -> source[index].first !in removed },
+            )
+        } else {
+            null
         }
-        return request.copy(
-            messages =
-                request.messages.filter { it.leadingSystem } +
-                    actual.filterIndexed { index, _ -> source[index].first !in removed },
-        )
     }
 }

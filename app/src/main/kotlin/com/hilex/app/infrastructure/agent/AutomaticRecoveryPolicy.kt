@@ -12,6 +12,11 @@ internal object AutomaticRecoveryPolicy {
     fun isInspection(turn: TurnEntity): Boolean =
         turn.recoveryFromTurnId?.let { turn.clientRequestId == requestId(it) } == true
 
+    fun requiresReadOnlyTools(
+        storage: HelixStorage,
+        turn: TurnEntity,
+    ): Boolean = isInspection(turn) || storage.toolCallReviews.hasUnresolvedEffects(turn.id)
+
     fun eligible(turn: TurnEntity): Boolean =
         turn.state in setOf("NEEDS_REVIEW", "INTERRUPTED") && turn.pauseRequestedAt == null &&
             turn.errorCode != "USER_STOP" && !isInspection(turn)

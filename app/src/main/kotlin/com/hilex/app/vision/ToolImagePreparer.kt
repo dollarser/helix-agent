@@ -5,7 +5,6 @@ import com.hilex.core.model.VisionLimits
 import com.hilex.core.model.VisualArtifact
 import com.hilex.core.storage.HelixStorage
 import com.hilex.core.storage.content.FileContentStore
-import com.hilex.core.workspace.AtomicFileWriter
 import com.hilex.core.workspace.ContentProbe
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.WorkspaceArtifactStore
@@ -20,6 +19,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
@@ -97,8 +97,7 @@ class ToolImagePreparer(
         stagedResult: Boolean,
     ): VisualArtifact {
         val raw = File(directory, "source")
-        copyBounded(call, path, raw)
-        val hash = AtomicFileWriter.sha256Hex(raw.toPath())
+        val hash = copyBounded(call, path, raw)
         ensure(expectedSha256 == null || expectedSha256 == hash, "SOURCE_CHANGED")
         val type = ContentProbe.probe(raw.toPath()).mimeType
         ensure(type in VisionLimits.NORMALIZED_MEDIA_TYPES, "UNSUPPORTED_IMAGE")
@@ -171,17 +170,17 @@ class ToolImagePreparer(
         call: ExecutableToolCall,
         path: FileScopePath,
         target: File,
-    ) {
+    ): String =
         workspace.openRead(path).use { input ->
             target.outputStream().use { output -> transfer(call, input, output) }
         }
-    }
 
     private fun transfer(
         call: ExecutableToolCall,
         input: java.io.InputStream,
         output: java.io.OutputStream,
-    ) {
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(8192)
         var total = 0L
         while (true) {
@@ -192,8 +191,10 @@ class ToolImagePreparer(
             total += count
             ensure(total <= VisionLimits.MAX_INPUT_BYTES, "INPUT_TOO_LARGE")
             output.write(buffer, 0, count)
+            digest.update(buffer, 0, count)
         }
         ensure(total > 0, "EMPTY_IMAGE")
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun failPreparation(code: String): Nothing = throw VisualPreparationException(code)

@@ -5,7 +5,7 @@
     <string name="tool_state_completed">调用完成</string>
     <string name="tool_state_denied">已拒绝</string>
     <string name="tool_state_failed">工具执行失败</string>
-    <string name="tool_state_interrupted">已中断（待恢复）</string>
+    <string name="tool_state_interrupted">已中断</string>
     <string name="tool_state_needs_review">待复核</string>
     <string name="tool_state_processing">处理中</string>
     <string name="tool_state_running">执行中</string>

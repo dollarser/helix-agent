@@ -21,6 +21,8 @@ class ModelStreamState(
 ) {
     private val textBuffer = StringBuilder()
     private val calls = LinkedHashMap<Int, MutableToolCall>()
+    var hasReasoning: Boolean = false
+        private set
     private var refused = false
     private var errorCode: String? = null
     var retryableError: Boolean = false
@@ -70,8 +72,8 @@ class ModelStreamState(
     val text: String
         get() = textBuffer.toString()
 
-    val hasToolCallFragments: Boolean
-        get() = calls.isNotEmpty()
+    var hasToolCallFragments: Boolean = false
+        private set
 
     val outputSizeBytes: Long
         get() =
@@ -132,12 +134,16 @@ class ModelStreamState(
             }
 
             is ModelEvent.Error -> {
-                errorCode = event.code.name
-                retryableError = event.retryable
-                failureDiagnostic = event.diagnostic
+                // A later transport failure cannot turn locally rejected output into a replayable stream.
+                if (errorCode == null) {
+                    errorCode = event.code.name
+                    retryableError = event.retryable
+                    failureDiagnostic = event.diagnostic
+                }
             }
 
             is ModelEvent.ToolCallStarted -> {
+                hasToolCallFragments = true
                 when {
                     calls.containsKey(event.index) -> {
                         protocolFailure(TOOL_STREAM_INVALID)
@@ -158,6 +164,7 @@ class ModelStreamState(
             }
 
             is ModelEvent.ToolArgumentsDelta -> {
+                hasToolCallFragments = true
                 val call = calls[event.index]
                 when {
                     call == null || call.finished -> {
@@ -176,6 +183,7 @@ class ModelStreamState(
             }
 
             is ModelEvent.ToolCallFinished -> {
+                hasToolCallFragments = true
                 val call = calls[event.index]
                 if (call == null || call.finished) {
                     protocolFailure(TOOL_STREAM_INVALID)
@@ -196,6 +204,7 @@ class ModelStreamState(
             }
 
             is ModelEvent.ReasoningDelta -> {
+                hasReasoning = true
                 update = ModelStreamUpdate(textChanged = false, receivingStarted = !receiving)
                 receiving = true
             }
@@ -233,6 +242,10 @@ class ModelStreamState(
 
             calls.values.any { !it.finished } -> {
                 ModelStreamTerminal(TurnState.FAILED, TOOL_STREAM_TRUNCATED)
+            }
+
+            !completed -> {
+                ModelStreamTerminal(TurnState.FAILED, "PROTOCOL")
             }
 
             else -> {

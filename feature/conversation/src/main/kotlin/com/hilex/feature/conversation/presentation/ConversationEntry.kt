@@ -9,13 +9,14 @@ data class ConversationEntry(
     val tools: List<ToolTimelineRow>,
     val recoveries: List<SubscriptionRecoveryUi>,
     val forkMessageId: String? = null,
+    val compactions: List<ConversationContent.Compacted> = emptyList(),
 ) {
     val timeline: List<ConversationContent>
         get() =
             (
                 messages.mapIndexed { index, message ->
                     ConversationContent.Message(message, message.sequence ?: index.toLong())
-                } + tools.map { ConversationContent.Tool(it) }
+                } + tools.map { ConversationContent.Tool(it) } + compactions
             ).sortedWith(
                 compareBy<ConversationContent> { it.sequence }.thenBy { it.index },
             )
@@ -29,7 +30,9 @@ fun conversationEntries(
     // Inherited history has no live execution identity; it precedes newly executed Turns.
     screen.messages.takeWhile { it.turnId == null }.forEach { keys += "message-${it.id}" }
     keys += turnsById.keys
-    screen.messages.forEach { keys += it.turnId ?: "message-${it.id}" }
+    keys += screen.replylessNotices.keys
+    val compactions = screen.compactions.groupBy { it.turnId }
+    keys += screen.historyEntryKeys()
     screen.toolTimeline.forEach { keys += it.turnId }
     screen.subscriptionRecoveries.forEach { keys += it.turnId }
     val messages = screen.messages.groupBy { it.turnId ?: "message-${it.id}" }
@@ -53,14 +56,31 @@ fun conversationEntries(
                     it.role == "assistant"
                 }?.id
                 ?.takeUnless { running || it in inheritedIntermediate },
+            compactions[key].orEmpty(),
         )
     }
+}
+
+private fun ChatScreenState.historyEntryKeys(): List<String> {
+    fun MessageUi.entryKey() = turnId ?: "message-$id"
+    if (compactions.isEmpty()) return messages.map { it.entryKey() }
+    val messageKeys = messages.map { (it.sequence ?: Long.MAX_VALUE) to it.entryKey() }
+    val checkpointKeys = compactions.map { it.sequence to it.turnId }
+    return (messageKeys + checkpointKeys).sortedBy { it.first }.map { it.second }
 }
 
 sealed interface ConversationContent {
     val sequence: Long
     val index: Int
     val key: String
+
+    data class Compacted(
+        override val key: String,
+        val turnId: String,
+        override val sequence: Long,
+    ) : ConversationContent {
+        override val index: Int get() = -1
+    }
 
     data class Message(
         val value: MessageUi,

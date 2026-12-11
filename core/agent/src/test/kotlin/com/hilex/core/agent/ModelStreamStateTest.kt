@@ -144,6 +144,8 @@ class ModelStreamStateTest {
         assertTrue(second.textChanged)
         assertFalse(second.receivingStarted)
         assertEquals("你好", state.text)
+        assertEquals("PROTOCOL", state.terminal(false).errorCode)
+        state.apply(ModelEvent.Completed("stop"))
         assertEquals(TurnState.COMPLETED, state.terminal(cancelled = false).state)
     }
 
@@ -172,6 +174,8 @@ class ModelStreamStateTest {
 
         assertEquals(listOf("call-a", "call-b"), state.finishedToolCalls.map { it.callId })
         assertEquals("{\"b\":2}", state.finishedToolCalls.last().arguments)
+        assertEquals("PROTOCOL", state.terminal(false).errorCode)
+        state.apply(ModelEvent.Completed("tool_calls"))
         assertEquals(TurnState.COMPLETED, state.terminal(cancelled = false).state)
     }
 

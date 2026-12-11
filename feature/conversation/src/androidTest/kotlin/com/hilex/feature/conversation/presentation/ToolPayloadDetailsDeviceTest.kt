@@ -48,15 +48,18 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
     }
 
     @Test fun longResultHasOneFullContentPathAndCopiesReadableContentOnly() {
-        val body = "Readable line with snapshotHash as content.\n".repeat(30) + "FINAL BUSINESS RESULT"
+        val body = "Readable line with contentHash as content.\n".repeat(30) + "FINAL BUSINESS RESULT"
         val result =
             kotlinx.serialization.json
                 .buildJsonObject {
-                    put("name", kotlinx.serialization.json.JsonPrimitive("notes"))
-                    put("snapshotHash", kotlinx.serialization.json.JsonPrimitive("private-hash"))
-                    put("instructions", kotlinx.serialization.json.JsonPrimitive(body))
+                    put("title", kotlinx.serialization.json.JsonPrimitive("notes"))
+                    put("contentHash", kotlinx.serialization.json.JsonPrimitive("private-hash"))
+                    put("text", kotlinx.serialization.json.JsonPrimitive(body))
                 }.toString()
-        render(result.take(100) + "…") { _, _ -> ToolInspectionContent(arguments, result) }
+        val request = """{"id":"private-id","contentHash":"private-hash"}"""
+        render(result.take(100) + "…", toolName = "knowledge_read", request = request) { _, _ ->
+            ToolInspectionContent(request, result)
+        }
         compose.onNodeWithTag("tool-details-call").performClick()
         compose.onAllNodesWithTag("tool-content-full-call").assertCountEquals(1)
         compose.onNodeWithTag("tool-content-full-call").performScrollTo().performClick()
@@ -72,7 +75,7 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
                     .text
                     .toString()
             assertTrue(copied.contains("FINAL BUSINESS RESULT"))
-            assertTrue(copied.contains("snapshotHash as content"))
+            assertTrue(copied.contains("contentHash as content"))
             assertFalse(copied.contains("private-hash"))
         }
         compose.onNodeWithTag("tool-content-close").performClick()
@@ -113,6 +116,8 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
     private fun render(
         result: String,
         state: ToolCallState = ToolCallState.COMPLETED,
+        toolName: String = "skills_read",
+        request: String = arguments,
         read: suspend (String, String) -> ToolInspectionContent? = { _, _ -> null },
     ) {
         compose.setContent {
@@ -122,8 +127,8 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
                         ToolTimelineRow(
                             "turn",
                             "call",
-                            "skills_read",
-                            arguments,
+                            toolName,
+                            request,
                             state.name,
                             result,
                             null,

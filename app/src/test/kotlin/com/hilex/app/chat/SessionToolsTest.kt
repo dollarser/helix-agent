@@ -142,7 +142,7 @@ class SessionToolsTest {
     @Test fun unicodeReadPagesAreExactAndOversizedOffsetsFail() {
         val content = "😀中".repeat(1500)
         val ref = body("m", content, 1)
-        val firstArgs = """{"messageId":"m","contentHash":"${ref.sha256}"}"""
+        val firstArgs = """{"messageId":"m"}"""
         val first = output(execute("session_read", firstArgs))
         assertEquals(output(execute("session_read", readArgs("m", ref))), first)
         assertTrue(first.text("readHint").contains("session_read"))
@@ -151,6 +151,10 @@ class SessionToolsTest {
         assertTrue(first.text("citation").endsWith("range=0:2048"))
         val offset = first.getValue("nextOffset").jsonPrimitive.int
         assertEquals(2048, offset)
+        assertEquals(ref.sha256, first.text("contentHash"))
+        assertTrue(execute("session_read", """{"messageId":"m","offset":$offset}""") is ToolExecutorResult.Failed)
+        val wrong = store.write("another version")
+        assertTrue(execute("session_read", readArgs("m", wrong, offset = offset)) is ToolExecutorResult.Failed)
         val last = output(execute("session_read", readArgs("m", ref, offset = offset)))
         assertEquals(content, first.text("content") + last.text("content"))
         assertFalse(last.getValue("truncated").jsonPrimitive.boolean)
@@ -327,7 +331,11 @@ class SessionToolsTest {
         assertEquals(text.length.toLong(), manifest.contentBytes)
         val found = output(execute("session_search", scoped(shared, """{"query":"TAIL_EVIDENCE"}""")))
         assertTrue(found.toString().contains("TAIL_EVIDENCE"))
-        val first = output(execute("session_read", scoped(shared, readArgs("long", bodyRef))))
+        val message = """{"messageId":"long"}"""
+        val missingHash = """{"referenceMessageId":"binding","messageId":"long"}"""
+        assertTrue(execute("session_read", missingHash) is ToolExecutorResult.Failed)
+        assertTrue(execute("session_read", scoped(bodyRef, message)) is ToolExecutorResult.Failed)
+        val first = output(execute("session_read", scoped(shared, message)))
         assertEquals(2048, first.getValue("nextOffset").jsonPrimitive.int)
         assertFalse(first.text("content").contains("TAIL_EVIDENCE"))
         val tail = output(execute("session_read", scoped(shared, readArgs("long", bodyRef, offset = 70_000))))

@@ -32,19 +32,7 @@ class ApprovalRegistrationRaceTest {
                 { "race-approval" },
                 { _, _ -> },
             )
-        val binding =
-            ApprovalBinding(
-                toolCallId = "call",
-                toolName = "test",
-                toolVersion = "1",
-                schemaHash = "a".repeat(64),
-                contractHash = "b".repeat(64),
-                scopeRef = "scope",
-                sessionId = "session",
-                executionTarget = ExecutionTargetType.LOCAL_ANDROID,
-                uiToken = "token",
-                argsHash = "c".repeat(64),
-            )
+        val binding = binding()
         val acquired = AtomicReference<Result<ApprovalAcquisition>>()
         val decided = AtomicReference<Result<Unit>>()
         val waiter =
@@ -77,6 +65,41 @@ class ApprovalRegistrationRaceTest {
             waiter.join(5000)
         }
     }
+
+    @Test
+    fun failedDeliveryReleasesWaitWithoutRecordingADecision() {
+        val dao = PausingInsertDao().apply { releaseInsert.countDown() }
+        val broker =
+            StorageApprovalBroker(
+                ApprovalRepository(dao),
+                object : Clock {
+                    override fun now(): Instant = Instant.EPOCH
+                },
+                { "failed-card" },
+                { _, _ -> error("sink failed") },
+            )
+        val request = ApprovalRequest(binding(), "card", ToolOperationClass.LOCAL_MUTATION, NoCancellation)
+        val result = broker.acquire(request)
+        org.junit.Assert.assertEquals(ApprovalAcquisition.DeliveryFailed, result)
+        org.junit.Assert.assertNull(requireNotNull(dao.byId("failed-card")).decision)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            broker.decide("failed-card", ApprovalDecision.APPROVED)
+        }
+    }
+
+    private fun binding() =
+        ApprovalBinding(
+            toolCallId = "call",
+            toolName = "test",
+            toolVersion = "1",
+            schemaHash = "a".repeat(64),
+            contractHash = "b".repeat(64),
+            scopeRef = "scope",
+            sessionId = "session",
+            executionTarget = ExecutionTargetType.LOCAL_ANDROID,
+            uiToken = "token",
+            argsHash = "c".repeat(64),
+        )
 
     private fun assertRegistrationBlocks(
         decider: Thread,

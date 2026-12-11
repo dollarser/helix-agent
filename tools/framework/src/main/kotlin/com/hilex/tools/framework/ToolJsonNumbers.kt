@@ -22,6 +22,18 @@ object ToolJsonNumbers {
         return number.takeIf { it.scale() in -MAX_ABSOLUTE_SCALE..MAX_ABSOLUTE_SCALE }
     }
 
+    /** For requested output windows only: cap before narrowing, never round or default invalid input. */
+    fun positiveWindowOrNull(
+        value: JsonElement?,
+        maximum: Int,
+    ): Int? {
+        require(maximum > 0)
+        return decimalOrNull(value)
+            ?.takeIf { it.signum() > 0 && it.stripTrailingZeros().scale() <= 0 }
+            ?.min(maximum.toBigDecimal())
+            ?.toInt()
+    }
+
     fun isIntegral(value: JsonElement?): Boolean =
         decimalOrNull(value)?.stripTrailingZeros()?.scale()?.let { it <= 0 } == true
 

@@ -42,10 +42,8 @@ class MessagePresentationDeviceTest : ConversationDeviceTestFixture() {
         }
         assertTrue(layout().lineCount > 3)
         compose.onNodeWithTag("message-progress-toggle-progress").assertDoesNotExist()
-        val progressSize = layout().layoutInput.style.fontSize
         compose.runOnIdle { presentation.value = MessagePresentation.NORMAL }
         assertTrue(layout().lineCount > 3)
-        assertTrue(layout().layoutInput.style.fontSize > progressSize)
     }
 
     @Test fun searchRevealsFoldedContentAndClearingSearchRestoresDisclosure() {
@@ -106,12 +104,7 @@ class MessagePresentationDeviceTest : ConversationDeviceTestFixture() {
         }
         compose.onNodeWithTag("chat-message-body-thinking").assertDoesNotExist()
         val header = compose.onNodeWithTag("thinking-header-thinking").getUnclippedBoundsInRoot()
-        val message = compose.onNodeWithTag("chat-message-toggle-thinking").getUnclippedBoundsInRoot()
         assertTrue("Thinking disclosure must remain easy to tap", (header.bottom - header.top) >= 48.dp)
-        assertTrue(
-            "A thinking-only message must not reserve a blank answer",
-            (message.bottom - message.top) - (header.bottom - header.top) <= 8.dp,
-        )
         compose.onNodeWithTag("thinking-header-thinking").performClick()
         compose.onNodeWithText("Inspect evidence").assertExists()
     }

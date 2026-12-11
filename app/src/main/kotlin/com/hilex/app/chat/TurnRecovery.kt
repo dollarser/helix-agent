@@ -35,7 +35,7 @@ internal fun loadTurnRecoverySources(
     return sources
 }
 
-/** The conversation shows recovery panels for at most this many of the newest settled turns. */
+/** Ordinary history window. An admitted retry or an unresolved effect whose text was replaced stays reachable. */
 private const val DEFAULT_PANEL_WINDOW = 5
 
 private fun readTurnRecoverySources(
@@ -50,7 +50,8 @@ private fun readTurnRecoverySources(
         includeTurnId?.let(storage.turns::find)?.takeIf {
             it.sessionId == sessionId && it.state in states.map(TurnState::name)
         }
-    val window = (settled + listOfNotNull(extra)).distinctBy { it.id }
+    val detached = storage.turns.byIds(storage.toolCallReviews.supersededUnresolvedTurns(sessionId))
+    val window = (settled + listOfNotNull(extra) + detached).distinctBy { it.id }
     // Preserve startedAt/rowid ordering, including ties, without materializing session history.
     // Later CANCELLED / INTERRUPTED turns do not supersede an earlier failure.
     // One Goal query per refresh, shared by every bound turn in the window.

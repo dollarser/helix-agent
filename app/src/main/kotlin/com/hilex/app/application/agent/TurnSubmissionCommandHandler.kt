@@ -95,6 +95,7 @@ internal class TurnSubmissionCommandHandler(
             continuation = command.goalContinuation,
             directUserRequest = command.directUserRequest,
             revisedMessageId = command.revisedMessageId,
+            revisionContentVersion = command.revisionContentVersion,
             regenerateMessageId = command.regenerateMessageId,
             expectedProviderSnapshot = command.expectedProviderSnapshot,
         )
@@ -192,6 +193,7 @@ internal class TurnSubmissionCommandHandler(
         continuation: com.hilex.core.agent.GoalContinuationRequest? = null,
         directUserRequest: Boolean = false,
         revisedMessageId: String? = null,
+        revisionContentVersion: String? = null,
         queuedInput: PendingSubmissionInput? = null,
         requireQueueHead: Boolean = true,
         regenerateMessageId: String? = null,
@@ -271,6 +273,7 @@ internal class TurnSubmissionCommandHandler(
                     attachmentBindings,
                     references = referenceSnapshots,
                     revisedMessageId = revisedMessageId,
+                    revisionContentVersion = revisionContentVersion,
                     regenerateMessageId = regenerateMessageId,
                     recoveryFromTurnId = recoveryFromTurnId,
                 )
@@ -383,9 +386,20 @@ internal class TurnSubmissionCommandHandler(
                         },
                     history =
                         when {
-                            revisedMessageId != null -> TurnHistoryMutation.Revise(revisedMessageId)
-                            regenerateMessageId != null -> TurnHistoryMutation.Regenerate(regenerateMessageId)
-                            else -> TurnHistoryMutation.None
+                            revisedMessageId != null -> {
+                                TurnHistoryMutation.Revise(
+                                    revisedMessageId,
+                                    revisionContentVersion,
+                                )
+                            }
+
+                            regenerateMessageId != null -> {
+                                TurnHistoryMutation.Regenerate(regenerateMessageId)
+                            }
+
+                            else -> {
+                                TurnHistoryMutation.None
+                            }
                         },
                     recovery =
                         recoveryFromTurnId?.let {

@@ -227,6 +227,8 @@ class ToolEffectReviewServiceTest {
     }
 
     private class FakeToolCallReviewDao : ToolCallReviewDao {
+        override fun supersededUnresolvedTurns(sessionId: String): List<String> = error("unused")
+
         val rows = linkedMapOf<String, ToolCallReviewEntity>()
         var toolCallLookup: (String) -> ToolCallEntity? = { null }
 

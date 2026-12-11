@@ -19,8 +19,10 @@ data class SettledCall(
 data class SettledBatch(
     val calls: List<SettledCall>,
     val reviewCallIds: List<String>,
+    val inspectInCurrentTurn: Boolean = false,
 ) {
     init {
+        require(!inspectInCurrentTurn || reviewCallIds.isNotEmpty())
         require(reviewCallIds.distinct().size == reviewCallIds.size) { "duplicate review call id" }
         val settledIds = calls.mapTo(hashSetOf()) { it.callId }
         require(reviewCallIds.all { it in settledIds }) { "review call must belong to settled batch" }

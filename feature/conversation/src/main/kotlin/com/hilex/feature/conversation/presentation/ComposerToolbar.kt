@@ -1,19 +1,15 @@
 package com.hilex.feature.conversation.presentation
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,17 +28,6 @@ import com.hilex.feature.conversation.R
 import com.hilex.ui.shared.SharedSheet
 import com.hilex.ui.shared.indicatedHorizontalScroll
 import com.hilex.ui.shared.R as SharedR
-
-@Composable
-@Suppress("FunctionName")
-fun ComposerOptionRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().indicatedHorizontalScroll(rememberScrollState()).testTag("chat-options-row"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        content = content,
-    )
-}
 
 /** Mode, delivery status, context and secondary actions share the composer's top edge. */
 @Composable
@@ -84,17 +69,6 @@ fun ComposerToolbar(
             optionsContent()
         }
     }
-}
-
-@Composable
-@Suppress("FunctionName")
-fun ComposerOptionPill(content: @Composable () -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        content = content,
-    )
 }
 
 @Composable

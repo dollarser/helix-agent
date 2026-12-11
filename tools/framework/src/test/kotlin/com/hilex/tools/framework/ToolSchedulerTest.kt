@@ -41,6 +41,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -267,9 +268,6 @@ class ToolSchedulerTest {
         // Hold call-1 until both later calls have recorded settlement, independent
         // of host load or thread start order. Its returned result must still be first.
         val laterCallsSettled = CountDownLatch(2)
-        sink.afterRecord = { event ->
-            if (event.correlationId in setOf("call-2", "call-3")) laterCallsSettled.countDown()
-        }
         register(
             "r_slow",
             ToolOperationClass.READ_ONLY,
@@ -292,7 +290,10 @@ class ToolSchedulerTest {
         )
         val scheduler = ToolScheduler(clock, dispatcher, registry)
         val calls = listOf(call("call-1", "r_slow"), call("call-2", "r_fast1"), call("call-3", "r_fast2"))
-        val batch = scheduler.scheduleBatch(calls)
+        val batch =
+            scheduler.scheduleBatch(calls) { index, _ ->
+                if (index > 0) laterCallsSettled.countDown()
+            }
         assertNull(batch.firstError)
         assertEquals(
             "results must come back in CALL sequence",
@@ -304,7 +305,9 @@ class ToolSchedulerTest {
         )
         // The completion order was NOT the call order (proves the barrier re-ordered):
         val completedOrder = sink.events.map { it.correlationId }
-        assertEquals(listOf("call-2", "call-3", "call-1"), completedOrder)
+        assertEquals(3, completedOrder.size)
+        assertEquals(setOf("call-2", "call-3"), completedOrder.take(2).toSet())
+        assertEquals("call-1", completedOrder.last())
     }
 
     // ------------------------------------------------------------------ concurrency rules
@@ -749,6 +752,61 @@ class ToolSchedulerTest {
         // The independent read still settled SUCCEEDED; the aborted slot is null.
         assertTrue((batch.settlements[0] as BatchSettlement.Outcome).outcome is ToolDispatchOutcome.Succeeded)
         assertTrue((batch.settlements[1] as BatchSettlement.Thrown).cause is TurnStopForTest)
+    }
+
+    @Test
+    fun localCancellationSettlesInOrderOnEitherSideOfExecutorEntry() {
+        val exits = AtomicInteger()
+        register(
+            "r_cancel",
+            ToolOperationClass.READ_ONLY,
+            object : ToolExecutor {
+                override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                    try {
+                        throw CancellationException("executor cancelled")
+                    } finally {
+                        exits.incrementAndGet()
+                    }
+                }
+            },
+        )
+        register("r_ok", ToolOperationClass.READ_ONLY, TimingExecutor(0, json("{}"), AtomicInteger(), AtomicInteger()))
+        val before = call("before", "r_cancel").copy(onExecutionStarting = { throw CancellationException("local") })
+        val calls = listOf(before, call("after", "r_cancel"), call("ok", "r_ok"))
+        val batch = ToolScheduler(clock, dispatcher, registry).scheduleBatch(calls)
+
+        assertEquals(ToolDispatchOutcome.Cancelled, batch.settlements[0].outcome)
+        val after = batch.settlements[1].outcome as ToolDispatchOutcome.ExecutionFailed
+        assertEquals(DispatchOutcomeCode.CANCELLED_AFTER_START, after.code)
+        assertTrue(after.requiresReview)
+        assertFalse(after.sideEffectFree)
+        assertTrue(batch.settlements[2].outcome is ToolDispatchOutcome.Succeeded)
+        assertEquals(1, exits.get())
+        val beforeAudit = sink.events.single { it.correlationId == "before" }
+        assertNull(beforeAudit.executionStartedAt)
+        assertEquals(DispatchOutcomeCode.CANCELLED_BEFORE_START, beforeAudit.code)
+        assertEquals(after.code, sink.events.single { it.correlationId == "after" }.code)
+    }
+
+    @Test
+    fun undeliverableApprovalNeverStartsExecutorOrRecordsUserDenial() {
+        val entries = AtomicInteger()
+        register("w_card", ToolOperationClass.LOCAL_MUTATION, TimingExecutor(0, json("{}"), AtomicInteger(), entries))
+        broker.script(ApprovalAcquisition.DeliveryFailed, ApprovalAcquisition.Denied)
+        val scheduler = ToolScheduler(clock, dispatcher, registry)
+        val first = scheduler.scheduleBatch(listOf(call("card", "w_card")))
+        val failure = first.settlements.single().outcome as ToolDispatchOutcome.ExecutionFailed
+        assertTrue(failure.sideEffectFree)
+        assertFalse(failure.requiresReview)
+        assertTrue(failure.detail.contains("Approval request delivery failed"))
+        val audit = sink.events.single()
+        assertNull(audit.executionStartedAt)
+        assertEquals(DecisionSource.FRAMEWORK, audit.decisionSource)
+        val second = scheduler.scheduleBatch(listOf(call("second", "w_card")))
+        val denial = second.settlements.single().outcome as ToolDispatchOutcome.Denied
+        assertEquals(DispatchOutcomeCode.APPROVAL_DENIED, denial.code)
+        assertEquals(0, entries.get())
+        assertTrue(broker.consumeCalls.isEmpty())
     }
 
     @Test

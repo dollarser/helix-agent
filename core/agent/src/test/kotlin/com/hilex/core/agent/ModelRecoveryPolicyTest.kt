@@ -59,8 +59,8 @@ class ModelRecoveryPolicyTest {
             )
         stream.apply(unavailable(ModelFailureDiagnostic.Stage.HTTP))
         assertEquals(false, ModelRecoveryPolicy.beforeAccountDispatch(stream))
-        stream.apply(unavailable(ModelFailureDiagnostic.Stage.CONFIGURATION))
-        assertEquals(true, ModelRecoveryPolicy.beforeAccountDispatch(stream))
+        val local = ModelStreamState().apply { apply(unavailable(ModelFailureDiagnostic.Stage.CONFIGURATION)) }
+        assertEquals(true, ModelRecoveryPolicy.beforeAccountDispatch(local))
     }
 
     @Test fun permanentFailureDoesNotRetry() {

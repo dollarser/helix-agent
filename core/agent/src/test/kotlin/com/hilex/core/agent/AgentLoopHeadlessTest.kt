@@ -10,6 +10,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -17,9 +20,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentLoopHeadlessTest {
+    private fun workflowWrite(path: String): String {
+        val name = path.substringAfterLast('/').removeSuffix(".md")
+        return """{"path":"$path","content":"---\nname: $name\ndescription: Open list\n---\nOpen the list."}"""
+    }
+
     @Test fun reviewMutationsMatchOnlyTheExactOfferedDocument() {
         val path = "scope:mobile-use:com.example/open-note.md"
-        val create = """{"path":"$path","content":"steps"}"""
+        val create = workflowWrite(path)
         assertTrue(matchesReviewArguments("write", create, path))
         assertTrue(matchesReviewArguments("files_delete", """{"path":"$path"}""", path))
         for (key in listOf("com.example", "open-note")) {
@@ -44,7 +52,10 @@ class AgentLoopHeadlessTest {
                 val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
                 assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)), result)
                 assertEquals(answer, fixture.journal.currentStream().text)
-                assertEquals(AgentLoopEvent.TextChanged("turn", answer), fixture.events.last())
+                assertEquals(
+                    AgentLoopEvent.TextChanged("turn", fixture.journal.snapshot().modelCallId, answer),
+                    fixture.events.last(),
+                )
             }
         }
 
@@ -69,7 +80,7 @@ class AgentLoopHeadlessTest {
                     val target = if (mode == "create") path else "scope:mobile-use:com.other/open.md"
                     listOf(
                         ModelEvent.ToolCallStarted(0, ToolCallId("file-wire"), "write"),
-                        ModelEvent.ToolArgumentsDelta(0, """{"path":"$target","content":"# Steps"}"""),
+                        ModelEvent.ToolArgumentsDelta(0, workflowWrite(target)),
                         ModelEvent.ToolCallFinished(0),
                         ModelEvent.Completed("tool_calls"),
                     )
@@ -91,8 +102,8 @@ class AgentLoopHeadlessTest {
     @Test fun packageCreationAllowsOnlyOneDirectMarkdownChild() {
         val dir = "scope:mobile-use:org.example.app"
 
-        fun args(path: String) = """{"path":"$path","content":"generic steps"}"""
-        assertEquals("$dir/打开.md", reviewMutationPath("write", args("$dir/打开.md"), dir))
+        fun args(path: String) = workflowWrite(path)
+        assertEquals("$dir/open.md", reviewMutationPath("write", args("$dir/open.md"), dir))
         for (path in listOf(
             dir,
             "$dir/.md",
@@ -111,7 +122,7 @@ class AgentLoopHeadlessTest {
 
     @Test fun discoveryReadsOnlyThePackageThenOneListedDocumentOrAnExactNewTitle() {
         val dir = "scope:mobile-use:org.example.app"
-        val listed = setOf("$dir/已有.md")
+        val listed = setOf("$dir/existing.md")
 
         fun read(path: String) = """{"path":"$path"}"""
 
@@ -119,9 +130,9 @@ class AgentLoopHeadlessTest {
         assertTrue(matchesReviewArguments("read", read(dir), dir))
         assertFalse(matchesReviewArguments("read", read(listed.single()), dir))
         assertTrue(matchesReviewArguments("read", read(listed.single()), dir, listed))
-        assertTrue(matchesReviewArguments("glob", glob("新建.md"), dir, listed))
-        assertFalse(matchesReviewArguments("read", read("$dir/其他.md"), dir, listed))
-        for (pattern in listOf("*.md", "../新建.md", "已有.md", "a?.md", "**/新建.md")) {
+        assertTrue(matchesReviewArguments("glob", glob("new.md"), dir, listed))
+        assertFalse(matchesReviewArguments("read", read("$dir/other.md"), dir, listed))
+        for (pattern in listOf("*.md", "../new.md", "existing.md", "a?.md", "**/new.md")) {
             assertFalse(matchesReviewArguments("glob", glob(pattern), dir, listed))
         }
     }
@@ -244,7 +255,15 @@ class AgentLoopHeadlessTest {
             val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
             assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "TRANSPORT")), result)
             assertEquals(6, fixture.requests.size)
-            assertEquals(5, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+            assertEquals(5, fixture.observedEvents.count { it == "model.retry_scheduled" })
+            val failures = fixture.journal.modelFailures.map { Json.parseToJsonElement(it).jsonObject }
+            assertEquals(
+                List(5) { JsonPrimitive("RETRY_PLANNED") },
+                failures.dropLast(1).map { it["recoveryDecision"] },
+            )
+            assertEquals(JsonPrimitive("RETRY_LIMIT_REACHED"), failures.last()["recoveryDecision"])
+            assertEquals(JsonPrimitive(true), failures.last()["pureInference"])
+            assertEquals(JsonPrimitive(fixture.requests.size), failures.last()["attempt"])
             assertTrue(fixture.dispatched.isEmpty())
         }
 
@@ -262,7 +281,7 @@ class AgentLoopHeadlessTest {
             assertEquals(TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null)), result)
             assertEquals(2, fixture.requests.size)
             assertTrue(fixture.dispatched.isEmpty())
-            assertEquals(1, fixture.journal.log.count { it == "diagnostic:model.automatic_retry" })
+            assertEquals(1, fixture.observedEvents.count { it == "model.retry_scheduled" })
         }
 
     @Test fun attemptEventsLinkActualRetriesWithoutCopyingAnswerTextOrDependingOnTheSink() =
@@ -379,7 +398,10 @@ class AgentLoopHeadlessTest {
                         .calls
                         .all { it.callId.startsWith("local-") },
                 )
-                assertEquals(AgentLoopEvent.TextChanged("turn", "14"), fixture.events.last())
+                assertEquals(
+                    AgentLoopEvent.TextChanged("turn", fixture.journal.snapshot().modelCallId, "14"),
+                    fixture.events.last(),
+                )
                 assertTrue(fixture.journal.log.indexOf("results-committed") < fixture.journal.log.indexOf("wire:1"))
             }
         }
@@ -444,6 +466,69 @@ class AgentLoopHeadlessTest {
         assertTrue(fixture.dispatched.isEmpty())
     }
 
+    @Test fun noProgressAcceptsCompletedTextAndKeepsFinalStreamFailures() =
+        runBlocking {
+            val answer = "I found two matches."
+            val text = ModelEvent.TextDelta(answer)
+            val stop = ModelEvent.Completed("stop")
+            val noProgress = ModelStreamTerminal(TurnState.FAILED, "TOOL_LOOP_NO_PROGRESS")
+            val cases =
+                listOf(
+                    listOf(text, stop) to ModelStreamTerminal(TurnState.COMPLETED, null),
+                    listOf(ModelEvent.TextDelta(" "), stop) to noProgress,
+                    listOf(text) to ModelStreamTerminal(TurnState.FAILED, "PROTOCOL"),
+                    (listOf(text) + calls(false)) to noProgress,
+                    listOf(text, ModelEvent.Completed("length")) to
+                        ModelStreamTerminal(TurnState.FAILED, "OUTPUT_TOKEN_LIMIT"),
+                    listOf(text, ModelEvent.Error(com.hilex.core.model.ModelErrorCode.TRANSPORT, false)) to
+                        ModelStreamTerminal(TurnState.FAILED, "TRANSPORT"),
+                )
+            for ((finalEvents, expected) in cases) {
+                val fixture = HeadlessLoopFixture { if (it == 0) calls(false) else finalEvents }
+                fixture.stopProgress = true
+                val result = fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control)
+                assertEquals(TurnLoopResult.Terminal(expected), result)
+                assertEquals(2, fixture.requests.size)
+                assertTrue(
+                    fixture.requests
+                        .last()
+                        .tools
+                        .isEmpty(),
+                )
+                assertEquals(1, fixture.dispatched.size)
+                if (expected.state == TurnState.COMPLETED) assertEquals(answer, fixture.journal.currentStream().text)
+            }
+        }
+
+    @Test fun noProgressFinalResponseHonorsGoalBudgetAndCancellation() =
+        runBlocking {
+            val budget = HeadlessLoopFixture { calls(false) }
+            budget.stopProgress = true
+            budget.admitGoalRequest = { it.tools.isNotEmpty() }
+            assertEquals(
+                TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "GOAL_BUDGET_LIMIT")),
+                budget.loop().runToolLoop("s", budget.journal, "p", null, budget.control),
+            )
+            assertEquals(1, budget.requests.size)
+            assertEquals(1, budget.dispatched.size)
+
+            val cancelled =
+                HeadlessLoopFixture {
+                    if (it == 0) calls(false) else listOf(ModelEvent.TextDelta("done"), ModelEvent.Completed("stop"))
+                }
+            cancelled.stopProgress = true
+            val loop =
+                cancelled.loop { _, _, _, request ->
+                    if (request.tools.isEmpty()) cancelled.cancelAfterEvent = 0
+                }
+            assertEquals(
+                TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.CANCELLED, null)),
+                loop.runToolLoop("s", cancelled.journal, "p", null, cancelled.control),
+            )
+            assertEquals(2, cancelled.requests.size)
+            assertEquals(1, cancelled.dispatched.size)
+        }
+
     @Test fun noProgressFinalResponseCannotStartMoreTools() =
         runBlocking {
             val fixture = HeadlessLoopFixture { calls(false) }.also { it.stopProgress = true }
@@ -486,14 +571,31 @@ class AgentLoopHeadlessTest {
             assertEquals(1, fixture.requests.size)
         }
 
-    @Test fun truncatedArgumentsOrLengthStopNeverReachDispatcher() =
+    @Test fun eofAfterClosedToolCallsNeverReachesDispatcher() =
         runBlocking {
-            val fixture = HeadlessLoopFixture { calls(false).dropLast(1) + ModelEvent.Completed("length") }
+            val fixture = HeadlessLoopFixture { calls(false).dropLast(1) }
             assertEquals(
-                TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "OUTPUT_TOKEN_LIMIT")),
+                TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "PROTOCOL")),
                 fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control),
             )
             assertTrue(fixture.dispatched.isEmpty())
+        }
+
+    @Test fun truncatedArgumentsOrLengthStopNeverReachDispatcher() =
+        runBlocking {
+            val partial =
+                listOf(
+                    ModelEvent.ToolCallStarted(0, ToolCallId("partial"), "read"),
+                    ModelEvent.ToolArgumentsDelta(0, "{"),
+                )
+            for (prefix in listOf(calls(false).dropLast(1), partial)) {
+                val fixture = HeadlessLoopFixture { prefix + ModelEvent.Completed("length") }
+                assertEquals(
+                    TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.FAILED, "OUTPUT_TOKEN_LIMIT")),
+                    fixture.loop().runToolLoop("s", fixture.journal, "p", null, fixture.control),
+                )
+                assertTrue(fixture.dispatched.isEmpty())
+            }
         }
 
     @Test fun summaryWireAndRecordedPromptUseTheSameVerbatimSystemContent() =

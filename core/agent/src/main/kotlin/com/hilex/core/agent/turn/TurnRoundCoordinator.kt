@@ -4,6 +4,7 @@ import com.hilex.core.agent.AgentTurnJournal
 import com.hilex.core.agent.BatchCallResolution
 import com.hilex.core.agent.BatchTurnRuntime
 import com.hilex.core.agent.ContextCompactionPlan
+import com.hilex.core.agent.ModelRecoveryPolicy
 import com.hilex.core.agent.ModelStreamState
 import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.PromptSnapshot
@@ -45,12 +46,12 @@ class TurnRoundCoordinator(
         )
     }
 
-    override suspend fun retryEmptyModelStream(nextModelCallId: String) {
+    override suspend fun retryModelStream(nextModelCallId: String) {
         val current = runtime.snapshot()
         val stream = runtime.currentStream()
         require(current.phase == TurnState.RECEIVING_MODEL && current.batchCalls.isEmpty())
-        require(!current.modelCallClosed && stream.retryableError && !stream.receiving && !stream.hasToolCallFragments)
-        store.retryEmptyModelStream(terminalCheckpoint(), nextModelCallId)
+        require(!summaryStream && !current.modelCallClosed && ModelRecoveryPolicy.streamBarrier(stream) == null)
+        store.retryModelStream(terminalCheckpoint(), nextModelCallId)
         runtime.closeSummary(nextModelCallId)
     }
 
@@ -133,17 +134,16 @@ class TurnRoundCoordinator(
     override suspend fun openNextModelCall(
         messages: List<TurnMessageDraft>,
         nextModelCallId: String,
+        reviewCallIds: List<String>,
     ) {
-        val calls = snapshot().batchCalls
-        require(calls.isNotEmpty()) { "no active tool batch" }
-        require(calls.values.none { it == BatchCallResolution.PENDING }) { "tool batch still has pending calls" }
-        require(calls.values.none { it == BatchCallResolution.UNKNOWN }) { "tool batch has unknown side effects" }
+        require(nextModelCallId.isNotBlank())
+        runtime.snapshot().requireSettledBatch(reviewCallIds)
         if (store.openNextModelCall(terminalCheckpoint(), messages, nextModelCallId) ==
             ToolResultsCommitReceipt.RECORDED_CANCELLED
         ) {
             throw CancellationException("Turn cancellation was persisted")
         }
-        runtime.advanceModelCall(nextModelCallId)
+        runtime.advanceModelCall(nextModelCallId, reviewCallIds)
     }
 
     fun openResponseReview(
@@ -179,9 +179,7 @@ class TurnRoundCoordinator(
     override suspend fun commitCompaction(
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String?,
         failureReason: String?,
-        saveSummary: Boolean,
     ) {
         val current = snapshot()
         val stream = currentStream()
@@ -190,8 +188,7 @@ class TurnRoundCoordinator(
         if (failureReason == null) require(stream.completed && stream.terminal(false).state == TurnState.COMPLETED)
         require(!current.modelCallClosed && current.batchCalls.isEmpty())
         require(nextModelCallId == null || nextModelCallId.isNotBlank())
-        require(saveSummary || (nextModelCallId == null && failureReason == null && notice != null))
-        store.commitCompaction(terminalCheckpoint(), plan, nextModelCallId, notice, failureReason, saveSummary)
+        store.commitCompaction(terminalCheckpoint(), plan, nextModelCallId, failureReason)
         runtime.closeSummary(nextModelCallId)
     }
 }

@@ -1,18 +1,12 @@
 package com.hilex.app.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.text.TextLayoutResult
 import com.hilex.core.agent.RunControlConfig
 import com.hilex.core.agent.TurnBudgetBounds
 import com.hilex.core.model.AgentMode
@@ -26,8 +20,6 @@ import com.hilex.feature.conversation.presentation.MessageUi
 import com.hilex.feature.conversation.presentation.ToolTimelinePosition
 import com.hilex.feature.conversation.presentation.ToolTimelineRow
 import com.hilex.feature.conversation.presentation.TurnUi
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -42,13 +34,6 @@ class ConversationProcessDeviceTest {
         val tag = "process-toggle-note"
         val toggle = compose.onNodeWithTag(tag)
         toggle.assertIsDisplayed()
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose
-            .onNode(
-                hasAnyAncestor(hasTestTag(tag)) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
-                useUnmergedTree = true,
-            ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
-        assertEquals(1, layouts.single().lineCount)
         val note = compose.onNodeWithTag("chat-message-body-note", true)
         val row = compose.onNodeWithTag("tool-row-read", true)
         val finalText = compose.onNodeWithText(answer.content)

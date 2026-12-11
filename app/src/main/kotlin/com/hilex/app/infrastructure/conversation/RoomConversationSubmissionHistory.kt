@@ -51,6 +51,19 @@ internal class RoomConversationSubmissionHistory(
         turn: com.hilex.core.storage.entity.TurnEntity,
     ): Boolean {
         if (turn.sessionId != request.sessionId) return false
+        if (request.revisedMessageId != null && request.attachmentIds.isEmpty() &&
+            request.referenceSourceSessionId == null
+        ) {
+            val expected =
+                TurnInputFingerprint.of(
+                    request.text,
+                    emptyList(),
+                    revisedMessageId = request.revisedMessageId,
+                    revisionContentVersion = request.revisionContentVersion,
+                )
+            return request.knowledgeReferences.isEmpty() && request.skillActivations.isEmpty() &&
+                turn.inputFingerprint == expected
+        }
         val message =
             storage.messages
                 .allRevisions(request.sessionId)
@@ -86,6 +99,7 @@ internal class RoomConversationSubmissionHistory(
                 },
                 revisedMessageId = request.revisedMessageId,
                 recoveryFromTurnId = turn.recoveryFromTurnId,
+                revisionContentVersion = request.revisionContentVersion,
             )
         return turn.inputFingerprint == expected
     }

@@ -4,6 +4,7 @@ import com.hilex.core.storage.content.ContentRef
 import com.hilex.core.storage.content.ContentStore
 import com.hilex.core.storage.content.FileContentStore
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
@@ -54,12 +55,17 @@ internal class SessionExportContent(
     ): JsonObject {
         val text = sanitize(original)
         checkCancelled()
-        val exported = text.toByteArray(Charsets.UTF_8)
         val redacted = text != original
-        if (exported.size > SessionExportFormat.INLINE_BYTES) {
+        val changedBytes = if (redacted) text.toByteArray(Charsets.UTF_8) else null
+        if (changedBytes != null && changedBytes.size > SessionExportFormat.INLINE_BYTES) {
             return descriptor(ref, "omitted_limit", "verified", redacted = redacted)
         }
-        return descriptor(ref, if (redacted) "redacted" else "inline", "verified", text, redacted)
+        return descriptor(ref, if (redacted) "redacted" else "inline", "verified", redacted) {
+            put("encoding", "UTF-8")
+            put("text", text)
+            put("exportedBytes", changedBytes?.size?.toLong() ?: ref.size)
+            put("exportedSha256", changedBytes?.let { FileContentStore.sha256Hex(it) } ?: ref.sha256)
+        }
     }
 
     private fun unavailable(ref: ContentRef): JsonObject {
@@ -71,8 +77,8 @@ internal class SessionExportContent(
         ref: ContentRef,
         availability: String,
         verification: String,
-        text: String? = null,
         redacted: Boolean = false,
+        body: JsonObjectBuilder.() -> Unit = {},
     ): JsonObject =
         buildJsonObject {
             put("contentId", "content:${ref.sha256}")
@@ -83,12 +89,6 @@ internal class SessionExportContent(
             put("availability", availability)
             put("verification", verification)
             put("redacted", redacted)
-            if (text != null) {
-                val bytes = text.toByteArray(Charsets.UTF_8)
-                put("encoding", "UTF-8")
-                put("text", text)
-                put("exportedBytes", bytes.size)
-                put("exportedSha256", FileContentStore.sha256Hex(bytes))
-            }
+            body()
         }
 }

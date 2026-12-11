@@ -1,11 +1,13 @@
 package com.hilex.feature.conversation.presentation
 
+import com.hilex.core.agent.TurnInterruptionNotice
 import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.R
 import com.hilex.feature.conversation.application.ConversationHistoryRequest
 import com.hilex.feature.conversation.application.ConversationHistorySnapshot
 import com.hilex.feature.conversation.application.ConversationMessageSnapshot
 import com.hilex.feature.conversation.application.ConversationMessageVisibility
+import com.hilex.feature.conversation.application.ConversationNoticeSnapshot
 import com.hilex.feature.conversation.application.ConversationScreenRequest
 import com.hilex.feature.conversation.application.ConversationScreenSnapshot
 import com.hilex.feature.conversation.application.ConversationSessionSnapshot
@@ -240,6 +242,75 @@ class ChatScreenProjectionTest {
         val merged = projection.applyHistory(read, before, 1)
         assertEquals(null, merged.openSessionId)
         assertEquals(before.toolTimeline, merged.toolTimeline)
+    }
+
+    @Test fun replylessRecoveryBelongsToOriginalTurnBeforeLaterReplies() {
+        val before = screen()
+        val history = snapshot(before)
+        val user = history.messages.single()
+        val later = user.copy(presentation = user.presentation.copy(id = "later", turnId = "next", role = "ASSISTANT"))
+        val notice = ConversationNoticeSnapshot(null, "INTERRUPTED", false, true, false)
+        val read = history.copy(messages = listOf(user, later), notices = mapOf("turn" to notice))
+        val state =
+            projection.historyFor(read, before).copy(
+                turns =
+                    listOf(
+                        TurnUi("turn", TurnState.INTERRUPTED, null, null, false),
+                        TurnUi("next", TurnState.COMPLETED, null, null, false),
+                    ),
+            )
+        val rows = conversationTimelineProjection(state).rows
+        assertEquals(listOf("message", "turn-notice-turn", "later"), rows.map { it.key })
+        assertEquals(
+            TurnInterruptionNotice.UNKNOWN_EFFECTS,
+            rows.filterIsInstance<ConversationRow.Notice>().single().notice,
+        )
+        assertEquals(true, state.messages.all { it.interruptionNotice == null })
+        val reply = user.copy(presentation = user.presentation.copy(id = "reply", role = "ASSISTANT"))
+        val withReply = projection.historyFor(read.copy(messages = listOf(user, reply, later)), state)
+        assertEquals(emptySet<String>(), withReply.replylessNotices.keys)
+        assertEquals(listOf("reply"), withReply.messages.filter { it.interruptionNotice != null }.map { it.id })
+        assertEquals(
+            emptySet<String>(),
+            projection.historyFor(read.copy(notices = emptyMap()), state).replylessNotices.keys,
+        )
+    }
+
+    @Test fun compactionCheckpointsStayAtTheirCommitPositionsAcrossHistoryWindows() {
+        val fresh = screen()
+        val history = snapshot(fresh)
+        val user = history.messages.single()
+
+        fun checkpoint(
+            id: String,
+            sequence: Long,
+        ) = user.copy(
+            presentation = user.presentation.copy(id = id, sequence = sequence, role = "ASSISTANT"),
+            visibility = ConversationMessageVisibility.COMPACTION_CHECKPOINT,
+            content = "Private summary that must never be shown",
+        )
+        val first = checkpoint("checkpoint-1", 1)
+        val second = checkpoint("checkpoint-2", 2)
+        val answer = user.copy(presentation = user.presentation.copy(id = "answer", sequence = 3, role = "ASSISTANT"))
+        val full = history.copy(messages = listOf(user, first, second, answer))
+
+        fun rows(state: ChatScreenState) =
+            conversationHistoryRows(state).filterIsInstance<ConversationRow.Content>().map {
+                it.key
+            }
+        val reopened = projection.historyFor(full, fresh)
+        assertEquals(listOf("message", "checkpoint-1", "checkpoint-2", "answer"), rows(reopened))
+        assertEquals(listOf("message", "answer"), reopened.messages.map { it.id })
+        assertEquals(rows(reopened), rows(projection.historyFor(full, reopened)))
+        val live = reopened.copy(activeTurn = TurnUi("turn", TurnState.WAITING_MODEL, null, null, false))
+        assertEquals(rows(reopened), rows(live))
+        val older = projection.historyFor(full.copy(messages = listOf(user, first)), reopened)
+        assertEquals(listOf("message", "checkpoint-1"), rows(older))
+        val latest = projection.historyFor(full.copy(messages = listOf(second, answer)), older)
+        assertEquals(listOf("checkpoint-2", "answer"), rows(latest))
+        assertEquals(rows(reopened), rows(projection.historyFor(full, latest)))
+        val only = projection.historyFor(full.copy(messages = listOf(first)), latest)
+        assertEquals(listOf("checkpoint-1"), conversationTimelineProjection(only).rows.map { it.key })
     }
 
     @Test fun hiddenProtocolNeverBecomesConversationText() {

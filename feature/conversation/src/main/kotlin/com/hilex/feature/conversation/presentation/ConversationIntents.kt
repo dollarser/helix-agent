@@ -46,7 +46,6 @@ data class ConversationIntents(
     val onNew: () -> Unit = {},
     val onTasks: () -> Unit = {},
     val onOpenTurnLog: ((String) -> Unit)? = null,
-    val onOpenTaskResult: ((String) -> Unit)? = null,
     val onNavigation: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onGit: () -> Unit = {},

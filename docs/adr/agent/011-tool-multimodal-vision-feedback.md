@@ -64,7 +64,7 @@ Helix 在 HXA-060～063 中构建了完备的 12 个 `browser.*` 浏览器控制
 
 ## Decision history
 
-- **2026-12-09**　`view_image` 收到 Linux guest 的 `/tmp` 或其子路径时，在参数准备阶段拒绝，并提示在生成图片的同一个 Job 内将图片写入 `/workspace`，随后从同一工作目录用相对路径读图。提示只描述目录，不回显文件名。Codex 的 `view_image` 在调用所属文件系统上下文中解析和读取图片。Helix 的 PRoot 为每个 Job 单独挂载 `/tmp`，只有 `/workspace` 映射到该 Job 绑定的工作目录，因此宿主不能用 guest 临时路径定位图片。[Codex handler（固定版本）](https://github.com/openai/codex/blob/6933743d6eeabb395edd053583b3a89968cecd5b/codex-rs/core/src/tools/handlers/view_image.rs#L153-L185) · [PRoot Job 挂载实现](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt) · [媒体用法](../../../runtime/proot-app/src/main/assets/runtime/media/USAGE.md)
+- **2026-12-09**　`view_image` 收到 Linux guest 的 `/tmp` 或其子路径时，在参数准备阶段拒绝，并提示在生成图片的同一个 Job 内将图片写入 `/workspace`，随后从同一工作目录用相对路径读图。提示只描述目录，不回显文件名。Codex 的 `view_image` 在调用所属文件系统上下文中解析和读取图片。Helix 的 PRoot 为每个 Job 单独挂载 `/tmp`，只有 `/workspace` 映射到该 Job 绑定的工作目录，因此宿主不能用 guest 临时路径定位图片。[Codex handler（固定版本）](https://github.com/openai/codex/blob/6933743d6eeabb395edd053583b3a89968cecd5b/codex-rs/core/src/tools/handlers/view_image.rs#L153-L185) · [PRoot Job 挂载实现](../../../runtime/proot-app/src/main/kotlin/com/hilex/runtime/proot/app/ProotJobRunner.kt) · [媒体用法](../../../runtime/proot-app/src/main/assets/runtime/media/README.md)
 
 - **2026-12-09**　允许当前 Turn 中串行打开的普通文件图片在同一请求中比较。每个结果独立校验原调用、来源和本次接收方。先预留用户图字节，再从新到旧分配剩余预算，按原调用顺序输出。屏幕来源延用较短窗口。Anthropic Computer Use 的采样循环把历次工具结果放入后续请求，是否裁剪旧图片由配置决定。Helix 把这一做法限于普通文件读图，沿用每消息四张、请求合计 15,200,000 个 Base64 字节及上下文准入限制。[示例循环（固定版本）](https://github.com/anthropics/anthropic-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/computer-use-demo/computer_use_demo/loop.py)
 

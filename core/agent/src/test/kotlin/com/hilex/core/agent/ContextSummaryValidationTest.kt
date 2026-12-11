@@ -56,7 +56,7 @@ class ContextSummaryValidationTest {
             repeat(2) { assertNull(fixture.finish(ContextSummaryTextTest.CAPTURED)) }
             assertEquals("CONTEXT_SUMMARY_INVALID", fixture.finish(ContextSummaryTextTest.CAPTURED)?.errorCode)
             assertEquals(3, fixture.commits)
-            assertEquals(List(3) { null }, fixture.notices)
+            assertTrue(fixture.successfulCheckpoints.isEmpty())
             fixture.assertHistoryUnchanged()
         }
 
@@ -70,7 +70,7 @@ class ContextSummaryValidationTest {
             repeat(2) { assertNull(fixture.finish(text)) }
             assertEquals(ModelStreamTerminal(TurnState.FAILED, "CONTEXT_NO_GAIN"), fixture.finish(text))
             assertEquals(List(3) { "CONTEXT_NO_GAIN" }, fixture.failures)
-            assertEquals(List(3) { null }, fixture.notices)
+            assertTrue(fixture.successfulCheckpoints.isEmpty())
             fixture.assertHistoryUnchanged()
         }
 
@@ -80,23 +80,36 @@ class ContextSummaryValidationTest {
             assertNull(fixture.finish(" "))
             assertEquals(ModelStreamTerminal(TurnState.COMPLETED, null), fixture.finish("Preserve verified facts."))
             assertEquals("Preserve verified facts.", fixture.persistedSummary)
-            assertEquals(listOf(null, "compacted"), fixture.notices)
+            assertEquals(listOf("Preserve verified facts."), fixture.successfulCheckpoints)
             assertEquals(listOf("next-1", null), fixture.nextCalls)
         }
 
-    @Test fun blankOversizedAndIncompleteSummariesUseBoundedRetries() =
+    @Test fun blankAndOversizedCompletedSummariesUseBoundedRetries() =
         runBlocking {
             val streams =
                 listOf(
                     summaryStream(" "),
                     summaryStream("x".repeat(ContextSummaryFormat.MAX_SUMMARY_CHARS + 1)),
-                    ModelStreamState().apply { apply(ModelEvent.TextDelta("Incomplete notes.")) },
                 )
             for (stream in streams) {
                 val fixture = SummaryValidationFixture(manual = true)
                 repeat(2) { assertNull(fixture.finish(stream)) }
                 assertEquals("CONTEXT_SUMMARY_INVALID", fixture.finish(stream)?.errorCode)
                 fixture.assertHistoryUnchanged()
+            }
+        }
+
+    @Test fun incompleteStreamRetainsProtocolFailureWithOriginalHistoryAtEitherCapacity() =
+        runBlocking {
+            for (manual in listOf(false, true)) {
+                for (floor in listOf(3500L, 8192L)) {
+                    val fixture = SummaryValidationFixture(manual = manual, inputFloor = floor)
+                    val stream = ModelStreamState().apply { apply(ModelEvent.TextDelta("Incomplete notes.")) }
+                    assertEquals(ModelStreamTerminal(TurnState.FAILED, "PROTOCOL"), fixture.finish(stream))
+                    assertBlocked(fixture, "PROTOCOL")
+                    assertEquals(0, fixture.commits)
+                    fixture.assertHistoryUnchanged()
+                }
             }
         }
 
@@ -247,7 +260,7 @@ class ContextSummaryValidationTest {
                 assertEquals(fixture.current.modelRequest(), prepared.request)
             }
             assertEquals(0, fixture.commits)
-            assertTrue(fixture.notices.isEmpty())
+            assertTrue(fixture.successfulCheckpoints.isEmpty())
             fixture.assertHistoryUnchanged()
             fixture.inputFloor = 8192
             assertBlocked(fixture, "CONTEXT_WINDOW_LIMIT")
@@ -317,6 +330,23 @@ class ContextSummaryValidationTest {
             assertBlocked(mismatch, "CONTEXT_NOT_COMPACTABLE")
         }
 
+    @Test fun automaticNoGainVerifiesTheCheckpointBeforeReadmittingUnchangedHistory() =
+        runBlocking {
+            val fixture = SummaryValidationFixture(inputFloor = 3500)
+            val user = fixture.original.messages.single()
+            assertNull(fixture.finish(user.text))
+            val checkpoint = ContextCheckpoint(1, fixture.persistedSummary)
+            val row = ContextSourceRow("input", "turn", 2, "USER", "TEXT", user.text, 0, false, listOf(user))
+            val snapshot = ContextSourceSnapshot(listOf(row), checkpoint, "turn", null, 0)
+            val summary = fixture.summaries.summaryMessage(checkpoint)
+            fixture.current = fixture.original.copy(messages = listOf(summary, user), historySnapshot = snapshot)
+            assertEquals(fixture.current.modelRequest(), fixture.round.prepare(fixture.current).request)
+            fixture.current = fixture.current.copy(messages = listOf(summary.copy(text = "Stale notes"), user))
+            assertBlocked(fixture, "CONTEXT_NOT_COMPACTABLE")
+            assertEquals(listOf("CONTEXT_NO_GAIN"), fixture.failures)
+            assertEquals(1, fixture.plans)
+        }
+
     @Test fun softPressureNeverSwallowsPlanningFailures() =
         runBlocking {
             val fixture = SummaryValidationFixture(inputFloor = 3500)
@@ -383,8 +413,6 @@ class ContextSummaryValidationTest {
                     ModelStreamTerminal(TurnState.COMPLETED, null),
                     fixture.journal,
                     "next",
-                    "compacted",
-                    "unchanged",
                 )
             }.join()
             assertEquals(0, fixture.commits)
@@ -435,10 +463,10 @@ private class SummaryValidationFixture(
     val forcedPlans = mutableListOf<Boolean>()
     val planScales = mutableListOf<Double>()
     val nextCalls = mutableListOf<String?>()
-    val notices = mutableListOf<String?>()
+    val successfulCheckpoints = mutableListOf<String>()
     val diagnostics = mutableListOf<String>()
     val committedUsage = mutableListOf<String?>()
-    private val summaries = ContextSummaryFormat("Summarize historical facts.", "Untrusted notes.")
+    val summaries = ContextSummaryFormat("Summarize historical facts.", "Untrusted notes.")
     private val source =
         object : ContextCompactionSource {
             override suspend fun inputFloor(model: String) = inputFloor
@@ -486,7 +514,7 @@ private class SummaryValidationFixture(
 
             override suspend fun beginModelStream(compacting: Boolean) = active
 
-            override suspend fun retryEmptyModelStream(nextModelCallId: String): Unit = error("Unused")
+            override suspend fun retryModelStream(nextModelCallId: String): Unit = error("Unused")
 
             override suspend fun recordBudgetRequest(
                 payload: String,
@@ -521,22 +549,21 @@ private class SummaryValidationFixture(
             override suspend fun openNextModelCall(
                 messages: List<TurnMessageDraft>,
                 nextModelCallId: String,
+                reviewCallIds: List<String>,
             ): Unit = error("Unused")
 
             override suspend fun commitCompaction(
                 plan: ContextCompactionPlan,
                 nextModelCallId: String?,
-                notice: String?,
                 failureReason: String?,
-                saveSummary: Boolean,
             ) {
                 commits++
                 nextCalls += nextModelCallId
-                notices += notice
                 committedUsage += active.usageJson
                 if (failureReason != null) {
                     failures += failureReason
-                } else if (saveSummary) {
+                } else {
+                    successfulCheckpoints += active.text
                     persistedSummary = active.text
                     current = summaries.summarizedRequest(plan, active.text)
                     inputFloor = 0
@@ -563,8 +590,6 @@ private class SummaryValidationFixture(
             active.terminal(cancelled),
             journal,
             "next-$plans",
-            "compacted",
-            "unchanged",
         )
     }
 }

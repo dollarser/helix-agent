@@ -3,7 +3,6 @@ package com.hilex.core.storage.mapping
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.HelixError
 import com.hilex.core.model.PlanArtifact
-import com.hilex.core.model.TurnState
 import com.hilex.core.storage.criteria.CriteriaCodec
 import com.hilex.core.storage.criteria.StoredCriterion
 import com.hilex.core.storage.entity.GoalEntity
@@ -121,6 +120,3 @@ fun <T : Enum<T>> enumByName(
 ): T =
     enumClass.enumConstants.firstOrNull { it.name == name }
         ?: throw IllegalArgumentException("unknown $field: '$name'")
-
-/** Validates a persisted turn state column value. */
-fun turnStateName(state: String): TurnState = enumByName(state, TurnState::class.java, "turn state")

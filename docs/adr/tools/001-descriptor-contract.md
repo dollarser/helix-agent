@@ -352,3 +352,19 @@ Owner 批准逐工具模型声明、PDF 可选输出名和内部契约直接切�
 ### Decision history — 2026-12-09：重构后的依据复核
 
 [重构后复审](../../research/topics/tool-schema-projection-2026-12-09.md#重构后复审协议运行值与验收边界)区分同操作的声明、相邻操作类比、宿主执行需要与实际协议出口。此前注册与 PDF 的验收保留其原范围；Skill 名称接口的修订在 [ADR-SKILLS-001 设计稿](../skills/001-authoring-and-installation.md#name-activation-proposal)单独送审。
+
+### Decision history — 2026-12-11：按消息身份读取首段
+
+已知 `messageId` 时，`session_read` 可以省略 `offset` 或以零偏移读取当前正文，回执给出实际 `contentHash`。调用者已指定版本时，每次均校验。正偏移绑定内容版本，搜索命中的 `readOffset` 可和同一结果的哈希一起使用，正文被编辑后不会把两个版本的片段接在一起。固定共享引用继续校验 `referenceMessageId/referenceHash`，跨会话读取继续校验已有授权。DeepSeek Harness 的 `session_event_read` 同样允许按稳定事件标识首次读取；它的相邻事件窗口与 Hilex 的单条消息正文分页用途不同。[固定版本源码](https://github.com/deepseek-ai/deepseek-harness/blob/d743267388641bc76f17c45ce8b4c231aed1d32c/packages/experimental/tool-session-query/src/index.ts#L51-L119)
+
+Claude Code 的 `/resume` 让用户过滤会话，支持按创建拉取请求的 URL 查找，空格预览，回车恢复，也可以直接按会话 ID 恢复。Agent SDK 另提供 `listSessions()` 和 `getSessionMessages()` 供客户端构建列表和读取历史。官方会话选择器文档未明确承诺搜索每条消息的全文。这些入口支持先定位再读取的交互设计；模型侧单条消息工具的依据见上面的 DeepSeek Harness 实现。Hilex 的 `session_search` 返回命中片段，模型可按需要读取获准的消息正文。[Claude Code 会话选择器](https://code.claude.com/docs/en/sessions#use-the-session-picker) · [Agent SDK 会话接口](https://code.claude.com/docs/en/agent-sdk/sessions#resume-across-hosts)
+
+Codex App Server 也将查找和读取分开。`thread/list.searchTerm` 对提取的会话标题做子串匹配，返回列表用游标翻页；`thread/read` 用 `threadId` 加载，可选带回 turns。这是客户端 RPC 的合同，Helix 模型工具搜索消息正文时仍遵循本工具的授权和命中规则。[Codex 搜索参数](https://github.com/openai/codex/blob/252cb62dc4ce15115b4819740037aa5fd8ef1849/codex-rs/app-server-protocol/schema/typescript/v2/ThreadListParams.ts#L62-L65) · [Codex 读取参数](https://github.com/openai/codex/blob/252cb62dc4ce15115b4819740037aa5fd8ef1849/codex-rs/app-server-protocol/schema/typescript/v2/ThreadReadParams.ts#L5-L12)
+
+### Decision history — 2026-12-10：请求的返回量与实际执行预算
+
+模型请求“最多返回 N 项”不意味着宿主必须分配 N 项。对工作区读取与搜索、Skill 列表、PDF 文本、知识与既有工具结果、UI 查找与等待，以及 Developer Root 的文件、进程和日志读取，正整数请求超过单次预算时，按原预算执行。省略值不变；无效类型、非整数、非正数和超出通用数值解析预算的输入仍然失败。偏移、版本、过滤条件、等待判定及授权不变。已有续读协议按实际消费量推进；动态快照不承诺总数或稳定续页。
+
+[文件与运行时对照](../../research/topics/tool-schema-file-runtime-comparison.md)记录了从指定位置读取有限窗口的模型接口；[工具发现契约](../mcp/001-client-and-discovery.md)区分请求量与宿主实际返回量。各工具的字节、码点、节点或行数预算是本地资源约束，不是竞品或外部协议规定的通用上限。不对动态 MCP 描述符或同名但选择目标、执行次数、时限的字段作全局改写。
+
+模型如何解读满页取决于操作，而不是 `count == limit`：[Gemini CLI 的文件读取](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/read-file.ts)仅在已观察到内容截断时向模型说明范围和续读方式；[Anthropic Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#response-format)返回有限的匹配引用，公开成功回执不承诺总数或续页；[OpenAI File Search](https://developers.openai.com/api/docs/guides/tools-file-search)也将匹配数作为相关性检索的成本和质量取舍，而非完整目录。Hilex 沿用分页工具的现有游标，工具发现描述说明可细化查询。Root 进程和日志仅将 `count` 解释为本次返回量；前者跳过读取时已消失或无法读取的条目，后者的 logcat 请求本身只取近期记录。没有证据时不增加 `truncated`、全量计数或下一页字段。

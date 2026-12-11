@@ -236,6 +236,7 @@ internal class TurnAdmission(
             clientRequestId = identity.clientRequestId,
             inputFingerprint = identity.inputFingerprint,
             revisedMessageId = (history as? TurnHistoryMutation.Revise)?.messageId,
+            revisionContentVersion = (history as? TurnHistoryMutation.Revise)?.contentVersion,
             inputRevision = queuedInput?.revision,
             regenerateMessageId = (history as? TurnHistoryMutation.Regenerate)?.messageId,
             recoveryFromTurnId = recovery?.parentTurnId,
@@ -297,7 +298,13 @@ internal class TurnAdmission(
     ) {
         spec.revisedMessageId?.let { messageId ->
             require(spec.userText != null && goalId == null) { "REVISION_REQUIRES_PLAIN_USER_TURN" }
-            storage.messages.reviseLatest(spec.sessionId, messageId, requireNotNull(spec.clientRequestId))
+            require(storage.sessionInputs.listPending(spec.sessionId).isEmpty()) { "REVISION_SESSION_BUSY" }
+            storage.messages.reviseFrom(
+                spec.sessionId,
+                messageId,
+                requireNotNull(spec.clientRequestId),
+                spec.revisionContentVersion,
+            )
         }
         spec.regenerateMessageId?.let { messageId ->
             require(spec.userText == null) { "REGENERATE_USER_TEXT_NOT_ALLOWED" }

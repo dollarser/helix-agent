@@ -28,16 +28,16 @@ VERIFY_METHODS = {
 }
 BREAKPOINTS = {
     "appended": {
-        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
-        # TurnCoordinator.start is nested inside launchTurn's transaction. Stop only after
-        # the OUTERMOST transaction returned, before the worker can start a model request.
+        "source": ROOT / "app/src/main/kotlin/com/hilex/app/application/agent/TurnSubmissionCommandHandler.kt",
+        # Admission has committed the input and turn. Execution has not started yet.
         "marker": "val coordinator = started.coordinator",
-        "class": "com.hilex.app.chat.ChatService",
+        "class": "com.hilex.app.application.agent.TurnSubmissionCommandHandler",
     },
     "cancelling": {
-        "source": ROOT / "app/src/main/kotlin/com/hilex/app/chat/ChatService.kt",
-        "marker": "publishTurn(TurnUi(turnId, TurnState.CANCELLING",
-        "class": "com.hilex.app.chat.ChatService$cancelRuntimeTurn$2",
+        "source": ROOT / "core/agent/src/main/kotlin/com/hilex/core/agent/runtime/StopTurnCommandHandler.kt",
+        "marker": "turnEngine.publishObservation(TurnObservation(turnId, TurnState.CANCELLING))",
+        "classes": "core/agent/build/classes/kotlin/main",
+        "class": "com.hilex.core.agent.runtime.StopTurnCommandHandler$stop$2",
     },
 }
 
@@ -118,10 +118,6 @@ def wait_node(predicate, label, timeout=20):
     raise RuntimeError("UI boundary not found: " + label)
 
 
-def text_or_description(node):
-    return (node.get("text") or "") + "\n" + (node.get("content-desc") or "")
-
-
 def tap(node):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -174,7 +170,7 @@ def source_line(spec):
 
 def validate_line_table(spec, line):
     variant = flavor.capitalize() + "Debug"
-    classes = ROOT / f"app/build/intermediates/built_in_kotlinc/{flavor}Debug/compile{variant}Kotlin/classes"
+    classes = ROOT / spec.get("classes", f"app/build/intermediates/built_in_kotlinc/{flavor}Debug/compile{variant}Kotlin/classes")
     if not classes.is_dir():
         raise RuntimeError("Compiled debug classes missing: " + str(classes))
     result = subprocess.check_output(
@@ -273,10 +269,15 @@ class JdbBoundary:
         self.process.stdin.write(command + "\n")
         self.process.stdin.flush()
 
+    def hit_matches(self, transcript):
+        # Match the VM's hit location, excluding the earlier jdb breakpoint command/acknowledgement.
+        pattern = rf"Breakpoint hit:[^\n]*?\s{re.escape(self.spec['class'])}\.[^\n]*?line=([\d,]+)\s"
+        return any(int(line.replace(",", "")) == self.line for line in re.findall(pattern, transcript))
+
     def wait_hit(self):
-        transcript = self._wait_all(("Breakpoint hit", f"line={self.line}"), 30)
-        if self.spec["class"].split("$")[0] not in transcript:
-            raise RuntimeError("jdb hit did not identify the expected production class")
+        transcript = self._wait_all(("Breakpoint hit", f"line={self.line} "), 30)
+        if not self.hit_matches(transcript):
+            raise RuntimeError("jdb hit did not identify the expected production class and line")
         return transcript
 
     def _shutdown(self):
@@ -319,10 +320,7 @@ class JdbBoundary:
             "marker": self.spec["marker"],
             "line": self.line,
             "transcriptSha256": hashlib.sha256(transcript.encode()).hexdigest(),
-            "hit": "Breakpoint hit" in transcript and any(
-                int(value.replace(",", "")) == self.line
-                for value in re.findall(r"line=([0-9,]+)", transcript)
-            ),
+            "hit": self.hit_matches(transcript),
         }
         if errors:
             raise RuntimeError("; ".join(errors))
@@ -388,7 +386,7 @@ if after_pid == before_pid:
 if scenario == "cancelling":
     wait_node(
         lambda node: node.get("text")
-        in ("需要处理，请检查后再继续。", "Needs attention. Review before resuming."),
+        in ("未能启动任务，请稍后重试", "Could not start turn; please try again."),
         "recovered-needs-attention",
     )
 # Delivered inputs no longer have a permanent status panel. Their original request identity,

@@ -98,6 +98,10 @@ fun findMatches(
             when (row) {
                 is ConversationRow.Content -> {
                     when (val content = row.content) {
+                        is ConversationContent.Compacted -> {
+                            Unit
+                        }
+
                         is ConversationContent.Message -> {
                             val message = content.value
                             if (message.content.contains(query, ignoreCase = true)) {

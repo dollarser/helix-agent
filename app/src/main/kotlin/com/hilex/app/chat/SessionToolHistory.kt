@@ -1,5 +1,6 @@
 package com.hilex.app.chat
 
+import com.hilex.core.policy.ForbiddenContentGuard
 import com.hilex.core.storage.content.ContentRef
 import com.hilex.core.storage.entity.MessageEntity
 import com.hilex.core.storage.entity.MessageReferenceSnapshotEntity
@@ -234,6 +235,9 @@ internal object SessionToolHistory {
         val reference = reference(repository, caller, call, checkActive)
         require(access == null || reference == null)
         require(access == null || "referenceOrdinal" !in call.args)
+        val offset = ToolResultReadTool.requestedOffset(call.args)
+        val expectedHash = call.args["contentHash"]?.jsonPrimitive?.content
+        require(offset == 0 || expectedHash != null) { "contentHash is required for a positive offset" }
         val content =
             repository.read(
                 caller,
@@ -243,25 +247,19 @@ internal object SessionToolHistory {
                 },
                 reference,
                 access,
+                expectedContentHash = expectedHash,
             )
-        if (reference != null || access != null) {
-            require(
-                com.hilex.core.policy.ForbiddenContentGuard
-                    .reasonFor(content.content) == null,
-            ) {
-                "REFERENCE_CONTENT_BLOCKED"
-            }
-        }
-        require(content.sha256 == call.text("contentHash"))
+        validateScopedContent(content.content, reference != null || access != null)
         reference?.let { repository.validateReference(caller, it) }
-        val page = ToolResultReadTool.textPage(content.content, ToolResultReadTool.requestedOffset(call.args))
+        val page = ToolResultReadTool.textPage(content.content, offset)
         return JsonObject(
             page +
                 buildJsonObject {
                     if ("nextOffset" in page) {
                         put(
                             "readHint",
-                            "Continue session_read with the same IDs, hash and scope; use nextOffset as offset.",
+                            "Continue session_read with the same IDs and scope. " +
+                                "Pass the returned contentHash and nextOffset as offset.",
                         )
                     }
                     put("messageId", call.text("messageId"))
@@ -299,12 +297,7 @@ internal object SessionToolHistory {
     ): String? =
         try {
             repository.read(caller, messageId, ordinal, reference, access).content.also {
-                if (reference != null || access != null) {
-                    require(
-                        com.hilex.core.policy.ForbiddenContentGuard
-                            .reasonFor(it) == null,
-                    )
-                }
+                validateScopedContent(it, reference != null || access != null)
             }
         } catch (_: IOException) {
             null
@@ -337,6 +330,13 @@ internal object SessionToolHistory {
     }
 
     private fun ExecutableToolCall.text(key: String) = args.getValue(key).jsonPrimitive.content
+}
+
+private fun validateScopedContent(
+    content: String,
+    scoped: Boolean,
+) {
+    if (scoped) require(ForbiddenContentGuard.reasonFor(content) == null) { "REFERENCE_CONTENT_BLOCKED" }
 }
 
 private fun targetHistoryResult(

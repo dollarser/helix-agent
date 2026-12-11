@@ -91,8 +91,8 @@ internal object ToolResultReadTool {
                                 "description":"Unicode code-point offset, not bytes. Omit initially; then copy nextOffset."
                             },
                             "maxCharacters":{
-                                "type":"integer","minimum":1,"maximum":8192,"default":8192,
-                                "description":"Maximum Unicode code points in this page; request less when sufficient."
+                                "type":"integer","minimum":1,"default":8192,
+                                "description":"Requested Unicode code points. Defaults to 8192 and returns at most 8192 per page."
                             }
                         },
                         "required":["resultRef"],"additionalProperties":false
@@ -133,6 +133,10 @@ internal object ToolResultReadTool {
             }.also { require(it >= 0) { "offset must be nonnegative" } }
         }
 
+    internal fun requestedMaxCharacters(args: JsonObject): Int =
+        args["maxCharacters"]?.let { requireNotNull(ToolJsonNumbers.positiveWindowOrNull(it, MAX_PAGE_CHARACTERS)) }
+            ?: MAX_PAGE_CHARACTERS
+
     @Suppress("ReturnCount") // Cancellation and deadline must short-circuit before storage access.
     fun read(
         storage: HelixStorage,
@@ -160,10 +164,7 @@ internal object ToolResultReadTool {
                 }
             if (call.cancel.isCancelled()) return ToolExecutorResult.Cancelled
             if (!Instant.now().isBefore(call.deadline)) return ToolExecutorResult.TimedOut
-            val limit =
-                call.args["maxCharacters"]?.let {
-                    requireNotNull(ToolJsonNumbers.intOrNull(it)) { "maxCharacters must be an exact 32-bit integer" }
-                } ?: MAX_PAGE_CHARACTERS
+            val limit = requestedMaxCharacters(call.args)
             val page = page(reference, content, requestedOffset(call.args), source.name, limit, logAvailable)
             ToolExecutorResult.Completed(
                 buildJsonObject {

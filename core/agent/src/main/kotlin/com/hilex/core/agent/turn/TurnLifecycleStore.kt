@@ -48,6 +48,7 @@ sealed interface TurnHistoryMutation {
 
     data class Revise(
         val messageId: String,
+        val contentVersion: String? = null,
     ) : TurnHistoryMutation
 
     data class Regenerate(
@@ -169,6 +170,10 @@ enum class TurnStopSource {
     SCHEDULED_USER_STOP,
     SCHEDULED_TIMEOUT,
     SCHEDULED_INTERRUPTED,
+    ;
+
+    val isForegroundServiceFailure: Boolean
+        get() = this == FGS_START_REJECTED || this == FGS_TIMEOUT || this == FGS_SERVICE_LOST
 }
 
 data class CancelTurnCommand(
@@ -186,6 +191,8 @@ sealed interface TurnCancellationReceipt {
     data class AlreadyTerminal(
         val phase: TurnState,
     ) : TurnCancellationReceipt
+
+    data object TransportNoLongerActive : TurnCancellationReceipt
 
     data object SignalLive : TurnCancellationReceipt
 

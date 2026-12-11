@@ -19,10 +19,12 @@ internal object SessionToolParameterHelp {
             "query" to "Literal case-insensitive text to find, not a regular expression. " +
                 "Keep it unchanged while paging.",
             "messageId" to "Exact messageId returned by session_history/search in the same source scope.",
-            "contentHash" to "Exact contentHash returned with that message; do not compute or guess a new revision.",
+            "contentHash" to "Optional at offset 0. When supplied, it must match the message version. " +
+                "For positive offsets, copy the contentHash from the previous page or matching search entry.",
             "referenceOrdinal" to "Copy only when the history entry supplies referenceOrdinal for a saved reference.",
             "offset" to
-                "Zero-based Unicode code-point offset. Omit for the first page, then pass the returned nextOffset.",
+                "Zero-based Unicode code-point offset. Omit to start at 0. Use nextOffset to continue " +
+                "or readOffset from a search hit.",
             "targetSessionId" to "Omit for this conversation. Otherwise copy an explicitly authorized session ID " +
                 "from session_list/status and keep the same target for subsequent reads. " +
                 "Do not combine with shared reference fields.",

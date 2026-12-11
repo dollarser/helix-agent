@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -91,12 +92,15 @@ class ToolScheduler(
 
     /** One call's terminal scheduler settlement. Every exceptional slot keeps its own cause. */
     sealed interface BatchSettlement {
+        val outcome: ToolDispatchOutcome
+
         data class Outcome(
-            val outcome: ToolDispatchOutcome,
+            override val outcome: ToolDispatchOutcome,
         ) : BatchSettlement
 
         data class Thrown(
             val cause: Throwable,
+            override val outcome: ToolDispatchOutcome,
         ) : BatchSettlement
     }
 
@@ -120,16 +124,32 @@ class ToolScheduler(
      * [BatchSettlement.Thrown] slot; [BatchResult.firstError] is only a propagation summary.
      * The scheduler never swallows a dispatch failure or borrows another slot's cause.
      */
+    @Suppress("TooGenericExceptionCaught") // Drain siblings before propagating a writer failure.
     fun scheduleBatch(
         calls: List<ToolDispatchRequest>,
         continuationOf: String? = null,
+        onSettled: (Int, BatchSettlement) -> Unit = { _, _ -> },
     ): BatchResult {
         if (calls.isEmpty()) return BatchResult(emptyList())
         require(continuationOf == null || calls.size == 1) { "A synchronous continuation is one original call" }
         val callIds = calls.map { it.toolCallId }
         reserveBatchCallIds(callIds)
         return try {
-            scheduleReservedBatch(calls, continuationOf)
+            var callbackFailure: Exception? = null
+            val result =
+                scheduleReservedBatch(calls, continuationOf) { index, settlement ->
+                    try {
+                        onSettled(index, settlement)
+                    } catch (failure: Exception) {
+                        val first = callbackFailure
+                        if (first == null) callbackFailure = failure else first.addSuppressed(failure)
+                    }
+                }
+            callbackFailure?.let { failure ->
+                result.firstError?.let(failure::addSuppressed)
+                throw failure
+            }
+            result
         } finally {
             releaseBatchCallIds(callIds)
         }
@@ -138,6 +158,7 @@ class ToolScheduler(
     private fun scheduleReservedBatch(
         calls: List<ToolDispatchRequest>,
         continuationOf: String?,
+        onSettled: (Int, BatchSettlement) -> Unit,
     ): BatchResult {
         val stamped =
             calls.map { call ->
@@ -168,9 +189,9 @@ class ToolScheduler(
                     extractor = resourceKeyExtractor,
                 )
             }
-        val futures = Array(stamped.size) { CompletableFuture<ToolDispatchOutcome>() }
+        val futures = Array(stamped.size) { CompletableFuture<BatchSettlement>() }
         val submitted = BooleanArray(stamped.size)
-        val pending = futures.toMutableList()
+        val pending = futures.indices.toMutableList()
         while (pending.isNotEmpty()) {
             // Capture before checking admission: a release in the check/subscribe gap
             // completes this generation, even when no call in this batch has started.
@@ -185,34 +206,21 @@ class ToolScheduler(
             // must wake on that batch's releases too, not only on its own (possibly
             // never-submitted) futures.
             val waiter = CompletableFuture<Void>()
-            pending.forEach { future ->
-                future.whenComplete { _, _ -> waiter.complete(null) }
+            pending.forEach { index ->
+                futures[index].whenComplete { _, _ -> waiter.complete(null) }
             }
             slotSignal.whenComplete { _, _ -> waiter.complete(null) }
             awaitAdmissionSignal(waiter) {
                 stamped.indices.any { !submitted[it] && stamped[it].cancel.isCancelled() }
             }
             // Drop exactly the futures that reached a terminal state.
-            pending.removeAll { it.isDone }
-        }
-        return collectSettlements(futures)
-    }
-
-    /**
-     * The settled outcomes IN CALL SEQUENCE; every dispatcher throw keeps its own cause in
-     * [BatchSettlement.Thrown], so the caller can classify each durable slot independently.
-     */
-    @Suppress("TooGenericExceptionCaught") // the future's join wraps ANY dispatcher throw in a CompletionException
-    private fun collectSettlements(futures: Array<CompletableFuture<ToolDispatchOutcome>>): BatchResult {
-        val settlements =
-            futures.map { future ->
-                if (!future.isCompletedExceptionally) {
-                    BatchSettlement.Outcome(future.join())
-                } else {
-                    BatchSettlement.Thrown(unwrapCompletion(future))
-                }
+            pending.removeAll { index ->
+                val done = futures[index].isDone
+                if (done) onSettled(index, futures[index].join())
+                done
             }
-        return BatchResult(settlements)
+        }
+        return BatchResult(futures.map { it.join() })
     }
 
     /**
@@ -234,15 +242,6 @@ class ToolScheduler(
         }
     }
 
-    /** The cause behind a failed future (never null for a completed-exceptionally future). */
-    private fun unwrapCompletion(future: CompletableFuture<ToolDispatchOutcome>): Throwable =
-        try {
-            future.join()
-            error("future completed exceptionally but joined cleanly")
-        } catch (e: CompletionException) {
-            e.cause ?: e
-        }
-
     /**
      * Scans the queue from the front and starts the EARLIEST eligible calls (fairness:
      * queue order, no re-queueing). Returns true when at least one call was started.
@@ -250,7 +249,7 @@ class ToolScheduler(
     private fun admitNext(
         calls: List<ToolDispatchRequest>,
         footprints: List<EffectFootprint>,
-        futures: Array<CompletableFuture<ToolDispatchOutcome>>,
+        futures: Array<CompletableFuture<BatchSettlement>>,
         submitted: BooleanArray,
         continuationOf: String?,
     ): Boolean {
@@ -336,6 +335,8 @@ class ToolScheduler(
             java.util.concurrent.atomic
                 .AtomicBoolean()
 
+        val wasCancelled: Boolean get() = observed.get()
+
         override fun isCancelled(): Boolean = observed.get() || source.isCancelled().also { if (it) observed.set(true) }
     }
 
@@ -346,10 +347,20 @@ class ToolScheduler(
     @Suppress("TooGenericExceptionCaught")
     private fun submitPoolTask(
         call: ToolDispatchRequest,
-        future: CompletableFuture<ToolDispatchOutcome>,
+        future: CompletableFuture<BatchSettlement>,
         cancelledBeforeAdmission: Boolean = false,
     ) {
         val callId = call.toolCallId
+        val entered = AtomicBoolean()
+        val tracked = call.copy(onExecutorEntry = { entered.set(true) })
+
+        fun failed(cause: Throwable) {
+            // The worker may have just failed while reading its cancellation source. Use
+            // the latched observation so settling that failure never invokes the source again.
+            val cancelled = call.cancel === CancelledAdmission || (call.cancel as LatchedCancellation).wasCancelled
+            val outcome = thrownDispatchOutcome(cancelled, entered.get(), cause)
+            future.complete(BatchSettlement.Thrown(cause, outcome))
+        }
         try {
             val task =
                 Runnable {
@@ -358,20 +369,20 @@ class ToolScheduler(
                     // BEFORE completing the future: completion wakes the scheduler waiter,
                     // which must observe the freed slot when it immediately re-evaluates.
                     try {
-                        val observation = dispatcher.isCompletion(call)
-                        val completion = dispatcher.dispatchCompletion(call)
+                        val observation = dispatcher.isCompletion(tracked)
+                        val completion = dispatcher.dispatchCompletion(tracked)
                         if (observation) releaseSlot(callId)
                         completion.whenComplete { outcome, failure ->
                             releaseSlot(callId)
                             if (failure == null) {
-                                future.complete(outcome)
+                                future.complete(BatchSettlement.Outcome(outcome))
                             } else {
-                                future.completeExceptionally(failure.cause ?: failure)
+                                failed(if (failure is CompletionException) failure.cause ?: failure else failure)
                             }
                         }
                     } catch (t: Throwable) {
                         releaseSlot(callId)
-                        future.completeExceptionally(t)
+                        failed(t)
                     }
                 }
             // All workers may be retained by original parents. A frozen pre-start
@@ -383,7 +394,7 @@ class ToolScheduler(
             // occupied forever (permanently lowering admission) and this call's batch
             // never terminates.
             releaseSlot(callId)
-            future.completeExceptionally(t)
+            failed(t)
         }
     }
 

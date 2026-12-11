@@ -20,4 +20,5 @@ internal data class TurnStartSpec(
     val inputRevision: Long? = null,
     val regenerateMessageId: String? = null,
     val recoveryFromTurnId: String? = null,
+    val revisionContentVersion: String? = null,
 )

@@ -20,12 +20,9 @@ data class MessageUi(
     val sequence: Long? = null,
     val presentation: MessagePresentation = MessagePresentation.NORMAL,
     val images: List<ChatImageUi> = emptyList(),
-    val historyContext: MessageHistoryContext = MessageHistoryContext.CURRENT,
     val knowledgeReferences: List<com.hilex.core.model.input.KnowledgeReference> = emptyList(),
     val interruptionNotice: com.hilex.core.agent.TurnInterruptionNotice? = null,
 )
-
-enum class MessageHistoryContext { CURRENT, BEFORE_EDIT, UNAVAILABLE }
 
 enum class MessagePresentation { NORMAL, PROGRESS, COMPLETED_PROGRESS }
 
@@ -85,6 +82,7 @@ data class ChatScreenState(
      * admission.
      */
     val recoveryPanels: Map<String, TurnRecoveryPanelUi> = emptyMap(),
+    val replylessNotices: Map<String, com.hilex.core.agent.TurnInterruptionNotice> = emptyMap(),
     val modelBindingIssue: ProviderBindingIssue? = null,
     /** Raw binding and reasoning used for optimistic edits, independent of display availability. */
     val modelSelectionSnapshot: SessionModelSelectionSnapshot? = null,
@@ -115,6 +113,7 @@ data class ChatScreenState(
     val taskLedger: List<LedgerItemUi> = emptyList(),
     val hasGoals: Boolean = false,
     val isFork: Boolean = false,
+    val compactions: List<ConversationContent.Compacted> = emptyList(),
     val historyLimit: Int = 100,
     val hasOlderMessages: Boolean = false,
     val historyReadFailed: Boolean = false,

@@ -47,7 +47,7 @@ class StopTurnCommandHandler(
     suspend fun cancel(
         turnId: TurnId,
         source: TurnStopSource,
-    ): CancelResult = stop(turnId.value, "USER_STOP", source)
+    ): CancelResult = requireNotNull(stop(turnId.value, "USER_STOP", source))
 
     suspend fun stopTask(
         turnId: String,
@@ -56,14 +56,14 @@ class StopTurnCommandHandler(
         source: TurnStopSource = TurnStopSource.RUNTIME_COMMAND,
     ): Unit =
         withContext(Dispatchers.IO + NonCancellable) {
-            require(systemReason == null || systemReason in SYSTEM_REASONS)
+            val stopSource = systemReason?.let(TurnStopSource::valueOf) ?: source
+            require(systemReason == null || stopSource.isForegroundServiceFailure)
             if (pause) {
                 if (!turnEngine.store.requestGoalPause(turnId)) {
                     return@withContext
                 }
             }
-            if (systemReason != null) turnEngine.requestSystemStop(turnId, systemReason)
-            stop(turnId, "USER_STOP", systemReason?.let(TurnStopSource::valueOf) ?: source)
+            stop(turnId, "USER_STOP", stopSource)
             Unit
         }
 
@@ -73,7 +73,7 @@ class StopTurnCommandHandler(
         reason: String,
     ): CancelResult {
         require(reason in SCHEDULED_REASONS)
-        return stop(turnId, reason, TurnStopSource.valueOf(reason), expectedSessionId = sessionId)
+        return requireNotNull(stop(turnId, reason, TurnStopSource.valueOf(reason), expectedSessionId = sessionId))
     }
 
     private suspend fun stop(
@@ -81,7 +81,7 @@ class StopTurnCommandHandler(
         reason: String,
         source: TurnStopSource,
         expectedSessionId: String? = null,
-    ): CancelResult =
+    ): CancelResult? =
         withContext(Dispatchers.IO + NonCancellable) {
             synchronized(turnEngine.executionGate) {
                 val task = turnEngine.store.findTurn(turnId) ?: return@synchronized CancelResult.NotFound
@@ -90,49 +90,64 @@ class StopTurnCommandHandler(
                 val handoffOwner = delivery.handoffOwner(task.sessionId)
                 val ownsHandoff = owner == null && handoffOwner == turnId
                 val ownsDelivery = owner?.turnId == turnId || ownsHandoff
-                if (ownsDelivery || (owner == null && handoffOwner == null)) {
-                    delivery.disarmTurn(task.sessionId, turnId)
-                }
-                delivery.forgetUserRequests(turnId)
                 val active = owner?.takeIf { it.turnId == turnId }
-                when (
-                    val decision =
-                        turnEngine.requestCancel(
-                            turnId = turnId,
-                            sessionId = task.sessionId,
-                            hasLiveDriver = active != null,
-                            parkTerminalDelivery = ownsDelivery,
-                            reason = reason,
-                            source = source,
-                        )
-                ) {
-                    TurnCancellationReceipt.NotFound -> {
-                        CancelResult.NotFound
+                val decision =
+                    turnEngine.requestCancel(
+                        turnId = turnId,
+                        sessionId = task.sessionId,
+                        hasLiveDriver = active != null,
+                        parkTerminalDelivery = ownsDelivery,
+                        reason = reason,
+                        source = source,
+                    )
+                if (decision != TurnCancellationReceipt.TransportNoLongerActive) {
+                    if (ownsDelivery || (owner == null && handoffOwner == null)) {
+                        delivery.disarmTurn(task.sessionId, turnId)
                     }
-
-                    is TurnCancellationReceipt.AlreadyTerminal -> {
-                        if (ownsDelivery) delivery.disarm(task.sessionId)
-                        CancelResult.AlreadyTerminal(decision.phase)
-                    }
-
-                    TurnCancellationReceipt.ReviewRequired -> {
-                        CancelResult.ReviewRequired
-                    }
-
-                    TurnCancellationReceipt.SignalLive -> {
-                        delivery.disarm(task.sessionId)
-                        turnEngine.publishObservation(TurnObservation(turnId, TurnState.CANCELLING))
-                        active?.signalCancel()
-                        pendingApprovals.cancel(turnId)
-                        active?.job?.cancel()
-                        CancelResult.StopAccepted
-                    }
+                    delivery.forgetUserRequests(turnId)
                 }
+                finishStop(decision, ownsDelivery, active, task.sessionId, turnId, source)
+            }
+        }
+
+    private fun finishStop(
+        decision: TurnCancellationReceipt,
+        ownsDelivery: Boolean,
+        active: LiveTurnHandle?,
+        sessionId: String,
+        turnId: String,
+        source: TurnStopSource,
+    ): CancelResult? =
+        when (decision) {
+            TurnCancellationReceipt.TransportNoLongerActive -> {
+                null
+            }
+
+            TurnCancellationReceipt.NotFound -> {
+                CancelResult.NotFound
+            }
+
+            is TurnCancellationReceipt.AlreadyTerminal -> {
+                if (ownsDelivery) delivery.disarm(sessionId)
+                CancelResult.AlreadyTerminal(decision.phase)
+            }
+
+            TurnCancellationReceipt.ReviewRequired -> {
+                CancelResult.ReviewRequired
+            }
+
+            TurnCancellationReceipt.SignalLive -> {
+                if (source.isForegroundServiceFailure) turnEngine.requestSystemStop(turnId, source.name)
+                delivery.disarm(sessionId)
+                turnEngine.publishObservation(TurnObservation(turnId, TurnState.CANCELLING))
+                active?.signalCancel()
+                pendingApprovals.cancel(turnId)
+                active?.job?.cancel()
+                CancelResult.StopAccepted
             }
         }
 
     private companion object {
-        val SYSTEM_REASONS = setOf("FGS_START_REJECTED", "FGS_TIMEOUT", "FGS_SERVICE_LOST")
         val SCHEDULED_REASONS = setOf("SCHEDULED_USER_STOP", "SCHEDULED_TIMEOUT", "SCHEDULED_INTERRUPTED")
     }
 }

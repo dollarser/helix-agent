@@ -18,7 +18,18 @@ import com.hilex.feature.conversation.application.MessageRevisionAvailability
 internal class RoomConversationTurnHistory(
     private val storage: HelixStorage,
 ) : ConversationTurnHistory {
-    override fun turn(turnId: String): ConversationTurnStatus? = storage.turns.find(turnId)?.status()
+    override fun turn(
+        turnId: String,
+        runningModelCallId: String?,
+    ): ConversationTurnStatus? {
+        if (runningModelCallId == null) return storage.turns.find(turnId)?.status()
+        var result: ConversationTurnStatus? = null
+        storage.withTransaction {
+            val call = storage.modelCalls.find(runningModelCallId) ?: return@withTransaction
+            if (call.turnId == turnId && call.state == "RUNNING") result = storage.turns.find(turnId)?.status()
+        }
+        return result
+    }
 
     override fun visibleObservationTarget(turnId: String): ConversationTurnStatus? {
         var result: ConversationTurnStatus? = null
@@ -43,12 +54,15 @@ internal class RoomConversationTurnHistory(
     override fun revisionAvailability(
         sessionId: String,
         messageId: String,
+        expectedVersion: String?,
     ): MessageRevisionAvailability {
         var result = MessageRevisionAvailability.TARGET_CHANGED
         storage.withTransaction {
-            if (storage.messages.latestUser(sessionId)?.id != messageId) return@withTransaction
+            storage.messages.revisionTarget(sessionId, messageId, expectedVersion) ?: return@withTransaction
             result =
-                if (storage.turns.admissionBlockers(sessionId).isNotEmpty()) {
+                if (storage.turns.admissionBlockers(sessionId).isNotEmpty() ||
+                    storage.sessionInputs.listPending(sessionId).isNotEmpty()
+                ) {
                     MessageRevisionAvailability.BUSY
                 } else {
                     MessageRevisionAvailability.READY

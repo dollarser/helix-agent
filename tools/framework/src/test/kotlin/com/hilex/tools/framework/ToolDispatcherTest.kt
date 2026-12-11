@@ -625,6 +625,37 @@ class ToolDispatcherTest {
     }
 
     @Test
+    fun userSelectedRouteAddsItsCapabilityToTheRegisteredContract() {
+        val d = descriptor(operationClass = ToolOperationClass.READ_ONLY)
+        registerTool(d, CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) })
+        val native = request(tool("fake"), version(1), emptyArgs())
+        val routed = native.copy(toolCallId = "background", routeCapabilities = setOf(Capability.MOBILE_USE))
+        val denied = dispatcher.dispatch(routed) as ToolDispatchOutcome.Denied
+        assertEquals(DispatchOutcomeCode.POLICY_DENIED, denied.code)
+        assertTrue(dispatcher.dispatch(native) is ToolDispatchOutcome.Succeeded)
+        usableCaps += Capability.MOBILE_USE
+        assertTrue(dispatcher.dispatch(routed.copy(toolCallId = "fresh")) is ToolDispatchOutcome.Succeeded)
+    }
+
+    @Test
+    fun losingTheRouteCapabilityDuringApprovalPreventsExecutorEntry() {
+        usableCaps += Capability.MOBILE_USE
+        broker.script(ApprovalAcquisition.Approved(proofFor("call-1")))
+        broker.acquireHook = { usableCaps.remove(Capability.MOBILE_USE) }
+        val executor = CaptureExecutor { ToolExecutorResult.Completed(emptyObject()) }
+        registerTool(descriptor(), executor)
+        val routed =
+            request(
+                tool("fake"),
+                version(1),
+                emptyArgs(),
+            ).copy(routeCapabilities = setOf(Capability.MOBILE_USE))
+        val outcome = dispatcher.dispatch(routed) as ToolDispatchOutcome.Denied
+        assertEquals(DispatchOutcomeCode.POLICY_DENIED, outcome.code)
+        assertTrue(executor.calls.isEmpty())
+    }
+
+    @Test
     fun grantedCapabilityDoesNotBlockPolicy() {
         usableCaps += Capability.NOTIFICATION_READ
         registerTool(

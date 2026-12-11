@@ -56,6 +56,7 @@
     <string name="chat_context_excess">The category estimates exceed measured input. The bar uses measured input plus any subsequent growth.</string>
     <string name="chat_context_empty">Input usage is zero.</string>
     <string name="chat_context_missing">Category estimates are unavailable.</string>
+    <string name="chat_context_compaction_notice">Context compacted</string>
     <string name="chat_context_compacted">Current usage is a local estimate after compaction.</string>
     <string name="chat_context_provider">Window size reported by provider</string>
     <string name="chat_context_manual">Window size set manually</string>

@@ -2,7 +2,6 @@ package com.hilex.tools.framework
 
 import com.hilex.core.model.ToolBindingRef
 import com.hilex.core.model.ToolName
-import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 
 /** One atomic descriptor/executor fact source for exposure, scheduling and execution admission. */
@@ -83,12 +82,4 @@ class ToolRegistry(
 
     fun all(): List<ToolDescriptor> =
         snapshot().map { it.descriptor }.sortedWith(compareBy({ it.name.value }, { it.version.value }))
-
-    fun visibleFor(allowedOperationClasses: Set<ToolOperationClass>): List<ToolDescriptor> =
-        all()
-            .groupBy { it.name }
-            .values
-            .map { versions -> versions.maxBy { it.version.value } }
-            .filter { it.operationClass in allowedOperationClasses }
-            .sortedBy { it.name.value }
 }

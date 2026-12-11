@@ -30,6 +30,10 @@ object UserScopeCodec {
     /** Encodes [scope] to its canonical lossless storage string. */
     fun encode(scope: UserScope): String =
         when (scope) {
+            is PluginSelectionScope -> {
+                parts("p", scope.selectionId)
+            }
+
             is WorkspaceScope -> {
                 parts("w", scope.workspaceId)
             }
@@ -87,6 +91,7 @@ object UserScopeCodec {
     private fun safeDecode(tag: String, fields: List<String>): UserScope? =
         try {
             when (tag) {
+                "p" -> exactly(fields, 1)?.let { PluginSelectionScope(it[0]) }
                 "w" -> exactly(fields, 1)?.let { WorkspaceScope(it[0]) }
                 "s" -> exactly(fields, 2)?.let { DocumentTreeScope(it[0], it[1]) }
                 "f" -> decodeAllfiles(fields)

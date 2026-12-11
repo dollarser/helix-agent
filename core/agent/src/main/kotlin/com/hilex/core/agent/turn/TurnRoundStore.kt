@@ -50,7 +50,7 @@ enum class ToolResultsCommitReceipt { RECORDED_CANCELLED, NEXT_MODEL_OPENED }
  */
 @Suppress("TooManyFunctions") // One method per atomic round command; no generic transaction callback.
 interface TurnRoundStore {
-    fun retryEmptyModelStream(
+    fun retryModelStream(
         checkpoint: TurnTerminalCheckpoint,
         nextModelCallId: String,
     )
@@ -119,8 +119,6 @@ interface TurnRoundStore {
         checkpoint: TurnTerminalCheckpoint,
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String?,
         failureReason: String?,
-        saveSummary: Boolean,
     )
 }

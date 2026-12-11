@@ -211,7 +211,7 @@ class SessionTargetToolsTest {
 
     @Test fun revokedWhileReadingCannotPublishBody() {
         target("a")
-        val ref = body("a", "message", 1, "private body")
+        body("a", "message", 1, "private body")
         val revoking =
             object : ContentStore by store {
                 override fun readBounded(
@@ -226,7 +226,7 @@ class SessionTargetToolsTest {
         val result =
             execute(
                 "session_read",
-                """{"targetSessionId":"a","messageId":"message","contentHash":"${ref.sha256}","offset":0}""",
+                """{"targetSessionId":"a","messageId":"message","offset":0}""",
                 revoking,
             )
         assertTrue(result is ToolExecutorResult.Failed)

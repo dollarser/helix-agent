@@ -58,7 +58,7 @@ class ContextCompiler(
         // Validate even an empty candidate set: automatic preflight must never turn a corrupt
         // or reordered source projection into ordinary admission.
         val retained =
-            ContextSegments.remainingRequest(snapshot, removed, request)
+            ContextSegments.remainingRequest(snapshot, removed, request, summaries)
                 ?: throw ContextCapacityException("CONTEXT_NOT_COMPACTABLE")
         return through?.let { boundary ->
             ContextCompactionPlan(
@@ -176,7 +176,7 @@ class ContextCompiler(
                         otherOmissions + omitted.filterNot { it.name == candidate.name },
                     )
                 val trial = replacePrompt(base, trialSnapshot)
-                val calibrated = (trial.inputTokens() * inputScale).toLong()
+                val calibrated = kotlin.math.ceil(trial.inputTokens() * inputScale).toLong()
                 if (ContextCapacity.failure(
                         trial.messages.size,
                         calibrated,

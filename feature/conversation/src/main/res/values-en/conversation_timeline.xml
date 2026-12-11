@@ -14,8 +14,6 @@
     <string name="knowledge_save_reply">Save as note</string>
     <string name="knowledge_confirm_save_reply">Save this reply as a note?</string>
     <string name="message_edit_action">Edit</string>
-    <string name="message_edit_stale_reply">This reply was generated before the message was edited. It has not been regenerated.</string>
-    <string name="message_edit_history_unavailable">History edit markers are unavailable. Check which message this reply used.</string>
     <string name="chat_ledger_empty">No task checklist yet. Progress will appear here when Hilex creates one.</string>
     <string name="session_fork_action">Branch from here</string>
     <string name="disclosure_title">Data transfer approval</string>
@@ -181,7 +179,6 @@
     <string name="turn_notice_interrupted">Task interrupted.</string>
     <string name="turn_notice_unknown">Some operation results are unconfirmed.</string>
     <string name="turn_notice_inspection_unavailable">Unable to complete the result check.</string>
-    <string name="turn_notice_details">View details</string>
     <string name="run_metrics_title">Run details</string>
     <string name="tool_content_full">View full content</string>
     <string name="tool_content_loading">Loading content…</string>
@@ -204,6 +201,7 @@
     <string name="tool_field_enabled">Enabled</string>
     <string name="tool_field_entries">Entries</string>
     <string name="tool_field_nodes">Screen content</string>
+    <string name="tool_field_has_more">More results available</string>
     <string name="tool_field_truncated">Content incomplete</string>
     <string name="tool_field_observation">Observation status</string>
     <string name="tool_field_empty">No items</string>

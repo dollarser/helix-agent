@@ -73,11 +73,9 @@ internal object ModelFailureLabels {
         }
         detail = withServerDetails(detail, facts, strings)
         val partial =
-            (facts?.get("recoveryDecision") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ==
-                "PARTIAL_OR_TERMINAL_STREAM" ||
-                listOf("receiving", "hasText", "hasToolFragments").any {
-                    (facts?.get(it) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true"
-                }
+            listOf("hasText", "hasToolFragments").any {
+                (facts?.get(it) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true"
+            }
         val label =
             strings(
                 if (partial) R.string.model_response_interrupted else R.string.model_request_failed,

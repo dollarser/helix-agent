@@ -8,4 +8,5 @@ data class BackgroundTurnMetadata(
     val goalId: String?,
     val goalOutcome: String?,
     val awaitingApproval: Boolean,
+    val executingTool: Boolean,
 )

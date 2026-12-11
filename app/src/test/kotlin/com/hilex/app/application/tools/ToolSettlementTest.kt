@@ -5,14 +5,44 @@ import com.hilex.core.model.DispatchOutcomeCode
 import com.hilex.core.model.Sha256
 import com.hilex.core.model.ToolCallState
 import com.hilex.core.model.ToolDispatchOutcome
+import com.hilex.tools.framework.ToolScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CancellationException
 
 class ToolSettlementTest {
+    @Test fun turnStopWinsAfterLocalCancellationAndUnknownSiblingSettle() {
+        val local = CancellationException("slot cancelled")
+        val unknown =
+            ToolDispatchOutcome.ExecutionFailed(
+                DispatchOutcomeCode.TOOL_FAILED,
+                "unknown",
+                requiresReview = true,
+            )
+        val batch =
+            ToolScheduler.BatchResult(
+                listOf(
+                    ToolScheduler.BatchSettlement.Thrown(local, ToolDispatchOutcome.Cancelled),
+                    ToolScheduler.BatchSettlement.Outcome(unknown),
+                ),
+            )
+        batch.checkAfterSettlement(turnStopped = false, parkingForReview = true)
+        val stopped =
+            assertThrows(CancellationException::class.java) {
+                batch.checkAfterSettlement(turnStopped = true, parkingForReview = true)
+            }
+        assertFalse(stopped === local)
+        assertSame(unknown, batch.settlements[1].outcome)
+        batch
+            .copy(
+                settlements = batch.settlements.take(1),
+            ).checkAfterSettlement(turnStopped = false, parkingForReview = false)
+    }
+
     @Test fun receivedFailurePersistsOutputWithoutSuccessOrUnknownState() {
         val store = RecordingStore()
         val payload = """{"structuredContent":{"reason":"bad argument"},"blocks":[{"text":"details"}]}"""

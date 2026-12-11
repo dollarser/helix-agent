@@ -91,11 +91,6 @@ class ToolCallReviewRepository(
 
     fun findByToolCallId(toolCallId: String): ToolCallReviewEntity? = reviewDao.byToolCallId(toolCallId)
 
-    fun listByToolCallIds(toolCallIds: List<String>): List<ToolCallReviewEntity> {
-        if (toolCallIds.isEmpty()) return emptyList()
-        return reviewDao.byToolCallIds(toolCallIds)
-    }
-
     fun listByTurn(turnId: String): List<ToolCallReviewEntity> = reviewDao.listByTurn(turnId)
 
     fun unresolvedToolCallIds(turnId: String): List<String> {
@@ -107,6 +102,8 @@ class ToolCallReviewRepository(
         val reviewed = reviewDao.byToolCallIds(uncertain.map { it.id }).mapTo(mutableSetOf()) { it.toolCallId }
         return uncertain.map { it.id }.filterNot(reviewed::contains)
     }
+
+    fun supersededUnresolvedTurns(sessionId: String): List<String> = reviewDao.supersededUnresolvedTurns(sessionId)
 
     fun hasUnresolvedEffects(turnId: String): Boolean = unresolvedToolCallIds(turnId).isNotEmpty()
 }

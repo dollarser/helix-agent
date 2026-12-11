@@ -1,6 +1,5 @@
 package com.hilex.app.chat
 
-import com.hilex.app.foreground.DataSyncForegroundController
 import com.hilex.app.proot.BackgroundJobAction
 import com.hilex.app.proot.BackgroundJobActions
 import com.hilex.app.proot.BackgroundJobUi
@@ -49,9 +48,8 @@ class TaskDashboardProjection internal constructor(
             taskRows.value = rows
             jobRows.value = ProotToolModule.backgroundJobs(storage)
             transport.value = rows
-                .firstOrNull {
-                    !it.awaitingApproval && it.state in DataSyncForegroundController.TRANSPORT_ACTIVE
-                }?.state ?: if (hasHandoff()) TurnState.BUILDING_CONTEXT else null
+                .firstOrNull { it.usesDataSync }
+                ?.state ?: if (hasHandoff()) TurnState.BUILDING_CONTEXT else null
         }
 
     override suspend fun refreshTasks() =
@@ -74,6 +72,22 @@ class TaskDashboardProjection internal constructor(
             storage.turns.collectResult(turnId, clock.now().toEpochMilli())
             refreshBackground()
         }
+
+    /** Pin the affected identities before dispatching the system callback off the Android main thread. */
+    internal fun stopOrdinaryDataSyncTurns(stop: (String) -> Unit) {
+        val affected =
+            tasks.value
+                .filter { it.goalId == null && it.usesDataSync }
+                .map { it.id }
+                .toSet()
+        if (affected.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            BackgroundTaskQuery(storage)
+                .read(affected)
+                .filter { it.goalId == null && it.usesDataSync }
+                .forEach { stop(it.id) }
+        }
+    }
 
     fun runningTurnIdsForSession(sessionId: String): List<String> =
         BackgroundTaskQuery(storage)

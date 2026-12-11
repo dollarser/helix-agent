@@ -44,6 +44,13 @@ class ChatScreenProjection(
         val visibleTurns =
             buildSet {
                 history.messages.mapNotNullTo(this) { it.turnId }
+                history.compactions.mapTo(this) { it.turnId }
+                addAll(history.replylessNotices.keys)
+                addAll(
+                    snapshot.history.notices
+                        .filterValues { it.unresolvedEffects }
+                        .keys,
+                )
                 history.toolTimeline.mapTo(this) { it.turnId }
                 subscriptions.mapTo(this) { it.turnId }
                 snapshot.activeTurn?.let { add(it.id) }
@@ -103,6 +110,8 @@ class ChatScreenProjection(
         current: ChatScreenState,
     ): ChatScreenState {
         val sameSession = current.openSessionId == snapshot.sessionId
+        val notices = displayNotices(snapshot)
+        val messages = if (snapshot.sessionId == null) current.messages else messagesFor(snapshot, notices)
         return current.copy(
             openSessionId = snapshot.sessionId,
             selectedModel = current.selectedModel.takeIf { sameSession },
@@ -110,7 +119,21 @@ class ChatScreenProjection(
             blockedReason = current.blockedReason.takeIf { sameSession },
             blockedReasonEpoch = current.blockedReasonEpoch + if (sameSession) 0 else 1,
             retryTargetTurnId = current.retryTargetTurnId.takeIf { sameSession },
-            messages = if (snapshot.sessionId == null) current.messages else messagesFor(snapshot),
+            messages = messages,
+            compactions =
+                snapshot.messages.mapNotNull { message ->
+                    val fact = message.presentation
+                    // A fork can inherit summary data without having executed a compaction itself.
+                    if (message.visibility == ConversationMessageVisibility.COMPACTION_CHECKPOINT &&
+                        fact.turnId != null && !fact.superseded
+                    ) {
+                        ConversationContent.Compacted(fact.id, fact.turnId, fact.sequence)
+                    } else {
+                        null
+                    }
+                },
+            replylessNotices =
+                notices - messages.filter { it.interruptionNotice != null }.mapNotNull { it.turnId }.toSet(),
             historyLimit = snapshot.request.limit,
             hasOlderMessages = snapshot.hasOlderMessages,
             historyThrough = snapshot.request.through,
@@ -122,19 +145,17 @@ class ChatScreenProjection(
     }
 
     /** Conversation text only; tool protocol rows remain available to the presentation policy. */
-    fun messagesFor(snapshot: ConversationHistorySnapshot): List<MessageUi> {
+    fun messagesFor(snapshot: ConversationHistorySnapshot): List<MessageUi> =
+        messagesFor(snapshot, displayNotices(snapshot))
+
+    private fun messagesFor(
+        snapshot: ConversationHistorySnapshot,
+        notices: Map<String, TurnInterruptionNotice>,
+    ): List<MessageUi> {
         val messages =
             snapshot.messages.mapNotNull { message ->
                 val fact = message.presentation
-                val visible =
-                    message.visibility != ConversationMessageVisibility.HIDDEN &&
-                        (
-                            fact.role in setOf("USER", "ASSISTANT") ||
-                                (
-                                    fact.role == "SYSTEM" &&
-                                        message.visibility == ConversationMessageVisibility.INPUT_RECOVERY_NOTICE
-                                )
-                        )
+                val visible = message.visibility.showsText(fact.role)
                 if (!visible || (message.content.isNullOrBlank() && fact.role != "USER")) {
                     null
                 } else {
@@ -146,34 +167,28 @@ class ChatScreenProjection(
                         fact.sequence,
                         images = message.images,
                         knowledgeReferences = message.knowledgeReferences,
-                        historyContext =
-                            when {
-                                fact.role != "ASSISTANT" -> MessageHistoryContext.CURRENT
-                                snapshot.editRanges == null -> MessageHistoryContext.UNAVAILABLE
-                                snapshot.editRanges.any { fact.sequence in it } -> MessageHistoryContext.BEFORE_EDIT
-                                else -> MessageHistoryContext.CURRENT
-                            },
                     )
                 }
             }
-        val notices =
-            snapshot.notices
-                .mapNotNull { (turnId, fact) ->
-                    TurnInterruptionNotice
-                        .forDisplay(
-                            fact.saved,
-                            fact.state,
-                            fact.userStopped,
-                            fact.unresolvedEffects,
-                            fact.inspection,
-                        )?.let { turnId to it }
-                }.toMap()
         return MessagePresentationPolicy.apply(
             snapshot.messages.map { it.presentation },
             attachTurnNotices(messages, notices),
             snapshot.turnStates,
         )
     }
+
+    private fun displayNotices(snapshot: ConversationHistorySnapshot): Map<String, TurnInterruptionNotice> =
+        snapshot.notices
+            .mapNotNull { (turnId, fact) ->
+                TurnInterruptionNotice
+                    .forDisplay(
+                        fact.saved,
+                        fact.state,
+                        fact.userStopped,
+                        fact.unresolvedEffects,
+                        fact.inspection,
+                    )?.let { turnId to it }
+            }.toMap()
 
     /** Persisted original-call order with only this session's live controls overlaid. */
     fun toolTimelineFor(

@@ -76,17 +76,11 @@ sealed interface AgentLoopEvent {
 
     data class TextChanged(
         val turnId: String,
+        val modelCallId: String,
         val text: String,
     ) : AgentLoopEvent
 }
 
 fun interface AgentLoopEvents {
     fun emit(event: AgentLoopEvent)
-}
-
-enum class LoopNotice { COMPACTED, COMPACTION_UNCHANGED }
-
-/** Typed presentation content, resolved at use time; no Android resource identifiers or authority. */
-fun interface LoopNotices {
-    fun text(notice: LoopNotice): String
 }

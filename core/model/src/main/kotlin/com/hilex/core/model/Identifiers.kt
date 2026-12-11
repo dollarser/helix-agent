@@ -24,17 +24,6 @@ value class SessionId(
 }
 
 @JvmInline
-value class MessageId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("messageId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
 value class TurnId(
     val value: String,
 ) {
@@ -68,17 +57,6 @@ value class ToolCallId(
 }
 
 @JvmInline
-value class ToolResultId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("toolResultId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
 value class ApprovalId(
     val value: String,
 ) {
@@ -101,44 +79,11 @@ value class ExecutionId(
 }
 
 @JvmInline
-value class ArtifactId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("artifactId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
-value class AuditEventId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("auditEventId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
 value class ProviderId(
     val value: String,
 ) {
     init {
         Identifier.requireValid("providerId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
-value class RuntimeInstallId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("runtimeInstallId", value)
     }
 
     override fun toString(): String = value
@@ -161,17 +106,6 @@ value class GoalId(
 ) {
     init {
         Identifier.requireValid("goalId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
-value class GoalRunId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("goalRunId", value)
     }
 
     override fun toString(): String = value
@@ -222,44 +156,11 @@ value class ExecutionTargetId(
 }
 
 @JvmInline
-value class OperationId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("operationId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
 value class CorrelationId(
     val value: String,
 ) {
     init {
         Identifier.requireValid("correlationId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
-value class ScopeId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("scopeId", value)
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
-value class WorkspaceId(
-    val value: String,
-) {
-    init {
-        Identifier.requireValid("workspaceId", value)
     }
 
     override fun toString(): String = value

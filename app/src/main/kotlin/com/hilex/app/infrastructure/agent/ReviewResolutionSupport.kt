@@ -22,8 +22,6 @@ import com.hilex.core.storage.entity.TurnReviewReceiptEntity
 import java.security.MessageDigest
 
 internal object ReviewResolutionConstants {
-    const val ABANDON_REASON = "EFFECT_STATE_ACKNOWLEDGED_UNKNOWN"
-    const val MODEL_CALL_RUNNING = "RUNNING"
     val parkedTurnStates = setOf(TurnState.NEEDS_REVIEW.name, TurnState.INTERRUPTED.name)
     val parkedCallStates = setOf(ToolCallState.NEEDS_REVIEW, ToolCallState.INTERRUPTED)
     private val terminalCallStates =
@@ -138,15 +136,11 @@ internal class ReviewBatchReconciler(
 
     fun applySubmissions(
         command: ReviewResolutionCommand,
-        batch: ReviewParkedBatch,
+        uncertainIds: Set<String>,
     ) {
-        val uncertainIds =
-            batch.calls
-                .filter { it.state in ReviewResolutionConstants.parkedCallStates }
-                .mapTo(hashSetOf()) { it.entity.id }
         command.submissions.forEach { submission ->
             require(submission.toolCallId in uncertainIds) {
-                "REVIEW_TARGET_MISMATCH: ${submission.toolCallId} is not an uncertain call in the parked batch"
+                "REVIEW_TARGET_MISMATCH: ${submission.toolCallId} is not an uncertain call in the Turn"
             }
             storage.toolCallReviews.review(
                 submission.toolCallId,
@@ -156,17 +150,14 @@ internal class ReviewBatchReconciler(
         }
     }
 
-    fun decisions(batch: ReviewParkedBatch): Map<ReviewParkedCall, ToolEffectReviewDecision> =
-        batch.calls
-            .filter { it.state in ReviewResolutionConstants.parkedCallStates }
-            .associateWith { call ->
-                val review =
-                    requireNotNull(storage.toolCallReviews.findByToolCallId(call.entity.id)) {
-                        "INCOMPLETE_REVIEWS: missing review for ${call.entity.id}"
-                    }
-                runCatching { ToolEffectReviewDecision.valueOf(review.decision) }
-                    .getOrElse { error("CORRUPT_REVIEW_DECISION: ${review.decision}") }
-            }
+    fun decisions(uncertainIds: Set<String>): List<ToolEffectReviewDecision> =
+        uncertainIds.map { id ->
+            val review =
+                requireNotNull(storage.toolCallReviews.findByToolCallId(id)) {
+                    "INCOMPLETE_REVIEWS: missing review for $id"
+                }
+            ToolEffectReviewDecision.valueOf(review.decision)
+        }
 
     private fun materialize(
         turn: TurnEntity,

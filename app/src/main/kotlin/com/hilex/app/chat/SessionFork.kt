@@ -52,7 +52,6 @@ internal class SessionFork(
                 sequences[row.sequence] = copied.sequence
                 copyAttachments(row.id, copied.id, newSessionId, artifacts)
             }
-            MessageEditHistory.copyToBranch(storage, sourceSessionId, newSessionId, sequences)
             storage.messages.append(
                 UUID.randomUUID().toString(),
                 newSessionId,

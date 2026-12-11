@@ -127,6 +127,36 @@ class MessageRegenerateTest {
         assertEquals(fp1, TurnInputFingerprint.of(null, emptyList(), regenerateMessageId = "asst-1"))
     }
 
+    @Test fun revisionReceiptBindsEditedTextOriginalMessageAndContentVersion() {
+        fun fp(
+            text: String,
+            message: String,
+            version: String,
+        ) = TurnInputFingerprint.of(text, emptyList(), revisedMessageId = message, revisionContentVersion = version)
+        val fingerprint = fp("edited", "first", "original")
+        val turn =
+            com.hilex.core.storage.entity.TurnEntity(
+                id = "replacement",
+                sessionId = "s",
+                state = "NEEDS_REVIEW",
+                stepCount = 1,
+                startedAt = 1,
+                endedAt = null,
+                errorCode = null,
+                clientRequestId = "request",
+                inputFingerprint = fingerprint,
+            )
+        assertEquals(SubmitReceiptDecision.Deduplicated(turn.id), SubmitReceipt.decide(turn, "s", fingerprint))
+        assertEquals(SubmitReceiptDecision.Fresh, SubmitReceipt.decide(null, "s", fingerprint))
+        for (different in listOf(
+            fp("different", "first", "original"),
+            fp("edited", "later", "original"),
+            fp("edited", "first", "changed"),
+        )) {
+            assertEquals(SubmitReceiptDecision.Conflict, SubmitReceipt.decide(turn, "s", different))
+        }
+    }
+
     @Test
     fun `Engine receipt recognizes duplicate regenerate requests`() {
         val fp = TurnInputFingerprint.of(null, emptyList(), regenerateMessageId = "asst-1")

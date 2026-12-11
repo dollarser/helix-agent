@@ -5,7 +5,7 @@
     <string name="tool_state_completed">Call completed</string>
     <string name="tool_state_denied">Denied</string>
     <string name="tool_state_failed">Tool execution failed</string>
-    <string name="tool_state_interrupted">Interrupted (to resume)</string>
+    <string name="tool_state_interrupted">Interrupted</string>
     <string name="tool_state_needs_review">Needs review</string>
     <string name="tool_state_processing">Processing</string>
     <string name="tool_state_running">Running</string>

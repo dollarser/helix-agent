@@ -80,6 +80,40 @@ class TurnRecoveryPanelTest {
     }
 
     @Test
+    fun detachedUnknownEffectKeepsOriginalQueryBesideItsTurnNotice() {
+        val panel = recoveryPanelsFor(listOf(source("original", turnState = "INTERRUPTED")), null)
+        val screen =
+            ChatScreenState(
+                emptyList(),
+                "s",
+                null,
+                emptyList(),
+                emptyList(),
+                null,
+                null,
+                null,
+                null,
+                recoveryPanels = panel,
+                replylessNotices = mapOf("original" to com.hilex.core.agent.TurnInterruptionNotice.UNKNOWN_EFFECTS),
+            )
+        val rows = conversationTimelineProjection(screen).rows
+        assertEquals(listOf("turn-notice-original", "recovery-original"), rows.map { it.key })
+        val shown = rows.filterIsInstance<ConversationRow.Recovery>().single().panel
+        assertTrue(shown.inlineNoticeShown)
+        assertEquals(listOf(RecoveryOperation.QUERY_RESULT), shown.summary.operations)
+        assertFalse(shown.retryAllowed)
+        val pending =
+            screen.copy(
+                activeTurn = TurnUi("original", com.hilex.core.model.TurnState.NEEDS_REVIEW, null, null, false),
+            )
+        val progress =
+            conversationTimelineProjection(
+                pending,
+            ).rows.filterIsInstance<ConversationRow.Progress>().single()
+        assertFalse(progress.showState)
+    }
+
+    @Test
     fun cancelledGoalTurnPanelCarriesTheGoalContinueIdentity() {
         val panels =
             recoveryPanelsFor(

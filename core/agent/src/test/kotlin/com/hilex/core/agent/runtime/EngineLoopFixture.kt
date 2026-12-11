@@ -15,7 +15,6 @@ import com.hilex.core.agent.ContextSummaryFormat
 import com.hilex.core.agent.GoalModelBudget
 import com.hilex.core.agent.LocalToolCallBatch
 import com.hilex.core.agent.LoopExecutionControl
-import com.hilex.core.agent.LoopNotices
 import com.hilex.core.agent.LoopUsageSnapshot
 import com.hilex.core.agent.ModelStreamState
 import com.hilex.core.agent.RequestProvenanceStore
@@ -310,7 +309,6 @@ internal class EngineLoopFixture(
 
                 override fun isCancelled(turnId: String) = false
             },
-            LoopNotices { it.name },
             AgentLoopEvents { store.log += "event:${it::class.simpleName}" },
             object : Clock {
                 override fun now() = Instant.ofEpochMilli(1000)

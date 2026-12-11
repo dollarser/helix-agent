@@ -26,7 +26,7 @@
     <string name="chat_submission_rejected_invalid_input">输入内容为空或无效，请检查后重试</string>
     <string name="chat_submission_rejected_preparing_draft">正在准备会话，请稍候</string>
     <string name="chat_submission_rejected_attachment_prep_failed">附件准备失败，请重新添加附件</string>
-    <string name="chat_submission_rejected_request_id_reused">请求已处理或发生冲突，请重新发送</string>
+    <string name="chat_submission_rejected_request_id_reused">这条消息与先前的提交冲突，请重新发送</string>
     <string name="chat_submission_rejected_confirmation_changed">确认状态已过期或发生变化，请重新发送</string>
     <string name="chat_submission_rejected_turn_not_accepted">未能启动任务，请稍后重试</string>
     <string name="session_input_needs_attention">需要处理，请检查后再继续。</string>

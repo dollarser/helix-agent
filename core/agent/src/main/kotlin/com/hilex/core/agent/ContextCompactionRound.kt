@@ -47,7 +47,7 @@ class ContextCompactionRound(
         get() = if (observedEstimate > 0) maxOf(1.0, observedInput.toDouble() / observedEstimate) else 1.0
 
     override suspend fun admissionInput(request: TurnContextRequest): Long {
-        val calibrated = (request.inputTokens() * inputScale).toLong()
+        val calibrated = kotlin.math.ceil(request.inputTokens() * inputScale).toLong()
         return maxOf(calibrated, source.inputFloor(request.model))
     }
 
@@ -74,7 +74,14 @@ class ContextCompactionRound(
         }
         if (!manual && pendingFailure == "CONTEXT_NO_GAIN" && hardFailure == null) {
             val snapshot = bounded.historySnapshot
-            if ((snapshot != null && ContextSegments.remainingRequest(snapshot, emptySet(), bounded) == null) ||
+            if ((
+                    snapshot != null && ContextSegments.remainingRequest(
+                        snapshot,
+                        emptySet(),
+                        bounded,
+                        summaries,
+                    ) == null
+                ) ||
                 !bounded.hasCompleteToolHistory()
             ) {
                 return failedPreparation(bounded, "CONTEXT_NOT_COMPACTABLE")
@@ -173,8 +180,6 @@ class ContextCompactionRound(
         decision: ModelStreamTerminal,
         journal: AgentTurnJournal,
         nextId: String,
-        notice: String,
-        unchangedNotice: String,
     ): ModelStreamTerminal? {
         val estimate = ModelInputEstimate.of(plan.request).total
         stream.inputTokens?.takeIf { estimate > 0 }?.let {
@@ -196,7 +201,7 @@ class ContextCompactionRound(
             recover(plan, stream, failure, journal, nextId)
         } else {
             currentCoroutineContext().ensureActive()
-            journal.commitCompaction(plan, if (manual) null else nextId, if (manual) notice else null)
+            journal.commitCompaction(plan, if (manual) null else nextId)
             // Checkpoint removes the old absolute usage floor; retain the same-model calibration scale.
             summaryCommitted = true
             pendingFailure = null

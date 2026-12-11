@@ -112,13 +112,12 @@ class SessionExportProjectionTest {
     }
 
     @Test fun oversizedAndTransformedFieldsAreExplicit() {
-        assertEquals(
-            "redacted",
-            projection
-                .text("synthetic-secret")
-                .getValue("availability")
-                .jsonPrimitive.content,
-        )
+        val plain = projection.text("普通正文")
+        assertEquals(plain.getValue("sourceSha256"), plain.getValue("exportedSha256"))
+        assertEquals(plain.getValue("sourceBytes"), plain.getValue("exportedBytes"))
+        val redacted = projection.text("synthetic-secret")
+        assertEquals("redacted", redacted.getValue("availability").jsonPrimitive.content)
+        assertFalse(redacted.getValue("exportedSha256") == redacted.getValue("sourceSha256"))
         val large = projection.text("x".repeat(SessionExportFormat.INLINE_BYTES + 1))
         assertEquals("omitted_limit", large.getValue("availability").jsonPrimitive.content)
         assertFalse(large.containsKey("text"))

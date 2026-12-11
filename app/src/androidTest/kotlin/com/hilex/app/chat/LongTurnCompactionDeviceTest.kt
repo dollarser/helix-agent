@@ -111,8 +111,6 @@ class LongTurnCompactionDeviceTest {
                         stream.terminal(false),
                         coordinator,
                         next(),
-                        "Compacted",
-                        "Unchanged",
                     ),
                 )
             }
@@ -216,7 +214,7 @@ class LongTurnCompactionDeviceTest {
             stream.apply(ModelEvent.TextDelta("not a useful summary ".repeat(750)))
             stream.apply(ModelEvent.Completed("stop"))
             assertFalse(ContextCompaction.hasUsefulGain(plan, stream.text))
-            assertNull(round.finish(plan, stream, stream.terminal(false), current, next(), "Compacted", "Unchanged"))
+            assertNull(round.finish(plan, stream, stream.terminal(false), current, next()))
             assertNull(ContextCompaction.checkpoint(storage, storage.messages.listBySession("s")))
             val prepared = round.prepare(request(storage))
             assertNull(prepared.plan)
@@ -244,8 +242,6 @@ class LongTurnCompactionDeviceTest {
                             stream.terminal(false),
                             current,
                             next(),
-                            "Compacted",
-                            "Unchanged",
                         )?.errorCode,
                 )
             }
@@ -373,8 +369,6 @@ class LongTurnCompactionDeviceTest {
                             stream.terminal(false),
                             current,
                             next(),
-                            "Compacted",
-                            "Unchanged",
                         )
                     }
                 if (attempt < 2) assertNull(terminal) else assertEquals("CONTEXT_NO_GAIN", terminal?.errorCode)
@@ -429,8 +423,6 @@ class LongTurnCompactionDeviceTest {
                         stream.terminal(false),
                         current,
                         next(),
-                        "Compacted",
-                        "Unchanged",
                     )
                 },
             )
@@ -482,8 +474,6 @@ class LongTurnCompactionDeviceTest {
                         cancelled,
                         current,
                         next(),
-                        "Compacted",
-                        "Unchanged",
                     )
                 },
             )
@@ -518,8 +508,6 @@ class LongTurnCompactionDeviceTest {
                         stream.terminal(false),
                         current,
                         next(),
-                        "Compacted",
-                        "Unchanged",
                     )
                 },
             )

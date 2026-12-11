@@ -16,6 +16,17 @@ interface ToolCallReviewDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insertIfAbsent(review: ToolCallReviewEntity): Long
 
+    /** Replacing conversation text does not settle an original operation's external effects. */
+    @Query(
+        "SELECT t.id FROM turns t WHERE t.sessionId = :sessionId " +
+            "AND EXISTS (SELECT 1 FROM messages m WHERE m.turnId = t.id AND m.supersededBy IS NOT NULL) " +
+            "AND EXISTS (SELECT 1 FROM tool_calls c WHERE c.turnId = t.id " +
+            "AND c.state IN ('INTERRUPTED','NEEDS_REVIEW') " +
+            "AND NOT EXISTS (SELECT 1 FROM tool_call_reviews r WHERE r.toolCallId = c.id)) " +
+            "ORDER BY t.startedAt, t.rowid",
+    )
+    fun supersededUnresolvedTurns(sessionId: String): List<String>
+
     @Query("SELECT * FROM tool_call_reviews WHERE toolCallId = :toolCallId")
     fun byToolCallId(toolCallId: String): ToolCallReviewEntity?
 

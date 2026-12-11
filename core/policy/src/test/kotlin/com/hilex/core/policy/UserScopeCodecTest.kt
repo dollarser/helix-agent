@@ -22,6 +22,7 @@ class UserScopeCodecTest {
     private fun allScopes(): List<UserScope> =
         listOf(
             WorkspaceScope("ws-1"),
+            PluginSelectionScope("expert:binding-1:mobile-use"),
             DocumentTreeScope("content://com.example.documents/tree/doc123", "My Photos"),
             SharedStorageScope(listOf("/sdcard/Movies", "/sdcard/Download")),
             BrowserTabScope("tab-1", 3),
@@ -38,6 +39,15 @@ class UserScopeCodecTest {
     fun everyScopeSubtypeRoundTripsThroughTheCodec() {
         allScopes().forEach { scope ->
             assertEquals("round-trip failed for $scope", scope, UserScopeCodec.decode(UserScopeCodec.encode(scope)))
+        }
+    }
+
+    @Test
+    fun pluginSelectionPreservesTheHostIdentityAndRejectsMalformedFields() {
+        val selection = "expert:binding-1:mobile-use"
+        assertEquals("plugin-selection:$selection", PluginSelectionScope(selection).toScopeRef())
+        for (invalid in listOf("", " ", "first${fs}second", "id${ls}1", "x".repeat(UserScope.MAX_SCOPE_REF_LENGTH))) {
+            assertNull(UserScopeCodec.decode("hsr1${fs}p$fs$invalid"))
         }
     }
 

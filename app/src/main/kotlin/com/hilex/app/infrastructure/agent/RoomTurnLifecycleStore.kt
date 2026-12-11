@@ -2,6 +2,7 @@ package com.hilex.app.infrastructure.agent
 
 import com.hilex.app.agent.AutomaticGoalContinuation
 import com.hilex.app.diagnostics.runObservationSink
+import com.hilex.app.foreground.DataSyncForegroundController
 import com.hilex.core.agent.ModelStreamTerminal
 import com.hilex.core.agent.TerminalCommitCommand
 import com.hilex.core.agent.TurnReviewCheckpoint
@@ -185,6 +186,10 @@ internal class RoomTurnLifecycleStore(
             val turn = storage.turns.find(command.turnId) ?: return@withTransaction
             require(turn.sessionId == command.sessionId) { "turn/session mismatch" }
             val phase = TurnState.valueOf(turn.state)
+            if (transportStopIsStale(command, phase)) {
+                decision = TurnCancellationReceipt.TransportNoLongerActive
+                return@withTransaction
+            }
             stoppedFrom = phase
             recordUserStop(turn, phase, command.reason, command.parkTerminalDelivery)
             decision =
@@ -234,6 +239,16 @@ internal class RoomTurnLifecycleStore(
             )
         }
         return decision
+    }
+
+    private fun transportStopIsStale(
+        command: CancelTurnCommand,
+        phase: TurnState,
+    ): Boolean {
+        if (!command.source.isForegroundServiceFailure) return false
+        val facts = storage.turns.backgroundMetadata(listOf(command.turnId)).single()
+        return facts.runId == null &&
+            !DataSyncForegroundController.usesDataSync(phase, facts.awaitingApproval, facts.executingTool)
     }
 
     private fun recordUserStop(

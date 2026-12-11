@@ -222,6 +222,7 @@ class SessionHistoryRepository(
         referenceOrdinal: Int?,
         reference: SessionReferenceAccess? = null,
         access: SessionAccess? = null,
+        expectedContentHash: String? = null,
     ): SessionHistoryContent {
         require(reference == null || access == null)
         require(access == null || referenceOrdinal == null)
@@ -247,6 +248,7 @@ class SessionHistoryRepository(
                     require(it.sha256 == snapshot.contentSha256) { "SESSION_REFERENCE_INTEGRITY" }
                 }
             }
+        require(expectedContentHash == null || expectedContentHash == ref.sha256) { "SESSION_MESSAGE_CHANGED" }
         val content = contentStore.readBounded(ref, MAX_CONTENT_BYTES)
         if (referenceOrdinal != null) ConversationReferenceManifest.parse(content)
         // A concurrent revision/deletion or terminated caller must not publish stale content.

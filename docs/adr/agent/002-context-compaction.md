@@ -158,3 +158,13 @@ Gemini CLI 在摘要使 token 增多时记录自动压缩失败，抑制再次�
 ## Decision history — 2026-12-08：按输入占用触发自动压缩
 
 采用 Gemini CLI 以 prompt token 数与模型限额比例比较的做法。Helix 在每次普通请求前已有本次完整输入估算，可计入刚结算的工具结果，并用已有 usage 校准。这样用户调整单次输出上限时，常规压缩线仍对应同一输入占比。输出预留继续用于硬容量准入，消息数压力、手动压缩及摘要收益检查独立生效。[Gemini CLI 压缩判断](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/context/chatCompressionService.ts)
+
+## Decision history — 2026-12-10：重新准入前验证持久摘要与硬容量
+
+压缩规划及自动摘要无收益后的普通请求准入均核对历史投影中的旧摘要与已提交 checkpoint。来源不符时保留原记录并返回 `CONTEXT_NOT_COMPACTABLE`。校准输入估算向上取整后再检查输出预留和窗口，恰好填满可发送，超出即阻止。收到部分摘要后流缺少终态时保留 `PROTOCOL`，不发布 checkpoint。完整但无收益的自动摘要可按既有规则结算用量并重新准入；手动请求沿用有限重试和失败反馈。[行为对照与依据](../../research/topics/agent-turn-stop-behavior-2026-12-10.md#三类停轮路径的实现复核)
+
+## Decision history — 2026-12-10：在会话中标出压缩完成的位置
+
+手动和自动压缩共用已提交的 checkpoint。会话按提交位置显示一行「上下文已压缩」，每次成功各一行，重新打开时仍可定位。摘要正文仅用于模型上下文，提示文案仅用于界面。用户仍能向上翻阅压缩前的消息。取消、失败、无收益或推迟时没有新 checkpoint，也不显示成功提示。Codex 在终端会话中同样用独立的一行标出压缩完成。[Codex 完成事件快照](https://github.com/openai/codex/blob/fa16aac8053cba61278a31911cd0ea63971f950a/codex-rs/tui/src/chatwidget/snapshots/codex_tui__chatwidget__tests__compaction_completed.snap)
+
+后续普通请求使用最新适用摘要替代它所覆盖的原文。读取历史时，覆盖位置之后的消息、checkpoint 明确保留的消息和系统角色消息仍可入选，因此当前输入和需要保留的完整工具步骤可按原文发送。每次请求仍按当前配置组装指令与工具。连续压缩时，新摘要承接上次摘要中的必要信息。OpenAI 的压缩协议也区分压缩条目与仍须保留的输入项，具体选段遵循本 ADR。[OpenAI 压缩指南](https://developers.openai.com/api/docs/guides/compaction)

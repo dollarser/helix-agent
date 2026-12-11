@@ -158,6 +158,25 @@ class BackgroundTaskStorageDeviceTest : ForegroundDeviceTestHost() {
             assertTrue(BackgroundTaskQuery(storage).read().any { it.id == "t-0" && it.canCollect })
         }
 
+    @Test fun foregroundLossChecksOnlyOriginalTransportsThatStillNeedTheService() =
+        fixture { storage, _, _ ->
+            val query = BackgroundTaskQuery(storage)
+
+            fun startTransport(id: String) {
+                storage.sessions.create(id, id, null, null, 1000)
+                val turn = storage.turns.start(id, id, 1001)
+                storage.turns.updateState(turn, TurnState.BUILDING_CONTEXT, 0, null, null)
+            }
+            startTransport("waiting")
+            startTransport("active")
+            val original = query.read().filter { it.usesDataSync }.map { it.id }
+            storage.toolCalls.append("approval", "waiting", "approval", "fixture", "1", "{}", "AWAITING_APPROVAL")
+            startTransport("newer")
+            val remaining = query.read(original).filter { it.usesDataSync }.map { it.id }
+            assertEquals(listOf("active"), remaining)
+            assertEquals("AWAITING_APPROVAL", storage.toolCalls.resolve("approval").state)
+        }
+
     @Test fun taskMetadataBatchesPreserveApprovalGoalAndCollectionAcrossSessions() =
         fixture { storage, coordinator, goal ->
             storage.sessions.create("other", "Other", null, null, 1001)

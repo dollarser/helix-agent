@@ -108,7 +108,7 @@ internal class SessionExportProjection(
             } else {
                 null
             }
-        val exported = clean?.toByteArray(Charsets.UTF_8)
+        val exported = if (clean == original) bytes else clean?.toByteArray(Charsets.UTF_8)
         val inline = exported != null && exported.size <= SessionExportFormat.INLINE_BYTES
         return buildJsonObject {
             put("sourceBytes", bytes.size)
@@ -127,7 +127,7 @@ internal class SessionExportProjection(
             if (inline) {
                 put("text", clean)
                 put("exportedBytes", exported.size)
-                put("exportedSha256", FileContentStore.sha256Hex(exported))
+                put("exportedSha256", if (clean == original) sourceHash else FileContentStore.sha256Hex(exported))
             } else {
                 put("reason", "field_body_exceeds_inline_limit")
             }

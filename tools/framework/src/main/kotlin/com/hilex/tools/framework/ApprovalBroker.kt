@@ -82,6 +82,8 @@ data class ApprovalRequest(
 
 /** The broker's typed answer; only [Approved] is a credential. */
 sealed interface ApprovalAcquisition {
+    data object DeliveryFailed : ApprovalAcquisition
+
     /** A one-time proof for the exact binding; executable exactly once. */
     data class Approved(
         val proof: ApprovalProof,

@@ -21,6 +21,7 @@ import com.hilex.app.infrastructure.agent.RoomGoalRunCommands
 import com.hilex.app.infrastructure.agent.TurnRecovery
 import com.hilex.app.infrastructure.tools.RoomGoalToolCallBudget
 import com.hilex.app.infrastructure.tools.RoomToolSettlementStore
+import com.hilex.app.provider.InAppMcpServer
 import com.hilex.core.agent.GoalWakeReason
 import com.hilex.core.model.BoundToolResult
 import com.hilex.core.model.Clock
@@ -35,6 +36,12 @@ import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.extensions.mcp.McpCredentialLookup
+import com.hilex.extensions.mcp.McpEndpointGate
+import com.hilex.extensions.mcp.McpNetworkPermit
+import com.hilex.extensions.mcp.McpResultBlock
+import com.hilex.extensions.mcp.McpServerConfig
+import com.hilex.extensions.mcp.McpToolRuntime
 import com.hilex.tools.framework.DecisionSource
 import com.hilex.tools.framework.DispatchAuditEvent
 import com.hilex.tools.framework.ExecutableToolCall
@@ -524,6 +531,95 @@ class ToolSettlementRecoveryDeviceTest {
             }
         }
 
+    @Test fun repliedMcpWriteIsNotReplayedWhenResultInsertFails() {
+        org.junit.Assume.assumeTrue(com.hilex.app.profile.ChannelCapabilities.ADVANCED_AVAILABLE)
+        Fixture().use { f ->
+            val effects = java.util.concurrent.CopyOnWriteArrayList<String>()
+            InAppMcpServer(readOnlyHint = false, toolReply = { args ->
+                effects.add(args.getString("case"))
+                org.json.JSONObject().put(
+                    "content",
+                    org.json.JSONArray().put(
+                        org.json
+                            .JSONObject()
+                            .put("type", "text")
+                            .put("text", "write receipt"),
+                    ),
+                )
+            }).use { peer ->
+                peer.start()
+                val config =
+                    McpServerConfig
+                        .disabled(
+                            "fixture",
+                            "http://127.0.0.1:${peer.port}/mcp",
+                        ).copy(enabled = true)
+                val runtime =
+                    McpToolRuntime(
+                        McpCredentialLookup { error("unexpected credential request") },
+                        McpEndpointGate { McpNetworkPermit(it.host, listOf(byteArrayOf(127, 0, 0, 1))) },
+                        "helix-test",
+                        "1",
+                    )
+                val id = "mcp-write"
+                val args = buildJsonObject { put("case", id) }
+                val call = f.call(id, "mcp.fixture.${InAppMcpServer.TOOL_NAME}", args.toString())
+                val request =
+                    ExecutableToolCall(
+                        call.id,
+                        call.name,
+                        "1",
+                        args,
+                        ExecutionTargetType.LOCAL_ANDROID,
+                        Instant.now().plusSeconds(15),
+                        NoCancellation,
+                    )
+                val result = runtime.caller(config).call(request, InAppMcpServer.TOOL_NAME)
+                val receipt = (result.blocks.single() as McpResultBlock.Text).text
+                assertEquals("write receipt", receipt)
+                verifyRecoveryAfterMcpInsertFailure(f, call.id, receipt)
+                assertEquals(listOf(call.id), effects.toList())
+            }
+        }
+    }
+
+    private fun verifyRecoveryAfterMcpInsertFailure(
+        f: Fixture,
+        callId: String,
+        receipt: String,
+    ) {
+        f.sql(
+            "CREATE TRIGGER fail_mcp BEFORE INSERT ON tool_results " +
+                "BEGIN SELECT RAISE(ABORT, 'mcp insert failed'); END",
+        )
+        val failure = assertThrows(RuntimeException::class.java) { f.persist(callId, receipt) }
+        val causes = generateSequence<Throwable>(failure) { it.cause }
+        assertTrue(causes.any { "mcp insert failed" in it.message.orEmpty() })
+        assertEquals(
+            "RUNNING",
+            f.storage.toolCalls
+                .resolve(callId)
+                .state,
+        )
+        assertNull(f.storage.toolResults.byToolCall(callId))
+        f.sql("DROP TRIGGER fail_mcp")
+        f.reopen()
+        repeat(2) { TurnRecovery(f.storage, f.clock).recover() }
+        assertEquals(
+            "INTERRUPTED",
+            f.storage.toolCalls
+                .resolve(callId)
+                .state,
+        )
+        assertEquals(
+            "INTERRUPTED",
+            f.storage.turns
+                .resolve("turn")
+                .state,
+        )
+        assertNull(f.storage.toolResults.byToolCall(callId))
+    }
+
     @Test
     fun failedStartCommitLeavesPendingCallCancelledAfterRecovery() =
         Fixture().use { f ->
@@ -738,26 +834,31 @@ class ToolSettlementRecoveryDeviceTest {
             )
         }
 
-        fun call(id: String) =
-            storage.toolCalls.append(id, "turn", id, "read", "1", "{}", "RUNNING").also {
-                check(RoomGoalToolCallBudget(storage, clock).reserve("turn", id))
-            }
+        fun call(
+            id: String,
+            name: String = "read",
+            args: String = "{}",
+        ) = storage.toolCalls.append(id, "turn", id, name, "1", args, "RUNNING").also {
+            check(RoomGoalToolCallBudget(storage, clock).reserve("turn", id))
+        }
 
-        fun persist(id: String) =
-            RoomToolSettlementStore(
-                storage,
-                StorageAuditSink(storage),
-                clock,
-            ) { UUID.randomUUID().toString() }.persist(
-                ToolSettlementCommand(
-                    id,
-                    ToolCallState.COMPLETED,
-                    "SUCCEEDED",
-                    "saved",
-                    "payload",
-                    true,
-                ),
-            )
+        fun persist(
+            id: String,
+            payload: String = "payload",
+        ) = RoomToolSettlementStore(
+            storage,
+            StorageAuditSink(storage),
+            clock,
+        ) { UUID.randomUUID().toString() }.persist(
+            ToolSettlementCommand(
+                id,
+                ToolCallState.COMPLETED,
+                "SUCCEEDED",
+                "saved",
+                payload,
+                true,
+            ),
+        )
 
         fun sql(statement: String) =
             SQLiteDatabase

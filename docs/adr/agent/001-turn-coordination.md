@@ -33,7 +33,7 @@ Android 进程死亡还要求区分两类事实：数据库可以原子提交的
 
 所有者授权 HXA-232：Harness 处理确定性恢复、LLM 处理策略调整；除必要授权审批外，不要求用户承担技术恢复。恢复仍受用户主动停止、只规划、权限撤销、单次请求容量及适用的 Goal 自动续跑轮数上限约束；模型不可用或无法证明安全继续时，系统可以如实结束，不伪造模型决定。[HXA-232](../../completion-records/HXA-232.md) 已按单设备范围归档。API 36 上，Luna 在归档回执已入库和未入库时均自动发起只读核查，无法证明的原调用结果保留 UNKNOWN。人工 review 仍可显式使用。
 
-直接 HTTP 推理的空响应恢复遵循 [模型连接 ADR 的当前契约](../provider/001-models-and-connection.md)：未交付文本（含 reasoning）或工具片段且故障可恢复时，初次请求外最多五次退避，每次创建 ModelCall 并计入原用量。内置与自定义网络推理同样适用；账号层同身份/原地址的预响应体 401 单次刷新独立计数。确定性配置/请求错误不盲重试，取消中断等待；订阅执行域不因包装获得执行重放能力，UNKNOWN 不由此重试或解除。
+直接 HTTP 推理的恢复遵循[模型连接 ADR](../provider/001-models-and-connection.md)。同一纯生成步骤共用五次额外请求。交接在同一 Turn 内结算原 ModelCall，登记独立后继调用，再替换预览。迟到的旧正文不能覆盖新调用，已结算工具保留原身份和回执。
 
 业务 ToolCall 的 executor 单次执行，删除无生产调用的通用重试预算及审批退款重跑入口；`sideEffectFree` 继续表示执行事实，不是新权限或自动重跑指令。暂时故障的服务保障由掌握发送阶段的适配器承担：MCP 只在 tools/call 前有界重建连接、重验网络范围并固定账号凭据；真正业务 POST 一旦提交，回包丢失不重放。已返回结果不因连接清理失败而伪装未知动作，清理状态另报。模型收到失败的副作用/核查标志及原本地调用引用，再决定新动作；任何新动作仍经权限与授权。状态轮询、原结果收取、终端 attach 和 Mobile Use 观察不等同业务重试，不删除其能力。
 
@@ -114,7 +114,7 @@ HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶
 
 核查结束关闭旧 attempt，保留原 ToolCall/result/review 与外部执行所有权。无法证明的副作用继续 UNKNOWN；不自动写 ACKNOWLEDGED_UNKNOWN，不把只读核查回复算作原任务成功。模型或授权不可用时持久化可见的结束通知，不能伪造模型已作判断。下面保留的人工 review 服务是可选的显式事实操作，不再是自动核查或结束 attempt 的前提；旧未知效果事实继续可见；普通新用户任务仍经正常权限，不因历史 UNKNOWN 全会话拒绝写入。自动核查自身仍限只读，不借此扩大自动执行授权。
 
-中断提示归原任务而非整个会话：原任务与核查后继各自结算生命周期，但只按原任务身份保存一条类型化通知，重启不重复生成。展示从当前原任务事实判定普通中断、结果待确认或核查未完成；正常用户停止不显示此警告，核查后继不另占提示。通知内联在原任务最后一条可见回复（无回复时为原问题）下，不追加到后续消息，也不设置持续会话横幅。查看详情绑定原任务并只读，不触发收取或重试。历史未确认事实仍提供给模型以避免重放；不得指示所有新请求停工或在无关回复中反复警告。
+中断提示归原任务而非整个会话：原任务与核查后继各自结算生命周期，但只按原任务身份保存一条类型化通知，重启不重复生成。展示从当前原任务事实判定普通中断、结果待确认或核查未完成；正常用户停止不显示此警告，核查后继不另占提示。有助手正文时，通知和适用的处理入口归原任务的助手回复；无正文时，使用原轮次的助手侧状态行。用户消息旁、无关后续回复和输入框底部不重复展示。会话内不提供只重述已见内容或只有空结果的“查看详情”；任务页仍可按原任务身份查看结果。“查询结果”只核对原执行的已有事实，不把看过详情或点过查询记作人工确认。历史未确认事实仍提供给模型以避免重放；不得指示所有新请求停工或在无关回复中反复警告。
 
 队列保存受理时的配置指纹、输入内容与附件绑定。用户可以在 Turn 运行中编辑 Provider。投递时配置不匹配、Skill 或引用权限失效、需要复核或证据不足时，原输入以具体原因停在 NEEDS_ATTENTION，保留 FIFO 顺序。用户恢复原条件后可对当前 revision 显式继续。Stop 与归档阻止自动恢复，未知效果仍由原 Turn 记录。
 
@@ -138,15 +138,20 @@ HXA-287 同时保留参数准备、execution-start、持久结算和通知的阶
 Turn 的恢复语义改为“**旧 attempt 关闭，不复活旧 Turn**”：
 
 ```text
-live UNKNOWN: RUNNING_TOOL / CANCELLING -> NEEDS_REVIEW
+live UNKNOWN in an eligible active chat click batch: RUNNING_TOOL -> ordered result backfill -> WAITING_MODEL
+other live UNKNOWN (including cancellation): RUNNING_TOOL / CANCELLING -> NEEDS_REVIEW
 review complete: NEEDS_REVIEW -> INTERRUPTED (or explicit CANCELLED discard)
 process death: any other nonterminal Turn -> INTERRUPTED
 INTERRUPTED: execution-terminal; never -> BUILDING_CONTEXT / WAITING_MODEL
 ```
 
+同轮只读核查后，模型正常交付的文字按原会话保存，最后一次 ModelCall 可为 `COMPLETED`。若原调用仍待核查，Turn 收为 `INTERRUPTED`。人工核查以原 Turn 和 ToolCall ID 为准，即使其后已有其他批次，也只记录对原调用的判断。
+
 `NEEDS_REVIEW` 表示旧 Turn 的执行已经停止、但 effect truth 仍需用户/系统核查；它不是可以恢复运行的 phase。`INTERRUPTED` 是一次 Turn execution attempt 的终局结果。再次进程死亡不得改变这些事实。
 
 Stop、Goal deadline 或 approval cancellation 与 UNKNOWN 同时发生时，UNKNOWN 优先，不能被 clean cancellation 或 FAILED/INTERNAL 覆盖。
+
+审批卡投递失败且执行器未进入时，向模型返回投递失败及未执行事实。用户的拒绝须来自实际审批决定。批次内单个调用被取消时按其执行边界记录效果，其他槽位继续结算。用户停止整个 Turn 时，保留所有已收集结果并阻止开启下一次模型调用。
 
 ### 5. 人工 review 是不可变事实，不改写 executor state
 
@@ -157,6 +162,8 @@ Stop、Goal deadline 或 approval cancellation 与 UNKNOWN 同时发生时，UNK
 - ACKNOWLEDGED_UNKNOWN。
 
 相同 decision 重驱幂等返回 first-writer durable row；不同 decision 返回稳定冲突。review 不能授权能力、扩大 scope、改写 ToolCall state 或把 ToolResult 伪造成成功/失败。原 ToolCall / ToolResult 永远保留 executor 当时的事实。
+
+普通活跃 Turn 在原调用效果未知后可以有后续只读观察。结束时仍有待核查调用，宿主在结算事务中保存模型回复和 ModelCall 的实际结果，将该 Turn 收为 `INTERRUPTED`。人工 review 使用该 Turn 内原始 ToolCall 身份，后续批次、工具回包和助手正文均保留。Goal 和自动核查后继沿用各自的停泊及结算契约。
 
 review **只解决/记录 effect truth，不恢复旧 Turn**：
 
@@ -215,9 +222,9 @@ Goal 可以跨多个 Turn/Run 持久存在，但 crash/review 后不恢复 same 
 Queue、Goal continuation、revise、regenerate、Share/Voice 等 successor 最终都必须重新经过 TurnEngine admission，不能只看 process-local Job map。
 ### 9. REVISE 与 REGENERATE
 
-当前用户消息的“编辑”是独立可信手动命令：只更新所选 USER/TEXT 的当前正文引用和搜索投影，同一事务保留旧正文证据、失效旧摘要，并记录受影响历史回复范围。保留原消息/Turn/工具身份、后续回复、附件与原请求快照；不创建分支、不自动发送、不重新执行。按原内容引用 CAS，活动任务、待发送输入或未决提交期间拒绝保存；普通 composer 草稿独立。模型回复仍可显式创建分支，分支重映射历史编辑标记。未知/损坏标记不伪装“当前回复”。
+用户可以选择当前对话中较早或最新的一条用户文本消息。编辑框只提供“修改并重新发送”和“取消”。取消丢弃本次修改，保留原对话。确认后在原会话创建新的请求和 Turn，以所选消息之前的有效历史加上修改后的输入生成新回复。原问题、对应旧回复和其后的对话退出当前历史，包括由这些内容派生的摘要和工具交互。编辑框重发的是正文，不使用普通草稿里的材料；原消息含有附件、引用或 Skill 选择时，须在确认前提示不随正文发送，不能把被取代输入的授权复制到新请求。普通输入草稿独立于这次编辑。
 
-此前 REVISE 的显式任务准入与持久请求结算保持原有所有权；它不再是用户消息“编辑”按钮的交互。
+回退仅作用于对话上下文。已经写入文件、发送到外部服务或在设备上执行的动作仍可能有效。原请求、工具执行和未知效果保留原身份供审计和核查；新调用重新经过当前授权。重投同一请求读取原持久回执，用户显式再次提交则创建独立请求。
 
 REGENERATE 必须显式携带 session、target assistant identity/version 与 clientRequestId。在同一 Room transaction 内：
 
@@ -259,7 +266,11 @@ startup recovery 只从 TurnEngine 进入并只读取 Room fact，不 replay 外
 - PENDING / AWAITING_APPROVAL ToolCall 确定性取消为 interrupted-before-execution；
 - recovery 重复执行不产生新外部调用、不创建 successor Turn。
 
-恢复完成后，Engine 只暴露“存在可继续的中断工作/未决 effect”事实。用户后续点击继续或发送新消息时才创建 successor Turn，并通过 RecoverySummary 让模型检查当前世界。旧 review transaction、旧 ModelCall identity、old Turn budget checkpoint 不用于恢复原 Turn。
+同轮推理重试登记的后继 **ModelCall** 仍属于原 Turn。若在登记事务提交后、退避期间进程死亡，原失败调用保留失败事实，已登记的运行中调用按原 ID 结算为 `INTERRUPTED`。登记证明数据库已接受下一次尝试，不能证明端点已收到请求，也不能证明它未收到。重开聊天不补发这次请求。
+
+恢复完成后，Engine 暴露中断工作和未决效果。用户明确继续上次任务时，新建关联原轮的后继 **Turn**，按第 6 节重新准入，并用 `RecoverySummary` 告知模型此前的执行事实。用户直接发送新消息也按新请求准入，即使文本相同，也不是恢复旧 ModelCall。旧审批回执和旧轮的预算快照均不能用来恢复原执行。
+
+[主流实现对照](../../research/topics/agent-turn-stop-behavior-2026-12-10.md#重复调用用户停止与长任务)支持保留旧轮身份和中断终态；Room 登记与结算是 Helix 的本地实现。[两阶段设备验收](../../research/topics/agent-turn-stop-behavior-2026-12-10.md#2026-12-11-同轮恢复验收)用独立端点核对了上述退避窗口的实际收件次数。
 ### 13. ExecutionOwnership 与 timeout
 
 Deadline Expired、Executor Exited、Effect Settled/Isolated 是不同事件。coroutine timeout/cancel 不能释放仍执行中的 effect ownership。
@@ -340,6 +351,8 @@ ModelCall 和 ToolCall 在原 Turn 内各有事务分配的 ordinal 与 createdA
 GC 引用查询具有索引；目录按需遍历，仅每个候选的引用复核与删除持有正文发布协调锁，不能把整个目录遍历放入该锁。搜索投影不是额外的内容保留引用；会话删除时随消息删除，仍保留原隐私清理边界。
 
 ## Decision history
+
+- 2026-12-10：普通聊天仍在运行、批次已完整结算且待核查项均为宿主绑定的 Mobile Use 点击时，允许按原调用 ID 和顺序把结果交给下一次模型请求。原调用保留 `NEEDS_REVIEW`。有未决效果时，同轮仅可请求当前权限允许的只读工具；后续读屏只能证明观察时看到的状态。模型可给出文字终答，原点击始终不得自动重放。Goal、停止中、已中断和恢复轮沿用各自的停放与恢复规则。循环保护撤下工具后，按模型实际交付的文字与结束事件结算。竞品差异与证据边界见[停轮调研](../../research/topics/agent-turn-stop-behavior-2026-12-10.md)和[状态分析](../../research/topics/tool-result-and-turn-states-2026-12-10.md)。
 
 - **2026-10-29**：Owner 要求会话引用改为轻量标识与按需读取；复用原会话工具，采用固定截止与修订指纹校验，不自动注入摘要/近期正文，不新增向量库或跨会话执行授权。
 
@@ -689,3 +702,35 @@ OpenAI 与 Anthropic 的 computer-use 示例在输入动作之后把新的屏幕
 日常实例中，用户在点击结果未知后改为关闭应用。新请求因模型服务鉴权失败，显式重试仍以这条新指令为最后一条用户消息，却重新带入了先前中断任务的工具协议。模型随即复用了旧点击参数，宿主以 `STALE_TOKEN` 拒绝派发。重试应保留被重试请求对中断历史的可见范围，沿用其用户消息、按本次请求授权；对未知效果仍保留持久事实。模型按最新要求取舍未完成的操作及待办，用户仅要求继续时保留相容步骤，任务改向后需要操作应用时先观察当前界面。
 
 OpenAI Model Spec 规定后来的同级指令在冲突处取代先前指令；含义相容的追问可沿用前文。Computer Use 指南要求根据当前屏幕选择下一步。Helix 用已记录的轮次关系复原历史范围，将自然语言的目标判断交给模型。[OpenAI Model Spec](https://model-spec.openai.com/2025-12-18.html#follow-all-applicable-instructions) · [OpenAI Computer use](https://developers.openai.com/api/docs/guides/tools-computer-use/)
+
+## Decision history — 2026-12-10：从编辑点重新生成回复
+
+用户报告编辑后仍沿用旧回复。原入口落实的是 10 月 22 日的仅保存正文决定。本次最初保留了仅保存选项，并增加显式重发，一次确认完成回退和新请求准入。[Open WebUI v0.6.18](https://github.com/open-webui/open-webui/blob/v0.6.18/src/lib/components/chat/Messages.svelte#L262-L303) 区分仅保存和修改后发送，后者从所选消息的父节点创建新用户输入并请求回复。它能携带编辑器传入的文件；Helix 的正文编辑器不充当附件与跨会话引用授权选择器。Codex 0.104.0 的终端允许选择更早的一条用户消息，把原输入带回编辑框，收到核心回退确认后才裁剪时间线。其 app-server 持久化被回退的轮次数，随后以 `turn/start` 接收输入并开始生成。[Claude Code 的 Restore conversation](https://code.claude.com/docs/en/checkpointing#rewind-and-summarize) 同样把所选原提示带回输入框供编辑重发，并明确保留当前代码。Helix 将确认放在手机编辑对话框内，不提供文件或设备状态回滚；使用 Room 中的执行身份保存原操作事实，继续使用 ContentStore 保存正文。[Codex 终端选择与回退](https://github.com/openai/codex/blob/rust-v0.104.0/codex-rs/tui/src/app_backtrack.rs#L185-L231) · [Codex app-server 回退与新请求](https://github.com/openai/codex/blob/rust-v0.104.0/codex-rs/app-server/README.md#L128-L129)
+
+[OpenCode v1.2.0 的轮次组件](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/ui/src/components/session-turn.tsx#L294-L300) 从本轮助手消息取错误，并在[该轮内显示](https://github.com/anomalyco/opencode/blob/v1.2.0/packages/ui/src/components/session-turn.tsx#L794-L798)。Helix 同样在出问题的轮次解释结果，而不是标记用户输入有错；Android 操作的执行回执和人工核查则仍由 Helix 原有的恢复服务处理。
+
+工具卡的“已中断”说明原调用没有最终回执，并不承诺稍后续跑。“待复核”保留工具效果不确定的原记录；“部分操作结果待确认”是轮次级提示，只要还有未核查的原调用，即使重发替代了旧正文，仍可在原轮查询。“查询结果”重新读取持久事实，有原前台 PRoot 作业绑定时可只读检查原作业；没有新证据就保持未知。原“查看详情”只会再次显示同一轮文本或空结果，因此从会话通知移除，工具自身的详情和任务页结果入口不变。
+
+保留两种提交方式时的候选通过 `scripts/check-all.sh --debug`。API 36 Developer Debug 模拟器逐方法通过 11 项，无跳过。从聊天界面编辑较早问题并重发后，回环服务只收到一次请求，消息顺序保留编辑点前的上下文，使用新问题并排除被替代的问答；新回复写入 Room 并出现在原会话。设备用例也覆盖提交失败的事务回滚、附件确认去重、旧轮次查询和明确重试。日用 Helix_API_36 已保数据覆盖安装，安装后的主 APK 与受验 APK 字节一致。[编辑界面用例](../../../app/src/androidTest/kotlin/com/hilex/app/ui/MessageEditFlowDeviceTest.kt) · [修订事务用例](../../../app/src/androidTest/kotlin/com/hilex/app/chat/MessageRevisionDeviceTest.kt)
+
+同日，Owner 将编辑操作收敛为“修改并重新发送”和“取消”，移除“仅保存”。用户确认修改后即从编辑点取得新回复，取消则保留原问答。重发沿用上述 Codex 和 Claude Code 的交互先例；Open WebUI 的仅保存选项仍是竞品调研事实。
+
+移除“仅保存”后，整仓 Debug 门禁通过。API 36 Developer Debug 的 11 项会话用例与 6 项隔离 Room 用例均通过，无跳过。界面用例验证编辑框不再提供保存，取消后原问答与输入草稿不变、没有模型请求，重发才替代旧问答并显示新回复。日用 Helix_API_36 已保数据覆盖安装，主 APK 与通过设备验收的候选字节一致。
+
+## Decision history — 2026-12-10：活跃普通 Turn 的核查结算
+
+只读观察有了答复时，用户仍需能从原任务查询效果未知的调用。Room 在终态提交时读取调用及其人工决定，原执行状态继续记录 `NEEDS_REVIEW`。同轮正常结束观察后，宿主结束本次自动核查，人工决定仍由原身份单独记录。后继恢复摘要在有限窗口中为较早的待核查调用保留位置。DeepSeek Harness 的崩溃恢复已有按原身份向模型提供未知结果并将旧轮关闭为 interrupted 的先例；活跃 Android Turn 的最终结算是本地选择。[对应情形与版本证据](../../research/topics/agent-turn-stop-behavior-2026-12-10.md)
+
+## Decision history — 2026-12-10：前台服务停止范围与模型流边界
+
+普通聊天只在需要 dataSync 传输的阶段占用前台服务。启动或提升被拒、系统超时和运行中服务丢失按上述范围请求停止；仅余审批等待的普通轮保留原审批；同批仍有工具执行时继续占用服务，已结算的兄弟调用先持久化，批次按原序回填。以系统原因停止时，Room 在取消事务内复核原 Turn 的传输资格，再决定是否通知执行器和审批。通知栏显式停止仍遵守用户停止契约。停止受理与执行器退出独立。模型流必须交付明确终态才可派发已收齐的工具参数；输出截断保留原文和原因，缺终态的 EOF 按协议错误收口。参见[逐层对照](../../research/topics/agent-turn-stop-behavior-2026-12-10.md)。
+
+## Decision history — 2026-12-11：工具卡片中的调用与内容身份
+
+普通工具标题优先显示用户能辨认的目标，如 URL、查询词和脚本名。展开、全文、复制和会话搜索共用按内置工具及字段路径生成的可读文本，保留正文、命令输出、错误、分页状态和显式请求的文件校验和。外部工具和文档可以拥有同名业务字段。知识与会话读取仍用内容修订校验原文，创建与委派仍使用请求键匹配回执，浏览器操作仍绑定原标签页和节点。日志游标绑定内容修订，用户看到是否还有下一页。原始脱敏诊断保留在诊断入口。
+
+同层依据见 [Codex 调用匹配](https://github.com/openai/codex/blob/b4123b7b1db22a3c0a8b133a23c7b30a477d7b65/codex-rs/tui/src/exec_cell/model.rs#L58-L68)、[命令渲染](https://github.com/openai/codex/blob/b4123b7b1db22a3c0a8b133a23c7b30a477d7b65/codex-rs/tui/src/exec_cell/render.rs#L326-L405)、[Gemini CLI 调用与审批匹配](https://github.com/google-gemini/gemini-cli/blob/5eb56494ea8f3e624fa549033672bf097309cd9c/packages/cli/src/ui/components/messages/ToolGroupMessage.tsx#L101-L135)、[工具名称和描述](https://github.com/google-gemini/gemini-cli/blob/5eb56494ea8f3e624fa549033672bf097309cd9c/packages/cli/src/ui/components/messages/ToolMessage.tsx#L264-L276) 与 [Cline 命令与输出](https://github.com/cline/cline/blob/3698d2356c3488a7bf7617ac1ac1fe17ef409778/webview-ui/src/components/chat/ChatRow.tsx#L1089-L1103)。
+
+## Decision history — 2026-12-11：同一步骤共用重试额度
+
+可恢复的空流和正文中断按同一请求计数，错误类型或预览内容改变不会恢复额度。最终失败的残文只供展示，后续模型历史和摘要排除该行。[固定版本实现与设备验收场景](../../research/topics/agent-turn-stop-behavior-2026-12-10.md)

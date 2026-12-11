@@ -8,9 +8,7 @@ fun attachTurnNotices(
     notices: Map<String, TurnInterruptionNotice>,
 ): List<MessageUi> {
     val anchors =
-        messages.filter { it.turnId in notices }.groupBy { it.turnId }.mapValues { (_, rows) ->
-            (rows.lastOrNull { it.role == "assistant" } ?: rows.lastOrNull { it.role == "user" })?.id
-        }
+        messages.filter { it.turnId in notices && it.role == "assistant" }.associate { it.turnId to it.id }
     return messages.map { row ->
         row.copy(interruptionNotice = notices[row.turnId]?.takeIf { anchors[row.turnId] == row.id })
     }

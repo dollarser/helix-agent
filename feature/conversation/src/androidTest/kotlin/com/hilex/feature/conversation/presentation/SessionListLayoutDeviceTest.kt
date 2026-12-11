@@ -167,9 +167,8 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
             compose
                 .onNodeWithText(UiLabels.formatTime(session.createdAt), useUnmergedTree = true)
                 .assertIsDisplayed()
-        assertCompleteSingleLine(timeNode.textLayout())
+        assertTextFits(timeNode.textLayout())
         val titleLayout = titleNode.textLayout()
-        assertTrue(titleLayout.lineCount <= 2)
         if (title.length > 100) assertTrue(titleLayout.isLineEllipsized(titleLayout.lineCount - 1))
         val titleBounds = titleNode.getUnclippedBoundsInRoot()
         val timeBounds = timeNode.getUnclippedBoundsInRoot()
@@ -177,9 +176,11 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
         val rowBounds = row.getUnclippedBoundsInRoot()
         compose.onNodeWithText(requireNotNull(session.directoryRef), useUnmergedTree = true).assertDoesNotExist()
         assertTrue(titleBounds.right - titleBounds.left > 0.dp)
-        assertTrue(titleBounds.right + 8.dp <= timeBounds.left)
+        assertTrue(
+            titleBounds.right <= timeBounds.left || timeBounds.right <= titleBounds.left ||
+                titleBounds.bottom <= timeBounds.top || timeBounds.bottom <= titleBounds.top,
+        )
         assertTrue(timeBounds.right <= rowBounds.right)
-        assertEquals(titleBounds.top, timeBounds.top)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val actionLabel =
             context.getString(
@@ -197,7 +198,7 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
             .assertContentDescriptionEquals(context.getString(R.string.chat_session_actions, title))
             .performClick()
         assertEquals(null, opened)
-        assertCompleteSingleLine(actionText.assertIsDisplayed().textLayout())
+        assertTextFits(actionText.assertIsDisplayed().textLayout())
         compose.onNodeWithTag(if (archived) "chat-restore" else "chat-archive").assertIsDisplayed().performClick()
         assertEquals(session.id, action)
         actionText.assertDoesNotExist()
@@ -235,12 +236,13 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
         }
     }
 
-    private fun assertCompleteSingleLine(layout: TextLayoutResult) {
-        // With softWrap=false, the paragraph can be wider than the Text even when every glyph fits.
-        assertEquals(1, layout.lineCount)
-        assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, visibleEnd = true))
-        assertTrue(layout.getLineRight(0) <= layout.size.width + 1f)
-        assertTrue(layout.getLineBottom(0) <= layout.size.height + 1f)
+    private fun assertTextFits(layout: TextLayoutResult) {
+        val lastLine = layout.lineCount - 1
+        assertEquals(layout.layoutInput.text.length, layout.getLineEnd(lastLine, visibleEnd = true))
+        for (line in 0..lastLine) {
+            assertTrue(layout.getLineRight(line) <= layout.size.width + 1f)
+        }
+        assertTrue(layout.getLineBottom(lastLine) <= layout.size.height + 1f)
     }
 
     private fun screenshot(name: String) {

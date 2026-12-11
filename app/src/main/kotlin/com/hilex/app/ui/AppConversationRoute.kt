@@ -354,13 +354,6 @@ internal fun AppConversationRoute(
     val reminderGoal by chatService.reminderGoal.collectAsStateWithLifecycle()
     var goalsOpen by remember { mutableStateOf(false) }
     var tasksOpen by remember(sessionId) { mutableStateOf(false) }
-    var interruptionResult by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
-    interruptionResult?.let { original ->
-        TaskResultDialog(details::taskResult, { dashboard.collectResult(it) }, original, allowCollect = false) {
-            interruptionResult =
-                null
-        }
-    }
     var exportSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     exportSessionId?.let { id ->
         if (sessionExport != null) SessionExportDialog(id, sessionExport) { exportSessionId = null }
@@ -1029,9 +1022,6 @@ internal fun AppConversationRoute(
                                         if (chatService.screen.value.openSessionId == sessionId) logTurnId = turnId
                                     }
                                 },
-                            onOpenTaskResult = { original ->
-                                if (chatService.screen.value.openSessionId == sessionId) interruptionResult = original
-                            },
                             onNew = {
                                 val completion = navigationLifecycle.navigationCompletion()
                                 scope.launch {

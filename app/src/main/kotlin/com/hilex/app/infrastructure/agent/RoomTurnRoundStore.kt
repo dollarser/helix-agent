@@ -47,19 +47,18 @@ internal class RoomTurnRoundStore(
 ) : TurnRoundStore {
     private val settlement = TurnSettlement(storage, clock, idGenerator)
 
-    override fun retryEmptyModelStream(
+    override fun retryModelStream(
         checkpoint: TurnTerminalCheckpoint,
         nextModelCallId: String,
     ) {
         val current = checkpoint
         storage.withTransaction {
             val turn = requireNotCancelling()
-            storage.modelCalls.update(
-                storage.modelCalls.resolve(current.modelCallId),
-                "FAILED",
-                checkpoint.usageJson,
-                null,
-            )
+            val call = storage.modelCalls.resolve(current.modelCallId)
+            check(turn.state == TurnState.RECEIVING_MODEL.name && turn.stepCount == current.modelStep)
+            check(call.turnId == turn.id && call.state == CALL_RUNNING)
+            check(!storage.modelCalls.hasOtherRunning(turn.id, call.id))
+            storage.modelCalls.update(call, "FAILED", checkpoint.usageJson, call.requestId)
             val building =
                 storage.turns.updateState(
                     turn,
@@ -110,7 +109,6 @@ internal class RoomTurnRoundStore(
                         "budget.result",
                         "tools.cost",
                         "context.compaction",
-                        com.hilex.core.agent.ModelRecoveryPolicy.DIAGNOSTIC_TYPE,
                     ),
             )
             require(payload.length <= 512)
@@ -449,15 +447,13 @@ internal class RoomTurnRoundStore(
         checkpoint: TurnTerminalCheckpoint,
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String?,
         failureReason: String?,
-        saveSummary: Boolean,
     ) {
         val current = checkpoint
         val stream = checkpoint
         storage.withTransaction {
             requireNotCancelling()
-            if (failureReason == null && saveSummary) {
+            if (failureReason == null) {
                 ContextCompaction.persist(
                     storage,
                     sessionId,
@@ -466,16 +462,6 @@ internal class RoomTurnRoundStore(
                     plan,
                     stream.assistantText,
                     current.modelCallId,
-                )
-            }
-            if (notice != null && failureReason == null) {
-                storage.messages.append(
-                    idGenerator(),
-                    sessionId,
-                    turnId,
-                    ModelRole.ASSISTANT.name,
-                    ChatHistoryBuilder.KIND_TEXT,
-                    notice,
                 )
             }
             storage.modelCalls.update(

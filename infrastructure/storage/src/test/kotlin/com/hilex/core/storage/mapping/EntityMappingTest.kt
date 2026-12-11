@@ -133,8 +133,8 @@ class EntityMappingTest {
 
     @Test
     fun `enumByName resolves and rejects state names`() {
-        assertEquals(TurnState.CREATED, turnStateName("CREATED"))
-        assertThrows("unknown state") { turnStateName("NOPE") }
-        assertThrows("blank state") { turnStateName("") }
+        assertEquals(TurnState.CREATED, enumByName("CREATED", TurnState::class.java, "turn state"))
+        assertThrows("unknown state") { enumByName("NOPE", TurnState::class.java, "turn state") }
+        assertThrows("blank state") { enumByName("", TurnState::class.java, "turn state") }
     }
 }

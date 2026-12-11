@@ -15,7 +15,7 @@ interface AgentTurnJournal {
 
     suspend fun beginModelStream(compacting: Boolean = false): ModelStreamState
 
-    suspend fun retryEmptyModelStream(nextModelCallId: String)
+    suspend fun retryModelStream(nextModelCallId: String)
 
     suspend fun recordBudgetRequest(
         payload: String,
@@ -48,14 +48,13 @@ interface AgentTurnJournal {
     suspend fun openNextModelCall(
         messages: List<TurnMessageDraft>,
         nextModelCallId: String,
+        reviewCallIds: List<String> = emptyList(),
     )
 
     suspend fun commitCompaction(
         plan: ContextCompactionPlan,
         nextModelCallId: String?,
-        notice: String? = null,
         failureReason: String? = null,
-        saveSummary: Boolean = true,
     )
 }
 

@@ -34,8 +34,15 @@ internal object RecoverySummaryBuilder {
             "recovery predecessor is not interrupted/review-pending: $state"
         }
         val reviews = storage.toolCallReviews.listByTurn(predecessorTurnId).associateBy { it.toolCallId }
+        val history = storage.toolCalls.listByTurn(predecessorTurnId)
+        // A long sequence of later observations must leave room for the effect they investigated.
+        val uncertain =
+            history
+                .filter { it.id !in reviews && it.state in setOf("NEEDS_REVIEW", "INTERRUPTED") }
+                .take(MAX_CALLS)
+        val selected = (uncertain + (history - uncertain.toSet()).takeLast(MAX_CALLS - uncertain.size)).toSet()
         val calls =
-            storage.toolCalls.listByTurn(predecessorTurnId).takeLast(MAX_CALLS).map { call ->
+            history.filter(selected::contains).map { call ->
                 val result = storage.toolResults.byToolCall(call.id)
                 ToolFact(
                     id = call.id,

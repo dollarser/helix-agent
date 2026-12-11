@@ -89,26 +89,12 @@ internal class RoomOriginalInspection(
         ) {
             return false
         }
-        val workflow = target.arguments.string("path")?.startsWith("scope:mobile-use:") == true
-        if (!mobile && !workflow) return true
-        val pkg =
-            if (mobile) {
-                target.arguments.string("packageName")
-            } else {
-                target.arguments
-                    .string("path")
-                    ?.removePrefix("scope:mobile-use:")
-                    ?.substringBefore('/')
-            }
-        val scope =
-            if (mobile) {
-                AutomationModule.scopeFor(
-                    target.tool,
-                    session,
-                )
-            } else {
-                AutomationModule.workflowScope(session)
-            }
+        if (!mobile) {
+            val workflow = target.arguments.string("path")?.startsWith("scope:mobile-use:") == true
+            return !workflow || AutomationModule.workflowSelectionId(session) != null
+        }
+        val pkg = target.arguments.string("packageName")
+        val scope = AutomationModule.scopeFor(target.tool, session)
         return pkg != null && scope is AutomationSessionScope && Instant.now() < scope.expiresAt &&
             scope.permitsPackage(pkg)
     }

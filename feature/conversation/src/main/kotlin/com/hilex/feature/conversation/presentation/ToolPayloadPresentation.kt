@@ -41,11 +41,16 @@ private fun withoutMetadata(
 ): JsonElement =
     when (value) {
         is JsonObject -> {
-            JsonObject(
-                value.filterKeys { it !in metadataFields(name, path) }.mapValues { (key, child) ->
+            val hidden = metadataFields(name, path)
+            val fields =
+                value.filterKeys { it !in hidden }.mapValues { (key, child) ->
                     withoutMetadata(name, child, path + key)
-                },
-            )
+                }
+            if (name == "code_linux_job_read_log" && path.isEmpty() && "nextCursor" in value) {
+                JsonObject(fields + ("hasMore" to JsonPrimitive(true)))
+            } else {
+                JsonObject(fields)
+            }
         }
 
         is JsonArray -> {
@@ -64,7 +69,7 @@ private fun metadataFields(
     when (name) {
         in SKILL_TOOLS -> skillMetadata(name, path)
         in UI_TOOLS -> uiMetadata(path)
-        else -> emptySet()
+        else -> recordMetadata(name, path)
     }
 
 private fun skillMetadata(

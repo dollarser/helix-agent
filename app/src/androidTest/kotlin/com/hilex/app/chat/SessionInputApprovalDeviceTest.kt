@@ -1,9 +1,13 @@
 package com.hilex.app.chat
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.filters.SdkSuppress
 import com.hilex.app.MainActivity
+import com.hilex.app.foreground.DataSyncForegroundService
 import com.hilex.app.provider.LoopbackModelServer
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.test.discoverFixtureTool
+import com.hilex.app.test.registeredFixtureToolName
 import com.hilex.app.ui.container
 import com.hilex.app.ui.resetDeterministicUiState
 import com.hilex.core.model.AgentMode
@@ -46,6 +50,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
@@ -135,13 +141,100 @@ class SessionInputApprovalDeviceTest {
             }
         }
 
+    @Test
+    fun executingSiblingFinishesAndReleasesServiceWhileApprovalRemainsPending() =
+        runBlocking {
+            val readGate = CountDownLatch(1)
+            fixture(readGate = readGate) { f ->
+                f.chat.sendSubmission(submission(f.session, INITIAL_TEXT)).await()
+                await("approval and executing sibling share the foreground service") {
+                    f.container.taskDashboard.tasks.value.any {
+                        it.sessionId == f.session && it.awaitingApproval && it.executingTool && it.usesDataSync
+                    } && DataSyncForegroundService.runningInstance.get() != null
+                }
+                val turn =
+                    f.storage.turns
+                        .listBySession(f.session)
+                        .single()
+                readGate.countDown()
+                await("only the approval remains") {
+                    f.container.taskDashboard.tasks.value.any {
+                        it.id == turn.id && it.awaitingApproval && !it.usesDataSync
+                    }
+                }
+                await("approval wait releases the foreground service") {
+                    DataSyncForegroundService.runningInstance.get() == null
+                }
+                val ask =
+                    f.storage.toolCalls
+                        .listByTurn(turn.id)
+                        .single { it.name == ASK_TOOL }
+                val approval = requireNotNull(f.storage.approvals.byToolCall(ask.id))
+                assertNull(approval.decision)
+                assertEquals(ToolCallState.AWAITING_APPROVAL.name, ask.state)
+                f.chat.denyApproval(approval.id)
+                await("original approval still resolves") {
+                    f.storage.turns
+                        .resolve(turn.id)
+                        .state ==
+                        TurnState.COMPLETED.name
+                }
+                assertEquals(0, f.askExecutions.get())
+            }
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun foregroundTimeoutStopsTheTurnWithAnExecutingSiblingAndPendingApproval() =
+        runBlocking {
+            val readGate = CountDownLatch(1)
+            fixture(readGate = readGate) { f ->
+                f.chat.sendSubmission(submission(f.session, INITIAL_TEXT)).await()
+                await("mixed turn owns the live service") {
+                    f.container.taskDashboard.tasks.value.any {
+                        it.sessionId == f.session && it.executingTool && it.awaitingApproval && it.usesDataSync
+                    } && DataSyncForegroundService.runningInstance.get() != null
+                }
+                val turn =
+                    f.storage.turns
+                        .listBySession(f.session)
+                        .single()
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    requireNotNull(DataSyncForegroundService.runningInstance.get()).onTimeout(
+                        0,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                    )
+                }
+                await("timeout is admitted against the original turn") {
+                    f.storage.turns
+                        .resolve(turn.id)
+                        .state == TurnState.CANCELLING.name
+                }
+                readGate.countDown()
+                await("turn settles after the executor exits") {
+                    f.storage.turns
+                        .resolve(turn.id)
+                        .state ==
+                        TurnState.CANCELLED.name
+                }
+                assertEquals(
+                    "FGS_TIMEOUT",
+                    f.storage.turns
+                        .resolve(turn.id)
+                        .errorCode,
+                )
+                assertEquals(0, f.askExecutions.get())
+                assertEquals(1, f.requests.size)
+            }
+        }
+
     private suspend fun enqueueWithoutResolvingApproval(
         fixture: Fixture,
         turnId: String,
         approvalId: String,
         callId: String,
     ): ChatSubmission {
-        assertEquals(1, fixture.safeExecutions.get())
+        await("read-only sibling executes while approval is pending") { fixture.safeExecutions.get() == 1 }
         assertEquals(0, fixture.askExecutions.get())
         val steer =
             submission(fixture.session, SUPPLEMENT).copy(
@@ -168,8 +261,8 @@ class SessionInputApprovalDeviceTest {
 
     private fun assertWireOrder(fixture: Fixture) {
         val first = fixture.requests[0]
-        assertTrue(first.contains(SAFE_TOOL))
-        assertTrue(first.contains(ASK_TOOL))
+        registeredFixtureToolName(first, SAFE_TOOL)
+        registeredFixtureToolName(first, ASK_TOOL)
         assertFalse(first.contains("__helix_intent"))
         assertFalse(first.contains(SUPPLEMENT))
         val messages =
@@ -258,6 +351,7 @@ class SessionInputApprovalDeviceTest {
     @Suppress("LongMethod") // Registers, discovers and exercises the exact fixture tools under real authorization.
     private suspend fun fixture(
         failRead: Boolean = false,
+        readGate: CountDownLatch? = null,
         block: suspend (Fixture) -> Unit,
     ) {
         compose.resetDeterministicUiState()
@@ -272,6 +366,7 @@ class SessionInputApprovalDeviceTest {
             ToolOperationClass.READ_ONLY,
             safeExecutions,
             failRead,
+            readGate,
         )
         registerTool(
             container,
@@ -293,7 +388,7 @@ class SessionInputApprovalDeviceTest {
                 server.scriptedChat = { body ->
                     synchronized(requests) {
                         requests += body
-                        if (requests.size == 1) approvalBatchStream() else textAnswerStream("batch settled")
+                        if (requests.size == 1) approvalBatchStream(body) else textAnswerStream("batch settled")
                     }
                 }
                 chat.openSession(session)
@@ -305,14 +400,10 @@ class SessionInputApprovalDeviceTest {
                         ?.mode == AgentMode.ACT
                 }
                 // Optional tools use the normal discovery window; fixture registration is not exposure.
-                assertEquals(
-                    2,
-                    container.toolPipeline.mcpDiscovery
-                        .search(session, "hxatest.input.approval", 2)
-                        .size,
-                )
+                listOf(SAFE_TOOL, ASK_TOOL).forEach { discoverFixtureTool(container.toolPipeline, session, it) }
                 block(Fixture(container, chat, session, requests, safeExecutions, askExecutions))
             } finally {
+                readGate?.countDown()
                 chat.stop()
                 await("fixture cleanup") { !chat.screen.value.isSending }
                 chat.closeSession()
@@ -329,6 +420,7 @@ class SessionInputApprovalDeviceTest {
         operation: ToolOperationClass,
         executions: AtomicInteger,
         fail: Boolean = false,
+        readGate: CountDownLatch? = null,
     ) {
         val toolName = ToolName(name)
         val version =
@@ -344,7 +436,7 @@ class SessionInputApprovalDeviceTest {
             ToolDescriptor(
                 name = toolName,
                 version = version,
-                description = "Session input approval fixture",
+                description = "Session input approval fixture $name",
                 inputSchema = Json.parseToJsonElement(EMPTY_SCHEMA) as JsonObject,
                 outputSchema = JsonObject(emptyMap()),
                 operationClass = operation,
@@ -359,8 +451,11 @@ class SessionInputApprovalDeviceTest {
         container.toolPipeline.registry.register(
             descriptor,
             object : ToolExecutor {
+                override val supportsCooperativeCancellation = readGate != null
+
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     executions.incrementAndGet()
+                    check(readGate?.await(25, TimeUnit.SECONDS) != false)
                     assertTrue(call.args.isEmpty())
                     if (fail) return ToolExecutorResult.Failed("fixture execution failed", sideEffectFree = true)
                     return ToolExecutorResult.Completed(buildJsonObject { put("tool", name) })
@@ -391,10 +486,11 @@ class SessionInputApprovalDeviceTest {
         return provider
     }
 
-    private fun approvalBatchStream(): String =
+    private fun approvalBatchStream(body: String): String =
         "data: {\"id\":\"approval-batch\",\"choices\":[{\"index\":0,\"delta\":{" +
             "\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[" +
-            toolCallJson(SAFE_CALL, 0, SAFE_TOOL) + "," + toolCallJson(ASK_CALL, 1, ASK_TOOL) +
+            toolCallJson(SAFE_CALL, 0, registeredFixtureToolName(body, SAFE_TOOL)) + "," +
+            toolCallJson(ASK_CALL, 1, registeredFixtureToolName(body, ASK_TOOL)) +
             "]},\"finish_reason\":null}]}\n\n" +
             "data: {\"id\":\"approval-batch\",\"choices\":[{\"index\":0," +
             "\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n" +
@@ -438,8 +534,8 @@ class SessionInputApprovalDeviceTest {
 
     private companion object {
         const val MODEL = "fixture-model-a"
-        const val SAFE_TOOL = "hxatest.input.approval.read"
-        const val ASK_TOOL = "hxatest.input.approval.mutate"
+        const val SAFE_TOOL = "hxatest_input_approval_read"
+        const val ASK_TOOL = "hxatest_input_approval_mutate"
         const val SAFE_CALL = "approval-safe-call"
         const val ASK_CALL = "approval-denied-call"
         const val INITIAL_TEXT = "Run the approval batch"

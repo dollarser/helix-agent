@@ -4,29 +4,26 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.presentation.ConversationContent
 import com.hilex.feature.conversation.presentation.conversationEntries
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Owner-opt-in keyless loopback Qwen; only synthetic workspace files. */
+/** Opt-in built-in inference on synthetic workspace files. */
 class LiveConversationPresentationDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
@@ -34,31 +31,14 @@ class LiveConversationPresentationDeviceTest {
     @Suppress("LongMethod") // One bounded real provider setup, task, assertions and cleanup.
     fun actualModelToolsRetainTheirPlacesAndContextCountsTheCommittedAnswer() =
         runBlocking {
-            val args = InstrumentationRegistry.getArguments()
-            val port = args.getString("contextPort")?.toIntOrNull()
-            val model = args.getString("contextModel")
-            assumeTrue("Explicit model profile required", port != null && model != null)
-            requireNotNull(port)
-            requireNotNull(model)
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
             compose.resetDeterministicUiState()
             val c = compose.container()
             val chat = c.chatService
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        null,
-                        "Presentation fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            val provider = builtInEvaluationProvider()
             var session: String? = null
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 c.providerService.discoverContextWindow(provider, model)
                 val id = chat.createSession("Presentation fixture", provider, model)
                 session = id
@@ -149,7 +129,6 @@ class LiveConversationPresentationDeviceTest {
             } finally {
                 chat.closeSession()
                 session?.let { c.storage.sessions.archive(it, System.currentTimeMillis()) }
-                c.providerService.delete(provider)
             }
         }
 }

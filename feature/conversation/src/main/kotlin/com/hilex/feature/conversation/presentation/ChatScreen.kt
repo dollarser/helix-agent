@@ -206,8 +206,10 @@ fun ChatScreen(
     val historyRows =
         remember(
             screen.messages,
+            screen.compactions,
             screen.turns,
             expandedProcesses,
+            screen.replylessNotices,
             revealProcesses,
             screen.activeTurn?.state,
             screen.toolTimeline,
@@ -478,6 +480,14 @@ fun ChatScreen(
                     is ConversationRow.Content -> {
                         val entry = row.entry
                         when (val content = row.content) {
+                            is ConversationContent.Compacted -> {
+                                Text(
+                                    stringResource(R.string.chat_context_compaction_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
                             is ConversationContent.Message -> {
                                 val message = content.value
                                 MessageRow(
@@ -486,7 +496,6 @@ fun ChatScreen(
                                     message = message,
                                     onOpenTurnLog = intents.onOpenTurnLog,
                                     readAloudAction = { readAloudAction(message) },
-                                    onOpenTaskResult = intents.onOpenTaskResult,
                                     onSaveReply =
                                         intents.onSaveReply?.takeIf {
                                             message.role == "assistant" &&
@@ -581,6 +590,10 @@ fun ChatScreen(
                         }
                     }
 
+                    is ConversationRow.Notice -> {
+                        InterruptionNoticeLine(row.notice, row.turnId)
+                    }
+
                     is ConversationRow.Recovery -> {
                         TurnRecoveryPanel(
                             panel = row.panel,
@@ -609,8 +622,10 @@ fun ChatScreen(
                                     isCurrentMatch = row.key == currentTargetId,
                                 )
                             }
-                            if (!turn.state.isTerminal) humanControl(turn.id)
-                            if (!projection.hasLiveProcess) TurnProgressLabel(turn.state, turn.id, screen.toolTimeline)
+                            if (!turn.state.isTerminal && turn.id !in screen.recoveryPanels) humanControl(turn.id)
+                            if (!projection.hasLiveProcess && row.showState) {
+                                TurnProgressLabel(turn.state, turn.id, screen.toolTimeline)
+                            }
                         }
                     }
                 }

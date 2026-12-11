@@ -106,7 +106,7 @@ private class DecisionWaiter(
  *    and the 24h window (the HXA-034 repository cap — an approval is per-call and bounded,
  *    never permanent);
  * 2. publish the card to the confirmation surface via [cardSink] (the chat timeline); a
- *    sink that throws propagates — a call that cannot be shown cannot be approved;
+ *    sink failure settles the target before executor entry;
  * 3. WAIT for the user's typed decision on this exact record (woken immediately by the
  *    decision or a turn stop; a [WAIT_SLICE_MILLIS] slice keeps the expiry re-check alive);
  * 4. map the outcome: `APPROVED` -> MINT (read-only, HXA-034) — only an APPROVED +
@@ -158,16 +158,15 @@ class StorageApprovalBroker(
             request.onWaiting()
         }
         try {
-            cardSink(approvalId, request)
-        } catch (e: Exception) {
-            // A card that cannot be rendered cannot be approved: fail closed and leave no
-            // orphan wait slot (the PENDING record stays and expires with its window).
-            synchronized(lock) {
-                waits.remove(approvalId)
+            try {
+                cardSink(approvalId, request)
+            } catch (_: Exception) {
+                return if (request.cancel.isCancelled()) {
+                    acquisitionFor(approvalId, WaitOutcome.Cancelled)
+                } else {
+                    ApprovalAcquisition.DeliveryFailed
+                }
             }
-            throw e
-        }
-        try {
             return acquisitionFor(approvalId, waitForDecision(approvalId, wait, request.cancel))
         } finally {
             synchronized(lock) {

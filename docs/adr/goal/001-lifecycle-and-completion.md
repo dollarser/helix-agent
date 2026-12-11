@@ -43,6 +43,8 @@ HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与
 
 保留 DRAFT/READY/RUNNING/INPUT_REQUIRED/PAUSED/BLOCKED/COMPLETED/FAILED/CANCELLED。PAUSED 记录可重新准入的停泊原因；BLOCKED 记录必须处理的具体阻碍。未知副作用使 Goal BLOCKED。现有 effect review 正式解决事实后，Goal 才进入 PAUSED/READY 的可重新准入语义，由新 GoalRun/Turn 继续，不把旧 Run 从 BLOCKED 直接复活为 RUNNING。自动只读 RecoveryInspection 不等于 effect review 通过，不解除 UNKNOWN；其预算与失败收尾见“自动核查的用量归属”。平台已证实的轮数/容量/未知副作用立即门控，不等待模型重复报告。测试失败但 Agent 仍能修复，不应仅因此 blocked。没有全局三轮门槛。
 
+普通 Goal 轮的最终 ModelCall 若在允许重发的纯推理中实际用尽恢复次数，且持久失败为 `TIMEOUT` 或缺少终止事件的 `PROTOCOL`，则 Turn 保留 `FAILED` 与原错误码，run 记录 `FAILED(TIMEOUT)` 或 `FAILED(PROTOCOL)`，Goal 进入 `BLOCKED`。用户显式解决阻碍并继续后，按原权限和剩余轮数准入新 run。未决副作用、暂停、恢复核查按各自契约优先结算。仅当 reducer 产生预算耗尽效果时才写预算原因。
+
 任务列表投影持久 Turn，不另建执行器；取消针对精确 turn ID，结果回收只标记已查看，不重跑或自动转发。暂停请求、阻塞原因、run outcome 与审计持久化；副作用未知优先于“已暂停”展示。
 
 重复无进展在策略警告后持续发生时，不再产生 INPUT_REQUIRED；给模型一次禁止工具的收尾回复机会，然后以失败事实结束。无法调用模型时由 Harness 如实结算。这是 HXA-232 已接受的收尾策略，不是业务目标不可能完成的证明。
@@ -186,3 +188,7 @@ API 36 Advanced Debug 上使用同一测试 APK、`gpt-6-luna` 和原业务判�
 会话内创建默认选中发起会话，仍由用户在同一个表单核对任务、日历与授权范围；全局入口保留会话选择。手机上用日期/时间选择器和互斥的频率选项，预算与日历细节可展开。运行历史按规则查看；审批、失败和范围变化应分别引导到原审批、该次详情和范围确认，而不是一律打开聊天。
 
 “立即运行一次”是用户对当前已确认范围发起的一次新执行，不是重试历史结果，也不推进日历或恢复已暂停的周期。范围不匹配仍须重新确认。界面观察持久状态，不因为停留在空列表或编辑器就每秒查库；状态观察不能替代进程恢复时的核对。参照 [Codex 会话内自动化，第 16 页](https://cdn.openai.com/pdf/8a9f00cf-d379-4e20-b06f-dd7ba5196a11/OAI_WhitePaper_Codex-maxxing26.pdf#page=16) 及 [Claude Desktop 任务管理和 Run now](https://code.claude.com/docs/en/desktop-scheduled-tasks#manage-scheduled-tasks)。
+
+## Decision history — 2026-12-10 纯推理恢复耗尽
+
+DeepSeek Harness 依据终止原因解除自动续跑，后继轮重新检查激活与剩余轮数。Helix 在 Room 终局事务中先保存最终模型调用状态，再读取同一 Turn 最后一次调用的故障、适用请求类型和耗尽决定。用户可以在服务恢复后显式继续，已结算的调用仍保留原结果。参见[驱动证据及实施边界](../../research/topics/agent-turn-stop-behavior-2026-12-10.md#四项实施边界与反例)。

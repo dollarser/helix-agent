@@ -116,6 +116,31 @@ class SseBody(
     override fun close() = Unit
 }
 
+internal fun interruptedTextResponse(
+    text: String,
+    readTimeout: Boolean,
+    awaitInterruption: suspend () -> Unit,
+): WireResponse {
+    val chunk =
+        sseChunk(
+            "{\"id\":\"partial\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"," +
+                "\"content\":${jsonString(text)}},\"finish_reason\":null}]}",
+        ).toByteArray(Charsets.UTF_8)
+    val body =
+        object : WireBody {
+            override suspend fun bytes(): ByteArray = error("Expected streaming read")
+
+            override suspend fun forEachChunk(onChunk: suspend (ByteArray) -> Boolean) {
+                if (!onChunk(chunk)) return
+                awaitInterruption()
+                if (readTimeout) throw java.net.SocketTimeoutException("Fixture stream read timed out")
+            }
+
+            override fun close() = Unit
+        }
+    return WireResponse(200, mapOf("content-type" to listOf("text/event-stream")), body)
+}
+
 private fun sseChunk(json: String): String = "data: $json\n\n"
 
 private const val DONE_SSE = "data: [DONE]\n\n"

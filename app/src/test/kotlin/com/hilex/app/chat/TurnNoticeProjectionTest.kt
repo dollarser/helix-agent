@@ -31,7 +31,7 @@ class TurnNoticeProjectionTest {
         assertEquals(listOf("answer"), refreshed.filter { it.interruptionNotice != null }.map { it.id })
         assertEquals(refreshed, attachTurnNotices(original + later, notice))
         assertEquals("old", refreshed.single { it.interruptionNotice != null }.turnId)
-        // The detail target is the same persisted Turn, never the new reply or inspection.
+        // The notice belongs to the same persisted Turn, never the new reply or inspection.
         assertEquals(
             "old",
             conversationEntries(
@@ -42,16 +42,16 @@ class TurnNoticeProjectionTest {
         )
     }
 
-    @Test fun noReplyUsesOriginalQuestionAndOffPageNoticeNeverMovesToANewerTurn() {
+    @Test fun noReplyNeverAttachesNoticeToAQuestionOrANewerTurn() {
         val original = MessageUi("original", "user", "Original", "old", 0)
         val next = MessageUi("next", "user", "Next", "new", 1)
         val notice = mapOf("old" to TurnInterruptionNotice.INSPECTION_UNAVAILABLE)
         assertEquals(
-            "original",
-            attachTurnNotices(listOf(original, next), notice)
-                .single {
-                    it.interruptionNotice != null
-                }.id,
+            emptyList<MessageUi>(),
+            attachTurnNotices(listOf(original, next), notice).filter {
+                it.interruptionNotice !=
+                    null
+            },
         )
         assertNull(attachTurnNotices(listOf(next), notice).single().interruptionNotice)
         assertNull(

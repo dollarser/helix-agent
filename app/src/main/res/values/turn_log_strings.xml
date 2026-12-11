@@ -7,7 +7,6 @@
     <string name="turn_log_unlinked">未关联模型调用的工具</string>
     <string name="turn_log_model">模型调用 %1$d</string>
     <string name="turn_log_tool">工具 · %1$s</string>
-    <string name="turn_log_attempt">第 %1$d 次尝试</string>
     <string name="turn_log_millis">%1$d 毫秒</string>
     <string name="turn_log_elapsed">调用耗时 %1$s</string>
     <string name="turn_log_input_tokens">输入 token %1$d</string>

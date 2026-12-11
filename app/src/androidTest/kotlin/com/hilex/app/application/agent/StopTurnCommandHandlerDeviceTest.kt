@@ -177,6 +177,31 @@ class StopTurnCommandHandlerDeviceTest {
         }
 
     @Test
+    fun staleTimeoutDuringApprovalWaitDoesNotSignalOrParkTheTurn() =
+        withFixture { f ->
+            val live = f.claimLive()
+            f.storage.toolCalls.append("waiting", "turn", "waiting", "fixture", "1", "{}", "AWAITING_APPROVAL")
+            f.handler.stopTask("turn", false, "FGS_TIMEOUT")
+            assertEquals(
+                "WAITING_MODEL",
+                f.storage.turns
+                    .resolve("turn")
+                    .state,
+            )
+            assertEquals(
+                "AWAITING_APPROVAL",
+                f.storage.toolCalls
+                    .resolve("waiting")
+                    .state,
+            )
+            assertFalse(live.cancel.isCancelled())
+            assertEquals(0, f.approvalCancellations)
+            assertEquals(CancelResult.StopAccepted, f.handler.cancel(TurnId("turn"), TurnStopSource.NOTIFICATION_STOP))
+            assertTrue(live.cancel.isCancelled())
+            assertEquals(1, f.approvalCancellations)
+        }
+
+    @Test
     fun pauseOnlyDoesNotCancelNonGoalTurn() =
         withFixture { f ->
             val live = f.claimLive()

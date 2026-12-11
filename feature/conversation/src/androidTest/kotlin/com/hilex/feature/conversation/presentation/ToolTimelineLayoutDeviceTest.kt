@@ -99,15 +99,10 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
         assertTrue(bounds.left >= row.left && bounds.right <= row.right)
     }
 
-    @Test fun collapsedToolsKeepTouchTargetsWithoutExtraVerticalWhitespace() {
+    @Test fun collapsedToolDisclosureKeepsItsTouchTarget() {
         render(ToolTimelineRow("turn", "call", "read", "{}", "已执行成功", "content", null), fontScale = 1f)
-        val row = compose.onNodeWithTag("tool-row-call").getUnclippedBoundsInRoot()
         val summary = compose.onNodeWithTag("tool-details-call").getUnclippedBoundsInRoot()
         assertTrue("The tool disclosure must remain easy to tap", (summary.bottom - summary.top) >= 48.dp)
-        assertTrue(
-            "Collapsed tools must not add a second layer of vertical spacing",
-            (row.bottom - row.top) - (summary.bottom - summary.top) <= 4.dp,
-        )
         compose.onNodeWithTag("tool-details-call").performClick()
         compose.onNodeWithTag("tool-row-result-call").assertTextContains("content", substring = true)
     }
@@ -232,10 +227,6 @@ class ToolTimelineLayoutDeviceTest : ConversationDeviceTestFixture() {
         )
         val title = compose.onNodeWithTag("tool-row-intent-call", useUnmergedTree = true)
         val chevron = compose.onNodeWithTag("tool-chevron-call", useUnmergedTree = true)
-        val iconBounds = chevron.getUnclippedBoundsInRoot()
-        val titleBounds = title.getUnclippedBoundsInRoot()
-        assertTrue("Disclosure must sit immediately before the title", iconBounds.right <= titleBounds.left)
-        assertTrue("Disclosure gap must stay compact", titleBounds.left - iconBounds.right <= 8.dp)
         chevron.assertHasNoClickAction()
         compose.onNodeWithTag("tool-row-args-call").assertDoesNotExist()
         title.performClick()

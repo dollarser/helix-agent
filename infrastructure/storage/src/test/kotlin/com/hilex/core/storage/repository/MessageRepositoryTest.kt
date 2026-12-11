@@ -28,20 +28,34 @@ class MessageRepositoryTest {
         repository = MessageRepository(dao, contentStore, search, { it() }, { 42L })
     }
 
-    @Test fun manualEditRetainsOldContentAndUpdatesOnlyItsSearchProjection() {
-        val original = repository.append("user", "s", null, "USER", "TEXT", "before")
-        repository.append("answer", "s", null, "ASSISTANT", "TEXT", "unchanged answer")
-        val edited = repository.editUserText("s", "user", original.contentRef, "after", "evidence")
-        assertEquals("after", repository.readContent(edited))
-        assertEquals("before", repository.readContent(repository.resolve("evidence")))
-        assertEquals("SYSTEM", repository.resolve("evidence").role)
-        assertEquals("after", search.bodies.getValue("user").body)
-        assertEquals(setOf("user", "answer"), search.bodies.keys)
-        assertEquals(original.sequence, edited.sequence)
-        assertThrows(IllegalArgumentException::class.java) {
-            repository.editUserText("s", "user", original.contentRef, "stale", "stale-evidence")
-        }
-        assertEquals("after", repository.readContent(repository.resolve("user")))
+    @Test fun earlyResendReplacesEffectiveSuffixWithoutRewritingUnknownToolEvidence() {
+        repository.append("prefix", "s", "first", "USER", "TEXT", "keep")
+        val target = repository.append("target", "s", "unknown", "USER", "TEXT", "edit")
+        repository.append("tool", "s", "unknown", "TOOL", "TOOL_RESULT", "UNKNOWN")
+        repository.append("later", "s", "later-turn", "USER", "TEXT", "later")
+        repository.append("checkpoint", "s", null, "SYSTEM", "CONTEXT_CHECKPOINT_V1", "stale summary")
+        repository.reviseFrom("s", target.id, "request", repository.contentVersion(target))
+        repository.append("new", "s", "fresh-turn", "USER", "TEXT", "edited")
+        repository.append("late-result", "s", "unknown", "TOOL", "TOOL_RESULT", "late evidence")
+        assertEquals(listOf("prefix", "new"), repository.pageAfter("s", -1, 10).map { it.id })
+        assertEquals("edit", repository.readContent(repository.resolve(target.id)))
+        assertEquals("edited", search.bodies.getValue("new").body)
+        assertEquals("UNKNOWN", repository.readContent(repository.resolve("tool")))
+        assertEquals("unknown", repository.resolve("tool").turnId)
+        assertNull(repository.latestOfKind("s", "CONTEXT_CHECKPOINT_V1"))
+        assertThrows(IllegalArgumentException::class.java) { repository.reviseFrom("s", target.id, "another") }
+    }
+
+    @Test fun resendRefusesChangedContentForeignSessionAndNonUserTargetsWithoutChangingHistory() {
+        val target = repository.append("target", "s", "turn", "USER", "TEXT", "original")
+        repository.append("answer", "s", "turn", "ASSISTANT", "TEXT", "answer")
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { repository.reviseFrom("s", target.id, "r", "0".repeat(64)) }
+        assertThrows(IllegalArgumentException::class.java) { repository.reviseFrom("other", target.id, "r") }
+        assertThrows(IllegalArgumentException::class.java) { repository.reviseFrom("s", "answer", "r") }
+        assertNull(repository.resolve(target.id).supersededBy)
+        assertNull(repository.resolve("answer").supersededBy)
     }
 
     @Test fun visibleTextPublishesSearchAndActivityButProtocolDoesNot() {
@@ -155,40 +169,6 @@ class MessageRepositoryTest {
 
         override fun insert(message: MessageEntity) {
             rows += message
-        }
-
-        override fun replaceUserContent(
-            id: String,
-            sessionId: String,
-            expected: String?,
-            replacement: String,
-        ): Int {
-            val index =
-                rows.indexOfFirst {
-                    it.id == id && it.sessionId == sessionId && it.role == "USER" &&
-                        it.kind == "TEXT" &&
-                        it.supersededBy == null &&
-                        it.contentRef == expected
-                }
-            if (index < 0) return 0
-            rows[index] = rows[index].copy(contentRef = replacement)
-            return 1
-        }
-
-        override fun invalidateDerivedKind(
-            sessionId: String,
-            kind: String,
-            editId: String,
-        ) {
-            rows.replaceAll {
-                if (it.sessionId == sessionId && it.kind == kind &&
-                    it.supersededBy == null
-                ) {
-                    it.copy(supersededBy = editId)
-                } else {
-                    it
-                }
-            }
         }
 
         override fun retainedByKindAfter(

@@ -64,48 +64,6 @@ class MessageRepository(
             entity
         }
 
-    /** A trusted manual edit retains the prior body and atomically replaces its search projection. */
-    fun editUserText(
-        sessionId: String,
-        messageId: String,
-        expectedContent: String?,
-        content: String,
-        evidenceId: String,
-    ): MessageEntity =
-        contentStore.withPublication {
-            val original = resolve(messageId)
-            require(original.sessionId == sessionId && original.role == "USER" && original.kind == "TEXT")
-            require(dao.inspectionInputs(listOf(messageId)).isEmpty()) { "MESSAGE_EDIT_TARGET_INVALID" }
-            require(original.supersededBy == null && original.contentRef == expectedContent) { "MESSAGE_EDIT_CHANGED" }
-            require(content.isNotBlank())
-            val replacement = contentStore.write(content).toStorageString()
-            transaction {
-                check(dao.replaceUserContent(messageId, sessionId, expectedContent, replacement) == 1)
-                dao.insert(
-                    original.copy(
-                        id = evidenceId,
-                        role = "SYSTEM",
-                        kind = "MESSAGE_EDIT_EVIDENCE",
-                        sequence = dao.maxSequence(sessionId) + 1,
-                    ),
-                )
-                search.replace(
-                    MessageSearchEntity(messageId, sessionId, replacement, content, SearchText.fold(content)),
-                )
-                search.touch(sessionId, clock())
-            }
-            original.copy(contentRef = replacement)
-        }
-
-    /** Invalidates derived metadata only; callers use the fixed summary kind, never history/effects. */
-    fun invalidateDerivedKind(
-        sessionId: String,
-        kind: String,
-        editId: String,
-    ) {
-        dao.invalidateDerivedKind(sessionId, kind, editId)
-    }
-
     fun retainedByKindAfter(
         kind: String,
         afterId: String?,
@@ -160,14 +118,30 @@ class MessageRepository(
 
     fun latestAssistant(sessionId: String): MessageEntity? = dao.latestAssistant(sessionId)
 
+    /** Content identity for editor CAS; the UI never needs the serialized storage path. */
+    fun contentVersion(message: MessageEntity): String? = message.contentRef?.let { ContentRef.parse(it).sha256 }
+
+    fun revisionTarget(
+        sessionId: String,
+        messageId: String,
+        expectedVersion: String? = null,
+    ): MessageEntity? =
+        dao.byId(messageId)?.takeIf {
+            val sameVersion = expectedVersion == null || contentVersion(it).orEmpty() == expectedVersion
+            it.sessionId == sessionId && it.role == "USER" && it.kind == "TEXT" && it.supersededBy == null &&
+                sameVersion &&
+                dao.inspectionInputs(listOf(messageId)).isEmpty()
+        }
+
     /** Caller owns the transaction with replacement Turn creation; history is retained for audit. */
-    fun reviseLatest(
+    fun reviseFrom(
         sessionId: String,
         messageId: String,
         requestId: String,
+        expectedVersion: String? = null,
     ) {
-        val target = requireNotNull(dao.latestUser(sessionId)) { "REVISION_TARGET_CHANGED" }
-        require(target.id == messageId) { "REVISION_TARGET_CHANGED" }
+        val target =
+            requireNotNull(revisionTarget(sessionId, messageId, expectedVersion)) { "REVISION_TARGET_CHANGED" }
         dao.supersedeFrom(sessionId, target.sequence, requestId)
     }
 

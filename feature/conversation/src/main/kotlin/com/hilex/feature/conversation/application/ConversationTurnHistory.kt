@@ -36,7 +36,10 @@ data class ConversationSteeringTarget(
 enum class MessageRevisionAvailability { READY, TARGET_CHANGED, BUSY }
 
 interface ConversationTurnHistory {
-    fun turn(turnId: String): ConversationTurnStatus?
+    fun turn(
+        turnId: String,
+        runningModelCallId: String? = null,
+    ): ConversationTurnStatus?
 
     fun visibleObservationTarget(turnId: String): ConversationTurnStatus?
 
@@ -49,6 +52,7 @@ interface ConversationTurnHistory {
     fun revisionAvailability(
         sessionId: String,
         messageId: String,
+        expectedVersion: String? = null,
     ): MessageRevisionAvailability
 
     fun retrySource(

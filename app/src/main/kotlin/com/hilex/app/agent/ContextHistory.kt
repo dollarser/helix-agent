@@ -64,8 +64,7 @@ internal object ContextHistory {
             val page = storage.messages.pageAfter(sessionId, after, PAGE_SIZE)
             if (page.isEmpty()) break
             for (row in ContextCompaction.retained(page, checkpoint)) {
-                // Display copies have no independent model content or budget; the tool
-                // step owns the same response text and is materialized atomically.
+                // Tool progress and incomplete replies are visible only in the conversation.
                 if (displayCopy(row)) continue
                 val size = row.contentRef?.let { ContentRef.parse(it).size } ?: 0
                 if (size > MAX_BODY_BYTES - bytes || retained.size >= MAX_RETAINED_ROWS) {

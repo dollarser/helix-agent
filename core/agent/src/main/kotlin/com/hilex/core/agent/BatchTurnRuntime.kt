@@ -25,7 +25,16 @@ data class BatchTurnSnapshot(
     val modelStep: Int,
     val modelCallClosed: Boolean,
     val batchCalls: Map<String, BatchCallResolution>,
-)
+) {
+    fun requireSettledBatch(reviewCallIds: List<String>) {
+        require(phase == TurnState.RUNNING_TOOL && modelCallClosed)
+        require(batchCalls.isNotEmpty()) { "no active tool batch" }
+        require(batchCalls.values.none { it == BatchCallResolution.PENDING }) { "tool batch still has pending calls" }
+        require(batchCalls.filterValues { it == BatchCallResolution.UNKNOWN }.keys.toList() == reviewCallIds) {
+            "unaccounted unknown tool effects"
+        }
+    }
+}
 
 /** Immutable execution facts consumed by the Engine-owned durable terminal settlement. */
 data class TurnTerminalCheckpoint(
@@ -119,20 +128,16 @@ class BatchTurnRuntime(
     }
 
     fun parkForReview(reviewCallIds: List<String>) {
-        require(phase == TurnState.RUNNING_TOOL) { "review park requires RUNNING_TOOL, was $phase" }
-        require(modelCallClosed) { "review park requires the model call to be closed" }
-        require(batchCalls.values.none { it == BatchCallResolution.PENDING }) {
-            "review park requires every batch call settled"
-        }
-        val unknown = batchCalls.filterValues { it == BatchCallResolution.UNKNOWN }.keys.toList()
-        require(unknown == reviewCallIds) { "review call identities must match the UNKNOWN batch slots" }
+        require(reviewCallIds.isNotEmpty())
+        snapshot().requireSettledBatch(reviewCallIds)
         phase = TurnState.NEEDS_REVIEW
     }
 
-    fun advanceModelCall(nextModelCallId: String) {
-        require(batchCalls.isNotEmpty()) { "no active tool batch" }
-        require(batchCalls.values.none { it == BatchCallResolution.PENDING }) { "tool batch still has pending calls" }
-        require(batchCalls.values.none { it == BatchCallResolution.UNKNOWN }) { "tool batch has unknown side effects" }
+    fun advanceModelCall(
+        nextModelCallId: String,
+        reviewCallIds: List<String> = emptyList(),
+    ) {
+        snapshot().requireSettledBatch(reviewCallIds)
         require(nextModelCallId.isNotBlank()) { "nextModelCallId must not be blank" }
         phase = TurnState.WAITING_MODEL
         modelCallId = nextModelCallId

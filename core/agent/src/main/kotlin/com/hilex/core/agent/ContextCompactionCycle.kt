@@ -53,8 +53,6 @@ interface ContextCompactionCycle {
         decision: ModelStreamTerminal,
         journal: AgentTurnJournal,
         nextId: String,
-        notice: String,
-        unchangedNotice: String,
     ): ModelStreamTerminal?
 }
 

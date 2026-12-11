@@ -26,6 +26,7 @@ internal fun toolPayloadLabels(): (String) -> String {
             "enabled" to stringResource(R.string.tool_field_enabled),
             "entries" to stringResource(R.string.tool_field_entries),
             "nodes" to stringResource(R.string.tool_field_nodes),
+            "hasMore" to stringResource(R.string.tool_field_has_more),
             "truncated" to stringResource(R.string.tool_field_truncated),
             "observationStatus" to stringResource(R.string.tool_field_observation),
             "yes" to stringResource(R.string.approval_yes),

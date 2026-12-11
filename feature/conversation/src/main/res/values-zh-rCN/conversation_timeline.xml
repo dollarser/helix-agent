@@ -14,8 +14,6 @@
     <string name="knowledge_save_reply">保存为笔记</string>
     <string name="knowledge_confirm_save_reply">将这条回复保存为笔记？</string>
     <string name="message_edit_action">编辑</string>
-    <string name="message_edit_stale_reply">此回复基于编辑前的消息生成，未重新生成。</string>
-    <string name="message_edit_history_unavailable">历史编辑标记暂不可用，请核对回复所依据的消息。</string>
     <string name="chat_ledger_empty">本会话尚未生成任务清单。Hilex 创建清单后会在这里显示进度。</string>
     <string name="session_fork_action">从这里新建分支</string>
     <string name="disclosure_title">数据外发审批</string>
@@ -181,7 +179,6 @@
     <string name="turn_notice_interrupted">任务已中断。</string>
     <string name="turn_notice_unknown">部分操作结果待确认。</string>
     <string name="turn_notice_inspection_unavailable">未能完成结果核查。</string>
-    <string name="turn_notice_details">查看详情</string>
     <string name="run_metrics_title">运行详情</string>
     <string name="tool_content_full">查看完整内容</string>
     <string name="tool_content_loading">正在读取内容…</string>
@@ -204,6 +201,7 @@
     <string name="tool_field_enabled">已启用</string>
     <string name="tool_field_entries">条目</string>
     <string name="tool_field_nodes">界面内容</string>
+    <string name="tool_field_has_more">还有更多结果</string>
     <string name="tool_field_truncated">内容不完整</string>
     <string name="tool_field_observation">观察状态</string>
     <string name="tool_field_empty">无条目</string>

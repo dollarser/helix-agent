@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="message_edit_title">Edit message</string>
-    <string name="message_edit_note">Only this message changes. Later replies and executed actions remain; no branch, send or regeneration is started.</string>
-    <string name="message_edit_unavailable">Could not save the edit. Your text is retained. Check the message and task state, then retry.</string>
-    <string name="message_edit_busy">Wait for current work and pending inputs to finish before saving history edits.</string>
+    <string name="message_edit_note">Resend starts a new reply from this message. Later messages leave the current conversation history. Actions already taken may still have effects.</string>
+    <string name="message_edit_resend">Edit and resend</string>
+    <string name="message_edit_materials">Resending sends the edited text only. Original attachments, references and skill selections are excluded.</string>
+    <string name="message_edit_resend_failed">Could not resend. Check the model selection and conversation status.</string>
+    <string name="message_edit_unavailable">Could not open this message. Close the editor and select the message again.</string>
+    <string name="message_edit_busy">Wait for current work and pending inputs to finish before resending.</string>
     <string name="message_edit_conflict">The original message changed. Other edits were not overwritten. Cancel and reopen to review.</string>
 </resources>

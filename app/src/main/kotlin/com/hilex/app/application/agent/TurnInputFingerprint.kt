@@ -21,6 +21,7 @@ internal object TurnInputFingerprint {
         revisedMessageId: String? = null,
         regenerateMessageId: String? = null,
         recoveryFromTurnId: String? = null,
+        revisionContentVersion: String? = null,
     ): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(text.orEmpty().toByteArray(Charsets.UTF_8))
@@ -43,6 +44,10 @@ internal object TurnInputFingerprint {
         if (revisedMessageId != null) {
             digest.update("revision:".toByteArray(Charsets.UTF_8))
             digest.update(revisedMessageId.toByteArray(Charsets.UTF_8))
+            revisionContentVersion?.let {
+                digest.update(SEPARATOR)
+                digest.update(it.toByteArray(Charsets.UTF_8))
+            }
         }
         if (regenerateMessageId != null) {
             digest.update("regenerate:".toByteArray(Charsets.UTF_8))

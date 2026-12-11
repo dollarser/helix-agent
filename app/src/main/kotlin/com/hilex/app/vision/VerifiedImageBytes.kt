@@ -18,20 +18,20 @@ internal object VerifiedImageBytes {
         require(mediaType in VisionLimits.NORMALIZED_MEDIA_TYPES) { "Image media type is unsupported" }
         require(sha256.length == 64 && sha256.all { it in "0123456789abcdef" }) { "Invalid image hash" }
         checkActive()
-        val buffer = ByteArray(size.toInt() + 1)
+        val bytes = ByteArray(size.toInt())
         var count = 0
         open().use { input ->
-            while (count < buffer.size) {
+            while (count < bytes.size) {
                 checkActive()
-                val read = input.read(buffer, count, minOf(8192, buffer.size - count))
+                val read = input.read(bytes, count, minOf(8192, bytes.size - count))
                 if (read < 0) break
                 require(read > 0) { "Image reader made no progress" }
                 count += read
             }
+            checkActive()
+            require(count == bytes.size && input.read() == -1) { "Image size changed" }
         }
-        require(count.toLong() == size) { "Image size changed" }
         checkActive()
-        val bytes = buffer.copyOf(count)
         val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         require(actual == sha256) { "Image hash changed" }
         require(ContentProbe.probeBytes(bytes, size).mimeType == mediaType) { "Image media type changed" }

@@ -6,7 +6,6 @@ import com.hilex.app.agent.ContextCompaction
 import com.hilex.app.chat.BudgetContinuation
 import com.hilex.app.chat.ChatTimelineOrder
 import com.hilex.app.chat.GoalSummaryQuery
-import com.hilex.app.chat.MessageEditHistory
 import com.hilex.app.chat.ModelFailureLabels
 import com.hilex.app.chat.UserQuestionService
 import com.hilex.app.infrastructure.agent.AutomaticRecoveryPolicy
@@ -118,8 +117,15 @@ internal class RoomConversationHistoryReader(
         hasOlder: Boolean,
         includeTimeline: Boolean = true,
     ): ConversationHistorySnapshot {
-        val turns = storage.turns.byIds(history.mapNotNull { it.turnId })
+        val detached =
+            if (includeTimeline && request.through == Long.MAX_VALUE) {
+                storage.toolCallReviews.supersededUnresolvedTurns(sessionId)
+            } else {
+                emptyList()
+            }
         val superseded = storage.messages.supersededTurns(sessionId)
+        val turnIds = history.mapNotNull { it.turnId }.filterNot(superseded::contains) + detached
+        val turns = storage.turns.byIds(turnIds)
         val liveTurns =
             storage.turns.byIds(request.liveTurnIds.toList()).filter {
                 it.sessionId == sessionId && it.id !in superseded
@@ -131,7 +137,6 @@ internal class RoomConversationHistoryReader(
             sessionId = sessionId,
             messages = history.map { message(sessionId, it, it.id in recoveryPrompts) },
             hasOlderMessages = hasOlder,
-            editRanges = editRanges(sessionId),
             turnStates = turns.associate { it.id to it.state },
             notices = turns.associate { it.id to notice(it) },
             tools =
@@ -156,7 +161,9 @@ internal class RoomConversationHistoryReader(
     ): ConversationMessageSnapshot {
         val visibility =
             when (if (recoveryPrompt) RecoveryInspectionIdentity.PROMPT_KIND else row.kind) {
-                ContextCompaction.KIND, ChatHistoryBuilder.KIND_TOOL_CALLS,
+                ContextCompaction.KIND -> ConversationMessageVisibility.COMPACTION_CHECKPOINT
+
+                ChatHistoryBuilder.KIND_TOOL_CALLS,
                 ChatHistoryBuilder.KIND_TOOL_RESULT, UserQuestionService.KIND, RecoveryInspectionIdentity.PROMPT_KIND,
                 -> ConversationMessageVisibility.HIDDEN
 
@@ -164,12 +171,7 @@ internal class RoomConversationHistoryReader(
 
                 else -> ConversationMessageVisibility.CONVERSATION
             }
-        val visible =
-            visibility != ConversationMessageVisibility.HIDDEN &&
-                (
-                    row.role in setOf("USER", "ASSISTANT") ||
-                        (row.role == "SYSTEM" && visibility == ConversationMessageVisibility.INPUT_RECOVERY_NOTICE)
-                )
+        val visible = visibility.showsText(row.role)
         val references =
             if (visible) {
                 storage.sessionInputs
@@ -222,15 +224,6 @@ internal class RoomConversationHistoryReader(
             ) +
             original.substring(prefix.length)
     }
-
-    private fun editRanges(sessionId: String): List<LongRange>? =
-        try {
-            MessageEditHistory.read(storage, sessionId)
-        } catch (_: java.io.IOException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
 
     private fun notice(turn: TurnEntity): ConversationNoticeSnapshot {
         val row =
