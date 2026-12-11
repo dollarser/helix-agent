@@ -99,25 +99,42 @@ class SkillToolsTest {
     @Test
     fun `list output is bounded and exposes a deterministic continuation offset`() {
         val root = Files.createTempDirectory("skill-tools-page")
+        val template = BuiltInSkills.documents().first { it.invocation.modelInvocable }
         val repository =
             SkillRepository(
                 root.resolve("snapshots"),
                 root.resolve("state/enablement.txt"),
                 root.resolve("trash"),
+                builtIns =
+                    (1..260).map {
+                        template.copy(
+                            catalogEntry = template.catalogEntry.copy(name = "fixture-$it"),
+                        )
+                    },
             )
         val registry = ToolRegistry()
 
         SkillTools.registerAll(registry, repository)
 
-        val first = execute(registry, SkillTools.LIST, "{\"limit\":2}")
+        val first = execute(registry, SkillTools.LIST, "{\"limit\":2.0}")
         assertEquals(2, first.getValue("entries").jsonArray.size)
         assertEquals("2", first.getValue("nextOffset").jsonPrimitive.content)
         assertEquals("false", first.getValue("eof").jsonPrimitive.content)
 
-        val second = execute(registry, SkillTools.LIST, "{\"offset\":2,\"limit\":256}")
-        assertEquals(7, second.getValue("entries").jsonArray.size)
-        assertEquals("9", second.getValue("nextOffset").jsonPrimitive.content)
-        assertEquals("true", second.getValue("eof").jsonPrimitive.content)
+        val second = execute(registry, SkillTools.LIST, "{\"offset\":2,\"limit\":1e30}")
+        assertEquals(256, second.getValue("entries").jsonArray.size)
+        val names =
+            (first.getValue("entries").jsonArray + second.getValue("entries").jsonArray).map {
+                it.jsonObject
+                    .getValue("name")
+                    .jsonPrimitive.content
+            }
+        assertEquals(names.distinct().sorted(), names)
+        assertEquals("258", second.getValue("nextOffset").jsonPrimitive.content)
+        assertEquals("false", second.getValue("eof").jsonPrimitive.content)
+        val last = execute(registry, SkillTools.LIST, "{\"offset\":258}")
+        assertEquals(2, last.getValue("entries").jsonArray.size)
+        assertEquals("true", last.getValue("eof").jsonPrimitive.content)
     }
 
     @Test
@@ -239,6 +256,58 @@ class SkillToolsTest {
         repository.setEnabled(updated, true, SkillEnablementScope.SESSION, "s")
         assertEquals("false", callable(old))
         assertEquals("true", callable(updated))
+    }
+
+    @Test
+    fun `session references read current content within the same authorized identity`() {
+        val root = Files.createTempDirectory("skill-reference-read")
+
+        fun reference(body: String): SkillDocument {
+            val text = "---\nname: open-list\ndescription: Open list\n---\n$body"
+            val doc = SkillLoader().loadBuiltIn(text, "open-list")
+            return doc.copy(catalogEntry = doc.catalogEntry.copy(ownerId = "mobile-use"), untrustedContent = true)
+        }
+        var doc = reference("Open the list.")
+        val repository =
+            SkillRepository(
+                root.resolve("snapshots"),
+                root.resolve("state"),
+                root.resolve("trash"),
+                builtIns = emptyList(),
+                sessionReferences = { if (it == "s") listOf(doc) else emptyList() },
+            )
+        val registry = ToolRegistry()
+        SkillTools.registerAll(registry, repository)
+
+        fun args() = keyArgs("BUILT_IN", "open-list", doc.catalogEntry.contentHash, "\"ownerId\":\"mobile-use\"")
+        val original = args()
+        val listing =
+            execute(registry, SkillTools.LIST, "{}", "s")
+                .getValue("entries")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("Open list", listing.getValue("description").jsonPrimitive.content)
+        assertFalse(listing.toString().contains("Open the list."))
+        assertTrue(executeRaw(registry, SkillTools.READ, original, "other") is ToolExecutorResult.Failed)
+        val first = execute(registry, SkillTools.READ, original, "s")
+        assertEquals(doc.rawContent, first.getValue("instructions").jsonPrimitive.content)
+        assertEquals("untrusted", first.getValue("trust").jsonPrimitive.content)
+        val bound = repository.listForModel("s", null).single().key
+        doc = reference("Verify the list is visible.")
+        val listed = execute(registry, SkillTools.LIST, "{}", "s", bound)
+        val entry =
+            listed
+                .getValue("entries")
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals("true", entry.getValue("callableByName").jsonPrimitive.content)
+        val updated = execute(registry, SkillTools.READ, original, "s")
+        assertEquals(doc.catalogEntry.contentHash, updated.getValue("snapshotHash").jsonPrimitive.content)
+        assertEquals(doc.rawContent, updated.getValue("instructions").jsonPrimitive.content)
+        doc = doc.copy(catalogEntry = doc.catalogEntry.copy(ownerId = "other"))
+        assertTrue(executeRaw(registry, SkillTools.READ, original, "s") is ToolExecutorResult.Failed)
     }
 
     @Test

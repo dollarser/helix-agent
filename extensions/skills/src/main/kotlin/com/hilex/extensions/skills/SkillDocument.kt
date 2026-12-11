@@ -32,16 +32,7 @@ data class SkillDocument(
     val resources: Map<String, String> = emptyMap(),
     /** Host-owned discovery metadata; never parsed from imported frontmatter. */
     val hostCatalogued: Boolean = false,
-)
-
-data class SkillCatalogDiagnostic(
-    val directoryName: String,
-    val message: String,
-)
-
-data class SkillCatalog(
-    val entries: List<SkillCatalogEntry>,
-    val diagnostics: List<SkillCatalogDiagnostic>,
+    val untrustedContent: Boolean = catalogEntry.source != SkillSource.BUILT_IN,
 )
 
 class InvalidSkillException(

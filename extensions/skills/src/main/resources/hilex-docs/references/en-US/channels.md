@@ -1,0 +1,7 @@
+# Channels and preview status
+
+This guide covers the consumer and developer builds of the development preview. Their final store distribution depends on the release record. The consumer build provides Standard capabilities. The developer build provides Pro capabilities, including the PRoot terminal and experimental subscription adapters. The installed build determines the channel, with no in-app tier switch. Standard is the intended complete store-facing product. Check the distribution record for the actual release channel and signer. Session approval, Android permissions, directory access, Root or Shizuku grants and service accounts are separate. Availability depends on the APK, device and grants. The runtime is prepared on first use.
+
+Preview upgrades may discard older data. Save important content separately before a preview upgrade. If the database is incompatible, Hilex shows which records must be rebuilt and asks you to confirm. The database stays closed until you explicitly confirm the reset. A reset clears the affected conversations, settings and other database records. Runtime, workspace and model files are outside the database. Diagnostic exports cannot restore all app data.
+
+The Pro Linux environment shares the app UID, data access and network permissions. PRoot provides no security isolation from the app. Keep sensitive data there only when you intend that access. Removing the runtime deletes its software and job records. Workspace files are outside the removal scope.

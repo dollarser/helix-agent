@@ -105,7 +105,24 @@ class SkillImportServiceTest {
         assertEquals(1, staged.preview.scripts.size)
         assertEquals(2, staged.preview.resources.size)
         assertEquals(4, staged.preview.files.size)
-        assertEquals(64, staged.preview.snapshotHash.length)
+        assertEquals("a5e8d015881cec7b188a44925aaba0708e0dc90996caca23b3acca55db86f46b", staged.preview.snapshotHash)
+        assertEquals(
+            "83ca68be6227af2feb15f227485ed18aff8ecae99416a4bd6df3be1b5e8059b4",
+            staged.preview.files
+                .single { it.relativePath == "references/guide.md" }
+                .sha256,
+        )
+        val bundled =
+            SkillLoader().loadBuiltIn(
+                Files.readString(source.resolve("SKILL.md")),
+                "review-skill",
+                mapOf(
+                    "scripts/run.sh" to "echo safe",
+                    "references/guide.md" to "guide",
+                    "assets/template.txt" to "template",
+                ),
+            )
+        assertEquals(staged.preview.snapshotHash, bundled.catalogEntry.contentHash)
         assertTrue(Files.exists(source.resolve("SKILL.md")))
 
         val snapshot = service.commit(staged, roots.installed)
@@ -315,6 +332,36 @@ class SkillImportServiceTest {
                 ),
             )
         assertThrows(InvalidSkillImportException::class.java) { ratioLimited.stageZip(fractionalArchive) }
+    }
+
+    @Test
+    fun `directory import requires a root manifest and does not scan child skills`() {
+        val roots = roots()
+        skillDirectory(roots.source, "nested", body = "body")
+        val service = SkillImportService(roots.staging)
+
+        assertThrows(InvalidSkillImportException::class.java) { service.stageDirectory(roots.source) }
+        Files.list(roots.staging).use { assertEquals(0L, it.count()) }
+    }
+
+    @Test
+    fun `directory import rejects linked roots and manifests without leaving staging files`() {
+        val roots = roots()
+        val original = skillDirectory(roots.source, "example", body = "body")
+        val parent = Files.createDirectory(roots.source.resolve("links"))
+        val link = parent.resolve("example")
+        val service = SkillImportService(roots.staging)
+        try {
+            Files.createSymbolicLink(link, original)
+        } catch (_: UnsupportedOperationException) {
+            assumeTrue("Symbolic links are not supported", false)
+        }
+        assertThrows(InvalidSkillImportException::class.java) { service.stageDirectory(link) }
+        Files.delete(link)
+        Files.createDirectory(link)
+        Files.createSymbolicLink(link.resolve("SKILL.md"), original.resolve("SKILL.md"))
+        assertThrows(InvalidSkillImportException::class.java) { service.stageDirectory(link) }
+        Files.list(roots.staging).use { assertEquals(0L, it.count()) }
     }
 
     @Test

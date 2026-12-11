@@ -78,7 +78,7 @@ class HilexDocsDeviceTest {
         val sections = manifestJson.getValue("sections").jsonArray.map { it.jsonObject }
         val channels = sections.single { it.getValue("id").jsonPrimitive.content == "channels" }
         val sectionPath = channels.getValue("path").jsonPrimitive.content
-        val index = readResource(source, name, snapshotHash, "references/index.md")
+        val index = readResource(source, name, snapshotHash, "references/en-US/index.md")
         assertTrue(index.contains("| channels |"))
         val chapter = readResource(source, name, snapshotHash, sectionPath)
         assertTrue(chapter.startsWith("# Channels and preview status"))
@@ -87,15 +87,28 @@ class HilexDocsDeviceTest {
         assertTrue(chinese.contains("授权仅属于当前 Hilex 对话"))
         assertTrue(chinese.contains("只有手动撤销结束授权"))
 
-        val mediaPath = "references/ffmpeg.md"
+        val mediaPath = "references/en-US/ffmpeg.md"
         assertTrue(index.contains(mediaPath))
-        assertTrue(readResource(source, name, snapshotHash, "references/index.zh-CN.md").contains(mediaPath))
-        val guestGuide =
-            app.assets
-                .open("runtime/media/USAGE.md")
-                .bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
-        assertEquals(guestGuide, readResource(source, name, snapshotHash, mediaPath))
+        val translatedMediaPath =
+            sections
+                .single { it.getValue("id").jsonPrimitive.content == "ffmpeg" }
+                .getValue("translations")
+                .jsonObject
+                .getValue("zh-CN")
+                .jsonPrimitive.content
+        assertTrue(readResource(source, name, snapshotHash, "references/zh-CN/index.md").contains(translatedMediaPath))
+        for (path in listOf(mediaPath, translatedMediaPath)) {
+            val page = readResource(source, name, snapshotHash, path)
+            assertTrue(page.contains("/data/hilex-media/bin/README.md"))
+            val manual =
+                app.assets
+                    .open("runtime/media/README.md")
+                    .bufferedReader()
+                    .use { it.readText() }
+            assertTrue(manual.contains("ffmpeg -h full"))
+            assertTrue(manual.contains("-fps_mode passthrough"))
+            assertTrue(manual != page)
+        }
 
         val unknown =
             invokeRaw(
@@ -104,7 +117,7 @@ class HilexDocsDeviceTest {
                     put("source", source)
                     put("name", name)
                     put("snapshotHash", snapshotHash)
-                    put("path", "references/sections/not-a-real-section.md")
+                    put("path", "references/en-US/not-a-real-section.md")
                 },
             )
         assertTrue(unknown is ToolExecutorResult.Failed)

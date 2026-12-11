@@ -2,16 +2,15 @@ package com.hilex.app.skills
 
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
-import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -19,7 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** One bounded read-only guide journey against the explicitly selected local model server. */
+/** Read-only guide journey with the signed-in built-in model. */
 class HilexDocsLiveModelDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val c get() = app.appContainer
@@ -28,29 +27,12 @@ class HilexDocsLiveModelDeviceTest {
     @Suppress("LongMethod") // Keep the bounded live-model journey and its cleanup in one test.
     fun discoversReadsCitesVersionAndBoundsAnUnmatchedQuestion() =
         runBlocking {
-            val args =
-                androidx.test.platform.app.InstrumentationRegistry
-                    .getArguments()
-            val port = requireNotNull(args.getString("hilexDocsPort")).toInt()
-            val model = requireNotNull(args.getString("hilexDocsModel"))
-            require(model == "Qwen3.8-27B")
-            val provider =
-                c.providerService.create(
-                    ProviderDraft(
-                        "generic-openai",
-                        "Hilex Docs acceptance fixture",
-                        ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                        NormalizedEndpoint.parse("http://127.0.0.1:$port/v1"),
-                        model,
-                        "{}",
-                        false,
-                    ),
-                    null,
-                )
+            requireLiveEvaluation()
+            val model = BuiltInModel.MODEL_ID
+            val provider = builtInEvaluationProvider()
 
             var session: String? = null
             try {
-                check(c.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
                 session = c.chatService.createSession("Hilex docs acceptance", provider, model)
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 4096))
@@ -100,19 +82,16 @@ class HilexDocsLiveModelDeviceTest {
                         }.getOrNull()
                     }
                 assertTrue("manifest was not read: $paths", "references/manifest.json" in paths)
-                assertTrue("index was not read: $paths", "references/index.md" in paths)
+                assertTrue("index was not read: $paths", "references/en-US/index.md" in paths)
                 assertTrue(
                     "unexpected or unbounded resource read: $paths",
                     paths.all {
                         it in
                             setOf(
                                 "references/manifest.json",
-                                "references/index.md",
-                                "references/sections/index.md",
-                                "references/sections/channels.md",
-                                "references/sections/getting-started.md",
-                                "sections/channels.md",
-                                "sections/getting-started.md",
+                                "references/en-US/index.md",
+                                "references/en-US/channels.md",
+                                "references/en-US/getting-started.md",
                             )
                     },
                 )
@@ -138,7 +117,7 @@ class HilexDocsLiveModelDeviceTest {
                             .jsonObject["path"]
                             ?.jsonPrimitive
                             ?.content ==
-                            "references/index.md" &&
+                            "references/en-US/index.md" &&
                             c.storage.toolResults
                                 .byToolCall(it.callId)
                                 ?.status == "SUCCEEDED"
@@ -152,7 +131,7 @@ class HilexDocsLiveModelDeviceTest {
                             .jsonObject["path"]
                             ?.jsonPrimitive
                             ?.content ==
-                            "references/sections/channels.md" &&
+                            "references/en-US/channels.md" &&
                             c.storage.toolResults
                                 .byToolCall(it.callId)
                                 ?.status == "SUCCEEDED"
@@ -188,7 +167,6 @@ class HilexDocsLiveModelDeviceTest {
                 c.chatService.stop()
                 c.chatService.closeSession()
                 session?.let { c.privacyDeletionService.deleteSession(it) }
-                c.providerService.delete(provider)
             }
         }
 }

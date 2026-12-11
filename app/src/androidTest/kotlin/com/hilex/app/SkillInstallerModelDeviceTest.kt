@@ -3,12 +3,11 @@ package com.hilex.app
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.finishOwnedSkillModelRun
-import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.NormalizedEndpoint
-import com.hilex.core.model.ProviderProtocol
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
@@ -31,36 +30,19 @@ class SkillInstallerModelDeviceTest {
         runBlocking {
             val arguments = InstrumentationRegistry.getArguments()
             assumeTrue(arguments.getString("skillInstallerModel") == "true")
-            val model = requireNotNull(arguments.getString("model"))
+            val model = BuiltInModel.MODEL_ID
             val app = ApplicationProvider.getApplicationContext<HelixApplication>()
             val container = app.appContainer
             val name = "install-model-${java.util.UUID.randomUUID()}"
             val directory = app.filesDir.toPath().resolve("workspaces/app/work/skills/$name")
             Files.createDirectories(directory)
             val path = "scope:app:work/skills/$name"
-            val draft =
-                ProviderDraft(
-                    null,
-                    "Skill Creator evaluation",
-                    ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
-                    NormalizedEndpoint.parse("http://10.0.2.2:30008/v1"),
-                    model,
-                    "{}",
-                    false,
-                )
             val chat = container.chatService
             val previousSession = chat.screen.value.openSessionId
-            var provider: String? = null
             var session: String? = null
             try {
-                val ownedProvider = container.providerService.create(draft, null)
-                provider = ownedProvider
-                check(
-                    container.providerService.runConnectionTest(
-                        ownedProvider,
-                    ) is com.hilex.provider.api.ProbeOutcome.Ok,
-                )
-                val ownedSession = chat.createSession("Skill Creator evaluation", ownedProvider, model)
+                val provider = builtInEvaluationProvider()
+                val ownedSession = chat.createSession("Skill Creator evaluation", provider, model)
                 container.storage.requireSessionApproval(ownedSession)
                 session = ownedSession
                 val budgets = TurnBudgets(maxOutputTokens = 32768)
@@ -76,7 +58,7 @@ class SkillInstallerModelDeviceTest {
                 awaitCreatedDraft(container, ownedSession, path)
                 assertEquals(name, requireNotNull(container.skillAuthoringService).preview(path).name)
             } finally {
-                finishOwnedSkillModelRun(container, session, provider, directory, name, previousSession)
+                finishOwnedSkillModelRun(container, session, directory, name, previousSession)
             }
         }
 

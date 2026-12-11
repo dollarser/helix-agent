@@ -6,7 +6,6 @@ import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NoCancellation
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolVersion
-import com.hilex.extensions.skills.SkillCatalogLoader
 import com.hilex.extensions.skills.SkillKey
 import com.hilex.extensions.skills.SkillSource
 import com.hilex.extensions.skills.SkillTools
@@ -46,10 +45,9 @@ class SkillToolsDeviceTest {
         var key: SkillKey? = null
         try {
             val source = createSource(root, name)
-            val catalog = SkillCatalogLoader().scan(root, SkillSource.USER_IMPORTED)
-            assertEquals(listOf(name), catalog.entries.map { it.name })
-            assertTrue(catalog.diagnostics.isEmpty())
             val staged = container.skillImportService.stageDirectory(source)
+            assertEquals(name, staged.preview.name)
+            assertEquals(SkillSource.USER_IMPORTED, staged.preview.source)
             val snapshot = container.skillImportService.commit(staged, installedRoot)
             val installed = container.skillRepository.registerSnapshot(snapshot)
             key = installed

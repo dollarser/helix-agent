@@ -1,0 +1,95 @@
+{
+  "locale": "en-US",
+  "locales": [
+    "en-US",
+    "zh-CN"
+  ],
+  "indexes": {
+    "en-US": "references/en-US/index.md",
+    "zh-CN": "references/zh-CN/index.md"
+  },
+  "sourceKind": "bundled-user-guide",
+  "sections": [
+    {
+      "id": "getting-started",
+      "title": "Getting started",
+      "path": "references/en-US/getting-started.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/getting-started.md"
+      }
+    },
+    {
+      "id": "channels",
+      "title": "Channels and preview status",
+      "path": "references/en-US/channels.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/channels.md"
+      }
+    },
+    {
+      "id": "permissions",
+      "title": "Permissions, approval and privacy",
+      "path": "references/en-US/permissions.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/permissions.md"
+      }
+    },
+    {
+      "id": "mobile-use",
+      "title": "Mobile Use",
+      "path": "references/en-US/mobile-use.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/mobile-use.md"
+      }
+    },
+    {
+      "id": "skills-connectors",
+      "title": "Skills, plugins and MCP",
+      "path": "references/en-US/skills-connectors.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/skills-connectors.md"
+      }
+    },
+    {
+      "id": "files-memory",
+      "title": "Files, projects and memory",
+      "path": "references/en-US/files-memory.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/files-memory.md"
+      }
+    },
+    {
+      "id": "documents",
+      "title": "Read documents, edit Office files and export PDF",
+      "path": "references/en-US/documents.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/documents.md"
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "title": "Edit video and audio with FFmpeg in Hilex Pro",
+      "path": "references/en-US/ffmpeg.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/ffmpeg.md"
+      }
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "path": "references/en-US/troubleshooting.md",
+      "status": "implemented",
+      "translations": {
+        "zh-CN": "references/zh-CN/troubleshooting.md"
+      }
+    }
+  ]
+}

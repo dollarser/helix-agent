@@ -62,27 +62,40 @@ class SkillLoader {
     ): SkillDocument {
         val bytes = content.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_SKILL_BYTES) { "SKILL.md exceeds the byte limit" }
-        val document = parse(bytes, name, SkillSource.BUILT_IN, true)
-        if (resources.isEmpty()) return document
+        return parse(bytes, name, SkillSource.BUILT_IN, true, resources)
+    }
+
+    /** Mutable host references use standard metadata, not invocation fields or bundled resource declarations. */
+    fun loadReference(
+        content: String,
+        name: String,
+    ): SkillDocument {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_SKILL_BYTES) invalid("Skill exceeds the byte limit")
+        return parse(bytes, name, SkillSource.BUILT_IN, true, referenceOnly = true)
+    }
+
+    private fun packageHash(
+        manifest: ByteArray,
+        sortedResources: Map<String, String>,
+    ): String {
         val limits = SkillImportLimits()
-        require(resources.size + 1 <= limits.maxFiles) { "Skill contains too many resources" }
-        var total = bytes.size.toLong()
-        val frozen = java.util.Collections.unmodifiableMap(resources.toSortedMap())
-        frozen.forEach { (path, text) ->
+        var total = manifest.size.toLong()
+        val digest = MessageDigest.getInstance("SHA-256")
+        // SKILL.md sorts before all allowed resource roots (assets, references, scripts).
+        digest.skillFileHeader(SKILL_FILE_NAME, total)
+        digest.update(manifest)
+        sortedResources.forEach { (path, text) ->
             skillResourceParts(path)
-            val size = text.toByteArray(Charsets.UTF_8).size.toLong()
+            val member = text.toByteArray(Charsets.UTF_8)
+            val size = member.size.toLong()
             require(size <= limits.maxSingleFileBytes) { "Skill resource exceeds the single-file limit" }
             total += size
             require(total <= limits.maxTotalBytes) { "Skill exceeds the total size limit" }
-        }
-        val digest = MessageDigest.getInstance("SHA-256")
-        (frozen + (SKILL_FILE_NAME to content)).toSortedMap().forEach { (path, text) ->
-            val member = text.toByteArray(Charsets.UTF_8)
-            digest.skillFileHeader(path, member.size.toLong())
+            digest.skillFileHeader(path, size)
             digest.update(member)
         }
-        val hash = digest.digest().joinToString("") { "%02x".format(it) }
-        return document.copy(catalogEntry = document.catalogEntry.copy(contentHash = hash), resources = frozen)
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Validate an already bounded package member with exactly the ordinary Skill contract. */
@@ -99,6 +112,8 @@ class SkillLoader {
         directoryName: String,
         source: SkillSource,
         requireDirectoryNameMatch: Boolean,
+        resources: Map<String, String> = emptyMap(),
+        referenceOnly: Boolean = false,
     ): SkillDocument {
         val content = decodeUtf8(bytes)
         if ('\u0000' in content) {
@@ -106,6 +121,9 @@ class SkillLoader {
         }
         val sections = splitFrontmatter(content)
         val frontmatter = parseFrontmatter(sections.frontmatter)
+        if (referenceOnly && (frontmatter.keys != setOf("name", "description") || sections.body.isBlank())) {
+            invalid("A reference requires only name and description metadata and a nonempty body")
+        }
         val name = validateName(requiredString(frontmatter, "name"), directoryName, requireDirectoryNameMatch)
         val description = requiredString(frontmatter, "description")
         if (description.isBlank() || description.length > MAX_DESCRIPTION_LENGTH) {
@@ -119,13 +137,21 @@ class SkillLoader {
         val knownFields = setOf("name", "description", "license", "compatibility", "metadata", "allowed-tools")
         val additionalFields = frontmatter.filterKeys { it !in knownFields }
 
+        val invocation = SkillInvocationPolicy.parse(frontmatter)
+        val frozen =
+            if (resources.isEmpty()) {
+                emptyMap()
+            } else {
+                require(resources.size < SkillImportLimits().maxFiles) { "Skill contains too many resources" }
+                java.util.Collections.unmodifiableMap(resources.toSortedMap())
+            }
         return SkillDocument(
             catalogEntry =
                 SkillCatalogEntry(
                     name = name,
                     description = description,
                     source = source,
-                    contentHash = sha256(bytes),
+                    contentHash = if (frozen.isEmpty()) sha256(bytes) else packageHash(bytes, frozen),
                 ),
             rawContent = content,
             body = sections.body,
@@ -134,7 +160,9 @@ class SkillLoader {
             metadata = metadata,
             allowedTools = allowedTools,
             additionalFields = additionalFields,
-            invocation = SkillInvocationPolicy.parse(frontmatter),
+            invocation = if (referenceOnly) SkillInvocationPolicy(userInvocable = false) else invocation,
+            resources = frozen,
+            untrustedContent = referenceOnly || source != SkillSource.BUILT_IN,
         )
     }
 

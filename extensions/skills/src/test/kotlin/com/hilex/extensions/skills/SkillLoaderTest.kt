@@ -189,9 +189,4 @@ class SkillLoaderTest {
         ---
         # Body
         """.trimIndent() + "\n"
-
-    companion object {
-        // Fixture semantics pinned to the Agent Skills repository revision reviewed for HXA-074.
-        const val OFFICIAL_FIXTURE_REVISION = "69ef37e9424c0a7ea9dd2293b559e43ec8176379"
-    }
 }

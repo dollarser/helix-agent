@@ -36,3 +36,25 @@ data class ActivatedSkillContent(
     val document: SkillDocument,
     val arguments: String,
 )
+
+internal fun requireModelEligibility(
+    document: SkillDocument,
+    key: SkillKey,
+    activations: List<UserSkillActivation>,
+) {
+    require(document.invocation.unsupportedExecutionFields.isEmpty()) { "SKILL_EXECUTION_UNSUPPORTED" }
+    require(modelEligible(document, key, activations)) { "SKILL_MODEL_INVOCATION_DISABLED" }
+}
+
+internal fun modelEligible(
+    document: SkillDocument,
+    key: SkillKey,
+    activations: List<UserSkillActivation>,
+): Boolean =
+    document.invocation.unsupportedExecutionFields.isEmpty() &&
+        (
+            document.invocation.modelInvocable || (
+                document.invocation.userInvocable &&
+                    activations.any { it.key == key }
+            )
+        )

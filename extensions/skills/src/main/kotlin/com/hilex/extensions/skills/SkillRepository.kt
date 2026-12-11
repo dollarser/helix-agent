@@ -30,6 +30,7 @@ data class SkillListItem(
     val independentEnabled: Boolean = enabled,
     /** True for an effective user/owner selection, not implicit built-in availability. */
     val explicitlyEnabled: Boolean = false,
+    val sessionReference: Boolean = false,
 )
 
 data class SkillResource(
@@ -60,6 +61,7 @@ class SkillRepository(
     private val independentlySelectable: (SkillKey) -> Boolean = { true },
     private val pluginAvailable: (SkillKey, String?) -> Boolean = { _, _ -> false },
     metadataLock: Any = Any(),
+    private val sessionReferences: (String) -> List<SkillDocument> = { emptyList() },
 ) {
     // Hosts with compound plugin publication must share its metadata gate. A separate lock
     // would invert contribution reads (skills -> plugin) and cleanup (plugin -> skills).
@@ -154,10 +156,11 @@ class SkillRepository(
             val record = requireNotNull(records[key]) { "Unknown skill snapshot" }
             val directory =
                 record.directory ?: return@synchronized record.document.resources.map { (path, text) ->
+                    val bytes = text.toByteArray(Charsets.UTF_8)
                     SkillFileInfo(
                         path,
-                        text.toByteArray(Charsets.UTF_8).size.toLong(),
-                        sha256(text.toByteArray(Charsets.UTF_8)),
+                        bytes.size.toLong(),
+                        sha256(bytes),
                         when (path.substringBefore('/')) {
                             "scripts" -> SkillFileKind.SCRIPT
                             "references" -> SkillFileKind.REFERENCE
@@ -177,13 +180,23 @@ class SkillRepository(
         turnId: String? = null,
     ): SkillDocument {
         val activations = acceptedActivations(sessionId, turnId)
-        return synchronized(lock) {
-            refreshContributions()
-            val document = requireNotNull(records[key]) { "Unknown skill snapshot: ${key.name}" }.document
-            require(isEnabled(key, sessionId)) { "Skill is disabled: ${key.name}" }
-            requireModelEligibility(document, key, activations)
-            document
-        }
+        val document =
+            synchronized(lock) {
+                refreshContributions()
+                val document = records[key]?.document ?: return@synchronized null
+                require(isEnabled(key, sessionId)) { "Skill is disabled: ${key.name}" }
+                requireModelEligibility(document, key, activations)
+                document
+            }
+        if (document != null) return document
+        val matched =
+            sessionId?.let(sessionReferences)?.singleOrNull {
+                val entry = it.catalogEntry
+                entry.source == key.source && entry.ownerId == key.ownerId && entry.name == key.name
+            }
+        val reference = requireNotNull(matched) { "Unknown skill snapshot: ${key.name}" }
+        requireModelEligibility(reference, reference.catalogEntry.toKey(), activations)
+        return reference
     }
 
     fun readResource(
@@ -211,16 +224,18 @@ class SkillRepository(
                         require(it.size <= resourceLimitBytes) { "Skill resource exceeds the read limit" }
                     }
                 } else {
-                    val expected = requireNotNull(record.fileHashes[relativePath]) { "Unknown skill resource" }
-                    readBounded(resourcePath(record.directory, relativePath)).also {
-                        require(sha256(it) == expected) { "SKILL_SNAPSHOT_CHANGED" }
-                    }
+                    require(relativePath in record.fileHashes) { "Unknown skill resource" }
+                    readBounded(resourcePath(record.directory, relativePath))
                 }
+            val digest = sha256(bytes)
+            if (record.directory != null) {
+                require(digest == record.fileHashes[relativePath]) { "SKILL_SNAPSHOT_CHANGED" }
+            }
             val text = decodeUtf8OrNull(bytes)
             SkillResource(
                 relativePath = relativePath,
                 sizeBytes = bytes.size.toLong(),
-                sha256 = sha256(bytes),
+                sha256 = digest,
                 encoding = if (text == null) "base64" else "utf-8",
                 content = text ?: Base64.getEncoder().encodeToString(bytes),
             )
@@ -232,10 +247,20 @@ class SkillRepository(
         turnId: String?,
     ): List<SkillListItem> {
         val activations = acceptedActivations(sessionId, turnId)
+        val references =
+            sessionId
+                ?.let(sessionReferences)
+                .orEmpty()
+                .groupBy { Triple(it.catalogEntry.source, it.catalogEntry.ownerId, it.catalogEntry.name) }
+                .values
+                .mapNotNull { it.singleOrNull() }
+                .filter {
+                    modelEligible(it, it.catalogEntry.toKey(), activations)
+                }.map { nativeItem(it.catalogEntry.toKey(), it, true).copy(sessionReference = true) }
         return synchronized(lock) {
             list(sessionId).filter { item ->
                 modelEligible(records.getValue(item.key).document, item.key, activations)
-            }
+            } + references
         }
     }
 
@@ -303,28 +328,6 @@ class SkillRepository(
         } else {
             userActivations(sessionId, turnId)
         }
-
-    private fun requireModelEligibility(
-        document: SkillDocument,
-        key: SkillKey,
-        activations: List<UserSkillActivation>,
-    ) {
-        require(document.invocation.unsupportedExecutionFields.isEmpty()) { "SKILL_EXECUTION_UNSUPPORTED" }
-        require(modelEligible(document, key, activations)) { "SKILL_MODEL_INVOCATION_DISABLED" }
-    }
-
-    private fun modelEligible(
-        document: SkillDocument,
-        key: SkillKey,
-        activations: List<UserSkillActivation>,
-    ): Boolean =
-        document.invocation.unsupportedExecutionFields.isEmpty() &&
-            (
-                document.invocation.modelInvocable || (
-                    document.invocation.userInvocable &&
-                        activations.any { it.key == key }
-                )
-            )
 
     fun setEnabled(
         key: SkillKey,

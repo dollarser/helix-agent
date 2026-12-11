@@ -775,12 +775,6 @@ subprojects {
                 dependencies.add("implementation", commonsCompressDependency.get())
             }
             if (path == ":extensions:skills") {
-                tasks.named<Copy>("processResources") {
-                    from(rootProject.file("runtime/proot-app/src/main/assets/runtime/media/USAGE.md")) {
-                        into("hilex-docs")
-                        rename { "ffmpeg.md" }
-                    }
-                }
                 dependencies.add("implementation", snakeYamlEngineDependency.get())
                 dependencies.add("implementation", commonsCompressDependency.get())
             }

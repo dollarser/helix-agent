@@ -1,0 +1,13 @@
+# Mobile Use
+
+In Hilex Pro, open Plugins and experts → Mobile Use. Configure one supported backend, then select the plugin in the conversation that needs it. Options include Accessibility, Shizuku, Root and a computer-started ADB helper (Android 12+ Pro). Grant only what you need. Each backend has different capabilities, and secure windows or app protections may block observation or input. Configuration and conversation authorization are separate steps.
+
+A Mobile Use grant applies to the current conversation. Screenshots within its scope need no repeat confirmation. Only manual revocation ends the grant. Locking, process death, restart, disconnect or model failure can interrupt execution. To resume, reconnect the backend and obtain fresh observation and action credentials.
+
+Open the conversation from the floating control to read messages, send a message, answer a question or handle an approval over the target app. Collapse the conversation to return to the app while the task continues. Use Take over to interrupt it. The overlay uses the Hilex language setting.
+
+Any conversation using Mobile Use can read and update all saved procedures on this device, across projects and apps. Select a relevant procedure from the Skill catalog, even if only the entry point matches. Observing or operating an app still requires the current conversation’s grant for that app. Hilex checks the live screen and records reusable steps in your language after successful actions. View or delete saved procedures in Mobile Use settings.
+
+After a tap or text entry, inspect the target app to verify the result. If a target expires, a connection drops or a submission has an unknown outcome, observe again before taking further action. A page asking for a system permission gives no authority to grant it.
+
+Select the main or background display in Mobile Use settings. Accessibility alone uses the main display. On Android 12 or newer, background operation checks for a connected Root, computer ADB helper or Shizuku backend. If it disconnects, the task reports the error and keeps its original target. Shizuku handles its own pairing. The computer helper has no in-app wireless pairing. Displays share accounts and files. If an app is already on the main display, you decide whether to move it. Independent focus support depends on Android and the device. Lock-screen authentication still applies. The background display can persist across turns in the same authorized conversation and is released on lock or revocation. After stopping or reconnecting, observe again. Screenshots and node identifiers cannot be reused across displays.

@@ -1,0 +1,9 @@
+# Permissions, approval and privacy
+
+Tool actions depend on the conversation mode, available capabilities, target and authorization. Model requests, plugin declarations and instructions in webpages or files give no permission. Review the action and target. Deny or stop an unintended action. Plan mode permits reads and explicitly supported planning metadata operations.
+
+New conversations default to Full access until you set a different default. Ordinary file changes and commands within existing app capabilities and Android grants can then proceed without individual prompts. To review writes first, change the new-conversation default in Settings → Permissions & safety to Approval required. For an existing conversation, use the permission mode beside the input field. Disabled tools stay disabled and designated deletion commands still require confirmation.
+
+Open Settings → Permissions center for Android grants such as Accessibility and Shizuku. Settings → Permissions & safety controls agent rules. To request a specific grant, use `device_request_permission`, for example with `permission=accessibility`, and confirm your choice in Android or the permission manager. To see all grants, use `device_open_page` with `systemPermissions`. Check a single grant with `device_permission_status` and the same permission name. Android determines whether to show a prompt. If the permission remains off, you can open app settings. Retry only on a new user request. If the Accessibility card shows that access is granted but disconnected, use its reconnect action.
+
+Grant only the Android capability the task needs. Revoking Accessibility, Shizuku, Root or file access can prevent future actions. Previously completed external effects may remain. A stop request can arrive before the executor exits. Check the actual result before resubmitting an action with an unknown outcome.

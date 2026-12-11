@@ -1,9 +1,5 @@
 package com.hilex.extensions.skills.connector.index
 
-import java.security.KeyFactory
-import java.security.PublicKey
-import java.security.spec.X509EncodedKeySpec
-
 /**
  * Metadata entry for a single connector package declared in a signed index.
  * Only fixed versions and content addresses are accepted (no "latest" or mutable tags).
@@ -79,13 +75,4 @@ object ConnectorIndexConstants {
     val VERSION_REGEX = Regex("^[0-9]+\\.[0-9]+(\\.[0-9]+)?(-[a-zA-Z0-9_.-]+)?$")
     val SHA256_REGEX = Regex("^[0-9a-f]{64}$")
     val LICENSE_REGEX = Regex("^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$")
-
-    /**
-     * Helper to decode an EC SPKI public key from raw bytes.
-     */
-    fun decodeEcPublicKey(spkiBytes: ByteArray): PublicKey {
-        val keySpec = X509EncodedKeySpec(spkiBytes)
-        val keyFactory = KeyFactory.getInstance("EC")
-        return keyFactory.generatePublic(keySpec)
-    }
 }

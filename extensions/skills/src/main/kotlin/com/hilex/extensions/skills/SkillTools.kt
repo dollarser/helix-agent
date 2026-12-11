@@ -10,6 +10,7 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolJsonNumbers
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.withModelInputShape
@@ -165,7 +166,10 @@ object SkillTools {
     ): JsonObject {
         val sessionId = call.sessionId
         val offset = call.args.optionalInt("offset") ?: 0
-        val limit = call.args.optionalInt("limit") ?: DEFAULT_LIST_LIMIT
+        val limit =
+            call.args["limit"]?.let {
+                requireNotNull(ToolJsonNumbers.positiveWindowOrNull(it, MAX_LIST_LIMIT)) { "Invalid Skill list limit" }
+            } ?: DEFAULT_LIST_LIMIT
         val allItems = repository.listForModel(sessionId, call.turnId)
         val items = allItems.drop(offset).take(limit)
         val entries =
@@ -177,7 +181,7 @@ object SkillTools {
                     put("ownerId", JsonPrimitive(item.key.ownerId))
                     put("description", JsonPrimitive(item.description))
                     put("enabled", JsonPrimitive(item.enabled))
-                    put("callableByName", item.enabled && item.key.matches(call.skillListBindings[item.key.name]))
+                    put("callableByName", item.enabled && item.matches(call.skillListBindings[item.key.name]))
                     put("independentlySelectable", JsonPrimitive(item.independentlySelectable))
                     put("independentEnabled", JsonPrimitive(item.independentEnabled))
                 }
@@ -190,9 +194,9 @@ object SkillTools {
         }
     }
 
-    private fun SkillKey.matches(binding: Map<String, String>?): Boolean =
-        binding != null && binding["source"] == source.name && binding["ownerId"] == ownerId &&
-            binding["name"] == name && binding["snapshotHash"] == snapshotHash
+    private fun SkillListItem.matches(binding: Map<String, String>?): Boolean =
+        binding != null && binding["source"] == key.source.name && binding["ownerId"] == key.ownerId &&
+            binding["name"] == key.name && (sessionReference || binding["snapshotHash"] == key.snapshotHash)
 
     private fun read(
         repository: SkillRepository,
@@ -203,13 +207,15 @@ object SkillTools {
         require(document.rawContent.toByteArray().size <= MAX_INSTRUCTION_BYTES) {
             "Skill instructions exceed activation limit"
         }
+        val entry = document.catalogEntry
+        val snapshotHash = if (entry.source == SkillSource.BUILT_IN) entry.contentHash else key.snapshotHash
         return buildJsonObject {
             put("source", JsonPrimitive(key.source.name))
             put("name", JsonPrimitive(key.name))
-            put("snapshotHash", JsonPrimitive(key.snapshotHash))
+            put("snapshotHash", snapshotHash)
             put("ownerId", JsonPrimitive(key.ownerId))
             put("instructions", JsonPrimitive(document.rawContent))
-            put("trust", JsonPrimitive(if (key.source == SkillSource.BUILT_IN) "built-in" else "untrusted"))
+            put("trust", JsonPrimitive(if (document.untrustedContent) "untrusted" else "built-in"))
         }
     }
 
@@ -315,13 +321,14 @@ object SkillTools {
     private const val MAX_INSTRUCTION_BYTES = 512 * 1024
     private const val MAX_TOOL_OUTPUT_BYTES = 2L * 1024 * 1024
     private const val DEFAULT_LIST_LIMIT = 100
+    private const val MAX_LIST_LIMIT = 256
 
     private const val LIST_INPUT =
         """{
           "type":"object",
           "properties":{
             "offset":{"type":"integer","description":"Zero-based offset, defaults to 0.","minimum":0,"maximum":1000000},
-            "limit":{"type":"integer","description":"Page size, defaults to $DEFAULT_LIST_LIMIT.","minimum":1,"maximum":256}
+            "limit":{"type":"integer","description":"Page size, defaults to $DEFAULT_LIST_LIMIT.","minimum":1}
           },
           "additionalProperties":false
         }"""
@@ -358,7 +365,7 @@ object SkillTools {
     private const val LIST_OUTPUT =
         """{
           "type":"object","properties":{
-            "entries":{"type":"array","maxItems":256,"items":{
+            "entries":{"type":"array","maxItems":$MAX_LIST_LIMIT,"items":{
               "type":"object","properties":{
                 "source":{"type":"string"},"name":{"type":"string"},"snapshotHash":{"type":"string"},"ownerId":{"type":"string"},
                 "description":{"type":"string"},"enabled":{"type":"boolean"},"callableByName":{"type":"boolean"},

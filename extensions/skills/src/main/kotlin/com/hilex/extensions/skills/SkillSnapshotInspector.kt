@@ -22,11 +22,12 @@ internal class SkillSnapshotInspector(
         source: SkillSource,
     ): SkillImportPreview {
         val document = skillLoader.load(skillDirectory, source)
-        val files = inventory(skillDirectory)
+        val treeDigest = MessageDigest.getInstance("SHA-256")
+        val files = inventory(skillDirectory, treeDigest)
         return SkillImportPreview(
             name = document.catalogEntry.name,
             description = document.catalogEntry.description,
-            snapshotHash = treeHash(skillDirectory, files),
+            snapshotHash = treeDigest.digest().toHex(),
             source = source,
             compatibility = document.compatibility,
             declaredAllowedTools = document.allowedTools,
@@ -38,7 +39,13 @@ internal class SkillSnapshotInspector(
         source: Path,
         destination: Path,
     ) {
-        require(Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(source))
+        if (!Files.isDirectory(
+                source,
+                LinkOption.NOFOLLOW_LINKS,
+            )
+        ) {
+            invalid("Skill source must be a non-symlink directory")
+        }
         var fileCount = 0
         var totalBytes = 0L
         Files.walkFileTree(
@@ -76,7 +83,10 @@ internal class SkillSnapshotInspector(
         )
     }
 
-    private fun inventory(root: Path): List<SkillFileInfo> {
+    private fun inventory(
+        root: Path,
+        treeDigest: MessageDigest,
+    ): List<SkillFileInfo> {
         val paths = mutableListOf<Path>()
         Files.walkFileTree(
             root,
@@ -107,43 +117,31 @@ internal class SkillSnapshotInspector(
                 val relative = safeRelative(root, file)
                 val size = Files.size(file)
                 totalBytes = checkedSizes(paths.size, totalBytes, size, relative)
+                treeDigest.skillFileHeader(relative.invariantSeparatorsPathString, size)
                 SkillFileInfo(
                     relativePath = relative.invariantSeparatorsPathString,
                     sizeBytes = size,
-                    sha256 = hashFile(file),
+                    sha256 = hashFile(file, treeDigest),
                     kind = kind(relative),
                 )
             }
     }
 
-    private fun treeHash(
-        root: Path,
-        files: List<SkillFileInfo>,
+    private fun hashFile(
+        file: Path,
+        treeDigest: MessageDigest,
     ): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        files.forEach { file ->
-            digest.skillFileHeader(file.relativePath, file.sizeBytes)
-            openNoFollow(root.resolve(file.relativePath)).use { input -> updateDigest(digest, input) }
+        val fileDigest = MessageDigest.getInstance("SHA-256")
+        openNoFollow(file).use { input ->
+            val buffer = ByteArray(COPY_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                fileDigest.update(buffer, 0, count)
+                treeDigest.update(buffer, 0, count)
+            }
         }
-        return digest.digest().toHex()
-    }
-
-    private fun hashFile(file: Path): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        openNoFollow(file).use { input -> updateDigest(digest, input) }
-        return digest.digest().toHex()
-    }
-
-    private fun updateDigest(
-        digest: MessageDigest,
-        input: InputStream,
-    ) {
-        val buffer = ByteArray(COPY_BUFFER_SIZE)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) return
-            digest.update(buffer, 0, count)
-        }
+        return fileDigest.digest().toHex()
     }
 
     private fun checkedSizes(
