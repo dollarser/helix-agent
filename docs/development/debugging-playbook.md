@@ -104,7 +104,9 @@ owned汇总严格检查实际方法结果、owner与closed PID一致、正常退
 
 ## 中文输入和视觉补验
 
-Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞争同一个系统服务。高权限后端测试使用外部ADB完成已授权的临时设置，在自有MainActivity可见之后启用服务，退出恢复原值；避免一边保留测试UiAutomation、一边声称验证了另一Root连接。授予App Root后仍须明确connect。合成目标的视觉ALL_CAPS与实际节点文字应保持一致，精确选择器按实际文字/ID验证，不能因测试不匹配而放宽生产匹配规则。单独的shell UID0不证明App RootService或任务可执行。[真机对照与失败记录](../evidence/development/physical-followup-2026-10-12.md#批准后的升级后端与模型补验)保留当前案例。
+Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞争同一个系统服务。高权限后端测试使用外部ADB完成已授权的临时设置，在自有MainActivity可见之后启用服务，退出恢复原值；避免一边保留测试UiAutomation、一边声称验证了另一Root连接。验证 Shizuku 时，从夹具准备到 runner 退出都要让 instrumentation 避开 `getUiAutomation()`。独立核验可用目标页面的布局回执、普通无障碍服务或宿主 ADB。Chrome 和 DocumentsUI 旅程可由 [Mobile Use 宿主脚本](../../scripts/run-mobile-pilot.py) 准备并恢复设置。微信及未知来源用例通过 `--allow-real-model` 启用真实调用，使用当前测试账号的内置模型。检查返回中的实际后端、方法结果和最终 `INSTRUMENTATION_CODE: -1`，以捕获方法结束后 runner 解绑时的崩溃。授予App Root后仍须明确connect。合成目标的视觉ALL_CAPS与实际节点文字应保持一致，精确选择器按实际文字/ID验证，不能因测试不匹配而放宽生产匹配规则。单独的shell UID0不证明App RootService或任务可执行。[真机对照与失败记录](../evidence/development/physical-followup-2026-10-12.md#批准后的升级后端与模型补验)保留当前案例。
+
+Chrome 未知来源权限恢复用例验证主屏上的 Android 设置流程。宿主将 Chrome 的 `REQUEST_INSTALL_PACKAGES` 置为 `deny` 并保持 Helix Activity 可见。用例显式选择主屏，结束时恢复原显示配置。通过条件包含宿主在清理前独立读回 `allow`，清理后再恢复原 app-op。后台显示上的系统设置导航需单独验证。
 
 语言已勾选、键盘可见或UTF-8注入成功不能证明拼音可用。运行实际预编辑→中文候选→点击提交夹具，并在Helix未运行的系统输入框对照原生崩溃。Gboard公开词包缺失/0字节与解码器故障应保留大小、哈希、版本及健康对照；root读取遵循上述设备与权限边界，只检查本次诊断需要的公共资源，不读个人词库、账号或凭据。模拟器数据处置遵循现行授权及当前任务约束；可先在新空白自有AVD等下载完成、普通重启输入法后复验，再冷启动确认。原故障证据与替代环境通过分别记录。
 
@@ -140,7 +142,7 @@ Root/Shizuku依赖的UiAutomation与测试自己持有的UiAutomation可能竞�
 | --- | --- | --- |
 | 执行事实 | Room 的 Turn、模型调用、工具调用/结果、审批与恢复身份 | 持久事实；终态不证明业务成功，不因进程重启自动重放 |
 | 模型上下文 | prompt 指纹/分段来源、request manifest、usage/client observation、budget 事件 | 可定位实际模型消费与耗时；不额外复制整份 prompt 到诊断日志 |
-| 模型失败 | 同 ModelCall 的 `model.failure` 与 `model.automatic_retry` | 持久记录阶段、HTTP/流/网络分类、计数、重试决定；会话导出包含这些事件 |
+| 模型失败 | 原 ModelCall 的 `model.failure` 和会话导出的 `model_call.failureFacts` | 按调用 ID 核对失败阶段、分类、尝试次数和策略决定；诊断档案另记后继登记事件 |
 | 工具输出 | 原工具结果、命令日志/Job 的分页内容与原执行引用 | 输出、收取与 ACK 分开；截断/缺失不是空成功，不为读日志重新执行命令 |
 | 进程故障 | 设置中的诊断预览：最后任务、heartbeat、系统退出原因、异常类型/指纹及有界 cause/代码位置 | 崩溃同步保存后可跨重启查看；不含异常消息/源码路径；仅最近一次，不是全量系统日志 |
 | 当前系统输出 | 「日志 → 更多 → Android 实时日志」读取当前 PID 的系统缓冲区 | 内存最多 500 行、256 KiB；退出或切后台即释放，不进入归档和导出 |
@@ -167,6 +169,6 @@ HTTP 失败的自由文本摘要在「日志」搜索 `model.failure` 或原 Tur
 
 维护在主进程启动及存活期间每日机会性运行，进程退出或强停后会推迟；不唤醒模型。导出仅回收超过 24 小时的无主本地暂存，未解决操作、外部目标及用户保存的文件保留。损坏或未识别文件不盲删；保留标记跨重启，Room 中仍在运行/核查/恢复的原身份受保护。具体契约见 [ADR-PERMISSIONS-003](../adr/permissions/003-dispatch-and-audit.md)。
 
-`model.automatic_retry` 的 `phase=BACKOFF` 表示已安排等待，不证明下次 HTTP 请求已发出；取消可能在等待期间结束它。实际尝试次数需与模型调用的请求/结算和 client observation 一起核对，不能仅数安排重试事件。TLS/协议配置与账号身份错误不会按普通 IOException 重复请求；内置 401 的既有认证刷新与模型层重试分别计数。
+普通推理失败时，原调用的 `RETRY_PLANNED` 或 `PARTIAL_REPLACEMENT_PLANNED` 表示策略允许重试。Room 登记后继后，按原调用的 `model.retry_scheduled.nextModelCallId` 查找后继的 `model.attempt_started`。退避期间取消可能使后继从未启动。`model.exchange_started` 在客户端执行传输前记录；核对服务端是否收到请求需要对端收件证据。TLS/协议配置与账号身份错误不会按普通 IOException 重复请求；内置 401 的既有认证刷新与模型层重试分别计数。
 
 阶段名 `CONNECT` 指 `Wire.open`（含连接、提交请求和等待响应头），不是“请求尚未送出”的证明。`receivedBytes=0` 仅表示尚未收到响应正文；服务端可能已经收到请求。`elapsedMillis` 与 client observation 都是客户端观测，不等于服务端推理耗时。

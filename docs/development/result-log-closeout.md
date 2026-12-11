@@ -93,7 +93,7 @@ MCP 的 NOT_SENT 仅指尚未 tools/call，不能据此声称 OAuth 刷新、远
 
 ### 发现并修正的问题
 
-`provider is WireModelProvider` 无法识别应用的 `BoundModelProvider`；改为显式只读能力，默认关闭，HTTP 推理声明，账号/订阅边界保留。恢复分支的 `model.automatic_retry` 原不在 Room journal 诊断白名单，现同源常量接线。reasoning 曾不计 outputSizeBytes，补以 receiving 事实拒绝重启。审批重用只限尚未执行阶段的实时准入复核，不误删为退款重跑。
+`provider is WireModelProvider` 无法识别应用的 `BoundModelProvider`；改为显式只读能力，默认关闭，HTTP 推理声明，账号/订阅边界保留。原 ModelCall 的失败事实保存策略决定。后继登记成功后，诊断档案的 `model.retry_scheduled` 关联两次调用。reasoning 曾不计 outputSizeBytes，补以 receiving 事实拒绝重启。审批重用只限尚未执行阶段的实时准入复核，不误删为退款重跑。
 
 MCP/HTTP 的 one-shot 防护通过真实本机 socket 的丢回复、503/Retry-After:0、重定向场景核对，不以设置 retryOnConnectionFailure=false 就宣称绝无重发。MCP SDK 版本为锁定的 0.15.0；核对其本机编译产物中的 POST 与 SSE 重连分支，保留读取/观察重连。
 

@@ -95,7 +95,7 @@
 - 原型 55 路由不是 55 个 Android 全局目的地；系统授权、文件选择、订阅登录保留原生界面和 Activity 边界。
 - 共用颜色、字重、行距与圆角；Android 触控目标至少 48dp，不照搬 HTML 的 44px 下限。宽屏限制内容宽度，窄屏优先保留输入与主操作，不增加底部全局导航。
 - 原处语音是一项明确交互变更：复用 VoiceCapture，不改 ASR/TTS 协议。partial 只作输入框瞬时预览；final 才提交可编辑草稿；取消/会话切换/后台恢复原稿；不发送。云端上传告知和麦克风授权继续存在。
-- 用户消息编辑不是“修订并发送”：必须单独提供不创建 Turn、不分支、不删除后续消息的命令。保留原消息证据，并将旧回复标为基于编辑前内容；草稿独立。
+- 10 月 22 日接入原型时，编辑只保存正文，并标记基于旧正文生成的回复。现行编辑框提供“修改并重新发送”和“取消”，普通输入草稿独立。重发时，`MessageEditDialog` 把目标消息 ID、打开时的正文版本和新请求 ID 交给 `ChatService.sendSubmission`，由 `admitRevision` 复核准入。[编辑对话框](../../app/src/main/kotlin/com/hilex/app/ui/MessageEditDialog.kt) · [提交服务](../../feature/conversation/src/main/kotlin/com/hilex/feature/conversation/application/ChatService.kt) · [ADR-AGENT-001 §9](../adr/agent/001-turn-coordination.md#9-revise-与-regenerate)
 - OAuth、目录下载、市场安装、分享和音频不得以演示数据冒充成功。不新增云同步、购买、远程设备或全双工能力。
 
 ## 分层与已有计划
@@ -106,11 +106,11 @@
 
 采用 Android 官方的[可选 Domain 层](https://developer.android.com/topic/architecture/domain-layer)、[状态提升](https://developer.android.com/develop/ui/compose/state-hoisting)和[UI 事件](https://developer.android.com/topic/architecture/ui-layer/events)原则：页面状态汇合既有服务；滚动、展开、布局留在最低公共 UI 拥有者；重要审批和执行状态继续读取原持久事实，不新建容易丢事件的中转总线。
 
-### 已落地的边界与删除
+### 首轮接入时的边界与删除
 
 - `AdaptiveHelixNavigation` 只决定同一份导航内容采用永久侧栏还是模态抽屉，宽度判断可独立测试，不改变渠道/能力。
 - `InlineVoiceInput` 拥有前台采集与 Android 授权交互，`InlineVoiceControls` 只接收状态和回调；`VoiceCapture` 与服务协议保持原实现。删除 `OfflineVoiceDialog` 及其旧交互测试，替换为原处编辑测试。
-- `MessageEditDialog` 通过 `ChatService.prepareMessageEdit/saveMessageEdit` 调用独立 `UserMessageEditor`，不调用发送、分支或 Provider。删除旧 `MessageRevisionDialog`、`MessageRevisionSource` 及无生产调用的旧编辑准备/保存/丢弃接口。普通 composer 不再有修订模式或自动弹旧编辑器。`loadComposerInput` 在既有 admission/cache 锁内核对旧缓存：已受理仅清匹配回执；未受理保留文本/附件为新的普通未发送草稿，不重放。旧已持久化 REVISE 请求的执行/回执契约不改，显式请求测试继续验证出网确认、附件绑定和去重。
+- 10 月 22 日的 `MessageEditDialog` 通过 `ChatService.prepareMessageEdit/saveMessageEdit` 调用独立 `UserMessageEditor`，不调用发送、分支或 Provider。删除旧 `MessageRevisionDialog`、`MessageRevisionSource` 及无生产调用的旧编辑准备/保存/丢弃接口。普通 composer 不再有修订模式或自动弹旧编辑器。`loadComposerInput` 在既有 admission/cache 锁内核对旧缓存：已受理仅清匹配回执；未受理保留文本/附件为新的普通未发送草稿，不重放。旧已持久化 REVISE 请求的执行/回执契约不改，显式请求测试继续验证出网确认、附件绑定和去重。
 - 用户明确要求的独立编辑需要新增受控存储命令：原消息 ID/序号保留，以版本条件更新正文和搜索投影，原正文保留为 SYSTEM 证据；只失效从旧正文派生的压缩摘要，不删除回复或执行记录。新增旧回复范围标记及分支复制标记；没有表结构/迁移变化。这是明确交互能力所需的持久化改动，并非声称所有存储文件未变。
 - `SettingsEntryRow` 是原生设置入口的共享展示组件，实际动作继续调用原入口；不为开页面增加 usecase。
 - `HelixCard` 统一项目、知识库、成果、文件、Git、插件和能力列表的原生内容分组。保留原点击/选择/语义 tag，不复制数据流或改变审批卡的强调语义。

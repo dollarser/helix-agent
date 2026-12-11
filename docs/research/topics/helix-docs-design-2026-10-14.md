@@ -2,13 +2,27 @@
 
 > 设计与实现记录：设计基线为 2026-10-14 的 `main` / `667a81bcad8c4d34f1bf84e9b4aaf23d697ab5d0` 加当时工作区。Owner 后续授权并实施了内置 Skill＋版本化离线章节、资源发现及默认模型读取路径；实现边界和阶段结果见本文 第 11 节。内容仍是随包开发预览；静态帮助 UI、官方在线服务和正式发行需独立证据。当前总体状态见 [status](../../development/status.md)。
 
-## 当前承接（2026-11-18）
+## 当前实现（2026-12-10）
 
-以下第 1–11 节保留 2026-10-14/15 设计与验收快照，其中“仅英文”“未传实际渠道”等是当时缺口。当前 [HelixUserGuide](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HilexUserGuide.kt) 已打包英文与[中文索引/八章](../../../extensions/skills/src/main/resources/hilex-docs/index.zh-CN.md)；[HelixHelpIdentity](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/HilexHelpIdentity.kt) 接收宿主 versionName、versionCode、distribution、applicationId 和 debuggable，未提供值保留 null。revision 覆盖实际资源内容，仍不包含 sourceRevision/dirty、签名或正式发布证明。英文正文仍位于 Kotlin，中文为受跟踪资源，不是整库文档自动发布。
+`hilex-docs` 随两种渠道打包。[SKILL.md](../../../extensions/skills/src/main/resources/hilex-docs/SKILL.md) 提供查询步骤，[manifest.json](../../../extensions/skills/src/main/resources/hilex-docs/references/manifest.json) 记录两个索引及九组对应章节。指南语言取决于问题语言；Android 界面语言决定技能目录的显示名称和摘要。FFmpeg 的[英文](../../../extensions/skills/src/main/resources/hilex-docs/references/en-US/ffmpeg.md)和[中文](../../../extensions/skills/src/main/resources/hilex-docs/references/zh-CN/ffmpeg.md)章节介绍用户操作；命令、参数与运行时细节由 Pro 终端的[英文技术手册](../../../runtime/proot-app/src/main/assets/runtime/media/README.md)维护。
 
-2026-11-18 文本修订同步英文 Mobile Use 的“插件与专家”入口、电脑 ADB helper 与后台屏边界，并将入门说明从仅自配 API 改为模型来源配置。仍未提供独立内容生成管线、完整模型设置分项说明或截图专题；双语章节主题对应不等于每句内容逐字等价。
+**历史原因。** `add2d6c5f` 引入英文说明和绑定内容修订号的内置 Skill，第 4 节记录了首版选择 Kotlin 字符串以复用既有 loader/hash 的理由。`ef6adcdab` 添加中文 Markdown 和独立的路径装载表。旧 `HilexUserGuide` 汇合资源、生成修订号及绑定宿主事实的 manifest，`HilexUserGuideZh` 只枚举并读取中文资源。两个类均没有承担语言识别、界面渲染或执行授权。提交说明未记录保留两种存储方式的独立产品要求；把它理解为分次交付的结果属于推断。
 
-本次核对代码与文档事实，并通过 `:extensions:skills:test --tests com.hilex.extensions.skills.BuiltInSkillsTest`；未重新运行模型问答、APK 构建或安装；帮助文字修订须随后续成功构建交付，旧 APK 不会因仓库文档更新而改变。下方历史数量、失败和未验证范围保持原日期归属。
+**读取链路。** [BundledHelp](../../../app/src/main/kotlin/com/hilex/app/skills/BundledHelp.kt) 把 PackageManager 和渠道提供的事实交给 [BuiltInSkills](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/BuiltInSkills.kt)。宿主读取清单列出的 UTF-8 页，计算包含路径、长度和正文的修订号，再把绑定宿主事实的清单和技能入口交给 `SkillLoader.loadBuiltIn` 生成整个包的快照。缺失的宿主字段为 JSON null。宿主目录资格由注册代码授予。当前装配会读入随包正文，按需读取指的是进入模型上下文的时机。
+
+用户在技能目录查看本地化名称、摘要和文件信息，可启用并将技能加入会话。[SkillUseState](../../../app/src/main/kotlin/com/hilex/app/ui/SkillUseState.kt) 按所选身份准备用户调用。[ChatRequestAssembler](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt) 用会话可读快照投影工具参数；`skills_read` 返回技能指示，`skills_read_resource` 经 [SkillRepository](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/SkillRepository.kt) 校验身份、范围、路径及大小，返回所选页的正文和摘要。用户在对话中阅读模型给出的答案与引用。不同语言的章节共享同一套授权规则。构建、工具返回、真实模型引用和设备状态各有各的证据。
+
+**官方参照。** OpenAI 的 `openai-docs` 包含技能指示、本地参考及脚本，`agents/openai.yaml` 声明文档 MCP 依赖；查询可使用手册索引或官方远程文档。[版本化技能包](https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.system/openai-docs) · [宿主依赖声明](https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.system/openai-docs/agents/openai.yaml)
+
+Anthropic 的 `claude-api` 将开发文档按 SDK 语言组织，并列出需查实时资料时使用的官方来源；`academy-guide` 要求先从产品文档回答，再按学习需求选课程。`doc-coauthoring` 用于协作写作，`document-skills` 插件提供 Office/PDF 等文件处理。[Claude API 技能](https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/claude-api) · [Academy Guide](https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/academy-guide/SKILL.md) · [插件清单](https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/.claude-plugin/marketplace.json)
+
+两家的公开包支持将查询步骤与参考资料分开维护。宿主发现、元数据先行与按需加载见 [Codex Skills](https://developers.openai.com/codex/skills/) 和 [Claude Code Skills](https://code.claude.com/docs/en/skills)。这些材料不能证明某一客户端默认安装哪个包、一次调用实际读了哪页、Claude Code 内置 guide 子代理如何实现，或两家产品以相同算法选择中英文。Hilex 保留本地离线正文、问题语言选页与安装身份绑定，以便在当前构建上引用可核对的帮助。
+
+**本次验证。** `:extensions:skills:test`、插件目录的 `PluginRegistryTest`、应用 `SkillToolExposureTest` 通过。两个 Debug 渠道构建成功，逐字节核对技能 JAR、Consumer APK 和 Developer APK 的 22 个资源文件：入口、静态清单、两个索引及十八篇正文均与对应源文件一致。全仓 `check-all.sh --debug` 未通过；独立的 Mobile Use 技能体积、提示词接线等用例失败，不计作本技能的通过证据。
+
+此前含双语终端手册的 Pro Debug APK 在独立 API 36 模拟器上通过 `HilexDocsDeviceTest`、`ProotMediaWorkflowDeviceTest`、`ProotMediaTerminalDeviceTest` 和 `LiveFfmpegFrameDeviceTest`。手动终端从 `/data/hilex-media/bin/` 读取两种语言的手册，逐字节比对 APK 资产通过。一次真实 `gpt-6-luna` 会话只收到按原尺寸保存视频首帧的请求。模型通过 `bash` 检查输入，遇到 `-vsync` 参数错误后去掉该参数，生成 64×32 PNG。设备解码并确认左红右蓝采样。四次 `bash` 调用均未读取手册，工具返回中也未观察到手册正文。该观察限于此次请求。
+
+以下第 1–11 节保留原始设计与当时的验证范围。
 
 ## 1. 产品定位与结论
 

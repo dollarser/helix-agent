@@ -13,7 +13,7 @@
 
 [浏览器绑定](../../../tools/browser/src/main/kotlin/com/hilex/tools/browser/BrowserTools.kt) · [应用装配](../../../app/src/main/kotlin/com/hilex/app/DefaultAppContainer.kt) · [Developer 注册](../../../app/src/developer/kotlin/com/hilex/app/automation/AutomationModule.kt)
 
-九个独立技能均随两渠道提供。[生成入口](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/BuiltInSkills.kt)
+九个独立技能均随两渠道提供。当前正文位于[技能资源目录](../../../extensions/skills/src/main/resources)下各自的 `<name>/SKILL.md`，随附脚本放在同一技能目录的 `scripts/`。[宿主注册入口](../../../extensions/skills/src/main/kotlin/com/hilex/extensions/skills/BuiltInSkills.kt)负责装载随包文件；`hilex-docs` 另绑定当前安装信息。
 
 |技能|模型判断|宿主执行|
 |---|---|---|

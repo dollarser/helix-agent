@@ -18,7 +18,7 @@
 | 技能/连接器 | 未连接、已连接、会话选中 | 配置/连接/使用分开；未连接选择被拒绝 | SkillSessionPanel / ConnectorSection |
 | 模式命令 | Chat/Plan/Act/Goal、草稿候选 | `/` 只插入草稿，明确发送后更新；命令不发给模型 | ComposerCommandParser / ConversationModeControls |
 | 权限预设 | 按需、只读、完全访问、确认/取消 | 会话预设与单次工具审批分离；完全访问不扩大 Plan | ComposerPermissionMenu |
-| 消息 | 用户/助手、流式/已停止 | 用户消息仅编辑/复制、不创建分支；模型回复保留分支；模拟复制、重试、成果跳转 | ConversationMessage / MessageRevisionDialog |
+| 消息 | 用户/助手、流式/已停止 | 用户消息仅编辑/复制、不创建分支；模型回复保留分支；模拟复制、重试、成果跳转 | ConversationMessage / [MessageEditDialog](../../../app/src/main/kotlin/com/hilex/app/ui/MessageEditDialog.kt) |
 | 录音 | 权限未授予/拒绝、加载、流式预览、编辑 | 直接进入输入框、结束后可编辑且仍需发送；取消恢复原稿 | OfflineVoiceDialog |
 | 朗读 | 资源未就绪、准备中、可用、模拟播放/停止 | 资源就绪不自动播；离开聊天/开始录音停止；无暂停定位 | LiveReplyReadAloud / SystemVoiceSettings |
 | 工具 | 等待审批/拒绝/执行中/已核验/UNKNOWN | 绑定 call，允许一次；未知需核对事实，不能自动重放 | ApprovalCardScreen / ToolPurpose |
