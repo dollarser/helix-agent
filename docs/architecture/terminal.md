@@ -18,7 +18,7 @@ Runtime 管理进程组、PTY、日志和退出事实；应用服务管理来源
 
 ## 后台 Job 工具入口
 
-developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会话权限、限制与审计执行；注册不会冷绑定 Runtime。当前实现和产品边界见 [HXA-196](../completion-records/HXA-196.md)。
+developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会话权限、限制与审计执行；注册不会冷绑定 Runtime。初版交付见 [HXA-196](../completion-records/HXA-196.md)，后台启动和控制参数见[工具实现](../../app/src/developer/kotlin/com/hilex/app/proot/DetachedJobTools.kt)。
 
 | 工具 | 参数与行为 |
 | --- | --- |
@@ -26,9 +26,10 @@ developer 已注册下列入口，沿既有 Dispatcher 的 schema、能力、会
 | `code_linux_job_status` | 仅 originalCallId；只查询可信当前会话的原 Job，不续租、不导入。 |
 | `jobs_await` | 同会话原调用 handles，ANY/ALL，有界等待；返回等待原因与原状态/待结算事实，不取消原任务、不续租、不导入。 |
 | `code_linux_job_cancel` | 仅 originalCallId；幂等取消原 Job，终态仍需收取结算。 |
-| `code_linux_job_collect` | 仅 originalCallId；取得原终态与归档，按原 output 及当前授权导入、结算预算与占用。失败重试此入口，不重新启动命令。 |
+| `code_linux_job_collect` | 按 originalCallId 收取原终态与归档，按原 `artifacts`、文件版本和当前授权登记工作区文件，结算预算与占用。登记失败可重试收取。 |
+| `code_linux_job_read_log` | 按同会话 `logRef`、`source`（`saved` 或 `live`）及 `stream`（`stdout` 或 `stderr`）读取日志。续页将 `nextCursor` 原样传入 `cursor`，沿用原引用、来源和流。 |
 
-`collect` 与只读查询分开。其文件效果由宿主查询原绑定和持久 ToolCall 参数决定，不信任收取请求提供替代路径；新 DENY、原工具禁用及撤销的 scope 会阻止延后写入。成功导入回执持久化后，重复收取不覆盖后续用户修改。未知/orphan 保留原身份与恢复审查，不能凭一次查询假定原进程退出；这不禁止其他任务执行。`bash` 在调用内返回同步命令结果。
+`collect` 与只读查询分开。宿主从原绑定和持久 ToolCall 参数解析产物路径，再检查当前授权。重复收取复用原回执，保留后续用户修改。未知/orphan 保留原身份与恢复审查，不能凭一次查询假定原进程退出；这不禁止其他任务执行。
 
 Runtime 中断留下 ORPHANED 时，先在 Tasks 收取原结果。若旧进程是否停止无法确认，页面会提示重启设备后再次收取。宿主在提交前记录 Android 启动次数；旧记录首次收取时保存启动观察，必须在此之后实际重启。只有系统启动次数严格增加才能证明旧进程不再执行：此时结算原预算并释放占用，不导入未知输出、不重跑命令，执行状态仍为 ORPHANED。系统证据不可读或倒退时不自动释放。原 Turn 已结束时未知租期只结算一次，不以停止证明缺失为由永久保留预算。
 
@@ -66,7 +67,7 @@ PTY 字节流与一次性 Job 日志不共用截断策略。Runtime 内的近期
 
 `PtySessionRecord`/`PtySessionStore` 已提供 Runtime 单写的持久身份和有界原子 CAS。启动意图先于 fork，未保存 PID 的中断也保持未知；停止证明与对账分开，未知/损坏记录不按空闲处理。生产会话 owner 已接线；记录本身不释放应用执行占用，宿主仍须按原身份对账。关闭方向复用锁定 PRoot 的 `--kill-on-exit` 与 SIGQUIT 清理 tracee，发送成功仍不等于停止；具体实现及设备边界见[生命周期切片](../evidence/development/hxa-197-session-lifecycle-2026-09-20.md)。
 
-产品路径为 `AppContainer.manualTerminal` → developer 应用服务 → 私有 `ProotTerminalService` → `ProotPtySession`。开启前保存该终端自己的身份，consumer 不装配入口；原身份 ACK 后结算自己的绑定，不影响其他任务。只直接映射应用 Workspace 中的实际目录，手动租期默认两小时、最大八小时，断开后三十分钟空闲回收。终端元数据独立于 Runtime 安装目录保存；修复/回滚/删除与执行互斥。早期服务接线见[产品会话证据](../evidence/development/hxa-197-product-session-2026-09-20.md)，最终页面/恢复交付见下方当前章节。
+产品路径为 `AppContainer.manualTerminal` → developer 应用服务 → 私有 `ProotTerminalService` → `ProotPtySession`。开启前保存该终端自己的身份，consumer 不装配入口；原身份 ACK 后结算自己的绑定，不影响其他任务。起始目录的映射见下方[手动终端页面](#手动终端页面)。手动租期默认两小时、最大八小时，断开后三十分钟空闲回收。终端元数据独立于 Runtime 安装目录保存；修复/回滚/删除与执行互斥。早期服务接线见[产品会话证据](../evidence/development/hxa-197-product-session-2026-09-20.md)，最终页面/恢复交付见下方当前章节。
 
 手动终端独立规定租期与空闲回收，不套 Goal 预算。接线前验证 PTY/native/rendering 版本和许可证；前台 PTY 可独立验收，不等待后台 Job。
 
@@ -110,15 +111,15 @@ HXA-237 的当前交互：点击可写终端正文显示软键盘，顶部“收
 
 手动终端提示符随 `cd` 更新，目录后紧接字面 `$`，随后保留一个输入空格。根目录显示 `/$ `，当前 shell 的家目录显示 `~$ `；根目录同时是家目录时仍显示 `/$ `。一、两层目录保留完整路径，三级及以上保留最后两层，例如 `/workspace/项目/src` 显示 `…/项目/src$ `。中文、空格和长目录名均保留。进入 `su` 或 `rish` 后，Android 提示符在目录前显示 `host:`，例如 `host:/$ `。退出后恢复原 Alpine 目录提示符。可在子 shell 中用 `id -u` 核对身份。按目录层数缩短路径的先例见 [Bash 的 PROMPT_DIRTRIM](https://www.gnu.org/software/bash/manual/html_node/Bash-Variables.html#index-PROMPT_005fDIRTRIM)。
 
-安装后第一次使用 Linux 环境时，Runtime 解压内置 RootFS、核对完整 tar 的 SHA-256 并完成安装检查，随后启动交互 shell。重启应用会复用已经准备好的环境。XZ 使用 CRC32，tar 读取器在所有成员间复用同一块 64 KiB 缓冲区。
+首次启动终端且缺少 Linux 环境时，Runtime 流式展开内置 RootFS，通过设备与安装结构检查后激活。以后启动复用已准备的环境。完整 tar 的 SHA-256 在[构建打包时核验](../../scripts/prepare-rootfs-payload.py)。
 
-有 Android 共享存储访问权时，输入 `/sdcard` 或粘贴主卷实际路径，访问的是同一份手机文件。例如，从主卷 `Documents/项目` 打开的新终端中，`/workspace/笔记.txt` 与 `/sdcard/Documents/项目/笔记.txt` 是同一原件。聊天 Bash 和后台 Job 使用同样的路径命名，但仍按原工具授权执行。切换目录不会触发额外的 Hilex 文件审批，也不会给 Agent 增加权限。只有文档 URI 的位置不能作为 Linux 目录挂载。
+有 Android 共享存储访问权时，使用 `cd /sdcard` 或 `cd` 到主卷实际路径，访问的是同一份手机文件。例如，从主卷 `Documents/项目` 打开的新终端中，`/workspace/笔记.txt` 与 `/sdcard/Documents/项目/笔记.txt` 是同一原件。聊天 Bash 和后台 Job 使用同样的路径命名，但仍按原工具授权执行。切换目录不会触发额外的 Hilex 文件审批，也不会给 Agent 增加权限。只有文档 URI 的位置不能作为 Linux 目录挂载。
 
 普通终端的 `df -h` 按这一 PTY 的 RootFS、工作区和绑定目录列出文件系统。`df -lh` 以易读单位列出本地文件系统。Android 独有且未映射的挂载点不出现在 guest 挂载表；显式查询不存在的路径仍输出错误并返回非零退出码。
 
 普通 Alpine 终端、聊天 `bash` 和后台 Linux Job 使用 PRoot 模拟 root，以兼容发行包安装脚本。guest 内 `id -u` 显示 0；Android 内核仍使用应用 UID。查看或授权真实 Android root 和 Shizuku shell 应使用手动终端中对应的入口。
 
-从侧栏打开终端即可使用，不需绑定聊天；从文件管理器打开时，指定目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
+文件管理器指定的目录仅用于新建，重新连接会保留原 shell 的目录和环境。“起始目录”是创建时映射为 `/workspace` 的实际文件目录，不跟踪后续 `cd`；`pwd` 可查看当前目录。聊天中的 Bash/Linux Job 独立执行，在绑定的真实目录原位运行；应核对资源身份，不能单靠同名 `/workspace` 判断。二者共享 Runtime、UID 及可访问的共享文件，不共享 shell 的 cwd/env、输出或控制身份。界面统一使用“启动终端”“重新连接”“关闭终端”，不把 PTY 叫作聊天会话。需要另一个 shell 时使用“新建终端”；手动终端不是 Agent 输入接口，其屏幕输出不会自动发送给模型。
 
 手动终端、Job 和共享容量由宿主与 Runtime 一致校验，不是 Android 固定上限；取消须等物理执行退出才能释放容量。覆盖安装故障及单步关闭的实现/验收见[故障记录](../bug-fixes/2026-10-19-terminal-package-replacement.md)。
 

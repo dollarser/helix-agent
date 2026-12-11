@@ -112,7 +112,7 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 | 根 `maxProperties` | 省略。同一个来源检查处理两者同时出现的情况。 | 三个样本均未限制对象成员总数。 |
 | 根 `additionalProperties` | 普通声明采用两个手写清单的做法，省略此键。显式启用 OpenAI strict 的出口按该模式要求编码封闭对象及必填字段。 | jesamkim 和 iamsalt 省略；4kk11 的锁定版本转换器生成 `false`。[OpenAI 函数调用](https://developers.openai.com/api/docs/guides/function-calling) |
 
-对 PDF 输出名，普通声明省略 `filename.pattern` 和 `required: [filename]`。Playwright MCP `browser_pdf_save` 明确使用可选字符串，省略后生成输出名；直接接收 HTML 的 iamsalt 也把 `options.filename` 声明为可选。采纳该项须同时让导出器生成未占用的文件名并返回实际路径，避免模型按声明省略参数后调用失败。[输出名声明与五个文档工具的逐项选择](../../research/topics/tool-schema-document-comparison.md)
+对 PDF 输出名，普通声明省略 `filename.pattern` 和 `required: [filename]`。Playwright MCP `browser_pdf_save` 明确使用可选字符串，省略后生成输出名；直接接收 HTML 的 iamsalt 也把 `options.filename` 声明为可选。省略 `filename` 时，导出器生成未占用的文件名，结果返回实际路径。[输出名声明与五个文档工具的逐项选择](../../research/topics/tool-schema-document-comparison.md)
 
 **普通函数的根对象。** 下表汇总五张逐工具表的已批准选择。计数按固定注册名去重，所列关键词位于模型输入的根对象。嵌套对象、字典值和启用 strict 的协议出口各按自己的契约处理。
 
@@ -124,7 +124,7 @@ HXA-286/287/288 保留参数准备、规范化/schema 校验、policy/授权、�
 | [Android 设备、UI 与 Root](../../research/topics/tool-schema-device-comparison.md) | 41 | 0 | 41 |
 | [文档](../../research/topics/tool-schema-document-comparison.md) | 5 | 0 | 5 |
 
-**字段取舍。** `browser_history.direction.enum` 保留，Chrome 的同义导航操作也枚举前进与后退。`session_history.beforeSequence.minimum` 省略，DSH 的同义事件序号只声明整数和用途。`skills_read.skill` 的已交付实现接受本轮精确选择器，单一候选使用名称，重名时生成复合值；普通声明省略逐轮 `enum`。针对名称发现、同名选择和原请求绑定的[待审修订](../skills/001-authoring-and-installation.md#name-activation-proposal)尚未实施。PDF 页号从 1 起写入说明，社区 Loupe 的一基页号与 Gemini 的一基文本行号各在对应研究表中标明证据边界。Hilex 专有的引用、版本和授权绑定仍按实际调用需要传递。
+**字段取舍。** `browser_history.direction.enum` 保留，Chrome 的同义导航操作也枚举前进与后退。`session_history.beforeSequence.minimum` 省略，DSH 的同义事件序号只声明整数和用途。`skills_read.skill` 枚举本次请求的有效 Skill 名称。同名选择、资源和脚本的原请求绑定见 [Skill ADR](../skills/001-authoring-and-installation.md#name-activation-proposal)。PDF 页号从 1 起写入说明，社区 Loupe 的一基页号与 Gemini 的一基文本行号各在对应研究表中标明证据边界。Hilex 专有的引用、版本和授权绑定仍按实际调用需要传递。
 
 **动态入口与执行边界。** 普通函数的关键词取舍见[五组逐工具表](../../research/topics/tool-schema-projection-2026-12-09.md#逐工具对照)。表内的执行限制继续在授权和分派前后的对应层生效。第三方 MCP 工具随 `tools/list.inputSchema` 注册，包括服务实际声明的约束。Provider 托管搜索使用服务协议指定的类型声明。
 

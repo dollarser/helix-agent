@@ -78,53 +78,17 @@ Plugin package 组织 manifest、Skill、MCP server 与 host extension；Connect
 
 迁移卡、依赖、失败原子性和删除清单统一见 Harness 第 17 至 18 节 的 R3-1、R3-2/R5-min。内部不保留长期双轨，不以迁移删除用户内容；发行后的数据承诺另按有效决定。
 
-## 6. Mobile Use MVP
+## 6. Mobile Use 插件与操作指引
 
-### 6.1 为什么选择它作为首个 Plugin
+Mobile Use 最初用已有 Android 自动化验证原生工具的插件归属，初版范围见 [MVP 记录](../evidence/development/plugin-platform-mobile-use-mvp-2026-09-28.md)。当时的 developer 设置入口和九项工具用于验证 MVP，[HXA-232](../completion-records/HXA-232.md) 后续移除了每十次动作的周期确认。当前渠道能力见[分发 ADR](../adr/platform/001-distribution.md)。
 
-已有 `:tools:automation` 提供 AccessibilityService、snapshot/find、节点动作、stale token 校验、敏感 UI 和 session allowlist，可独立验证插件归属，而非同时开发新执行域。
+当前包由 `:extensions:mobile-use` 提供。[plugin.json](../../extensions/mobile-use/src/main/assets/plugins/mobile-use/plugin.json) 采用 [Agent Plugins 1.0.0 清单格式](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) 并通过扩展字段声明 runtime，[MobileUsePlugin](../../extensions/mobile-use/src/main/kotlin/com/hilex/extensions/mobileuse/MobileUsePlugin.kt) 以该包的 `PluginOrigin` 装配 `AutomationTools` 和 `AutomationDeviceTools`，把工具描述与执行器一起交给宿主注册。
 
-### 6.2 package
-
-模块 `:extensions:mobile-use` 包含 manifest 和 `MobileUsePlugin`。初版示例：
-
-```json
-{
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "mobile-use",
-  "version": "0.1.0",
-  "description": "Observe and interact with allowed Android apps through bounded Accessibility automation.",
-  "extensions": {
-    "com.hilex.agent": {
-      "runtime": "mobile-use"
-    }
-  }
-}
-```
-
-示例记录包结构，不代替当前构建内 manifest 或完整 conformance 声明；schema 按支持版本本地验证。
-
-### 6.3 工具表
-
-初版迁移保留九个既有模型接口：`ui_snapshot`、`ui_find`、`ui_click`、`ui_long_click`、`ui_set_text`、`ui_scroll`、`ui_back`、`ui_home`、`ui_wait`。这是初版范围，不是现行工具数量上限或完整清单。
-
-是否改成 `mobile.observe + mobile.act` 等面向模型接口，应由实际 Eval 决定；不能为模仿 Computer Use 同时改 provenance 和工具语义。
-
-### 6.4 runtime
-
-```text
-MobileUsePlugin → AutomationPermissionCenter
-                → PermissionCenterAutomationToolPort
-                → AutomationTools(origin = PluginOrigin(...))
-```
-
-AccessibilityService 留在 Android adapter，不进入 Plugin Core 抽象，也不建立插件自己的 Loop。
-
-### 6.5 UI
-
-2026-09-28 的 MVP 复用 developer 设置入口，显示“Mobile Use（开发者插件）”。当前渠道能力以[分发 ADR](../adr/platform/001-distribution.md)为准。用户须启用相应系统能力、设置允许目标并开启有界操作许可，可随时 Stop。安装插件本身不授予操作权限。AutomationSession 与聊天 Session 分别管理。
-
-HXA-232 已移除每十次动作的周期确认，并支持新快照验证后恢复**原已授权目标**；新目标仍需授权，旧节点不能复用。当前许可、锁屏与资源边界看[平台能力](android-platform-capabilities.md#5-accessibility-自动化)；具体缺口和候选见[设备就绪/可靠性专题](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)。不把旧 MVP 中的人工恢复步骤当现行要求。
+| 需要查什么 | 当前入口 |
+| --- | --- |
+| 用户如何配置后端、选用插件、授权会话或接管操作 | Hilex Pro [中文使用说明](../../extensions/skills/src/main/resources/hilex-docs/references/zh-CN/mobile-use.md) · [English guide](../../extensions/skills/src/main/resources/hilex-docs/references/en-US/mobile-use.md) |
+| 模型从哪里获得操作指引 | 插件的[必要指引](../../extensions/mobile-use/src/main/assets/plugins/mobile-use/required.md)引用当前请求的 [android-ui-task Skill](../../extensions/mobile-use/src/main/assets/plugins/mobile-use/skills/android-ui-task/SKILL.md)。Skill 按任务指向节点操作、视觉与手势、完成与屏幕交还、操作经验四份参考资料。 |
+| 已授权目标在锁屏或断连后如何恢复 | 恢复时须检查后端就绪状态并重新观察目标。会话授权、目标范围与操作凭据的边界见[平台能力第 5 节](android-platform-capabilities.md#5-accessibility-自动化)，原始设备观察与竞品来源见[设备就绪与可靠性研究](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)。 |
 
 ## 7. 安全不变量
 
@@ -144,21 +108,17 @@ App 装配 → 唯一 PluginRegistry 校验 plugin/runtime 身份
          → 会话可用性与正常执行准入
 ```
 
-`extensions.com.hilex.agent.runtime` 只匹配已注册工厂；未知 native extension 诊断并按支持矩阵处理，不猜测执行。是否允许包内其他组件继续可用按主方案 第 17.2 节，不把未知原生扩展与恶意归档等同。
-
-通用安装/激活、组件局部失败、账号绑定、revision CAS、更新/卸载、活跃 Job 资源保留和会话选择统一引用 [Harness 第 17 节](harness-refactor-plan.md#17-pluginconnection-与能力产品化)，不保留平行 P1/P2 流程。
+`extensions.com.hilex.agent.runtime` 只匹配宿主已注册的工厂。外部包声明 native 组件时，导入器报告并省略该组件，其余组件按[作者指南的支持范围](../development/plugin-authoring.md#格式与执行边界)处理。安装与激活时如何保留可用组件见 [Harness §17.2](harness-refactor-plan.md#172-安装激活与局部失败)，运行中更新、卸载及资源释放见 [§17.3](harness-refactor-plan.md#173-运行中更新与卸载)。
 
 ## 9. 动态工具暴露
 
-`registered != admitted != model-visible`。Plugin 贡献进入已有发现/曝光路径；按会话与真实能力选择 ui.*，不将所有安装工具常驻每轮请求。核心工具与按需 MCP/Plugin 窗口的策略归 Harness 第 16.3 节 和[发现专题](../research/topics/tool-exposure-and-discovery-2026-09-29.md)。
+`registered != admitted != model-visible`。Plugin 贡献进入已有发现/曝光路径；按会话与真实能力选择 ui.*，不将所有安装工具常驻每轮请求。默认曝光与搜索工作集的现行规则见 [MCP 发现契约](../adr/mcp/001-client-and-discovery.md#decision)，预算与缓存的设计见 [Harness §16.3](harness-refactor-plan.md#163-预算稳定性和缓存)及[发现专题](../research/topics/tool-exposure-and-discovery-2026-09-29.md)。
 
 早期 64-tool 挤出 write 的失败只作历史回归来源；已有优先级/发现与 R1 精确命中、零命中保留不得被重新记为未开发。迁移归属不自动扩大窗口或权限。
 
 ## 10. Artifact / screenshot
 
-Mobile Use 初版 MVP 主要使用 Accessibility 语义树。HXA-243 等后续工作已经接入手机截图、原生手势及按实际就绪能力选择的观察/动作后端；当前实现与设备证据看[状态](../development/status.md)和[平台能力](android-platform-capabilities.md#5-accessibility-自动化)。视觉结果复用 HXA-225 的类型化图片通路，不把 Base64 普通字符串当图片输入。
-
-截图授权、API30/34 差异、受保护窗口、树/图身份、新鲜度、隐私与预算的研究输入见[可靠性专题 第 4.8 节](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md)。[已有视觉契约](../adr/agent/011-tool-multimodal-vision-feedback.md)与有限设备通过，不证明设备内模型推理、绕过锁屏或所有 OEM/受保护窗口均可截图。
+`ui_screenshot` 通过[工具视觉反馈契约](../adr/agent/011-tool-multimodal-vision-feedback.md)回传类型化图片。截图成功与像素实际进入模型请求分别验证，见[平台能力的图像消费说明](android-platform-capabilities.md#图片交给模型处理的确认)。Android API、受保护窗口及截图授权的早期比较见[可靠性研究第 4.8 节](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md#48-mu-08--mu-09截图与授权摩擦是不同工作)。
 
 ## 11. 与 MCP Mobile Use 的关系
 

@@ -1,4 +1,4 @@
-# helix-docs：官方用户文档查询能力设计
+# hilex-docs：官方用户文档查询能力设计
 
 > 设计与实现记录：设计基线为 2026-10-14 的 `main` / `667a81bcad8c4d34f1bf84e9b4aaf23d697ab5d0` 加当时工作区。Owner 后续授权并实施了内置 Skill＋版本化离线章节、资源发现及默认模型读取路径；实现边界和阶段结果见本文 第 11 节。内容仍是随包开发预览；静态帮助 UI、官方在线服务和正式发行需独立证据。当前总体状态见 [status](../../development/status.md)。
 
@@ -22,7 +22,7 @@ Anthropic 的 `claude-api` 将开发文档按 SDK 语言组织，并列出需查
 
 此前含双语终端手册的 Pro Debug APK 在独立 API 36 模拟器上通过 `HilexDocsDeviceTest`、`ProotMediaWorkflowDeviceTest`、`ProotMediaTerminalDeviceTest` 和 `LiveFfmpegFrameDeviceTest`。手动终端从 `/data/hilex-media/bin/` 读取两种语言的手册，逐字节比对 APK 资产通过。一次真实 `gpt-6-luna` 会话只收到按原尺寸保存视频首帧的请求。模型通过 `bash` 检查输入，遇到 `-vsync` 参数错误后去掉该参数，生成 64×32 PNG。设备解码并确认左红右蓝采样。四次 `bash` 调用均未读取手册，工具返回中也未观察到手册正文。该观察限于此次请求。
 
-以下第 1–11 节保留原始设计与当时的验证范围。
+以下第 1–11 节保留原始设计、当时的 `helix-docs` 名称、资源布局与验证范围。
 
 ## 1. 产品定位与结论
 

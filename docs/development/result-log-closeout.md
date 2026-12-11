@@ -67,7 +67,7 @@ Owner 最后限定为模拟器与真实模型，不做真机。使用唯一连�
 
 ## 前序：技术恢复与业务动作边界
 
-本页保留初版技术恢复的实现/验收，当前策略以 [执行 ADR](../adr/agent/001-turn-coordination.md) 与源码 `ModelRecoveryPolicy` 为准：当前直接推理的可重试空响应最多额外五次，任何输出或工具片段后不重启；工具业务调用仍不因此重放。后续失败结果补读已在 [结果日志收尾](result-log-closeout.md) 落地，下方“后续范围”是当时研究边界。
+下表和“后续范围”记录初版技术恢复的实现、验收和当时的研究边界。当前推理重试资格及预算见[模型推理重试](../adr/provider/001-models-and-connection.md#模型推理重试)，业务工具执行与恢复见[执行 ADR](../adr/agent/001-turn-coordination.md)。
 
 ### 授权与取舍
 

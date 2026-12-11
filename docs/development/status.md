@@ -8,7 +8,7 @@
 
 | 领域 | 当前事实 | 说明与证据 |
 | --- | --- | --- |
-| 对话与 UI | 原生 UI 已接入设计原型参考，页面状态与既有业务服务分层；编辑用户消息不自动发送/建分支，历史回答保留旧输入标记。原型不创造后台能力 | [UI 接入](ui-prototype-integration.md) |
+| 对话与 UI | 编辑用户文本时可取消，或选择“修改并重新发送”，在原会话从所选消息重新生成回复。普通输入草稿独立保留。 | [消息修订与重新生成](../adr/agent/001-turn-coordination.md#9-revise-与-regenerate)、[UI 接入](ui-prototype-integration.md) |
 | 内置模型与账号 | 邮箱登录；账号管理使用 Bearer，模型调用另带 ClientID。用户名注册选填、修改同步服务器，稳定账号 ID 不变；未登录可用自配 API、订阅或本地模型。云端目录成功缓存 5 分钟，失败保留缓存；完整目录确认下架时保留历史已选模型并引导切换，不静默替换或重放。账号额度使用同身份用量快照；精确模型能力和窗口沿 Provider 契约 | [账号](account-login-integration.md)、[HXA-307](tasks/HXA-307.md)、[Provider ADR](../adr/provider/001-models-and-connection.md) |
 | 云端语音 | 云端 HTTP 识别上传 WAV，指定云合成模型支持 PCM 流式边收边播；自建模型 WS 支持 ready 后裸 PCM、ASR partial/final 与同回答 TTS 连续文本输入。ASR 进入 composer 编辑、不自动发送；停止朗读与取消 Agent 分离 | [语音契约](cloud-speech-integration.md)、[最新非真机回归](../evidence/development/nondevice-client-acceptance.md) |
 | 工作区与 PRoot | Linux 工具在获准的 POSIX 工作区原位执行，主应用按声明登记产物。PATH 在复核当前权限与目录身份后映射，SAF 文件工具直接访问 Provider。CLI 需要跨目录输入时由用户或获准的文件操作显式复制 | [原位执行](proot-in-place-execution.md)、[工作区 ADR](../adr/workspace/004-workspace-binding.md) |

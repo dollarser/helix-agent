@@ -1,6 +1,6 @@
 # 工具 Schema 重构计划
 
-已按 [ADR-TOOLS-001](../adr/tools/001-descriptor-contract.md#schema-proposal) 完成实施，Standard 与 Developer 均通过 Debug 宿主门禁和 API 36 模拟器验收。交付目标是让新增工具只在所属模块定义一次参数语义，新增 Provider 只在协议出口处理已证实的方言差异。现有工具的逐字段目标以[五组研究表](../research/topics/tool-schema-projection-2026-12-09.md#逐工具对照)为准。
+已按 [ADR-TOOLS-001](../adr/tools/001-descriptor-contract.md#schema-proposal) 完成实施，Standard 与 Developer 均通过 Debug 宿主门禁和 API 36 模拟器验收。交付目标是让新增工具只在所属模块定义一次参数语义，新增 Provider 只在协议出口处理已证实的方言差异。[五组研究表](../research/topics/tool-schema-projection-2026-12-09.md#逐工具对照)保留了重构前的声明和逐字段建议。
 
 ## 实施顺序与完成条件
 
@@ -22,7 +22,7 @@
 - Developer 的真实 `gpt-6-luna` 服务接收了 PDF 工具声明，首次调用仅传 `html`。另一条正常 App 对话省略文件名并完成导出，持久化回执指向实际 PDF，制品大小与哈希匹配，最终模型回答包含该次生成的完整路径。设备旅程还验证了 PDF 分页和渲染、来源权限拒绝与重名不覆盖。其他模型出口由宿主编码器与合成协议测试覆盖。
 - 日用模拟器 `Helix_API_36` 已覆盖安装 `com.hilex.agent.pro`。设备端 APK 的 SHA-256 与通过上述验收的 Developer Debug 候选一致。
 
-本轮注册断言覆盖固定名集合、模型输入根和当前声明成本。成本相等依赖 Skill 公开声明尚不随候选变化；合成 MCP 的普通参数和有效结构化结果也未覆盖所有 JSON 数值及违反远端输出声明的情况。具体反例、依据与待审变更见[重构后复审](../research/topics/tool-schema-projection-2026-12-09.md#重构后复审协议运行值与验收边界)。
+本轮注册断言覆盖固定名集合、模型输入根和当时的声明成本。当时 Skill 声明与候选无关；按名称调用落地后，工作集估算和请求组装均使用本次请求的有效名称表，见 [Skill ADR](../adr/skills/001-authoring-and-installation.md#name-activation-proposal)。本轮合成 MCP 用例覆盖普通参数和有效结构化结果。其他数值和远端输出反例见[重构后复审](../research/topics/tool-schema-projection-2026-12-09.md#重构后复审协议运行值与验收边界)。
 
 ## 实现与验收入口
 

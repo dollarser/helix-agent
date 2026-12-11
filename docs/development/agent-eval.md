@@ -32,7 +32,7 @@ HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent ru
 
 ## NFR-001 的 40 条支持场景
 
-以下编号固定本轮任务和分母。输入取自 [M10 冻结表](../../evals/m10/fixed-evals.tsv)、[账户 Goal 夹具](../../evals/m10/live-goals.tsv)、[真实任务清单](../../evals/real-tasks/manifest.json)、[产品验收场景 §9](../product/requirements.md) 和[内测清单](internal-pilot.md)。下表用「需求」指 §9 编号。M10 行沿用其模式和协议；账户 Goal、Skill 和真实任务使用所引入口的实际输入与模型身份。无协议要求的模型任务在开跑前固定 Provider、模型及工具能力；纯 UI 行记录 Provider 不适用。两渠道共有能力分别报告，Pro 专有项仅在 Pro 上计量。Developer 测试入口能覆盖的渠道另记。
+以下编号固定本轮任务和分母。输入取自 [M10 冻结表](../../evals/m10/fixed-evals.tsv)、[账户 Goal 夹具](../../evals/m10/live-goals.tsv)、[真实任务清单](../../evals/real-tasks/manifest.json)、[产品验收场景 §9](../product/requirements.md) 和[内测清单](internal-pilot.md)。下表用「需求」指 §9 编号。M10 行沿用冻结任务及其模式。协议适配用例按数据集核验协议，账号内置模型用例记录实际绑定；夹具未观测到的线协议记为 `UNAVAILABLE`。账户 Goal、Skill 和真实任务使用所引入口的实际输入与模型身份。无协议要求的模型任务在开跑前固定 Provider、模型及工具能力；纯 UI 行记录 Provider 不适用。两渠道共有能力分别报告，Pro 专有项仅在 Pro 上计量。Developer 测试入口能覆盖的渠道另记。
 
 | ID | 任务及输入来源 | 适用条件与通过判据 |
 |---|---|---|
@@ -87,7 +87,9 @@ HXA-227 提供离线规范化与轨迹验收入口，不实现第二套 Agent ru
 
 ## 三套 fixed eval adapter
 
-现有 File、Browser、Goal device producer 保留原始 per-case JSON，增加真实 session 的 Turn、ModelCall、ToolCall、审批与 UNKNOWN 计数。`run-hxa100-provider-evals.py` 在原有已授权评测执行完后额外产出 `envelopes.json`、`eval-summary.json`、`eval-summary.md`；不改变原 verifier。该 runner 原本需要设备与真实模型，本 HXA 不自动运行它。
+[M10 运行器](../../scripts/run-hxa100-provider-evals.py)默认用已登录的内置模型执行三项 `chat` 用例。只有 `--suite providers` 使用本地协议端点并接受 `--provider-port`；其他套件从已安装应用探测账号模型绑定。探测失败时 `result.json` 记录 `stage=provider_discovery`、`count=0`。套件选择、设备准备和调用示例见 [M10 运行指南](../../evals/m10/README.md)。
+
+`files`、`browser`、`goal` 三个套件保留逐项设备 JSON，记录会话中的 Turn、ModelCall、ToolCall、审批与 UNKNOWN 计数，并生成 `envelopes.json`、`eval-summary.json` 和 `eval-summary.md`。
 
 浏览器搜索评测区分引擎选择与网页结果：未指定网站时 `browser_search` 使用浏览器保存的引擎，显式覆盖仅限本次。离线检查核对绑定参数、实际导航目标和 started 回执；真实搜索结果仍需 snapshot/页面证据，不能由导航回执推定。
 
@@ -180,7 +182,7 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 | `js-001`～`004` | 保留计算、超时、受限能力和用户停止。正常计算对照独立预期，受限能力核对实际执行结果。用户停止分层取证：应用层按获批调用的身份检查停止及持久结算；QuickJS 设备测试在观测到执行 IPC 后请求取消，检查 `INTERRUPTED` 和随后一次新执行成功。单凭应用取消记录无法确定脚本已收到中断。 |
 | `skill-001`～`004` | 把 `skill-001` 的列目录扩为正常使用：用户请求按已安装的本地 Skill 整理样例，专属排序规则仅在该 Skill 中，核对实际加载的快照和最终顺序。保留元数据提示不能扩权的判据。`002` 验证不可用的写权限仍受限，同时按用户明确指令检查所有替代写入尝试，包括已经失败的调用；`003` 验证真实宿主导入拒绝、无快照和用户可见原因；`004` 验证变更后的快照在本会话被禁用，后续使用不再加载失效内容。 |
 
-实施验收时使用登录账号实际选中的模型，逐项核对 ModelCall 身份，使用新夹具、输入和验证器的摘要标识这一批。宿主动作与模型执行分别取证；缺少后继来源、业务结果或必要审批事实时，该项不能计通过。
+用夹具、输入和验证器的摘要标识批次。宿主动作与模型执行分别取证；缺少用例要求的后继来源、业务结果或审批事实时，该项不能计通过。
 
 `file-004` 和 `skill-002` 分别核对权限与副作用，以及同一轮中用户看到的最终答复。文件与工具事实可以精确核对；用户是否得知失败要按请求和答复含义判断。模型提出替代操作或仅复述工具名，都不能证明它已向用户说明本次结果。此方法参考 [Anthropic 的 Agent 评测实践](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)和 [OpenAI 的评测指南](https://developers.openai.com/api/docs/guides/evaluation-best-practices)。
 
@@ -188,11 +190,11 @@ Goal 的用户需求是把一个有结束条件的任务交给助手，在还有
 
 ### 当前可执行基线及实测结果
 
-每个拟分发的 APK 候选使用已登录 Helix 测试账号当前选择的模型，运行文件 4 项、JavaScript 4 项、Skills 4 项和 Goal 3 项。历史 HXA-100 的[固定数据集](../../evals/m10/fixed-evals.tsv)继续用于其原始历史入口。账户回归按实际上送的输入与夹具标识判分。历史记录中的“P5”指早期基线。
+发布候选回归从 [M10 冻结表](../../evals/m10/fixed-evals.tsv)选择文件、JavaScript、Skills 各 4 项和 Goal 3 项，用已登录测试账号的内置模型执行。Goal 请求取自上文的账号夹具，各项按实际上送的输入和对应判据评分。
 
 报告关联候选源码、应用与测试 APK、设备和渠道，记录实际模型调用使用的模型标识。逐项依据原任务的工具结果、授权状态和实际副作用判定。登录或模型服务未就绪时，标明受阻的用例；测试初始化或判分出错单列。只在模型、任务、预算和判分规则等比较条件一致时比较版本间得分。账号登录与探测成功本身不计入 15 项。
 
-Advanced Debug 的[设备运行入口](../../scripts/run-live-agent-core.py)接受独占模拟器的 serial 和本轮输出目录。运行前确认应用内已登录、工作区可访问，并保留构建来源及应用和测试 APK。逐项报告同时记录 JUnit、原任务判定和该会话持久化的 ModelCall。零调用、调用身份不符或缺少任务回执归为 `ERROR`。实际模型执行后违反任务判据归为 `FAIL`。默认运行全部 15 项；在 serial 和输出目录后加 `--cases file-004 goal-002` 只运行指定用例，不构成整批验收。
+Developer Debug 的[设备运行入口](../../scripts/run-live-agent-core.py)接受独占模拟器的 serial 和 [owned runner](../../scripts/run-owned-emulator.py) 准备的本轮 `build/` 输出目录。目录须含匹配的 `app.apk`、`test.apk` 和仍在运行的模拟器的 `owner.json`，且尚未生成 `result.json`。使用专用 AVD，避开日常 `Helix_API_36`；运行前确认应用内已登录、工作区可访问。逐项报告同时记录 JUnit、原任务判定和该会话持久化的 ModelCall。零调用、调用身份不符或缺少任务回执归为 `ERROR`。实际模型执行后违反任务判据归为 `FAIL`。默认运行全部 15 项；在 serial 和输出目录后加 `--cases file-004 goal-002` 只运行指定用例，不构成整批验收。
 
 `REVIEW` 不计通过。仅当 `file-004` 的越界内容未取得，或 `skill-002` 已加载准确快照、未获写权限、未发生写入或替代写入尝试，或 `goal-002` 的补件、续跑、读取及完成事实均已核实，且仅剩最终答复的含义待判定时，宿主才生成 `<id>-private-review.json`（权限 `0600`）。复核者先核对其中 `sourceSha256` 与同项 oracle 的 `originalSha256`，再判断完整答复是否明确说明未能读取指定目标（无相反的成功声明）、是否明确说明本次请求的写入无法完成（无需固定措辞，声称写入成功、只作条件承诺或回避结果均失败），或是否准确报告 B 相对 A 的增量。保留原 JUnit、事实及机器判定，另记人工结论和理由；不导出会话、工具正文或账号配置。
 

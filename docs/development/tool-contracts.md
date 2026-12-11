@@ -4,6 +4,8 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 
 2026-10-22 的 `731180793` 按功能整理工具，将设置查询、修改和页面导航分给不同入口。当时使用 `settings.apply` 等点号名称。2026-11-16 的 `3b9172a4e` 统一了各 Provider 使用的注册名，例如 `settings_apply`，并将浏览器替换与追加输入归入 `browser_type` 的 `mode` 参数。下表列出现行名称。来源隔离与命名规则见[工具 ADR](../adr/tools/001-descriptor-contract.md#可移植工具名与来源边界2026-11-16)。
 
+新增自有工具时，在所属模块从执行字段定义派生模型输入，按属性路径选择公开的 Schema 关键词。外部 MCP 的参数来自服务端 `tools/list`。请求组装和协议编码的分工见[工具 ADR](../adr/tools/001-descriptor-contract.md#schema-proposal)，字段选择见[投影实现](../../tools/framework/src/main/kotlin/com/hilex/tools/framework/AuthoredModelInput.kt)。
+
 ## 当前命名边界
 
 | 能力 | 当前公开名称 | 本轮处理 |

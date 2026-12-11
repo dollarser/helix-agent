@@ -4,7 +4,9 @@
 
 ## 格式与执行边界
 
-原生 Mobile Use/Browser 使用短 `SKILL.md` 入口，长流程放在 `references/` 中，通过 `skills_read_resource` 按准确快照读取。会话选择只注入发现元数据及必需短操作规则；正文通过普通读取或可信用户显式激活装载。原生参考资料的字节也绑定内容 hash，不能用同名新资料替代已接受的旧快照。外部导入仍采用现有文件快照，不执行包内脚本。
+以 Browser 为例，[required.md](../../extensions/browser/src/main/assets/plugins/browser/required.md) 提供会话选用后所需的短规则，[SKILL.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/SKILL.md) 是按需读取或由用户显式激活的入口。长流程放在该 Skill 的 [references/browser-workflow.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/references/browser-workflow.md)，模型调用 `skills_read_resource(skill,path)`，传本次请求中的准确名称和包根相对路径。宿主按原请求绑定读取。见 [Skill 调用契约](../adr/skills/001-authoring-and-installation.md#name-activation-proposal)。内容 hash 覆盖参考资料的字节，同名新文件不能替代已接受的快照。
+
+随包的模型专用指引、`SKILL.md` 和模型专用参考资料只维护英文。`hilex-docs` 的用户指南按提问语言读取中英文章节；两种语言的 FFmpeg 章节都指向 Pro 终端的英文技术手册。见[用户指南清单](../../extensions/skills/src/main/resources/hilex-docs/references/manifest.json)和[终端手册](../../runtime/proot-app/src/main/assets/runtime/media/README.md)。
 
 ### 提示内容归属
 
@@ -25,7 +27,7 @@
 
 一手依据：[Codex AGENTS.md](https://developers.openai.com/codex/guides/agents-md)将项目指引与任务上下文分开，[Codex Skills](https://developers.openai.com/codex/skills)渐进加载目录和正文；[Claude Code Skills](https://code.claude.com/docs/en/skills)区分发现描述与工作流，[MCP tool search](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search)区分服务说明与按需工具定义；OpenCode 分别提供[项目指引](https://opencode.ai/docs/instructions/)、[工具契约](https://opencode.ai/docs/tools/)和[按需 Skill](https://opencode.ai/docs/skills/)。采用职责分离和按需披露，不照搬桌面权限、上下文阈值或特定 Provider 协议；不推断未公开实现，也不将文本缩短当作任务完成率提升。
 
-标准包入口是根目录 `plugin.json`，采用生产解析器支持的 Agent Plugins `1.0.0` schema；不是 Standard 应用渠道。标准 MCP 配置位于 `mcp.json`。外部导入入口还识别 `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.codebuddy-plugin/plugin.json`、`connector.json`、MCP JSON 导出和 `qwenwork.mcp/v1`。这里只承诺下表的组件子集，不承诺外部宿主完整运行语义或未来格式版本。
+标准包使用根目录 `plugin.json`（Agent Plugins `1.0.0`）和 `mcp.json`。导入也接受 `connector.json`、MCP JSON 导出、`qwenwork.mcp/v1` 及下文列出的[外部宿主清单](#直接复用外部包与市场目录)。下表列出各组件在 Helix 中的实际支持范围。
 
 | 组件或条件 | 当前处理 | 作者/用户操作 |
 | --- | --- | --- |
@@ -56,7 +58,7 @@ Claude Code 的[清单参考](https://code.claude.com/docs/en/plugins/manifest-r
 
 目录更新与插件更新分开：再次添加相同来源可替换其发现快照，插件仍保留已安装版本；打开条目核对已安装/选中版本再确认安装。内容变化或并发版本变化要求重新预览。删除目录仅移除发现来源，已安装插件、账号及会话选择保留在“已添加”。不同市场的同名包不合并。
 
-安装之后按需要配置Helix自己的MCP连接/账号，再通过“在会话中使用”选择来源。Codex/Claude/WorkBuddy的认证时机、已连接账号、平台注册App ID及MCP App UI不会随包复制；识别不等于执行支持，详情有支持范围。插件工具名字可能使用桌面限定名：tools_search可把mcp__限定名作为动作检索线索，返回Helix当前名称，执行仍只允许本请求实际schema。包内参考资料用准确Skill身份的skills_read_resource读取，不猜桌面绝对路径。
+安装之后按需要配置Helix自己的MCP连接/账号，再通过“在会话中使用”选择来源。Codex/Claude/WorkBuddy的认证时机、已连接账号、平台注册App ID及MCP App UI不会随包复制；识别不等于执行支持，详情有支持范围。插件工具名字可能使用桌面限定名：tools_search可把mcp__限定名作为动作检索线索，返回Helix当前名称，执行仍只允许本请求实际schema。
 
 市场缓存只保存准备后的组件投影与原输入hash，不保存外部MCP认证头或Token。已知MCP配置/宿主清单也不作为Skill资源复制；其他资源按原快照读取契约处理。输入/展开沿原16MiB归档边界，发现数据保存有64MiB物理预算；需要完整大仓库时可导入索引JSON，再逐条选择原包，不能将大小限制绕成未授权下载器。checksum只用于损坏检测，不是来源签名或执行授权。
 
@@ -69,7 +71,7 @@ Claude Code 的[清单参考](https://code.claude.com/docs/en/plugins/manifest-r
 样例在 [samples](../../extensions/plugin/src/test/resources/samples/README.md)。它们不是下载器、市场或新 SDK。
 
 1. **纯 Skill**：`pure-workflow` 包含清单和文本工作流，无占位工具。用现有插件入口预览并安装，启用内容、会话选择，再通过 `skills_read` 选择当前请求提供的 skill 读取准确快照；取消选择后不可再读。首次读取不自动发送信息或执行包内脚本。
-2. **已知 native**：`known-native/plugin.json` 展示宿主自己的零工具 `chat-reply` 工作流，`browser-plugin.json` 展示有工具的 Browser。外部导入会明确省略 native；真实工厂来自 APK。使用应用已有来源、选择会话并读取其 Skill，停用后拒绝后续读取或工具调用。Browser 在双渠道提供，新会话默认选择可由用户修改；取消 Agent 选择不关闭手动标签。选择、导入清单或读取 Skill 都不创建页面或授予网站访问。
+2. **已知 native**：`known-native/plugin.json` 展示宿主自己的零工具 `chat-reply` 工作流，[known-native/browser-plugin.json](../../extensions/plugin/src/test/resources/samples/known-native/browser-plugin.json) 展示有工具的 Browser。外部导入会明确省略 native；真实工厂来自 APK。使用应用已有来源、选择会话并读取其 Skill，停用后拒绝后续读取或工具调用。Browser 在双渠道提供，新会话默认选择可由用户修改；取消 Agent 选择不关闭手动标签。选择、导入清单或读取 Skill 都不创建页面或授予网站访问。
 3. **远程 MCP**：`remote-mcp` 使用不可达占位域名，作者应替换为自己 HTTPS Streamable HTTP 服务。预览→安装→显式配置/连接→选择工具和会话→首次调用按真实授权链执行→取消选择及断开。设备回归使用受控 loopback JSON-RPC 服务代替真实账号，验证首次发送审批和停用后的网络零调用。
 
 精确样例文件由 `PluginAuthorSampleTest` 使用生产解析器验证；`PluginAuthorExamplesDeviceTest` 使用同契约的唯一命名实例走生产安装、选择和 Dispatcher，避免同名资产冲突。真实模型沿用现有可信 Skill 输入回归，不操作第三方账号。

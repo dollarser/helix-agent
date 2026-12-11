@@ -30,7 +30,7 @@ DSH 与 Gemini CLI 都保留远端调用名和调用参数；两者在 MCP 声�
 
 ## 重构后复审：协议、运行值与验收边界
 
-按模型能发现并填写什么、授权时校验了什么、最后送给外部服务或交给模型什么分别核对。五组表是对固定名的盘点；一个字段标有参考来源，不足以推导整个操作已采用该客户端的用法。
+下表保留首次重构完成、按名称调用 Skill 落地前的复审观察。按模型能发现并填写什么、授权时校验了什么、最后送给外部服务或交给模型什么分别核对。五组表是对固定名的盘点；一个字段标有参考来源，不足以推导整个操作已采用该客户端的用法。
 
 | 环节 | 本次复核与判据 |
 | --- | --- |
@@ -51,7 +51,7 @@ DSH 与 Gemini CLI 都保留远端调用名和调用参数；两者在 MCP 声�
 
 ## 实施与验收背景
 
-下列本地观察用于审核后的迁移盘点和回归验证。目标设计的依据见前文的上游源码和协议。
+下列本地观察记录迁移前的实现，供回归对照。目标设计的依据见前文的上游源码和协议。
 
 1. **注册与启用。** `ToolRegistry` 原子发布 descriptor 与 executor。插件有独立来源；插件携带的 MCP endpoint 仍走 MCP 注册。`McpToolSchemaAdapter` 对显式 2020-12 声明作有限适配，只在 Schema 节点处理 `format` 注解，保留来源摘要。A2A 使用宿主任务输入结构与卡片绑定。不能凭插件包名或工具名前缀判断参数归谁维护。[注册契约](../../adr/tools/001-descriptor-contract.md) · [MCP 适配](../../../app/src/main/kotlin/com/hilex/app/mcp/McpToolSchemaAdapter.kt) · [A2A 桥](../../../extensions/a2a/src/main/kotlin/com/hilex/extensions/a2a/A2aDynamicToolBridge.kt)
 2. **发现与发包。** 工作集成本和请求组装都调用 `ToolModelSchemaProjection`，实际请求还传入会话 Skill 选择器。文件路径帮助、Bash 展示用途和动态 Skill 选择已有定制，多数输入约束沿用 descriptor。成本估算和最终声明须在相同的会话输入下核对。现有研究讨论过发现预算，这次不重设预算。[发现调研](tool-exposure-and-discovery-2026-09-29.md) · [工作集](../../../app/src/main/kotlin/com/hilex/app/mcp/ToolDiscoveryWorkset.kt) · [组装](../../../app/src/main/kotlin/com/hilex/app/chat/ChatRequestAssembler.kt)
