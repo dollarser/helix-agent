@@ -3,7 +3,6 @@ package com.hilex.app.proot
 import android.content.Context
 import com.hilex.app.application.runtime.ProotInstallationStatus
 import com.hilex.app.readiness.RuntimeReadiness
-import com.hilex.core.model.SafetyProfile
 import com.hilex.core.storage.HelixStorage
 import com.hilex.feature.conversation.presentation.ProotRecoveredOutput
 import com.hilex.feature.conversation.presentation.ProotRecoveryReport
@@ -123,7 +122,4 @@ internal object ProotToolModule {
     fun installationStatus(): ProotInstallationStatus = ProotInstallationStatus.NOT_AVAILABLE
 
     fun runtimeReadiness(): RuntimeReadiness = RuntimeReadiness.NOT_AVAILABLE
-
-    /** The profile the Advanced section of the settings UI is rendered under (never binds). */
-    fun advancedActive(profile: SafetyProfile): Boolean = profile == SafetyProfile.ADVANCED
 }

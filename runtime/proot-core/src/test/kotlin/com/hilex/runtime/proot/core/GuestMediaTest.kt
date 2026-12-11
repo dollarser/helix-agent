@@ -48,7 +48,7 @@ class GuestMediaTest {
             assertTrue(process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS))
             assertEquals(37, process.exitValue())
             assertEquals(
-                listOf("/data/helix-media/lib/libhelix_ffmpeg.so") + arguments,
+                listOf("/data/hilex-media/lib/libhelix_ffmpeg.so") + arguments,
                 sink.readText().split('\u0000').dropLast(1),
             )
             assertFalse(java.io.File(root, "forbidden").exists())
@@ -68,9 +68,9 @@ class GuestMediaTest {
         assertEquals(
             listOf(
                 "-b",
-                "/data/app/native libs:/data/helix-media/lib",
+                "/data/app/native libs:/data/hilex-media/lib",
                 "-b",
-                "/data/user/0/tmp/scripts:/data/helix-media/bin",
+                "/data/user/0/tmp/scripts:/data/hilex-media/bin",
             ),
             binds,
         )
@@ -79,9 +79,9 @@ class GuestMediaTest {
 
     @Test
     fun `media executables select Android data linker route without binding host data`() {
-        assertEquals("/data/helix-media", GuestMedia.GUEST_ROOT)
+        assertEquals("/data/hilex-media", GuestMedia.GUEST_ROOT)
         val binds = GuestMedia.bindings("/apk/lib", "/private/commands")
-        assertTrue(binds.contains("/apk/lib:/data/helix-media/lib"))
+        assertTrue(binds.contains("/apk/lib:/data/hilex-media/lib"))
         assertFalse(binds.contains("/data"))
         assertFalse(binds.any { it.startsWith("/data:") })
     }
@@ -93,7 +93,7 @@ class GuestMediaTest {
 
     @Test
     fun `path preserves existing programs and provides bridge first`() {
-        assertEquals("/data/helix-media/bin:/custom:/bin", GuestMedia.path("/custom:/bin"))
+        assertEquals("/data/hilex-media/bin:/custom:/bin", GuestMedia.path("/custom:/bin"))
         assertTrue(GuestMedia.path(null).endsWith(GuestMedia.DEFAULT_PATH))
     }
 }

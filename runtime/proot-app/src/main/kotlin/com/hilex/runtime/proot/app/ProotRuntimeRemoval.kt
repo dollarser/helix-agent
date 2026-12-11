@@ -1,6 +1,5 @@
 package com.hilex.runtime.proot.app
 
-import android.content.Context
 import com.hilex.runtime.proot.core.RootFsInstaller
 import com.hilex.runtime.proot.core.RuntimeActivation
 import com.hilex.runtime.proot.core.RuntimeTreeDeletion
@@ -46,7 +45,4 @@ object ProotRuntimeRemoval {
             activeInstallId = active?.installId,
         )
     }
-
-    /** The Android adapter root: the companion's `filesDir/runtime` (section 6.3). */
-    fun runtimeRootOf(context: Context): File = ProotRuntimeInstaller.runtimeRoot(context)
 }

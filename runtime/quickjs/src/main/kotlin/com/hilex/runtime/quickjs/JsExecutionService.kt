@@ -156,12 +156,12 @@ open class JsExecutionService : Service() {
             val (request, envelope) =
                 runCatching { JsExecutionWire.readExecute(data) }
                     .getOrElse { t: Throwable ->
-                        replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, "malformed EXECUTE parcel: $t", "", null)
+                        reject(reply, "malformed EXECUTE parcel: $t", null)
                         return
                     }
             envelope.use {
                 if (owner != null && request.executionId != owner) {
-                    replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, "Native claim identity mismatch", "", request)
+                    reject(reply, "Native claim identity mismatch", request)
                 } else {
                     executeOwnedEnvelope(request, it, reply, interruptRequested)
                 }
@@ -177,7 +177,7 @@ open class JsExecutionService : Service() {
             val rejection = JsServiceValidation.validateRequest(request, envelope)
             if (rejection != null) {
                 slot.compareAndSet(SlotState.IDLE, SlotState.DONE)
-                replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, rejection, "", request)
+                reject(reply, rejection, request)
                 return
             }
             val acquired = slot.compareAndSet(SlotState.IDLE, SlotState.RUNNING)
@@ -188,7 +188,7 @@ open class JsExecutionService : Service() {
                     } else {
                         "instance already used; bind a new instance name"
                     }
-                replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, reason, "", request)
+                reject(reply, reason, request)
                 return
             }
             executionId = request.executionId
@@ -224,18 +224,16 @@ open class JsExecutionService : Service() {
                     inputBytes =
                         if (inputPfd != null) readBounded(inputPfd, envelope.inputTotalBytes) else request.inputJsonUtf8
                 } catch (t: Throwable) {
-                    replyWith(
+                    reject(
                         reply,
-                        JsExecutionStatus.REQUEST_REJECTED,
                         "payload unreadable: $t",
-                        "",
                         request,
                     )
                     return
                 }
                 val payloadError = JsServiceValidation.validatePayload(sourceBytes, inputBytes)
                 if (payloadError != null) {
-                    replyWith(reply, JsExecutionStatus.REQUEST_REJECTED, payloadError, "", request)
+                    reject(reply, payloadError, request)
                     return
                 }
                 if ((envelope.flags and JsProtocol.FLAG_CRASH_INJECTION) != 0) {
@@ -250,7 +248,7 @@ open class JsExecutionService : Service() {
                         interruptRequested,
                         envelope.toolBridge,
                     )
-                replyWith(reply, executed.status, executed.detail, JsHash.sha256Hex(inputBytes), request, executed)
+                JsExecutionWire.writeResult(reply, executed)
             } finally {
                 markUsed()
                 sourcePfd?.closeQuietly()
@@ -259,25 +257,22 @@ open class JsExecutionService : Service() {
             }
         }
 
-        private fun replyWith(
+        private fun reject(
             reply: Parcel,
-            status: JsExecutionStatus,
             detail: String,
-            inputSha256Hex: String,
             request: JsExecutionRequest?,
-            executed: JsExecutionResult? = null,
         ) {
-            val result =
-                executed
-                    ?: JsExecutionResult.serviceFailure(
-                        executionId = request?.executionId ?: "",
-                        status = status,
-                        detail = detail,
-                        inputSha256Hex = inputSha256Hex,
-                        servicePid = Process.myPid(),
-                        serviceUid = Process.myUid(),
-                    )
-            JsExecutionWire.writeResult(reply, result)
+            JsExecutionWire.writeResult(
+                reply,
+                JsExecutionResult.serviceFailure(
+                    executionId = request?.executionId ?: "",
+                    status = JsExecutionStatus.REQUEST_REJECTED,
+                    detail = detail,
+                    inputSha256Hex = "",
+                    servicePid = Process.myPid(),
+                    serviceUid = Process.myUid(),
+                ),
+            )
         }
 
         private fun markUsed() {

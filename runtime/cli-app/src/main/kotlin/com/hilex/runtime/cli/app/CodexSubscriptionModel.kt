@@ -1,6 +1,5 @@
 package com.hilex.runtime.cli.app
 
-import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelRequest
 import com.hilex.provider.openai.responses.ImagePayload
@@ -15,7 +14,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okio.Buffer
 import java.io.Closeable
 import java.util.UUID
 import java.util.concurrent.TimeUnit

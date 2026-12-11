@@ -7,6 +7,7 @@ import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
 import com.hilex.runtime.cli.client.CliModelCatalog
 import com.hilex.runtime.cli.client.CliModelInfo
+import com.sun.net.httpserver.HttpServer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -20,6 +21,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class CopilotSubscriptionModelTest {
     private val request = ModelRequest("auto", listOf(ModelMessage(ModelRole.USER, "hello")), maxOutputTokens = 8)
@@ -89,6 +95,56 @@ class CopilotSubscriptionModelTest {
         }
     }
 
+    @Test fun activeStreamReachesCallDeadlineWithPartialOutput() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val requests = AtomicInteger()
+        val frame = ("""data: {"choices":[{"delta":{"content":"tick"}}]}""" + "\n\n").toByteArray()
+        server.createContext("/") { exchange ->
+            exchange.use {
+                requests.incrementAndGet()
+                it.requestBody.readBytes()
+                it.responseHeaders.add("Content-Type", "text/event-stream")
+                it.sendResponseHeaders(200, 0)
+                try {
+                    repeat(135) {
+                        exchange.responseBody.write(frame)
+                        exchange.responseBody.flush()
+                        Thread.sleep(1000)
+                    }
+                } catch (_: IOException) {
+                    // The client closed the stream at its deadline.
+                }
+            }
+        }
+        server.start()
+        try {
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .proxy(Proxy.NO_PROXY)
+                    .addInterceptor { chain ->
+                        val local =
+                            chain
+                                .request()
+                                .newBuilder()
+                                .url("http://127.0.0.1:${server.address.port}/")
+                                .build()
+                        chain.proceed(local)
+                    }.build()
+            val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session()) }
+            val start = System.nanoTime()
+            val events = CopilotSubscriptionModel(vault, {}, client).use { it.run(request).events }
+            val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start)
+            assertTrue("elapsed=$seconds", seconds in 119..129)
+            assertEquals(1, requests.get())
+            assertTrue("received=${events.size}", events.size >= 110)
+            assertTrue(events.dropLast(1).all { it == ModelEvent.TextDelta("tick") })
+            assertEquals(ModelEvent.Error(ModelErrorCode.TIMEOUT, true), events.last())
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private fun catalogClient(reply: (okhttp3.Request) -> Pair<Int, String>): OkHttpClient =
         OkHttpClient
             .Builder()
@@ -104,6 +160,38 @@ class CopilotSubscriptionModelTest {
                     .body(body.toResponseBody())
                     .build()
             }.build()
+
+    @Test fun usageBetweenFinishAndDoneIsIndependentOfHttpReadBoundaries() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session()) }
+        val text = """data: {"choices":[{"delta":{"content":"你好"}}]}""" + "\n\n"
+        val finish = """data: {"choices":[{"finish_reason":"stop"}]}""" + "\n\n"
+        val usage = """data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2}}""" + "\n\n"
+        val done = "data: [DONE]\n\n"
+        // SSE comments put the usage frame in the next 16 KiB read without changing any events.
+        for (gap in listOf("", ":padding\n\n".repeat(2048))) {
+            val client = catalogClient { 200 to (text + finish + gap + usage + done) }
+            CopilotSubscriptionModel(vault, {}, client).use {
+                assertEquals(
+                    listOf(ModelEvent.TextDelta("你好"), ModelEvent.Usage(5, 2), ModelEvent.Completed("stop")),
+                    it.run(request).events,
+                )
+            }
+        }
+    }
+
+    @Test fun cleanEofRequiresAFinishReasonButUsageIsOptional() {
+        val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session()) }
+        val text = """data: {"choices":[{"delta":{"content":"partial"}}]}""" + "\n\n"
+        val finish = """data: {"choices":[{"finish_reason":"stop"}]}""" + "\n\n"
+        for ((tail, terminal) in listOf(
+            "" to ModelEvent.Error(ModelErrorCode.PROTOCOL, true),
+            finish to ModelEvent.Completed("stop"),
+        )) {
+            CopilotSubscriptionModel(vault, {}, catalogClient { 200 to text + tail }).use {
+                assertEquals(listOf(ModelEvent.TextDelta("partial"), terminal), it.run(request).events)
+            }
+        }
+    }
 
     @Test fun catalogRefreshesPrivatelyAndListsCompatibleModels() {
         val vault = vault().also { it.save(CliSubscriptionProvider.COPILOT, session(1)) }

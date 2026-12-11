@@ -43,10 +43,12 @@ class CodexSmokeStreamTest {
         org.junit.Assert.assertTrue(source.size >= original - CodexSubscriptionSmoke.MAX_STREAM_BYTES - 1)
     }
 
-    @Test fun exactStreamByteLimitPasses() {
-        val events = delta + completed
-        val body = events + ":" + " ".repeat(CodexSubscriptionSmoke.MAX_STREAM_BYTES.toInt() - events.length - 1)
-        assertEquals("HELIX_OK", CodexSmokeStream.read(Buffer().writeUtf8(body)))
+    @Test fun completionMustFitWithin256KiB() {
+        val terminalLine = completed.removeSuffix("\n")
+        val padding = " ".repeat(256 * 1024 - delta.length - terminalLine.length - 2)
+        val prefix = ":$padding\n$delta"
+        assertEquals("HELIX_OK", CodexSmokeStream.read(Buffer().writeUtf8(prefix + terminalLine)))
+        assertEquals("response-too-large", failure(":" + prefix + terminalLine).stage)
     }
 
     @Test fun malformedEventFailsWithProtocolStage() {

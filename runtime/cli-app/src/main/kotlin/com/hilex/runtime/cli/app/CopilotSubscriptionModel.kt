@@ -30,7 +30,7 @@ internal class CopilotSubscriptionModel(
             CliSubscriptionProvider.COPILOT,
             URL,
             ::encodeRequest,
-            ::ChatCompletionsStreamDecoder,
+            { ChatCompletionsStreamDecoder(awaitOptionalUsage = true) },
             headers = HEADERS,
             client = client,
         )

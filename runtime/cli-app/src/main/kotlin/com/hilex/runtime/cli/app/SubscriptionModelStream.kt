@@ -30,11 +30,12 @@ internal fun readSubscriptionEvents(
             ModelEvent.Error(
                 when (response.code) {
                     401, 403 -> ModelErrorCode.AUTH
+                    408, 504 -> ModelErrorCode.TIMEOUT
                     429 -> ModelErrorCode.RATE_LIMITED
                     in 500..599 -> ModelErrorCode.SERVER_ERROR
                     else -> ModelErrorCode.HTTP_ERROR
                 },
-                response.code == 429 || response.code in 500..599,
+                response.code in setOf(408, 429) || response.code in 500..599,
             ),
         )
     }
@@ -65,17 +66,18 @@ private fun readSuccessfulSubscriptionEvents(
     }
     val buffer = Buffer()
     var terminal = false
-    while (!terminal) {
+    while (!terminal && !decoder.protocolEnded) {
         val count =
             try {
                 subscriptionNetwork { response.body.source().read(buffer, 16 * 1024L) }
             } catch (failure: SubscriptionTransportFailure) {
-                onReadFailure(failure, events.size)
-                // Keep the exact preview prefix in the durable result even when the socket fails.
-                // Never fabricate completion or replay a partially delivered/tool-bearing request.
-                val error = ModelEvent.Error(failure.code, true)
-                append(listOf(error))
-                onEvents(listOf(error))
+                val ending =
+                    decoder.takeOptionalTailTerminal().ifEmpty {
+                        onReadFailure(failure, events.size)
+                        listOf(ModelEvent.Error(failure.code, true))
+                    }
+                append(ending)
+                onEvents(ending)
                 return events
             }
         if (count < 0) break

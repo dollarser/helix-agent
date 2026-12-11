@@ -133,30 +133,3 @@ object ProotLegalContent {
 
     private fun short(hex: String): String = hex.take(16)
 }
-
-/** The update state of an installed runtime relative to the APK's embedded lock. */
-enum class RuntimeUpdateState {
-    /** No active install: the button offers a fresh install. */
-    INSTALL,
-
-    /** Active install's lock differs from the embedded lock: the APK was updated. */
-    UPDATE,
-
-    /** Active install matches the embedded lock: reinstall = repair only. */
-    REPAIR,
-}
-
-/**
- * Pure decision (HXA-087 同签名 APK 更新): compares the ACTIVE install's embedded-lock
- * fingerprint against the APK's embedded lock. Fail-closed: a null active sha (no active
- * install or unreadable manifest) reads as INSTALL, never as "up to date".
- */
-fun updateStateFor(
-    embeddedLockSha256: String,
-    activeLockSha256: String?,
-): RuntimeUpdateState =
-    when {
-        activeLockSha256 == null -> RuntimeUpdateState.INSTALL
-        activeLockSha256 != embeddedLockSha256 -> RuntimeUpdateState.UPDATE
-        else -> RuntimeUpdateState.REPAIR
-    }

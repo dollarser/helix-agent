@@ -45,7 +45,7 @@ Deciders: Project owner（2026-10-15 要求按评审更新目标设计和任务�
 
 所有者选择复用既有执行通道，而非独立 `runtime/media` 或五种固定操作。固定 Ready-AV1 仅随 Pro 的 PRoot 模块打包；guest `ffmpeg` / `ffprobe` 用原样 argv 调用 APK 内 Android/Bionic CLI。公开 Android 系统路径与 APK 原生目录的显式 PRoot 映射是 ABI 桥接，不把 Bionic 程序当成 Alpine/musl 包；不新增 Service、JNI 执行器、后台任务引擎或全局锁。
 
-媒体载荷映射到 guest `/data/helix-media`，匹配 Android linker 的系统 namespace 路由，使平台 sphal/gralloc 能被 MediaCodec 解析。该映射只绑定 APK 原生库和命令目录，不绑定宿主 `/data`、凭据或修改 Android linker 配置。
+媒体载荷映射到 guest `/data/hilex-media`，匹配 Android linker 的系统 namespace 路由，使平台 sphal/gralloc 能被 MediaCodec 解析。该映射只绑定 APK 原生库和命令目录，不绑定宿主 `/data`、凭据或修改 Android linker 配置。
 
 PRoot 沿用共享 UID、原 Job 进程组、取消、预算、日志和恢复语义。模型选择 FFmpeg 的输入、滤镜与编码策略。原位作业通过 `artifacts` 登记实际文件；按原 session/turn 幂等结算，重试收取不会重新执行命令。
 
@@ -347,3 +347,11 @@ Python 通过 `import hilex` 调用 `hilex.call`，Node 从 `hilex` 包导入 `c
 Android 安装或覆盖升级 Developer APK 时，将三个 SDK 文件与 PRoot loader 一起解包到包管理器拥有的只读安装目录。Job 将目录与文件绑定到解释器的标准包路径，不再从 assets 复制文件，不触发 Alpine 重新展开。`libhilex_sdk_*.so` 是安装条目名，内容由 Python 和 Node 解释。工作区和 Skill 使用相同导入语句；解释器可导入 SDK，实际调用仍需该 Job 的工具桥授权。
 
 Node 22 的 [ES 模块解析](https://nodejs.org/docs/latest-v22.x/api/esm.html#resolution-algorithm-specification)从导入文件逐级查找 `node_modules`。Python 3.12 的[隔离模式](https://docs.python.org/3.12/using/cmdline.html#cmdoption-I)忽略 `PYTHONPATH`，仍可读取系统 `site-packages`。API 36 Developer Debug 的[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/runtimebridge/ScriptLinuxBridgeDeviceTest.kt)覆盖两个解释器的工作区文件、固定快照 Skill、依赖探测和关闭委托后的拒绝。覆盖安装后，设备用例也验证了以只写模式打开三个 SDK 文件均被拒绝。
+
+## Decision history — 2026-12-10：统一 Pro 媒体挂载路径
+
+媒体载荷使用 `/data/hilex-media`，`bin` 和 `lib` 继续分别绑定命令目录和 APK 原生库。工具说明、双语帮助与运行时使用同一挂载路径。独立 API 36 模拟器上的 Pro Debug 已通过[媒体工作流测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/proot/ProotMediaWorkflowDeviceTest.kt)和[帮助读取测试](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/skills/HilexDocsDeviceTest.kt)，覆盖实际视频截帧、MediaCodec 输出帧及双语手册指引。
+
+## Decision history — 2026-12-10：终端技术手册仅保留英文
+
+Pro 终端仅提供 `/data/hilex-media/bin/README.md`。`hilex-docs` 保留中英文用户帮助，两种语言的 FFmpeg 章节均指向这份英文技术手册。

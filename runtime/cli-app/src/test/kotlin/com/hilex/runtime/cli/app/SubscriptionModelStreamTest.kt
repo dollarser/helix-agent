@@ -3,6 +3,7 @@ package com.hilex.runtime.cli.app
 import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.provider.api.StreamDecoder
+import com.hilex.provider.openai.chat.ChatCompletionsStreamDecoder
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -32,6 +33,16 @@ class SubscriptionModelStreamTest {
         assertEquals(ModelErrorCode.TIMEOUT, timeout.code)
     }
 
+    @Test fun subscriptionHttpTimeoutDoesNotReadTheErrorBodyAsAnInferenceStream() {
+        for (status in listOf(408, 504)) {
+            val response = fixtureResponse("not an SSE frame") { error("unexpected body read") }
+            response.newBuilder().code(status).build().use {
+                val expected = listOf(ModelEvent.Error(ModelErrorCode.TIMEOUT, true))
+                assertEquals(expected, readSubscriptionEvents(it, CountingDecoder()))
+            }
+        }
+    }
+
     @Test fun invalidProtocolIsNotMisclassifiedAsNetworkFailure() {
         assertThrows(IllegalArgumentException::class.java) {
             subscriptionNetwork { throw IllegalArgumentException("invalid protocol") }
@@ -40,15 +51,52 @@ class SubscriptionModelStreamTest {
 
     @Test fun terminalEventDoesNotWaitForSocketEof() {
         var reads = 0
+        val response = fixtureResponse("x") { reads++ }
+        val decoder =
+            object : StreamDecoder {
+                override fun feed(chunk: ByteArray) = listOf(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop"))
+
+                override fun finish() = emptyList<ModelEvent>()
+            }
+        response.use {
+            assertEquals(
+                listOf(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop")),
+                readSubscriptionEvents(it, decoder),
+            )
+        }
+        assertEquals(1, reads)
+    }
+
+    @Test fun interruptedOptionalUsageKeepsOnlyAnAlreadyDecodedTerminal() {
+        val text = """data: {"choices":[{"delta":{"content":"partial"}}]}""" + "\n\n"
+        val stop = """data: {"choices":[{"finish_reason":"stop"}]}""" + "\n\n"
+        for ((suffix, expected) in listOf(
+            "" to ModelEvent.Error(ModelErrorCode.TIMEOUT, true),
+            stop to ModelEvent.Completed("stop"),
+        )) {
+            val decoder = ChatCompletionsStreamDecoder(awaitOptionalUsage = true)
+            fixtureResponse(text + suffix).use {
+                assertEquals(listOf(ModelEvent.TextDelta("partial"), expected), readSubscriptionEvents(it, decoder))
+            }
+        }
+    }
+
+    private fun fixtureResponse(
+        prefix: String,
+        onRead: () -> Unit = {},
+    ): Response {
+        var reads = 0
         val source =
             object : Source {
                 override fun read(
                     sink: Buffer,
                     byteCount: Long,
                 ): Long {
-                    if (reads++ > 0) throw IOException("socket aborted after protocol completion")
-                    sink.writeByte(1)
-                    return 1
+                    onRead()
+                    if (reads++ > 0) throw java.net.SocketTimeoutException("fixture read deadline")
+                    val bytes = prefix.toByteArray()
+                    sink.write(bytes)
+                    return bytes.size.toLong()
                 }
 
                 override fun timeout() = Timeout.NONE
@@ -63,13 +111,7 @@ class SubscriptionModelStreamTest {
 
                 override fun source() = source
             }
-        val decoder =
-            object : StreamDecoder {
-                override fun feed(chunk: ByteArray) = listOf(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop"))
-
-                override fun finish() = emptyList<ModelEvent>()
-            }
-        Response
+        return Response
             .Builder()
             .request(Request.Builder().url("https://fixture.invalid/").build())
             .protocol(Protocol.HTTP_1_1)
@@ -77,13 +119,6 @@ class SubscriptionModelStreamTest {
             .message("OK")
             .body(body)
             .build()
-            .use {
-                assertEquals(
-                    listOf(ModelEvent.TextDelta("ok"), ModelEvent.Completed("stop")),
-                    readSubscriptionEvents(it, decoder),
-                )
-            }
-        assertEquals(1, reads)
     }
 
     @Test

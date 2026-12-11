@@ -5,7 +5,6 @@ import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import com.hilex.runtime.cli.client.CliModelJobRecord
 import com.hilex.runtime.cli.client.CliModelJobRecordCodec
-import com.hilex.runtime.cli.client.CliModelRequestCodec
 import com.hilex.runtime.cli.client.CliPfdChannel
 import com.hilex.runtime.cli.client.CliRuntimeProtocol
 

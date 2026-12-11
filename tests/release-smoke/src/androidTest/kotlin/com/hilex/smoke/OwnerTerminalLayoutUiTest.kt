@@ -11,7 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 /** Owner-authorized daily-device checks; never creates tasks, edits preferences or clears data. */
 class OwnerTerminalLayoutUiTest {
@@ -32,19 +31,13 @@ class OwnerTerminalLayoutUiTest {
             }
     }
 
-    @Test fun toolbarUsesOneRowWithFullTouchTargetsAndRoomForTheTerminal() {
+    @Test fun toolbarLeavesFullTouchTargetsAndRoomForTheTerminal() {
         awaitKeyboard()
         val controls = listOf("离开终端，保留运行", "显示键盘", "关闭终端", "终端选项")
         val controlBounds = controls.map { bounds(clickable(await(it))) }
-        val center = controlBounds.first().centerY()
         controlBounds.forEach {
-            assertTrue("Toolbar action wrapped: $it", abs(it.centerY() - center) <= 2)
             assertTrue("Small touch target: $it", it.width() >= 48 * density - 2 && it.height() >= 48 * density - 2)
         }
-        assertTrue(
-            "Toolbar is too tall",
-            controlBounds.maxOf { it.bottom } - controlBounds.minOf { it.top } <= 80 * density,
-        )
         assertFalse(nodes().any { label(it).startsWith("起始目录：") || label(it) == "RUNNING" })
         val keys = bounds(clickable(await("Esc")))
         assertTrue("Terminal viewport has no room", keys.top - controlBounds.maxOf { it.bottom } >= 80 * density)

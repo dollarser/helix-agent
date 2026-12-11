@@ -20,7 +20,7 @@ class MobileUseScriptBridgeDeviceTest {
     private val c get() = app.appContainer
     private val id = UUID.randomUUID().toString()
     private val target = "${app.packageName}.test"
-    private val goal = "查找 $id"
+    private val goal = "find-list-$id"
     private val tool = "read"
     private val path = "scope:mobile-use:$target/$goal.md"
 
@@ -34,7 +34,7 @@ class MobileUseScriptBridgeDeviceTest {
             com.hilex.app.eval
                 .OwnedAccessibilityBackend(app)
         try {
-            kotlinx.coroutines.runBlocking { backend.connect() }
+            kotlinx.coroutines.runBlocking { backend.connectForMobileTools() }
             settings.setEnabled(true)
             c.storage.turns.start(id, id, now)
             advanceBridgeTestTurn(app, id)
@@ -45,7 +45,7 @@ class MobileUseScriptBridgeDeviceTest {
             )
             WorkflowIsolationFixture(app, target, goal).use { fixture ->
                 val entry = fixture.prepare(JSONObject())
-                check(selectMobileUseForTest(id, setOf(target), false))
+                check(selectMobileUseForTest(id, setOf(app.packageName), wholePhone = false))
                 val runtimes = listOf("QuickJS", "Python", "Node")
                 runtimes.forEach { runtime ->
                     val reply = call(runtime)

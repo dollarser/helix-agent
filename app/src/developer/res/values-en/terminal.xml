@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terminal_title">Terminal</string>
     <string name="terminal_licenses">Component licenses</string>
-    <string name="terminal_keyboard">Keyboard</string>
     <string name="terminal_shared_workspace">Terminals use a directory independent of conversations by default. A directory selected in Files applies only to a new terminal. Shares the app UID. The default lease is two hours; detached terminals are reclaimed after 30 minutes of inactivity.</string>
     <string name="terminal_failed">Terminal could not open.</string>
     <string name="terminal_start">Start terminal</string>
     <string name="terminal_connect">Reconnect</string>
-    <string name="terminal_stop">Stop terminal</string>
-    <string name="terminal_settle">Close terminal</string>
     <string name="terminal_detached">Disconnected. Leaving the page or switching conversations does not stop commands. Reconnect to view retained output.</string>
     <string name="terminal_state_ended">Old terminal ended · Command outcome unknown</string>
-    <string name="terminal_state_unknown">Terminal runtime disconnected · Outcome unknown</string>
     <string name="terminal_runtime_unknown">The old terminal status is unknown. You can open an independent terminal.</string>
     <string name="terminal_close_unconfirmed">The terminal is still stopping. Try closing it again shortly.</string>
     <string name="terminal_input_rejected">Some input was rejected or its outcome is unknown. It was not resent. Check the terminal before entering more.</string>

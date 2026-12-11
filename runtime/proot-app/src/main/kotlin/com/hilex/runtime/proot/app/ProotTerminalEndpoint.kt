@@ -1,7 +1,6 @@
 package com.hilex.runtime.proot.app
 
 import android.os.Binder
-import android.os.IBinder
 import android.os.Parcel
 import com.hilex.runtime.proot.core.PtyInputConnection
 import com.hilex.runtime.proot.ipc.PtySessionKey

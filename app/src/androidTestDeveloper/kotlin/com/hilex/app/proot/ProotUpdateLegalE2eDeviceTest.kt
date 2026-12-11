@@ -35,7 +35,7 @@ class ProotUpdateLegalE2eDeviceTest : com.hilex.app.test.ForegroundDeviceTestHos
         assertEquals("${context.packageName}:proot", info.processName)
     }
 
-    @Test fun theLegalPageOpensFromTheUserClick() {
+    @Test fun legalPageEntryReportsOpened() {
         ProotToolModule.wireForTest(context)
         assertEquals(RepairEntryResult.Opened, ProotToolModule.openLegalPage())
     }
@@ -56,7 +56,7 @@ class ProotUpdateLegalE2eDeviceTest : com.hilex.app.test.ForegroundDeviceTestHos
         }
     }
 
-    @Test fun changedInstalledVersionRequiresUpdateAndCannotBeRebaselinedAway() {
+    @Test fun changedComponentDigestRequiresUpdateEvenAtTheSameVersionAndSize() {
         ensureInstalledRuntime(context)
         val supervisor = ProotRuntimeSupervisor(context)
         val root = ProotRuntimeInstaller.runtimeRoot(context)
@@ -64,16 +64,10 @@ class ProotUpdateLegalE2eDeviceTest : com.hilex.app.test.ForegroundDeviceTestHos
         val file = File(root, "${active.installId}/manifest.json")
         val original = file.readText()
         val manifest = RuntimeManifestCodec.parseManifest(original)
-        val changed =
-            manifest.lock.copy(
-                components =
-                    manifest.lock.components.map {
-                        it.copy(
-                            version =
-                                it.version + "-old",
-                        )
-                    },
-            )
+        val first = manifest.lock.components.first()
+        val replacement = if (first.sha256.startsWith('0')) '1' else '0'
+        val component = first.copy(sha256 = replacement + first.sha256.drop(1))
+        val changed = manifest.lock.copy(components = listOf(component) + manifest.lock.components.drop(1))
         try {
             file.writeText(
                 RuntimeManifestCodec.encodeManifest(

@@ -1,5 +1,6 @@
 package com.hilex.runtime.quickjs
 
+import com.hilex.runtime.proot.core.ElfLoaderAlignChecker
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
@@ -35,34 +36,36 @@ class QuickJsNativeLibraryElfTest {
 
     @Test
     fun arm64LoadSegmentsAreAlignedFor16KiBPages() {
-        assertLoadAlignment("jni/arm64-v8a/libquickjs.so", expectedMinAlignment = 16 * 1024)
+        assertLoadAlignment("jni/arm64-v8a/libquickjs.so", expectedMinAlignment = ElfLoaderAlignChecker.PAGE_SIZE_16KIB)
     }
 
     @Test
     fun x86_64LoadSegmentsAreAlignedFor16KiBPages() {
-        assertLoadAlignment("jni/x86_64/libquickjs.so", expectedMinAlignment = 16 * 1024)
+        assertLoadAlignment("jni/x86_64/libquickjs.so", expectedMinAlignment = ElfLoaderAlignChecker.PAGE_SIZE_16KIB)
     }
 
     @Test
     fun armeabiV7AndX86LoadSegmentsAreAlignedFor16KiBPages() {
-        assertLoadAlignment("jni/armeabi-v7a/libquickjs.so", expectedMinAlignment = 16 * 1024)
-        assertLoadAlignment("jni/x86/libquickjs.so", expectedMinAlignment = 16 * 1024)
+        assertLoadAlignment(
+            "jni/armeabi-v7a/libquickjs.so",
+            expectedMinAlignment = ElfLoaderAlignChecker.PAGE_SIZE_16KIB,
+        )
+        assertLoadAlignment("jni/x86/libquickjs.so", expectedMinAlignment = ElfLoaderAlignChecker.PAGE_SIZE_16KIB)
     }
 
     private fun assertLoadAlignment(
         entryName: String,
-        expectedMinAlignment: Int,
+        expectedMinAlignment: Long,
     ) {
         assumeFalse("helix.zipline.aar system property not set by the build", aarFile.isNullOrEmpty())
         ZipFile(aarFile).use { zip ->
             val entry = zip.getEntry(entryName)
             assertNotNull("missing $entryName in zipline-android AAR", entry)
             val elf = zip.getInputStream(entry!!).readBytes()
-            val alignment = ElfLoadSegments.maxLoadSegmentAlignment(elf)
+            val result = ElfLoaderAlignChecker.scan(elf)
             assertTrue(
-                "$entryName PT_LOAD alignment $alignment is below 16 KiB " +
-                    "(would fail dlopen on 16 KiB page-size devices)",
-                alignment >= expectedMinAlignment,
+                "$entryName requires valid PT_LOAD segments aligned to $expectedMinAlignment bytes: $result",
+                result.meets(expectedMinAlignment),
             )
         }
     }

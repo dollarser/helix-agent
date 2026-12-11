@@ -12,12 +12,11 @@ class SpoolingModelEventsTest {
     @get:Rule val temp = TemporaryFolder()
 
     @Test fun resultExceedsFormerQuotaWithoutRetainingAllEventsInMemory() {
-        val spool = SpoolingModelEvents(temp.root)
-        val text = ModelEvent.TextDelta("x".repeat(30_000))
-        repeat(100) { spool.append(listOf(text)) }
-        spool.append(listOf(ModelEvent.Completed("stop")))
-        MappedModelEvents(spool) { it }.use { mapped ->
-            val bytes = CliModelEventCodec.encode(mapped)
+        SpoolingModelEvents(temp.root).use { spool ->
+            val text = ModelEvent.TextDelta("x".repeat(30_000))
+            repeat(100) { spool.append(listOf(text)) }
+            spool.append(listOf(ModelEvent.Completed("stop")))
+            val bytes = CliModelEventCodec.encode(spool)
             assertTrue(bytes.size > 2 * 1024 * 1024)
             val decoded = CliModelEventCodec.decode(bytes)
             assertEquals(101, decoded.size)

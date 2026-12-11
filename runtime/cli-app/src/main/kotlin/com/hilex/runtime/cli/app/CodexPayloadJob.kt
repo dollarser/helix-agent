@@ -112,10 +112,6 @@ internal class CodexPayloadJobStore(
         payloads.delete(record.jobId)
         return acknowledged
     }
-
-    companion object {
-        const val MAX_PAYLOAD_BYTES = 64L * 1024L * 1024L
-    }
 }
 
 internal sealed interface CodexPayloadSubmit {

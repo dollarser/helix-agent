@@ -61,17 +61,3 @@ internal class SpoolingModelEvents(
         check(dataDeleted && indexDeleted) { "event spool cleanup failed" }
     }
 }
-
-internal class MappedModelEvents(
-    private val source: List<ModelEvent>,
-    private val transform: (ModelEvent) -> ModelEvent,
-) : AbstractList<ModelEvent>(),
-    Closeable {
-    override val size: Int get() = source.size
-
-    override fun get(index: Int): ModelEvent = transform(source[index])
-
-    override fun close() {
-        (source as? Closeable)?.close()
-    }
-}

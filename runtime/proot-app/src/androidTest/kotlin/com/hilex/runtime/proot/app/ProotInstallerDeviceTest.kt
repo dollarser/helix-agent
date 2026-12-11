@@ -6,7 +6,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.runtime.proot.core.InstallFacts
 import com.hilex.runtime.proot.core.InstallOutcome
 import com.hilex.runtime.proot.core.InstallRequest
-import com.hilex.runtime.proot.core.ProotAssetSource
 import com.hilex.runtime.proot.core.RollbackOutcome
 import com.hilex.runtime.proot.core.RootFsCompression
 import com.hilex.runtime.proot.core.RootFsInstaller

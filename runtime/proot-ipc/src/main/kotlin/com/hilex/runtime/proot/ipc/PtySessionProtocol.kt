@@ -75,7 +75,6 @@ object PtySessionProtocol {
     const val ACK = START + 8
     const val RECLAIM = START + 9
     const val MAX_PARCEL_BYTES = 32 * 1024
-    const val DEFAULT_LEASE_MS = 2 * 60 * 60 * 1000L
     const val MAX_LEASE_MS = 8 * 60 * 60 * 1000L
     const val IDLE_MS = 30 * 60 * 1000L
 

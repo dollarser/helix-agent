@@ -172,7 +172,6 @@ internal object ProotLogTool {
         capture: Capture,
         secrets: () -> Set<String>,
     ): ToolExecutorResult {
-        val binding = original.binding
         val stream =
             call.args
                 .getValue("stream")
@@ -195,8 +194,6 @@ internal object ProotLogTool {
                 put("stream", stream)
                 put("callState", original.state)
                 put("observationOnly", true)
-                put("jobId", binding.getValue("jobId"))
-                put("executionId", binding.getValue("executionId"))
                 put("logUnavailable", capture.unavailable)
                 put("logTruncated", capture.truncated)
                 put("eof", capture.eof)
@@ -282,12 +279,9 @@ internal object ProotLogTool {
             } ?: 0
         val end = minOf(count.toLong(), offset.toLong() + PAGE_CHARACTERS).toInt()
         return buildJsonObject {
-            put("logRef", reference)
-            put("contentHash", hash)
             put("offset", offset)
             put("content", text.substring(text.offsetByCodePoints(0, offset), text.offsetByCodePoints(0, end)))
             put("totalCharacters", count)
-            put("pageTruncated", end < count)
             if (end < count) put("nextCursor", cursorAt(end))
         }
     }

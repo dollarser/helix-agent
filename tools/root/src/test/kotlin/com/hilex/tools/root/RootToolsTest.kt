@@ -7,6 +7,8 @@ import com.hilex.core.model.NoCancellation
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -85,7 +87,7 @@ class RootToolsTest {
             assertEquals(RootOperationRequest.ProcessList(2), port.requests.last())
         }
         val count = port.requests.size
-        for (token in listOf("null", "true", "[]", "{}", "\"2\"", "1.5", "2147483648", "1e10001")) {
+        for (token in listOf("null", "true", "[]", "{}", "\"2\"", "1.5", "0", "-1", "1e10001")) {
             assertTrue(
                 execute(
                     RootTools.PROCESS_LIST,
@@ -96,6 +98,42 @@ class RootToolsTest {
             )
         }
         assertEquals(count, port.requests.size)
+    }
+
+    @Test
+    fun oversizedWindowsReachRootAtTheirOperationBudgets() {
+        sessions.start(mapOf("system" to "/system/etc"))
+        val huge = JsonPrimitive(2147483648L)
+        val files = json("scopeId" to "system", "relativePath" to "hosts")
+
+        fun check(
+            name: String,
+            input: JsonObject,
+            expected: RootOperationRequest,
+        ) {
+            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
+            completed(execute(name, input))
+            assertEquals(expected, port.requests.last())
+        }
+        port.next = RootOperationResult.File(RootFileChunk(byteArrayOf(), 0, 0, true))
+        check(
+            RootTools.FILE_READ,
+            JsonObject(files + ("maxBytes" to huge)),
+            RootOperationRequest.FileRead("/system/etc", "/system/etc/hosts", 0, RootTools.MAX_FILE_BYTES),
+        )
+        port.next = RootOperationResult.Processes(emptyList())
+        check(
+            RootTools.PROCESS_LIST,
+            JsonObject(mapOf("limit" to huge)),
+            RootOperationRequest.ProcessList(RootTools.MAX_PROCESSES),
+        )
+        port.next = RootOperationResult.Logs(emptyList())
+        check(
+            RootTools.LOG_READ,
+            JsonObject(mapOf("maxLines" to huge)),
+            RootOperationRequest.LogRead(RootTools.MAX_LOG_LINES, "I"),
+        )
     }
 
     @Test

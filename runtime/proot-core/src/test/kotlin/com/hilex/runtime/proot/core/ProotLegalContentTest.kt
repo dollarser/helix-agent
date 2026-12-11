@@ -3,11 +3,10 @@ package com.hilex.runtime.proot.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * HXA-087: the offline legal/build-manifest page content (pure JVM; the companion
- * feeds it the parsed lock + embedded license texts) and the update-state decision.
+ * feeds it the parsed lock + embedded license texts).
  */
 class ProotLegalContentTest {
     private val text =
@@ -145,70 +144,4 @@ class ProotLegalContentTest {
         assertTrue("LGPL-3 TEXT" in page)
         assertTrue("Full license: licenses/LGPL-3.0-or-later.txt" in page)
     }
-
-    @Test
-    fun theUpdateStateDecisionIsFailClosed() {
-        assertEquals(RuntimeUpdateState.INSTALL, updateStateFor("new-sha", null))
-        assertEquals(RuntimeUpdateState.UPDATE, updateStateFor("new-sha", "old-sha"))
-        assertEquals(RuntimeUpdateState.REPAIR, updateStateFor("same-sha", "same-sha"))
-    }
-
-    @Test
-    fun theActiveLockSha256ReadsTheActiveInstallManifest() {
-        val dir = createTempDir().apply { deleteOnExit() }
-        val runtimeRoot = File(dir, "runtime").apply { mkdirs() }
-        val lock =
-            lock(
-                component("proot", "5.1.107.92"),
-                component("alpine-rootfs", "3.22.5", spdx = "LGPL-3.0-or-later"),
-            )
-        val sha = RuntimeLockCodec.sha256Hex(lock)
-        val installId = RootFsInstaller.newInstallId()
-        val installDir = File(runtimeRoot, installId).apply { mkdirs() }
-        File(installDir, "manifest.json").writeText(
-            RuntimeManifestCodec.encodeManifest(
-                RuntimeInstallManifest(
-                    schemaVersion = RuntimeManifestCodec.SUPPORTED_SCHEMA_VERSION,
-                    installId = installId,
-                    abi = lock.abi,
-                    installedAtEpochMs = 1L,
-                    lockSha256 = sha,
-                    lock = lock,
-                    smoke = null,
-                ),
-            ),
-        )
-        InstallState.writeActivation(
-            runtimeRoot,
-            "active.json",
-            RuntimeActivation(schemaVersion = 1, installId = installId, activatedAtEpochMs = 1L),
-        )
-        assertEquals(sha, RuntimeInstallQueries.activeLockSha256(runtimeRoot))
-    }
-
-    @Test
-    fun theActiveLockSha256IsNullWithoutAnActiveInstall() {
-        val dir = createTempDir().apply { deleteOnExit() }
-        val runtimeRoot = File(dir, "runtime").apply { mkdirs() }
-        assertEquals(null, RuntimeInstallQueries.activeLockSha256(runtimeRoot))
-        // A corrupt active manifest is NOT silently treated as "matches": the
-        // UI maps the throw to a stable refusal, never to REPAIR.
-        val installId = RootFsInstaller.newInstallId()
-        File(runtimeRoot, "$installId").mkdirs()
-        File(runtimeRoot, "$installId/manifest.json").writeText("{ not a manifest")
-        InstallState.writeActivation(
-            runtimeRoot,
-            "active.json",
-            RuntimeActivation(schemaVersion = 1, installId = installId, activatedAtEpochMs = 1L),
-        )
-        org.junit.Assert.assertThrows(
-            "corrupt manifest must throw, not read as up-to-date",
-            RuntimeException::class.java,
-        ) { RuntimeInstallQueries.activeLockSha256(runtimeRoot) }
-    }
-
-    private fun createTempDir(): File =
-        java.nio.file.Files
-            .createTempDirectory("proot-legal-test")
-            .toFile()
 }

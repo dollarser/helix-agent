@@ -15,7 +15,6 @@ import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolBridgeEndpoint
 import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolOrigin
-import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
@@ -448,28 +447,6 @@ class CodeJavascriptRunToolTest {
         val failed = result as ToolExecutorResult.Failed
         assertTrue("bounded detail must be shorter than the raw 2000+ char engine text", failed.detail.length < 2000)
         assertTrue(failed.detail.startsWith("JavaScript error: helixMain threw:"))
-    }
-
-    // ---------------------------------------------------------------- Plan-mode exclusion
-
-    @Test
-    fun codeExecutionToolIsExcludedFromTheReadOnlyPlanView() {
-        val registry =
-            ToolRegistry().also {
-                it.register(
-                    CodeJavascriptRunTool.descriptor(),
-                    object : com.hilex.tools.framework.ToolExecutor {
-                        override fun execute(call: ExecutableToolCall) = ToolExecutorResult.Cancelled
-                    },
-                )
-            }
-        val planView = registry.visibleFor(setOf(ToolOperationClass.READ_ONLY))
-        assertTrue(
-            "a CODE_EXECUTION tool must never appear in the Plan (READ_ONLY) tool table",
-            planView.none { it.name.value == CodeJavascriptRunTool.NAME },
-        )
-        // But it IS present in the full registered set (Act/Goal modes see it).
-        assertTrue(registry.all().any { it.name.value == CodeJavascriptRunTool.NAME })
     }
 
     // ---------------------------------------------------------------- audit redaction

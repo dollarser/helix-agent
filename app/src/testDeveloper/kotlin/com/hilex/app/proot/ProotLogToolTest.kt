@@ -19,6 +19,7 @@ class ProotLogToolTest {
         var cursor: String? = null
         do {
             val page = ProotLogTool.page("t/c", "saved", "stdout", text, cursor)
+            assertEquals(setOf("offset", "content", "totalCharacters"), page.keys - "nextCursor")
             assertEquals(page, ProotLogTool.page("t/c", "saved", "stdout", text, cursor))
             restored.append(page.getValue("content").jsonPrimitive.content)
             cursor = page["nextCursor"]?.jsonPrimitive?.content

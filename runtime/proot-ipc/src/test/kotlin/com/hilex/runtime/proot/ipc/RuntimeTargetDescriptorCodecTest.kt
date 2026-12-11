@@ -38,14 +38,6 @@ class RuntimeTargetDescriptorCodecTest {
     }
 
     @Test
-    fun `descriptor fingerprint is stable lowercase hex`() {
-        val fingerprint = RuntimeTargetDescriptorCodec.sha256Hex(validDescriptor())
-        assertEquals(64, fingerprint.length)
-        assertTrue(fingerprint.all { it in '0'..'9' || it in 'a'..'f' })
-        assertEquals(fingerprint, RuntimeTargetDescriptorCodec.sha256Hex(validDescriptor()))
-    }
-
-    @Test
     fun `unknown key is rejected`() {
         val doc = """{"protocolVersion":1,"runtimeVersion":"0.1.0","abi":"arm64-v8a","lockSha256":"${shaTail(
             "9c",

@@ -79,7 +79,9 @@ internal class SubscriptionHttpModel(
         val call = client.newCall(httpRequest)
         return calls.using(Closeable { call.cancel() }) {
             call.execute().use { response ->
-                CodexModelExecution(request.model, readSubscriptionEvents(response, decoder()))
+                val events = readSubscriptionEvents(response, decoder())
+                calls.checkActive()
+                CodexModelExecution(request.model, events)
             }
         }
     }

@@ -1,16 +1,15 @@
 package com.hilex.runtime.proot.app
 
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hilex.runtime.proot.core.InstallOutcome
 import com.hilex.runtime.proot.core.RollbackOutcome
 import com.hilex.runtime.proot.core.RootFsInstaller
-import com.hilex.runtime.proot.core.RuntimeInstallQueries
+import com.hilex.runtime.proot.core.RuntimeInstallation
+import com.hilex.runtime.proot.core.RuntimeInstallationState
 import com.hilex.runtime.proot.core.RuntimeLockCodec
-import com.hilex.runtime.proot.core.RuntimeUpdateState
-import com.hilex.runtime.proot.core.updateStateFor
+import com.hilex.runtime.proot.core.RuntimeTreeDeletion
 import com.hilex.runtime.proot.ipc.ProotJobState
 import com.hilex.runtime.proot.ipc.ProotRuntimeProtocol
 import org.junit.After
@@ -24,31 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/**
- * HXA-087 acceptance (roadmap §12: 同签名 APK 更新、rollback、完整删除、
- * 离线 notice/source URL/build manifest), companion side:
- *
- * - the legal page is the OFFLINE surface: its activity is private to the host's
- *   PRoot process (like the repair entry), its content carries the
- *   embedded lock's canonical fingerprint, the per-component source URLs (never
- *   fetched) and the full embedded license texts, and it is launchable from a
- *   same-signature caller (this test package);
- * - the update decision (INSTALL / UPDATE / REPAIR) reads the ACTIVE install's
- *   embedded-lock fingerprint from its manifest against the APK's embedded lock —
- *   a second install of the SAME embedded version yields REPAIR (the "update" of a
- *   same-signature APK is detected by a lock fingerprint change, which only a new
- *   APK can bring);
- * - rollback: a second install keeps the first as rollback; `activateRollback`
- *   swaps the pointers atomically (no files move) and the rolled-back version
- *   still RUNS a real job (更新失败保持旧 runtime 可用的对偶：rollback 后的版本可用);
- * - complete removal: [ProotRuntimeRemoval] deletes ONLY the `runtime` state tree —
- *   sibling files in the companion's filesDir survive (the Workspace-in-main-app
- *   direction is covered by the main-app-side E2E test).
- *
- * The full update sequence across a REAL companion APK swap (new embedded lock →
- * main-app 需更新 → re-baseline) is exercised by the main-app developer test
- * `ProotUpdateLegalE2eDeviceTest` (the anchor lives in the main app's package).
- */
+/** Bundled runtime legal content, installation, rollback and removal. */
 @RunWith(AndroidJUnit4::class)
 class ProotUpdateLifecycleDeviceTest {
     private lateinit var context: Context
@@ -59,8 +34,8 @@ class ProotUpdateLifecycleDeviceTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         runtimeRoot = ProotRuntimeInstaller.runtimeRoot(context)
-        originalActive = RootFsInstaller.currentActive(runtimeRoot)?.installId
         ensureActiveRuntime()
+        originalActive = RootFsInstaller.currentActive(runtimeRoot)?.installId
     }
 
     @After
@@ -88,16 +63,17 @@ class ProotUpdateLifecycleDeviceTest {
     }
 
     /** Installs one more embedded version; returns the new active install id. */
-    private fun installEmbedded(): String {
+    private fun installEmbedded(root: File = runtimeRoot): String {
         val lock = ProotRuntimeInstaller.loadEmbeddedLock(context)
         val outcome =
             RootFsInstaller.install(
-                ProotRuntimeInstaller.buildInstallRequest(
-                    context,
-                    lock,
-                    ProotNative.pageSizeBytes(),
-                    System.currentTimeMillis(),
-                ),
+                ProotRuntimeInstaller
+                    .buildInstallRequest(
+                        context,
+                        lock,
+                        ProotNative.pageSizeBytes(),
+                        System.currentTimeMillis(),
+                    ).copy(runtimeRoot = root),
             )
         assertTrue("install failed: $outcome", outcome is InstallOutcome.Success)
         return (outcome as InstallOutcome.Success).installId
@@ -117,8 +93,6 @@ class ProotUpdateLifecycleDeviceTest {
         assertFalse("integrated legal activity must remain private", info.exported)
         assertEquals("${context.packageName}:proot", info.processName)
         assertNull(info.permission)
-        // Only the host package opens the integrated page.
-        assertNotNull(pm)
     }
 
     @Test
@@ -161,9 +135,7 @@ class ProotUpdateLifecycleDeviceTest {
     }
 
     @Test
-    fun theLegalActivityLaunchesFromTheSameSignatureCaller() {
-        // startActivity crosses into the companion's own process: the SIGNATURE
-        // permission must grant it (a SecurityException here = regression).
+    fun theHostCanStartItsPrivateLegalActivity() {
         context.startActivity(
             android.content
                 .Intent()
@@ -180,17 +152,14 @@ class ProotUpdateLifecycleDeviceTest {
     fun aSecondInstallKeepsARollbackAndRollbackRestoresTheFirst() {
         val first = RootFsInstaller.currentActive(runtimeRoot)!!.installId
         assertEquals(first, originalActive)
-        // Second install of the SAME embedded version (the same-signature-APK
-        // update with an unchanged lock = REPAIR state; it still takes a slot):
         val second = installEmbedded()
         assertTrue(second != first)
         val rollbackId = RootFsInstaller.currentRollback(runtimeRoot)?.installId
         assertEquals("the first install must be kept as the rollback", first, rollbackId)
-        // The update decision against the SAME embedded lock reads REPAIR:
-        val embeddedSha = RuntimeLockCodec.sha256Hex(ProotRuntimeInstaller.loadEmbeddedLock(context))
+        val lock = ProotRuntimeInstaller.loadEmbeddedLock(context)
         assertEquals(
-            RuntimeUpdateState.REPAIR,
-            updateStateFor(embeddedSha, RuntimeInstallQueries.activeLockSha256(runtimeRoot)),
+            RuntimeInstallationState.PREPARED,
+            RuntimeInstallation.inspect(runtimeRoot, lock).state,
         )
         // Rollback: pointers swap, no files move, the FIRST version is active again:
         val outcome =
@@ -207,22 +176,16 @@ class ProotUpdateLifecycleDeviceTest {
 
     @Test
     fun rollbackWithoutARollbackVersionIsNoRollback() {
-        val active = RootFsInstaller.currentActive(runtimeRoot)!!.installId
-        assertEquals(active, originalActive)
-        if (RootFsInstaller.currentRollback(runtimeRoot) == null) {
-            val outcome =
-                RootFsInstaller.activateRollback(runtimeRoot, System.currentTimeMillis())
-            assertEquals(RollbackOutcome.NoRollback, outcome)
-        } else {
-            // A rollback slot already exists (from a previous test/device state):
-            // exercise the real swap and swap back — the state is restored either way.
-            val rollbackId = RootFsInstaller.currentRollback(runtimeRoot)!!.installId
-            val forward = RootFsInstaller.activateRollback(runtimeRoot, System.currentTimeMillis())
-            assertTrue("forward swap failed: $forward", forward is RollbackOutcome.Done)
-            val back = RootFsInstaller.activateRollback(runtimeRoot, System.currentTimeMillis())
-            assertTrue("swap-back failed: $back", back is RollbackOutcome.Done)
-            assertEquals(active, RootFsInstaller.currentActive(runtimeRoot)?.installId)
-            assertEquals(rollbackId, RootFsInstaller.currentRollback(runtimeRoot)?.installId)
+        val root = File(context.filesDir, "rollback-test-${java.util.UUID.randomUUID()}")
+        try {
+            val activeId = installEmbedded(root)
+            assertEquals(activeId, RootFsInstaller.currentActive(root)?.installId)
+            assertNull(RootFsInstaller.currentRollback(root))
+            assertEquals(RollbackOutcome.NoRollback, RootFsInstaller.activateRollback(root, System.currentTimeMillis()))
+            assertEquals(activeId, RootFsInstaller.currentActive(root)?.installId)
+            assertNull(RootFsInstaller.currentRollback(root))
+        } finally {
+            assertTrue("could not remove isolated installation", RuntimeTreeDeletion.remove(root))
         }
     }
 

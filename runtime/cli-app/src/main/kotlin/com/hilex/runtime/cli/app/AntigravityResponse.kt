@@ -1,20 +1,11 @@
 package com.hilex.runtime.cli.app
 
-import com.hilex.core.model.AssistantToolCall
-import com.hilex.core.model.ModelErrorCode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.model.ModelMessage
-import com.hilex.core.model.ModelRole
-import com.hilex.core.model.ToolCallId
-import com.hilex.core.model.ToolName
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.util.UUID
 
 internal data class AntigravityDecoded(
     val events: List<ModelEvent>,

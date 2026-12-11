@@ -171,7 +171,7 @@ def collect(args):
             require(z.read(JGIT_NOTICE) == about, 'APK lacks the current JGit notice')
             for entry in z.infolist():
                 name = entry.filename
-                media_metadata = name in {'assets/runtime/media/' + n for n in ('USAGE.md', 'candidate.json', 'recipe.json', 'sources.json')}
+                media_metadata = name in {'assets/runtime/media/' + n for n in ('README.md', 'candidate.json', 'recipe.json', 'sources.json')}
                 if not entry.is_dir() and (notice_text(name) or media_metadata or (name.startswith('assets/') and name.endswith('lock.json'))):
                     material.record(channel + '/' + name, z.read(entry))
     files['apk-sha256.json'] = encoded(apks)

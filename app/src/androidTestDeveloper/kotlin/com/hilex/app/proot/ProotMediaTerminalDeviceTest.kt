@@ -4,10 +4,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.terminal.ManualTerminalActivity
-import com.hilex.core.model.SafetyProfile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +37,7 @@ class ProotMediaTerminalDeviceTest {
                             ANDROID_SHELL_IDENTITY_CHECK +
                                 " > shell.txt; " +
                                 "echo \$? > shell.exit; " +
+                                "cat /data/hilex-media/bin/README.md > README.md; " +
                                 "printenv HILEX_FFMPEG_BRIDGE > bridge.txt; " +
                                 "ffmpeg -version > ffmpeg.txt 2> ffmpeg.err; echo \$? > ffmpeg.exit; " +
                                 "ffprobe -version > ffprobe.txt 2> ffprobe.err; echo \$? > ffprobe.exit; " +
@@ -50,6 +51,8 @@ class ProotMediaTerminalDeviceTest {
                                 "printf done > complete\n"
                         assertEquals("ACCEPTED", connection.write(command.toByteArray(Charsets.UTF_8)))
                         withTimeout(45_000) { while (!File(workspace, "complete").exists()) delay(50) }
+                        val expected = context.assets.open("runtime/media/README.md").use { it.readBytes() }
+                        assertArrayEquals(expected, File(workspace, "README.md").readBytes())
                         verifyAndroidShell(workspace)
                         verifyMediaExitCodes(workspace)
                         assertEquals("ready-av1-bionic", File(workspace, "bridge.txt").readText().trim())

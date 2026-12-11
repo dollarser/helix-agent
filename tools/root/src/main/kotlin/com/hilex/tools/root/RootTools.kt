@@ -92,13 +92,15 @@ class RootTools(
                     }
 
                     PROCESS_LIST -> {
-                        port.execute(RootOperationRequest.ProcessList(optionalInt(call.args, "limit", 100)))
+                        port.execute(
+                            RootOperationRequest.ProcessList(requestedWindow(call.args, "limit", 100, MAX_PROCESSES)),
+                        )
                     }
 
                     LOG_READ -> {
                         port.execute(
                             RootOperationRequest.LogRead(
-                                optionalInt(call.args, "maxLines", 200),
+                                requestedWindow(call.args, "maxLines", 200, MAX_LOG_LINES),
                                 optionalString(call.args, "minPriority", "I"),
                             ),
                         )
@@ -128,7 +130,7 @@ class RootTools(
                 scopeRoot = resolved.root,
                 path = resolved.path,
                 offset = optionalLong(args, "offset", 0L),
-                maxBytes = optionalInt(args, "maxBytes", DEFAULT_FILE_BYTES),
+                maxBytes = requestedWindow(args, "maxBytes", DEFAULT_FILE_BYTES, MAX_FILE_BYTES),
             ),
         )
     }
@@ -242,7 +244,7 @@ class RootTools(
                 "Read a byte window of a file within an already granted Root scope. " +
                     "Prefer read for ordinary files. Supply the granted scopeId and relativePath. " +
                     "Offset defaults to 0. " +
-                    "maxBytes is 1..262144 (default 65536). " +
+                    "maxBytes defaults to 65536; at most 262144 bytes are returned. " +
                     "Returns UTF-8 or base64 content; continue at offset + windowLength until eof."
             }
 
@@ -253,12 +255,14 @@ class RootTools(
 
             PROCESS_LIST -> {
                 "List a bounded snapshot of running Android processes with PID, UID and name. " +
-                    "limit is 1..512 (default 100). Requires an active Root session."
+                    "limit defaults to 100; at most 512 processes are returned. " +
+                    "count is the number returned, not the device total. Requires an active Root session."
             }
 
             LOG_READ -> {
                 "Read recent Android logcat lines at or above a severity using the active Root session. " +
-                    "Use minPriority V/D/I/W/E/F/S (default I) and up to 500 recent lines."
+                    "Use minPriority V/D/I/W/E/F/S (default I). maxLines defaults to 200, capped at 500. " +
+                    "count is the number of lines returned, not the size of the log history."
             }
 
             else -> {
@@ -297,7 +301,7 @@ class RootTools(
                         JsonObject(integerSchema(0) + ("maximum" to JsonPrimitive(Long.MAX_VALUE))),
                         "Zero-based byte offset; omit for 0. Continue at previous offset + windowLength.",
                     ),
-                "maxBytes" to described(integerSchema(1, MAX_FILE_BYTES), "Byte window limit; defaults to 65536."),
+                "maxBytes" to described(integerSchema(1), "Byte window limit; defaults to 65536."),
             ),
             listOf("scopeId", "relativePath"),
         )
@@ -336,7 +340,7 @@ class RootTools(
 
     private fun processInputSchema() =
         objectSchema(
-            mapOf("limit" to described(integerSchema(1, MAX_PROCESSES), "Maximum process records; defaults to 100.")),
+            mapOf("limit" to described(integerSchema(1), "Maximum process records; defaults to 100.")),
             emptyList(),
         )
 
@@ -364,7 +368,7 @@ class RootTools(
         objectSchema(
             mapOf(
                 "maxLines" to
-                    described(integerSchema(1, MAX_LOG_LINES), "Maximum recent log lines, up to 500. Defaults to 200."),
+                    described(integerSchema(1), "Maximum recent log lines, up to 500. Defaults to 200."),
                 "minPriority" to
                     described(
                         JsonObject(
@@ -443,16 +447,15 @@ class RootTools(
         default: String,
     ) = args[key]?.jsonPrimitive?.contentOrNull ?: default
 
-    private fun optionalInt(
+    private fun requestedWindow(
         args: JsonObject,
         key: String,
         default: Int,
-    ) = if (key !in
-        args
-    ) {
+        maximum: Int,
+    ) = if (key !in args) {
         default
     } else {
-        requireNotNull(ToolJsonNumbers.intOrNull(args[key])) { "ROOT_ARGUMENT_INVALID_$key" }
+        requireNotNull(ToolJsonNumbers.positiveWindowOrNull(args[key], maximum)) { "ROOT_ARGUMENT_INVALID_$key" }
     }
 
     private fun optionalLong(

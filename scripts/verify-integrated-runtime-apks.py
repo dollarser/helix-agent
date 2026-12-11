@@ -153,19 +153,22 @@ def verify_media_payload(archive, developer, abis=None):
     import hashlib
     import json
     names = archive.namelist()
-    native_names = {'libavcodec.so', 'libavformat.so', 'libavfilter.so', 'libavutil.so',
-                    'libswscale.so', 'libswresample.so', 'libhelix_ffmpeg.so', 'libhelix_ffprobe.so'}
+    programs = {'ffmpeg', 'ffprobe'}
+    libraries = {'libavcodec.so', 'libavformat.so', 'libavfilter.so', 'libavutil.so', 'libswscale.so', 'libswresample.so'}
+    native_names = libraries | {'libhelix_' + name + '.so' for name in programs}
     present = {name for name in names if name.rsplit('/', 1)[-1] in native_names}
     assets = {name for name in names if name.startswith('assets/runtime/media/')}
     if not developer:
         if present or assets:
             raise RuntimeError('Standard APK contains the Hilex Pro FFmpeg payload')
         return
+    if any(name.startswith('assets/runtime/media/README.') and name != 'assets/runtime/media/README.md' for name in assets):
+        raise RuntimeError('FFmpeg terminal reference must be English only')
     includes_arm64 = abis is None or 'arm64-v8a' in abis
     expected_native = {'lib/arm64-v8a/' + name for name in native_names} if includes_arm64 else set()
     if present != expected_native:
         raise RuntimeError('Missing, additional or duplicate-ABI FFmpeg payload')
-    for name in ('candidate.json', 'NOTICE.txt', 'USAGE.md', 'sources.json', 'LICENSES/dav1d/COPYING'):
+    for name in ('candidate.json', 'NOTICE.txt', 'README.md', 'sources.json', 'LICENSES/dav1d/COPYING'):
         if 'assets/runtime/media/' + name not in assets:
             raise RuntimeError('Missing FFmpeg evidence or legal material: ' + name)
     manifest = json.loads(archive.read('assets/runtime/media/candidate.json'))
@@ -173,6 +176,9 @@ def verify_media_payload(archive, developer, abis=None):
         raise RuntimeError('Wrong FFmpeg configuration')
     if manifest['artifact_identity'] != '612d2940173a3c5404695ed68cbbe6dbe1b2c6635f3615e94c2a5c4fd0b074b1':
         raise RuntimeError('FFmpeg identity changed without an explicit verifier update')
+    members = [row['name'] for row in manifest['files']]
+    if sorted(members) != sorted(programs | libraries):
+        raise RuntimeError('Incomplete or duplicate FFmpeg candidate members')
     total = 0
     for row in manifest['files']:
         original = row['name']

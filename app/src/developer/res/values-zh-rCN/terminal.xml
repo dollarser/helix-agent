@@ -1,17 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terminal_title">终端</string>
     <string name="terminal_licenses">组件许可证</string>
-    <string name="terminal_keyboard">键盘</string>
     <string name="terminal_shared_workspace">终端默认使用独立于聊天的目录；文件管理器指定的目录仅用于新建终端。与应用共享 UID。默认租期两小时，断开连接后三十分钟空闲回收。</string>
     <string name="terminal_failed">终端未能打开。</string>
     <string name="terminal_start">启动终端</string>
     <string name="terminal_connect">重新连接</string>
-    <string name="terminal_stop">停止终端</string>
-    <string name="terminal_settle">关闭终端</string>
     <string name="terminal_detached">终端未连接。离开页面或切换聊天不停止命令；可重新连接查看保留输出。</string>
     <string name="terminal_state_ended">旧终端已结束 · 原命令结果未知</string>
-    <string name="terminal_state_unknown">终端运行时失联 · 结果未知</string>
     <string name="terminal_runtime_unknown">旧终端状态未知，可以直接新建独立终端。</string>
     <string name="terminal_close_unconfirmed">终端仍在停止，请稍后再关闭。</string>
     <string name="terminal_input_rejected">部分输入未接收或结果未知，未自动重发。请核对终端内容后再输入。</string>

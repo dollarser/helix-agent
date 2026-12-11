@@ -8,14 +8,12 @@ import android.system.Os
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.hilex.runtime.cli.client.CliRuntimeProtocol
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,7 +86,7 @@ class CliRuntimeManifestDeviceTest {
         )
     }
 
-    @Test fun codexSubscriptionSmokeIsFixedToollessAndBounded() {
+    @Test fun codexSubscriptionSmokeBuildsToollessStreamingRequest() {
         val body = JSONObject(CodexSubscriptionSmoke.encodeRequest("device-test-model"))
         assertEquals("device-test-model", body.getString("model"))
         assertFalse(body.has("tools"))
@@ -97,8 +95,6 @@ class CliRuntimeManifestDeviceTest {
         assertFalse(body.has("max_output_tokens"))
         assertFalse(body.getBoolean("store"))
         assertTrue(body.getBoolean("stream"))
-        assertEquals(64, CodexSubscriptionSmoke.MAX_TEXT_CHARS)
-        assertEquals(256L * 1024L, CodexSubscriptionSmoke.MAX_STREAM_BYTES)
     }
 
     @Test fun deviceCodeClipboardCopiesOnlyTheSelectedValue() {

@@ -531,6 +531,7 @@ subprojects {
                     }
                 }
                 dependencies.add("implementation", ziplineDependency.get())
+                dependencies.add("testImplementation", project(":runtime:proot-core"))
                 dependencies.add("androidTestImplementation", androidTestCoreKtxDependency.get())
                 dependencies.add("androidTestImplementation", androidTestRunnerDependency.get())
                 dependencies.add("androidTestImplementation", androidTestJunitDependency.get())

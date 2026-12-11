@@ -5,6 +5,7 @@ import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 import com.hilex.runtime.proot.client.ProotEnvScreen
+import com.hilex.runtime.proot.core.GuestMedia
 import com.hilex.runtime.proot.ipc.ProotJobCommand
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
@@ -142,8 +143,8 @@ object LinuxRunTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Run one trusted Linux command in a private developer process sharing Helix UID and network. " +
-                    "PRoot is not a security sandbox or Android ADB/root shell; use Mobile Use for Android UI. " +
+                "Run trusted Linux commands in a private process sharing Helix UID and network. " +
+                    "PRoot provides neither sandboxing nor ADB/root. Use Mobile Use for Android UI. " +
                     LINUX_PATH_HELP + "Cancellation does not undo writes. " +
                     "Listing files does not limit OS access. " +
                     "Pass one script string to /bin/bash -c. " +
@@ -151,7 +152,7 @@ object LinuxRunTool {
                     "Returns stdout/stderr and exit code. " +
                     "In-place files stay at their paths; list artifacts for verified references. " +
                     "Requires ADVANCED and current session authorization. " +
-                    "For FFmpeg read /data/helix-media/bin/README.md. " +
+                    "FFmpeg guide: read ${GuestMedia.GUEST_ROOT}/bin/README.md inside the guest using bash. " +
                     "For longer tasks set run_in_background=true; use the original handle, never replay. " +
                     SCRIPT_TOOL_HELP,
             inputSchema = commandSchema,

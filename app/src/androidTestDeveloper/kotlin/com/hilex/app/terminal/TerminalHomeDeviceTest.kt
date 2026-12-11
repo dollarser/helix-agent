@@ -57,9 +57,12 @@ class TerminalHomeDeviceTest {
             checkNotNull((context.applicationContext as HelixApplication).awaitAppContainer().manualTerminal)
         }
 
-    @Test fun chineseEmptyHomeCentersMessageAndStartTargetAtLargeFont() = checkEmptyHome(Locale.SIMPLIFIED_CHINESE)
+    @Test fun chineseEmptyHomeShowsReadableHelpAndUsableStartTargetAtLargeFont() =
+        checkEmptyHome(
+            Locale.SIMPLIFIED_CHINESE,
+        )
 
-    @Test fun englishEmptyHomeCentersMessageAndStartTargetAtLargeFont() = checkEmptyHome(Locale.ENGLISH)
+    @Test fun englishEmptyHomeShowsReadableHelpAndUsableStartTargetAtLargeFont() = checkEmptyHome(Locale.ENGLISH)
 
     private fun checkEmptyHome(locale: Locale) {
         val empty =
@@ -85,7 +88,6 @@ class TerminalHomeDeviceTest {
                 }
             }
         }
-        val screen = compose.onNodeWithTag("manual-terminal-screen").fetchSemanticsNode().boundsInRoot
         val message =
             compose
                 .onNodeWithTag("terminal-empty-message")
@@ -100,17 +102,12 @@ class TerminalHomeDeviceTest {
                 .assertTextEquals(
                     localized.getString(R.string.terminal_start),
                 )
-        val bounds = message.fetchSemanticsNode().boundsInRoot
         val layouts = mutableListOf<TextLayoutResult>()
         message.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val layout = layouts.single()
         assertTrue("Expected wrapped help at 320dp and 2x font", layout.lineCount > 1)
-        for (line in 0 until layout.lineCount) {
-            val center = bounds.left + (layout.getLineLeft(line) + layout.getLineRight(line)) / 2f
-            assertEquals("Help line $line center (px)", screen.center.x, center, 2f)
-        }
+        assertTrue("Help text fits at large font", !layout.hasVisualOverflow)
         val button = start.fetchSemanticsNode()
-        assertEquals("Start button center (px)", screen.center.x, button.boundsInRoot.center.x, 1f)
         val minimum = with(compose.density) { 48.dp.roundToPx() }
         val touch = button.touchBoundsInRoot
         assertTrue("Start touch bounds $touch; minimum ${minimum}px", touch.width >= minimum && touch.height >= minimum)

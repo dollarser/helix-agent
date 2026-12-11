@@ -1,7 +1,6 @@
 package com.hilex.runtime.proot.core
 
 import java.io.File
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 

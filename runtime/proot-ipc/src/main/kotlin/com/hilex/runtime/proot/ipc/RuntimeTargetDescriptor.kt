@@ -10,7 +10,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import java.security.MessageDigest
 
 /**
  * The bounded execution-target descriptor the companion reports at handshake
@@ -108,15 +107,6 @@ object RuntimeTargetDescriptorCodec {
                 )
             }
         return json.encodeToString(JsonObject.serializer(), obj)
-    }
-
-    /** Canonical fingerprint (SHA-256 of the canonical encoding). */
-    fun sha256Hex(descriptor: RuntimeTargetDescriptor): String {
-        val bytes = encode(descriptor).encodeToByteArray()
-        return MessageDigest
-            .getInstance("SHA-256")
-            .digest(bytes)
-            .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
     }
 
     private fun checkKeys(obj: JsonObject) {

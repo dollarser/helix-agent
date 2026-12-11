@@ -1,7 +1,6 @@
 package com.hilex.runtime.proot.app
 
 import android.content.Context
-import android.os.SystemClock
 import android.system.OsConstants
 import com.hilex.runtime.proot.core.InstallOutcome
 import com.hilex.runtime.proot.core.PtyInputConnection
