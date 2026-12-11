@@ -266,7 +266,8 @@ class SessionSearchDeviceTest {
         assumeTrue(recoveryPhase() != "setup")
         compose.container().chatService.clearSessionSearch()
         compose.resetDeterministicUiState()
-        compose.navigateTo(CONVERSATION_SEARCH_ROUTE)
+        compose.navigateTo(CONVERSATION_HISTORY_ROUTE)
+        compose.clickHistoryItem("chat-session-search-open")
     }
 
     /**

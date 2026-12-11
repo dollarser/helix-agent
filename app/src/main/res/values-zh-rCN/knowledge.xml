@@ -5,7 +5,6 @@
     <string name="knowledge_source_note">备注</string>
     <string name="knowledge_nav_description">收集资料、检索与引用</string>
     <string name="nav_knowledge">知识库</string>
-    <string name="knowledge_empty">添加笔记，或通过系统分享收集文字、链接、图片和文件。</string>
     <string name="knowledge_privacy">保存在本机，不自动上传模型。公开链接可能在不登录的情况下抓取；只有主动选中的引用才进入聊天。</string>
     <string name="knowledge_search">搜索知识库</string>
     <string name="knowledge_capture_failed">收集失败：分享内容无效、权限失效或存储不可用。请重新分享。</string>

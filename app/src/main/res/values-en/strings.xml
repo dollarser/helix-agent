@@ -48,15 +48,6 @@
     <string name="nav_capabilities">Capabilities</string>
     <string name="nav_permissions">Permissions</string>
     <string name="nav_terminal">Terminal</string>
-    <string name="empty_terminal">Terminal is available only in Hilex Pro.</string>
-    <string name="empty_sessions">Session list and model chat (M2).</string>
-    <string name="empty_tasks">Cross-session task view: background tasks and goals by running, needs-you, completed and failed state.</string>
-    <string name="empty_files">Workspace, SAF and the file manager land in M4.</string>
-    <string name="empty_browser">The controlled WebView browser and Browser Tools land in M6.</string>
-    <string name="empty_extensions">Manage installed Skills and Connector endpoints.</string>
-    <string name="empty_models">Manage model providers, connections and model capabilities.</string>
-    <string name="empty_setup">Review task readiness, capability state and Runtime setup.</string>
-    <string name="empty_settings">Model Provider and local settings land in M2.</string>
     <string name="nav_readiness">Readiness</string>
     <string name="setup_runtime_title">Environment</string>
     <string name="settings_defaults_title">Agent defaults</string>
@@ -663,7 +654,6 @@
 
     <!-- P0-B: Artifact Center (doc section 28) -->
     <string name="nav_artifacts">All outputs</string>
-    <string name="empty_artifacts">No delivered artifacts yet. When a task finishes, its result appears here so you can share it or return to the session.</string>
     <string name="artifacts_share">Share task result</string>
     <string name="artifacts_open">Open session</string>
     <string name="artifacts_summary_label">Summary</string>
@@ -673,7 +663,6 @@
     <string name="artifacts_state_interrupted">Interrupted</string>
 
     <!-- P0-B: Git status / diff / changed files (doc section 29) -->
-    <string name="empty_git">No Git repository detected in the workspace. Changes appear here so you can review them before committing.</string>
     <string name="git_not_a_repo">The workspace is not a Git repository (no .git found at the workspace root or one level below).</string>
     <string name="git_clean">The working tree is clean: no staged, unstaged, or untracked changes.</string>
     <string name="git_error_title">Could not read Git status</string>
@@ -862,7 +851,6 @@
     <string name="drawer_current_conversation">Current conversation</string>
     <string name="drawer_all_conversations">All conversations</string>
     <string name="conversation_history_title">All conversations</string>
-    <string name="conversation_search_title">Search conversations</string>
     <string name="session_settings_mode">Mode</string>
     <string name="session_settings_model">Model</string>
     <string name="session_expert_name">Name</string>

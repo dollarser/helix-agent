@@ -48,7 +48,6 @@ private data class Groups(
 @Suppress("FunctionName", "LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 internal fun ProjectConversationList(
     container: AppContainer,
-    focusSearch: Boolean,
     completion: () -> NavigationCompletion,
     openChat: () -> Unit,
 ) {
@@ -144,7 +143,6 @@ internal fun ProjectConversationList(
     ConversationHistoryScreen(
         directory = chat.directory,
         actions = SessionHistoryActions(chat::archiveSession, chat::restoreSession, chat::renameSession),
-        focusSearch = focusSearch,
         onOpenConversation = { id ->
             completion().complete {
                 chat.openSession(id)

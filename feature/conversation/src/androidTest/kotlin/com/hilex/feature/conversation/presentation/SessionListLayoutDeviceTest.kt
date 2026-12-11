@@ -109,7 +109,8 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     @Test
     fun restoredSearchDoesNotRepeatInitialFocusRequest() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { searchList(SessionSearchUiState(query = "sunrise"), focusSearch = true) }
+        restoration.setContent { searchList(SessionSearchUiState(query = "sunrise")) }
+        compose.onNodeWithTag("chat-session-search-open").performClick()
         val field = compose.onNodeWithTag("chat-session-search-field")
         field.assertIsFocused()
         field.performImeAction()
@@ -121,7 +122,6 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
     @Composable
     private fun searchList(
         search: SessionSearchUiState,
-        focusSearch: Boolean = false,
         rowsReady: Boolean = true,
         onSearch: (String) -> Unit = {},
     ) {
@@ -137,7 +137,6 @@ class SessionListLayoutDeviceTest : ConversationDeviceTestFixture() {
             onRename = {},
             onNavigation = {},
             onSearch = onSearch,
-            focusSearch = focusSearch,
             showHeader = false,
         )
     }

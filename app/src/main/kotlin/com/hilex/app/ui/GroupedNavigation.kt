@@ -137,7 +137,7 @@ internal fun GroupedNavigation(
                 label = { Text(stringResource(R.string.drawer_all_conversations)) },
                 iconRes = R.drawable.ic_drawer_history,
                 badge = { DrawerChevron() },
-                selected = isConversationHistoryRoute(currentRoute),
+                selected = currentRoute == CONVERSATION_HISTORY_ROUTE,
                 onClick = onAllConversations,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("drawer-all-conversations"),
             )

@@ -120,15 +120,12 @@ fun AndroidComposeTestRule<*, *>.navigateTo(route: String) {
         waitForIdle()
         return
     }
-    if (route in setOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE)) {
+    if (route == CONVERSATION_HISTORY_ROUTE) {
         navigatePrimary("sessions")
         openTestNavigation()
         waitForIdle()
         onNodeWithTag("drawer-all-conversations").performScrollTo().performClick()
         waitForIdle()
-        if (route == CONVERSATION_SEARCH_ROUTE) {
-            clickHistoryItem("chat-session-search-open")
-        }
         return
     }
     val path =

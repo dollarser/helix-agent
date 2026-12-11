@@ -6,13 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsNavigationTest {
-    @Test fun historyAndSearchSelectAllConversations() {
-        listOf(CONVERSATION_HISTORY_ROUTE, CONVERSATION_SEARCH_ROUTE).forEach {
-            assertTrue(isConversationHistoryRoute(it))
-        }
-        assertFalse(isConversationHistoryRoute("sessions"))
-    }
-
     @Test fun storageAndDiagnosticsAreExplainedSettingsEntries() {
         listOf(SETTINGS_STORAGE_ROUTE, SETTINGS_AUDIT_ROUTE).forEach { route ->
             val entry = moreToolEntries.single { it.route == route }

@@ -59,7 +59,6 @@ import com.hilex.app.ui.ArtifactsScreenDestination
 import com.hilex.app.ui.AuditScreen
 import com.hilex.app.ui.COMMAND_DETAIL_ROUTE
 import com.hilex.app.ui.CONVERSATION_HISTORY_ROUTE
-import com.hilex.app.ui.CONVERSATION_SEARCH_ROUTE
 import com.hilex.app.ui.CONVERSATION_SETTINGS_ROUTE
 import com.hilex.app.ui.CapabilitiesScreenDestination
 import com.hilex.app.ui.CapabilityReadinessScreen
@@ -88,7 +87,6 @@ import com.hilex.app.ui.TasksScreen
 import com.hilex.app.ui.commandDetailRoute
 import com.hilex.app.ui.completionFor
 import com.hilex.app.ui.configurePluginFrom
-import com.hilex.app.ui.conversationListRoutes
 import com.hilex.app.ui.drawerDraftAction
 import com.hilex.app.ui.isNestedPage
 import com.hilex.app.ui.mobileUseSettingsDestination
@@ -587,19 +585,13 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
                                     },
                             )
                         }
-                        conversationListRoutes
-                            .forEach { route ->
-                                composable(route) { entry ->
-                                    ProjectConversationList(
-                                        container,
-                                        focusSearch = route == CONVERSATION_SEARCH_ROUTE,
-                                        completion = { navController.completionFor(entry) },
-                                        openChat = {
-                                            navController.navigateFrom(entry, ShellDestination.Sessions.route)
-                                        },
-                                    )
-                                }
-                            }
+                        composable(CONVERSATION_HISTORY_ROUTE) { entry ->
+                            ProjectConversationList(
+                                container,
+                                completion = { navController.completionFor(entry) },
+                                openChat = { navController.navigateFrom(entry, ShellDestination.Sessions.route) },
+                            )
+                        }
                         composable(
                             com.hilex.app.ui.CONVERSATION_SCHEDULE_ROUTE,
                             arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),

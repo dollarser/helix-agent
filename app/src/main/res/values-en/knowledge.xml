@@ -5,7 +5,6 @@
     <string name="knowledge_source_note">Note</string>
     <string name="knowledge_nav_description">Collected sources, search and citations</string>
     <string name="nav_knowledge">Knowledge</string>
-    <string name="knowledge_empty">Add a note, or collect text, links, images and files through system sharing.</string>
     <string name="knowledge_privacy">Saved on this device. No automatic model upload. Public links may be fetched without login; only selected references enter chat.</string>
     <string name="knowledge_search">Search knowledge</string>
     <string name="knowledge_capture_failed">Collection failed: invalid share, permission or storage unavailable. Please share again.</string>

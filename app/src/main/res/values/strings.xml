@@ -49,15 +49,6 @@
     <string name="nav_capabilities">能力</string>
     <string name="nav_permissions">权限</string>
     <string name="nav_terminal">终端</string>
-    <string name="empty_terminal">终端仅在 Hilex Pro 中提供。</string>
-    <string name="empty_sessions">会话列表与模型对话（M2）。</string>
-    <string name="empty_tasks">跨会话任务视图：后台任务与目标的运行、待处理、完成与失败状态。</string>
-    <string name="empty_files">Workspace、SAF 与文件管理器将在 M4 实现。</string>
-    <string name="empty_browser">受控 WebView 浏览器与 浏览器工具 将在 M6 实现。</string>
-    <string name="empty_extensions">管理已安装的 Skill 和 Connector 端点。</string>
-    <string name="empty_models">管理模型 Provider、连接与模型能力。</string>
-    <string name="empty_setup">查看任务准备状态、能力状态与 Runtime。</string>
-    <string name="empty_settings">模型 Provider 和本地配置将在 M2 实现。</string>
     <string name="nav_readiness">准备</string>
     <string name="setup_runtime_title">运行环境</string>
     <string name="settings_defaults_title">Agent 默认值</string>
@@ -663,7 +654,6 @@
 
     <!-- P0-B: Artifact Center (doc section 28) -->
     <string name="nav_artifacts">全部成果</string>
-    <string name="empty_artifacts">还没有已交付的成果。任务完成后，其结果会出现在这里，可分享或回到原会话。</string>
     <string name="artifacts_share">分享任务结果</string>
     <string name="artifacts_open">打开会话</string>
     <string name="artifacts_summary_label">结果摘要</string>
@@ -689,7 +679,6 @@
     <string name="artifacts_open_external_failed">用其他应用打开失败</string>
 
     <!-- P0-B: Git status / diff / changed files (doc section 29) -->
-    <string name="empty_git">工作区尚未检测到 Git 仓库。改动会在这里显示，供提交前审阅。</string>
     <string name="git_not_a_repo">当前工作区不是 Git 仓库（工作区或其一级子目录中没有找到 .git）。</string>
     <string name="git_clean">工作区是干净的：没有暂存、未暂存或未跟踪的改动。</string>
     <string name="git_error_title">读取 Git 状态失败</string>
@@ -862,7 +851,6 @@
     <string name="drawer_current_conversation">当前会话</string>
     <string name="drawer_all_conversations">全部会话</string>
     <string name="conversation_history_title">全部会话</string>
-    <string name="conversation_search_title">搜索会话</string>
     <string name="session_settings_mode">模式</string>
     <string name="session_settings_model">模型</string>
     <string name="session_expert_name">名称</string>

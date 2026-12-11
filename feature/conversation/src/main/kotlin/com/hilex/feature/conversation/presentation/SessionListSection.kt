@@ -71,7 +71,6 @@ internal fun SessionListSection(
     onSearch: (String) -> Unit = {},
     needsProvider: Boolean = false,
     showHeader: Boolean = true,
-    focusSearch: Boolean = false,
     rowsReady: Boolean = true,
     readFailed: Boolean = false,
     onRetryRead: () -> Unit = {},
@@ -91,8 +90,8 @@ internal fun SessionListSection(
             )
         }
     val visibleSessions = grouped[null].orEmpty()
-    var searchExpanded by rememberSaveable(focusSearch) { mutableStateOf(focusSearch || showHeader) }
-    var requestSearchFocus by rememberSaveable(focusSearch) { mutableStateOf(focusSearch) }
+    var searchExpanded by rememberSaveable { mutableStateOf(showHeader) }
+    var requestSearchFocus by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     BackHandler(archivedOnly && !search.isSearching) { archivedOnly = false }
 

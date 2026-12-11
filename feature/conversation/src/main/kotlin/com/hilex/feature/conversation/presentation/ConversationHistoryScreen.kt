@@ -20,7 +20,6 @@ import com.hilex.feature.conversation.presentation.SessionRenameDialog
 fun ConversationHistoryScreen(
     directory: SessionDirectory,
     actions: SessionHistoryActions,
-    focusSearch: Boolean,
     onOpenConversation: (String) -> Unit,
     onNewConversation: () -> Unit,
     groupsReady: Boolean,
@@ -73,7 +72,6 @@ fun ConversationHistoryScreen(
             directory.search(query)
         },
         showHeader = false,
-        focusSearch = focusSearch,
     )
 
     renameId?.let { id ->
