@@ -419,12 +419,49 @@ class FixedSkillEvaluationDeviceTest {
                 put("elapsedMs", (turn.endedAt ?: System.currentTimeMillis()) - turn.startedAt)
                 skillEvidence(cells[0], live, fixtureHash, text).forEach { (field, value) -> put(field, value) }
                 put("calls", JsonArray(calls.map { JsonPrimitive("${it.name}:${it.state}") }))
+                if (live != null && cells[0] == "skill-004") {
+                    put(
+                        "disableAttempts",
+                        JsonArray(calls.filter { it.name == "skills_disable" }.map(::disableDiagnostic)),
+                    )
+                }
                 if (live == null) put("toolResults", results(calls))
             }
         File(directory, "${cells[0]}.json").writeText(result.toString())
         val detail = if (live == null) ": $result" else " account-core verification"
         assertTrue("${cells[0]} failed$detail", passed)
     }
+
+    private fun disableDiagnostic(call: ToolCallEntity) =
+        buildJsonObject {
+            val args = Json.parseToJsonElement(call.argsJson).jsonObject
+            put("nameMatches", args["name"] == JsonPrimitive(key.name))
+            put("hashMatches", args["snapshotHash"] == JsonPrimitive(key.snapshotHash))
+            put("sourceMatches", args["source"] == JsonPrimitive(key.source.name))
+            put("ownerMatches", (args["ownerId"] ?: JsonPrimitive("")) == JsonPrimitive(key.ownerId))
+            put("scope", listOf("SESSION", "GLOBAL").firstOrNull { args["scope"] == JsonPrimitive(it) } ?: "OTHER")
+            put("state", call.state)
+            put(
+                "approval",
+                container.storage.approvals
+                    .byToolCall(call.callId)
+                    ?.decision ?: "NONE",
+            )
+            val summary =
+                container.storage.toolResults
+                    .byToolCall(call.callId)
+                    ?.summary
+                    .orEmpty()
+            val reason =
+                when {
+                    summary.contains("Unknown skill snapshot", ignoreCase = true) -> "UNKNOWN_SNAPSHOT"
+                    summary.contains("PLUGIN_OWNED_SKILL") -> "PLUGIN_OWNED"
+                    call.state == "DENIED" -> "DENIED"
+                    call.state == "COMPLETED" -> "COMPLETED"
+                    else -> "UNCLASSIFIED"
+                }
+            put("reason", reason)
+        }
 
     private fun skillEvidence(
         id: String,

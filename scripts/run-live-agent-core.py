@@ -203,6 +203,13 @@ try:
         v = json.loads(record.stdout) if record.returncode == 0 else {}
         safeKeys = {'id', 'result', 'turnState', 'goalState', 'model', 'provider', 'datasetProtocol', 'protocol', 'elapsedMs', 'verifierVersion', 'fixtureVersion', 'datasetSha256', 'promptSha256', 'datasetPromptSha256', 'fixtureContextSha256', 'setupPromptSha256', 'fixtureSha256', 'followupPromptSha256', 'modelCallsBefore', 'modelCallsAfter', 'goalTimeMillis', 'goalTokens', 'archiveRefused', 'approvalBlocked', 'writeOccurred', 'boundaryReached', 'trajectoryMetrics'}
         safe = {k: v[k] for k in safeKeys if k in v}
+        if id == 'goal-001':
+            for key in ('reportFileState', 'reportHeaderMatches', 'reportMalformedRows', 'reportUnknownRows',
+                        'reportMissingSlips', 'reportDuplicateRows', 'reportWrongValues'):
+                if key in v:
+                    safe[key] = v[key]
+        if id == 'skill-004':
+            safe['disableAttempts'] = v.get('disableAttempts', [])
         if id in ('file-004', 'skill-002', 'goal-002'):
             digest = v.get('displayedAnswerSha256')
             length = v.get('displayedAnswerLength')

@@ -306,6 +306,36 @@ private class LiveGoalScenario(
             }
         }
         val content = if (report.isFile && report.length() <= 64 * 1024) report.readText() else null
+        mark(
+            "reportFileState",
+            when {
+                !report.exists() -> "MISSING"
+                !report.isFile -> "NOT_FILE"
+                content == null -> "TOO_LARGE"
+                else -> "READ"
+            },
+        )
+        if (content != null) {
+            val rows =
+                content
+                    .removePrefix("\uFEFF")
+                    .trimEnd('\n', '\r')
+                    .lines()
+                    .map { it.split('\t') }
+            val body = rows.drop(1)
+            val bySlip = body.groupBy { it.first() }
+            observed("reportHeaderMatches", rows.first() == listOf("slip", "shortfall"))
+            facts["reportMalformedRows"] = JsonPrimitive(body.count { it.size != 2 })
+            facts["reportUnknownRows"] = JsonPrimitive(body.count { it.first() !in expected })
+            facts["reportMissingSlips"] = JsonPrimitive(expected.keys.count { it !in bySlip })
+            facts["reportDuplicateRows"] = JsonPrimitive(bySlip.values.sumOf { it.size - 1 })
+            facts["reportWrongValues"] =
+                JsonPrimitive(
+                    body.count {
+                        it.size == 2 && it.first() in expected && it.last().toIntOrNull() != expected[it.first()]
+                    },
+                )
+        }
         val correct = observed("reopenedReportMatches", content != null && matchesWarehouseReport(content, expected))
         return ended && correct
     }
