@@ -3,6 +3,8 @@ package com.hilex.app.knowledge
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.storage.repository.SessionInputState
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolSchemaValidation
+import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -171,9 +173,32 @@ class KnowledgeReferenceToolsTest {
         assertTrue(f.execute("knowledge_read", read(f)) is ToolExecutorResult.Failed)
     }
 
+    @Test fun textAndOriginalReadsCapRequestedWindowsInCodePoints() {
+        val symbol = "\uD83D\uDE00"
+        val body = symbol.repeat(4100)
+        val f = KnowledgeReferenceFixture(temporary.root, body, "SOURCE", "INCOMPLETE")
+        f.originalLocations[KnowledgeOriginalLocation(0, "page", 1)] = body
+        val schema = KnowledgeReadTools.descriptor(false).inputSchema
+        for (location in listOf("{}", """{"fileIndex":0,"page":1}""")) {
+            val base = read(f, f.args(location))
+            for ((window, expected) in listOf("{}" to 2048, """{"limit":2.0}""" to 2, """{"limit":1e30}""" to 4096)) {
+                val args = JsonObject(base + f.args(window))
+                assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, args))
+                val page = output(f.execute("knowledge_read", args))
+                assertEquals(symbol.repeat(expected), page.getValue("text").jsonPrimitive.content)
+                assertEquals(expected, page.getValue("nextOffset").jsonPrimitive.int)
+            }
+            for (invalid in listOf("0", "-1", "1.5", "null", "\"2\"")) {
+                val args = JsonObject(base + f.args("""{"limit":$invalid}"""))
+                assertTrue(ToolSchemaValidator.validate(schema, args) is ToolSchemaValidation.Invalid)
+                assertTrue(f.execute("knowledge_read", args) is ToolExecutorResult.Failed)
+            }
+        }
+    }
+
     @Test fun invalidRangesCancellationAndCredentialsNeverPublishData() {
         val f = fixture()
-        for (extra in listOf("""{"offset":1}""", """{"offset":-1}""", """{"limit":4097}""")) {
+        for (extra in listOf("""{"offset":1}""", """{"offset":-1}""", """{"limit":0}""")) {
             assertTrue(f.execute("knowledge_read", read(f, f.args(extra))) is ToolExecutorResult.Failed)
         }
         assertEquals(ToolExecutorResult.TimedOut, f.execute("knowledge_read", read(f), deadline = Instant.EPOCH))

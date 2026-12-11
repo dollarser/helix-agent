@@ -1,7 +1,9 @@
 package com.hilex.core.storage.knowledge
 
+import com.hilex.core.storage.content.DOCUMENT_PREFIX_BYTES
 import com.hilex.core.storage.content.DocumentDraftRecovery
 import com.hilex.core.storage.content.DocumentStorage
+import com.hilex.core.storage.content.readDocumentBytes
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,6 +133,69 @@ class KnowledgeDocumentsTest {
             assertEquals("body-0", store.note(stale.id)!!.body)
         }
 
+    @Test fun pointReadsSkipUnrelatedBodiesAndRefreshPublishesTheCompleteLibrary() =
+        runBlocking {
+            val large = "x".repeat(128 * 1024)
+            for (id in listOf("target", "other")) {
+                store.saveNote(note(large).copy(id = id, generatedDraft = "draft"))
+                store.insert(CollectedSource(id, id, 1, "share", "", "", extracted = large))
+                seedAnswer(KnowledgeAnswer(id, id, 1, "READY", "[]", "{}", large))
+            }
+            val resolved = mutableListOf<String>()
+            val reader = KnowledgeStore(shared, history) { item, _ -> item.also { resolved += it.id } }
+            val file = shared.list("notes").single { it.name == "target.md" }
+            shared.save("notes", "renamed.md", file.bytes)
+            shared.delete(file)
+            val changed = shared.list("notes").single { it.name == "renamed.md" }
+            val edit = changed.bytes.copyOf().also { it[it.lastIndex] = 'y'.code.toByte() }
+            shared.save("notes", changed.name, edit, changed)
+            shared.bytesRead.clear()
+            history.bytesRead.clear()
+            assertEquals(large, reader.get("target")!!.extracted)
+            assertEquals(listOf("target"), resolved)
+            assertTrue(reader.note("target")!!.body.endsWith("y"))
+            assertTrue(reader.noteSources("target").isEmpty())
+            assertEquals(large, reader.answer("target")!!.body)
+            assertEquals(DOCUMENT_PREFIX_BYTES, shared.bytesRead["sources/other.md"])
+            assertEquals(2 * DOCUMENT_PREFIX_BYTES, shared.bytesRead["notes/other.md"])
+            assertEquals(DOCUMENT_PREFIX_BYTES, history.bytesRead["answers/other.md"])
+            assertEquals(edit.size * 2, shared.bytesRead["notes/renamed.md"])
+            assertTrue(reader.items.value.isEmpty() && reader.notes.value.isEmpty() && reader.answers.value.isEmpty())
+            reader.refresh()
+            assertEquals(2, reader.items.value.size)
+            assertEquals(2, reader.notes.value.size)
+            assertEquals(2, reader.answers.value.size)
+        }
+
+    @Test fun candidateScanChargesOnlyConsumedBytesForShortEmptyAndSkippedFiles() {
+        var total = 0
+        for (size in listOf(0, 7, DOCUMENT_PREFIX_BYTES * 3)) {
+            val before = total
+            ByteArray(size).inputStream().use { input ->
+                input.readDocumentBytes({ _, _ -> false }) { total = before + it }
+                assertEquals(size - input.available(), total - before)
+            }
+        }
+        assertEquals(7 + DOCUMENT_PREFIX_BYTES, total)
+    }
+
+    @Test fun longHeadersAndMalformedUtf8UseTheSameIdentityAsAFullScan() =
+        runBlocking {
+            val original = note("body").copy(title = "t".repeat(DOCUMENT_PREFIX_BYTES * 2))
+            val encoded = KnowledgeDocumentCodec.note(original, emptyList()).toByteArray()
+            val renamed = shared.save("notes", "renamed.md", encoded)
+            assertEquals("body", store.note(original.id)!!.body)
+            val broken = shared.save("notes", renamed.name, encoded + 0xff.toByte(), renamed)
+            assertNull(store.note(original.id))
+            assertEquals("DOCUMENT_INVALID_RECORD notes/renamed.md", expectFailure { store.note("renamed") }.message)
+            val other = KnowledgeDocumentCodec.note(original.copy(id = "other", title = "short"), emptyList())
+            shared.save("notes", renamed.name, other.toByteArray() + 0xff.toByte(), broken)
+            assertNull(store.note("other"))
+            assertEquals("DOCUMENT_INVALID_RECORD notes/renamed.md", expectFailure { store.note("renamed") }.message)
+            store.refresh()
+            assertTrue(store.notes.value.isEmpty())
+        }
+
     @Test fun duplicateOriginIsolatesOnlyTheDependentNote() =
         runBlocking {
             store.saveNote(note("body"))
@@ -139,6 +204,7 @@ class KnowledgeDocumentsTest {
             val origin = history.list("origins").single()
             val duplicate = history.save("origins", "duplicate.md", origin.bytes)
             assertEquals("body", store.note("note")!!.body)
+            store.refresh()
             assertEquals(listOf("note"), store.notes.value.map { it.id })
             assertEquals(
                 "DOCUMENT_DUPLICATE_IDENTITY origins/duplicate.md, origins/other.md",
@@ -156,6 +222,7 @@ class KnowledgeDocumentsTest {
             history.save("origins", origin.name, "unrecognized".toByteArray(), origin)
             assertEquals("body", store.note("note")!!.body)
             expectFailure { store.note("other") }
+            store.refresh()
             assertEquals(listOf("note"), store.notes.value.map { it.id })
         }
 
@@ -488,6 +555,26 @@ class KnowledgeDocumentsTest {
         override fun references(directory: String) = data.keys.filter { it.substringBeforeLast('/') == directory }
 
         override fun list(directory: String) = references(directory).map { read(it, 16 * 1024 * 1024) }
+
+        val bytesRead = mutableMapOf<String, Int>()
+
+        override fun candidates(
+            directory: String,
+            include: (String, ByteArray, Int) -> Boolean,
+        ): List<DocumentStorage.File> =
+            references(directory).mapNotNull { reference ->
+                reads++
+                val name = reference.substringAfterLast('/')
+                val initial = bytesRead.getOrDefault(reference, 0)
+                val bytes =
+                    data.getValue(reference).inputStream().use { input ->
+                        val size = input.available()
+                        input.readDocumentBytes({ prefix, count -> include(name, prefix, count) }) {}.also {
+                            bytesRead[reference] = initial + size - input.available()
+                        }
+                    }
+                bytes?.let { DocumentStorage.File(reference, name, it, DocumentStorage.hash(it)) }
+            }
 
         override fun read(
             reference: String,

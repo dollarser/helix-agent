@@ -13,13 +13,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.ui.CitationPreviewDialog
+import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.citation.Citation
 import com.hilex.core.storage.content.DocumentStorage
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
-import com.hilex.tools.android.HttpFetchBridge
-import com.hilex.tools.android.HttpFetchOutcome
-import com.hilex.tools.android.HttpFetchRequest
+import com.hilex.tools.android.SharedWebPage
+import com.hilex.tools.android.SharedWebPageReader
 import com.hilex.ui.shared.LocalCitationHandler
 import com.hilex.ui.shared.MarkdownText
 import kotlinx.coroutines.Dispatchers
@@ -207,8 +207,11 @@ internal class KnowledgeFixtureDocuments : DocumentStorage {
     }
 }
 
-private class NoPdfNetwork : HttpFetchBridge {
-    override fun fetch(request: HttpFetchRequest): HttpFetchOutcome {
+private class NoPdfNetwork : SharedWebPageReader {
+    override fun read(
+        url: String,
+        cancel: CancelSignal,
+    ): SharedWebPage {
         error("No network permitted")
     }
 }

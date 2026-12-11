@@ -3,13 +3,12 @@ package com.hilex.app.knowledge
 import android.content.ContentUris
 import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hilex.core.model.CancelSignal
 import com.hilex.core.storage.content.DocumentStorage
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
-import com.hilex.tools.android.HttpFetchBridge
-import com.hilex.tools.android.HttpFetchOutcome
-import com.hilex.tools.android.HttpFetchRequest
-import com.hilex.tools.android.HttpFetchStatus
+import com.hilex.tools.android.SharedWebPage
+import com.hilex.tools.android.SharedWebPageReader
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -294,20 +293,17 @@ class KnowledgeRecoveryAuthorityDeviceTest {
         val store = KnowledgeStore(context, name)
         val counter = AtomicInteger()
         val fetcher =
-            object : HttpFetchBridge {
-                override fun fetch(request: HttpFetchRequest): HttpFetchOutcome {
+            object : SharedWebPageReader {
+                override fun read(
+                    url: String,
+                    cancel: CancelSignal,
+                ): SharedWebPage {
                     counter.incrementAndGet()
                     val body = "<article>Synthetic article ${"x".repeat(240)}</article>"
-                    return HttpFetchOutcome(
-                        HttpFetchStatus.FETCHED,
-                        request.url,
+                    return SharedWebPage(
+                        url,
                         200,
-                        "text/html",
                         body,
-                        body.length.toLong(),
-                        false,
-                        0,
-                        "",
                     )
                 }
             }

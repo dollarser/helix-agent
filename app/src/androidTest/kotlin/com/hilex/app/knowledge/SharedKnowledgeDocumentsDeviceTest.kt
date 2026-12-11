@@ -77,11 +77,11 @@ class SharedKnowledgeDocumentsDeviceTest {
                 it.write(
                     file.bytes
                         .toString(Charsets.UTF_8)
-                        .replace("\nold", "\nexternal")
+                        .replace("\nold", "\nnew")
                         .toByteArray(),
                 )
             }
-            assertEquals("external", store.note("note")!!.body)
+            assertEquals("new", store.note("note")!!.body)
             var refused = false
             try {
                 store.saveNote(observed.copy(body = "stale editor"))
@@ -93,7 +93,7 @@ class SharedKnowledgeDocumentsDeviceTest {
             val renamedFile = store.documents.list("notes").single()
             assertEquals(ContentUris.parseId(renamed).toString(), renamedFile.reference)
             assertTrue(renamedFile.name.startsWith("renamed."))
-            assertEquals("external", store.note("note")!!.body)
+            assertEquals("new", store.note("note")!!.body)
             assertEquals(1, context.contentResolver.delete(renamed, null, null))
             store.refresh()
             assertNull(store.note("note"))
@@ -106,6 +106,12 @@ class SharedKnowledgeDocumentsDeviceTest {
         val resolver = context.contentResolver
         val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, "renamed.md") }
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.Q) {
+            // Finish the external writer's close-triggered scan before moving its old path.
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val command = "content call --uri content://media --method wait_for_idle"
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
+                assertEquals("Result: null", it.bufferedReader().readText().trim())
+            }
             assertEquals(1, resolver.update(original, values, null, null))
             return original
         }

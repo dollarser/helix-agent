@@ -187,7 +187,20 @@ class KnowledgeReadToolsTest {
                 .getValue("text")
                 .toString(),
         )
-        for (number in listOf("null", "\"1\"", "1.00000000000000001", "2147483648", "1e-400")) {
+        val text = "x".repeat(4097)
+        document =
+            Json
+                .parseToJsonElement(
+                    """{"title":"Test","text":"$text","contentHash":"${knowledgeHash(text)}"}""",
+                ).jsonObject
+        val oversized = run("""{"kind":"note","id":"test","limit":2147483648}""", false) as ToolExecutorResult.Completed
+        assertEquals(
+            text.take(4096),
+            oversized.output.jsonObject
+                .getValue("text")
+                .jsonPrimitive.content,
+        )
+        for (number in listOf("null", "\"1\"", "1.00000000000000001", "1e-400")) {
             val args = """{"kind":"note","id":"test","limit":$number}"""
             assertTrue(
                 "Must reject supplied $number instead of defaulting",

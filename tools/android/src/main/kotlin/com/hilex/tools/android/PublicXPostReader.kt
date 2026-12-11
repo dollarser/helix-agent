@@ -14,6 +14,7 @@ import java.util.concurrent.CancellationException
 internal class PublicXPostReader(
     private val source: String,
     id: String,
+    private val hasVideoTrack: (File) -> Boolean = ::hasAndroidVideoTrack,
 ) {
     private val parser = PublicXPostPage(id)
     private val policy =
@@ -42,7 +43,7 @@ internal class PublicXPostReader(
                     readMedia(
                         it,
                         images,
-                        PublicXPostVideo(parser, videoDirectory, download),
+                        PublicXPostVideo(parser, videoDirectory, download, hasVideoTrack),
                         cancel,
                         processPhoto,
                         processVideo,

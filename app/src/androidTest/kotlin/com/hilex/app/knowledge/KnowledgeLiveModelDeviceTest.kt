@@ -80,7 +80,9 @@ class KnowledgeLiveModelDeviceTest {
                         rows.any { it.id == BuiltInModel.PROVIDER_ID && it.modelSelectable(BuiltInModel.MODEL_ID) }
                     }
                 }
-                if (args.getString("helix.sessionReferenceOnly") == "true") {
+                if (args.getString("helix.renameOnly") == "true") {
+                    verifyLiveNoteRename(app) { title -> observer.watchTitle(title) }
+                } else if (args.getString("helix.sessionReferenceOnly") == "true") {
                     verifySessionReference(app, observer)
                 } else if (args.getString("helix.distillOnly") == "true") {
                     verifyDistillation(app, observer)
@@ -496,10 +498,19 @@ private class KnowledgeLiveWire(
     var conversationMetadataOnly = false
         private set
 
+    private var observeTitle: ((String) -> Unit)? = null
+
+    fun watchTitle(title: String): () -> Boolean {
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        observeTitle = { body -> seen.add(title in body) }
+        return { seen.firstOrNull() == false && seen.drop(1).any { it } }
+    }
+
     override suspend fun open(request: WireRequest): WireResponse {
         if (request.method == "POST" && request.url == BuiltInModel.GENERATION_URL) {
             if (++requests > 10) throw IOException("Synthetic acceptance request budget exhausted")
             val body = requireNotNull(request.body).toString(Charsets.UTF_8)
+            observeTitle?.invoke(body)
             if (requests == 1) {
                 conversationMetadataOnly = body.contains("helix://conversation-reference/") &&
                     !body.contains("SYNTH_TAIL_7319")

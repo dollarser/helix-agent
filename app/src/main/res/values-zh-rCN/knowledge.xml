@@ -3,7 +3,6 @@
     <string name="knowledge_shared_site_page">%1$s 网页</string>
     <string name="knowledge_shared_x_post">X 帖子</string>
     <string name="knowledge_source_note">备注</string>
-    <string name="knowledge_sources">来源库 · 原始资料与知识笔记分开保存</string>
     <string name="knowledge_nav_description">收集资料、检索与引用</string>
     <string name="nav_knowledge">知识库</string>
     <string name="knowledge_empty">添加笔记，或通过系统分享收集文字、链接、图片和文件。</string>
@@ -18,9 +17,7 @@
     <string name="knowledge_limits">图片、扫描件和需登录的网页可能无法提取完整文字，可在会话中使用视觉模型核对。</string>
     <string name="knowledge_reshare">收集被中断或文件超限（最多 8 个文件，每个 16 MiB）。已接收的原件仍保留；请重新分享以补齐缺失文件。</string>
     <string name="knowledge_original">原始分享文字 / 文件</string>
-    <string name="knowledge_extracted">提取文字（不可信参考资料）</string>
-    <string name="knowledge_retry">重试本机提取 / 公开链接</string>
-    <string name="knowledge_reference">将选中资料引用加入聊天草稿</string>
+    <string name="knowledge_retry">重新提取</string>
     <string name="knowledge_no_viewer">没有可打开此原件的应用。</string>
     <string name="knowledge_share_target">收集到 Hilex</string>
     <string name="knowledge_visual_reading_hint">在会话中添加图片，或用文档工具查看扫描 PDF，即可让视觉模型识别。核对后再保存为知识。</string>
@@ -40,4 +37,10 @@
     <string name="knowledge_view_original">查看原件</string>
     <string name="knowledge_post_unavailable">未获取到帖子正文</string>
     <string name="knowledge_post_unverified">公开预览 · 可能不完整</string>
+    <string name="knowledge_page_access_denied">网站拒绝了此次公开访问。可分享原文或文件到资料库。</string>
+    <string name="knowledge_page_not_found">原链接指向的页面已不存在。</string>
+    <string name="knowledge_page_verification">网站要求完成验证。可在浏览器打开原链接。</string>
+    <string name="knowledge_page_no_text">此网页没有提供可提取的正文。可分享文案或文件到资料库。</string>
+    <string name="knowledge_source_missing">找不到此来源。</string>
+    <string name="knowledge_source_read_failed">无法读取此来源。</string>
 </resources>

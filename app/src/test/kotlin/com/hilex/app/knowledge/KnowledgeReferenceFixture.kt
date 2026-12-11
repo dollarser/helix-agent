@@ -37,6 +37,7 @@ internal class KnowledgeReferenceFixture(
         }
     val documents = mutableMapOf("selected" to initial, "private" to "UNSELECTED_PRIVATE_EVIDENCE")
     var enabled = false
+    var title = "Synthetic note"
     var completeness = initialCompleteness
     val reads = mutableListOf<String>()
     val originalLocations = mutableMapOf<KnowledgeOriginalLocation, String>()
@@ -131,7 +132,7 @@ internal class KnowledgeReferenceFixture(
                 return buildJsonObject {
                     put("kind", kind)
                     put("id", id)
-                    put("title", "Synthetic note")
+                    put("title", title)
                     put("category", category)
                     put("completeness", completeness)
                     put("text", body)

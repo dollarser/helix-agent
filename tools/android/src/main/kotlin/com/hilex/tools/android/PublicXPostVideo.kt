@@ -1,5 +1,6 @@
 package com.hilex.tools.android
 
+import android.media.MediaMetadataRetriever
 import com.hilex.core.model.CancelSignal
 import com.hilex.core.model.input.MAX_KNOWLEDGE_VIDEO_BYTES
 import kotlinx.serialization.json.JsonArray
@@ -27,10 +28,27 @@ internal fun interface VideoDownload {
     )
 }
 
+@Suppress("TooGenericExceptionCaught") // MediaMetadataRetriever reports native parser failures as RuntimeException.
+internal fun hasAndroidVideoTrack(file: File): Boolean {
+    val metadata = MediaMetadataRetriever()
+    return try {
+        metadata.setDataSource(file.absolutePath)
+        metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+    } catch (cancel: java.util.concurrent.CancellationException) {
+        throw cancel
+    } catch (_: RuntimeException) {
+        // Android can reject the container in setDataSource before reporting its tracks.
+        false
+    } finally {
+        metadata.release()
+    }
+}
+
 internal class PublicXPostVideo(
     private val parser: PublicXPostPage,
     private val directory: File,
     private val download: VideoDownload,
+    private val hasVideoTrack: (File) -> Boolean,
 ) {
     private fun variants(item: JsonObject): List<String> {
         val expanded = item.string("expanded_url").orEmpty()
@@ -71,11 +89,15 @@ internal class PublicXPostVideo(
                 file = File.createTempFile("x-post-", ".mp4", directory)
                 download.fetch(url, file, deadline, cancel)
                 checkWebFetchActive(deadline, cancel)
-                return saveMedia(cancel) { process(PublicXPost.Video(url, "video/mp4", file, index)) }.also {
-                    if (it == null) issues += PublicXPost.MediaIssue.VIDEO_UNAVAILABLE
+                if (hasVideoTrack(file)) {
+                    checkWebFetchActive(deadline, cancel)
+                    return saveMedia(cancel) { process(PublicXPost.Video(url, "video/mp4", file, index)) }.also {
+                        if (it == null) issues += PublicXPost.MediaIssue.VIDEO_UNAVAILABLE
+                    }
                 }
             } catch (failure: WebFetchFailure) {
                 checkXPostActive(cancel)
+                if (failure.code == "timed-out" && System.currentTimeMillis() >= deadline) break
                 if (failure.code == "video-too-large") oversized++
             } catch (_: IOException) {
                 checkXPostActive(cancel)

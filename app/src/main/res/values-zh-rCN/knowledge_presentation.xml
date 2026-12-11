@@ -8,7 +8,6 @@
     <string name="knowledge_recent_count">最近更新 · %1$d 篇</string>
     <string name="knowledge_direct_create">直接写知识</string>
     <string name="knowledge_select_sources">选择资料</string>
-    <string name="knowledge_edit_source">编辑资料</string>
     <string name="knowledge_edit_source_note">编辑备注</string>
     <string name="knowledge_clear_search">清除搜索</string>
     <string name="knowledge_quote_action">引用</string>

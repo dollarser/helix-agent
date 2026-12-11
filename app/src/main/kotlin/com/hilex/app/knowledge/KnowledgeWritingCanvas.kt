@@ -16,7 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -42,10 +45,41 @@ internal fun KnowledgeWritingCanvas(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    var rejectedLimit by remember { mutableIntStateOf(0) }
+
+    fun accept(
+        value: TextFieldValue,
+        limit: Int,
+        update: (TextFieldValue) -> Unit,
+    ) {
+        rejectedLimit = if (value.text.length > limit) limit else 0
+        if (rejectedLimit == 0) update(value)
+    }
+    Column(modifier.fillMaxWidth()) {
+        if (rejectedLimit > 0) {
+            Text(
+                stringResource(R.string.knowledge_editor_limit, rejectedLimit),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("knowledge-editor-limit"),
+            )
+        }
+        WritingFields(title, { accept(it, 160, onTitle) }, body, { accept(it, MAX_KNOWLEDGE_TEXT, onBody) }, enabled)
+    }
+}
+
+@Composable
+@Suppress("FunctionName", "LongMethod")
+private fun WritingFields(
+    title: TextFieldValue,
+    onTitle: (TextFieldValue) -> Unit,
+    body: TextFieldValue,
+    onBody: (TextFieldValue) -> Unit,
+    enabled: Boolean,
+) {
     val bodyFocus = remember { FocusRequester() }
     val titleLabel = stringResource(R.string.knowledge_editor_title_hint)
     val bodyLabel = stringResource(R.string.knowledge_markdown_body)
-    BoxWithConstraints(modifier.fillMaxWidth().testTag("knowledge-note-editor")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("knowledge-note-editor")) {
         val pageHeight = maxHeight
         Column(
             Modifier

@@ -21,7 +21,7 @@ internal object KnowledgeToolSchema {
             "slide" to "One-based presentation slide number. Supply with fileIndex, not page or block.",
             "offset" to "Zero-based Unicode code-point offset. Omit for 0; continue with nextOffset " +
                 "and the same contentHash. For original text, the offset is within that page, block or slide.",
-            "limit" to "Maximum Unicode code points to return, default 2048, maximum 4096. Not bytes or UTF-16 units.",
+            "limit" to "Requested Unicode code points. Defaults to 2048 and returns at most 4096 per page.",
             "contentHash" to "Exact hash returned by the previous read or selected search hit. " +
                 "Required after offset 0. Original reads use sourceRevision as contentHash; " +
                 "never replace it with a newer revision to continue an old page.",

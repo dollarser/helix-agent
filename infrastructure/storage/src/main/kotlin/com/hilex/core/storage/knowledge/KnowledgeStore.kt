@@ -212,59 +212,75 @@ class KnowledgeStore(
         records("sources", id)
             .values
             .filterNotNull()
-            .map {
-                resolveSourceTitle(
-                    KnowledgeDocumentCodec.source(it.document).copy(documentHash = it.file.hash),
-                    documents,
-                )
-            }.sortedByDescending { it.receivedAt }
+            .map(::projectedSource)
+            .sortedByDescending { it.receivedAt }
             .also { sourceState.value = it }
+
+    private fun projectedSource(record: KnowledgeDocumentCatalog.Record) =
+        resolveSourceTitle(
+            KnowledgeDocumentCodec.source(record.document).copy(documentHash = record.file.hash),
+            documents,
+        )
 
     private fun noteRecords(id: String? = null): List<Pair<KnowledgeDocumentCatalog.Record, KnowledgeNote>> {
         val notes = records("notes", id).values.filterNotNull()
         val origins = if (notes.isEmpty()) emptyMap() else records("origins", id)
-        return notes
-            .mapNotNull {
-                val note = KnowledgeDocumentCodec.note(it.document).copy(documentHash = it.file.hash)
-                val origin = origins[note.id]?.document?.metadata
-                if (origin == null && note.id in origins) return@mapNotNull null
-                it to
-                    note.copy(
-                        generatedDraft =
-                            origin
-                                ?.getValue("draft")
-                                ?.jsonPrimitive
-                                ?.content
-                                .orEmpty(),
-                        generationState = origin?.getValue("generationState")?.jsonPrimitive?.content ?: "IDLE",
-                        generationTarget =
-                            origin
-                                ?.getValue("generationTarget")
-                                ?.jsonPrimitive
-                                ?.content
-                                .orEmpty(),
-                        originReferencesJson = origin?.get("references")?.jsonPrimitive?.content ?: "[]",
-                        originSessionId =
-                            origin
-                                ?.get("session")
-                                ?.jsonPrimitive
-                                ?.content
-                                .orEmpty(),
-                        originMessageId =
-                            origin
-                                ?.get("message")
-                                ?.jsonPrimitive
-                                ?.content
-                                .orEmpty(),
-                        originContentHash =
-                            origin
-                                ?.get("contentHash")
-                                ?.jsonPrimitive
-                                ?.content
-                                .orEmpty(),
-                    )
-            }.sortedByDescending { it.second.updatedAt }
+        return joinNotes(notes, origins)
+            .sortedByDescending { it.second.updatedAt }
             .also { entries -> noteState.value = entries.map { it.second } }
+    }
+
+    private fun joinNotes(
+        notes: Collection<KnowledgeDocumentCatalog.Record>,
+        origins: Map<String, KnowledgeDocumentCatalog.Record?>,
+    ) = notes.mapNotNull { record ->
+        val id =
+            record.document.metadata
+                .getValue("id")
+                .jsonPrimitive.content
+        val origin = origins[id]?.document?.metadata
+        if (origin == null && id in origins) null else record to projectedNote(record, origin)
+    }
+
+    private fun projectedNote(
+        record: KnowledgeDocumentCatalog.Record,
+        origin: JsonObject?,
+    ): KnowledgeNote {
+        val note = KnowledgeDocumentCodec.note(record.document).copy(documentHash = record.file.hash)
+        return note.copy(
+            generatedDraft =
+                origin
+                    ?.getValue("draft")
+                    ?.jsonPrimitive
+                    ?.content
+                    .orEmpty(),
+            generationState = origin?.getValue("generationState")?.jsonPrimitive?.content ?: "IDLE",
+            generationTarget =
+                origin
+                    ?.getValue("generationTarget")
+                    ?.jsonPrimitive
+                    ?.content
+                    .orEmpty(),
+            originReferencesJson = origin?.get("references")?.jsonPrimitive?.content ?: "[]",
+            originSessionId =
+                origin
+                    ?.get("session")
+                    ?.jsonPrimitive
+                    ?.content
+                    .orEmpty(),
+            originMessageId =
+                origin
+                    ?.get("message")
+                    ?.jsonPrimitive
+                    ?.content
+                    .orEmpty(),
+            originContentHash =
+                origin
+                    ?.get("contentHash")
+                    ?.jsonPrimitive
+                    ?.content
+                    .orEmpty(),
+        )
     }
 
     private fun answerRecords(id: String? = null): List<Pair<KnowledgeDocumentCatalog.Record, KnowledgeAnswer>> =
@@ -339,7 +355,7 @@ class KnowledgeStore(
             id
         }
 
-    suspend fun get(id: String) = mutation.withLock { sources(id).singleOrNull { it.id == id } }
+    suspend fun get(id: String) = mutation.withLock { find("sources", id)?.let(::projectedSource) }
 
     suspend fun duplicate(fingerprint: String) =
         mutation.withLock {
@@ -374,17 +390,17 @@ class KnowledgeStore(
             Unit
         }
 
-    suspend fun note(id: String) = mutation.withLock { noteRecords(id).singleOrNull { it.second.id == id }?.second }
+    suspend fun note(id: String) =
+        mutation.withLock {
+            find("notes", id)?.let { projectedNote(it, find("origins", id)?.document?.metadata) }
+        }
 
     suspend fun noteSources(id: String) =
         mutation.withLock {
-            noteRecords(id)
-                .singleOrNull { it.second.id == id }
-                ?.first
+            find("notes", id)
                 ?.let {
-                    KnowledgeDocumentCodec.sources(
-                        it.document,
-                    )
+                    find("origins", id) // A damaged origin makes the associated note unavailable.
+                    KnowledgeDocumentCodec.sources(it.document)
                 }.orEmpty()
         }
 
@@ -456,6 +472,25 @@ class KnowledgeStore(
         return searchNotes(query).take(limit)
     }
 
+    suspend fun readSnapshot(
+        sourceIds: Set<String>,
+        noteIds: Set<String>,
+    ) = mutation.withLock {
+        val sources =
+            sharedCatalog
+                .select("sources", sourceIds)
+                .values
+                .filterNotNull()
+                .map(::projectedSource)
+        val records = sharedCatalog.select("notes", noteIds).filterValues { it != null }
+        val notes = joinNotes(records.values.filterNotNull(), privateCatalog.select("origins", records.keys))
+        KnowledgeSearchSnapshot(
+            sources.associateBy { it.id },
+            notes.associate { it.second.id to it.second },
+            notes.associate { it.second.id to KnowledgeDocumentCodec.sources(it.first.document) },
+        )
+    }
+
     suspend fun searchSnapshot(
         includeSources: Boolean,
         includeNotes: Boolean,
@@ -489,7 +524,10 @@ class KnowledgeStore(
                 .toList()
         }
 
-    suspend fun answer(id: String) = mutation.withLock { answerRecords(id).singleOrNull { it.second.id == id }?.second }
+    suspend fun answer(id: String) =
+        mutation.withLock {
+            find("answers", id)?.let { KnowledgeDocumentCodec.answer(it.document).copy(documentHash = it.file.hash) }
+        }
 
     suspend fun recoverAnswers() =
         mutation.withLock {
@@ -556,7 +594,16 @@ class KnowledgeStore(
     private fun find(
         kind: String,
         id: String,
-    ): KnowledgeDocumentCatalog.Record? = records(kind, id)[id]
+    ): KnowledgeDocumentCatalog.Record? =
+        (
+            if (storage(kind) ===
+                history
+            ) {
+                privateCatalog
+            } else {
+                sharedCatalog
+            }
+        ).find(kind, id)
 
     private fun put(
         kind: String,
@@ -605,44 +652,95 @@ internal class KnowledgeDocumentCatalog(
     // Keyed by the digest of bytes just read, scoped by the validator for this directory.
     private val decodedByKind = mutableMapOf<String, Map<String, KnowledgeDocumentCodec.Document>>()
 
+    fun find(
+        kind: String,
+        id: String,
+    ): Record? = records(kind, id, candidateFiles(kind, setOf(id)))[id]
+
+    fun select(
+        kind: String,
+        ids: Set<String>,
+    ): Map<String, Record?> {
+        if (ids.isEmpty()) return emptyMap()
+        return records(kind, candidates = candidateFiles(kind, ids)).filterKeys { it in ids }
+    }
+
+    private fun candidateFiles(
+        kind: String,
+        ids: Set<String>,
+    ): List<DocumentStorage.File> =
+        storage.candidates(kind) { name, prefix, count ->
+            // Invalid UTF-8 anywhere in the file reserves its filename identity.
+            if (name.removeSuffix(".md") in ids) return@candidates true
+            var end = 0
+            while (end < count && prefix[end] != '\n'.code.toByte()) end++
+            if (end == count) return@candidates true
+            val identity =
+                parseDocument {
+                    KnowledgeDocumentCodec
+                        .decode(prefix.decodeToString(0, end, throwOnInvalidSequence = true))
+                        .metadata
+                        .getValue("id")
+                        .jsonPrimitive.content
+                }
+            identity in ids
+        }
+
     // A null value reserves a damaged or ambiguous identity without publishing either copy.
     fun records(
         kind: String,
         requestedId: String? = null,
+        candidates: List<DocumentStorage.File>? = null,
     ): Map<String, Record?> {
         val matchingNames = mutableListOf<String>()
         val entries = mutableMapOf<String, Record?>()
         val previous = decodedByKind[kind].orEmpty()
-        val retained = mutableMapOf<String, KnowledgeDocumentCodec.Document>()
-        var retainedBytes = 0
-        for (file in storage.list(kind)) {
-            var id = file.name.removeSuffix(".md")
-            val record =
-                parseDocument {
-                    val cached = previous[file.hash]
-                    val document =
-                        cached ?: KnowledgeDocumentCodec.decode(
-                            file.bytes.decodeToString(throwOnInvalidSequence = true),
-                        )
-                    val identity = document.metadata.getValue("id").jsonPrimitive
-                    require(identity.isString && DOCUMENT_ID.matches(identity.content))
-                    id = identity.content
-                    if (cached == null) validateRecord(kind, document)
-                    if (retainedBytes + file.bytes.size <= DECODE_CACHE_BYTES && file.hash !in retained) {
-                        retained[file.hash] = document
-                        retainedBytes += file.bytes.size
-                    }
-                    Record(file, document)
-                }
+        for (file in candidates ?: storage.list(kind)) {
+            val (id, record) = decodeRecord(kind, file, previous[file.hash])
             if (id == requestedId) matchingNames += "$kind/${file.name.substringAfterLast('/')}"
             entries[id] = if (id in entries) null else record
         }
-        decodedByKind[kind] = retained
+        if (candidates == null) retainDecoded(kind, entries.values)
         if (matchingNames.isNotEmpty() && entries[requestedId] == null) {
             val problem = if (matchingNames.size > 1) "DOCUMENT_DUPLICATE_IDENTITY" else "DOCUMENT_INVALID_RECORD"
             error("$problem ${matchingNames.sorted().joinToString()}")
         }
         return entries
+    }
+
+    private fun decodeRecord(
+        kind: String,
+        file: DocumentStorage.File,
+        cached: KnowledgeDocumentCodec.Document?,
+    ): Pair<String, Record?> {
+        var id = file.name.removeSuffix(".md")
+        val record =
+            parseDocument {
+                val document =
+                    cached ?: KnowledgeDocumentCodec.decode(file.bytes.decodeToString(throwOnInvalidSequence = true))
+                val identity = document.metadata.getValue("id").jsonPrimitive
+                require(identity.isString && DOCUMENT_ID.matches(identity.content))
+                id = identity.content
+                if (cached == null) validateRecord(kind, document)
+                Record(file, document)
+            }
+        return id to record
+    }
+
+    private fun retainDecoded(
+        kind: String,
+        records: Collection<Record?>,
+    ) {
+        var remaining = DECODE_CACHE_BYTES
+        decodedByKind[kind] =
+            buildMap {
+                for (record in records) {
+                    if (record != null && record.file.bytes.size <= remaining) {
+                        put(record.file.hash, record.document)
+                        remaining -= record.file.bytes.size
+                    }
+                }
+            }
     }
 
     private fun validateRecord(

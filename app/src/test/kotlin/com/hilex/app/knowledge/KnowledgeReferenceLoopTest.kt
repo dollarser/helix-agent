@@ -206,6 +206,36 @@ class KnowledgeReferenceLoopTest {
             }
         }
 
+    @Test fun freshLibraryReadDeliversRenamedTitleToNextRequest() =
+        runBlocking {
+            val f = KnowledgeReferenceFixture(temporary.root, "Stable body").apply { enabled = true }
+            lateinit var loop: HeadlessLoopFixture
+            loop =
+                HeadlessLoopFixture("first") { step ->
+                    if (step > 0) {
+                        val text =
+                            loop.requests
+                                .last()
+                                .messages
+                                .last()
+                                .text
+                        val receipt = Json.parseToJsonElement(text).jsonObject
+                        val expectedTitle = if (step == 1) "Synthetic note" else "Renamed note"
+                        assertEquals(expectedTitle, receipt.getValue("title").jsonPrimitive.content)
+                    }
+                    if (step == 1) f.title = "Renamed note"
+                    if (step < 2) {
+                        call("knowledge_read", f.args("""{"kind":"note","id":"selected"}"""))
+                    } else {
+                        listOf(ModelEvent.TextDelta("Done"), ModelEvent.Completed("stop"))
+                    }
+                }
+            wire(loop, f)
+            val expected = TurnLoopResult.Terminal(ModelStreamTerminal(TurnState.COMPLETED, null))
+            assertEquals(expected, loop.loop().runToolLoop("s", loop.journal, "p", null, loop.control))
+            assertEquals(3, loop.requests.size)
+        }
+
     @Test fun loopReadsLazyEvidenceAndRejectsInjection() =
         runBlocking {
             val f =

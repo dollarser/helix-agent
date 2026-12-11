@@ -3,7 +3,6 @@
     <string name="knowledge_shared_site_page">Page from %1$s</string>
     <string name="knowledge_shared_x_post">X post</string>
     <string name="knowledge_source_note">Note</string>
-    <string name="knowledge_sources">Source library · originals remain separate from knowledge notes</string>
     <string name="knowledge_nav_description">Collected sources, search and citations</string>
     <string name="nav_knowledge">Knowledge</string>
     <string name="knowledge_empty">Add a note, or collect text, links, images and files through system sharing.</string>
@@ -18,9 +17,7 @@
     <string name="knowledge_limits">Images, scans and sign-in pages may not yield complete text. Use a vision model in chat to review them.</string>
     <string name="knowledge_reshare">Collection was interrupted or a file exceeded the limit (8 files, 16 MiB each). Received originals are retained. Share again to recover missing files.</string>
     <string name="knowledge_original">Original shared text / files</string>
-    <string name="knowledge_extracted">Extracted text (untrusted reference material)</string>
-    <string name="knowledge_retry">Retry local extraction / public link</string>
-    <string name="knowledge_reference">Add selected reference to chat draft</string>
+    <string name="knowledge_retry">Retry extraction</string>
     <string name="knowledge_no_viewer">No application can open this original file.</string>
     <string name="knowledge_share_target">Collect in Hilex</string>
     <string name="knowledge_visual_reading_hint">Attach an image in chat, or view scanned PDF pages with document tools, to use the vision model. Review the result before saving it as knowledge.</string>
@@ -40,4 +37,10 @@
     <string name="knowledge_view_original">View original</string>
     <string name="knowledge_post_unavailable">Post text unavailable.</string>
     <string name="knowledge_post_unverified">Public preview · May be incomplete</string>
+    <string name="knowledge_page_access_denied">The site denied public access. You can share the text or a file to your library.</string>
+    <string name="knowledge_page_not_found">The linked page could not be found.</string>
+    <string name="knowledge_page_verification">The site requires verification. Open the original link in a browser.</string>
+    <string name="knowledge_page_no_text">The page provided no readable text. You can share the text or a file to your library.</string>
+    <string name="knowledge_source_missing">This source could not be found.</string>
+    <string name="knowledge_source_read_failed">Could not read this source.</string>
 </resources>

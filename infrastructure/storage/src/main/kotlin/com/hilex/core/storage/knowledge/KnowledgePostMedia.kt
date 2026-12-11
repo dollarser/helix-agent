@@ -70,8 +70,8 @@ fun DocumentStorage.storePostImage(
     require(bytes.size in 1..MAX_KNOWLEDGE_ORIGINAL_BYTES)
     val directory = imageDirectory(sourceId)
     val hash = DocumentStorage.hash(bytes)
-    val file =
-        postImage(directory, hash) ?: save(directory, "post-$hash.bin", bytes, mimeType = "application/octet-stream")
+    if (postImage(directory, hash) != null) return hash
+    val file = save(directory, "post-$hash.bin", bytes, mimeType = "application/octet-stream")
     check(file.hash == hash && file.name.substringBefore('.') == "post-$hash") { "KNOWLEDGE_SOURCE_CHANGED" }
     return hash
 }

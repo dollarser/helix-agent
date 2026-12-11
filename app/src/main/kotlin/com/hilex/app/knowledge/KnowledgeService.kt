@@ -14,7 +14,6 @@ import com.hilex.app.R
 import com.hilex.app.documents.DocumentParseWork
 import com.hilex.app.files.SharedStorageAccess
 import com.hilex.app.projects.PublicHelixRoot
-import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.citation.Citation
 import com.hilex.core.model.citation.CitationContent
 import com.hilex.core.storage.content.DocumentReadAccess
@@ -25,10 +24,8 @@ import com.hilex.core.storage.knowledge.deleteSourceOriginals
 import com.hilex.core.storage.knowledge.postVideoUri
 import com.hilex.core.storage.knowledge.readPostImage
 import com.hilex.core.workspace.FileScopePath
-import com.hilex.tools.android.EgressPolicy
-import com.hilex.tools.android.EgressPolicyProvider
-import com.hilex.tools.android.HttpFetchBridge
-import com.hilex.tools.android.HttpFetchBridgeImpl
+import com.hilex.tools.android.PublicSharedWebPages
+import com.hilex.tools.android.SharedWebPageReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +35,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,12 +55,7 @@ internal data class LibraryRestoreSource(
 @Suppress("TooManyFunctions") // Cohesive application operations, not a second storage authority.
 class KnowledgeService(
     context: Context,
-    fetcher: HttpFetchBridge =
-        HttpFetchBridgeImpl(
-            object : EgressPolicyProvider {
-                override fun current() = EgressPolicy(SafetyProfile.STANDARD, emptySet())
-            },
-        ),
+    fetcher: SharedWebPageReader = PublicSharedWebPages,
     private val store: KnowledgeStore = knowledgeSourceStore(context),
     private val onSourceSaved: (Int) -> Unit = {},
 ) {
@@ -85,6 +78,10 @@ class KnowledgeService(
     private val importer = KnowledgeImporter(context, store)
     private val pdfExtraction = KnowledgePdfExtraction(context)
     private val extractor = KnowledgeExtractor(store, fetcher, pdfExtraction, context.cacheDir)
+    internal val sourceRefresh = MutableStateFlow(0L)
+
+    internal suspend fun source(id: String) = withContext(Dispatchers.IO) { store.get(id) }
+
     val items = store.items
     val openRequests = MutableStateFlow<String?>(null)
     val captureError = MutableStateFlow(false)
@@ -145,9 +142,6 @@ class KnowledgeService(
         includeOriginals: Boolean = true,
         onMissing: (String) -> Unit = {},
     ): Map<String, ByteArray> = withContext(Dispatchers.IO) { store.backupLibrary(includeOriginals, onMissing) }
-
-    suspend fun preflightBackup(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
-        withContext(Dispatchers.IO) { store.preflightLibrary(source) }
 
     suspend fun restoreBackup(source: com.hilex.core.storage.content.DocumentReadAccess): Int =
         withContext(Dispatchers.IO) {
@@ -234,6 +228,7 @@ class KnowledgeService(
             } catch (_: Exception) {
                 storageError.value = true
             }
+            sourceRefresh.update { it + 1 }
         }
 
     @Synchronized

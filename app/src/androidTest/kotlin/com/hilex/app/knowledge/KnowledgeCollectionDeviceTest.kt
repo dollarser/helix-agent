@@ -7,26 +7,23 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.R
+import com.hilex.core.model.CancelSignal
 import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
-import com.hilex.tools.android.HttpFetchBridge
-import com.hilex.tools.android.HttpFetchOutcome
-import com.hilex.tools.android.HttpFetchRequest
-import com.hilex.tools.android.HttpFetchStatus
+import com.hilex.tools.android.SharedWebPage
+import com.hilex.tools.android.SharedWebPageReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -285,7 +282,7 @@ class KnowledgeCollectionDeviceTest {
             assertEquals("Fixture page title", item.title)
             assertEquals(item.title, store.get(item.id)?.title)
             assertEquals(item.sourceUrl, store.get(item.id)?.sourceUrl)
-            assertEquals("link-unavailable", store.get(item.id)?.detail)
+            assertEquals("page-access-denied", store.get(item.id)?.detail)
             assertEquals("https://example.org/article", store.get(item.id)?.rawText)
         }
 
@@ -379,9 +376,11 @@ class KnowledgeCollectionDeviceTest {
                 )
             store.insert(item)
             val cancels =
-                object : HttpFetchBridge {
-                    override fun fetch(request: HttpFetchRequest): HttpFetchOutcome =
-                        throw CancellationException("fixture")
+                object : SharedWebPageReader {
+                    override fun read(
+                        url: String,
+                        cancel: CancelSignal,
+                    ): SharedWebPage = throw CancellationException("fixture")
                 }
             try {
                 KnowledgeExtractor(
@@ -485,7 +484,7 @@ class KnowledgeCollectionDeviceTest {
     ) {
         compose.onNodeWithTag("knowledge-detail").assertIsDisplayed()
         compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
-        compose.onNodeWithTag("knowledge-detail").performScrollToNode(hasTestTag("knowledge-view-original"))
+        compose.onNodeWithTag("knowledge-note-management").performClick()
         compose.onNodeWithTag("knowledge-view-original").performClick()
         compose.onNodeWithTag("knowledge-raw").assertTextEquals(token)
         compose.onNodeWithText("Synthetic $token").assertIsDisplayed()
@@ -751,20 +750,16 @@ class KnowledgeCollectionDeviceTest {
     }
 
     private fun fakeFetch(code: Int = 200) =
-        object : HttpFetchBridge {
-            override fun fetch(request: HttpFetchRequest) =
-                HttpFetchOutcome(
-                    HttpFetchStatus.FETCHED,
-                    request.url,
-                    code,
-                    "text/html",
-                    "<html><head><title>Fixture page title</title></head>" +
-                        "<script>secret script</script><article>Public article</article></html>",
-                    80,
-                    false,
-                    0,
-                    "",
-                )
+        object : SharedWebPageReader {
+            override fun read(
+                url: String,
+                cancel: CancelSignal,
+            ) = SharedWebPage(
+                url,
+                code,
+                "<html><head><title>Fixture page title</title></head>" +
+                    "<script>secret script</script><article>Public article</article></html>",
+            )
         }
 
     private fun fixture(

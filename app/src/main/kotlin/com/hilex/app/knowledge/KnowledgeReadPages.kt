@@ -110,6 +110,9 @@ internal class KnowledgeReadPages(
     ) = call.args[key]?.let { requireNotNull(ToolJsonNumbers.intOrNull(it)) { "$key must be an exact 32-bit integer" } }
         ?: default
 
+    private fun requestedLimit(): Int =
+        call.args["limit"]?.let { requireNotNull(ToolJsonNumbers.positiveWindowOrNull(it, 4096)) } ?: 2048
+
     private fun kind(reference: KnowledgeReference) = if (reference.kind == "SOURCE") "source" else "note"
 
     suspend fun run(search: Boolean): JsonObject =
@@ -174,8 +177,8 @@ internal class KnowledgeReadPages(
         val unit = requireNotNull(KnowledgeOriginalLocation.units.singleOrNull { it in call.args })
         val location = KnowledgeOriginalLocation(integer("fileIndex", -1), unit, integer(unit, -1))
         val offset = integer("offset", 0)
-        val limit = integer("limit", 2048)
-        require(offset in 0..2_000_000 && limit in 1..4096)
+        val limit = requestedLimit()
+        require(offset in 0..2_000_000)
         val document = document("source", id, original = true)
         val revision = requireNotNull(document["sourceRevision"]?.jsonPrimitive?.content)
         require(offset == 0 || text("contentHash") != null) { "KNOWLEDGE_REVISION_REQUIRED" }
@@ -217,9 +220,9 @@ internal class KnowledgeReadPages(
         val body = document.getValue("text").jsonPrimitive.content
         val hash = knowledgeHash(body)
         val offset = integer("offset", 0)
-        val limit = integer("limit", 2048)
+        val limit = requestedLimit()
         val total = body.codePointCount(0, body.length)
-        require(offset in 0..total && limit in 1..4096)
+        require(offset in 0..total)
         require(offset == 0 || text("contentHash") != null) { "KNOWLEDGE_REVISION_REQUIRED" }
         require(text("contentHash") == null || text("contentHash") == hash) { "KNOWLEDGE_SOURCE_CHANGED" }
         val end = minOf(total, offset + limit)

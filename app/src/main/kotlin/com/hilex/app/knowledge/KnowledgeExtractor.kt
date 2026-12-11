@@ -8,10 +8,8 @@ import com.hilex.core.storage.knowledge.PostMedia
 import com.hilex.core.storage.knowledge.PostMediaKind
 import com.hilex.feature.files.DocumentTextExtractor
 import com.hilex.feature.files.ExtractedText
-import com.hilex.tools.android.HttpFetchBridge
-import com.hilex.tools.android.HttpFetchRequest
-import com.hilex.tools.android.HttpFetchStatus
 import com.hilex.tools.android.PublicXPost
+import com.hilex.tools.android.SharedWebPageReader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -20,7 +18,7 @@ import java.io.File
 
 internal class KnowledgeExtractor(
     private val store: KnowledgeStore,
-    private val fetcher: HttpFetchBridge,
+    private val fetcher: SharedWebPageReader,
     private val pdf: KnowledgePdfExtraction,
     private val videoDirectory: File,
 ) {
@@ -245,37 +243,37 @@ internal class KnowledgeExtractor(
         }
     }
 
-    private fun extractLink(
+    private suspend fun extractLink(
         item: CollectedSource,
         sections: MutableList<String>,
         notes: MutableList<String>,
     ): String? {
-        val response =
-            fetcher.fetch(
-                HttpFetchRequest(
-                    item.sourceUrl,
-                    "GET",
-                    1024 * 1024,
-                    System.currentTimeMillis() + 20_000,
-                ),
+        val context = kotlinx.coroutines.currentCoroutineContext()
+        val page =
+            fetcher.read(
+                item.sourceUrl,
+                object : CancelSignal {
+                    override fun isCancelled() = !context.isActive
+                },
             )
-        if (response.status == HttpFetchStatus.FETCHED && response.httpStatus in 200..299 &&
-            response.contentType.contains("html")
-        ) {
-            store.documents.save(
-                "originals/${item.id}",
-                "public-page.html",
-                response.body.toByteArray(),
-                mimeType = "text/html",
-            )
-            val result = DocumentTextExtractor.extract(TextAttachmentKind.HTML, response.body.toByteArray())
+        context.ensureActive()
+        val reason = page?.unavailableReason()
+        val html = page?.html
+        if (reason != null || html == null) {
+            notes += reason ?: "link-unavailable"
+            return null
+        }
+        val bytes = html.toByteArray()
+        store.documents.save("originals/${item.id}", "public-page.html", bytes, mimeType = "text/html")
+        val result = DocumentTextExtractor.extract(TextAttachmentKind.HTML, bytes)
+        return if (result is ExtractedText.Success && result.text.isBlank()) {
+            notes += "page-no-readable-text"
+            null
+        } else {
             appendResult(result, sections, notes)
             notes += "public-page-unverified"
-            if (response.truncated || response.body.length < 200) notes += "limited-page"
-            return if (item.automaticLinkTitle) sharedPageTitle(response.body) else null
-        } else {
-            notes += "link-unavailable"
-            return null
+            if (page.truncated || html.length < 200) notes += "limited-page"
+            if (item.automaticLinkTitle) sharedPageTitle(html) else null
         }
     }
 }

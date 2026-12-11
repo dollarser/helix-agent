@@ -132,7 +132,8 @@ internal class KnowledgeAgentAccess(
     override suspend fun readDocuments(keys: Set<Pair<String, String>>) =
         withContext(Dispatchers.IO) {
             val noteIds = keys.filter { it.first == "note" }.map { it.second }.toSet()
-            val snapshot = store.searchSnapshot(keys.any { it.first == "source" }, noteIds.isNotEmpty(), noteIds)
+            val sourceIds = keys.filter { it.first == "source" }.map { it.second }.toSet()
+            val snapshot = store.readSnapshot(sourceIds, noteIds)
             keys.associateWith { (kind, id) -> snapshot.content(kind, id) }
         }
 

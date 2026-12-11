@@ -8,7 +8,6 @@
     <string name="knowledge_recent_count">Recently updated · %1$d items</string>
     <string name="knowledge_direct_create">Write knowledge</string>
     <string name="knowledge_select_sources">Select sources</string>
-    <string name="knowledge_edit_source">Edit source</string>
     <string name="knowledge_edit_source_note">Edit note</string>
     <string name="knowledge_clear_search">Clear search</string>
     <string name="knowledge_quote_action">Reference</string>

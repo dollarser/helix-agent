@@ -13,11 +13,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.R
 import com.hilex.app.ui.stableChatLayoutScreenshot
+import com.hilex.core.storage.knowledge.CollectedSource
 import com.hilex.core.storage.knowledge.KnowledgeStore
 import com.hilex.core.storage.knowledge.PostMedia
 import com.hilex.core.storage.knowledge.PostMediaKind
@@ -85,13 +90,14 @@ class KnowledgeUiDeviceTest {
                     assertTrue(runCatching { saveKnowledgePostImage(store, current.id, invalid) }.isFailure)
                     store.save(current.copy(postMedia = listOf(PostMedia(PostMediaKind.IMAGE, hash, 0))))
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             scroll("knowledge-source-body")
             compose.onNodeWithTag("knowledge-source-body").assertIsDisplayed()
             scroll("knowledge-post-image-0")
             val description = context.getString(R.string.knowledge_post_image, 1)
             compose.waitUntil(5000) { compose.onNodeWithContentDescription(description).isDisplayed() }
             restoration.emulateSavedInstanceStateRestore()
+            compose.waitUntil(5000) { compose.onNodeWithTag("knowledge-detail").isDisplayed() }
             scroll("knowledge-post-image-0")
             compose.waitUntil(5000) { compose.onNodeWithContentDescription(description).isDisplayed() }
             assertTrue(service.postImageBytes(source, 0).contentEquals(bytes))
@@ -125,7 +131,7 @@ class KnowledgeUiDeviceTest {
                 } finally {
                     file.delete()
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             scroll("knowledge-post-video-0")
             val play = compose.onNodeWithTag("knowledge-post-video-0")
             val rendering =
@@ -152,7 +158,7 @@ class KnowledgeUiDeviceTest {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val item = runBlocking { service.items.first().single() }
             val body = "Hand-edited post text"
-            compose.onNodeWithTag("knowledge-item-${item.id}").performClick()
+            openSource(item.id)
             for ((reason, message) in listOf(
                 PublicXPost.MediaIssue.VIDEO_TOO_LARGE to R.string.knowledge_post_video_too_large,
                 PublicXPost.MediaIssue.VIDEO_UNAVAILABLE to R.string.knowledge_post_video_unavailable,
@@ -179,12 +185,11 @@ class KnowledgeUiDeviceTest {
 
     @Test fun categoriesOwnTheirCreationActionAndSearchDoesNotChangeType() =
         fixture(extraSources = 5) { service, _, _ ->
-            compose
-                .onNodeWithText(
-                    InstrumentationRegistry.getInstrumentation().targetContext.getString(
-                        com.hilex.app.ShellDestination.Knowledge.titleRes,
-                    ),
-                ).assertIsDisplayed()
+            val title =
+                InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                    com.hilex.app.ShellDestination.Knowledge.titleRes,
+                )
+            compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("shell-top-bar"))).assertIsDisplayed()
             compose.onNodeWithTag("knowledge-import").assertIsDisplayed()
             compose.onNodeWithTag("knowledge-new-note").assertDoesNotExist()
             capture("sources")
@@ -361,6 +366,40 @@ class KnowledgeUiDeviceTest {
             compose.onNodeWithText(context.getString(R.string.knowledge_export_note)).assertIsDisplayed()
         }
 
+    @Test fun knowledgeReaderTracksPersistedTextAndEditsTheDisplayedRevision() =
+        fixture { service, _, _ ->
+            compose.onNodeWithTag("knowledge-tab-knowledge").performClick()
+            compose.onNodeWithTag("knowledge-new-knowledge").performClick()
+            compose.onNodeWithTag("knowledge-note-title").performTextReplacement("Knowledge title")
+            compose.onNodeWithTag("knowledge-note-save").performClick()
+            compose.waitUntil(
+                5000,
+            ) { compose.onAllNodes(hasTestTag("knowledge-note-preview")).fetchSemanticsNodes().isNotEmpty() }
+            val updated =
+                runBlocking {
+                    val entry =
+                        service.noteService.notes
+                            .first()
+                            .single()
+                    service.noteService.save(entry, "External title", "Latest persisted content", true)
+                    requireNotNull(service.noteService.get(entry.id))
+                }
+            compose.waitUntil(5000) { compose.onAllNodes(hasText(updated.body)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("knowledge-note-toggle-mode").performClick()
+            compose.onNodeWithTag("knowledge-note-title").assertTextContains(updated.title)
+            compose
+                .onNodeWithTag(
+                    "knowledge-note-body",
+                ).assertTextContains(updated.body)
+                .performTextReplacement("Edited content")
+            assertEquals(updated, runBlocking { service.noteService.get(updated.id) })
+            compose.onNodeWithTag("knowledge-note-save").performClick()
+            compose.waitUntil(5000) { runBlocking { service.noteService.get(updated.id)?.body == "Edited content" } }
+            val edited = runBlocking { requireNotNull(service.noteService.get(updated.id)) }
+            assertEquals("KNOWLEDGE", edited.kind)
+            assertEquals("DRAFT", edited.state)
+        }
+
     @Test fun bodyOnlyLongNoteKeepsCursorAcrossRecreationAndSavesExplicitly() =
         fixture { service, _, _ ->
             compose.onNodeWithTag("knowledge-tab-notes").performClick()
@@ -460,7 +499,7 @@ class KnowledgeUiDeviceTest {
                     val verified = current.copy(rawText = raw, sourceUrl = link, extracted = body)
                     store.save(verified)
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             scroll("knowledge-source-body")
             compose.onNodeWithTag("knowledge-source-body").assertIsDisplayed()
             compose.onNodeWithText(source.extracted).assertIsDisplayed()
@@ -478,7 +517,8 @@ class KnowledgeUiDeviceTest {
             }
             capture("source-reading")
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            scroll("knowledge-view-original")
+            compose.onNodeWithTag("knowledge-view-original").assertDoesNotExist()
+            openSourceMenu()
             compose.onNodeWithTag("knowledge-view-original").performClick()
             compose.onNodeWithTag("knowledge-raw").assertIsDisplayed().assertTextEquals(raw)
             androidx.test.espresso.Espresso
@@ -505,6 +545,155 @@ class KnowledgeUiDeviceTest {
             assertTrue(runBlocking { store.notes.first().isEmpty() })
         }
 
+    @Test fun openRequestResolvesUnlistedSourceAndDistinguishesMissingFromReadFailure() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val documents = KnowledgeFixtureDocuments()
+        val history = KnowledgeFixtureDocuments()
+        val writer = KnowledgeStore(documents, history)
+        val source = CollectedSource("unlisted", "Unlisted title", 1L, "test", "", "Body", state = "READY")
+        val noteId =
+            runBlocking {
+                val original = writer.insert(source)
+                val id = createStoredTestNote(writer, listOf(source.id), "Linked note")
+                writer.remove(original)
+                id
+            }
+        val service = KnowledgeService(context, store = KnowledgeStore(documents, history))
+        try {
+            runBlocking { service.recovery.join() }
+            restoration.setContent { KnowledgeScreen(service, onReference = { false }) }
+            compose.waitUntil(5000) { service.sourceRefresh.value > 0 }
+            val note = compose.onNodeWithTag("knowledge-note-$noteId")
+            compose.waitUntil(5000) { note.isDisplayed() }
+            note.performClick()
+            val sources = compose.onNodeWithTag("knowledge-note-sources")
+            compose.waitUntil(5000) { sources.isDisplayed() }
+            sources.performClick()
+            var saved = runBlocking { writer.insert(source) }
+            assertTrue(service.items.value.isEmpty())
+            compose.onNodeWithText(context.getString(R.string.knowledge_distill_open_source)).performClick()
+            compose.waitUntil(5000) { compose.onNodeWithTag("knowledge-detail").isDisplayed() }
+            compose.waitUntil(5000) { compose.onNodeWithText(source.title).isDisplayed() }
+
+            runBlocking { service.refresh() }
+            compose.onNodeWithTag("knowledge-back").performClick()
+            saved = runBlocking { writer.save(saved.copy(title = "Revised title")) }
+            assertEquals(
+                source.title,
+                service.items.value
+                    .single()
+                    .title,
+            )
+            service.openRequests.value = source.id
+            compose.waitUntil(5000) { compose.onNodeWithText(saved.title).isDisplayed() }
+
+            verifyDuplicateSourceReadRecovery(documents, service, saved.title)
+
+            runBlocking {
+                writer.remove(saved)
+                service.refresh()
+            }
+            val missing = context.getString(R.string.knowledge_source_missing)
+            compose.waitUntil(5000) { compose.onNodeWithText(missing).isDisplayed() }
+            compose.onNodeWithTag("knowledge-back").performClick()
+            compose.onNodeWithTag("knowledge-search").assertIsDisplayed()
+        } finally {
+            service.close()
+        }
+    }
+
+    private fun verifyDuplicateSourceReadRecovery(
+        documents: KnowledgeFixtureDocuments,
+        service: KnowledgeService,
+        expectedTitle: String,
+    ) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = documents.list("sources").single()
+        val duplicate = documents.save("sources", "second.md", file.bytes)
+        runBlocking { service.refresh() }
+        val failed = context.getString(R.string.knowledge_source_read_failed)
+        compose.waitUntil(5000) { compose.onNodeWithText(failed).isDisplayed() }
+        documents.delete(duplicate)
+        compose.onNodeWithTag("knowledge-source-read-retry").performClick()
+        compose.waitUntil(5000) { compose.onNodeWithText(expectedTitle).isDisplayed() }
+    }
+
+    @Test fun sourceEditorInitializesOnFirstSuccessfulRead() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = KnowledgeStore(KnowledgeFixtureDocuments(), KnowledgeFixtureDocuments())
+        val service = KnowledgeService(context, store = store)
+        try {
+            runBlocking { service.recovery.join() }
+            val source = runBlocking { store.insert(CollectedSource("late", "Loaded title", 1L, "test", "", "Body")) }
+            val read = androidx.compose.runtime.mutableStateOf<CollectedSource?>(null)
+            restoration.setContent { KnowledgeSourceEditor(source.id, read.value, service) {} }
+            val save = compose.onNodeWithTag("knowledge-note-save")
+            save.assertIsNotEnabled()
+            compose.onNodeWithTag("knowledge-note-body").assertDoesNotExist()
+            compose.runOnIdle { read.value = source }
+            waitForSourceSaveEnabled()
+            compose.onNodeWithTag("knowledge-note-title").assertTextContains(source.title)
+            val body = compose.onNodeWithTag("knowledge-note-body")
+            body.assertTextContains(source.readableText).performTextReplacement("Edit")
+            save.performClick()
+            compose.waitUntil(5000) { service.items.value.any { it.id == source.id && it.readableText == "Edit" } }
+        } finally {
+            service.close()
+        }
+    }
+
+    @Test fun sourceReadRetryRestoresSavingWithoutReplacingEditorDraft() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val documents = KnowledgeFixtureDocuments()
+        val store = KnowledgeStore(documents, KnowledgeFixtureDocuments())
+        val source = CollectedSource("retry-edit", "Initial title", 1L, "test", "", "Initial body", state = "READY")
+        runBlocking { store.insert(source) }
+        val service = KnowledgeService(context, store = store)
+        try {
+            runBlocking { service.recovery.join() }
+            restoration.setContent { KnowledgeScreen(service, onReference = { false }) }
+            service.openRequests.value = source.id
+            val edit = compose.onNodeWithTag("knowledge-edit-source")
+            compose.waitUntil(5000) { edit.isDisplayed() }
+            edit.performClick()
+            val title = compose.onNodeWithTag("knowledge-note-title")
+            val body = compose.onNodeWithTag("knowledge-note-body")
+            compose.waitUntil(5000) { title.isDisplayed() }
+            title.assertTextContains(source.title).performTextReplacement("Local title")
+            body.assertTextContains(source.readableText).performTextReplacement("Local body")
+            val duplicate = documents.save("sources", "duplicate.md", documents.list("sources").single().bytes)
+            runBlocking { service.refresh() }
+            val failed = compose.onNodeWithText(context.getString(R.string.knowledge_source_read_failed))
+            compose.waitUntil(5000) { failed.isDisplayed() }
+            restoration.emulateSavedInstanceStateRestore()
+            compose.waitUntil(5000) { failed.isDisplayed() }
+            val save = compose.onNodeWithTag("knowledge-note-save")
+            save.assertIsNotEnabled()
+            title.assertTextContains("Local title")
+            body.assertTextContains("Local body")
+            compose.onNodeWithText(context.getString(R.string.knowledge_source_missing)).assertDoesNotExist()
+            compose.onNodeWithTag("knowledge-back").performClick()
+            compose.onNodeWithText(context.getString(R.string.knowledge_save_draft_back)).assertIsNotEnabled()
+            compose.onNodeWithText(context.getString(R.string.knowledge_keep_editing)).performClick()
+            documents.delete(duplicate)
+            compose.onNodeWithTag("knowledge-source-read-retry").performClick()
+            waitForSourceSaveEnabled()
+            save.assertIsEnabled().performClick()
+            compose.waitUntil(5000) { edit.isDisplayed() }
+            val saved = runBlocking { requireNotNull(store.get(source.id)) }
+            assertEquals("Local title", saved.title)
+            assertEquals("Local body", saved.readableText)
+        } finally {
+            service.close()
+        }
+    }
+
+    private fun waitForSourceSaveEnabled() {
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasTestTag("knowledge-note-save") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun unavailablePostShowsOriginalShareOnlyAfterExplicitAction() =
         fixture { service, store, _ ->
             val link = "https://x.com/synthetic/status/123456"
@@ -522,13 +711,14 @@ class KnowledgeUiDeviceTest {
                         ),
                     )
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             compose.onNodeWithText(context.getString(R.string.knowledge_post_unavailable)).assertIsDisplayed()
             compose.onNodeWithTag("knowledge-source-body").assertDoesNotExist()
             compose.onNodeWithTag("knowledge-raw").assertDoesNotExist()
             compose.onNodeWithTag("knowledge-retry").assertDoesNotExist()
-            scroll("knowledge-view-original")
+            compose.onNodeWithTag("knowledge-view-original").assertDoesNotExist()
+            openSourceMenu()
             compose
                 .onNodeWithTag("knowledge-view-original")
                 .assertTextContains(context.getString(R.string.knowledge_view_original))
@@ -549,7 +739,7 @@ class KnowledgeUiDeviceTest {
                             .copy(extracted = body),
                     )
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             openSourceMenu()
             compose.onNodeWithTag("knowledge-distill").performClick()
             compose.onNodeWithTag("knowledge-distill-agent").assertIsDisplayed()
@@ -578,7 +768,7 @@ class KnowledgeUiDeviceTest {
     @Test fun failedAgentSubmissionFromDetailLeavesSourcesAndKnowledgeIntact() =
         fixture(extraSources = 1) { service, store, draft ->
             val source = runBlocking { service.items.first().first() }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             openSourceMenu()
             compose.onNodeWithTag("knowledge-distill").performClick()
             compose.onNodeWithTag("knowledge-distill-agent").performClick()
@@ -655,7 +845,7 @@ class KnowledgeUiDeviceTest {
                     )
                 }
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             openSourceMenu()
             compose.onNodeWithTag("knowledge-edit-source-note").performClick()
             val field = compose.onNodeWithTag("knowledge-summary")
@@ -683,18 +873,7 @@ class KnowledgeUiDeviceTest {
     @Test fun editedSourcePersistsAcrossExtractionAndSuppliesSearchAndReferences() =
         fixture { service, store, _ ->
             val originalText = "Original file bytes"
-            val source =
-                runBlocking {
-                    val item = service.items.first().single()
-                    val file = store.documents.save("originals/${item.id}", "0.txt", originalText.toByteArray())
-                    val metadata =
-                        JSONObject()
-                            .put("reference", file.reference)
-                            .put("mime", "text/plain")
-                            .put("name", "input.txt")
-                    val manifest = JSONArray().put(metadata).toString()
-                    store.save(item.copy(filesJson = manifest, summary = "Source note"))
-                }
+            val source = runBlocking { sourceWithTextOriginal(service, store, originalText) }
             val previous =
                 runBlocking {
                     val imported = service.references.select("SOURCE", source.id)
@@ -706,12 +885,15 @@ class KnowledgeUiDeviceTest {
                     assertEquals(renamed.title, refreshed.title)
                     service.references.select("SOURCE", source.id)
                 }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
-            openSourceMenu()
+            openSource(source.id)
+            scroll("knowledge-source-body")
+            compose.waitUntil(5000) {
+                compose.onAllNodes(hasText(originalText, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithTag("knowledge-edit-source").performClick()
             val title = "Revised title"
             val text = "Distinctive revised paragraph"
-            submitSourceEdit(title, text)
+            submitSourceEdit(originalText, title, text)
             scroll("knowledge-source-body")
             compose.onNodeWithText(text).assertIsDisplayed()
             runBlocking {
@@ -741,30 +923,70 @@ class KnowledgeUiDeviceTest {
             }
         }
 
+    private suspend fun sourceWithTextOriginal(
+        service: KnowledgeService,
+        store: KnowledgeStore,
+        text: String,
+    ) = service.items.first().single().let { item ->
+        val file = store.documents.save("originals/${item.id}", "0.txt", text.toByteArray())
+        val metadata =
+            JSONObject()
+                .put(
+                    "reference",
+                    file.reference,
+                ).put("mime", "text/plain")
+                .put("name", "input.txt")
+        store.save(item.copy(filesJson = JSONArray().put(metadata).toString(), summary = "Source note"))
+    }
+
+    @Test fun discardingSourceEditReturnsToPersistedBody() =
+        fixture { service, store, _ ->
+            val source = runBlocking { service.items.first().single() }
+            openSource(source.id)
+            compose.onNodeWithTag("knowledge-edit-source").performClick()
+            compose.onNodeWithTag("knowledge-note-body").performTextReplacement("Discard this change")
+            compose.onNodeWithTag("knowledge-back").performClick()
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            compose.onNodeWithText(context.getString(SharedR.string.common_discard_edit)).performClick()
+            compose.onNodeWithTag("knowledge-edit-source").assertIsDisplayed()
+            assertEquals(source, runBlocking { store.get(source.id) })
+        }
+
     private fun submitSourceEdit(
+        originalText: String,
         title: String,
         text: String,
     ) {
-        compose.onNodeWithTag("knowledge-source-editor-title").performTextReplacement(title)
-        compose.onNodeWithTag("knowledge-source-editor-body").performTextReplacement(text)
-        compose.onNodeWithTag("knowledge-source-editor-save").performClick()
+        val titleField = compose.onNodeWithTag("knowledge-note-title")
+        val bodyField = compose.onNodeWithTag("knowledge-note-body")
+        titleField.assertTextContains("File to review").performTextReplacement(title)
+        bodyField.assertTextContains(originalText, substring = true).performTextReplacement(text)
+        titleField.assertTextContains(title)
+        bodyField.assertTextContains(text)
+        compose.onNodeWithTag("knowledge-note-save").performClick()
+        val error =
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(
+                R.string.knowledge_note_save_failed,
+            )
         compose.waitUntil(5000) {
-            compose.onAllNodes(hasTestTag("knowledge-source-editor-sheet")).fetchSemanticsNodes().isEmpty()
+            compose.onAllNodes(hasTestTag("knowledge-detail")).fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodes(hasText(error)).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText(error).assertDoesNotExist()
     }
 
     @Test fun conflictingSourceEditKeepsBothDraftFields() =
         fixture { service, store, _ ->
             val source = runBlocking { service.items.first().single() }
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
-            openSourceMenu()
+            openSource(source.id)
             compose.onNodeWithTag("knowledge-edit-source").performClick()
-            val title = compose.onNodeWithTag("knowledge-source-editor-title")
-            val body = compose.onNodeWithTag("knowledge-source-editor-body")
+            val title = compose.onNodeWithTag("knowledge-note-title")
+            val body = compose.onNodeWithTag("knowledge-note-body")
             title.assertTextContains(source.title).performTextReplacement("Draft title")
             body.assertTextContains(source.readableText).performTextReplacement("Draft prose")
             val external = runBlocking { service.saveSourceContent(source, "External title", source.readableText) }
-            compose.onNodeWithTag("knowledge-source-editor-save").performClick()
+            waitForSourceSaveEnabled()
+            compose.onNodeWithTag("knowledge-note-save").performClick()
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val error = context.getString(R.string.knowledge_note_save_failed)
             compose.waitUntil(5000) { compose.onAllNodes(hasText(error)).fetchSemanticsNodes().isNotEmpty() }
@@ -772,13 +994,16 @@ class KnowledgeUiDeviceTest {
             body.assertTextContains("Draft prose")
             assertEquals(external, runBlocking { store.get(source.id) })
             runBlocking { store.remove(external) }
-            compose.onNodeWithTag("knowledge-source-editor-save").performClick()
+            val missing = context.getString(R.string.knowledge_source_missing)
+            compose.waitUntil(5000) { compose.onNodeWithText(missing).isDisplayed() }
+            compose.onNodeWithTag("knowledge-source-read-retry").assertDoesNotExist()
+            compose.onNodeWithTag("knowledge-note-save").assertIsNotEnabled()
             title.assertTextContains("Draft title")
             body.assertTextContains("Draft prose")
             assertNull(runBlocking { store.get(source.id) })
         }
 
-    @Test fun unreadableSourceShowsReadingHintBesideOriginal() =
+    @Test fun unreadableSourceShowsReadingHintWithOriginalInMenu() =
         fixture { service, store, _ ->
             val source =
                 runBlocking {
@@ -786,11 +1011,12 @@ class KnowledgeUiDeviceTest {
                     store.save(current.copy(extracted = "", state = "INCOMPLETE", detail = "original-only"))
                 }
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            compose.onNodeWithTag("knowledge-item-${source.id}").performClick()
+            openSource(source.id)
             val hint = context.getString(R.string.knowledge_visual_reading_hint)
             compose.onNodeWithTag("knowledge-detail").performScrollToNode(hasText(hint))
             compose.onNodeWithText(hint).assertIsDisplayed()
-            scroll("knowledge-view-original")
+            compose.onNodeWithTag("knowledge-view-original").assertDoesNotExist()
+            openSourceMenu()
             compose.onNodeWithTag("knowledge-view-original").performClick()
             compose.onNodeWithTag("knowledge-raw").assertTextEquals(source.rawText)
         }
@@ -839,6 +1065,11 @@ class KnowledgeUiDeviceTest {
                 },
             )
         }
+
+    private fun openSource(id: String) {
+        compose.onNodeWithTag("knowledge-item-$id").performClick()
+        compose.waitUntil(5000) { compose.onNodeWithTag("knowledge-detail").isDisplayed() }
+    }
 
     private fun openSourceMenu() {
         compose.onNodeWithTag("knowledge-note-management").performClick()

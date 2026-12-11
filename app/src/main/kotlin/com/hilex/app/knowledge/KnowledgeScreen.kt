@@ -166,16 +166,19 @@ fun KnowledgeScreen(
             },
         )
     }
+    var editingSourceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openAttempt by remember { mutableStateOf(0) }
     val departure = com.hilex.app.ui.LocalNavigationDeparture.current
     LaunchedEffect(request) {
         val id = request ?: return@LaunchedEffect
-        val open = {
-            selected = id
+        val open = open@{
+            if (!service.openRequests.compareAndSet(id, null)) return@open
+            selected = id.takeUnless { it == "error" && service.captureError.value }
+            editingSourceId = null
+            openAttempt++
             selectedNote = null
             showQuestions = false
             section = "SOURCE"
-            service.openRequests.compareAndSet(id, null)
-            Unit
         }
         if (departure == null) {
             open()
@@ -209,11 +212,12 @@ fun KnowledgeScreen(
             searchFailed = true
         }
     }
-    var editingSourceId by rememberSaveable { mutableStateOf<String?>(null) }
-    val item = all.firstOrNull { it.id == selected }
-    editingSourceId?.let { id ->
-        KnowledgeSourceEditor(id, all.firstOrNull { it.id == id }, service) { editingSourceId = null }
-    }
+    val sourceId = editingSourceId ?: selected
+    val read =
+        sourceId?.let { id ->
+            rememberSourceRead(service, id, all.firstOrNull { it.id == id }, openAttempt, editingSourceId != null)
+        }
+    val item = read?.getOrNull()
     val storedNote = notes.firstOrNull { it.id == selectedNote }
     val isNew = storedNote == null && selectedNote != null && selectedNote == newNoteId
     val note =
@@ -229,8 +233,8 @@ fun KnowledgeScreen(
         } else {
             null
         }
-    BackHandler(item != null && note == null) { selected = null }
-    BackHandler(item == null && note == null && !showQuestions && (selectingSources || query.isNotBlank())) {
+    BackHandler(sourceId != null && note == null) { selected = null }
+    BackHandler(sourceId == null && note == null && !showQuestions && (selectingSources || query.isNotBlank())) {
         if (selectingSources) {
             selectingSources = false
             selectedSources = emptySet()
@@ -257,7 +261,21 @@ fun KnowledgeScreen(
         if (error) Text(stringResource(R.string.knowledge_capture_failed))
         if (failed) Text(stringResource(R.string.knowledge_capture_failed))
         if (searchFailed) Text(stringResource(R.string.knowledge_storage_unavailable))
-        if (selectedNote != null && loadedNotes == null && !isNew) {
+        if (read?.isFailure == true) {
+            Text(stringResource(R.string.knowledge_source_read_failed))
+            TextButton({ openAttempt++ }, Modifier.testTag("knowledge-source-read-retry")) {
+                Text(stringResource(R.string.knowledge_storage_retry))
+            }
+        }
+        val editorId = editingSourceId
+        if (editorId != null) {
+            when {
+                read == null -> androidx.compose.material3.CircularProgressIndicator()
+                read.isSuccess && item == null -> Text(stringResource(R.string.knowledge_source_missing))
+                item?.state == "DELETING" -> Text(stringResource(R.string.knowledge_deleting))
+            }
+            KnowledgeSourceEditor(editorId, item, service) { editingSourceId = null }
+        } else if (selectedNote != null && loadedNotes == null && !isNew) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.testTag("knowledge-note-loading"))
         } else if (note != null) {
             KnowledgeNoteEditor(
@@ -271,9 +289,7 @@ fun KnowledgeScreen(
                 },
                 onReference = onReference,
                 referenceService = service.references,
-                onOpenSource = { id ->
-                    if (all.any { it.id == id }) service.openRequests.value = id else failed = true
-                },
+                onOpenSource = { id -> service.openRequests.value = id },
             ) {
                 selectedNote = null
                 newNoteId = null
@@ -284,6 +300,13 @@ fun KnowledgeScreen(
                 selectedNote = id
                 showQuestions = false
                 section = "NOTE"
+            }
+        } else if (sourceId != null && item == null) {
+            KnowledgeHeader(stringResource(R.string.knowledge_sources_tab), "knowledge-back", { selected = null })
+            if (read == null) {
+                androidx.compose.material3.CircularProgressIndicator()
+            } else if (read.isSuccess) {
+                Text(stringResource(R.string.knowledge_source_missing))
             }
         } else if (item == null) {
             KnowledgeLibrary(
@@ -379,28 +402,30 @@ fun KnowledgeScreen(
 }
 
 @Composable
-internal fun knowledgeStatus(item: CollectedSource): String =
-    stringResource(
-        when (item.state) {
-            "READY" -> R.string.knowledge_ready
-            "DELETING" -> R.string.knowledge_deleting
-            "IMPORTING", "QUEUED", "EXTRACTING" -> R.string.knowledge_processing
-            "INCOMPLETE" -> knowledgeIncompleteStatus(item)
-            "FAILED" -> R.string.knowledge_failed
-            else -> R.string.knowledge_incomplete
-        },
-    )
-
-private fun knowledgeIncompleteStatus(item: CollectedSource): Int {
-    val reasons = item.detail.split(',')
-    return when {
-        "x-post-refresh-incomplete" in reasons -> R.string.knowledge_post_refresh_incomplete
-        "x-post-video-too-large" in reasons -> R.string.knowledge_post_video_too_large
-        "x-post-video-unavailable" in reasons -> R.string.knowledge_post_video_unavailable
-        "x-post-media-incomplete" in reasons -> R.string.knowledge_post_media_incomplete
-        "x-post-photos-incomplete" in reasons -> R.string.knowledge_post_photos_incomplete
-        else -> R.string.knowledge_incomplete
+@Suppress("TooGenericExceptionCaught")
+private fun rememberSourceRead(
+    service: KnowledgeService,
+    id: String,
+    listed: CollectedSource?,
+    attempt: Int,
+    editing: Boolean,
+): Result<CollectedSource?>? {
+    val refresh by service.sourceRefresh.collectAsStateWithLifecycle()
+    val request = remember(service, id, listed, refresh, attempt) { Any() }
+    var completed by remember(service, id, attempt) { mutableStateOf<Pair<Any, Result<CollectedSource?>>?>(null) }
+    LaunchedEffect(request) {
+        val result =
+            try {
+                Result.success(service.source(id))
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                Result.failure(failure)
+            }
+        completed = request to result
     }
+    // Keep reader dialogs mounted during refresh. An editor requires the current read to save.
+    return completed?.takeIf { !editing || it.first === request }?.second
 }
 
 @Composable
@@ -436,6 +461,7 @@ private fun KnowledgeDetail(
             openFailed = true
         }
     }
+    var original by rememberSaveable(item.id) { mutableStateOf(false) }
     var editingNote by rememberSaveable(item.id) { mutableStateOf(false) }
     var menu by remember(item.id) { mutableStateOf(false) }
     val canReference = item.readableText.isNotBlank()
@@ -447,6 +473,10 @@ private fun KnowledgeDetail(
             onMore = { menu = true },
             moreMenu = {
                 DropdownMenu(menu, { menu = false }) {
+                    KnowledgeDetailAction(R.string.knowledge_view_original, "knowledge-view-original") {
+                        menu = false
+                        original = true
+                    }
                     if (item.state in setOf("READY", "INCOMPLETE", "FAILED") && item.detail != "import-interrupted") {
                         KnowledgeDetailAction(R.string.knowledge_retry, "knowledge-retry") {
                             menu = false
@@ -461,10 +491,6 @@ private fun KnowledgeDetail(
                         menu = false
                         onDistill()
                     }
-                    KnowledgeDetailAction(R.string.knowledge_edit_source, "knowledge-edit-source") {
-                        menu = false
-                        onEdit()
-                    }
                     KnowledgeDetailAction(R.string.knowledge_edit_source_note, "knowledge-edit-source-note") {
                         menu = false
                         editingNote = true
@@ -473,8 +499,10 @@ private fun KnowledgeDetail(
             },
         )
         KnowledgeSourceContent(item, service, Modifier.weight(1f))
+        KnowledgeEditButton(onEdit, "knowledge-edit-source")
         if (openFailed) Text(stringResource(R.string.knowledge_reference_failed))
     }
+    if (original) KnowledgeOriginalSheet(item, service) { original = false }
     if (editingNote) {
         KnowledgeSourceNoteEditor(item, service) { editingNote = false }
     }
@@ -483,6 +511,10 @@ private fun KnowledgeDetail(
 private fun incompleteReason(detail: String): Int {
     val reasons = detail.split(',')
     return when {
+        "page-access-denied" in reasons -> R.string.knowledge_page_access_denied
+        "page-not-found" in reasons -> R.string.knowledge_page_not_found
+        "page-verification" in reasons -> R.string.knowledge_page_verification
+        "page-no-readable-text" in reasons -> R.string.knowledge_page_no_text
         "x-post-unavailable" in reasons -> R.string.knowledge_post_unavailable
         "x-post-unverified" in reasons -> R.string.knowledge_post_unverified
         else -> R.string.knowledge_limits
@@ -496,7 +528,6 @@ internal fun KnowledgeSourceContent(
     service: KnowledgeService,
     modifier: Modifier,
 ) {
-    var original by rememberSaveable(item.id) { mutableStateOf(false) }
     val readable = item.extracted
     val incomplete = item.state == "INCOMPLETE" || item.state == "FAILED"
     LazyColumn(
@@ -527,11 +558,6 @@ internal fun KnowledgeSourceContent(
         if (item.detail.split(',').any { it == "original-only" || it == "no-readable-text" }) {
             item { Text(stringResource(R.string.knowledge_visual_reading_hint)) }
         }
-        item {
-            TextButton({ original = true }, Modifier.testTag("knowledge-view-original")) {
-                Text(stringResource(R.string.knowledge_view_original))
-            }
-        }
         if (readable.isNotBlank()) {
             item {
                 SelectionContainer {
@@ -558,9 +584,6 @@ internal fun KnowledgeSourceContent(
             }
         }
         if (item.detail == "import-interrupted") item { Text(stringResource(R.string.knowledge_reshare)) }
-    }
-    if (original) {
-        KnowledgeOriginalSheet(item, service) { original = false }
     }
 }
 

@@ -178,9 +178,10 @@ class PublicXPostReaderTest {
         entry: String,
         download: VideoDownload,
         cancel: CancelSignal = NoCancellation,
+        hasVideoTrack: (java.io.File) -> Boolean = { true },
         save: (PublicXPost.Video) -> String? = { "${it.index}:${it.file.length()}" },
     ) = requireNotNull(
-        reader.read(
+        PublicXPostReader(source, "123", hasVideoTrack).read(
             cancel,
             temporary.root,
             save,
@@ -215,6 +216,64 @@ class PublicXPostReaderTest {
         assertEquals(listOf("$videoBase/best.mp4", "$videoBase/fit.mp4"), calls)
         assertEquals(listOf("0:3", "1:photo"), content.media)
         assertTrue(content.issues.isEmpty())
+        assertTrue(temporary.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun unreadablePreferredVariantFallsBackWithinSameDeadline() {
+        val deadlines = mutableListOf<Long>()
+        val urls = mutableListOf<String>()
+        val content =
+            mixed(
+                video(listOf(variant("low", 1), variant("best", 3), variant("middle", 2)).joinToString(",")),
+                VideoDownload { url, file, deadline, _ ->
+                    urls += url
+                    deadlines += deadline
+                    file.writeText(url)
+                },
+                hasVideoTrack = { it.readText().endsWith("middle.mp4") },
+                save = { it.source },
+            )
+        assertEquals(listOf("$videoBase/best.mp4", "$videoBase/middle.mp4"), urls)
+        assertEquals(1, deadlines.distinct().size)
+        assertEquals(listOf("$videoBase/middle.mp4", "1:photo"), content.media)
+        assertTrue(content.issues.isEmpty())
+        assertTrue(temporary.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun storageFailureStopsAfterReadableVariant() {
+        val urls = mutableListOf<String>()
+        val content =
+            mixed(
+                video("${variant("best", 2)},${variant("low", 1)}"),
+                VideoDownload { url, _, _, _ -> urls += url },
+                save = { throw java.io.IOException("storage full") },
+            )
+        assertEquals(listOf("$videoBase/best.mp4"), urls)
+        assertEquals(setOf(PublicXPost.MediaIssue.VIDEO_UNAVAILABLE), content.issues)
+        assertEquals(listOf("1:photo"), content.media)
+        assertTrue(temporary.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun cancellationDuringTrackProbeStopsBeforeSavingOrRetrying() {
+        var cancelled = false
+        val signal =
+            object : CancelSignal {
+                override fun isCancelled() = cancelled
+            }
+        val urls = mutableListOf<String>()
+        org.junit.Assert.assertThrows(java.util.concurrent.CancellationException::class.java) {
+            mixed(
+                video("${variant("best", 2)},${variant("low", 1)}"),
+                VideoDownload { url, _, _, _ -> urls += url },
+                signal,
+                hasVideoTrack = {
+                    cancelled = true
+                    false
+                },
+                save = { error("cancelled") },
+            )
+        }
+        assertEquals(listOf("$videoBase/best.mp4"), urls)
         assertTrue(temporary.root.listFiles()!!.isEmpty())
     }
 

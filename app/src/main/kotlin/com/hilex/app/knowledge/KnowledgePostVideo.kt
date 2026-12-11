@@ -1,6 +1,5 @@
 package com.hilex.app.knowledge
 
-import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.widget.MediaController
 import android.widget.VideoView
@@ -38,16 +37,7 @@ internal fun saveKnowledgePostVideo(
     store: KnowledgeStore,
     sourceId: String,
     file: File,
-): String {
-    val metadata = MediaMetadataRetriever()
-    try {
-        metadata.setDataSource(file.absolutePath)
-        require(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes")
-    } finally {
-        metadata.release()
-    }
-    return file.inputStream().use { store.documents.storePostVideo(sourceId, it) }
-}
+): String = file.inputStream().use { store.documents.storePostVideo(sourceId, it) }
 
 @Composable
 @Suppress("FunctionName", "TooGenericExceptionCaught")

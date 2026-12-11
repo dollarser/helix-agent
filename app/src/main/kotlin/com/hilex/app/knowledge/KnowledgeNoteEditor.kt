@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,7 +32,6 @@ import com.hilex.core.storage.knowledge.KnowledgeNote
 import com.hilex.core.storage.knowledge.KnowledgeNoteSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.hilex.ui.shared.R as SharedR
 
 @Composable
 @Suppress("FunctionName", "LongMethod", "CyclomaticComplexMethod", "LongParameterList", "TooGenericExceptionCaught")
@@ -63,11 +60,10 @@ internal fun KnowledgeNoteEditor(
             if (note.kind == "KNOWLEDGE") R.string.knowledge_untitled_knowledge else R.string.knowledge_untitled_note,
         )
     var baseHash by rememberSaveable(note.id) { mutableStateOf(note.documentHash) }
-    var editing by rememberSaveable(note.id) { mutableStateOf(note.body.isBlank()) }
+    var editing by rememberSaveable(note.id) { mutableStateOf(isNew) }
     var management by rememberSaveable(note.id) { mutableStateOf(false) }
     var sources by remember(note.id) { mutableStateOf(emptyList<KnowledgeNoteSource>()) }
     var failed by remember(note.id) { mutableStateOf(false) }
-    var rejectedLimit by remember(note.id) { mutableIntStateOf(0) }
     var sourcesFailed by remember(note.id) { mutableStateOf(false) }
     var knowledgeDraft by remember(note.id) { mutableStateOf(false) }
     var leave by remember(note.id) { mutableStateOf(false) }
@@ -86,7 +82,7 @@ internal fun KnowledgeNoteEditor(
             sourcesFailed = true
         }
     }
-    val dirty = title != note.title || body != note.body
+    val dirty = editing && (title != note.title || body != note.body)
 
     com.hilex.app.ui.NavigationLeaveGuard { complete ->
         if (saving) {
@@ -128,6 +124,14 @@ internal fun KnowledgeNoteEditor(
         }
     }
 
+    fun beginEdit(initialBody: String = note.body) {
+        baseHash = note.documentHash
+        titleValue = TextFieldValue(note.title)
+        bodyValue = TextFieldValue(initialBody)
+        failed = false
+        editing = true
+    }
+
     fun save(
         reviewed: Boolean,
         exit: Boolean = false,
@@ -143,8 +147,10 @@ internal fun KnowledgeNoteEditor(
                         body,
                         reviewed,
                     )
-                } else {
+                } else if (editing) {
                     service.save(note.copy(documentHash = baseHash), title.ifBlank { untitled }, body, reviewed)
+                } else {
+                    service.save(note, note.title, note.body, reviewed)
                 }
                 val saved = requireNotNull(service.get(note.id))
                 baseHash = saved.documentHash
@@ -191,32 +197,17 @@ internal fun KnowledgeNoteEditor(
     }
     BackHandler { goBack() }
     if (leave) {
-        AlertDialog(
-            onDismissRequest = { if (!saving) cancelLeave() },
-            title = { Text(stringResource(R.string.knowledge_unsaved)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    leave = false
-                    save(false, true)
-                }, enabled = !busy && (title.isNotBlank() || body.isNotBlank())) {
-                    Text(stringResource(R.string.knowledge_save_draft_back))
-                }
+        KnowledgeLeaveDialog(
+            saveEnabled = !busy && (title.isNotBlank() || body.isNotBlank()),
+            onSave = {
+                leave = false
+                save(false, true)
             },
-            dismissButton = {
-                androidx.compose.foundation.layout.FlowRow {
-                    TextButton(onClick = {
-                        leave = false
-                        titleValue = TextFieldValue(note.title)
-                        bodyValue = TextFieldValue(note.body)
-                        completeLeave()
-                    }) {
-                        Text(stringResource(SharedR.string.common_discard_edit))
-                    }
-                    TextButton(
-                        onClick = { cancelLeave() },
-                    ) { Text(stringResource(R.string.knowledge_keep_editing)) }
-                }
+            onDiscard = {
+                leave = false
+                completeLeave()
             },
+            onCancel = ::cancelLeave,
         )
     }
 
@@ -276,8 +267,7 @@ internal fun KnowledgeNoteEditor(
                     .MarkdownText(note.generatedDraft)
             }
             TextButton(onClick = {
-                bodyValue = TextFieldValue(note.generatedDraft)
-                editing = true
+                beginEdit(note.generatedDraft)
                 tools = false
             }, enabled = note.generatedDraft.isNotBlank(), modifier = Modifier.testTag("knowledge-load-draft")) {
                 Text(stringResource(R.string.knowledge_load_draft))
@@ -325,34 +315,13 @@ internal fun KnowledgeNoteEditor(
             saveEnabled = !busy && (title.isNotBlank() || body.isNotBlank()),
         )
         if (failed) Text(stringResource(R.string.knowledge_note_save_failed))
-        if (rejectedLimit > 0) {
-            Text(
-                stringResource(R.string.knowledge_editor_limit, rejectedLimit),
-                color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("knowledge-editor-limit"),
-            )
-        }
         if (sourcesFailed) Text(stringResource(R.string.knowledge_reference_failed))
         if (editing) {
             KnowledgeWritingCanvas(
                 titleValue,
-                {
-                    if (it.text.length <= 160) {
-                        titleValue = it
-                        rejectedLimit = 0
-                    } else {
-                        rejectedLimit = 160
-                    }
-                },
+                { titleValue = it },
                 bodyValue,
-                {
-                    if (it.text.length <= MAX_KNOWLEDGE_TEXT) {
-                        bodyValue = it
-                        rejectedLimit = 0
-                    } else {
-                        rejectedLimit = MAX_KNOWLEDGE_TEXT
-                    }
-                },
+                { bodyValue = it },
                 enabled = !busy,
                 modifier = Modifier.weight(1f),
             )
@@ -364,7 +333,7 @@ internal fun KnowledgeNoteEditor(
                         .PaddingValues(top = 24.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                item { Text(title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium) }
+                item { Text(note.title, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium) }
                 item {
                     androidx.compose.foundation.layout.Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -395,7 +364,7 @@ internal fun KnowledgeNoteEditor(
                 item {
                     SelectionContainer {
                         com.hilex.ui.shared.MarkdownText(
-                            body.ifBlank { stringResource(R.string.knowledge_note_blank) },
+                            note.body.ifBlank { stringResource(R.string.knowledge_note_blank) },
                             Modifier.fillMaxWidth().testTag("knowledge-note-preview"),
                         )
                     }
@@ -437,17 +406,11 @@ internal fun KnowledgeNoteEditor(
                         Text(stringResource(R.string.knowledge_ask_content))
                     }
                 }
-                androidx.compose.material3.FilledTonalButton(
-                    onClick = { editing = true },
-                    shape = KnowledgeActionShape,
-                    modifier = Modifier.testTag("knowledge-note-toggle-mode"),
-                ) {
-                    Text(stringResource(R.string.knowledge_edit_mode))
-                }
+                KnowledgeEditButton({ beginEdit() }, "knowledge-note-toggle-mode")
                 if (note.kind == "NOTE") {
                     TextButton(
                         onClick = { knowledgeDraft = true },
-                        enabled = !busy && body.isNotBlank(),
+                        enabled = !busy && note.body.isNotBlank(),
                         modifier = Modifier.testTag("knowledge-create-knowledge"),
                     ) {
                         Text(stringResource(R.string.knowledge_make_knowledge))
