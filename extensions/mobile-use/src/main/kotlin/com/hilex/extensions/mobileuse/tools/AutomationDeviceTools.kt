@@ -10,7 +10,6 @@ import com.hilex.extensions.mobileuse.automation.AutomationDeviceObservation
 import com.hilex.extensions.mobileuse.automation.AutomationDevicePort
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
-import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
 import com.hilex.extensions.mobileuse.automation.AutomationToolPort
 import com.hilex.extensions.mobileuse.automation.isScreenshotToken
@@ -28,7 +27,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -400,11 +398,7 @@ class AutomationDeviceTools(
     private fun strokes(args: JsonObject): List<AutomationStroke> =
         args.getValue("strokes").jsonArray.map { value ->
             val stroke = value.jsonObject
-            val points =
-                stroke.getValue("points").jsonArray.map { point ->
-                    val fields = point.jsonObject
-                    AutomationPoint(fields.getValue("x").jsonPrimitive.float, fields.getValue("y").jsonPrimitive.float)
-                }
+            val points = stroke.getValue("points").jsonArray.map { it.jsonObject.gesturePoint() }
             AutomationStroke(
                 points,
                 if ("startMillis" !in stroke) 0 else requireNotNull(ToolJsonNumbers.longOrNull(stroke["startMillis"])),

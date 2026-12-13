@@ -55,7 +55,7 @@ internal object AutomationGesturePatternInput {
             }
         require(pattern.keys.all { it in fields + setOf("kind", "center", "durationMillis") })
         require(pattern.keys.containsAll(setOf("kind", "center") + (fields - setOf("fingers", "spacing"))))
-        val center = point(pattern.getValue("center").jsonObject)
+        val center = pattern.getValue("center").jsonObject.gesturePoint()
         val duration = duration(pattern, kind)
         return when (kind) {
             "tap", "double_tap", "long_press" -> {
@@ -66,19 +66,29 @@ internal object AutomationGesturePatternInput {
             "swipe" -> {
                 AutomationGesturePatterns.swipe(
                     center,
-                    point(pattern.getValue("to").jsonObject),
+                    pattern.getValue("to").jsonObject.gesturePoint(),
                     duration,
                     fingers(pattern),
-                    if ("spacing" in pattern) number(pattern, "spacing") else 48f,
+                    if ("spacing" in pattern) pattern.gestureNumber("spacing") else 48f,
                 )
             }
 
             "pinch" -> {
-                AutomationGesturePatterns.pinch(center, number(pattern, "span"), number(pattern, "scale"), duration)
+                AutomationGesturePatterns.pinch(
+                    center,
+                    pattern.gestureNumber("span"),
+                    pattern.gestureNumber("scale"),
+                    duration,
+                )
             }
 
             else -> {
-                AutomationGesturePatterns.rotate(center, number(pattern, "span"), number(pattern, "degrees"), duration)
+                AutomationGesturePatterns.rotate(
+                    center,
+                    pattern.gestureNumber("span"),
+                    pattern.gestureNumber("degrees"),
+                    duration,
+                )
             }
         }
     }
@@ -106,14 +116,12 @@ internal object AutomationGesturePatternInput {
         } else {
             1
         }
-
-    private fun number(
-        value: JsonObject,
-        key: String,
-    ): Float = requireNotNull(ToolJsonNumbers.decimalOrNull(value[key])).toFloat().also { require(it.isFinite()) }
-
-    private fun point(value: JsonObject): AutomationPoint {
-        require(value.keys == setOf("x", "y"))
-        return AutomationPoint(number(value, "x"), number(value, "y"))
-    }
 }
+
+internal fun JsonObject.gesturePoint(): AutomationPoint {
+    require(keys == setOf("x", "y"))
+    return AutomationPoint(gestureNumber("x"), gestureNumber("y"))
+}
+
+private fun JsonObject.gestureNumber(key: String): Float =
+    requireNotNull(ToolJsonNumbers.decimalOrNull(this[key])).toFloat().also { require(it.isFinite()) }

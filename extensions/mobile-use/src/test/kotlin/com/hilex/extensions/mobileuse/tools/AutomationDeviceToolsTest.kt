@@ -714,6 +714,27 @@ class AutomationDeviceToolsTest {
         args: String,
     ) = tools.executor(name).execute(call(name, json(args)))
 
+    @Test fun swipePatternAndRawPathParseTheSameFiniteEndpointsBeforeDispatch() {
+        val start = """{"x":12.5,"y":90}"""
+        val end = """{"x":3e1,"y":4.25}"""
+        val expected = AutomationStroke(listOf(AutomationPoint(12.5f, 90f), AutomationPoint(30f, 4.25f)), 0, 300)
+        val inputs =
+            listOf(
+                """{"frame":"frame","pattern":{"kind":"swipe","center":$start,"to":$end}}""",
+                """{"frame":"frame","strokes":[{"points":[$start,$end],"durationMillis":300}]}""",
+            )
+        for (input in inputs) {
+            port.strokes = emptyList()
+            assertTrue(execute("ui_gesture", input) is ToolExecutorResult.Completed)
+            assertEquals(listOf(expected), port.strokes)
+            for (invalid in listOf(input.replace("12.5", "1e100"), input.replace("3e1", "\"30\""))) {
+                port.strokes = emptyList()
+                assertTrue(execute("ui_gesture", invalid) is ToolExecutorResult.Failed)
+                assertTrue(port.strokes.isEmpty())
+            }
+        }
+    }
+
     @Test fun patternsUseTheOriginalFrameAndRejectAmbiguousOrIncompleteInputs() {
         val args = """{"frame":"frame","pattern":
             {"kind":"pinch","center":{"x":500,"y":500},"span":100,"scale":2}}"""
