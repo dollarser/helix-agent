@@ -241,6 +241,7 @@ class AutomationSnapshotEngineTest {
                             "true",
                             "true",
                             "true",
+                            "false", // selected
                             "[]",
                         ),
                     ),

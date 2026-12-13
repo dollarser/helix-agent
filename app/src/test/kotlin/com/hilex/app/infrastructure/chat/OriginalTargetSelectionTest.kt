@@ -83,22 +83,41 @@ class OriginalTargetSelectionTest {
         val set = mobile.copy(name = "ui_set_text", args = obj("""{"token":"one","text":"private input"}"""))
 
         fun snapshot(redacted: Boolean) =
-            mobile.copy(name = "ui_snapshot", state = "COMPLETED", verified = true) {
+            mobile.copy(name = "mobile_screen", state = "COMPLETED", verified = true) {
                 obj(
-                    """{"status":"SUCCESS","packageName":"com.example.app","nodes":[
-                        {"token":"one","viewId":"field","editable":true,"redacted":$redacted}]}""",
+                    """{"view":"tree","status":"SUCCESS","packageName":"com.example.app","nodes":[
+                        {"token":"one","resourceId":"field","editable":true,"redacted":$redacted}]}""",
                 )
             }
         val selection = OriginalTargetSelection()
         selection.record(snapshot(false))
         selection.record(set)
         val target = selection.targets(set.id).single()
-        assertEquals("ui_find", target.tool)
-        assertEquals(obj("""{"packageName":"com.example.app","viewId":"field"}"""), target.arguments)
+        assertEquals("mobile_find", target.tool)
+        assertEquals(obj("""{"selector":{"package":"com.example.app","resourceId":"field"}}"""), target.arguments)
+        val readback = mobile.copy(name = "mobile_find", args = target.arguments, state = "COMPLETED", verified = true)
+        val incomplete =
+            listOf(
+                "",
+                """, "captureComplete":false, "hasMoreResults":false""",
+                """, "captureComplete":true, "hasMoreResults":true""",
+            )
+        for (flags in incomplete) {
+            selection.record(readback.copy { obj("""{"status":"NOT_FOUND"$flags}""") })
+            assertEquals(target, selection.targets(set.id).single())
+        }
+        val absent = obj("""{"status":"NOT_FOUND","captureComplete":true,"hasMoreResults":false}""")
+        selection.record(readback.copy { absent })
+        assertTrue(selection.targets(set.id).isEmpty())
+        val stale = OriginalTargetSelection()
+        stale.record(snapshot(false))
+        stale.record(mobile.copy(name = "ui_scroll"))
+        stale.record(set)
+        assertTrue(stale.targets(set.id).isEmpty())
         val other = OriginalTargetSelection()
         other.record(snapshot(true))
         other.record(set)
-        other.record(set.copy(name = "ui_click"))
+        other.record(set.copy(name = "mobile_click"))
         assertTrue(other.targets(set.id).isEmpty())
     }
 

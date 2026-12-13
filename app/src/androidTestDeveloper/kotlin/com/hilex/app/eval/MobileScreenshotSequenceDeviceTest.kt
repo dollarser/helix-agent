@@ -10,10 +10,12 @@ import com.hilex.app.HelixApplication
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,7 +60,7 @@ class MobileScreenshotSequenceDeviceTest {
                     } == true
             }
             fixture.await("animated fixture exposed in the accessibility window") {
-                session.output("ui_snapshot")["nodes"]?.jsonArray?.any {
+                session.output("mobile_screen")["nodes"]?.jsonArray?.any {
                     it.jsonObject["text"]
                         ?.jsonPrimitive
                         ?.content
@@ -67,7 +69,7 @@ class MobileScreenshotSequenceDeviceTest {
             }
             var device = JsonObject(emptyMap())
             fixture.await("new fixture window at its final full-screen bounds") {
-                device = session.output("ui_device")
+                device = session.output("mobile_screen", buildJsonObject { put("view", "summary") })
                 device["packageName"]?.jsonPrimitive?.content == target &&
                     device["windowBounds"] == device["screenBounds"]
             }

@@ -9,10 +9,12 @@ import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,7 +63,7 @@ class MobileInteractionDeviceTest {
             assertEquals(
                 "adb",
                 session
-                    .output("ui_device")
+                    .output("mobile_screen", buildJsonObject { put("view", "summary") })
                     .getValue("clickMatchBackend")
                     .jsonPrimitive.content,
             )
@@ -70,7 +72,7 @@ class MobileInteractionDeviceTest {
             fixture.change("shift-button")
             fixture.await("button moved 24 pixels") { fixture.number("by") == initialY + 24 }
 
-            val outcome = session.dispatch("ui_click", fixture.json("""{"token":"$token"}"""))
+            val outcome = session.dispatch("mobile_click", fixture.json("""{"target":{"ref":"$token"}}"""))
             assertTrue("$outcome", outcome is ToolDispatchOutcome.ExecutionFailed)
             val failure = outcome as ToolDispatchOutcome.ExecutionFailed
             assertTrue(failure.detail, failure.sideEffectFree && failure.detail.startsWith("TARGET_CHANGED"))
@@ -93,7 +95,7 @@ class MobileInteractionDeviceTest {
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         fixture.launch()
         MobileInteractionSession(app).use { session ->
-            val device = session.output("ui_device")
+            val device = session.output("mobile_screen", buildJsonObject { put("view", "summary") })
             assertEquals("accessibility", device.getValue("clickMatchBackend").jsonPrimitive.content)
             val report = exercisePatterns(session)
             save("accessibility", report.put("timings", session.timings))
@@ -110,7 +112,7 @@ class MobileInteractionDeviceTest {
             fixture.change("image-target")
             fixture.await("cropped target window") {
                 session
-                    .output("ui_device")["windowBounds"]
+                    .output("mobile_screen", buildJsonObject { put("view", "summary") })["windowBounds"]
                     ?.jsonObject
                     ?.integer("left")
                     ?.let { it > 0 } == true
@@ -168,9 +170,7 @@ class MobileInteractionDeviceTest {
     private fun capture(session: MobileInteractionSession): JsonObject {
         val deadline = SystemClock.elapsedRealtime() + 12_000
         do {
-            val device = session.output("ui_device")
-            val token = device.getValue("frame").jsonPrimitive.content
-            val capture = session.output("ui_screenshot", fixture.frame(token))
+            val capture = session.output("mobile_screen", fixture.json("""{"view":"image"}"""))
             val status = capture.getValue("status").jsonPrimitive.content
             if (status in setOf("TARGET_CHANGED", "STALE_TOKEN", "TARGET_OR_AUTHORIZATION_CHANGED")) {
                 // IME/window animations can finish after the observation; reacquire reads only, never replay input.
@@ -292,7 +292,14 @@ class MobileInteractionDeviceTest {
         name: String,
     ) {
         fixture.await("foreground package $name") {
-            session.output("ui_device")["packageName"]?.jsonPrimitive?.content == name
+            session
+                .output(
+                    "mobile_screen",
+                    buildJsonObject { put("view", "summary") },
+                )["packageName"]
+                ?.jsonPrimitive
+                ?.content ==
+                name
         }
     }
 
@@ -325,7 +332,7 @@ class MobileInteractionDeviceTest {
         val tick = fixture.number("ticks")
         fixture.await("unrelated comment update") { fixture.number("ticks") > tick }
         SystemClock.sleep(100)
-        val result = session.output("ui_click", fixture.json("""{"token":"$retained"}"""))
+        val result = session.output("mobile_click", fixture.json("""{"target":{"ref":"$retained"}}"""))
         assertEquals("DISPATCHED", result.getValue("status").jsonPrimitive.content)
         fixture.await("semantic click effect") { fixture.number("semanticClicks") == 1.0 }
         val changed = semanticToken(session)
@@ -344,8 +351,8 @@ class MobileInteractionDeviceTest {
             "semantic",
             JSONObject()
                 .put("unrelatedComments", "DISPATCHED and one verified click")
-                .put("changedLabel", "STALE_TOKEN")
-                .put("cover", "STALE_TOKEN"),
+                .put("changedLabel", "STALE_REF")
+                .put("cover", "STALE_REF"),
         )
     }
 
@@ -353,14 +360,14 @@ class MobileInteractionDeviceTest {
         val deadline = SystemClock.elapsedRealtime() + 12_000
         var last = ""
         do {
-            val result = session.output("ui_snapshot")
+            val result = session.output("mobile_screen")
             last = result.toString()
             val node =
                 result["nodes"]
                     ?.jsonArray
                     ?.map { it.jsonObject }
                     ?.singleOrNull { it["text"]?.jsonPrimitive?.content == "Apply fixture" }
-            if (node != null) return node.getValue("token").jsonPrimitive.content
+            if (node != null) return node.getValue("ref").jsonPrimitive.content
             check(
                 result["status"]?.jsonPrimitive?.content in setOf("SUCCESS", "TARGET_CHANGED", "TARGET_UNAVAILABLE"),
             ) {
@@ -375,12 +382,12 @@ class MobileInteractionDeviceTest {
         session: MobileInteractionSession,
         token: String,
     ) {
-        val result = session.dispatch("ui_click", fixture.json("""{"token":"$token"}"""))
+        val result = session.dispatch("mobile_click", fixture.json("""{"target":{"ref":"$token"}}"""))
         assertTrue("Expected stale semantic token: $result", result is ToolDispatchOutcome.ExecutionFailed)
         val failure = result as ToolDispatchOutcome.ExecutionFailed
         assertTrue(
             "Unexpected semantic refusal: $failure",
-            failure.sideEffectFree && failure.detail.startsWith("STALE_TOKEN"),
+            failure.sideEffectFree && failure.detail.startsWith("STALE_REF"),
         )
     }
 

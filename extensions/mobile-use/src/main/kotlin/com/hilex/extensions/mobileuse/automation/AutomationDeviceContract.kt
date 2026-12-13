@@ -97,6 +97,11 @@ interface AutomationDevicePort {
         call: ExecutableToolCall,
     ): AutomationActionResult
 
+    fun press(
+        stroke: AutomationStroke,
+        call: ExecutableToolCall,
+    ): Pair<AutomationActionResult, String?>
+
     fun gesture(
         frame: String,
         strokes: List<AutomationStroke>,

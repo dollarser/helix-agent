@@ -239,7 +239,7 @@ class MessageEditFlowDeviceTest {
         message("ASSISTANT", LATER_ANSWER, turn = id)
         val turn = storage.turns.resolve(id)
         if (oldState == TurnState.INTERRUPTED) {
-            storage.toolCalls.append("$id-action", id, "call-1", "ui_click", "1", "{}", "NEEDS_REVIEW")
+            storage.toolCalls.append("$id-action", id, "call-1", "mobile_click", "1", "{}", "NEEDS_REVIEW")
             storage.turns.updateState(turn, oldState, turn.stepCount, null, null)
         } else {
             storage.turns.updateState(turn, oldState, turn.stepCount, turn.startedAt, "TRANSPORT")

@@ -48,9 +48,9 @@ class MobileUseDeadlineDeviceTest {
                     container.storage.turns
                         .listActive()
                         .single()
-                checkStage(turn.sessionId, turn.id, "ui_snapshot", "READ_ONLY")
-                checkStage(turn.sessionId, turn.id, "ui_click", "BEFORE_DISPATCH")
-                checkStage(turn.sessionId, turn.id, "ui_click", "UNCERTAIN")
+                checkStage(turn.sessionId, turn.id, "mobile_screen", "READ_ONLY")
+                checkStage(turn.sessionId, turn.id, "mobile_click", "BEFORE_DISPATCH")
+                checkStage(turn.sessionId, turn.id, "mobile_click", "UNCERTAIN")
             }
         }
     }
@@ -80,7 +80,7 @@ class MobileUseDeadlineDeviceTest {
             object : ToolExecutor by binding.executor {
                 override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                     val controlled =
-                        if (name == "ui_snapshot") {
+                        if (name == "mobile_screen") {
                             call.copy(
                                 cancel =
                                     object : CancelSignal {
@@ -102,37 +102,7 @@ class MobileUseDeadlineDeviceTest {
                 }
             },
         )
-        val permissions =
-            SessionPermissionService(
-                container.storage.sessionPermissionConfigs,
-                container.storage.toolAvailability,
-                { null },
-                container.pluginService.catalog::sourceAvailable,
-            )
-        val clock = SystemClock()
-        val dispatcher =
-            ToolDispatcher(
-                clock,
-                registry,
-                container.capabilityCenter,
-                PolicyEngine(clock),
-                container.toolPipeline.broker,
-                object : AuditSink {
-                    override fun record(event: DispatchAuditEvent) {
-                        assertEquals(DispatchOutcomeCode.TIMEOUT, event.code)
-                        assertEquals(
-                            "WATCHDOG_DEADLINE",
-                            event.executionDetail
-                                ?.get("cancelSource")
-                                ?.jsonPrimitive
-                                ?.content,
-                        )
-                    }
-                },
-                sessionPermissions = permissions,
-                toolAvailability = permissions,
-                effectClassifier = SessionToolEffectClassifier { null },
-            )
+        val dispatcher = deadlineDispatcher(registry)
         val outcome =
             dispatcher.dispatch(
                 ToolDispatchRequest(
@@ -141,7 +111,14 @@ class MobileUseDeadlineDeviceTest {
                     sessionId = session,
                     toolName = binding.descriptor.name,
                     toolVersion = binding.descriptor.version,
-                    args = buildJsonObject { if (name == "ui_click") put("token", "unused-fixture-token") },
+                    args =
+                        buildJsonObject {
+                            if (name ==
+                                "mobile_click"
+                            ) {
+                                put("target", buildJsonObject { put("ref", "unused-fixture-token") })
+                            }
+                        },
                     mode = AgentMode.ACT,
                     profile = SafetyProfile.ADVANCED,
                     executionTarget = ExecutionTargetType.LOCAL_ANDROID,
@@ -159,5 +136,38 @@ class MobileUseDeadlineDeviceTest {
         assertTrue(failure.detail, failure.detail.startsWith("MOBILE_USE_TIMEOUT_$stage:"))
         assertEquals(stage != "UNCERTAIN", failure.sideEffectFree)
         assertEquals(stage == "UNCERTAIN", failure.requiresReview)
+    }
+
+    private fun deadlineDispatcher(registry: ToolRegistry): ToolDispatcher {
+        val permissions =
+            SessionPermissionService(
+                container.storage.sessionPermissionConfigs,
+                container.storage.toolAvailability,
+                { null },
+                container.pluginService.catalog::sourceAvailable,
+            )
+        val clock = SystemClock()
+        return ToolDispatcher(
+            clock,
+            registry,
+            container.capabilityCenter,
+            PolicyEngine(clock),
+            container.toolPipeline.broker,
+            object : AuditSink {
+                override fun record(event: DispatchAuditEvent) {
+                    assertEquals(DispatchOutcomeCode.TIMEOUT, event.code)
+                    assertEquals(
+                        "WATCHDOG_DEADLINE",
+                        event.executionDetail
+                            ?.get("cancelSource")
+                            ?.jsonPrimitive
+                            ?.content,
+                    )
+                }
+            },
+            sessionPermissions = permissions,
+            toolAvailability = permissions,
+            effectClassifier = SessionToolEffectClassifier { null },
+        )
     }
 }

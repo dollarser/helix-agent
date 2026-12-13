@@ -45,7 +45,7 @@ class MobileUseToolPlanningDeviceTest {
                 c.toolPipeline.registry
                     .snapshot()
                     .map { it.descriptor }
-                    .filter { it.name.value.startsWith("ui_") }
+                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
             val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
             val apps = schemas.single { it.name.value == "ui_apps" }
             val properties =
@@ -154,7 +154,8 @@ class MobileUseToolPlanningDeviceTest {
             if (case.endsWith("-completion")) {
                 val display = case.substringBefore('-')
                 val pkg = "com.example.testbrowser"
-                val device = AssistantToolCall(ToolCallId("device"), ToolName("ui_device"), "{}")
+                val device =
+                    AssistantToolCall(ToolCallId("device"), ToolName("mobile_screen"), """{"view":"summary"}""")
                 val apps = AssistantToolCall(ToolCallId("installed"), ToolName("ui_apps"), """{"packageName":"$pkg"}""")
                 add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(device)))
                 val route = """{"executionDisplay":"$display"}"""

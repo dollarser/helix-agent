@@ -50,6 +50,14 @@ internal object AutomationModule {
         com.hilex.tools.framework.ToolExecutorResult
             .Failed("WORKFLOW_TARGET_NOT_AUTHORIZED", sideEffectFree = true)
 
+    object ScreenSchema {
+        fun project(
+            sessionId: String,
+            mode: com.hilex.core.model.AgentMode,
+            schema: com.hilex.core.model.ModelToolSchema,
+        ): com.hilex.core.model.ModelToolSchema = schema
+    }
+
     fun scopeFor(
         toolName: String?,
         conversationId: String?,

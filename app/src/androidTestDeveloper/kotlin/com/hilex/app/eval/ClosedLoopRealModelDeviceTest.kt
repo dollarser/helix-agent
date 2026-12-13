@@ -262,8 +262,8 @@ class ClosedLoopRealModelDeviceTest {
         nonce: String,
     ): String =
         "Owned synthetic test. Complete the task in $fixture on the selected BACKGROUND display. " +
-            "Launch that package. Observe ui_device and ui_snapshot, then take " +
-            "ui_screenshot using that same display frame. " +
+            "Launch that package. Observe the mobile_screen summary and tree views, then get " +
+            "the mobile_screen image view on that display. " +
             "Use the actual image to locate and tap the PURPLE circle exactly once; the " +
             "colored circles have no semantic node. " +
             "Fill Background text with $nonce. Click Increment exactly once. Reobserve the actual counts and input. " +
@@ -401,7 +401,7 @@ class ClosedLoopRealModelDeviceTest {
         val observed =
             calls
                 .filter {
-                    it.name in setOf("ui_snapshot", "ui_click", "ui_click_match") && it.state == "COMPLETED"
+                    it.name in setOf("mobile_screen", "mobile_click") && it.state == "COMPLETED"
                 }.any { call ->
                     c.storage.toolResults.byToolCall(call.callId)?.let(c.storage.toolResults::readContent)?.let {
                         nonce in it && "BACKGROUND_COUNT:1" in it
@@ -422,11 +422,12 @@ class ClosedLoopRealModelDeviceTest {
             }
         return effect && File(root, "output/result.txt").readText() == nonce &&
             calls.any { call ->
-                call.name == "ui_screenshot" && c.storage.toolResults.byToolCall(call.callId)?.let { row ->
-                    c.storage.toolResults
-                        .readContent(row)
-                        ?.contains("\"pixelsAttached\":true")
-                } == true
+                call.name == "mobile_screen" && org.json.JSONObject(call.argsJson).optString("view") == "image" &&
+                    c.storage.toolResults.byToolCall(call.callId)?.let { row ->
+                        c.storage.toolResults
+                            .readContent(row)
+                            ?.contains("\"pixelsAttached\":true")
+                    } == true
             }
     }
 }

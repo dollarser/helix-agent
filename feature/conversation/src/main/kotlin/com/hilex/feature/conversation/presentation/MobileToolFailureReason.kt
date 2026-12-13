@@ -2,6 +2,9 @@ package com.hilex.feature.conversation.presentation
 
 import com.hilex.core.model.ToolCallState
 import com.hilex.feature.conversation.R
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 data class MobileToolFailureReason(
     val label: Int,
@@ -16,20 +19,21 @@ internal fun mobileToolFailureReason(
     tool: String,
     state: ToolCallState?,
     summary: String?,
+    arguments: String,
 ): MobileToolFailureReason? {
     if (summary == null) return null
-    val timeout = if (tool in UI_TOOLS) timeoutReason(tool, state, summary) else null
+    val timeout = if (tool in UI_TOOLS) timeoutReason(tool, arguments, state, summary) else null
     return when {
         timeout != null -> {
             MobileToolFailureReason(timeout)
         }
 
-        state == ToolCallState.FAILED && tool == "ui_click_match" &&
+        state == ToolCallState.FAILED && tool in setOf("mobile_click", "mobile_long_press") &&
             (summary == "TARGET_CHANGED" || summary.startsWith("TARGET_CHANGED:")) -> {
             MobileToolFailureReason(R.string.tool_reason_target_changed)
         }
 
-        state == ToolCallState.FAILED && tool in setOf("ui_wait", "ui_click_match") &&
+        state == ToolCallState.FAILED && tool in setOf("ui_wait", "mobile_click", "mobile_long_press") &&
             summary == "AUTOMATION_WAIT_CANCELLED" -> {
             MobileToolFailureReason(R.string.tool_reason_wait_cancelled)
         }
@@ -47,10 +51,19 @@ internal fun mobileToolFailureReason(
 /** Only a producer-confirmed timeout phase can justify saying that no action occurred. */
 private fun timeoutReason(
     tool: String,
+    arguments: String,
     state: ToolCallState?,
     summary: String,
 ): Int? {
-    val screenshot = tool == "ui_screenshot"
+    val screenshot =
+        tool == "ui_screenshot" || (
+            tool == "mobile_screen" &&
+                try {
+                    (Json.parseToJsonElement(arguments) as? JsonObject)?.get("view") == JsonPrimitive("image")
+                } catch (_: IllegalArgumentException) {
+                    false
+                }
+        )
     val uncertain = if (screenshot) R.string.tool_timeout_image_uncertain else R.string.tool_timeout_uncertain
     val label =
         when (summary.substringBefore(':')) {

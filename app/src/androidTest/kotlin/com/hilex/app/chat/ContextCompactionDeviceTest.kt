@@ -120,7 +120,7 @@ class ContextCompactionDeviceTest {
             val original = before.associate { it.id to storage.messages.readContent(it) }
             val checkpoint = requireNotNull(ContextCompaction.checkpoint(storage, before))
             val invalid = kotlinx.coroutines.runBlocking { coordinator.beginModelStream(compacting = true) }
-            invalid.apply(ModelEvent.TextDelta("<tool_call><function=helix>ui_snapshot</function></tool_call>"))
+            invalid.apply(ModelEvent.TextDelta("<tool_call><function=helix>mobile_screen</function></tool_call>"))
             invalid.apply(ModelEvent.Completed("stop"))
             kotlinx.coroutines.runBlocking {
                 coordinator.commitCompaction(plan, "resume-original", failureReason = "CONTEXT_SUMMARY_INVALID")

@@ -161,7 +161,7 @@ class ToolModelResultTest {
             "read",
             "grep",
             "glob",
-            "ui_snapshot",
+            "mobile_screen",
             "bash",
             "skills_run",
             "mcp_server_write_fixture",
@@ -176,7 +176,7 @@ class ToolModelResultTest {
                 val width = unit.toByteArray().size
                 val payload = unit.repeat(size / width) + "a".repeat(size % width)
                 assertEquals(size, payload.toByteArray().size)
-                for (tool in listOf("ui_snapshot", "mcp.search", "future_tool")) {
+                for (tool in listOf("mobile_screen", "mcp.search", "future_tool")) {
                     assertInlineBoundary(tool, payload, size)
                 }
             }
@@ -210,7 +210,7 @@ class ToolModelResultTest {
         val preview =
             kotlinx.serialization.json.Json
                 .parseToJsonElement(
-                    ToolModelResult.project("ui_snapshot", payload),
+                    ToolModelResult.project("mobile_screen", payload),
                 ).jsonObject
         assertEquals(10_000, preview.getValue("totalCharacters").jsonPrimitive.int)
         assertEquals("😀".repeat(2048), preview.getValue("preview").jsonPrimitive.content)
@@ -374,7 +374,7 @@ class ToolModelResultTest {
         val restored = StringBuilder()
         var offset = 0
         do {
-            val page = ToolResultReadTool.page("turn/call", payload, offset, "ui_snapshot")
+            val page = ToolResultReadTool.page("turn/call", payload, offset, "mobile_screen")
             restored.append(page.getValue("content").jsonPrimitive.content)
             offset = page["nextOffset"]?.jsonPrimitive?.int ?: -1
         } while (offset >= 0)

@@ -20,6 +20,7 @@ import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +31,10 @@ import java.util.UUID
 
 /** Owner-opt-in real model; synthetic UI only, no manual navigation after submitting the task. */
 class MobileUseCompletionModelDeviceTest {
+    private fun completedImage(call: ToolCallEntity) =
+        call.state == "COMPLETED" && call.name == "mobile_screen" &&
+            org.json.JSONObject(call.argsJson).optString("view") == "image"
+
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun defaultCompletionKeepsVerifiedTargetVisible() = journey(stay = false)
@@ -105,8 +110,7 @@ class MobileUseCompletionModelDeviceTest {
                     .forEach { report("COMPLETION_REPLY ${c.storage.messages.readContent(it)}") }
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 if (requireScreenshot) {
-                    assertTrue("Frame observation missing", calls.any { it.name == "ui_device" })
-                    val captures = calls.filter { it.name == "ui_screenshot" && it.state == "COMPLETED" }
+                    val captures = calls.filter(::completedImage)
                     assertTrue("Successful screenshot missing", captures.isNotEmpty())
                     assertTrue(
                         "Screenshot pixels were not attached for the model",
@@ -128,12 +132,16 @@ class MobileUseCompletionModelDeviceTest {
                 assertTrue("Unexpected completion launch", calls.none { it.name == "ui_launch" })
                 assertTrue(
                     "Model did not observe the completed result",
-                    calls.filter { it.name.startsWith("ui_") && it.state == "COMPLETED" }.any { call ->
-                        c.storage.toolResults
-                            .byToolCall(call.callId)
-                            ?.let(c.storage.toolResults::readContent)
-                            ?.contains("TEST_DONE:你好 Helix") == true
-                    },
+                    calls
+                        .filter {
+                            (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) &&
+                                it.state == "COMPLETED"
+                        }.any { call ->
+                            c.storage.toolResults
+                                .byToolCall(call.callId)
+                                ?.let(c.storage.toolResults::readContent)
+                                ?.contains("TEST_DONE:你好 Helix") == true
+                        },
                 )
                 assertTrue(fixtureResultVisible("TEST_DONE:你好 Helix"))
                 assertEquals(session, c.chatService.screen.value.openSessionId)

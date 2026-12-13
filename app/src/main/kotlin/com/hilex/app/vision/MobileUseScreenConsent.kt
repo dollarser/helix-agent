@@ -9,6 +9,8 @@ import com.hilex.core.model.VisualArtifact
 import com.hilex.core.policy.AutomationSessionScope
 import com.hilex.provider.api.ProviderConfig
 import com.hilex.tools.framework.ExecutableToolCall
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 
 /** Information only: a user-selected model change does not revoke Conversation screen sharing. */
@@ -39,7 +41,7 @@ class MobileUseScreenConsent(
         capturedSha256: String? = null,
     ) {
         val session = requireNotNull(call.sessionId)
-        require(call.toolName == "ui_screenshot" && scopeRef == currentScope(session)) {
+        require(isNativeScreenImageRequest(call.toolName, call.args) && scopeRef == currentScope(session)) {
             "Screen acquisition grant is no longer available"
         }
         val captured = MobileScreenSource(scopeRef, session, requireNotNull(call.turnId), image.sha256, image.mediaType)
@@ -120,3 +122,8 @@ class MobileUseScreenConsent(
         const val PREFIX = "mobile-screen-consent-"
     }
 }
+
+internal fun isNativeScreenImageRequest(
+    name: String,
+    args: JsonObject,
+): Boolean = name == "ui_screenshot" || (name == "mobile_screen" && args["view"] == JsonPrimitive("image"))

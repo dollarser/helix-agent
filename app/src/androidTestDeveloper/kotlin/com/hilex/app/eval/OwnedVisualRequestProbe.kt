@@ -134,8 +134,28 @@ private fun imageCallIds(message: JsonObject): List<String> =
         .orEmpty()
         .map { it.jsonObject }
         .filter { call ->
-            (call["function"] as? JsonObject)?.get("name")?.jsonPrimitive?.content in
-                setOf("ui_screenshot", "view_image")
+            val function = call["function"] as? JsonObject ?: return@filter false
+            when (function["name"]?.jsonPrimitive?.content) {
+                "view_image", "ui_screenshot" -> {
+                    true
+                }
+
+                "mobile_screen" -> {
+                    runCatching {
+                        Json
+                            .parseToJsonElement(
+                                function.getValue("arguments").jsonPrimitive.content,
+                            ).jsonObject["view"]
+                            ?.jsonPrimitive
+                            ?.content ==
+                            "image"
+                    }.getOrDefault(false)
+                }
+
+                else -> {
+                    false
+                }
+            }
         }.mapNotNull { it["id"]?.jsonPrimitive?.content }
 
 private fun boundOmission(

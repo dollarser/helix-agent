@@ -26,10 +26,14 @@ class AutomationTerminationTest {
     private val tools = AutomationTools(port)
 
     @Test fun boundSnapshotOnlyRefreshesObservationAndClickRequiresEffectAdmission() {
-        val snapshot = tools.executor(AutomationTools.SNAPSHOT)
+        val snapshot = testScreen(port).executor(AutomationDeviceTools.SCREEN)
         val click = tools.executor(AutomationTools.CLICK)
-        val snapshotCall = call(AutomationTools.SNAPSHOT, Instant.now().plusSeconds(5))
-        assertTrue(requireNotNull(snapshot.deadlineEffects).noEffectDetail.startsWith("MOBILE_USE_TIMEOUT_READ_ONLY:"))
+        val snapshotCall =
+            call(
+                AutomationDeviceTools.SCREEN,
+                Instant.now().plusSeconds(5),
+            ).copy(args = buildJsonObject {})
+        assertTrue(requireNotNull(snapshot.deadlineEffects).uncertainDetail != null)
         assertTrue(
             snapshot.execute(snapshotCall.copy(beginDeadlineEffect = { error("read crossed effect fence") }))
                 is ToolExecutorResult.Completed,
@@ -38,7 +42,10 @@ class AutomationTerminationTest {
         assertTrue(requireNotNull(policy.uncertainDetail).startsWith("MOBILE_USE_TIMEOUT_UNCERTAIN:"))
         val stop = ToolExecutorResult.TimedOutWithEffectTruth(policy.noEffectDetail, true, false)
         // Classification is bound to the executor, never to call.toolName or its arguments.
-        assertEquals(stop, click.execute(snapshotCall.copy(beginDeadlineEffect = { stop })))
+        assertEquals(
+            stop,
+            click.execute(snapshotCall.copy(args = refArgs(snapshotCall), beginDeadlineEffect = { stop })),
+        )
         assertEquals(1, port.snapshots)
     }
 
@@ -60,7 +67,7 @@ class AutomationTerminationTest {
         val executor = AutomationTools(binding).executor(AutomationTools.CLICK)
         val click =
             call(AutomationTools.CLICK, Instant.now().plusSeconds(5)).copy(
-                args = buildJsonObject { put("token", "original-node") },
+                args = refArgs(call(AutomationTools.CLICK, Instant.now().plusSeconds(5))),
                 beginDeadlineEffect = {
                     admitted = true
                     null
@@ -91,7 +98,7 @@ class AutomationTerminationTest {
             assertTrue(result.sideEffectFree)
             assertFalse(result.requiresReview)
             val pure =
-                descriptor.name.value in setOf(AutomationTools.SNAPSHOT, AutomationTools.FIND, AutomationTools.WAIT)
+                descriptor.name.value in setOf(AutomationTools.FIND, AutomationTools.WAIT)
             val prefix = if (pure) "MOBILE_USE_TIMEOUT_READ_ONLY:" else "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH:"
             assertTrue(result.detail.startsWith(prefix))
             if (descriptor.name.value == AutomationTools.WAIT) {
@@ -135,23 +142,17 @@ class AutomationTerminationTest {
 
     @Test fun cancellationDuringClickMatchObservationDoesNotClaimAnUnknownClick() {
         val result =
-            execute(AutomationTools.CLICK_MATCH, cancelled = { port.snapshots > 0 }) as
+            execute(AutomationTools.CLICK, cancelled = { port.snapshots > 0 }) as
                 ToolExecutorResult.CancelledWithEffectTruth
         assertTrue(result.sideEffectFree)
         assertFalse(result.requiresReview)
-        assertEquals("AUTOMATION_WAIT_CANCELLED", result.detail)
+        assertEquals("AUTOMATION_CANCELLED_BEFORE_DISPATCH", result.detail)
         assertEquals(1, port.snapshots)
     }
 
     @Test fun deadlineBeforeClickMatchObservationIsConfirmedWithoutAnAction() {
         val result =
-            AutomationClickMatchExecutor(port).execute(
-                call(AutomationTools.CLICK_MATCH, Instant.EPOCH),
-                com.hilex.extensions.mobileuse.automation
-                    .AutomationFindQuery(text = "Continue"),
-                timeoutMillis = 1_000,
-                pollMillis = 100,
-            ) as ToolExecutorResult.TimedOutWithEffectTruth
+            execute(AutomationTools.CLICK, Instant.EPOCH) as ToolExecutorResult.TimedOutWithEffectTruth
         assertTrue(result.sideEffectFree)
         assertFalse(result.requiresReview)
         assertEquals(0, port.snapshots)
@@ -181,8 +182,13 @@ class AutomationTerminationTest {
         name,
         "1",
         buildJsonObject {
-            put("text", "Continue")
-            put("timeoutMillis", 1_000)
+            if (name == AutomationTools.CLICK) {
+                put("target", buildJsonObject { put("selector", buildJsonObject { put("text", "Continue") }) })
+                put("timeoutMs", 1_000)
+            } else {
+                put("text", "Continue")
+                put("timeoutMillis", 1_000)
+            }
         },
         ExecutionTargetType.LOCAL_ANDROID,
         deadline,

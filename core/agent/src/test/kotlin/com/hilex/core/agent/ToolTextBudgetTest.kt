@@ -71,7 +71,7 @@ class ToolTextBudgetTest {
     }
 
     @Test fun repeatedSnapshotsKeepLatestHandlesAndCanBeReprojectedWithoutTheirSuccessor() {
-        val name = ToolName("ui_snapshot")
+        val name = ToolName("mobile_screen")
         val history =
             listOf("A", "A", "A", "B", "A").flatMapIndexed { i, state ->
                 val call = calls[i].copy(name = name)
@@ -95,7 +95,7 @@ class ToolTextBudgetTest {
     }
 
     @Test fun reclaimedSnapshotBudgetRestoresUniqueResult() {
-        val name = ToolName("ui_snapshot")
+        val name = ToolName("mobile_screen")
         val batch = calls.take(3).mapIndexed { i, call -> if (i == 0) call else call.copy(name = name) }
         val rows =
             batch.mapIndexed { i, call ->

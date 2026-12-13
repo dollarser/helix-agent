@@ -225,7 +225,7 @@ abstract class MobileUseUnknownTurnContract {
             val function =
                 JSONObject()
                     .put("name", registeredFixtureToolName(body, tool))
-                    .put("arguments", if (tool == CLICK) """{"token":"fixture-target"}""" else "{}")
+                    .put("arguments", if (tool == CLICK) """{"target":{"ref":"fixture-target"}}""" else "{}")
             calls.put(
                 JSONObject()
                     .put("id", id)
@@ -269,7 +269,7 @@ abstract class MobileUseUnknownTurnContract {
     }
 
     private companion object {
-        const val CLICK = "ui_click"
-        const val SNAPSHOT = "ui_snapshot"
+        const val CLICK = "mobile_click"
+        const val SNAPSHOT = "mobile_screen"
     }
 }

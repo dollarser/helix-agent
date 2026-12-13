@@ -7,6 +7,7 @@ import com.hilex.core.agent.HeadlessLoopFixture
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.workspace.FileScopePath
+import com.hilex.extensions.mobileuse.automation.AutomationDevicePort
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.hilex.extensions.mobileuse.automation.AutomationToolPort
@@ -81,7 +82,8 @@ class PluginPromptWireTest {
                     )
                 val visible = discovery.visible("s", tools.all(), tools.all().map { it.name.value }.toSet())
                 val names = visible.map { it.name.value }.toSet()
-                discovery.search("s", "ui_snapshot", 1) // Retained matches must leave on the next unavailable request.
+                // Retained matches must leave on the next unavailable request.
+                discovery.search("s", "mobile_screen", 1)
                 val request = SystemPromptRequest("s", "t", FileScopePath("app", "work/test"), AgentMode.ACT, names)
                 val snapshot =
                     SystemPromptContext(packagedPromptTemplates).build(
@@ -152,7 +154,7 @@ class PluginPromptWireTest {
             assertTrue(document.body.contains("Leave backend selection automatic"))
             assertTrue(document.body.contains("references/workflow-memory.md"))
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
-            assertTrue(details.contains("Use ui_device and current tool results"))
+            assertTrue(details.contains("Use mobile_screen and current tool results"))
             val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
             for (name in listOf("read", "write", "edit", "files_delete")) {
                 assertTrue(name, workflow.contains(name))
@@ -184,11 +186,11 @@ class PluginPromptWireTest {
                 .getValue(name)
                 .getValue("description")
                 .jsonPrimitive.content
-        assertTrue(description("ui_snapshot").contains("replaces earlier tokens"))
+        assertTrue(description("mobile_screen").contains("visual-only"))
         assertTrue(description("ui_set_text").contains("canImeEnter=true"))
-        assertTrue(description("ui_click").contains("verify the effect"))
-        assertTrue(description("ui_find").contains("omit clickable=true"))
-        assertTrue(description("ui_find").contains("clickTargetToken"))
+        assertTrue(description("mobile_click").contains("Dispatch is not proof"))
+        assertTrue(description("mobile_find").contains("captureComplete"))
+        assertTrue(description("mobile_find").contains("hasMoreResults"))
         assertTrue(description("ui_wait").contains("With packageName alone, present waits for its window"))
         assertTrue(description("ui_wait").contains("status and waitStatus are PACKAGE_MISMATCH"))
         assertTrue(system.contains("that screenshot's returned frame"))
@@ -294,6 +296,20 @@ class PluginPromptWireTest {
         private val origin = ToolOrigin.PluginOrigin(manifest.name, manifest.version, manifest.helixRuntimeId!!)
         private val automation = AutomationTools(port, origin)
 
-        override fun tools() = automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) }
+        private val device =
+            com.hilex.extensions.mobileuse.tools.AutomationDeviceTools(
+                java.lang.reflect.Proxy.newProxyInstance(
+                    javaClass.classLoader,
+                    arrayOf(AutomationDevicePort::class.java),
+                ) { _, _, _ -> error("No device execution") } as AutomationDevicePort,
+                port,
+                com.hilex.tools.framework
+                    .ToolImagePublication { _, _, _ -> error("No image publication") },
+                origin,
+            )
+
+        override fun tools() =
+            automation.descriptors().map { ToolBinding(it, automation.executor(it.name.value)) } +
+                device.descriptors().map { ToolBinding(it, device.executor(it.name.value)) }
     }
 }

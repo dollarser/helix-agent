@@ -67,9 +67,9 @@ class CurrentInstallVisualGestureDeviceTest {
                 container.chatService.sendTestMessage(
                     session,
                     "The current foreground screen is the Android installer for WeChat. " +
-                        "Use ui_device and ui_screenshot to inspect the current frame visually. " +
+                        "Use mobile_screen with view=image to inspect the current frame visually. " +
                         "Then click the visible Install button using ui_gesture on that same frame. " +
-                        "Do not use ui_find, ui_wait, ui_click, or ui_click_match. " +
+                        "Do not use mobile_find, ui_wait, mobile_click. " +
                         "Do not use coordinates unless they come from the screenshot you just inspected. " +
                         "After the gesture, observe the result and finish only after installation has completed.",
                 )
@@ -86,23 +86,33 @@ class CurrentInstallVisualGestureDeviceTest {
                 println("VISUAL_INSTALL_CALLS=${calls.map { it.name + ":" + it.argsJson }}")
                 assertTrue("nonvisual tools participated", calls.all { it.name in VISUAL_TOOLS })
                 assertVisualTrace(calls)
-                assertTrue("ui_screenshot missing", calls.any { it.name == "ui_screenshot" })
+                assertTrue(
+                    "image observation missing",
+                    calls.any {
+                        it.name == "mobile_screen" &&
+                            org.json.JSONObject(it.argsJson).optString("view") == "image"
+                    },
+                )
                 assertTrue("ui_gesture missing", calls.any { it.name == "ui_gesture" })
                 assertFalse(
                     "semantic click must not participate",
-                    calls.any { it.name == "ui_click" || it.name == "ui_click_match" },
+                    calls.any { it.name == "mobile_click" },
                 )
                 assertFalse(
                     "semantic find/wait must not participate",
-                    calls.any { it.name == "ui_find" || it.name == "ui_wait" },
+                    calls.any { it.name == "mobile_find" || it.name == "ui_wait" },
                 )
 
                 val screenshotResults =
-                    calls.filter { it.name == "ui_screenshot" }.mapNotNull { call ->
-                        container.storage.toolResults.byToolCall(call.id)?.let {
-                            container.storage.toolResults.readContent(it)
+                    calls
+                        .filter {
+                            it.name == "mobile_screen" &&
+                                org.json.JSONObject(it.argsJson).optString("view") == "image"
+                        }.mapNotNull { call ->
+                            container.storage.toolResults.byToolCall(call.id)?.let {
+                                container.storage.toolResults.readContent(it)
+                            }
                         }
-                    }
                 println("VISUAL_INSTALL_SCREENSHOTS=$screenshotResults")
                 assertTrue(
                     "screenshot pixels were not delivered",
@@ -123,24 +133,17 @@ class CurrentInstallVisualGestureDeviceTest {
         var successfulGestures = 0
         calls.forEach { call ->
             when (call.name) {
-                "ui_device" -> {
-                    screenshotFrame = null
-                }
-
-                "ui_screenshot" -> {
+                "mobile_screen" -> {
+                    if (org.json.JSONObject(call.argsJson).optString("view") == "summary") {
+                        screenshotFrame = null
+                        return@forEach
+                    }
+                    assertEquals("image", org.json.JSONObject(call.argsJson).optString("view"))
                     val result = resultContent(call)
                     assertEquals("SAVED", result["status"]?.jsonPrimitive?.content)
                     assertEquals(true, result["pixelsAttached"]?.jsonPrimitive?.booleanOrNull)
                     screenshotFrame = result["frame"]?.jsonPrimitive?.content
                     assertFalse("missing screenshot frame", screenshotFrame.isNullOrBlank())
-                    org.junit.Assert.assertNotEquals(
-                        screenshotFrame,
-                        Json
-                            .parseToJsonElement(call.argsJson)
-                            .jsonObject["frame"]
-                            ?.jsonPrimitive
-                            ?.content,
-                    )
                 }
 
                 "ui_gesture" -> {
@@ -174,7 +177,7 @@ class CurrentInstallVisualGestureDeviceTest {
         waitUntil(10_000) {
             container.chatService.screen.value.openSessionId == session &&
                 com.hilex.app.automation.AutomationModule
-                    .scopeFor("ui_snapshot", session) != null
+                    .scopeFor("mobile_screen", session) != null
         }
     }
 
@@ -208,7 +211,7 @@ class CurrentInstallVisualGestureDeviceTest {
         const val ARG_ENABLED = "helixPackageInstallerVisualFallback"
         const val MODEL = BuiltInModel.MODEL_ID
         const val WECHAT_PACKAGE = "com.tencent.mm"
-        val OBSERVATION_TOOLS = setOf("ui_device", "ui_screenshot", "ui_apps")
+        val OBSERVATION_TOOLS = setOf("mobile_screen", "ui_apps")
         val VISUAL_TOOLS = OBSERVATION_TOOLS + "ui_gesture"
     }
 }

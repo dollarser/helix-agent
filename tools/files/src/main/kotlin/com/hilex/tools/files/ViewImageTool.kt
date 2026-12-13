@@ -40,7 +40,7 @@ object ViewImageTool {
                     "the same conversation's active screen grant; " +
                     "For an external workspace read, the approval can also authorize returning this snapshot " +
                     "to the model shown on the card. " +
-                    "For the current phone screen, prefer ui_screenshot.",
+                    "For the current phone screen, use mobile_screen with view=image.",
             inputSchema =
                 buildJsonObject {
                     put("type", "object")

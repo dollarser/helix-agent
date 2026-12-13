@@ -305,7 +305,13 @@ internal class ApplicationToolGateway(
                     val first = settlementFailure
                     if (first == null) settlementFailure = failure else first.addSuppressed(failure)
                 }
-                SettledCall(p.callId, p.toolNameRaw, outcome)
+                val nativeImageRequest =
+                    p.request?.let { original ->
+                        original.bindingRef?.owner == com.hilex.app.agent.WorkflowReviewTarget.owner &&
+                            com.hilex.app.vision
+                                .isNativeScreenImageRequest(original.toolName.value, original.args)
+                    } == true
+                SettledCall(p.callId, p.toolNameRaw, outcome, nativeScreenImageRequest = nativeImageRequest)
             }
         settlementFailure?.let { failure ->
             batch.firstError?.let(failure::addSuppressed)
@@ -327,7 +333,7 @@ internal class ApplicationToolGateway(
             reviewCallIds.all { id ->
                 val binding = calls[id]?.bindingRef
                 binding?.owner == com.hilex.app.agent.WorkflowReviewTarget.owner &&
-                    binding.name.value in setOf("ui_click", "ui_click_match")
+                    binding.name.value == "mobile_click"
             }
     }
 

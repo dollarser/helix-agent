@@ -155,7 +155,7 @@ class ChatHistoryBuilderTest {
             """
             [
                 {"id":"c1","name":"ui_set_text","arguments":"{\"text\":\"你好\"}"},
-                {"id":"c2","name":"ui_snapshot","arguments":"{}"}
+                {"id":"c2","name":"mobile_screen","arguments":"{}"}
             ]
             """.trimIndent()
         val step = AssistantToolResponseContent.attachText(calls, text)
@@ -174,7 +174,7 @@ class ChatHistoryBuilderTest {
                     "t1",
                     "TOOL",
                     ChatHistoryBuilder.KIND_TOOL_RESULT,
-                    """{"id":"c2","tool":"ui_snapshot","status":"DENIED","summary":"permission missing"}""",
+                    """{"id":"c2","tool":"mobile_screen","status":"DENIED","summary":"permission missing"}""",
                 ),
             )
         val messages = ChatHistoryBuilder.toModelMessagesStrict(rows)
@@ -191,7 +191,7 @@ class ChatHistoryBuilderTest {
     @Test fun selectedToolStepRetainsTextWithoutItsDisplayCopy() {
         val step =
             AssistantToolResponseContent.attachText(
-                """[{"id":"c1","name":"ui_snapshot","arguments":"{}"}]""",
+                """[{"id":"c1","name":"mobile_screen","arguments":"{}"}]""",
                 "正在观察",
             )
         val row = ChatHistoryBuilder.PersistedRow("t1", "ASSISTANT", ChatHistoryBuilder.KIND_TOOL_CALLS, step)
@@ -214,7 +214,7 @@ class ChatHistoryBuilderTest {
                     "current",
                     "ASSISTANT",
                     ChatHistoryBuilder.KIND_TOOL_CALLS,
-                    """[{"id":"c1","name":"ui_snapshot","arguments":"{}"}]""",
+                    """[{"id":"c1","name":"mobile_screen","arguments":"{}"}]""",
                 ),
             )
         assertEquals(listOf("独立答复", "独立步骤", ""), ChatHistoryBuilder.toModelMessagesStrict(rows).map { it.text })
@@ -223,12 +223,12 @@ class ChatHistoryBuilderTest {
     @Test fun malformedResponseTextFailsClosedWithoutChangingCallArguments() {
         val payloads =
             listOf(
-                """[{"id":"c1","name":"ui_snapshot","arguments":"{}","assistantText":12}]""",
-                """[{"id":"c1","name":"ui_snapshot","arguments":"{}","assistantText":null}]""",
+                """[{"id":"c1","name":"mobile_screen","arguments":"{}","assistantText":12}]""",
+                """[{"id":"c1","name":"mobile_screen","arguments":"{}","assistantText":null}]""",
                 """
                 [
-                    {"id":"c1","name":"ui_snapshot","arguments":"{}"},
-                    {"id":"c2","name":"ui_snapshot","arguments":"{}","assistantText":"wrong call"}
+                    {"id":"c1","name":"mobile_screen","arguments":"{}"},
+                    {"id":"c2","name":"mobile_screen","arguments":"{}","assistantText":"wrong call"}
                 ]
                 """.trimIndent(),
             )
@@ -244,7 +244,7 @@ class ChatHistoryBuilderTest {
     }
 
     @Test fun responseCommitRejectsRebindingAndPreservesTextlessSteps() {
-        val calls = """[{"id":"c1","name":"ui_snapshot","arguments":"{}"}]"""
+        val calls = """[{"id":"c1","name":"mobile_screen","arguments":"{}"}]"""
         assertEquals(calls, AssistantToolResponseContent.attachText(calls, "  "))
         val bound = AssistantToolResponseContent.attachText(calls, "原始步骤")
         assertThrows(IllegalArgumentException::class.java) { AssistantToolResponseContent.attachText(bound, "其他步骤") }

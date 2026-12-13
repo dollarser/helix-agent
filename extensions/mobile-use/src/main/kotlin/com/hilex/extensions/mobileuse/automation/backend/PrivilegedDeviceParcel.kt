@@ -1,6 +1,9 @@
 package com.hilex.extensions.mobileuse.automation.backend
 
 import android.os.Parcel
+import com.hilex.core.policy.AutomationSessionScope
+import com.hilex.core.policy.UserScopeCodec
+import com.hilex.extensions.mobileuse.automation.AndroidPackageName
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
 import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
@@ -78,16 +81,12 @@ internal object PrivilegedDeviceParcel {
         parcel.writeInt(request.operation.ordinal)
         writeTarget(parcel, request.target)
         parcel.writeInt(if (request.wholeDisplay) 1 else 0)
-        parcel.writeInt(request.strokes.size)
-        request.strokes.forEach { stroke ->
-            parcel.writeLong(stroke.startMillis)
-            parcel.writeLong(stroke.durationMillis)
-            parcel.writeInt(stroke.points.size)
-            stroke.points.forEach {
-                parcel.writeFloat(it.x)
-                parcel.writeFloat(it.y)
-            }
+        if (request.operation == AutomationDeviceOperation.GESTURE && request.target == null) {
+            parcel.writeString(
+                UserScopeCodec.encode(requireNotNull(request.pressScope)),
+            )
         }
+        writeStrokes(parcel, request.strokes)
         parcel.writeString(request.launchPackage)
         if (request.operation == AutomationDeviceOperation.LAUNCH) {
             parcel.writeString(request.navigation?.action)
@@ -155,18 +154,19 @@ internal object PrivilegedDeviceParcel {
             ]
         val target = readTarget(parcel)
         val whole = parcel.readInt() == 1
+        val directPress = operation == AutomationDeviceOperation.GESTURE && target == null
+        val pressScope = if (directPress) readPressScope(parcel, whole) else null
         val strokes = readStrokes(parcel)
+        if (directPress) {
+            val stroke = strokes.single()
+            require(stroke.points.size == 1 && stroke.startMillis == 0L && stroke.durationMillis in 1..10_000)
+        }
         val launchPackage =
             parcel.readString()?.also {
-                require(
-                    com.hilex.extensions.mobileuse.automation.AndroidPackageName
-                        .isValid(it),
-                )
+                require(AndroidPackageName.isValid(it))
             }
         val navigation =
-            if (operation ==
-                AutomationDeviceOperation.LAUNCH
-            ) {
+            if (operation == AutomationDeviceOperation.LAUNCH) {
                 readNavigation(parcel, background, launchPackage)
             } else {
                 null
@@ -179,7 +179,7 @@ internal object PrivilegedDeviceParcel {
         val fingerprint = parcel.readString()?.also { require(it.length == 32) }
         val action = readNodeAction(parcel)
         require(
-            (operation in setOf(AutomationDeviceOperation.OBSERVE, AutomationDeviceOperation.LAUNCH)) ==
+            (directPress || operation in setOf(AutomationDeviceOperation.OBSERVE, AutomationDeviceOperation.LAUNCH)) ==
                 (target == null),
         )
         require((operation == AutomationDeviceOperation.LAUNCH) == (launchPackage != null))
@@ -199,6 +199,7 @@ internal object PrivilegedDeviceParcel {
             background,
             if (action?.action == AutomationNodeAction.CLICK) readClickFieldDigests(parcel) else emptyList(),
             navigation,
+            pressScope,
         )
     }
 
@@ -235,4 +236,30 @@ private fun readStrokes(parcel: Parcel): List<AutomationStroke> {
         val coordinates = List(points) { AutomationPoint(parcel.readFloat(), parcel.readFloat()) }
         AutomationStroke(coordinates, start, duration)
     }
+}
+
+private fun writeStrokes(
+    parcel: Parcel,
+    strokes: List<AutomationStroke>,
+) {
+    parcel.writeInt(strokes.size)
+    strokes.forEach { stroke ->
+        parcel.writeLong(stroke.startMillis)
+        parcel.writeLong(stroke.durationMillis)
+        parcel.writeInt(stroke.points.size)
+        stroke.points.forEach {
+            parcel.writeFloat(it.x)
+            parcel.writeFloat(it.y)
+        }
+    }
+}
+
+private fun readPressScope(
+    parcel: Parcel,
+    wholeDisplay: Boolean,
+): AutomationSessionScope {
+    val scope = UserScopeCodec.decode(requireNotNull(parcel.readString()))
+    require(scope is AutomationSessionScope)
+    require(wholeDisplay == (scope.allApplications && scope.deniedPackages.isEmpty()))
+    return scope
 }

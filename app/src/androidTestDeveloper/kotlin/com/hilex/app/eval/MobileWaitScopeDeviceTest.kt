@@ -114,7 +114,7 @@ class MobileWaitScopeDeviceTest {
     @Test fun limitedDuplicateTargetsDoNotSuggestUniqueClick() =
         exercise("duplicate-targets") { session, evidence ->
             val selector = fixture.json("""{"text":"Wait duplicate target"}""")
-            val before = session.output("ui_find", selector)
+            val before = session.output("mobile_find", buildJsonObject { put("selector", selector) })
             evidence.put("before", JSONObject(before.toString()))
             val nodes = before.getValue("nodes").jsonArray
             assertEquals(2, nodes.size)
@@ -128,21 +128,21 @@ class MobileWaitScopeDeviceTest {
             val targets =
                 nodes.map {
                     it.jsonObject
-                        .getValue("clickTargetToken")
+                        .getValue("ref")
                         .jsonPrimitive.content
                 }
             assertTrue(targets.all { it.isNotBlank() })
             assertEquals(2, targets.distinct().size)
 
             val partialName = fixture.json("""{"text":"Wait duplicate","match":"contains"}""")
-            val found = session.output("ui_find", partialName)
+            val found = session.output("mobile_find", buildJsonObject { put("selector", partialName) })
             val waited = session.output("ui_wait", partialName)
-            for (observation in listOf(found, waited)) {
-                assertEquals(2, observation.getValue("matchCount").jsonPrimitive.int)
-                assertFalse(observation.getValue("truncated").jsonPrimitive.boolean)
-                assertFalse(observation.containsKey("suggestedClickToken"))
-            }
-            assertEquals(found.getValue("actionHint"), waited.getValue("actionHint"))
+            assertEquals(2, found.getValue("observedMatches").jsonPrimitive.int)
+            assertTrue(found.getValue("captureComplete").jsonPrimitive.boolean)
+            assertFalse(found.getValue("hasMoreResults").jsonPrimitive.boolean)
+            assertEquals(2, waited.getValue("matchCount").jsonPrimitive.int)
+            assertFalse(waited.getValue("truncated").jsonPrimitive.boolean)
+            assertFalse(waited.containsKey("suggestedClickToken"))
             assertWaitSchema(waited)
 
             fun waitForPackage(packageName: String) =
@@ -166,10 +166,10 @@ class MobileWaitScopeDeviceTest {
             assertLimitedCompleteCapture(output)
             assertFalse(output.containsKey("suggestedClickToken"))
             assertWaitSchema(output)
-            val after = session.output("ui_find", selector)
+            val after = session.output("mobile_find", buildJsonObject { put("selector", selector) })
             evidence.put("after", JSONObject(after.toString()))
             // Each native click listener changes its label, so both unchanged labels also witness no click.
-            assertEquals(2, after.getValue("matchCount").jsonPrimitive.int)
+            assertEquals(2, after.getValue("observedMatches").jsonPrimitive.int)
             assertEquals(2, after.getValue("nodes").jsonArray.size)
         }
 
@@ -179,22 +179,21 @@ class MobileWaitScopeDeviceTest {
 
             fun unchangedLabels() =
                 session
-                    .output("ui_find", labels)
-                    .getValue("matchCount")
+                    .output("mobile_find", buildJsonObject { put("selector", labels) })
+                    .getValue("observedMatches")
                     .jsonPrimitive.int
             assertEquals(2, unchangedLabels())
             val callIds = mutableSetOf<String>()
             for (wait in listOf(false, true)) {
                 val args =
                     buildJsonObject {
-                        put("text", "Wait duplicate target")
-                        put("contentDescription", "absent")
-                        if (wait) {
-                            put("timeoutMillis", 1500)
-                            put("pollMillis", 100)
-                        }
+                        put(
+                            "target",
+                            fixture.json("""{"selector":{"text":"Wait duplicate target","description":"absent"}}"""),
+                        )
+                        if (wait) put("timeoutMs", 1500)
                     }
-                val outcome = session.dispatch("ui_click_match", args)
+                val outcome = session.dispatch("mobile_click", args)
                 assertTrue("$outcome", outcome is ToolDispatchOutcome.ExecutionFailed)
                 val failure = outcome as ToolDispatchOutcome.ExecutionFailed
                 val reason = if (wait) "BOUNDED_WAIT_EXPIRED" else "IMMEDIATE_ZERO_MATCHES"
@@ -204,7 +203,7 @@ class MobileWaitScopeDeviceTest {
                 val audit = dispatchLog(id).single { it.terminal }
                 assertEquals(id, audit.callId)
                 assertEquals(
-                    "ui_click_match",
+                    "mobile_click",
                     audit.record
                         .getValue("toolName")
                         .jsonPrimitive.content,
@@ -253,13 +252,50 @@ class MobileWaitScopeDeviceTest {
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
     }
 
-    private fun launchWaitFixture(ready: android.os.ResultReceiver? = null) {
+    @Test fun exactFilenameSelectsOnlyTheIntendedRowAndDuplicateLabelsNeverClick() =
+        exercise("filename-targets") { session, _ ->
+            val file = "electronic_dance.mp3"
+            val similar = "1oI7_electronic_dance.mp3"
+
+            fun find(text: String) = session.output("mobile_find", fixture.json("""{"selector":{"text":"$text"}}"""))
+            val duplicate = fixture.json("""{"target":{"selector":{"text":"Wait duplicate target"}}}""")
+            val refused = session.dispatch("mobile_click", duplicate) as ToolDispatchOutcome.ExecutionFailed
+            assertTrue(refused.detail, refused.sideEffectFree && "AMBIGUOUS_TARGET" in refused.detail)
+            assertEquals(2, find("Wait duplicate target").getValue("observedMatches").jsonPrimitive.int)
+            session.output("mobile_long_press", fixture.json("""{"target":{"selector":{"text":"$file"}}}"""))
+            fixture.await("selected exact filename, not its suffix match") {
+                find("Selected: $file").getValue("observedMatches").jsonPrimitive.int == 1 &&
+                    find(similar).getValue("observedMatches").jsonPrimitive.int == 1
+            }
+        }
+
+    @Test fun incompleteCaptureNeverDispatchesAnApparentlyUniqueFileAction() =
+        exercise("incomplete-filename") { session, _ ->
+            val selector = fixture.json("""{"text":"electronic_dance.mp3"}""")
+
+            fun observation() = session.output("mobile_find", buildJsonObject { put("selector", selector) })
+            val observed = observation()
+            assertEquals(1, observed.getValue("observedMatches").jsonPrimitive.int)
+            assertFalse(observed.getValue("captureComplete").jsonPrimitive.boolean)
+            val args = buildJsonObject { put("target", buildJsonObject { put("selector", selector) }) }
+            val refused = session.dispatch("mobile_long_press", args) as ToolDispatchOutcome.ExecutionFailed
+            assertTrue(refused.detail, refused.sideEffectFree && "INCOMPLETE_OBSERVATION" in refused.detail)
+            assertEquals(1, observation().getValue("observedMatches").jsonPrimitive.int)
+        }
+
+    private fun launchWaitFixture(
+        ready: android.os.ResultReceiver? = null,
+        fileTargets: Boolean = false,
+        incomplete: Boolean = false,
+    ) {
         app.startActivity(
             Intent()
                 .setComponent(ComponentName(target, ScrollBoundaryFixtureActivity::class.java.name))
                 .putExtra("densePreview", true)
                 .putExtra("waitScopeTargets", true)
                 .putExtra("waitScopeReady", ready)
+                .putExtra("fileTargets", fileTargets)
+                .putExtra("incompleteCapture", incomplete)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
     }
@@ -285,10 +321,14 @@ class MobileWaitScopeDeviceTest {
         val evidence = JSONObject()
         try {
             MobileInteractionSession(app, setOf(target)).use { session ->
-                launchWaitFixture()
+                launchWaitFixture(
+                    fileTargets = name in setOf("filename-targets", "incomplete-filename"),
+                    incomplete =
+                        name == "incomplete-filename",
+                )
                 fixture.await("dense native fixture ready") {
-                    session.output("ui_snapshot")["nodes"]?.jsonArray?.any {
-                        it.jsonObject["contentDescription"]?.jsonPrimitive?.content == "Preview label 39"
+                    session.output("mobile_screen")["nodes"]?.jsonArray?.any {
+                        it.jsonObject["description"]?.jsonPrimitive?.content == "Preview label 39"
                     } == true
                 }
                 verify(session, evidence)

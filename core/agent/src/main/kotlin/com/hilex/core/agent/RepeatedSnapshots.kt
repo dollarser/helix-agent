@@ -16,7 +16,7 @@ internal object RepeatedSnapshots {
                     previous = null
                 }
 
-                message.role == ModelRole.TOOL && message.toolName?.value == "ui_snapshot" -> {
+                message.role == ModelRole.TOOL && message.toolName?.value == "mobile_screen" -> {
                     val current =
                         message.toolTextDelivery?.takeIf {
                             it.observation != null &&

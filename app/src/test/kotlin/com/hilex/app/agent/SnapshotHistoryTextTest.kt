@@ -10,10 +10,10 @@ import org.junit.Test
 class SnapshotHistoryTextTest {
     private val page =
         """
-        {"status":"SUCCESS","backend":"accessibility","packageName":"app","windowId":2,"generation":1,
+        {"view":"tree","captureComplete":true,"hasMoreResults":false,"status":"SUCCESS","backend":"accessibility","packageName":"app","windowId":2,"generation":1,
         "observedAtMillis":12,"truncated":false,"capturedNodeCount":4,"returnedNodeCount":2,
-        "nodes":[{"token":"a1","text":"unchanged","clickTargetToken":"b1",
-        "longClick":{"tool":"ui_long_click","token":"b1"}},{"token":"b1","enabled":true}]}
+        "nodes":[{"ref":"a1","token":"a1","text":"unchanged","clickTargetToken":"b1",
+        "longClick":{"tool":"mobile_long_press","token":"b1"}},{"ref":"b1","token":"b1","enabled":true}]}
         """.trimIndent()
 
     private fun key(text: String) = SnapshotHistoryText.observation(text, JsonObject(emptyMap()))?.fingerprint
@@ -38,6 +38,8 @@ class SnapshotHistoryTextTest {
             "not JSON",
             "{}",
             page.replace("SUCCESS", "DENIED"),
+            page.replace("tree", "image"),
+            page.replace("tree", "summary"),
             page.replace("false", "true"),
             page.replace("b1", "a1"),
         )) {

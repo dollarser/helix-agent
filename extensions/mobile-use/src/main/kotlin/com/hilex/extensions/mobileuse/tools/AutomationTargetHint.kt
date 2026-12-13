@@ -12,7 +12,8 @@ internal fun missingTargetHint(
         "Open Helix System permissions and check Accessibility. If already enabled but disconnected, " +
             "turn the Helix service off and on in Android settings, then return. " +
             "After reconnection, obtain a fresh observation; do not replay the previous action automatically. " +
-            "ui_device can report an already authorized independent backend; do not expand permissions " +
+            "mobile_screen(view=summary) can report an already authorized independent backend; do not " +
+            "expand permissions " +
             "or silently switch backends."
     } else if (status == "TARGET_UNAVAILABLE") {
         val display = if (background) "owned background display" else "selected display"
@@ -87,13 +88,14 @@ private fun backgroundPreflightHint(status: String): String {
 internal fun screenshotFailureHint(status: String): String =
     when (status) {
         "STALE_TOKEN", "STALE_FRAME", "FRAME_STALE", "TARGET_CHANGED", "CAPTURE_MAPPING_CHANGED" -> {
-            "The capture frame or target changed or is no longer valid. Call ui_device, inspect the current target " +
+            "The capture frame or target changed or is no longer valid. Call " +
+                "mobile_screen(view=summary), inspect the current target " +
                 "and copy its exact frame if a screenshot is still needed."
         }
 
         "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT", "WINDOW_CAPTURE_REQUIRES_ACCESSIBILITY_API_34" -> {
             "Scoped window capture requires Android 14 or later and a connected Accessibility service. " +
-                "Use authorized ui_snapshot or ui_find for semantic evidence. If pixels are essential, " +
+                "Use authorized mobile_screen or mobile_find for semantic evidence. If pixels are essential, " +
                 "report that visual verification is unavailable."
         }
 

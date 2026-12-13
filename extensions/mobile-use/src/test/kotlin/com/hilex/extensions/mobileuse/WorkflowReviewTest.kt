@@ -14,7 +14,10 @@ class WorkflowReviewTest {
     private val dir = "scope:mobile-use:$pkg"
     private val path = "$dir/open-list.md"
     private val grant = AutomationSessionScope(setOf(pkg), emptySet(), 0, Instant.MAX)
-    private val action = PluginReviewCall("ui_click_match", true, """{"packageName":"$pkg"}""") { null }
+    private val action =
+        PluginReviewCall("mobile_click", true, """{"target":{"selector":{"package":"$pkg","text":"Open"}}}""") {
+            """{"actionPackage":"$pkg"}"""
+        }
     private val miss =
         PluginReviewCall("glob", true, """{"path":"$dir","pattern":"open-list.md"}""") {
             """{"path":"$dir","offset":0,"complete":true,"matches":[],"truncated":false}"""
@@ -55,7 +58,7 @@ class WorkflowReviewTest {
             })
         assertNull(workflowReviewInstructions(grant, listOf(miss, other, action)))
         assertNull(workflowReviewInstructions(grant.copy(expiresAt = Instant.EPOCH), listOf(miss, action)))
-        assertNull(workflowReviewInstructions(grant, listOf(miss, action.copy(arguments = "{}"))))
+        assertNull(workflowReviewInstructions(grant, listOf(miss, action.copy(arguments = "{}", result = { null }))))
     }
 
     @Test fun completeEmptyDirectorySupportsNamingOneNewDocument() {
@@ -108,8 +111,8 @@ class WorkflowReviewTest {
         assertDirectoryOffer(listOf(rootRead, action))
         val other = "org.example.other"
         for (unbound in listOf(
-            action.copy(arguments = "{}"),
-            action.copy(arguments = """{"packageName":"$other"}"""),
+            action.copy(arguments = "{}", result = { null }),
+            action.copy(arguments = """{"target":{"selector":{"package":"$other"}}}""", result = { null }),
             action.copy(result = { """{"actionPackage":"$other"}""" }),
             action.copy(arguments = "{}", result = { """{"observation":{"packageName":"$pkg"}}""" }),
         )) {
@@ -139,24 +142,32 @@ class WorkflowReviewTest {
     }
 
     @Test fun discoveryBindsActionsToObservedTokensAndFrames() {
-        val click = action.copy(name = "ui_click", arguments = """{"token":"node"}""")
+        val click = action.copy(name = "mobile_click", arguments = """{"target":{"ref":"node"}}""", result = { null })
         val snapshot =
             action.copy(
-                name = "ui_snapshot",
-                result = { """{"packageName":"$pkg","nodes":[{"token":"node"}]}""" },
+                name = "mobile_screen",
+                result = { """{"view":"tree","packageName":"$pkg","nodes":[{"ref":"node"}]}""" },
             )
         assertDirectoryOffer(listOf(snapshot, click))
         assertNull(workflowReviewInstructions(grant, listOf(click, snapshot)))
         assertNull(workflowReviewInstructions(grant, listOf(snapshot)))
-        val find = snapshot.copy(name = "ui_find", arguments = "{}", result = { """{"nodes":[{"token":"node"}]}""" })
+        val find = snapshot.copy(name = "mobile_find", arguments = "{}", result = { """{"nodes":[{"ref":"node"}]}""" })
         assertNull(workflowReviewInstructions(grant, listOf(snapshot, find, click)))
-        assertDirectoryOffer(listOf(find.copy(arguments = action.arguments), click))
-        val device = action.copy(name = "ui_device", result = { """{"packageName":"$pkg","frame":"f"}""" })
+        assertNull(workflowReviewInstructions(grant, listOf(find.copy(arguments = action.arguments), click)))
+        assertDirectoryOffer(
+            listOf(find.copy(result = { """{"packageName":"$pkg","nodes":[{"ref":"node"}]}""" }), click),
+        )
+        val device =
+            action.copy(
+                name = "mobile_screen",
+                arguments = """{"view":"summary"}""",
+                result = { """{"view":"summary","packageName":"$pkg","frame":"f"}""" },
+            )
         val capture =
             action.copy(
-                name = "ui_screenshot",
-                arguments = """{"frame":"f"}""",
-                result = { """{"frame":"g"}""" },
+                name = "mobile_screen",
+                arguments = """{"view":"image"}""",
+                result = { """{"view":"image","packageName":"$pkg","frame":"g"}""" },
             )
         val gesture = action.copy(name = "ui_gesture", arguments = """{"frame":"g"}""")
         assertDirectoryOffer(listOf(device, capture, gesture))
@@ -164,10 +175,10 @@ class WorkflowReviewTest {
     }
 
     @Test fun tokenActionRequiresPriorSnapshotFromSamePackage() {
-        val token = action.copy(name = "ui_click", arguments = """{"token":"test"}""")
+        val token = action.copy(name = "mobile_click", arguments = """{"target":{"ref":"test"}}""", result = { null })
         val snapshot =
-            PluginReviewCall("ui_snapshot", true, "{}") {
-                """{"packageName":"$pkg","nodes":[{"token":"test"}]}"""
+            PluginReviewCall("mobile_screen", true, "{}") {
+                """{"view":"tree","packageName":"$pkg","nodes":[{"ref":"test"}]}"""
             }
         assertNull(workflowReviewInstructions(grant, listOf(miss, token, snapshot)))
         assertEquals(path, workflowReviewInstructions(grant, listOf(miss, snapshot, token))?.documentPath)

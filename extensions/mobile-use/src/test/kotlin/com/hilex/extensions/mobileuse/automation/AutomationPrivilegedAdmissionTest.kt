@@ -19,7 +19,7 @@ class AutomationPrivilegedAdmissionTest {
         val call =
             ExecutableToolCall(
                 "call",
-                "ui_click_match",
+                "mobile_click",
                 "1",
                 JsonObject(emptyMap()),
                 ExecutionTargetType.LOCAL_ANDROID,

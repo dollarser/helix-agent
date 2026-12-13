@@ -236,13 +236,23 @@ class RootMobileUseDeviceTest {
         toolCallId = "$session-$id",
         turnId = turn,
         sessionId = session,
-        toolName = ToolName("ui_click_match"),
-        toolVersion = requireNotNull(container.toolPipeline.resolveLatest("ui_click_match")).version,
+        toolName = ToolName("mobile_click"),
+        toolVersion = requireNotNull(container.toolPipeline.resolveLatest("mobile_click")).version,
         args =
             buildJsonObject {
-                put("packageName", target)
-                put("viewId", "android:id/button1")
-                put("text", text)
+                put(
+                    "target",
+                    buildJsonObject {
+                        put(
+                            "selector",
+                            buildJsonObject {
+                                put("package", target)
+                                put("resourceId", "android:id/button1")
+                                put("text", text)
+                            },
+                        )
+                    },
+                )
             },
         mode = AgentMode.ACT,
         profile = SafetyProfile.ADVANCED,
@@ -255,8 +265,8 @@ class RootMobileUseDeviceTest {
     private fun callForObservation() =
         com.hilex.tools.framework.ExecutableToolCall(
             "observe",
-            "ui_snapshot",
-            "5",
+            "mobile_screen",
+            "1",
             buildJsonObject {},
             ExecutionTargetType.LOCAL_ANDROID,
             java.time.Instant

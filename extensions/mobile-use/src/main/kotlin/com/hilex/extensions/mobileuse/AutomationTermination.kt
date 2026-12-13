@@ -19,7 +19,7 @@ internal object AutomationTermination {
             "Check readiness and observe the current target before choosing a new call."
     private const val UNCERTAIN =
         "MOBILE_USE_TIMEOUT_UNCERTAIN: The action or publication may have occurred. " +
-            "Do not replay it. Check current state with ui_device or ui_snapshot, or inspect existing artifacts first."
+            "Do not replay it. Check current state with mobile_screen, or inspect existing artifacts first."
 
     val readOnly = ToolDeadlineEffects(READ_ONLY)
     val mutation = ToolDeadlineEffects(BEFORE, UNCERTAIN)
@@ -82,7 +82,8 @@ internal object AutomationTermination {
             }
 
             !Instant.now().isBefore(call.deadline) -> {
-                val timeout = if (effects === readOnly) observationTimedOut else deadlineBeforeDispatch
+                val semanticRead = call.toolName == "mobile_screen" && retainsMobileUseOverlay(call.toolName, call.args)
+                val timeout = if (effects === readOnly || semanticRead) observationTimedOut else deadlineBeforeDispatch
                 if (call.toolName == AutomationTools.WAIT) {
                     timeout.copy(auditDetail = waitAudit("DEADLINE_BEFORE_DISPATCH", 0))
                 } else {

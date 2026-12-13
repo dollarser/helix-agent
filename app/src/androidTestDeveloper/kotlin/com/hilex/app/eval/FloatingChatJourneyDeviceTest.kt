@@ -612,7 +612,7 @@ class FloatingChatJourneyDeviceTest {
     private fun boundCall(task: PluginTaskIdentity) =
         ExecutableToolCall(
             "fixture",
-            "ui_snapshot",
+            "mobile_screen",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,

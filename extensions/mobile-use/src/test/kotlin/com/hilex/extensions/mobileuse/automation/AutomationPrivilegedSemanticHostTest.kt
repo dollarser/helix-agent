@@ -21,7 +21,7 @@ class AutomationPrivilegedSemanticHostTest {
     private val call =
         ExecutableToolCall(
             "call",
-            "ui_snapshot",
+            "mobile_screen",
             "6",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,
@@ -156,6 +156,7 @@ class AutomationPrivilegedSemanticHostTest {
             node.copy(text = "Delete"),
             node.copy(enabled = false),
             node.copy(checked = true),
+            node.copy(selected = true),
             node.copy(bounds = node.bounds.copy(top = 1)),
             node.copy(token = "other"),
         )) {
@@ -177,10 +178,10 @@ class AutomationPrivilegedSemanticHostTest {
         host.action(call, AutomationNodeActionRequest(AutomationNodeAction.CLICK, node.token))
         val request = requireNotNull(backend.lastRequest)
         val original = node.copy(token = requireNotNull(request.nodeAction).token)
-        assertEquals("a2a7b92ce947f5988dfded79cd0072cd", request.nodeFingerprint)
+        assertEquals("533b782b918c674fe4413746fa97a5ce", request.nodeFingerprint)
         assertEquals(emptyList<String>(), changedPrivilegedClickFields(request, original.copy(hintText = "")))
-        val changed = original.copy(text = "private text", hintText = "private hint", checked = true)
-        assertEquals(listOf("text", "hintText", "checked"), changedPrivilegedClickFields(request, changed))
+        val changed = original.copy(text = "private text", hintText = "private hint", checked = true, selected = true)
+        assertEquals(listOf("text", "hintText", "checked", "selected"), changedPrivilegedClickFields(request, changed))
         assertFalse(
             privilegedSemanticNodeMatches(
                 request.copy(clickFieldDigests = changed.privilegedClickFieldDigests()),

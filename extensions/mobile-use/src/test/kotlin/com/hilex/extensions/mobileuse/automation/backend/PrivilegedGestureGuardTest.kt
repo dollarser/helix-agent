@@ -50,6 +50,46 @@ class PrivilegedGestureGuardTest {
             wholeDisplay = true,
         )
 
+    @Test fun directPressAcceptsAuthorizedWindowChangesAndKeepsTheDownPackage() {
+        val first = target.copy(packageName = "com.example.first")
+        val second = shade.copy(packageName = "com.example.second")
+        val scope =
+            com.hilex.core.policy.AutomationSessionScope(
+                setOf(first.packageName, second.packageName),
+                emptySet(),
+                10,
+                java.time.Instant.MAX,
+            )
+        val press =
+            request.copy(
+                target = null,
+                wholeDisplay = false,
+                pressScope = scope,
+                strokes = listOf(AutomationStroke(listOf(AutomationPoint(50f, 50f)), 0, 100)),
+            )
+        var current = first
+        var mapping = first.gestureDisplay()
+        var covering = listOf(own)
+        val guard = PrivilegedGestureGuard(press, { current }, { mapping }, { covering })
+        current = second
+        covering = listOf(own.copy(windowId = second.windowId))
+        assertTrue(guard.ready(false))
+        current = first
+        covering = listOf(own)
+        assertTrue(guard.ready(true))
+        assertEquals(second.packageName, guard.pressTarget?.packageName)
+        current = first.copy(packageName = "com.example.denied")
+        assertFalse(guard.ready(true))
+        assertEquals("TARGET_NOT_ALLOWLISTED", guard.refusal)
+        current = first
+        covering = listOf(own, own.copy(windowId = 22, layer = 2))
+        assertFalse(guard.ready(false))
+        assertEquals("GESTURE_OCCLUDED", guard.refusal)
+        mapping = mapping.copy(rotation = 1)
+        assertFalse(guard.ready(false))
+        assertEquals(PrivilegedGestureReason.DISPLAY_MAPPING_CHANGED, guard.reason)
+    }
+
     @Test fun shadeTakingFocusAfterDownDoesNotCancelTheWholeDisplaySwipe() {
         var current: AutomationDisplayTarget? = target
         val guard = PrivilegedGestureGuard(request, { current }, { target.gestureDisplay() }, { listOf(own) })

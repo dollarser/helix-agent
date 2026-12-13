@@ -1,5 +1,6 @@
 package com.hilex.extensions.mobileuse.automation
 
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Point
 import android.graphics.Rect
@@ -109,16 +110,58 @@ internal class AutomationDeviceAccess(
         val current = target() ?: return action(AutomationActionStatus.UNSUPPORTED_UI)
         val frame = frames.resolve(token, session.id, current) ?: return action(AutomationActionStatus.STALE_TOKEN)
         if (!permits(session, current)) return action(AutomationActionStatus.TARGET_NOT_ALLOWLISTED)
-        return gestures.execute(
-            frame,
-            session,
-            strokes,
-            call,
-            ::target,
-            { permittedWindows(session, current, strokes) },
-        ) {
-            frames.consume(frame).also { if (it) service.invalidateSnapshotTokens() }
+        validate(strokes, current, session)
+        return gestures.execute(current.displayId, session, strokes, call) { active ->
+            val permitted = permits(active, current) && permittedWindows(active, current, strokes)
+            if (permitted && target() == current && frames.consume(frame)) {
+                service.invalidateSnapshotTokens()
+                null
+            } else {
+                AutomationActionStatus.ACTION_NOT_DISPATCHED
+            }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    fun press(
+        session: ActiveAutomationSession,
+        stroke: AutomationStroke,
+        call: ExecutableToolCall,
+        authorized: () -> Boolean,
+    ): Pair<AutomationActionResult, String?> {
+        val display =
+            service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+                ?: return action(AutomationActionStatus.TARGET_CHANGED) to null
+        val strokes = listOf(stroke)
+        var packageName: String? = null
+        val result =
+            gestures.execute(display.displayId, session, strokes, call) { active ->
+                if (!authorized()) return@execute AutomationActionStatus.NO_ACTIVE_SESSION
+                if (!display.isValid) return@execute AutomationActionStatus.TARGET_CHANGED
+                val size = Point().also(display::getRealSize)
+                val point = stroke.points.single()
+                if (point !in AutomationNodeBounds(0, 0, size.x, size.y)) {
+                    return@execute AutomationActionStatus.INVALID_ARGUMENT
+                }
+                val restricted = !active.scope.allApplications || active.scope.deniedPackages.isNotEmpty()
+                val regions = service.windowRegions(display.displayId)
+                if (restricted) {
+                    val window = target()?.takeIf { it.displayId == display.displayId }
+                    if (window == null || !permits(active, window) || point !in window.bounds) {
+                        return@execute AutomationActionStatus.TARGET_NOT_ALLOWLISTED
+                    }
+                    if (!gestureWindowsPermitted(active.scope, window, strokes, regions)) {
+                        return@execute AutomationActionStatus.GESTURE_OCCLUDED
+                    }
+                }
+                val covering = regions.filter { point in it.bounds }
+                val topLayer = covering.maxOfOrNull { it.layer }
+                packageName =
+                    covering.singleOrNull { it.layer == topLayer }?.packageName?.takeIf(active.scope::permitsPackage)
+                service.invalidateSnapshotTokens()
+                null
+            }
+        return result to packageName
     }
 
     @Suppress("ReturnCount") // Frame and target admission precede capture.
@@ -178,58 +221,73 @@ internal class AutomationDeviceAccess(
         }
     }
 
-    @Suppress("DEPRECATION", "SwallowedException")
     internal fun permittedWindows(
         session: ActiveAutomationSession,
         target: AutomationDisplayTarget,
         strokes: List<AutomationStroke>,
-    ): Boolean {
-        if (session.scope.allApplications && session.scope.deniedPackages.isEmpty()) return true
-        return try {
-            val windows =
-                if (Build.VERSION.SDK_INT >= 30) {
-                    service.windowsOnAllDisplays[target.displayId].orEmpty()
-                } else {
-                    service.windows
-                }
-            try {
-                val regions =
-                    windows.map { window ->
-                        val bounds = Rect()
-                        window.getBoundsInScreen(bounds)
-                        val root = window.root
-                        val packageName =
-                            try {
-                                root?.packageName?.toString()
-                            } finally {
-                                root?.recycle()
-                            }
-                        AutomationWindowRegion(
-                            window.id,
-                            window.layer,
-                            packageName,
-                            AutomationNodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                        )
-                    }
-                gestureWindowsPermitted(session.scope, target, strokes, regions)
-            } finally {
-                windows.forEach { it.recycle() }
+    ): Boolean =
+        (session.scope.allApplications && session.scope.deniedPackages.isEmpty()) ||
+            gestureWindowsPermitted(session.scope, target, strokes, service.windowRegions(target.displayId))
+}
+
+private fun permits(
+    session: ActiveAutomationSession,
+    target: AutomationDisplayTarget,
+): Boolean =
+    session.scope.permitsPackage(target.packageName) &&
+        (
+            session.scope.allApplications ||
+                !SensitiveAutomationTargetPolicy.isDeniedPackage(target.packageName, session.allowSystemSettings)
+        )
+
+private fun validate(
+    strokes: List<AutomationStroke>,
+    target: AutomationDisplayTarget,
+    session: ActiveAutomationSession,
+) = validateAutomationGesture(
+    strokes,
+    target,
+    session.scope.allApplications && session.scope.deniedPackages.isEmpty(),
+    GestureDescription.getMaxStrokeCount(),
+    GestureDescription.getMaxGestureDuration(),
+)
+
+@Suppress("DEPRECATION", "SwallowedException")
+private fun HelixAccessibilityService.windowRegions(displayId: Int): List<AutomationWindowRegion> =
+    try {
+        val windows =
+            if (Build.VERSION.SDK_INT >= 30) {
+                windowsOnAllDisplays[displayId].orEmpty()
+            } else {
+                this.windows
             }
-        } catch (_: RuntimeException) {
-            false
+        try {
+            windows.map { window ->
+                val bounds = Rect()
+                window.getBoundsInScreen(bounds)
+                val root = window.root
+                val packageName =
+                    try {
+                        root?.packageName?.toString()
+                    } finally {
+                        root?.recycle()
+                    }
+                AutomationWindowRegion(
+                    window.id,
+                    window.layer,
+                    packageName,
+                    AutomationNodeBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                )
+            }
+        } finally {
+            windows.forEach { it.recycle() }
         }
+    } catch (_: RuntimeException) {
+        emptyList()
     }
 
-    private fun permits(
-        session: ActiveAutomationSession,
-        target: AutomationDisplayTarget,
-    ): Boolean =
-        session.scope.permitsPackage(target.packageName) &&
-            (
-                session.scope.allApplications ||
-                    !SensitiveAutomationTargetPolicy.isDeniedPackage(target.packageName, session.allowSystemSettings)
-            )
-}
+private operator fun AutomationNodeBounds.contains(point: AutomationPoint) =
+    point.x >= left && point.x < right && point.y >= top && point.y < bottom
 
 private fun action(status: AutomationActionStatus) = AutomationActionResult(status)
 
@@ -267,6 +325,34 @@ class PermissionCenterDevicePort(
         packageName: String,
         call: ExecutableToolCall,
     ): AutomationActionResult = center.launch(call, packageName)
+
+    override fun press(
+        stroke: AutomationStroke,
+        call: ExecutableToolCall,
+    ): Pair<AutomationActionResult, String?> {
+        val grant = center.liveDeviceGrant(call) ?: return action(AutomationActionStatus.NO_ACTIVE_SESSION) to null
+        val backend = center.deviceBackend(AutomationDeviceOperation.GESTURE, call)
+        return when {
+            grant.backgroundDisplay != center.backgroundSelected() -> {
+                action(AutomationActionStatus.TARGET_CHANGED) to
+                    null
+            }
+
+            backend != null -> {
+                center.privilegedDevice.press(call, backend, stroke)
+            }
+
+            grant.backgroundDisplay -> {
+                action(AutomationActionStatus.TARGET_CHANGED) to null
+            }
+
+            else -> {
+                lease()?.let { (service, session) ->
+                    service.deviceAccess.press(session, stroke, call) { center.liveDeviceGrant(call) == grant }
+                } ?: (action(AutomationActionStatus.NO_ACTIVE_SESSION) to null)
+            }
+        }
+    }
 
     override fun gesture(
         frame: String,

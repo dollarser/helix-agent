@@ -31,9 +31,9 @@ class WorkspaceToolImagePublisherTest {
     private val call =
         ExecutableToolCall(
             "call",
-            "ui_screenshot",
+            "mobile_screen",
             "1",
-            JsonObject(emptyMap()),
+            JsonObject(mapOf("view" to kotlinx.serialization.json.JsonPrimitive("image"))),
             ExecutionTargetType.LOCAL_ANDROID,
             Instant.now().plusSeconds(30),
             NoCancellation,
@@ -120,6 +120,10 @@ class WorkspaceToolImagePublisherTest {
 
     @Test fun otherToolsAndMissingGrantsNeverRegisterOrMarkTheImage() {
         val publisher = publisher { _, _, _ -> visual }
+        for (view in listOf("summary", "tree")) {
+            val semantic = call.copy(args = JsonObject(mapOf("view" to kotlinx.serialization.json.JsonPrimitive(view))))
+            assertSame(visual, publisher.publish(semantic, input, "scope").visual)
+        }
         for (scope in listOf(null, " ")) assertSame(visual, publisher.publish(call, input, scope).visual)
         assertSame(visual, publisher.publish(call.copy(toolName = "documents_view"), input, "scope").visual)
         assertThrows(IllegalStateException::class.java) { publisher.publish(call, input, "revoked") }

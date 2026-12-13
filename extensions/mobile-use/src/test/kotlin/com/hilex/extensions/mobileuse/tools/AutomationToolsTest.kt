@@ -36,7 +36,7 @@ import java.time.Instant
 
 class AutomationToolsTest {
     @Test fun semanticModelKeepsDirectionAndSubmitHelpAtTheirApprovedFields() {
-        val models = tools.descriptors().associate { it.name.value to it.modelInputSchema }
+        val models = descriptors().associate { it.name.value to it.modelInputSchema }
         val scroll = models.getValue("ui_scroll").getValue("properties").jsonObject
         assertEquals(setOf("type", "description", "enum"), scroll.getValue("direction").jsonObject.keys)
         val text = models.getValue("ui_set_text").getValue("properties").jsonObject
@@ -46,18 +46,18 @@ class AutomationToolsTest {
     }
 
     @Test fun descriptionsKeepCallConstraintsWithoutPrescribingBackendSelection() {
-        val descriptions = tools.descriptors().associate { it.name.value to it.description }
-        val snapshot = descriptions.getValue(AutomationTools.SNAPSHOT)
-        assertTrue(snapshot.contains("replaces earlier tokens"))
-        assertTrue(snapshot.contains("truncated/recoveryHint"))
+        val descriptions = descriptors().associate { it.name.value to it.description }
+        val snapshot = descriptions.getValue(AutomationDeviceTools.SCREEN)
+        assertTrue(snapshot.contains("refs"))
+        assertTrue(descriptions.getValue(AutomationTools.FIND).contains("captureComplete"))
         assertTrue(!snapshot.contains("Observation chooses"))
         assertTrue(!snapshot.contains("Shizuku"))
         assertTrue(descriptions.getValue(AutomationTools.SET_TEXT).contains("canImeEnter=true"))
-        assertTrue(descriptions.getValue(AutomationTools.CLICK).contains("verify the effect"))
-        assertTrue(descriptions.getValue(AutomationTools.CLICK_MATCH).contains("unknown outcomes must not be replayed"))
+        assertTrue(descriptions.getValue(AutomationTools.CLICK).contains("not proof of the requested effect"))
+        assertTrue(descriptions.getValue(AutomationTools.CLICK).contains("No automatic coordinate fallback or replay"))
     }
 
-    @Test fun longClickCapabilitySuppliesItsActualToolAndParentTokenWithoutExecutingIt() {
+    @Test fun longPressOnLabelResolvesToAdvertisedParent() {
         val original = clickableAncestorSnapshot()
         val tree = requireNotNull(original.snapshot)
         port.snapshotResult =
@@ -70,44 +70,34 @@ class AutomationToolsTest {
                             },
                     ),
             )
-        val found = completed(execute(AutomationTools.FIND, args("text" to "weixin.qq.com")))
+        val found = completed(execute(AutomationTools.FIND, selector(args("text" to "weixin.qq.com"))))
         val node =
-            found
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
-        assertEquals(
-            "ui_long_click",
-            node
-                .getValue("longClick")
-                .jsonObject
-                .getValue("tool")
-                .jsonPrimitive.content,
-        )
-        assertEquals(
-            PARENT_TOKEN,
-            node
-                .getValue("longClick")
-                .jsonObject
-                .getValue("token")
-                .jsonPrimitive.content,
-        )
+            found.singleNode()
+        assertTrue(AutomationTools.LONG_PRESS in actions(node))
+        assertEquals(PARENT_TOKEN, nodeRef(node).longPress)
         assertTrue(port.nodeRequests.isEmpty())
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(
-                tools.descriptors().single { it.name.value == AutomationTools.FIND }.outputSchema,
+                descriptors().single { it.name.value == AutomationTools.FIND }.outputSchema,
                 found,
             ),
         )
-        for (name in listOf(AutomationTools.SNAPSHOT, AutomationTools.FIND)) {
-            assertTrue(
-                tools.descriptors().single { it.name.value == name }.discoveryCompanions.any {
-                    it.value == AutomationTools.LONG_CLICK
+        assertTrue(
+            descriptors().single { it.name.value == AutomationTools.FIND }.discoveryCompanions.any {
+                it.value == AutomationTools.LONG_PRESS
+            },
+        )
+        completed(
+            execute(
+                AutomationTools.LONG_PRESS,
+                buildJsonObject {
+                    put("target", buildJsonObject { put("ref", node.getValue("ref")) })
                 },
-            )
-        }
+            ),
+        )
+        assertEquals(PARENT_TOKEN, port.nodeRequests.single().token)
+        assertEquals(AutomationNodeAction.LONG_CLICK, port.nodeRequests.single().action)
     }
 
     @Test fun outputLimitIsDistinctFromCollectionAndFindCanReachTheOmittedNode() {
@@ -115,7 +105,7 @@ class AutomationToolsTest {
         val tree = requireNotNull(original.snapshot)
         val nodes = (0..210).map { tree.nodes.single().copy(token = "node$it", text = "Item $it") }
         port.snapshotResult = original.copy(snapshot = tree.copy(nodes = nodes))
-        val projected = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+        val projected = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
         assertEquals("211", projected.getValue("capturedNodeCount").jsonPrimitive.content)
         assertEquals("200", projected.getValue("returnedNodeCount").jsonPrimitive.content)
         assertEquals(
@@ -130,17 +120,17 @@ class AutomationToolsTest {
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(
-                tools
-                    .descriptors()
+                descriptors()
                     .single {
-                        it.name.value == AutomationTools.SNAPSHOT
+                        it.name.value == AutomationDeviceTools.SCREEN
                     }.outputSchema,
                 projected,
             ),
         )
-        val found = completed(execute(AutomationTools.FIND, args("text" to "Item 210")))
+        val found = completed(execute(AutomationTools.FIND, selector(args("text" to "Item 210"))))
         assertEquals("FOUND", found.getValue("status").jsonPrimitive.content)
-        assertEquals("false", found.getValue("truncated").jsonPrimitive.content)
+        assertEquals("false", found.getValue("hasMoreResults").jsonPrimitive.content)
+        assertEquals("true", found.getValue("captureComplete").jsonPrimitive.content)
     }
 
     @Test fun allCaptureTruncationReasonsFitTheDeclaredOutputSchema() {
@@ -150,7 +140,7 @@ class AutomationToolsTest {
             original.copy(
                 snapshot = requireNotNull(original.snapshot).copy(truncated = true, truncationReasons = reasons),
             )
-        val result = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+        val result = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
         assertEquals(
             reasons,
             result
@@ -162,10 +152,9 @@ class AutomationToolsTest {
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(
-                tools
-                    .descriptors()
+                descriptors()
                     .single {
-                        it.name.value == AutomationTools.SNAPSHOT
+                        it.name.value == AutomationDeviceTools.SCREEN
                     }.outputSchema,
                 result,
             ),
@@ -173,8 +162,8 @@ class AutomationToolsTest {
     }
 
     @Test fun selectorSchemasRejectUnsupportedMatchModesInsteadOfSilentlyMatchingExactly() {
-        for (name in listOf(AutomationTools.FIND, AutomationTools.CLICK_MATCH, AutomationTools.WAIT)) {
-            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+        for (name in listOf(AutomationTools.FIND, AutomationTools.CLICK, AutomationTools.WAIT)) {
+            val schema = descriptors().single { it.name.value == name }.inputSchema
             val selector =
                 if (name ==
                     AutomationTools.WAIT
@@ -183,9 +172,16 @@ class AutomationToolsTest {
                 } else {
                     args("text" to "Save")
                 }
-            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, selector))
+
+            fun shaped(fields: JsonObject) =
+                when (name) {
+                    AutomationTools.CLICK -> target(fields)
+                    AutomationTools.FIND -> selector(fields)
+                    else -> fields
+                }
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, shaped(selector)))
             for (mode in listOf("exact", "contains", "regex")) {
-                val input = JsonObject(selector + ("match" to JsonPrimitive(mode)))
+                val input = shaped(JsonObject(selector + ("match" to JsonPrimitive(mode))))
                 val result = ToolSchemaValidator.validate(schema, input)
                 assertEquals("$name/$mode", mode != "regex", result == ToolSchemaValidation.Valid)
             }
@@ -198,16 +194,22 @@ class AutomationToolsTest {
                 put("text", JsonPrimitive("Save"))
                 put("maxResults", JsonPrimitive(1))
             }
-        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT, AutomationTools.CLICK_MATCH)) {
-            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
-            val valid = ToolSchemaValidator.validate(schema, limited) == ToolSchemaValidation.Valid
-            assertEquals(name, name != AutomationTools.CLICK_MATCH, valid)
+        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT, AutomationTools.CLICK)) {
+            val schema = descriptors().single { it.name.value == name }.inputSchema
+            val input =
+                when (name) {
+                    AutomationTools.FIND -> JsonObject(selector(args("text" to "Save")) + ("limit" to JsonPrimitive(1)))
+                    AutomationTools.CLICK -> JsonObject(target(args("text" to "Save")) + ("limit" to JsonPrimitive(1)))
+                    else -> limited
+                }
+            val valid = ToolSchemaValidator.validate(schema, input) == ToolSchemaValidation.Valid
+            assertEquals(name, name != AutomationTools.CLICK, valid)
         }
     }
 
     @Test fun pollingIsOptionalDocumentedAndStrictlyBounded() {
-        for (name in listOf(AutomationTools.WAIT, AutomationTools.CLICK_MATCH)) {
-            val descriptor = tools.descriptors().single { it.name.value == name }
+        for (name in listOf(AutomationTools.WAIT)) {
+            val descriptor = descriptors().single { it.name.value == name }
             val properties = descriptor.inputSchema.getValue("properties").jsonObject
             val poll = properties.getValue("pollMillis").jsonObject
             assertEquals("100", poll.getValue("default").jsonPrimitive.content)
@@ -293,7 +295,7 @@ class AutomationToolsTest {
                 .contains("does not prove"),
         )
         assertTrue(port.nodeRequests.isEmpty())
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.WAIT }
+        val descriptor = descriptors().single { it.name.value == AutomationTools.WAIT }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, result))
     }
 
@@ -301,7 +303,7 @@ class AutomationToolsTest {
         val original = successfulSnapshot()
         val tree = requireNotNull(original.snapshot).copy(packageName = "com.android.packageinstaller")
         port.snapshotResult = original.copy(snapshot = tree, backend = "accessibility")
-        val hint = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))["recoveryHint"]
+        val hint = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))["recoveryHint"]
         assertTrue(hint.toString().contains("ordinary Accessibility"))
         port.snapshotResult =
             original.copy(
@@ -309,17 +311,46 @@ class AutomationToolsTest {
                     tree.copy(nodes = tree.nodes.map { it.copy(redacted = true) }),
                 backend = "accessibility",
             )
-        val protected = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))["recoveryHint"]
+        val protected = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))["recoveryHint"]
         assertFalse(protected.toString().contains("ordinary Accessibility"))
         assertTrue(protected.toString().contains("protected", ignoreCase = true))
     }
 
     private val port = FakeAutomationPort()
     private val tools = AutomationTools(port)
+    private val screen = testScreen(port)
+
+    private fun descriptors() =
+        tools.descriptors() + screen.descriptors().single { it.name.value == AutomationDeviceTools.SCREEN }
+
+    private fun JsonObject.singleNode() = getValue("nodes").jsonArray.single().jsonObject
+
+    private fun selector(fields: JsonObject) = buildJsonObject { put("selector", fields) }
+
+    private fun target(fields: JsonObject) = buildJsonObject { put("target", selector(fields)) }
+
+    private fun freshTarget() =
+        buildJsonObject {
+            val tree = requireNotNull(successfulSnapshot().snapshot)
+            val ref =
+                AutomationNodeRefs
+                    .publish(
+                        call(AutomationTools.CLICK, args()),
+                        tree,
+                        tree.nodes,
+                    ).single()
+                    .getValue("ref")
+            put("target", buildJsonObject { put("ref", ref) })
+        }
+
+    private fun nodeRef(node: JsonObject) =
+        AutomationNodeRefs.resolve(call(AutomationTools.CLICK, args()), node.getValue("ref").jsonPrimitive.content)
+
+    private fun actions(node: JsonObject) = node.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
 
     @Test
     fun progressContractRemainsAnApprovedExternalActionWithNumericValue() {
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.SET_PROGRESS }
+        val descriptor = descriptors().single { it.name.value == AutomationTools.SET_PROGRESS }
         assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor.operationClass)
         val input =
             buildJsonObject {
@@ -347,7 +378,7 @@ class AutomationToolsTest {
             result
                 .getValue("recoveryHint")
                 .jsonPrimitive.content
-                .contains("ui_snapshot"),
+                .contains("mobile_screen"),
         )
     }
 
@@ -364,20 +395,19 @@ class AutomationToolsTest {
         assertEquals("com.other.app", result["targetPackage"]?.jsonPrimitive?.content)
         assertEquals("true", result["requiresAuthorization"]?.jsonPrimitive?.content)
         assertEquals("TARGET_CHANGED", result["pauseReason"]?.jsonPrimitive?.content)
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.WAIT }
+        val descriptor = descriptors().single { it.name.value == AutomationTools.WAIT }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, result))
     }
 
     @Test
-    fun registersExactTokenOnlySurfaceWithRiskAndCapability() {
-        val descriptors = tools.descriptors()
+    fun registersCombinedTargetSurfaceWithRiskAndCapability() {
+        val descriptors = descriptors()
         assertEquals(
             setOf(
-                "ui_snapshot",
-                "ui_find",
-                "ui_click",
-                "ui_click_match",
-                "ui_long_click",
+                "mobile_screen",
+                "mobile_find",
+                "mobile_click",
+                "mobile_long_press",
                 "ui_set_text",
                 "ui_ime_enter",
                 "ui_set_progress",
@@ -394,10 +424,10 @@ class AutomationToolsTest {
         }
         assertTrue(descriptors.all { it.executionTarget == ExecutionTargetType.LOCAL_ANDROID })
         assertEquals(
-            ToolOperationClass.READ_ONLY,
+            ToolOperationClass.LOCAL_MUTATION,
             descriptors
                 .single {
-                    it.name.value == AutomationTools.SNAPSHOT
+                    it.name.value == AutomationDeviceTools.SCREEN
                 }.operationClass,
         )
         assertEquals(
@@ -411,7 +441,13 @@ class AutomationToolsTest {
                     it.name.value == AutomationTools.CLICK
                 }.operationClass,
         )
-        assertFalse(descriptors.any { it.inputSchema.toString().contains("coordinate", ignoreCase = true) })
+        assertTrue(
+            descriptors
+                .single { it.name.value == AutomationTools.CLICK }
+                .inputSchema
+                .toString()
+                .contains("point"),
+        )
     }
 
     @Test
@@ -430,14 +466,15 @@ class AutomationToolsTest {
     @Test
     fun disconnectedSnapshotAndClickMatchShareActionableRecoveryWithoutDispatch() {
         port.snapshotResult = AutomationSnapshotResult(AutomationSnapshotStatus.SERVICE_NOT_CONNECTED)
-        val snapshot = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+        val snapshot = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
         val hint = snapshot.getValue("recoveryHint").jsonPrimitive.content
         assertTrue(hint.contains("Helix System permissions"))
         assertTrue(hint.contains("in Android settings"))
         assertTrue(hint.contains("fresh observation"))
         assertTrue(hint.contains("already authorized"))
-        val click = execute(AutomationTools.CLICK_MATCH, args("text" to "Save")) as ToolExecutorResult.Failed
-        assertEquals("SERVICE_NOT_CONNECTED: $hint", click.detail)
+        val click = execute(AutomationTools.CLICK, target(args("text" to "Save"))) as ToolExecutorResult.Failed
+        assertTrue(click.detail.contains("SERVICE_NOT_CONNECTED"))
+        assertTrue(click.detail.contains(hint))
         assertTrue(click.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
     }
@@ -450,17 +487,17 @@ class AutomationToolsTest {
             AutomationSnapshotStatus.UNSUPPORTED_UI,
         )) {
             port.snapshotResult = AutomationSnapshotResult(status)
-            val snapshot = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+            val snapshot = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
             assertTrue(
                 snapshot
                     .getValue("recoveryHint")
                     .jsonPrimitive.content
-                    .contains("ui_device"),
+                    .contains("mobile_screen"),
             )
         }
         for (status in listOf(AutomationSnapshotStatus.SENSITIVE_UI, AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED)) {
             port.snapshotResult = AutomationSnapshotResult(status)
-            val snapshot = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+            val snapshot = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
             assertFalse(
                 snapshot["recoveryHint"]
                     ?.jsonPrimitive
@@ -482,19 +519,16 @@ class AutomationToolsTest {
                 execute(
                     AutomationTools.FIND,
                     buildJsonObject {
-                        put("text", JsonPrimitive("Continue"))
-                        put("maxResults", JsonPrimitive(1))
+                        put("selector", args("text" to "Continue"))
+                        put("limit", JsonPrimitive(1))
                     },
                 ),
             )
-        assertEquals("2", found.getValue("matchCount").jsonPrimitive.content)
-        assertEquals("true", found.getValue("ambiguous").jsonPrimitive.content)
-        assertEquals("true", found.getValue("truncated").jsonPrimitive.content)
+        assertEquals("2", found.getValue("observedMatches").jsonPrimitive.content)
+        assertEquals(1, found.getValue("nodes").jsonArray.size)
+        assertEquals("true", found.getValue("hasMoreResults").jsonPrimitive.content)
+        assertEquals("true", found.getValue("captureComplete").jsonPrimitive.content)
         assertFalse(found.containsKey("suggestedClickToken"))
-        assertEquals(
-            snapshot.createdAt.toEpochMilli().toString(),
-            found.getValue("observedAtMillis").jsonPrimitive.content,
-        )
     }
 
     @Test
@@ -512,13 +546,19 @@ class AutomationToolsTest {
                 child.copy(text = name),
             )
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = nodes))
-        val candidates = completed(execute(AutomationTools.FIND, args("text" to name, "match" to "contains")))
-        assertEquals("2", candidates.getValue("matchCount").jsonPrimitive.content)
-        val hint = candidates.getValue("actionHint").jsonPrimitive.content
-        assertTrue(hint.contains("exact label"))
+        val candidates = completed(execute(AutomationTools.FIND, selector(args("text" to name, "match" to "contains"))))
+        assertEquals("2", candidates.getValue("observedMatches").jsonPrimitive.content)
+        assertEquals(
+            listOf("copy_$name", name),
+            candidates.getValue("nodes").jsonArray.map {
+                it.jsonObject
+                    .getValue("text")
+                    .jsonPrimitive.content
+            },
+        )
         assertFalse(candidates.containsKey("suggestedClickToken"))
-        val exact = completed(execute(AutomationTools.FIND, args("text" to name)))
-        assertEquals(PARENT_TOKEN, exact.getValue("suggestedClickToken").jsonPrimitive.content)
+        val exact = completed(execute(AutomationTools.FIND, selector(args("text" to name))))
+        assertEquals(PARENT_TOKEN, nodeRef(exact.singleNode()).click)
         assertTrue(port.nodeRequests.isEmpty())
     }
 
@@ -558,7 +598,7 @@ class AutomationToolsTest {
     }
 
     @Test
-    fun completeWaitCanSuggestSharedClickableAncestor() {
+    fun completeWaitReportsAllMatchesWithoutRecommendingAnAction() {
         val result = clickableAncestorSnapshot()
         val snapshot = requireNotNull(result.snapshot)
         val child = snapshot.nodes.first { it.token == CHILD_TOKEN }
@@ -567,19 +607,37 @@ class AutomationToolsTest {
         assertEquals("2", output.getValue("matchCount").jsonPrimitive.content)
         assertEquals("true", output.getValue("ambiguous").jsonPrimitive.content)
         assertEquals("false", output.getValue("truncated").jsonPrimitive.content)
-        assertEquals(PARENT_TOKEN, output.getValue("suggestedClickToken").jsonPrimitive.content)
+        assertFalse(output.containsKey("suggestedClickToken"))
         assertWaitSchema(output)
         val substring = args("text" to "weixin", "match" to "contains")
         for (tool in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val candidates = completed(execute(tool, substring))
-            assertEquals("2", candidates.getValue("matchCount").jsonPrimitive.content)
-            assertEquals(2, candidates.getValue("nodes").jsonArray.size)
-            assertTrue(
+            val candidates =
+                completed(
+                    execute(
+                        tool,
+                        if (tool ==
+                            AutomationTools.FIND
+                        ) {
+                            selector(substring)
+                        } else {
+                            substring
+                        },
+                    ),
+                )
+            assertEquals(
+                "2",
                 candidates
-                    .getValue("actionHint")
-                    .jsonPrimitive.content
-                    .contains("exact label"),
+                    .getValue(
+                        if (tool ==
+                            AutomationTools.FIND
+                        ) {
+                            "observedMatches"
+                        } else {
+                            "matchCount"
+                        },
+                    ).jsonPrimitive.content,
             )
+            assertEquals(2, candidates.getValue("nodes").jsonArray.size)
             assertFalse(candidates.containsKey("suggestedClickToken"))
             if (tool == AutomationTools.WAIT) assertWaitSchema(candidates)
         }
@@ -598,7 +656,17 @@ class AutomationToolsTest {
                 put("maxResults", JsonPrimitive(2147483648L))
             }
         for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val schema = tools.descriptors().single { it.name.value == name }.inputSchema
+            val schema = descriptors().single { it.name.value == name }.inputSchema
+            if (name == AutomationTools.FIND) {
+                val selector = selector(args("text" to requireNotNull(node.text)))
+                val invalid = JsonObject(selector + ("limit" to JsonPrimitive(2147483648L)))
+                assertTrue(ToolSchemaValidator.validate(schema, invalid) is ToolSchemaValidation.Invalid)
+                val output = completed(execute(name, JsonObject(selector + ("limit" to JsonPrimitive(50)))))
+                assertEquals(50, output.getValue("nodes").jsonArray.size)
+                assertEquals("62", output.getValue("observedMatches").jsonPrimitive.content)
+                assertEquals("true", output.getValue("hasMoreResults").jsonPrimitive.content)
+                continue
+            }
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
             val output = completed(execute(name, input))
             assertEquals(50, output.getValue("nodes").jsonArray.size)
@@ -664,7 +732,7 @@ class AutomationToolsTest {
             assertEquals("false", output.getValue("queryTruncated").jsonPrimitive.content)
             assertEquals(captureTruncated.toString(), output.getValue("captureTruncated").jsonPrimitive.content)
             assertEquals(captureTruncated.toString(), output.getValue("truncated").jsonPrimitive.content)
-            assertEquals(!captureTruncated, output.containsKey("suggestedClickToken"))
+            assertFalse(output.containsKey("suggestedClickToken"))
             assertWaitSchema(output)
         }
     }
@@ -685,7 +753,7 @@ class AutomationToolsTest {
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(
-                tools.descriptors().single { it.name.value == AutomationTools.WAIT }.outputSchema,
+                descriptors().single { it.name.value == AutomationTools.WAIT }.outputSchema,
                 output,
             ),
         )
@@ -700,49 +768,22 @@ class AutomationToolsTest {
         val child = node.copy(parentToken = parent.token)
         assertEquals("", automationClickTargetToken(child, mapOf(parent.token to parent, child.token to child)))
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = listOf(node)))
-        val found = completed(execute(AutomationTools.FIND, args("text" to "Continue")))
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.FIND }
+        val found = completed(execute(AutomationTools.FIND, selector(args("text" to "Continue"))))
+        val descriptor = descriptors().single { it.name.value == AutomationTools.FIND }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, found))
         assertFalse(found.containsKey("suggestedClickToken"))
-        assertFalse(
-            found
-                .getValue("actionHint")
-                .jsonPrimitive.content
-                .contains("not a ui_find"),
-        )
-        assertEquals(
-            ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(
-                descriptor.inputSchema,
-                buildJsonObject { put("scrollable", JsonPrimitive(true)) },
-            ),
-        )
-        assertTrue(
-            found
-                .getValue("actionHint")
-                .jsonPrimitive.content
-                .contains("ui_snapshot"),
-        )
-        assertTrue(
-            found
-                .getValue("actionHint")
-                .jsonPrimitive.content
-                .contains("scrollable=true"),
-        )
+        val ref =
+            found.singleNode()
+        assertFalse(AutomationTools.CLICK in actions(ref))
+        assertTrue(nodeRef(ref).offscreen)
+        val scrollable =
+            selector(buildJsonObject { put("state", buildJsonObject { put("scrollable", JsonPrimitive(true)) }) })
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, scrollable))
         assertTrue(port.nodeRequests.isEmpty())
-        assertTrue(
-            found
-                .getValue("actionHint")
-                .jsonPrimitive.content
-                .contains("ui_scroll"),
-        )
         assertEquals(
             "true",
             found
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
+                .singleNode()
                 .getValue("offscreen")
                 .jsonPrimitive.content,
         )
@@ -752,17 +793,24 @@ class AutomationToolsTest {
     fun actionableFindAndWaitResultsFitTheirDeclaredOutputSchema() {
         port.snapshotResult = successfulSnapshot()
         for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val output = completed(execute(name, args("text" to "Continue")))
-            assertEquals(TOKEN, output.getValue("suggestedClickToken").jsonPrimitive.content)
+            val fields = args("text" to "Continue")
+            val output = completed(execute(name, if (name == AutomationTools.FIND) selector(fields) else fields))
+            if (name ==
+                AutomationTools.FIND
+            ) {
+                assertEquals(TOKEN, nodeRef(output.singleNode()).click)
+            } else {
+                assertEquals(
+                    TOKEN,
+                    output
+                        .singleNode()
+                        .getValue("token")
+                        .jsonPrimitive.content,
+                )
+            }
             assertEquals(
                 ToolSchemaValidation.Valid,
-                ToolSchemaValidator.validate(tools.descriptors().single { it.name.value == name }.outputSchema, output),
-            )
-            assertTrue(
-                output
-                    .getValue("actionHint")
-                    .jsonPrimitive.content
-                    .contains("Never reuse the earlier token"),
+                ToolSchemaValidator.validate(descriptors().single { it.name.value == name }.outputSchema, output),
             )
         }
     }
@@ -770,24 +818,35 @@ class AutomationToolsTest {
     @Test
     fun findPackageGuardChecksTheCurrentObservationExactly() {
         port.snapshotResult = successfulSnapshot()
-        val guard = args("packageName" to "com.example.fixture", "text" to "Continue")
-        val descriptors = tools.descriptors().associateBy { it.name.value }
+        val guard = args("package" to "com.example.fixture", "text" to "Continue")
+        val waitGuard = args("packageName" to "com.example.fixture", "text" to "Continue")
+        val descriptors = descriptors().associateBy { it.name.value }
         val findSchema = descriptors.getValue(AutomationTools.FIND).inputSchema
         val waitSchema = descriptors.getValue(AutomationTools.WAIT).inputSchema
-        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(findSchema, guard))
-        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(waitSchema, guard))
-        val waited = completed(execute(AutomationTools.WAIT, guard))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(findSchema, selector(guard)))
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(waitSchema, waitGuard))
+        val waited = completed(execute(AutomationTools.WAIT, waitGuard))
         assertEquals("FOUND", waited.getValue("waitStatus").jsonPrimitive.content)
-        assertEquals(TOKEN, waited.getValue("suggestedClickToken").jsonPrimitive.content)
-        val unguarded = completed(execute(AutomationTools.FIND, args("text" to "Continue")))
-        assertEquals(TOKEN, unguarded.getValue("suggestedClickToken").jsonPrimitive.content)
-        assertEquals(unguarded, completed(execute(AutomationTools.FIND, guard)))
-
+        assertEquals(
+            TOKEN,
+            waited
+                .singleNode()
+                .getValue("token")
+                .jsonPrimitive.content,
+        )
+        val unguarded = completed(execute(AutomationTools.FIND, selector(args("text" to "Continue"))))
+        assertEquals(TOKEN, nodeRef(unguarded.singleNode()).click)
+        val guarded = completed(execute(AutomationTools.FIND, selector(guard)))
+        assertEquals(TOKEN, nodeRef(guarded.singleNode()).click)
         for (other in listOf("com.example.Fixture", "com.example", " com.example.fixture")) {
-            val mismatch = completed(execute(AutomationTools.FIND, args("packageName" to other, "text" to "Continue")))
-            assertEquals(setOf("status", "nodes"), mismatch.keys)
-            assertEquals("PACKAGE_MISMATCH", mismatch.getValue("status").jsonPrimitive.content)
-            assertTrue(mismatch.getValue("nodes").jsonArray.isEmpty())
+            val mismatch =
+                execute(
+                    AutomationTools.FIND,
+                    selector(args("package" to other, "text" to "Continue")),
+                ) as ToolExecutorResult.Failed
+            assertTrue(mismatch.sideEffectFree)
+            assertTrue(mismatch.detail.startsWith("PACKAGE_MISMATCH"))
+            assertFalse(mismatch.detail.contains(TOKEN))
         }
     }
 
@@ -799,7 +858,15 @@ class AutomationToolsTest {
                 targetPackage = "com.example.other",
             )
         for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val denied = completed(execute(name, args("packageName" to "com.example.fixture", "text" to "Continue")))
+            val guard =
+                if (name ==
+                    AutomationTools.FIND
+                ) {
+                    selector(args("package" to "com.example.fixture", "text" to "Continue"))
+                } else {
+                    args("packageName" to "com.example.fixture", "text" to "Continue")
+                }
+            val denied = completed(execute(name, guard))
             assertEquals("TARGET_NOT_ALLOWLISTED", denied.getValue("status").jsonPrimitive.content)
             assertEquals("true", denied.getValue("requiresAuthorization").jsonPrimitive.content)
             assertTrue(denied.getValue("nodes").jsonArray.isEmpty())
@@ -810,30 +877,38 @@ class AutomationToolsTest {
     @Test
     fun snapshotAndFindExposeOnlyIssuedNodeTokens() {
         port.snapshotResult = successfulSnapshot()
-        val snapshot = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+        val snapshot = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
         assertTrue(snapshot.toString().contains(TOKEN))
         val snapshotNode =
-            snapshot
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
+            snapshot.singleNode()
         assertEquals("true", snapshotNode.getValue("canImeEnter").jsonPrimitive.content)
         assertEquals("true", snapshotNode.getValue("checkable").jsonPrimitive.content)
         assertEquals("true", snapshotNode.getValue("checked").jsonPrimitive.content)
-        val found = completed(execute(AutomationTools.FIND, args("text" to "Continue")))
+        val found = completed(execute(AutomationTools.FIND, selector(args("text" to "Continue"))))
         assertEquals("FOUND", found["status"]?.jsonPrimitive?.content)
         assertTrue(found.toString().contains(TOKEN))
-        assertEquals("ui_click", found.getValue("suggestedAction").jsonPrimitive.content)
-        assertEquals(TOKEN, found.getValue("suggestedClickToken").jsonPrimitive.content)
+        val foundNode =
+            found.singleNode()
+        assertTrue(AutomationTools.CLICK in actions(foundNode))
+        assertEquals(TOKEN, nodeRef(foundNode).click)
 
         val checked =
             completed(
                 execute(
                     AutomationTools.FIND,
                     buildJsonObject {
-                        put("checkable", JsonPrimitive(true))
-                        put("checked", JsonPrimitive(true))
+                        put(
+                            "selector",
+                            buildJsonObject {
+                                put(
+                                    "state",
+                                    buildJsonObject {
+                                        put("checkable", JsonPrimitive(true))
+                                        put("checked", JsonPrimitive(true))
+                                    },
+                                )
+                            },
+                        )
                     },
                 ),
             )
@@ -841,10 +916,7 @@ class AutomationToolsTest {
         assertEquals(
             TOKEN,
             checked
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
+                .singleNode()
                 .getValue("token")
                 .jsonPrimitive.content,
         )
@@ -863,7 +935,7 @@ class AutomationToolsTest {
                         truncationReasons = setOf("DEPTH_LIMIT"),
                     ),
             )
-        val result = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {}))
+        val result = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {}))
         assertEquals(
             "DEPTH_LIMIT",
             result
@@ -879,23 +951,19 @@ class AutomationToolsTest {
                 .contains("cannot recover omitted nodes"),
         )
         val node =
-            result
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
+            result.singleNode()
         assertEquals("false", node.getValue("checked").jsonPrimitive.content)
         assertFalse(node.containsKey("className"))
         assertFalse(node.containsKey("parentToken"))
-        assertEquals(TOKEN, node.getValue("clickTargetToken").jsonPrimitive.content)
-        val missing = completed(execute(AutomationTools.FIND, args("text" to "missing.apk")))
+        assertEquals(TOKEN, nodeRef(node).click)
+        val missing = completed(execute(AutomationTools.FIND, selector(args("text" to "missing.apk"))))
         assertEquals("NOT_FOUND", missing.getValue("status").jsonPrimitive.content)
-        assertEquals("true", missing.getValue("truncated").jsonPrimitive.content)
+        assertEquals("false", missing.getValue("captureComplete").jsonPrimitive.content)
         assertTrue(
             missing
                 .getValue("recoveryHint")
                 .jsonPrimitive.content
-                .contains("ui_screenshot"),
+                .contains("mobile_screen"),
         )
     }
 
@@ -905,16 +973,9 @@ class AutomationToolsTest {
         val tree = requireNotNull(original.snapshot)
         val container = tree.nodes.first().copy(token = "empty", clickable = false)
         port.snapshotResult = original.copy(snapshot = tree.copy(nodes = listOf(container) + tree.nodes))
-        val nodes = completed(execute(AutomationTools.SNAPSHOT, buildJsonObject {})).getValue("nodes").jsonArray
+        val nodes = completed(execute(AutomationDeviceTools.SCREEN, buildJsonObject {})).getValue("nodes").jsonArray
         assertEquals(2, nodes.size)
-        assertEquals(
-            PARENT_TOKEN,
-            nodes
-                .last()
-                .jsonObject
-                .getValue("clickTargetToken")
-                .jsonPrimitive.content,
-        )
+        assertEquals(PARENT_TOKEN, nodeRef(nodes.last().jsonObject).click)
         assertEquals(
             tree.nodes,
             port.snapshotResult.snapshot
@@ -926,16 +987,12 @@ class AutomationToolsTest {
     @Test
     fun findReturnsExplicitClickableAncestorWithoutImplicitlyClickingIt() {
         port.snapshotResult = clickableAncestorSnapshot()
-        val found = completed(execute(AutomationTools.FIND, args("text" to "weixin.qq.com")))
+        val found = completed(execute(AutomationTools.FIND, selector(args("text" to "weixin.qq.com"))))
         val node =
-            found
-                .getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
+            found.singleNode()
         assertEquals(CHILD_TOKEN, node.getValue("token").jsonPrimitive.content)
-        assertEquals(PARENT_TOKEN, node.getValue("clickTargetToken").jsonPrimitive.content)
-        assertEquals(PARENT_TOKEN, found.getValue("suggestedClickToken").jsonPrimitive.content)
+        assertEquals(PARENT_TOKEN, nodeRef(node).click)
+        assertTrue(AutomationTools.CLICK in actions(node))
         assertFalse(
             node
                 .getValue("clickable")
@@ -946,8 +1003,8 @@ class AutomationToolsTest {
     }
 
     @Test
-    fun findAndWaitDescriptorsExposeClickSuggestionContract() {
-        val descriptors = tools.descriptors().associateBy { it.name.value }
+    fun findAndWaitDescriptorsExposeCompletenessContract() {
+        val descriptors = descriptors().associateBy { it.name.value }
         assertEquals(1, descriptors.getValue(AutomationTools.FIND).version.value)
         assertEquals(1, descriptors.getValue(AutomationTools.WAIT).version.value)
         assertTrue(
@@ -955,23 +1012,23 @@ class AutomationToolsTest {
                 .getValue(AutomationTools.FIND)
                 .outputSchema
                 .toString()
-                .contains("suggestedClickToken"),
+                .contains("observedMatches"),
         )
-        assertTrue(descriptors.getValue(AutomationTools.WAIT).description.contains("suggestedClickToken"))
+        assertTrue(descriptors.getValue(AutomationTools.WAIT).description.contains("captureTruncated"))
     }
 
     @Test
     fun clickMatchAtomicallyUsesTheUniqueFreshClickableTarget() {
         port.snapshotResult = successfulSnapshot()
-        completed(execute(AutomationTools.CLICK_MATCH, args("text" to "Continue")))
+        completed(execute(AutomationTools.CLICK, target(args("text" to "Continue"))))
         assertEquals(1, port.snapshots)
         assertEquals(AutomationNodeAction.CLICK, port.nodeRequests.single().action)
         assertEquals(TOKEN, port.nodeRequests.single().token)
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.CLICK_MATCH }
-        assertTrue(descriptor.description.contains("system Install button"))
-        assertTrue(descriptor.description.contains("manual confirmation"))
+        val descriptor = descriptors().single { it.name.value == AutomationTools.CLICK }
+        assertTrue(descriptor.description.contains("Ambiguous selectors never pick the first"))
+        assertTrue(descriptor.description.contains("actionable ancestor"))
         assertEquals(1, descriptor.version.value)
-        assertTrue(descriptor.inputSchema.toString().contains("timeoutMillis"))
+        assertTrue(descriptor.inputSchema.toString().contains("timeoutMs"))
         assertEquals(65L, descriptor.timeout.inWholeSeconds)
     }
 
@@ -982,11 +1039,11 @@ class AutomationToolsTest {
         for (timeout in listOf(0, 200)) {
             val query =
                 buildJsonObject {
-                    put("text", JsonPrimitive("Continue"))
-                    put("timeoutMillis", JsonPrimitive(timeout))
+                    put("target", selector(args("text" to "Continue")))
+                    put("timeoutMs", JsonPrimitive(timeout))
                 }
-            val refused = execute(AutomationTools.CLICK_MATCH, query) as ToolExecutorResult.Failed
-            assertTrue(refused.detail.startsWith("INCOMPLETE_SNAPSHOT:"))
+            val refused = execute(AutomationTools.CLICK, query) as ToolExecutorResult.Failed
+            assertTrue(refused.detail.startsWith("INCOMPLETE_OBSERVATION"))
             assertTrue(refused.sideEffectFree)
             assertTrue(port.nodeRequests.isEmpty())
         }
@@ -996,10 +1053,10 @@ class AutomationToolsTest {
     fun modelCannotOverrideTheSelectedBackend() {
         val result =
             execute(
-                AutomationTools.CLICK_MATCH,
+                AutomationTools.CLICK,
                 args("backend" to "shizuku", "packageName" to "com.example.app"),
             ) as ToolExecutorResult.Failed
-        assertEquals("BACKEND_IS_HOST_SELECTED", result.detail)
+        assertTrue(result.detail.startsWith("INVALID_TARGET"))
         assertTrue(result.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
         assertEquals(0, port.snapshots)
@@ -1009,8 +1066,8 @@ class AutomationToolsTest {
         port.snapshotResult = successfulSnapshot()
         val result =
             execute(
-                AutomationTools.CLICK_MATCH,
-                args("text" to "Continue"),
+                AutomationTools.CLICK,
+                target(args("text" to "Continue")),
                 object : CancelSignal {
                     override fun isCancelled() = port.snapshots > 0
                 },
@@ -1024,11 +1081,10 @@ class AutomationToolsTest {
         port.snapshotResult = successfulSnapshot()
         val result =
             execute(
-                AutomationTools.CLICK_MATCH,
-                args("text" to "Continue", "packageName" to "com.example.other"),
+                AutomationTools.CLICK,
+                target(args("text" to "Continue", "package" to "com.example.other")),
             ) as ToolExecutorResult.Failed
-        assertTrue(result.detail.startsWith("TARGET_CHANGED:"))
-        assertTrue(result.detail.contains("observed package"))
+        assertTrue(result.detail.startsWith("PACKAGE_MISMATCH"))
         assertTrue(result.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
     }
@@ -1036,7 +1092,7 @@ class AutomationToolsTest {
     @Test fun changingTargetIsNotAutomaticallyClickedAgain() {
         port.snapshotResult = successfulSnapshot()
         port.actionResult = AutomationActionResult(AutomationActionStatus.TARGET_CHANGED)
-        val result = execute(AutomationTools.CLICK_MATCH, args("text" to "Continue")) as ToolExecutorResult.Failed
+        val result = execute(AutomationTools.CLICK, target(args("text" to "Continue"))) as ToolExecutorResult.Failed
         assertTrue(result.detail.startsWith("TARGET_CHANGED:"))
         assertTrue(result.sideEffectFree)
         assertEquals(1, port.snapshots)
@@ -1049,11 +1105,10 @@ class AutomationToolsTest {
         port.snapshotResults += successfulSnapshot()
         completed(
             execute(
-                AutomationTools.CLICK_MATCH,
+                AutomationTools.CLICK,
                 buildJsonObject {
-                    put("text", JsonPrimitive("Continue"))
-                    put("timeoutMillis", JsonPrimitive(500))
-                    put("pollMillis", JsonPrimitive(50))
+                    put("target", selector(args("text" to "Continue")))
+                    put("timeoutMs", JsonPrimitive(500))
                 },
             ),
         )
@@ -1067,14 +1122,18 @@ class AutomationToolsTest {
         val snapshot = requireNotNull(result.snapshot)
         val child = snapshot.nodes.single { it.token == CHILD_TOKEN }
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = snapshot.nodes + child.copy(token = TOKEN)))
-        completed(execute(AutomationTools.CLICK_MATCH, args("text" to "weixin.qq.com")))
+        completed(execute(AutomationTools.CLICK, target(args("text" to "weixin.qq.com"))))
         assertEquals(PARENT_TOKEN, port.nodeRequests.single().token)
 
         port.nodeRequests.clear()
         port.snapshotResult = ambiguousClickableSnapshot()
-        val ambiguous = execute(AutomationTools.CLICK_MATCH, args("className" to "Button")) as ToolExecutorResult.Failed
-        assertTrue(ambiguous.detail.startsWith("TARGET_AMBIGUOUS:"))
-        assertTrue(ambiguous.detail.contains("ui_find"))
+        val ambiguous =
+            execute(
+                AutomationTools.CLICK,
+                target(args("className" to "Button")),
+            ) as ToolExecutorResult.Failed
+        assertTrue(ambiguous.detail.startsWith("AMBIGUOUS_TARGET"))
+        assertTrue(ambiguous.detail.contains("candidates="))
         assertTrue(ambiguous.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
     }
@@ -1082,12 +1141,12 @@ class AutomationToolsTest {
     @Test
     fun clickMatchRefusesMissingAndNonClickableTargetsWithoutSideEffects() {
         port.snapshotResult = successfulSnapshot()
-        val missing = execute(AutomationTools.CLICK_MATCH, args("text" to "Missing")) as ToolExecutorResult.Failed
-        assertTrue(missing.detail.startsWith("TARGET_NOT_FOUND:"))
+        val missing = execute(AutomationTools.CLICK, target(args("text" to "Missing"))) as ToolExecutorResult.Failed
+        assertTrue(missing.detail.startsWith("NO_MATCH"))
         assertTrue(missing.detail.contains("IMMEDIATE_ZERO_MATCHES"))
         assertTrue(missing.detail.contains("pollCount=1"))
         assertTrue(missing.detail.contains("finalCaptureTruncated=false"))
-        assertTrue(missing.detail.contains("timeoutMillis"))
+        assertTrue(missing.detail.contains("timeoutMs"))
         assertEquals(1, port.snapshots)
         assertEquals(
             buildJsonObject {
@@ -1100,9 +1159,9 @@ class AutomationToolsTest {
         assertTrue(missing.sideEffectFree)
 
         port.snapshotResult = nonClickableSnapshot()
-        val inert = execute(AutomationTools.CLICK_MATCH, args("text" to "Label")) as ToolExecutorResult.Failed
-        assertTrue(inert.detail.startsWith("TARGET_NOT_CLICKABLE:"))
-        assertTrue(inert.detail.contains("clickTargetToken"))
+        val inert = execute(AutomationTools.CLICK, target(args("text" to "Label"))) as ToolExecutorResult.Failed
+        assertTrue(inert.detail.startsWith("ACTION_UNSUPPORTED"))
+        assertTrue(inert.detail.contains("\"actions\":[]"))
         assertTrue(inert.sideEffectFree)
         assertTrue(port.nodeRequests.isEmpty())
     }
@@ -1117,11 +1176,10 @@ class AutomationToolsTest {
             port.snapshotResult = final
             val failure =
                 execute(
-                    AutomationTools.CLICK_MATCH,
+                    AutomationTools.CLICK,
                     buildJsonObject {
-                        put("text", JsonPrimitive("Missing"))
-                        put("timeoutMillis", JsonPrimitive(160))
-                        put("pollMillis", JsonPrimitive(50))
+                        put("target", selector(args("text" to "Missing")))
+                        put("timeoutMs", JsonPrimitive(160))
                     },
                 ) as ToolExecutorResult.Failed
             val polls = port.snapshots - start
@@ -1133,7 +1191,7 @@ class AutomationToolsTest {
             assertTrue(failure.detail.contains("pollCount=$polls."))
             assertEquals(final.snapshot?.truncated?.let(::JsonPrimitive), audit["finalCaptureTruncated"])
             assertEquals(final.snapshot != null, failure.detail.contains("finalCaptureTruncated=true"))
-            assertFalse(failure.detail.contains("use a bounded timeoutMillis"))
+            assertFalse(failure.detail.contains("use a bounded timeoutMs"))
             assertTrue(failure.sideEffectFree)
             assertTrue(port.nodeRequests.isEmpty())
         }
@@ -1145,14 +1203,17 @@ class AutomationToolsTest {
         val result = ambiguousClickableSnapshot()
         val snapshot = requireNotNull(result.snapshot)
         val prototype = snapshot.nodes.first()
-        val ids = listOf("unsafe\nvalue", "x".repeat(97), "first", "second", "third", "fourth")
+        val ids =
+            listOf("unsafe\nvalue", "x".repeat(97), "first", "second", "third", "fourth", "fifth", "sixth", "omitted")
         val nodes = ids.mapIndexed { index, id -> prototype.copy(token = "token-$index", viewId = id) }
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = nodes))
-        val failure = execute(AutomationTools.CLICK_MATCH, args("className" to "Button")) as ToolExecutorResult.Failed
-        assertTrue(failure.detail.startsWith("TARGET_AMBIGUOUS:"))
-        assertTrue(failure.detail.contains("6 distinct actionable click targets"))
-        assertTrue(failure.detail.contains("first, second, third"))
-        for (excluded in listOf("unsafe", "xxxx", "fourth", "token-", "First")) {
+        val failure = execute(AutomationTools.CLICK, target(args("className" to "Button"))) as ToolExecutorResult.Failed
+        assertTrue(failure.detail.startsWith("AMBIGUOUS_TARGET"))
+        assertTrue(failure.detail.contains("observedMatches=9"))
+        for (id in listOf("first", "second", "third", "fourth", "fifth", "sixth")) {
+            assertTrue(failure.detail.contains("\"resourceId\":\"$id\""))
+        }
+        for (excluded in listOf("unsafe", "xxxx", "omitted", "token-", "First")) {
             assertFalse(failure.detail.contains(excluded))
         }
         assertTrue(failure.sideEffectFree)
@@ -1164,10 +1225,10 @@ class AutomationToolsTest {
     fun backgroundInertMatchExplainsAncestorResolution() {
         port.background = true
         port.snapshotResult = nonClickableSnapshot()
-        val failure = execute(AutomationTools.CLICK_MATCH, args("text" to "Label")) as ToolExecutorResult.Failed
-        assertTrue(failure.detail.startsWith("TARGET_NOT_CLICKABLE:"))
-        assertTrue(failure.detail.contains("0 distinct actionable click targets"))
-        assertTrue(failure.detail.contains("ancestor"))
+        val failure = execute(AutomationTools.CLICK, target(args("text" to "Label"))) as ToolExecutorResult.Failed
+        assertTrue(failure.detail.startsWith("ACTION_UNSUPPORTED"))
+        assertTrue(failure.detail.contains("observedMatches=1"))
+        assertTrue(failure.detail.contains("\"actions\":[]"))
         assertTrue(failure.sideEffectFree)
         assertEquals(1, port.snapshots)
         assertTrue(port.nodeRequests.isEmpty())
@@ -1181,12 +1242,16 @@ class AutomationToolsTest {
             port.actionResult = AutomationActionResult(status)
             val reads = port.snapshots
             val requests = port.nodeRequests.size
-            val failure = execute(AutomationTools.CLICK_MATCH, args("text" to "Continue")) as ToolExecutorResult.Failed
-            assertTrue(failure.detail.startsWith("${status.name}:"))
+            val failure =
+                execute(
+                    AutomationTools.CLICK,
+                    target(args("text" to "Continue")),
+                ) as ToolExecutorResult.Failed
+            assertTrue(failure.detail.startsWith("STALE_REF"))
             assertTrue(failure.detail.contains("resolved internally"))
             assertTrue(failure.sideEffectFree)
             assertFalse(failure.requiresReview)
-            val caller = execute(AutomationTools.CLICK, args("token" to TOKEN)) as ToolExecutorResult.Failed
+            val caller = execute(AutomationTools.CLICK, freshTarget()) as ToolExecutorResult.Failed
             assertFalse(caller.detail.contains("resolved internally"))
             assertEquals(reads + 1, port.snapshots)
             assertEquals(requests + 2, port.nodeRequests.size)
@@ -1199,7 +1264,7 @@ class AutomationToolsTest {
         val snapshot = requireNotNull(result.snapshot)
         val node = snapshot.nodes.single().copy(bounds = AutomationNodeBounds(0, 120, 100, 100))
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = listOf(node)))
-        val refused = execute(AutomationTools.CLICK_MATCH, args("text" to "Continue")) as ToolExecutorResult.Failed
+        val refused = execute(AutomationTools.CLICK, target(args("text" to "Continue"))) as ToolExecutorResult.Failed
         assertTrue(refused.detail.startsWith("TARGET_OFFSCREEN:"))
         assertTrue(refused.detail.contains("ui_scroll"))
         assertTrue(refused.sideEffectFree)
@@ -1209,7 +1274,7 @@ class AutomationToolsTest {
 
     @Test
     fun actionsForwardTokensAndStableRefusalsNeverBecomeSuccess() {
-        val output = completed(execute(AutomationTools.CLICK, args("token" to TOKEN)))
+        val output = completed(execute(AutomationTools.CLICK, freshTarget()))
         assertEquals("DISPATCHED", output.getValue("status").jsonPrimitive.content)
         assertEquals("UNVERIFIED", output.getValue("effectStatus").jsonPrimitive.content)
         assertEquals(AutomationNodeAction.CLICK, port.nodeRequests.single().action)
@@ -1223,16 +1288,15 @@ class AutomationToolsTest {
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(
-                tools.descriptors().single { it.name.value == AutomationTools.CLICK }.outputSchema,
+                descriptors().single { it.name.value == AutomationTools.CLICK }.outputSchema,
                 output,
             ),
         )
 
         port.actionResult = AutomationActionResult(AutomationActionStatus.STALE_TOKEN)
-        val failed = execute(AutomationTools.CLICK, args("token" to TOKEN)) as ToolExecutorResult.Failed
-        assertTrue(failed.detail.startsWith("STALE_TOKEN:"))
-        assertTrue(failed.detail.contains("ui_click_match"))
-        assertTrue(failed.detail.contains("ui_find") || failed.detail.contains("ui_snapshot"))
+        val failed = execute(AutomationTools.CLICK, freshTarget()) as ToolExecutorResult.Failed
+        assertTrue(failed.detail.startsWith("STALE_REF"))
+        assertTrue(failed.detail.contains("observe", ignoreCase = true))
         assertEquals("Refusal must not trigger an automatic action replay", 2, port.nodeRequests.size)
         assertEquals("Refusal must leave the recovery decision to the caller", 0, port.snapshots)
         assertTrue(failed.sideEffectFree)
@@ -1267,10 +1331,20 @@ class AutomationToolsTest {
         for (status in listOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)) {
             port.actionResult = AutomationActionResult(status)
             for (name in listOf(AutomationTools.CLICK, AutomationTools.BACK, AutomationTools.HOME)) {
-                val result = execute(name, args("token" to TOKEN)) as ToolExecutorResult.Failed
+                val result =
+                    execute(
+                        name,
+                        if (name ==
+                            AutomationTools.CLICK
+                        ) {
+                            freshTarget()
+                        } else {
+                            args()
+                        },
+                    ) as ToolExecutorResult.Failed
                 assertTrue(result.detail.startsWith("${status.name}:"))
                 assertTrue("effect is unknown" in result.detail)
-                assertTrue("ui_snapshot" in result.detail)
+                assertTrue("mobile_screen" in result.detail)
                 assertTrue("Read-only observation:" in result.detail)
                 assertFalse(result.sideEffectFree)
                 assertTrue(result.requiresReview)
@@ -1312,7 +1386,7 @@ class AutomationToolsTest {
     }
 
     @Test fun scrollSchemaOnlyAdmitsDirectionsTheExecutorImplements() {
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.SCROLL }
+        val descriptor = descriptors().single { it.name.value == AutomationTools.SCROLL }
         assertEquals(1, descriptor.version.value)
         val schema = descriptor.inputSchema
         listOf("forward", "backward", "up", "down", "left", "right").forEach {
@@ -1360,16 +1434,28 @@ class AutomationToolsTest {
         name: String,
         args: JsonObject,
         cancel: CancelSignal = NoCancellation,
-    ) = tools.executor(name).execute(
-        ExecutableToolCall(
-            "call",
-            name,
-            "1",
-            args,
-            ExecutionTargetType.LOCAL_ANDROID,
-            Instant.now().plusSeconds(15),
-            cancel,
-        ),
+    ) = (
+        if (name ==
+            AutomationDeviceTools.SCREEN
+        ) {
+            screen.executor(name)
+        } else {
+            tools.executor(name)
+        }
+    ).execute(call(name, args, cancel))
+
+    private fun call(
+        name: String,
+        args: JsonObject,
+        cancel: CancelSignal = NoCancellation,
+    ) = ExecutableToolCall(
+        "call",
+        name,
+        "1",
+        args,
+        ExecutionTargetType.LOCAL_ANDROID,
+        Instant.now().plusSeconds(15),
+        cancel,
     )
 
     private fun completed(result: ToolExecutorResult) = (result as ToolExecutorResult.Completed).output.jsonObject

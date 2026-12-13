@@ -325,7 +325,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
     ) {
         val c = app.appContainer
         val calls = c.storage.toolCalls.listByTurn(turnId)
-        val inputs = setOf("ui_launch", "ui_set_text", "ui_scroll", "ui_click", "ui_gesture", "ui_click_match")
+        val inputs = setOf("ui_launch", "ui_set_text", "ui_scroll", "mobile_click", "ui_gesture")
         val actedAt = calls.indexOfLast { it.name in inputs }
         check(actedAt >= 0)
         // A post-action observation in the final input receipt is already visible to the model.
@@ -336,7 +336,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
                 val content = c.storage.toolResults.readContent(result) ?: return@any false
                 val snapshot =
                     when (call.name) {
-                        "ui_snapshot" -> JSONObject(content)
+                        "mobile_screen" -> JSONObject(content)
                         in inputs, "ui_wait" -> JSONObject(content).optJSONObject("observation")
                         else -> null
                     }

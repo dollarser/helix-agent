@@ -15,29 +15,24 @@ data class ToolObservationPresentation(
 
 @Suppress("ReturnCount") // Malformed or absent evidence never becomes a current target.
 fun toolObservationPresentation(row: ToolTimelineRow): ToolObservationPresentation? {
-    if (row.toolName != "ui_device") return null
-    val body =
-        try {
-            Json.parseToJsonElement(row.resultSummary ?: return null) as? JsonObject
-        } catch (_: IllegalArgumentException) {
-            null
-        } ?: return null
-    val display = body["displayId"]?.let { it as? JsonPrimitive }?.intOrNull ?: return null
-    val route = body["executionDisplay"]?.let { it as? JsonPrimitive }?.contentOrNull
+    if (row.toolName != "mobile_screen") return null
+    val body = observationBody(row) ?: return null
+    val display = (body["displayId"] as? JsonPrimitive)?.intOrNull ?: return null
+    val route = (body["executionDisplay"] as? JsonPrimitive)?.contentOrNull
     if (display < 0 || route != if (display == 0) "main" else "background") return null
-    val target = body["packageName"]?.let { it as? JsonPrimitive }?.contentOrNull ?: return null
+    val target = (body["packageName"] as? JsonPrimitive)?.contentOrNull ?: return null
     if (!target.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) return null
     return ToolObservationPresentation(display != 0, target, false)
 }
 
-@Suppress("ReturnCount") // Only registered observation fields from supported UI tools carry this state.
 fun toolHasUnsettledObservation(row: ToolTimelineRow): Boolean {
     if (row.toolName !in setOf("ui_set_text", "ui_scroll")) return false
-    val body =
-        try {
-            Json.parseToJsonElement(row.resultSummary ?: return false) as? JsonObject
-        } catch (_: IllegalArgumentException) {
-            null
-        } ?: return false
-    return (body["observationStatus"] as? JsonPrimitive)?.contentOrNull == "UNSETTLED"
+    return (observationBody(row)?.get("observationStatus") as? JsonPrimitive)?.contentOrNull == "UNSETTLED"
 }
+
+private fun observationBody(row: ToolTimelineRow): JsonObject? =
+    try {
+        row.resultSummary?.let { Json.parseToJsonElement(it) as? JsonObject }
+    } catch (_: IllegalArgumentException) {
+        null
+    }

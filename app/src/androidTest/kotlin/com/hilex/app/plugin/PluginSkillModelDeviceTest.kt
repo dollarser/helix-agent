@@ -48,7 +48,12 @@ class PluginSkillModelDeviceTest {
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 assertTrue(calls.any { it.name == "skills_list" })
                 assertTrue(calls.any { it.name == "skills_read" && it.state == "COMPLETED" })
-                assertTrue(calls.none { it.name.startsWith("ui_") || it.name == "chat.reply" })
+                assertTrue(
+                    calls.none {
+                        (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) ||
+                            it.name == "chat.reply"
+                    },
+                )
                 println("PLUGIN_SKILL_MODEL=PASS calls=${calls.size}")
             } finally {
                 session?.let {

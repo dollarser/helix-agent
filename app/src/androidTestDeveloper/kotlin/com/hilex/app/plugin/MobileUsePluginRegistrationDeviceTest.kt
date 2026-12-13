@@ -96,20 +96,19 @@ class MobileUsePluginRegistrationDeviceTest {
     fun mobileUseRegistersOnceWithPluginProvenance() {
         val manifest = container.pluginRegistry.find("mobile-use")
         assertNotNull(manifest)
-        assertEquals("0.2.0", manifest?.version)
+        assertEquals("1", manifest?.version)
         assertEquals("mobile-use", manifest?.helixRuntimeId)
 
         val uiTools =
             container.toolPipeline.registry
                 .all()
-                .filter { it.name.value.startsWith("ui_") }
+                .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
         assertEquals(
             setOf(
-                "ui_snapshot",
-                "ui_find",
-                "ui_click",
-                "ui_click_match",
-                "ui_long_click",
+                "mobile_screen",
+                "mobile_find",
+                "mobile_click",
+                "mobile_long_press",
                 "ui_set_text",
                 "ui_ime_enter",
                 "ui_set_progress",
@@ -117,7 +116,6 @@ class MobileUsePluginRegistrationDeviceTest {
                 "ui_back",
                 "ui_home",
                 "ui_wait",
-                "ui_device",
                 "ui_apps",
                 "ui_launch",
                 "ui_system",
@@ -126,7 +124,7 @@ class MobileUsePluginRegistrationDeviceTest {
             ),
             uiTools.map { it.name.value }.toSet(),
         )
-        val expected = ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use")
+        val expected = ToolOrigin.PluginOrigin("mobile-use", "1", "mobile-use")
         assertTrue(uiTools.all { it.origin == expected })
         assertTrue(uiTools.all { it.contractHash.hex.length == 64 })
     }

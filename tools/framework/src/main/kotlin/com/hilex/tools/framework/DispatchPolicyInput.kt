@@ -13,7 +13,7 @@ internal fun buildDispatchPolicyInput(
     missingCapabilities: Set<Capability>,
 ): PolicyInput =
     PolicyInput(
-        operationClass = descriptor.operationClass,
+        operationClass = descriptor.operationClassFor(request.args),
         mode = request.mode,
         chatToolsEnabled = request.chatToolsEnabled,
         profile = request.profile,

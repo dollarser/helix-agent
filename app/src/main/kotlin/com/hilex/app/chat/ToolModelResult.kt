@@ -86,6 +86,10 @@ internal object ToolModelResult {
         setOf(
             "state",
             "status",
+            "view",
+            "captureComplete",
+            "hasMoreResults",
+            "observedMatches",
             "exitCode",
             "failureCode",
             "deliveryErrorCode",

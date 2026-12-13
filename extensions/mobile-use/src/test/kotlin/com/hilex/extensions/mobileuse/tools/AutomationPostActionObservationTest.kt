@@ -43,7 +43,7 @@ class AutomationPostActionObservationTest {
         ExecutableToolCall(
             "call",
             name,
-            "6",
+            "1",
             Json
                 .parseToJsonElement(
                     if (name == AutomationTools.SET_TEXT) {
@@ -66,20 +66,20 @@ class AutomationPostActionObservationTest {
         (execute(call) as ToolExecutorResult.Completed).output.jsonObject
 
     @Test fun clickObservationIsOptInAndKeepsTheOriginalAuthority() {
-        val args = Json.parseToJsonElement("""{"token":"original"}""").jsonObject
+        val args = refArgs(call(AutomationTools.CLICK))
         val plain = call(AutomationTools.CLICK).copy(args = args)
         assertFalse(completed(plain).containsKey("observation"))
         assertEquals(0, port.observations)
         val disabled =
             plain.copy(
                 args =
-                    JsonObject(args + ("observeAfter" to kotlinx.serialization.json.JsonPrimitive(false))),
+                    JsonObject(refArgs(plain) + ("after" to kotlinx.serialization.json.JsonPrimitive("none"))),
             )
         assertFalse(completed(disabled).containsKey("observation"))
         assertEquals(0, port.observations)
         val optedIn =
             plain.copy(
-                args = JsonObject(plain.args + ("observeAfter" to kotlinx.serialization.json.JsonPrimitive(true))),
+                args = JsonObject(refArgs(plain) + ("after" to kotlinx.serialization.json.JsonPrimitive("snapshot"))),
             )
         val result = execute(optedIn) as ToolExecutorResult.Completed
         assertEquals(result.output, result.modelContent)
@@ -99,10 +99,7 @@ class AutomationPostActionObservationTest {
     @Test fun unknownClickReadsThroughOriginalCallWithoutReplay() {
         port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
         val args =
-            Json
-                .parseToJsonElement(
-                    """{"token":"original","observeAfter":true}""",
-                ).jsonObject
+            refArgs(call(AutomationTools.CLICK), after = "snapshot")
         val output = execute(call(AutomationTools.CLICK).copy(args = args)) as ToolExecutorResult.Failed
         assertTrue(output.requiresReview)
         assertEquals(1, port.actions)
@@ -115,7 +112,7 @@ class AutomationPostActionObservationTest {
     @Test fun refusedUnknownActionObservationPreservesReasonAndReview() {
         port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
         port.result = port.result.copy(status = AutomationSnapshotStatus.TARGET_NOT_ALLOWLISTED)
-        val args = Json.parseToJsonElement("""{"token":"original"}""").jsonObject
+        val args = refArgs(call(AutomationTools.CLICK))
         val result = execute(call(AutomationTools.CLICK).copy(args = args)) as ToolExecutorResult.Failed
         assertEquals(1, port.actions)
         assertTrue(result.requiresReview)
@@ -190,10 +187,7 @@ class AutomationPostActionObservationTest {
                     override fun isCancelled() = cancelled
                 }
             val args =
-                Json
-                    .parseToJsonElement(
-                        """{"token":"original","observeAfter":true}""",
-                    ).jsonObject
+                refArgs(call(AutomationTools.CLICK), after = "snapshot")
             val call = call(AutomationTools.CLICK, cancel).copy(args = args)
             val result =
                 AutomationTools(local)
@@ -223,8 +217,8 @@ class AutomationPostActionObservationTest {
         val snapshot = requireNotNull(port.result.snapshot)
         port.result =
             port.result.copy(snapshot = snapshot.copy(nodes = snapshot.nodes.map { it.copy(clickable = true) }))
-        val args = Json.parseToJsonElement("""{"text":"Form","observeAfter":true}""").jsonObject
-        val call = call(AutomationTools.CLICK_MATCH).copy(args = args)
+        val args = Json.parseToJsonElement("""{"target":{"selector":{"text":"Form"}},"after":"snapshot"}""").jsonObject
+        val call = call(AutomationTools.CLICK).copy(args = args)
         val output = completed(call)
         assertEquals("ATTACHED", output.getValue("observationStatus").jsonPrimitive.content)
         assertEquals(1, port.actions)
@@ -410,7 +404,7 @@ class AutomationPostActionObservationTest {
             observation
                 .getValue("recoveryHint")
                 .jsonPrimitive.content
-                .contains("ui_find"),
+                .contains("mobile_find"),
         )
         assertFalse(observation.toString().contains("original"))
     }
@@ -444,7 +438,7 @@ class AutomationPostActionObservationTest {
                     output
                         .getValue("nextObservation")
                         .jsonPrimitive.content
-                        .contains("ui_snapshot"),
+                        .contains("mobile_screen"),
                 )
             }
             val schema = tools.descriptors().single { it.name.value == AutomationTools.SCROLL }.outputSchema
@@ -502,7 +496,20 @@ class AutomationPostActionObservationTest {
                     ),
             )
         for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val call = call(name).copy(args = Json.parseToJsonElement("""{"scrollable":true}""").jsonObject)
+            val call =
+                call(name).copy(
+                    args =
+                        Json
+                            .parseToJsonElement(
+                                if (name ==
+                                    AutomationTools.FIND
+                                ) {
+                                    """{"selector":{"state":{"scrollable":true}}}"""
+                                } else {
+                                    """{"scrollable":true}"""
+                                },
+                            ).jsonObject,
+                )
             val output = completed(call)
             assertEquals(
                 "fresh",
@@ -610,4 +617,17 @@ private class ObservationPort : AutomationToolPort {
     }
 
     override fun globalAction(action: AutomationGlobalAction) = error("No global actions expected")
+}
+
+internal fun refArgs(
+    call: ExecutableToolCall,
+    after: String? = null,
+): JsonObject {
+    val snapshot = requireNotNull(ObservationPort().result.snapshot)
+    val clickable = snapshot.nodes.single().copy(clickable = true)
+    val node = AutomationNodeRefs.publish(call, snapshot.copy(nodes = listOf(clickable)), listOf(clickable)).single()
+    return kotlinx.serialization.json.buildJsonObject {
+        put("target", kotlinx.serialization.json.buildJsonObject { put("ref", node.getValue("ref")) })
+        after?.let { put("after", kotlinx.serialization.json.JsonPrimitive(it)) }
+    }
 }

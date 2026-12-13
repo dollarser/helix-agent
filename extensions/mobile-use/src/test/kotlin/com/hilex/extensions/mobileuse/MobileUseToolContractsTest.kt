@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 class MobileUseToolContractsTest {
     private val descriptor =
         ToolDescriptor(
-            ToolName("ui_snapshot"),
+            ToolName("mobile_screen"),
             ToolVersion(1),
             "Observe UI",
             buildJsonObject {},
@@ -43,8 +43,9 @@ class MobileUseToolContractsTest {
         assertTrue(entry.contains("Observe the authorized target"))
         assertTrue(entry.contains("launch once unless already dispatched"))
         assertTrue(entry.contains("references/android-ui-reference.md"))
-        assertTrue(entry.contains("by text without clickable=true"))
-        assertTrue(entry.contains("nonempty clickTargetToken as ui_click's token"))
+        assertTrue(entry.contains("target.selector"))
+        assertTrue(entry.contains("target.ref"))
+        assertTrue(entry.contains("after=\"snapshot\""))
         val text = entry + root.resolve("references/android-ui-reference.md").readText()
         assertTrue(text.contains("name: android-ui-task"))
         assertTrue(text.contains("ui_wait"))
@@ -64,7 +65,7 @@ class MobileUseToolContractsTest {
         val semantic = resources.getValue("references/android-ui-reference.md")
         val vision = resources.getValue("references/vision-and-gestures.md")
         val display = resources.getValue("references/completion-and-display.md")
-        listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "longClick", "NOT_INSTALLED").forEach {
+        listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "mobile_long_press", "NOT_INSTALLED").forEach {
             assertTrue("Missing semantic edge case: $it", semantic.contains(it))
         }
         listOf("pixelsAttached", "ui_gesture", "Point at the target you see", "contact sheet", "no audio").forEach {
@@ -137,7 +138,7 @@ class MobileUseToolContractsTest {
             "scrollDirections",
             "text and editableValue as empty",
             "ACTION_OUTCOME_UNKNOWN",
-            "ui_click_match",
+            "mobile_click",
             "pollMillis",
         ).forEach { assertTrue("Missing workflow detail: $it", reference.contains(it)) }
         assertFalse(required.contains("expectedRevision"))
@@ -157,7 +158,7 @@ class MobileUseToolContractsTest {
     }
 
     @Test fun readinessNamesMustBelongToThePublishedContractSet() {
-        assertTrue(contracts.containsName("ui_snapshot"))
+        assertTrue(contracts.containsName("mobile_screen"))
         assertFalse(contracts.containsName("ui_unregistered"))
         assertFalse(contracts.containsName(null))
     }

@@ -574,7 +574,7 @@ class McpToolDiscoveryTest {
 
     @Test fun chineseActionAndSchemaFieldsAreDiscoverableWithSourceFilters() {
         val screenshot = search.copy(name = ToolName("ui_screenshot"), description = "Capture current frame")
-        val click = search.copy(name = ToolName("ui_click"), description = "Press a node")
+        val click = search.copy(name = ToolName("mobile_click"), description = "Press a node")
         val archive =
             search.copy(
                 name = ToolName("files_archive"),
@@ -640,10 +640,10 @@ class McpToolDiscoveryTest {
             search.copy(
                 name = ToolName("ui_gesture"),
                 origin = origin,
-                discoveryCompanions = setOf(ToolName("ui_screenshot"), ToolName("ui_device")),
+                discoveryCompanions = setOf(ToolName("ui_screenshot"), ToolName("mobile_screen")),
             )
         val screenshot = search.copy(name = ToolName("ui_screenshot"), origin = origin)
-        val device = search.copy(name = ToolName("ui_device"), origin = origin)
+        val device = search.copy(name = ToolName("mobile_screen"), origin = origin)
         listOf(gesture, screenshot, device).forEach(::registerFixture)
         val filtered = McpToolDiscovery(registry) { _, descriptor -> descriptor != device }
         assertEquals(listOf(gesture), filtered.search("session", "ui_gesture", 1))

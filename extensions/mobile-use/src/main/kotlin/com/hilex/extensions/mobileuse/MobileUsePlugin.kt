@@ -82,11 +82,13 @@ class MobileUsePlugin(
             pluginVersion = manifest.version,
             runtimeId = requireNotNull(manifest.helixRuntimeId) { "Mobile Use manifest has no Helix runtime binding" },
         )
-    private val automation = AutomationTools(PermissionCenterAutomationToolPort(permissionCenter), origin)
+    private val devicePort =
+        com.hilex.extensions.mobileuse.automation
+            .PermissionCenterDevicePort(permissionCenter)
+    private val automation = AutomationTools(PermissionCenterAutomationToolPort(permissionCenter), origin, devicePort)
     private val device =
         com.hilex.extensions.mobileuse.tools.AutomationDeviceTools(
-            com.hilex.extensions.mobileuse.automation
-                .PermissionCenterDevicePort(permissionCenter),
+            devicePort,
             PermissionCenterAutomationToolPort(permissionCenter),
             com.hilex.tools.framework.ToolImagePublication { call, png, scope ->
                 com.hilex.extensions.mobileuse.automation.backend.mobileUseStageTiming("image_publication") {
@@ -154,15 +156,13 @@ class MobileUsePlugin(
         setOf(
             "ui_apps",
             "ui_launch",
-            "ui_snapshot",
-            "ui_find",
-            "ui_click",
-            "ui_click_match",
+            "mobile_screen",
+            "mobile_find",
+            "mobile_click",
             "ui_set_text",
             "ui_scroll",
             "ui_back",
             "ui_wait",
-            "ui_device",
             "ui_screenshot",
             "ui_gesture",
             "device_open_url",
@@ -213,7 +213,7 @@ class MobileUsePlugin(
             MobileUsePresentedExecutor(
                 executor,
                 { presentationResource?.borrow() },
-                retainsMobileUseOverlay(toolName),
+                { call -> retainsMobileUseOverlay(toolName, call.args) },
                 backgroundDisplay = permissionCenter::backgroundSelected,
             ) { call ->
                 permissionCenter.admissionError(call)
@@ -252,14 +252,24 @@ class MobileUsePlugin(
     ): UserScope? =
         if (enabled() && contracts.containsName(toolName) && conversationId != null) {
             permissionCenter
-                .availableConversationGrant(
-                    conversationId,
-                    com.hilex.extensions.mobileuse.tools.AutomationEnablement
-                        .capabilityFor(toolName),
-                )?.scope
+                .conversationGrant(conversationId)
+                ?.takeIf { grant ->
+                    com.hilex.extensions.mobileuse.tools.AutomationEnablement.available(toolName) {
+                        permissionCenter.supportsGrantCapability(grant, it)
+                    }
+                }?.scope
         } else {
             null
         }
+
+    fun screenViews(sessionId: String): List<String> {
+        val grant = permissionCenter.conversationGrant(sessionId) ?: return emptyList()
+        return com.hilex.extensions.mobileuse.tools.AutomationEnablement.screenViews
+            .filterValues {
+                permissionCenter.supportsGrantCapability(grant, it)
+            }.keys
+            .toList()
+    }
 
     companion object {
         const val PLUGIN_ID = "mobile-use"

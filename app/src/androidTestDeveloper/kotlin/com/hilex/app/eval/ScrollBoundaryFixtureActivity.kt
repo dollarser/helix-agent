@@ -77,14 +77,7 @@ class ScrollBoundaryFixtureActivity : Activity() {
         grid.columnCount = 5
         var index = 0
         while (index < 40) {
-            val label = TextView(this)
-            label.text = "Preview $index"
-            label.contentDescription = "Preview label $index"
-            label.textSize = 10f
-            if (intent.getBooleanExtra("waitScopeTargets", false) && index < 2) {
-                label.text = "Wait duplicate target"
-                label.setOnClickListener { label.text = "Unexpected wait click" }
-            }
+            val label = previewLabel(index)
             val params = android.widget.GridLayout.LayoutParams()
             params.width = 0
             params.height = 60
@@ -115,5 +108,33 @@ class ScrollBoundaryFixtureActivity : Activity() {
             )
         }
         parent.addView(grid, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun previewLabel(index: Int): TextView {
+        val label = TextView(this)
+        label.text = "Preview $index"
+        label.contentDescription = "Preview label $index"
+        label.textSize = 10f
+        if (intent.getBooleanExtra("waitScopeTargets", false) && index < 2) {
+            label.text = "Wait duplicate target"
+            label.setOnClickListener { label.text = "Unexpected wait click" }
+        }
+        if (intent.getBooleanExtra("fileTargets", false) && index in 2..3) {
+            label.text = if (index == 2) "electronic_dance.mp3" else "1oI7_electronic_dance.mp3"
+            label.setOnLongClickListener {
+                label.text = "Selected: " + label.text
+                true
+            }
+        }
+        if (intent.getBooleanExtra("incompleteCapture", false) && index == 4) {
+            // A real accessibility field exceeding the capture budget, not a mocked failure status.
+            label.contentDescription =
+                java.lang
+                    .StringBuilder()
+                    .apply {
+                        for (i in 0 until 512) append('x')
+                    }.toString()
+        }
+        return label
     }
 }

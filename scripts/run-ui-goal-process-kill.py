@@ -42,24 +42,24 @@ class Fixture(ModelFixture):
             type(self).model_requests += 1
         results = [m for m in request.get('messages', []) if m.get('role') == 'tool']
         if not results:
-            tool, args = 'tools_search', {'query': 'ui_snapshot'}
+            tool, args = 'tools_search', {'query': 'mobile_screen'}
         elif results[-1].get('tool_call_id') == 'ui-goal-tools-search-snapshot':
-            tool, args = 'ui_snapshot', {}
-        elif results[-1].get('tool_call_id') == 'ui-goal-ui-snapshot':
+            tool, args = 'mobile_screen', {}
+        elif results[-1].get('tool_call_id') == 'ui-goal-mobile-screen':
             assert find_button(results[-1].get('content')) is not None, 'No synthetic button in actual snapshot'
-            tool, args = 'tools_search', {'query': 'ui_click'}
+            tool, args = 'tools_search', {'query': 'mobile_click'}
         else:
             self.result_path.write_text(json.dumps(results[-1], indent=2))
-            if results[-1].get('tool_call_id') == 'ui-goal-ui-click':
+            if results[-1].get('tool_call_id') == 'ui-goal-mobile-click':
                 type(self).backfills += 1
                 self.backfill_seen.set()
                 self.release.wait(90)
                 return
-            snapshot = next(m for m in results if m.get('tool_call_id') == 'ui-goal-ui-snapshot')
+            snapshot = next(m for m in results if m.get('tool_call_id') == 'ui-goal-mobile-screen')
             node = find_button(snapshot.get('content'))
             assert node is not None, 'Snapshot did not contain the synthetic button'
-            tool, args = 'ui_click', {'token': node['token']}
-        suffix = '-snapshot' if tool == 'tools_search' and args['query'] == 'ui_snapshot' else '-click' if tool == 'tools_search' else ''
+            tool, args = 'mobile_click', {'target': {'ref': node['ref']}}
+        suffix = '-snapshot' if tool == 'tools_search' and args['query'] == 'mobile_screen' else '-click' if tool == 'tools_search' else ''
         delta = {'tool_calls': [{'id': 'ui-goal-' + tool.replace('_', '-') + suffix, 'index': 0, 'type': 'function',
                                 'function': {'name': tool, 'arguments': json.dumps(args)}}]}
         chunks = [{'id': 'fixture', 'object': 'chat.completion.chunk', 'choices': [
@@ -73,11 +73,11 @@ class Fixture(ModelFixture):
 def find_button(value):
     if isinstance(value, str):
         try:
-            return find_button(json.loads(value.removeprefix("[SUCCEEDED] ")))
+            return find_button(json.loads(value.removeprefix("[SUCCEEDED] ").split("\nDelivery facts:", 1)[0]))
         except json.JSONDecodeError:
             return None
     if isinstance(value, dict):
-        if str(value.get('text', '')).casefold() == 'fixture click' and 'token' in value:
+        if str(value.get('text', '')).casefold() == 'fixture click' and 'ref' in value:
             return value
         value = list(value.values())
     if isinstance(value, list):
@@ -191,7 +191,7 @@ def main():
         assert clicks(base) == 1, 'UI action replayed'
         result = dict(serial=args.serial, unsettled=Fixture.unsettled, installedApks=hashes, records=records,
                       modelRequests=before, backfillRequests=Fixture.backfills, uiClicks=clicks(base),
-                      scope=('Production action held after execution before result settlement' if Fixture.unsettled else 'Production Goal/ui_click with durable synthetic UI click counter and held model backfill'))
+                      scope=('Production action held after execution before result settlement' if Fixture.unsettled else 'Production Goal/mobile_click with durable synthetic UI click counter and held model backfill'))
     finally:
         for key, value in [('enabled_accessibility_services', old_services), ('accessibility_enabled', old_enabled)]:
             command = ['delete', 'secure', key] if value in ('null', '') else ['put', 'secure', key, value]

@@ -20,9 +20,9 @@ class MobileUseToolDiscoveryTest {
         search.copy(
             name = ToolName("ui_screenshot"),
             origin = origin,
-            discoveryCompanions = setOf(ToolName("ui_device")),
+            discoveryCompanions = setOf(ToolName("mobile_screen")),
         )
-    private val device = search.copy(name = ToolName("ui_device"), origin = origin)
+    private val device = search.copy(name = ToolName("mobile_screen"), origin = origin)
 
     init {
         listOf(screenshot, device).forEach { descriptor ->

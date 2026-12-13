@@ -18,20 +18,45 @@ internal class OriginalTargetSelection {
     private val tokens = mutableMapOf<String, Pair<String, String>>()
 
     fun record(call: OriginalCallFact) {
-        if (call.verified && call.owner == WorkflowReviewTarget.owner && call.name == "ui_snapshot") {
-            rememberSnapshot(call.body())
-        }
+        updateTokenBindings(call)
         if (call.verified && completedRead(call)) {
             outstanding.remove(call.name to call.args.filterObservationArgs(call.name))
         }
-        if (!call.eligible) return
         val observation =
             when (call.owner) {
-                WorkflowReviewTarget.builtIn -> fileObservation(call)
-                WorkflowReviewTarget.owner -> uiObservation(call)
-                else -> null
+                WorkflowReviewTarget.builtIn -> {
+                    if (call.eligible) fileObservation(call) else null
+                }
+
+                WorkflowReviewTarget.owner -> {
+                    val target = if (call.eligible) uiObservation(call) else null
+                    if (call.name == "ui_set_text") tokens.clear()
+                    target
+                }
+
+                else -> {
+                    null
+                }
             } ?: return
         outstanding[observation] = OriginalInspectionTarget(call.id, call.state, observation.first, observation.second)
+    }
+
+    private fun updateTokenBindings(call: OriginalCallFact) {
+        if (call.owner == WorkflowReviewTarget.owner) {
+            when (call.name) {
+                "mobile_screen" -> {
+                    if (call.args["view"] in setOf(null, JsonPrimitive("tree"))) {
+                        rememberSnapshot(if (call.verified) call.body() else null)
+                    }
+                }
+
+                "mobile_find", "ui_wait", "mobile_click", "mobile_long_press", "ui_gesture", "ui_scroll",
+                "ui_back", "ui_home", "ui_system", "ui_launch", "ui_ime_enter", "ui_set_progress",
+                -> {
+                    tokens.clear()
+                }
+            }
+        }
     }
 
     private fun completedRead(call: OriginalCallFact): Boolean =
@@ -41,8 +66,12 @@ internal class OriginalTargetSelection {
             }
 
             WorkflowReviewTarget.owner -> {
-                call.name == "ui_find" &&
-                    call.body()?.string("status") in setOf("FOUND", "NOT_FOUND")
+                call.name == "mobile_find" && call.body()?.let {
+                    it.string("status") == "FOUND" || (
+                        it.string("status") == "NOT_FOUND" &&
+                            it["captureComplete"] == JsonPrimitive(true) && it["hasMoreResults"] == JsonPrimitive(false)
+                    )
+                } == true
             }
 
             else -> {
@@ -93,22 +122,27 @@ internal class OriginalTargetSelection {
         val value = call.args.string("text") ?: return null
         if (ForbiddenContentGuard.reasonFor(value) != null) return null
         val (pkg, viewId) = tokens[call.args.string("token")] ?: return null
-        return "ui_find" to
+        return "mobile_find" to
             buildJsonObject {
-                put("packageName", pkg)
-                put("viewId", viewId)
+                put(
+                    "selector",
+                    buildJsonObject {
+                        put("package", pkg)
+                        put("resourceId", viewId)
+                    },
+                )
             }
     }
 
     private fun rememberSnapshot(body: JsonObject?) {
         tokens.clear()
-        if (body?.string("status") != "SUCCESS") return
+        if (body?.string("view") != "tree" || body.string("status") != "SUCCESS") return
         val pkg = body.string("packageName") ?: return
         val nodes = (body["nodes"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-        val counts = nodes.groupingBy { it.string("viewId") }.eachCount()
+        val counts = nodes.groupingBy { it.string("resourceId") }.eachCount()
         nodes.forEach { node ->
             val token = node.string("token")
-            val view = node.string("viewId")
+            val view = node.string("resourceId")
             val readable = node["editable"] == JsonPrimitive(true) && node["redacted"] != JsonPrimitive(true)
             if (!token.isNullOrBlank() && !view.isNullOrBlank()) {
                 if (!readable || counts[view] != 1) return@forEach

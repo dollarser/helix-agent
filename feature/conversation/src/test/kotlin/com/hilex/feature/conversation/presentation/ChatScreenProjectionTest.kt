@@ -98,7 +98,7 @@ class ChatScreenProjectionTest {
             ConversationToolSnapshot(
                 "older",
                 "timeout",
-                "ui_snapshot",
+                "mobile_screen",
                 null,
                 "{}",
                 "NEEDS_REVIEW",
@@ -206,10 +206,10 @@ class ChatScreenProjectionTest {
         val readOnly = "MOBILE_USE_TIMEOUT_READ_ONLY: backend diagnostics"
         val beforeDispatch = "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH"
         val uncertain = "MOBILE_USE_TIMEOUT_UNCERTAIN"
-        assertEquals(R.string.tool_timeout_read_only, reason("ui_find", "FAILED", readOnly))
+        assertEquals(R.string.tool_timeout_read_only, reason("mobile_find", "FAILED", readOnly))
         assertEquals(R.string.tool_timeout_before_dispatch, reason("ui_ime_enter", "FAILED", beforeDispatch))
-        assertEquals(R.string.tool_timeout_uncertain, reason("ui_click", "NEEDS_REVIEW", uncertain))
-        assertEquals(R.string.tool_timeout_uncertain, reason("ui_find", "NEEDS_REVIEW", readOnly))
+        assertEquals(R.string.tool_timeout_uncertain, reason("mobile_click", "NEEDS_REVIEW", uncertain))
+        assertEquals(R.string.tool_timeout_uncertain, reason("mobile_find", "NEEDS_REVIEW", readOnly))
         assertEquals(R.string.tool_timeout_image_unpublished, reason("ui_screenshot", "FAILED", beforeDispatch))
         assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", uncertain))
         assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", beforeDispatch))

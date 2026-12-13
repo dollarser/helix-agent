@@ -63,8 +63,9 @@ internal class WorkspaceToolImagePublisher(
                 null
             }
         check(visual?.registeredScreenCapture != true) { "Preparation cannot assert screen registration" }
+        val screenImage = isNativeScreenImageRequest(call.toolName, call.args)
         val publishedVisual =
-            if (call.toolName == "ui_screenshot" && visual != null && !acquisitionScopeRef.isNullOrBlank()) {
+            if (screenImage && visual != null && !acquisitionScopeRef.isNullOrBlank()) {
                 registerScreenImage(call, visual, acquisitionScopeRef, written.record.sha256)
                 visual.copy(registeredScreenCapture = true)
             } else {

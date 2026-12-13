@@ -11,6 +11,7 @@ import com.hilex.extensions.mobileuse.automation.PrivilegedGestureReason
 internal data class PrivilegedGestureReply(
     val status: String,
     val reason: PrivilegedGestureReason?,
+    val dispatchedTarget: com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget? = null,
 ) {
     fun writeReason(reply: Parcel) = reply.writeString(reason?.name)
 
@@ -19,7 +20,7 @@ internal data class PrivilegedGestureReply(
             reply: Parcel,
             status: String,
         ): AutomationActionResult {
-            val raw = reply.readString()
+            val raw = if (reply.dataAvail() > 0) reply.readString() else null
             val reason =
                 PrivilegedGestureReason.entries.firstOrNull {
                     it.name == raw &&
@@ -48,16 +49,20 @@ internal class PrivilegedGestureExecution(
                 screen::gestureDisplay,
                 screen::windows,
             )
+        var dispatchedTarget: com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget? = null
         val status =
             PrivilegedGestureRunner(
                 now = SystemClock::uptimeMillis,
                 sleep = SystemClock::sleep,
                 allowed = allowed,
                 ready = guard::ready,
-                inject = { step, downTime -> inject(step.action, step.touches, downTime) },
+                inject = { step, downTime ->
+                    if (step.action == MotionEvent.ACTION_DOWN) dispatchedTarget = guard.pressTarget
+                    inject(step.action, step.touches, downTime)
+                },
                 refusal = { guard.refusal },
             ).execute(privilegedGesturePlan(request.strokes))
-        return PrivilegedGestureReply(status, guard.reason)
+        return PrivilegedGestureReply(status, guard.reason, dispatchedTarget)
     }
 
     private fun inject(

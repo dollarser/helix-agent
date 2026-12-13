@@ -35,7 +35,7 @@ class MobilePostActionPreviewDeviceTest {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 )
                 fixture.await("bottom edge with dense visible content") {
-                    session.output("ui_snapshot")["nodes"]?.jsonArray?.any {
+                    session.output("mobile_screen")["nodes"]?.jsonArray?.any {
                         it.jsonObject["text"]?.jsonPrimitive?.content == "y=3500;calls=0"
                     } == true
                 }
@@ -55,8 +55,10 @@ class MobilePostActionPreviewDeviceTest {
         val scroll =
             session
                 .output(
-                    "ui_find",
-                    fixture.json("""{"contentDescription":"Boundary scroll target","scrollable":true}"""),
+                    "mobile_find",
+                    fixture.json(
+                        """{"selector":{"description":"Boundary scroll target","state":{"scrollable":true}}}""",
+                    ),
                 ).getValue("nodes")
                 .jsonArray
                 .single()
@@ -78,16 +80,16 @@ class MobilePostActionPreviewDeviceTest {
             result
                 .getValue("nextObservation")
                 .jsonPrimitive.content
-                .contains("ui_snapshot"),
+                .contains("mobile_screen"),
         )
-        val wider = session.output("ui_snapshot")
+        val wider = session.output("mobile_screen")
         evidence.put("wider", JSONObject(wider.toString()))
         assertTrue(wider.getValue("nodes").jsonArray.size > 32)
         assertEquals(
             wider.getValue("nodes").jsonArray.size,
             wider.getValue("returnedNodeCount").jsonPrimitive.int,
         )
-        val found = session.output("ui_find", fixture.json("""{"contentDescription":"Preview label 39"}"""))
+        val found = session.output("mobile_find", fixture.json("""{"selector":{"description":"Preview label 39"}}"""))
         evidence.put("target", JSONObject(found.toString()))
         assertEquals(1, found.getValue("nodes").jsonArray.size)
     }

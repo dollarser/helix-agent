@@ -9,9 +9,11 @@ import com.hilex.app.HelixApplication
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -67,7 +69,7 @@ class MobileLongPressDeviceTest {
         LongPressReferenceInput.openFixtureDirectory()
         var snapshot: JsonObject? = null
         fixture.await("DocumentsUI file after folder navigation") {
-            snapshot = session.output("ui_snapshot")
+            snapshot = session.output("mobile_screen")
             snapshot?.get("nodes")?.jsonArray?.any {
                 it.jsonObject["text"]?.jsonPrimitive?.content == "helix_long_press_fixture.jpg"
             } == true
@@ -82,7 +84,15 @@ class MobileLongPressDeviceTest {
     ): JSONObject {
         val nodes = prepareDocument(session).getValue("nodes").jsonArray.map { it.jsonObject }
         val label = nodes.single { it["text"]?.jsonPrimitive?.content == "helix_long_press_fixture.jpg" }
-        val target = if (duration == 700) label else nodes.single { it["token"] == label["clickTargetToken"] }
+        val target =
+            if (duration == 700) {
+                label
+            } else {
+                nodes.single { node ->
+                    node["resourceId"]?.jsonPrimitive?.content == "com.google.android.documentsui:id/item_root" &&
+                        node.screenRect().contains(label.screenRect())
+                }
+            }
         val bounds = target.getValue("bounds").jsonObject
 
         fun coordinate(key: String) =
@@ -100,7 +110,7 @@ class MobileLongPressDeviceTest {
         val result = session.output("ui_gesture", fixture.json(gesture))
         val expectation = """{"condition":"present","text":"selected","match":"contains","timeoutMillis":1000}"""
         val wait = session.output("ui_wait", fixture.json(expectation))
-        val after = session.output("ui_snapshot")
+        val after = session.output("mobile_screen")
         return JSONObject()
             .put("durationMillis", duration)
             .put("x", x)
@@ -114,7 +124,7 @@ class MobileLongPressDeviceTest {
         MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
             observeDevice(session)
             SystemClock.sleep(1000)
-            val snapshot = session.output("ui_snapshot")
+            val snapshot = session.output("mobile_screen")
             File(app.filesDir, "mobile-long-press-evidence/semantic-before.json").writeText(snapshot.toString())
             assertTrue(
                 snapshot.getValue("nodes").jsonArray.none {
@@ -123,11 +133,11 @@ class MobileLongPressDeviceTest {
             )
             val target =
                 snapshot.getValue("nodes").jsonArray.map { it.jsonObject }.single {
-                    it["viewId"]?.jsonPrimitive?.content == "com.google.android.documentsui:id/item_root"
+                    it["resourceId"]?.jsonPrimitive?.content == "com.google.android.documentsui:id/item_root"
                 }
             assertEquals("true", target["longClickable"]?.jsonPrimitive?.content)
-            val token = target.getValue("token").jsonPrimitive.content
-            val action = session.output("ui_long_click", fixture.json("""{"token":"$token"}"""))
+            val token = target.getValue("ref").jsonPrimitive.content
+            val action = session.output("mobile_long_press", fixture.json("""{"target":{"ref":"$token"}}"""))
             val expectation = """{"condition":"present","text":"1 selected","match":"exact","timeoutMillis":3000}"""
             val wait = session.output("ui_wait", fixture.json(expectation))
             val evidence =
@@ -141,13 +151,50 @@ class MobileLongPressDeviceTest {
         }
     }
 
+    private fun JsonObject.screenRect(): android.graphics.Rect {
+        val bounds = getValue("bounds").jsonObject
+
+        fun edge(key: String) =
+            bounds
+                .getValue(key)
+                .jsonPrimitive.content
+                .toInt()
+        return android.graphics.Rect(edge("left"), edge("top"), edge("right"), edge("bottom"))
+    }
+
     private fun observeDevice(session: MobileInteractionSession): JsonObject {
         var observed: JsonObject? = null
         fixture.await("read-only device target ready") {
-            observed = session.output("ui_device")
+            observed = session.output("mobile_screen", buildJsonObject { put("view", "summary") })
             observed?.get("frame") != null
         }
         return checkNotNull(observed)
+    }
+
+    @Test fun physicalPointClickAndLongPressReachDistinctNativeCallbacks() {
+        require(InstrumentationRegistry.getArguments().getString("helixLongPress") == "true")
+        OwnedAccessibilityBackend(app).use { backend ->
+            kotlinx.coroutines.runBlocking {
+                app.runtimeRecoveryReady.await()
+                backend.connectForMobileTools()
+            }
+            MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+                fixture.launch()
+                fixture.change("reset-touch")
+                fixture.await("touch counters cleared") {
+                    fixture.number("semanticClicks") == 0.0 && fixture.number("longPresses") == 0.0
+                }
+                val x = fixture.number("bx").toInt()
+                val y = fixture.number("by").toInt()
+                val target = fixture.json("""{"target":{"point":{"x":$x,"y":$y}}}""")
+                session.output("mobile_click", target)
+                fixture.await("native click") { fixture.number("semanticClicks") == 1.0 }
+                observeDevice(session)
+                session.output("mobile_long_press", target)
+                fixture.await("native long click") { fixture.number("longPresses") == 1.0 }
+                assertEquals(1.0, fixture.number("semanticClicks"), 0.0)
+            }
+        }
     }
 
     @Test fun accessibilityHoldReachesNativeLongClick() {

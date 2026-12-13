@@ -216,7 +216,7 @@ internal class ShizukuHierarchy : AutoCloseable {
     fun gestureDisplay(): GestureDisplay {
         val display = display()
         val size = android.graphics.Point().also { display.getRealSize(it) }
-        return GestureDisplay(display.displayId, size.x, size.y, display.rotation)
+        return GestureDisplay(display.displayId, size.x, size.y, display.rotation, displaySession)
     }
 
     @android.annotation.SuppressLint("PrivateApi") // Same shell/root-only platform bridge as connect().

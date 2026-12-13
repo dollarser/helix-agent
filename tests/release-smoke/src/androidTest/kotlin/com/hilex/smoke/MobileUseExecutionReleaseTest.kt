@@ -195,7 +195,7 @@ class MobileUseExecutionReleaseTest {
             database.call("r8-stale-fresh").startsWith("COMPLETED|SUCCEEDED|")
         }
         val rejected = database.call("r8-stale-old")
-        assertTrue("Old token must be unknown: $rejected", rejected.contains("TOKEN_UNKNOWN"))
+        assertTrue("Old ref must be stale: $rejected", rejected.contains("STALE_REF"))
         assertEquals(1, ReleaseFixtureState.clicks.get())
         assertEquals(1, database.count("r8-stale-old"))
         assertEquals(1, database.count("r8-stale-fresh"))

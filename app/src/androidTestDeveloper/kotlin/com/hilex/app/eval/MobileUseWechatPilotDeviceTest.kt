@@ -73,7 +73,7 @@ class MobileUseWechatPilotDeviceTest {
 
                 exposed = exposedEvaluationTools(container, AgentMode.ACT)
                 check("device_open_url" in exposed) { "device_open_url missing from active Mobile Use surface" }
-                check("ui_snapshot" in exposed && "tools_search" in exposed) { "Mobile Use discovery is unavailable" }
+                check("mobile_screen" in exposed && "tools_search" in exposed) { "Mobile Use discovery is unavailable" }
                 check(
                     container.toolPipeline.registry
                         .all()
@@ -152,7 +152,7 @@ class MobileUseWechatPilotDeviceTest {
                             JsonArray(
                                 container.toolPipeline.registry
                                     .all()
-                                    .filter { it.name.value.startsWith("ui_") }
+                                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
                                     .map { JsonPrimitive(it.name.value) },
                             ),
                         )
@@ -177,7 +177,7 @@ class MobileUseWechatPilotDeviceTest {
         while (
             container.chatService.screen.value.openSessionId != session ||
             com.hilex.app.automation.AutomationModule
-                .scopeFor("ui_snapshot", session) == null
+                .scopeFor("mobile_screen", session) == null
         ) {
             check(SystemClock.elapsedRealtime() < deadline) { "Mobile Use projection did not converge" }
             Thread.sleep(50)

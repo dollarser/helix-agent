@@ -10,9 +10,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -36,27 +38,30 @@ class MobileSelectionMenuDeviceTest {
         try {
             MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
                 prepareFolder()
-                session.output("ui_device")
+                session.output("mobile_screen", buildJsonObject { put("view", "summary") })
                 SystemClock.sleep(1000)
-                val snapshot = session.output("ui_snapshot")
+                val snapshot = session.output("mobile_screen")
                 report.put("before", JSONObject(snapshot.toString()))
                 val nodes = snapshot.getValue("nodes").jsonArray.map { it.jsonObject }
                 val label =
                     nodes.first {
-                        it["text"]?.jsonPrimitive?.content?.startsWith("helix_menu_") == true && it["longClick"] != null
+                        it["text"]?.jsonPrimitive?.content?.startsWith("helix_menu_") == true &&
+                            it["actions"]?.jsonArray?.any { action ->
+                                action.jsonPrimitive.content ==
+                                    "mobile_long_press"
+                            } ==
+                            true
                     }
-                val longClick = label.getValue("longClick").jsonObject
-                assertEquals("ui_long_click", longClick.getValue("tool").jsonPrimitive.content)
-                val token = longClick.getValue("token").jsonPrimitive.content
+                val token = label.getValue("ref").jsonPrimitive.content
                 val action =
                     session.output(
-                        longClick.getValue("tool").jsonPrimitive.content,
-                        fixture.json("""{"token":"$token"}"""),
+                        "mobile_long_press",
+                        fixture.json("""{"target":{"ref":"$token"}}"""),
                     )
                 report.put("longClick", JSONObject(action.toString()))
                 SystemClock.sleep(1000)
                 report.put("rawSelected", inspect())
-                val selected = session.output("ui_snapshot")
+                val selected = session.output("mobile_screen")
                 report.put("selected", JSONObject(selected.toString()))
                 assertTrue(
                     selected
@@ -76,10 +81,15 @@ class MobileSelectionMenuDeviceTest {
         session: MobileInteractionSession,
         report: JSONObject,
     ) {
-        val query = """{"contentDescription":"More options","clickable":true,"match":"exact"}"""
-        val found = session.output("ui_find", fixture.json(query))
+        val query = """{"selector":{"description":"More options","state":{"clickable":true},"match":"exact"}}"""
+        val found = session.output("mobile_find", fixture.json(query))
         report.put("menuTarget", JSONObject(found.toString()))
-        assertEquals("true", found.getValue("ambiguous").jsonPrimitive.content)
+        assertTrue(
+            found
+                .getValue("observedMatches")
+                .jsonPrimitive.content
+                .toInt() > 1,
+        )
         val menu =
             found.getValue("nodes").jsonArray.map { it.jsonObject }.single { node ->
                 node["ancestorContexts"]?.jsonArray?.any { context ->
@@ -89,12 +99,12 @@ class MobileSelectionMenuDeviceTest {
                         .any { it.jsonPrimitive.content == "1 selected" }
                 } == true
             }
-        val token = menu.getValue("token").jsonPrimitive.content
-        val action = session.output("ui_click", fixture.json("""{"token":"$token"}"""))
+        val token = menu.getValue("ref").jsonPrimitive.content
+        val action = session.output("mobile_click", fixture.json("""{"target":{"ref":"$token"}}"""))
         report.put("menuClick", JSONObject(action.toString()))
         val expected = """{"condition":"present","text":"Move to","match":"contains","timeoutMillis":3000}"""
         val wait = session.output("ui_wait", fixture.json(expected))
-        report.put("menu", JSONObject(session.output("ui_snapshot").toString()))
+        report.put("menu", JSONObject(session.output("mobile_screen").toString()))
         report.put("wait", JSONObject(wait.toString()))
         assertEquals("FOUND", wait.getValue("status").jsonPrimitive.content)
         assertTrue(

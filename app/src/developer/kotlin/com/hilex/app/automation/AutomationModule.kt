@@ -2,7 +2,9 @@ package com.hilex.app.automation
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import com.hilex.app.agent.WorkflowReviewTarget
 import com.hilex.app.diagnostics.BackgroundDisplayDiagnostics
+import com.hilex.core.model.AgentMode
 import com.hilex.core.policy.UserScope
 import com.hilex.extensions.mobileuse.MobileUsePlugin
 import com.hilex.extensions.mobileuse.MobileWorkflowFiles
@@ -17,6 +19,11 @@ import com.hilex.tools.android.LaunchResult
 import com.hilex.tools.android.NavigationReceipt
 import com.hilex.tools.android.RoutedNavigation
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** Flavor-local adapter for plugin configuration and device grants; conversation selection lives in the catalog. */
 @Suppress("TooManyFunctions") // One flavor-local Mobile Use composition/configuration adapter.
@@ -250,6 +257,42 @@ internal object AutomationModule {
     fun workflowFile(call: com.hilex.tools.framework.ExecutableToolCall): com.hilex.tools.framework.ToolExecutorResult =
         appContext?.let { MobileWorkflowFiles(it.noBackupFilesDir, ::workflowSelectionId).execute(call) }
             ?: ToolExecutorResult.Failed("WORKFLOW_TARGET_NOT_AUTHORIZED", sideEffectFree = true)
+
+    object ScreenSchema {
+        fun project(
+            sessionId: String,
+            mode: AgentMode,
+            schema: com.hilex.core.model.ModelToolSchema,
+        ): com.hilex.core.model.ModelToolSchema {
+            if (schema.name.value != "mobile_screen" ||
+                schema.bindingRef?.owner != WorkflowReviewTarget.owner
+            ) {
+                return schema
+            }
+            val permitsImages = mode in setOf(AgentMode.ACT, AgentMode.GOAL)
+            val views = runtime?.screenViews(sessionId).orEmpty().filter { it != "image" || permitsImages }
+            val original = Json.parseToJsonElement(schema.inputSchemaJson).jsonObject
+            val props = original.getValue("properties").jsonObject
+            val view =
+                props.getValue("view").jsonObject.filterKeys { it != "default" || "tree" in views } +
+                    ("enum" to JsonArray(views.map(::JsonPrimitive)))
+            val fields = props.filterKeys { it != "limit" || "tree" in views } + ("view" to JsonObject(view))
+            val input = (original + ("properties" to JsonObject(fields))).toMutableMap()
+            if ("tree" !in views) input["required"] = JsonArray(listOf(JsonPrimitive("view")))
+            val usage =
+                if ("image" in views) {
+                    " For one screenshot use mobile_screen({\"view\":\"image\"}); use only attached pixels."
+                } else {
+                    ""
+                }
+            return schema.copy(
+                description =
+                    "Available views: ${views.joinToString().ifEmpty { "none" }}. " +
+                        "Tree returns fresh node refs; summary reports window and capabilities.$usage",
+                inputSchemaJson = JsonObject(input).toString(),
+            )
+        }
+    }
 
     fun scopeFor(
         toolName: String?,

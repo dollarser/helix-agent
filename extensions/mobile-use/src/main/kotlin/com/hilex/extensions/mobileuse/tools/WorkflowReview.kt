@@ -32,7 +32,7 @@ private fun observedOffer(
             it == path || it.substringBeforeLast('/') == path
         }
     val eligible =
-        authorized && !attempted && pkg in actionPackages(calls.filter { it.name in DOCUMENT_EVIDENCE_TOOLS })
+        authorized && !attempted && pkg in actionPackages(calls, documentOnly = true)
     return if (eligible) documentOffer(path, reads.last { it.first == path }.second) else null
 }
 

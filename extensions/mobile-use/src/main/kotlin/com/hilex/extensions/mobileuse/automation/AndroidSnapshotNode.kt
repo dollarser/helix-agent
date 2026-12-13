@@ -45,6 +45,7 @@ internal class AndroidSnapshotNode(
         get() = node.isEnabled
     override val visibleToUser: Boolean
         get() = node.isVisibleToUser
+    override val selected: Boolean get() = node.isSelected
     override val checkable: Boolean
         get() = node.isCheckable
     override val checked: Boolean

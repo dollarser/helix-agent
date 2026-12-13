@@ -101,7 +101,7 @@ internal object AutomationNodeJson {
         index: Map<String, AutomationSnapshotNode>,
     ) = automationLongClickTargetToken(node, index).takeIf(String::isNotEmpty)?.let { token ->
         buildJsonObject {
-            put("tool", JsonPrimitive(AutomationTools.LONG_CLICK))
+            put("tool", JsonPrimitive(AutomationTools.LONG_PRESS))
             put("token", JsonPrimitive(token))
         }
     }

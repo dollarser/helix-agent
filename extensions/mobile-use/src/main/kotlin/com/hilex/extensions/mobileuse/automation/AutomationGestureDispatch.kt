@@ -17,22 +17,13 @@ internal class AutomationGestureDispatch(
 
     @Suppress("ReturnCount") // Pre-dispatch refusals and uncertain post-dispatch outcomes are distinct.
     fun execute(
-        frame: AutomationFrame,
+        displayId: Int,
         session: ActiveAutomationSession,
         strokes: List<AutomationStroke>,
         call: ExecutableToolCall,
-        currentTarget: () -> AutomationDisplayTarget?,
-        permittedWindows: () -> Boolean,
-        consumeFrame: () -> Boolean,
+        admit: (ActiveAutomationSession) -> AutomationActionStatus?,
     ): AutomationActionResult {
-        validateAutomationGesture(
-            strokes,
-            frame.target,
-            session.scope.allApplications && session.scope.deniedPackages.isEmpty(),
-            GestureDescription.getMaxStrokeCount(),
-            GestureDescription.getMaxGestureDuration(),
-        )
-        val gesture = build(frame.target.displayId, strokes)
+        val gesture = build(displayId, strokes)
         if (!callIsActive(call)) return notDispatched()
         val ticket = inFlight.acquire(AutomationRuntimePresentationFactory.borrow()) ?: return notDispatched()
         val presentation = service.runtimePresentation
@@ -45,11 +36,13 @@ internal class AutomationGestureDispatch(
         val pending = PendingAutomationResult<AutomationActionResult>()
         val finishPhysicalOperation = { inFlight.release(ticket) }
         val callback = callback(pending, finishPhysicalOperation)
+        var refusal: AutomationActionStatus? = null
         var entered = false
         try {
             val accepted =
                 AutomationServiceController.withDeviceLease(session.id, mutation = true) { _, current ->
-                    if (!canDispatch(call, frame, current, currentTarget, permittedWindows) || !consumeFrame()) {
+                    refusal = if (callIsActive(call)) admit(current) else AutomationActionStatus.ACTION_NOT_DISPATCHED
+                    if (refusal != null) {
                         false
                     } else {
                         entered = true
@@ -58,7 +51,7 @@ internal class AutomationGestureDispatch(
                 } == true
             if (!accepted) {
                 finishPhysicalOperation()
-                return notDispatched()
+                return AutomationActionResult(refusal ?: AutomationActionStatus.ACTION_NOT_DISPATCHED)
             }
             // Android cancellation may happen after partial motion. Never silently replay it.
             return pending.await(call) ?: AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
@@ -77,16 +70,6 @@ internal class AutomationGestureDispatch(
             pending.abandon()
         }
     }
-
-    private fun canDispatch(
-        call: ExecutableToolCall,
-        frame: AutomationFrame,
-        session: ActiveAutomationSession,
-        currentTarget: () -> AutomationDisplayTarget?,
-        permittedWindows: () -> Boolean,
-    ): Boolean =
-        callIsActive(call) && currentTarget() == frame.target &&
-            session.scope.permitsPackage(frame.target.packageName) && permittedWindows()
 
     private fun callback(
         pending: PendingAutomationResult<AutomationActionResult>,

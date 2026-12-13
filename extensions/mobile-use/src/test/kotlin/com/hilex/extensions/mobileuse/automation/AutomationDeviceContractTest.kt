@@ -191,7 +191,7 @@ class AutomationDeviceContractTest {
     private fun call(deadline: Instant) =
         ExecutableToolCall(
             "call",
-            "ui_screenshot",
+            "mobile_screen",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,

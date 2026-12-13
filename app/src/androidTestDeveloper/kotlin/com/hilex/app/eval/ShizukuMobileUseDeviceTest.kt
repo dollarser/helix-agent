@@ -67,7 +67,7 @@ class ShizukuMobileUseDeviceTest {
             com.hilex.app.eval
                 .selectMobileUseForTest(session, emptySet(), wholePhone = true)
             if (rootMode) awaitStableInstaller(session, installerPackage)
-            val descriptor = requireNotNull(container.toolPipeline.resolveLatest("ui_click_match"))
+            val descriptor = requireNotNull(container.toolPipeline.resolveLatest("mobile_click"))
 
             fun request(
                 id: String,
@@ -76,13 +76,26 @@ class ShizukuMobileUseDeviceTest {
                 toolCallId = "$session-$id",
                 turnId = turn,
                 sessionId = session,
-                toolName = ToolName("ui_click_match"),
+                toolName = ToolName("mobile_click"),
                 toolVersion = descriptor.version,
                 args =
                     buildJsonObject {
-                        put("packageName", installerPackage)
-                        put("viewId", if (rootMode) "$installerPackage:id/button1" else "android:id/button1")
-                        put("text", text)
+                        put(
+                            "target",
+                            buildJsonObject {
+                                put(
+                                    "selector",
+                                    buildJsonObject {
+                                        put("package", installerPackage)
+                                        put(
+                                            "resourceId",
+                                            if (rootMode) "$installerPackage:id/button1" else "android:id/button1",
+                                        )
+                                        put("text", text)
+                                    },
+                                )
+                            },
+                        )
                     },
                 mode = AgentMode.ACT,
                 profile = SafetyProfile.ADVANCED,
@@ -167,9 +180,9 @@ class ShizukuMobileUseDeviceTest {
         val call =
             com.hilex.tools.framework.ExecutableToolCall(
                 "observe-installer",
-                "ui_device",
-                "3",
-                buildJsonObject {},
+                "mobile_screen",
+                "1",
+                buildJsonObject { put("view", "summary") },
                 ExecutionTargetType.LOCAL_ANDROID,
                 java.time.Instant
                     .now()

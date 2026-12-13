@@ -149,7 +149,12 @@ class MarketplaceReuseModelDeviceTest {
         for (tool in listOf("skills_read", "tools_search", actualMcpName)) {
             assertTrue("Missing $tool", calls.any { it.name == tool && it.state == "COMPLETED" })
         }
-        assertTrue(calls.none { it.name.startsWith("mcp__") || it.name.startsWith("ui_") })
+        assertTrue(
+            calls.none {
+                it.name.startsWith("mcp__") ||
+                    (it.name.startsWith("ui_") || it.name.startsWith("mobile_"))
+            },
+        )
     }
 
     private fun verifyFinalAnswer(

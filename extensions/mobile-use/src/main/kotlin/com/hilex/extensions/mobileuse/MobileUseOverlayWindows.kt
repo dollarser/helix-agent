@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.plugin.PluginTaskApproval
 
 /** A content-sized trusted control window; outside touches go directly to the underlying app. */
@@ -308,11 +309,22 @@ internal class MobileUseOverlayWindows(
     }
 
     fun remove() {
-        if (controls.isAttachedToWindow) manager.removeViewImmediate(controls)
+        // addView registers the root before its first traversal attaches the View.
+        if (added) manager.removeViewImmediate(controls)
         added = false
     }
 
-    val attached: Boolean get() = controls.isAttachedToWindow
+    val registered: Boolean get() = added
+    private val attached: Boolean get() = controls.isAttachedToWindow
+
+    fun outsideControls(point: AutomationPoint): Boolean {
+        val layoutStable = attached && controls.isLaidOut && !controls.isLayoutRequested
+        if (!added || !layoutStable) return !added
+        val location = IntArray(2)
+        controls.getLocationOnScreen(location)
+        return point.x < location[0] || point.y < location[1] ||
+            point.x >= location[0] + controls.width || point.y >= location[1] + controls.height
+    }
 
     fun ownsWindow(id: Int): Boolean {
         // Attachment can assign IDs after show() returns. Resolve again on the service's

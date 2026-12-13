@@ -63,6 +63,13 @@ data class ToolDescriptor(
     /** Optional author projection for model requests. Execution and approval always use [inputSchema]. */
     val modelInputOverride: JsonObject? = null,
 ) {
+    private val operationVariants = ToolOperationVariants.MOBILE_SCREEN.takeIf { it.supports(this) }
+
+    val discoveryOperationClass: ToolOperationClass
+        get() = operationVariants?.discoveryClass ?: operationClass
+
+    fun operationClassFor(args: JsonObject): ToolOperationClass = operationVariants?.classify(args) ?: operationClass
+
     val modelInputSchema: JsonObject get() = modelInputOverride ?: inputSchema
 
     init {
@@ -219,7 +226,9 @@ data class ToolDescriptor(
                     requiredCapabilities.sortedBy { it.name }.joinToString(separator = ",") { it.name },
                     idempotency.name,
                     executionTarget.name,
-                ).map(::JsonPrimitive) + listOf(origin.contractIdentity()),
+                ).map(::JsonPrimitive) +
+                    listOf(origin.contractIdentity()) +
+                    listOfNotNull(operationVariants?.name?.let(::JsonPrimitive)),
             ).toString()
 
         private fun ToolOrigin.contractIdentity(): JsonArray =

@@ -13,7 +13,6 @@ import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -59,7 +58,8 @@ internal class AutomationPostActionObservation(
             fields["nextObservation"] =
                 JsonPrimitive(
                     if (read.observation["truncated"]?.jsonPrimitive?.content == "true") {
-                        "Observation incomplete. Use ui_snapshot or ui_find before absence, count or uniqueness claims."
+                        "Observation incomplete. Use mobile_screen or mobile_find " +
+                            "before absence, count or uniqueness claims."
                     } else {
                         "Read observation below; it may still be changing. Use fresh tokens; query again if needed."
                     },
@@ -204,7 +204,7 @@ internal class AutomationPostActionObservation(
                         "recoveryHint" to
                             JsonPrimitive(
                                 "Post-action output is limited to 32 nodes / 12 KiB. " +
-                                    "Use ui_snapshot for a wider view or ui_find for a target; " +
+                                    "Use mobile_screen for a wider view or mobile_find for a target; " +
                                     "check completeness before absence/count/uniqueness claims. " +
                                     "New reads replace these tokens. " +
                                     observation["recoveryHint"]
@@ -231,6 +231,6 @@ internal fun shouldObserveAfter(
 ): Boolean =
     name in setOf(AutomationTools.SET_TEXT, AutomationTools.SCROLL) ||
         (
-            name in setOf(AutomationTools.CLICK, AutomationTools.CLICK_MATCH) &&
-                args["observeAfter"]?.jsonPrimitive?.booleanOrNull == true
+            name in setOf(AutomationTools.CLICK, AutomationTools.LONG_PRESS) &&
+                args["after"]?.jsonPrimitive?.content == "snapshot"
         )

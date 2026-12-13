@@ -218,7 +218,13 @@ class ChatScreenProjection(
                     state = parsed ?: ToolCallState.NEEDS_REVIEW,
                     resultSummary = persistedToolSummary(state, call.resultSummary, cancelledBeforeStart),
                     card = null,
-                    failureReason = mobileToolFailureReason(call.toolName, parsed, call.resultSummary),
+                    failureReason =
+                        mobileToolFailureReason(
+                            call.toolName,
+                            parsed,
+                            call.resultSummary,
+                            call.requestSummary,
+                        ),
                     position = call.position,
                     prootRecoveryAvailable = call.prootRecoveryAvailable,
                 )

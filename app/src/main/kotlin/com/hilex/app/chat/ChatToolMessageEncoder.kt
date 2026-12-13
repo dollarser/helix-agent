@@ -164,7 +164,7 @@ internal class ChatToolMessageEncoder(
                 else -> null
             } ?: return emptyList()
         val visuals = listOfNotNull(result.visualArtifact) + result.visualArtifacts
-        val nativeSuccess = settled.toolName == "ui_screenshot" && outcome is ToolDispatchOutcome.Succeeded
+        val nativeSuccess = settled.nativeScreenImageRequest && outcome is ToolDispatchOutcome.Succeeded
         return if (nativeSuccess) visuals else visuals.map { it.copy(registeredScreenCapture = false) }
     }
 

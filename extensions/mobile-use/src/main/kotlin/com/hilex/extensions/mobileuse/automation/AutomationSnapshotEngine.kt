@@ -28,6 +28,7 @@ internal interface SnapshotNode {
     val canSetProgress: Boolean get() = false
     val canImeEnter: Boolean get() = false
     val checkable: Boolean get() = false
+    val selected: Boolean get() = false
     val checked: Boolean get() = false
     val scrollDirections: Set<AutomationScrollDirection> get() = emptySet()
 
@@ -69,6 +70,7 @@ internal data class ObservedSnapshotNode(
     val canImeEnter: Boolean = false,
     val checkable: Boolean = false,
     val checked: Boolean = false,
+    val selected: Boolean = false,
     val fieldTruncated: Boolean = false,
     val scrollDirections: Set<AutomationScrollDirection> = emptySet(),
     val hintText: String? = null,
@@ -110,6 +112,7 @@ internal fun SnapshotNode.observe(): ObservedSnapshotNode {
         canImeEnter = canImeEnter,
         checkable = checkable,
         checked = checked,
+        selected = selected,
         fieldTruncated = fieldTruncated,
         scrollDirections = scrollDirections,
     )
@@ -140,6 +143,7 @@ internal fun ObservedSnapshotNode.fingerprint(
             visibleToUser.toString(),
             checkable.toString(),
             checked.toString(),
+            selected.toString(),
             scrollDirections.sortedBy { it.ordinal }.toString(),
         ) + if (range != null || canSetProgress) listOf(range.toString(), canSetProgress.toString()) else emptyList(),
     )
@@ -213,6 +217,7 @@ internal class AutomationSnapshotEngine(
                     nodes = state.nodes.toList(),
                     truncated = state.truncated,
                     truncationReasons = state.truncationReasons.toSet(),
+                    refAliases = tokenRegistry.refAliases(),
                 ),
         )
     }
@@ -306,6 +311,7 @@ internal class AutomationSnapshotEngine(
                     canImeEnter = observed.canImeEnter,
                     checkable = observed.checkable,
                     checked = observed.checked,
+                    selected = observed.selected,
                     scrollDirections = observed.availableScrollDirections,
                     visibleToUser = observed.visibleToUser,
                 )

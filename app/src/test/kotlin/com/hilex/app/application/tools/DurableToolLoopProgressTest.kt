@@ -89,7 +89,7 @@ class DurableToolLoopProgressTest {
     }
 
     @Test fun successfulPhoneCyclesWithFreshTokensAndContentPromptReviewWithoutStopping() {
-        val names = listOf("ui_device", "ui_find", "ui_click", "ui_screenshot")
+        val names = listOf("mobile_screen", "mobile_find", "mobile_click", "ui_screenshot")
         val saved =
             List(24) { index ->
                 calls()[0].copy(
@@ -105,7 +105,7 @@ class DurableToolLoopProgressTest {
                     requiredCapabilities = setOf(Capability.MOBILE_USE),
                     operationClass =
                         if (name ==
-                            "ui_click"
+                            "mobile_click"
                         ) {
                             ToolOperationClass.EXTERNAL_ACTION
                         } else if (name ==

@@ -47,6 +47,23 @@ class AutomationPrivilegedDeviceTest {
         )
     private val stroke = AutomationStroke(listOf(AutomationPoint(10f, 10f), AutomationPoint(80f, 80f)), 0, 200)
 
+    @Test fun pressDispatchesOnceWithoutAnObservationAndReturnsTheBackendPackage() {
+        val authority = Authority()
+        val backend = Backend(target)
+        backend.gestureReply = backend.gestureReply.copy(target = target)
+        val host = AutomationPrivilegedDeviceHost(authority)
+        val point = AutomationStroke(listOf(AutomationPoint(10f, 10f)), 0, 250)
+        val result = host.press(authority.call, backend, point)
+        assertEquals(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN, result.first.status)
+        assertEquals(target.packageName, result.second)
+        assertEquals(listOf(AutomationDeviceOperation.GESTURE), backend.calls)
+        assertNull(backend.lastRequest?.target)
+        assertEquals(authority.call.authorizationScopeRef, backend.lastRequest?.pressScope?.toScopeRef())
+        authority.revoked = true
+        assertEquals(AutomationActionStatus.NO_ACTIVE_SESSION, host.press(authority.call, backend, point).first.status)
+        assertEquals(1, backend.calls.size)
+    }
+
     @Test fun missingTargetPreservesBackendReadinessAndInvalidatesTheOldFrame() {
         val authority = Authority().apply { shellState = AutomationBackendState.READY }
         val backend = Backend(target)
@@ -311,7 +328,7 @@ class AutomationPrivilegedDeviceTest {
         val call =
             ExecutableToolCall(
                 "call",
-                "ui_device",
+                "mobile_screen",
                 "1",
                 JsonObject(emptyMap()),
                 ExecutionTargetType.LOCAL_ANDROID,

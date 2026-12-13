@@ -16,7 +16,9 @@ import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -70,7 +72,7 @@ class VisualInstallEvalService : Service() {
                     container.chatService.setMode(AgentMode.ACT)
                     waitUntil(10_000) {
                         com.hilex.app.automation.AutomationModule
-                            .scopeFor("ui_snapshot", session) != null
+                            .scopeFor("mobile_screen", session) != null
                     }
                     submitAndAwait(app, session)
                     writeEvidence(app, session, evidenceFile)
@@ -105,9 +107,9 @@ class VisualInstallEvalService : Service() {
                         0,
                         "visual-install-eval-${System.nanoTime()}",
                         "The current foreground screen is the Android installer for WeChat. " +
-                            "Use ui_device and ui_screenshot to inspect the current frame visually. " +
+                            "Use mobile_screen with view=image to inspect the current frame visually. " +
                             "Click the visible Install button using ui_gesture on that SAME frame. " +
-                            "Do not use ui_find, ui_wait, ui_click, or ui.click_match. " +
+                            "Do not use mobile_find, ui_wait, mobile_click, or mobile_long_press. " +
                             "After the gesture, observe the result and finish only after installation completes.",
                     ),
                 ).await()
@@ -131,13 +133,25 @@ class VisualInstallEvalService : Service() {
         val storage = app.appContainer.storage
         val turn = requireNotNull(storage.turns.listBySession(session).lastOrNull())
         val calls = storage.toolCalls.listByTurn(turn.id)
-        val screenshots =
-            calls.filter { it.name == "ui_screenshot" }.mapNotNull { call ->
-                storage.toolResults.byToolCall(call.id)?.let(storage.toolResults::readContent)
+
+        fun screenView(args: String) = (Json.parseToJsonElement(args) as? JsonObject)?.get("view")
+        val visualViews = setOf(JsonPrimitive("image"), JsonPrimitive("summary"))
+        val semanticCalls =
+            calls.count { call ->
+                call.name in SEMANTIC_TOOLS || (
+                    call.name == "mobile_screen" &&
+                        screenView(call.argsJson) !in visualViews
+                )
             }
+        val screenshots =
+            calls
+                .filter { it.name == "mobile_screen" && screenView(it.argsJson) == JsonPrimitive("image") }
+                .mapNotNull { call ->
+                    storage.toolResults.byToolCall(call.id)?.let(storage.toolResults::readContent)
+                }
         check(turn.state == TurnState.COMPLETED.name) { "turn did not complete: ${turn.state}" }
         check(calls.any { it.name == "ui_gesture" }) { "ui_gesture was not used" }
-        check(calls.none { it.name in SEMANTIC_TOOLS }) { "semantic tools participated: $calls" }
+        check(semanticCalls == 0) { "semantic tools participated: $calls" }
         check(screenshots.any { it.contains("\"pixelsAttached\":true") }) { "screenshot pixels were not delivered" }
         evidenceFile.writeText(
             buildJsonObject {
@@ -147,7 +161,7 @@ class VisualInstallEvalService : Service() {
                 put("turnState", turn.state)
                 put("calls", JsonArray(calls.map { JsonPrimitive(it.name) }))
                 put("gestureCount", calls.count { it.name == "ui_gesture" })
-                put("semanticActionCount", calls.count { it.name in SEMANTIC_TOOLS })
+                put("semanticActionCount", semanticCalls)
                 put("pixelsAttached", true)
             }.toString(),
         )
@@ -175,6 +189,6 @@ class VisualInstallEvalService : Service() {
         const val ARG_ENABLED = "helixPackageInstallerVisualFallback"
         const val MODEL = BuiltInModel.MODEL_ID
         const val WECHAT_PACKAGE = "com.tencent.mm"
-        val SEMANTIC_TOOLS = setOf("ui_find", "ui_wait", "ui_click", "ui_click_match")
+        val SEMANTIC_TOOLS = setOf("mobile_find", "ui_wait", "mobile_click", "mobile_long_press")
     }
 }

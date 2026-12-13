@@ -15,7 +15,7 @@ class NativeApprovalProjectionTest {
         ApprovalCardUi(
             approvalId = id,
             bindingHash = "bound-$id",
-            toolName = "ui_click",
+            toolName = "mobile_click",
             sourceRef = "builtin",
             operationClass = ToolOperationClass.PRIVILEGED,
             state = ApprovalCardState.PENDING,
@@ -50,7 +50,7 @@ class NativeApprovalProjectionTest {
     @Test fun backgroundCardAndLandingBelongOnlyToTheWaitingTurn() {
         val screen = ChatScreenState(emptyList(), "foreground", null, emptyList(), emptyList(), null, null, null, null)
         val display = ChatToolPresentation(MutableStateFlow(screen), { _, _ -> "" }, {}, { _, _ -> null })
-        val call = ToolDisplayCall("bound", "waiting", "shared-call", "ui_click", "{}", null)
+        val call = ToolDisplayCall("bound", "waiting", "shared-call", "mobile_click", "{}", null)
         display.publish(ToolDisplayEvent.ApprovalRequested(call, card("exact")))
         val pending =
             ToolTimelineRow(

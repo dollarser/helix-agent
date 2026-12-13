@@ -284,7 +284,7 @@ class RecoveryJourneyDeviceTest {
                         "$original-action",
                         original,
                         "gesture",
-                        "ui_click",
+                        "mobile_click",
                         "1",
                         "{}",
                         "INTERRUPTED",
@@ -405,15 +405,15 @@ class RecoveryJourneyDeviceTest {
         message(
             "ASSISTANT",
             "TOOL_CALLS",
-            """[{"id":"old-click","name":"ui_click","arguments":"{\"token\":\"old-button\"}"}]""",
+            """[{"id":"old-click","name":"mobile_click","arguments":"{\"target\":{\"ref\":\"old-button\"}}"}]""",
         )
         storage.toolCalls.append(
             "$turn-click",
             turn,
             "old-click",
-            "ui_click",
+            "mobile_click",
             "1",
-            """{"token":"old-button"}""",
+            """{"target":{"ref":"old-button"}}""",
             "INTERRUPTED",
         )
         return turn

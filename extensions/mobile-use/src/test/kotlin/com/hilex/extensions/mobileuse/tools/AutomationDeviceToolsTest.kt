@@ -116,25 +116,20 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun samplingParametersShareExactIntegerSemanticsWithTheirSchema() {
-        val args = """{"frame":"frame","count":1e0,"intervalMillis":1e3}"""
+        val args = """{"frame":"frame","count":2e0,"intervalMillis":1e3}"""
         assertEquals(
             ToolSchemaValidation.Valid,
             ToolSchemaValidator.validate(descriptor("ui_screenshot").inputSchema, json(args)),
         )
+        port.capture = AutomationScreenshot("CAPTURE_FAILED")
         val result = execute("ui_screenshot", args) as ToolExecutorResult.Completed
         assertEquals(
-            1,
+            "CAPTURE_FAILED",
             result.output.jsonObject
-                .getValue("samples")
-                .jsonArray.size,
-        )
-        assertEquals(
-            "single",
-            result.output.jsonObject
-                .getValue("captureKind")
+                .getValue("status")
                 .jsonPrimitive.content,
         )
-        for (bad in listOf("0", "5", "1.5", "\"2\"")) {
+        for (bad in listOf("0", "1", "5", "1.5", "\"2\"")) {
             assertTrue(
                 ToolSchemaValidator.validate(
                     descriptor("ui_screenshot").inputSchema,
@@ -170,9 +165,9 @@ class AutomationDeviceToolsTest {
                 .discoveryCompanions
                 .map { it.value }
                 .toSet()
-        assertEquals(setOf("ui_screenshot", "ui_device", "ui_wait", "ui_long_click"), companions("ui_gesture"))
-        assertEquals(setOf("ui_device"), companions("ui_screenshot"))
-        assertTrue(companions("ui_device").isEmpty())
+        assertEquals(setOf("mobile_screen", "ui_wait", "mobile_long_press"), companions("ui_gesture"))
+        assertEquals(setOf("mobile_screen"), companions("ui_screenshot"))
+        assertTrue(companions("mobile_screen").isEmpty())
     }
 
     @Test fun newPrimitivesRetainCapabilityAndEffectClassification() {
@@ -184,18 +179,33 @@ class AutomationDeviceToolsTest {
         }
         assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor("ui_gesture").operationClass)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, descriptor("ui_screenshot").operationClass)
+        val screen = descriptor("mobile_screen")
+        for (read in listOf("{}", """{"view":"tree"}""", """{"view":"summary"}""")) {
+            assertEquals(ToolOperationClass.READ_ONLY, screen.operationClassFor(json(read)))
+        }
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, screen.operationClassFor(json("""{"view":"image"}""")))
         assertEquals(ToolOperationClass.READ_ONLY, descriptor("ui_apps").operationClass)
         assertTrue(
             ToolSchemaValidator.validate(
-                descriptor("ui_device").inputSchema,
+                descriptor("mobile_screen").inputSchema,
                 json("""{"allApplications":true}"""),
             ) is ToolSchemaValidation.Invalid,
         )
     }
 
     @Test fun deviceAndAppOutputsMatchTheirDeclaredSchemas() {
-        for (name in listOf("ui_device", "ui_apps")) {
-            val completed = execute(name, "{}") as ToolExecutorResult.Completed
+        for (name in listOf("mobile_screen", "ui_apps")) {
+            val completed =
+                execute(
+                    name,
+                    if (name ==
+                        "mobile_screen"
+                    ) {
+                        """{"view":"summary"}"""
+                    } else {
+                        "{}"
+                    },
+                ) as ToolExecutorResult.Completed
             assertEquals(
                 ToolSchemaValidation.Valid,
                 ToolSchemaValidator.validate(descriptor(name).outputSchema, completed.output),
@@ -206,13 +216,19 @@ class AutomationDeviceToolsTest {
 
     @Test fun dialogWindowDoesNotChangeAbsoluteDisplayCoordinates() {
         port.windowBounds = AutomationNodeBounds(70, 1016, 1010, 1458)
-        val device = (execute("ui_device", "{}") as ToolExecutorResult.Completed).output.jsonObject
+        val device =
+            (
+                execute(
+                    "mobile_screen",
+                    """{"view":"summary"}""",
+                ) as ToolExecutorResult.Completed
+            ).output.jsonObject
         assertEquals(json("""{"left":0,"top":0,"right":1080,"bottom":2400}"""), device["screenBounds"])
         assertEquals(json("""{"left":70,"top":1016,"right":1010,"bottom":1458}"""), device["windowBounds"])
-        assertEquals(1, descriptor("ui_device").version.value)
+        assertEquals(1, descriptor("mobile_screen").version.value)
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_device").outputSchema, device),
+            ToolSchemaValidator.validate(descriptor("mobile_screen").outputSchema, device),
         )
         execute(
             "ui_gesture",
@@ -243,8 +259,8 @@ class AutomationDeviceToolsTest {
         val image =
             (
                 execute(
-                    "ui_screenshot",
-                    """{"frame":"frame"}""",
+                    "mobile_screen",
+                    """{"view":"image"}""",
                 ) as ToolExecutorResult.Completed
             ).output.jsonObject
         assertEquals(json("""{"left":70,"top":1016,"right":1010,"bottom":1458}"""), image["screenBounds"])
@@ -260,7 +276,7 @@ class AutomationDeviceToolsTest {
                 frame = "s-capture",
                 acquisitionScopeRef = "grant",
             )
-        execute("ui_screenshot", """{"frame":"frame"}""")
+        execute("mobile_screen", """{"view":"image"}""")
         val args = """{"frame":"s-capture","strokes":[
             {"points":[{"x":0,"y":0},{"x":0.5,"y":0.5}],"startMillis":80,"durationMillis":120}]}"""
         assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
@@ -292,7 +308,7 @@ class AutomationDeviceToolsTest {
                     .getValue("frame")
                     .jsonPrimitive.content == "s-unknown"
             ) {
-                assertTrue("single ui_screenshot" in failure.detail)
+                assertTrue("mobile_screen" in failure.detail)
             }
             assertTrue(port.strokes.isEmpty())
         }
@@ -303,7 +319,7 @@ class AutomationDeviceToolsTest {
             ) is ToolSchemaValidation.Invalid,
         )
         port.capture = port.capture.copy(frame = "s-next")
-        execute("ui_screenshot", """{"frame":"s-capture"}""")
+        execute("mobile_screen", """{"view":"image"}""")
         assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Failed)
         assertTrue(port.strokes.isEmpty())
     }
@@ -313,9 +329,9 @@ class AutomationDeviceToolsTest {
         duringPublication = {
             duringPublication = {}
             port.capture = port.capture.copy(frame = "s-new", screenBounds = AutomationNodeBounds(40, 60, 500, 800))
-            execute("ui_screenshot", """{"frame":"s-old"}""")
+            execute("mobile_screen", """{"view":"image"}""")
         }
-        execute("ui_screenshot", """{"frame":"frame"}""")
+        execute("mobile_screen", """{"view":"image"}""")
         val args = """{"frame":"s-new","pattern":{"kind":"tap","center":{"x":0,"y":0}}}"""
         assertTrue(execute("ui_gesture", args.replace("s-new", "s-old")) is ToolExecutorResult.Failed)
         assertTrue(port.strokes.isEmpty())
@@ -330,7 +346,7 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun sheetOrMissingVisualOrForeignAcquisitionCannotSupplyMapping() {
-        val call = call("ui_screenshot", json("""{"frame":"frame"}"""))
+        val call = call("mobile_screen", json("""{"view":"image"}"""))
         val capture = port.capture.copy(frame = "s-capture", acquisitionScopeRef = "grant")
         assertEquals(null, ScreenshotGestureMapping.from(call, capture, visual, 2))
         assertEquals(null, ScreenshotGestureMapping.from(call, capture, null, 1))
@@ -462,7 +478,13 @@ class AutomationDeviceToolsTest {
         port.frameAvailable = false
         for (background in listOf(true, false, null)) {
             port.backgroundDisplay = background
-            val output = (execute("ui_device", "{}") as ToolExecutorResult.Completed).output.jsonObject
+            val output =
+                (
+                    execute(
+                        "mobile_screen",
+                        """{"view":"summary"}""",
+                    ) as ToolExecutorResult.Completed
+                ).output.jsonObject
             assertEquals("UNAVAILABLE", output.getValue("status").jsonPrimitive.content)
             val expected = background?.let { if (it) "background" else "main" }
             assertEquals(expected, output["executionDisplay"]?.jsonPrimitive?.content)
@@ -471,68 +493,40 @@ class AutomationDeviceToolsTest {
             }
             assertEquals(
                 ToolSchemaValidation.Valid,
-                ToolSchemaValidator.validate(descriptor("ui_device").outputSchema, output),
+                ToolSchemaValidator.validate(descriptor("mobile_screen").outputSchema, output),
             )
         }
     }
 
     @Test fun screenshotCannotPublishAfterDeadlineEffectFenceCloses() {
-        val executor = tools.executor("ui_screenshot")
+        val executor = tools.executor("mobile_screen")
         val policy = requireNotNull(executor.deadlineEffects)
         assertTrue(requireNotNull(policy.uncertainDetail).startsWith("MOBILE_USE_TIMEOUT_UNCERTAIN:"))
         val stop = ToolExecutorResult.TimedOutWithEffectTruth(policy.noEffectDetail, true, false)
-        val original = call("ui_screenshot", json("""{"frame":"frame"}"""))
+        val original = call("mobile_screen", json("""{"view":"image"}"""))
         assertEquals(stop, executor.execute(original.copy(beginDeadlineEffect = { stop })))
         assertTrue(publishedCall == null)
     }
 
     @Test fun screenshotPublishesThroughOriginalCallAndVisionSidecar() {
         port.capture = port.capture.copy(frame = "capture-bound-frame")
-        val call = call("ui_screenshot", json("""{"frame":"frame"}"""))
-        val result = tools.executor("ui_screenshot").execute(call) as ToolExecutorResult.Completed
+        val call = call("mobile_screen", json("""{"view":"image"}"""))
+        val result = tools.executor("mobile_screen").execute(call) as ToolExecutorResult.Completed
+        val output = result.output.jsonObject
+        assertEquals(1, output.getValue("samples").jsonArray.size)
+        assertEquals("single", output.getValue("captureKind").jsonPrimitive.content)
         assertSame(call, publishedCall)
         assertSame(visual, result.visualArtifact)
-        assertEquals(
-            "capture-bound-frame",
-            result.output.jsonObject
-                .getValue("frame")
-                .toString()
-                .trim('"'),
-        )
-        assertTrue(
-            result.output.jsonObject
-                .getValue("actionHint")
-                .toString()
-                .contains("ui_gesture"),
-        )
-        assertEquals(1, descriptor("ui_screenshot").version.value)
-        assertEquals(
-            "1",
-            result.output.jsonObject
-                .getValue("imageWidth")
-                .toString(),
-        )
-        assertEquals(
-            "1",
-            result.output.jsonObject
-                .getValue("imageHeight")
-                .toString(),
-        )
-        assertEquals(
-            "1080",
-            result.output.jsonObject
-                .getValue("width")
-                .toString(),
-        )
-        assertEquals(
-            "2400",
-            result.output.jsonObject
-                .getValue("height")
-                .toString(),
-        )
+        assertEquals("capture-bound-frame", output.getValue("frame").toString().trim('"'))
+        assertTrue(output.getValue("actionHint").toString().contains("ui_gesture"))
+        assertEquals(1, descriptor("mobile_screen").version.value)
+        assertEquals("1", output.getValue("imageWidth").toString())
+        assertEquals("1", output.getValue("imageHeight").toString())
+        assertEquals("1080", output.getValue("width").toString())
+        assertEquals("2400", output.getValue("height").toString())
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_screenshot").outputSchema, result.output),
+            ToolSchemaValidator.validate(descriptor("mobile_screen").outputSchema, result.output),
         )
         assertFalse(result.output.toString().contains("base64"))
         assertTrue(result.output.toString().contains("pixelsAttached"))
@@ -540,7 +534,7 @@ class AutomationDeviceToolsTest {
 
     @Test fun unsupportedScreenshotNeverPublishesAnImageOrFakeArtifact() {
         port.capture = AutomationScreenshot("PLATFORM_SCREENSHOT_ERROR_6")
-        val result = execute("ui_screenshot", """{"frame":"frame"}""") as ToolExecutorResult.Completed
+        val result = execute("mobile_screen", """{"view":"image"}""") as ToolExecutorResult.Completed
         assertEquals(null, publishedCall)
         assertEquals(null, result.visualArtifact)
         assertFalse(result.output.jsonObject.containsKey("reference"))
@@ -551,7 +545,7 @@ class AutomationDeviceToolsTest {
         val scoped = "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT"
         for (status in refresh + listOf("NO_ACTIVE_SESSION", "SCOPE_DENIED", scoped, "CAPTURE_FAILED")) {
             port.capture = AutomationScreenshot(status)
-            val result = execute("ui_screenshot", """{"frame":"page"}""") as ToolExecutorResult.Completed
+            val result = execute("mobile_screen", """{"view":"image"}""") as ToolExecutorResult.Completed
             assertEquals(
                 status,
                 result.output.jsonObject
@@ -562,9 +556,9 @@ class AutomationDeviceToolsTest {
                 result.output.jsonObject
                     .getValue("actionHint")
                     .jsonPrimitive.content
-            assertEquals(status in refresh, "ui_device" in hint)
+            assertEquals(status in refresh, "mobile_screen(view=summary)" in hint)
             if (status == scoped) {
-                assertTrue("ui_snapshot" in hint)
+                assertTrue("mobile_screen" in hint)
                 assertTrue("visual verification is unavailable" in hint)
                 assertFalse("grant" in hint || "whole-phone" in hint)
             }
@@ -573,10 +567,10 @@ class AutomationDeviceToolsTest {
             assertFalse(result.output.jsonObject.containsKey("reference"))
             assertEquals(
                 ToolSchemaValidation.Valid,
-                ToolSchemaValidator.validate(descriptor("ui_screenshot").outputSchema, result.output),
+                ToolSchemaValidator.validate(descriptor("mobile_screen").outputSchema, result.output),
             )
         }
-        assertEquals(0, port.observations)
+        assertEquals(refresh.size + 4, port.observations)
     }
 
     @Test fun integralGestureTimingsPreserveExactRequestedDurations() {
@@ -649,8 +643,8 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun expiredCallNeverReachesTheDevicePort() {
-        val expired = call("ui_device", json("{}")).copy(deadline = Instant.EPOCH)
-        for (name in listOf("ui_device", "ui_apps")) {
+        val expired = call("mobile_screen", json("{}")).copy(deadline = Instant.EPOCH)
+        for (name in listOf("mobile_screen", "ui_apps")) {
             val result =
                 tools
                     .executor(
@@ -747,7 +741,7 @@ class AutomationDeviceToolsTest {
     )
 }
 
-private class FakeDevicePort : AutomationDevicePort {
+internal class FakeDevicePort : AutomationDevicePort {
     var backgroundDisplay: Boolean? = false
     var frameAvailable = true
     var windowBounds = AutomationNodeBounds(0, 0, 1080, 2400)
@@ -806,6 +800,14 @@ private class FakeDevicePort : AutomationDevicePort {
         call: ExecutableToolCall,
     ) = result
 
+    override fun press(
+        stroke: AutomationStroke,
+        call: ExecutableToolCall,
+    ): Pair<AutomationActionResult, String?> {
+        strokes = listOf(stroke)
+        return result to "com.example.app"
+    }
+
     override fun gesture(
         frame: String,
         strokes: List<AutomationStroke>,
@@ -834,3 +836,17 @@ private class FakeSystemPort : AutomationToolPort {
         return AutomationActionResult(AutomationActionStatus.SUCCEEDED)
     }
 }
+
+internal fun testScreen(port: AutomationToolPort) =
+    AutomationDeviceTools(
+        FakeDevicePort(),
+        port,
+        ToolImagePublication {
+            _,
+            _,
+            _,
+            ->
+            error("Tree observations must not publish images")
+        },
+        ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use"),
+    )

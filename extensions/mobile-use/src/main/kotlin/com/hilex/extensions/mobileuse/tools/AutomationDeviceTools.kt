@@ -43,26 +43,23 @@ class AutomationDeviceTools(
     private val images: ToolImagePublication,
     private val origin: ToolOrigin,
 ) {
+    private val screen = AutomationScreen(port, actions, origin, ::deviceJson, ::screenshot)
+
     @Volatile private var imageMapping: ScreenshotGestureMapping? = null
 
     @Suppress("LongMethod") // Keep the six public device contracts and their capability descriptions together.
     fun descriptors(): List<ToolDescriptor> =
         listOf(
             descriptor(
-                DEVICE,
-                ToolOperationClass.READ_ONLY,
-                obj(),
-                deviceOutput(),
-                "Observe display/task and obtain a frame for screenshot or gesture. " +
-                    "Supported flags describe configured backend capabilities, not whether an app is open. " +
-                    "backendReady reports connection; targetAvailable reports an actionable object; " +
-                    "semanticAvailable reports a readable tree. TARGET_UNAVAILABLE is a missing target, " +
-                    "not a permanent capability failure. After dispatch, observe without relaunching. " +
-                    "Never silently switch a background task to the main screen. " +
-                    "targetBasis=task_metadata means window bounds are unknown. " +
-                    "If semanticAvailable=false, use vision only when backendReady, targetAvailable " +
-                    "and screenshotSupported are true. " +
-                    "A new observation replaces the old frame; semantic node tokens are separate.",
+                SCREEN,
+                ToolOperationClass.LOCAL_MUTATION,
+                screen.input(),
+                screen.output(deviceOutput(), screenshotOutput()),
+                "Observe the selected screen. tree (default) returns bounded semantic nodes and refs; " +
+                    "limit is only valid with tree. summary reports the window, systemActions, and available " +
+                    "capabilities. For visual-only sessions use mobile_screen({\"view\":\"image\"}) directly. " +
+                    "image captures one authorized screenshot through shared vision; use only attached pixels. " +
+                    "Never silently switch displays or bypass protected content.",
             ),
             descriptor(
                 APPS,
@@ -94,7 +91,7 @@ class AutomationDeviceTools(
                 ToolOperationClass.EXTERNAL_ACTION,
                 obj(mapOf("action" to choices(AutomationGlobalAction.entries.map(::actionName))), "action"),
                 actionOutput(),
-                "Run only an action listed in the current ui_device.systemActions; the schema includes actions " +
+                "Run only a listed mobile_screen(view=summary).systemActions entry. The schema includes actions " +
                     "that some devices do not support. To close the notification/quick-settings shade, " +
                     "use back if dismiss_notification_shade is not listed. Back/home can leave a paused screen. " +
                     "Other system controls need system/whole-phone scope. " +
@@ -112,7 +109,7 @@ class AutomationDeviceTools(
                     "durationMillis is optional. Raw strokes require at least 1 ms. " +
                     "A point taps/holds; multiple points form a path; " +
                     "parallel strokes use multiple fingers. Tap 80-120 ms; long press 500+ ms. " +
-                    "Prefer ui_long_click for longClickable=true nodes; Accessibility holds may be ignored " +
+                    "Prefer mobile_long_press for longClickable=true nodes; Accessibility holds may be ignored " +
                     "by custom controls regardless of duration. " +
                     "Double-tap uses 80 ms strokes at 0 and 160 ms. Root/ADB/Shizuku support 10 strokes/10 seconds. " +
                     "Point at the target in the attached single image and use its returned frame. " +
@@ -126,43 +123,43 @@ class AutomationDeviceTools(
                 obj(
                     mapOf(
                         "frame" to screenshotFrameInput(),
-                        "count" to boundedInteger(1, 4),
+                        "count" to boundedInteger(2, 4),
                         "intervalMillis" to boundedInteger(500, 3000),
                     ),
                     "frame",
+                    "count",
                 ),
                 screenshotOutput(),
-                "Copy the exact frame from ui_device (discover it if needed). " +
-                    "Capture PNG through shared vision; pixels need a vision model and existing disclosure. " +
-                    "count=1 by default; count=2..4 samples on-device without model round trips, " +
-                    "waiting intervalMillis (500..3000, default 1000) between captures, within 15s. " +
-                    "Multiple frames form an indexed observation-only sheet, with no gesture frame/mapping. " +
-                    "Sampling starts now; it cannot recover earlier video or audio. Times bracket capture requests. " +
-                    "Root/ADB/Shizuku main capture needs whole-phone scope; scoped Accessibility needs API34+. " +
-                    "Protected surfaces may fail. With a single image, point at the target you see " +
-                    "and pass that image's returned frame to ui_gesture. " +
-                    "Missing nodes have unknown cause. Visible custom controls may accept gestures; " +
-                    "pixels do not bypass Android touch protection.",
+                "Sample 2..4 frames on-device using the exact frame from mobile_screen(view=summary). " +
+                    "intervalMillis (500..3000, default 1000) separates requests, within 15s. " +
+                    "The indexed sheet has no gesture mapping and cannot recover earlier video or audio. " +
+                    "For one image use mobile_screen(view=image).",
             ),
         )
 
     fun executor(name: String): ToolExecutor =
         object : ToolExecutor {
             override val deadlineEffects =
-                if (name in setOf(DEVICE, APPS)) AutomationTermination.readOnly else AutomationTermination.mutation
+                if (name == APPS) AutomationTermination.readOnly else AutomationTermination.mutation
 
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                val effects =
+                    if (name == SCREEN && call.args["view"] != JsonPrimitive("image")) {
+                        AutomationTermination.readOnly
+                    } else {
+                        deadlineEffects
+                    }
                 AutomationTermination
                     .beforeDispatch(
                         call,
-                        deadlineEffects,
-                        admitMutation = name != SCREENSHOT,
+                        effects,
+                        admitMutation = name !in setOf(SCREEN, SCREENSHOT),
                     )?.let { return it }
                 return try {
                     val result =
                         when (name) {
-                            DEVICE -> {
-                                ToolExecutorResult.Completed(deviceJson(port.forCall(call).observe()))
+                            SCREEN -> {
+                                screen.execute(call)
                             }
 
                             APPS -> {
@@ -184,7 +181,9 @@ class AutomationDeviceTools(
                             }
 
                             SCREENSHOT -> {
-                                screenshot(call)
+                                val count = requireNotNull(ToolJsonNumbers.intOrNull(call.args["count"]))
+                                require(count in 2..4)
+                                screenshot(call, text(call.args, "frame"), count)
                             }
 
                             else -> {
@@ -199,7 +198,11 @@ class AutomationDeviceTools(
                         result
                     }
                 } catch (_: IllegalArgumentException) {
-                    ToolExecutorResult.Failed("AUTOMATION_ARGUMENT_INVALID", sideEffectFree = name != SCREENSHOT)
+                    ToolExecutorResult.Failed(
+                        "AUTOMATION_ARGUMENT_INVALID",
+                        sideEffectFree =
+                            name !in setOf(SCREEN, SCREENSHOT),
+                    )
                 }
             }
         }
@@ -277,10 +280,13 @@ class AutomationDeviceTools(
 
     // Failed capture and cancelled pre-publication calls do not create artifacts.
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
-    private fun screenshot(call: ExecutableToolCall): ToolExecutorResult {
-        val count = call.args["count"]?.let { requireNotNull(ToolJsonNumbers.intOrNull(it)) } ?: 1
+    private fun screenshot(
+        call: ExecutableToolCall,
+        frame: String,
+        count: Int,
+    ): ToolExecutorResult {
         val interval = call.args["intervalMillis"]?.let { requireNotNull(ToolJsonNumbers.longOrNull(it)) } ?: 1000
-        val sequence = AutomationScreenshotSequence(port).capture(call, text(call.args, "frame"), count, interval)
+        val sequence = AutomationScreenshotSequence(port).capture(call, frame, count, interval)
         sequence.termination?.let { return it }
         val capture = sequence.capture
         val bytes = capture.png ?: return refusedCapture(capture.status)
@@ -368,7 +374,7 @@ class AutomationDeviceTools(
                 else -> throw IllegalArgumentException("Unknown coordinate space")
             } ?: return ToolExecutorResult.Failed(
                 "STALE_SCREENSHOT_MAPPING: No gesture was dispatched. To act on image coordinates, " +
-                    "inspect a fresh single ui_screenshot and use its returned frame and matching coordinates.",
+                    "inspect a fresh mobile_screen(view=image) and use its returned frame and matching coordinates.",
                 sideEffectFree = true,
             )
         return port.forCall(call).gesture(frame, physical, call).toToolOutcome(coordinateAction = true)
@@ -464,28 +470,31 @@ class AutomationDeviceTools(
         discovery = ToolDiscoveryHints(category = "ui"),
         discoveryCompanions =
             when (name) {
-                DEVICE -> {
+                SCREEN -> {
                     emptySet()
                 }
 
                 SCREENSHOT -> {
-                    setOf(ToolName(DEVICE))
+                    setOf(ToolName(SCREEN))
                 }
 
                 GESTURE -> {
                     setOf(
-                        ToolName(SCREENSHOT),
-                        ToolName(DEVICE),
+                        ToolName(SCREEN),
                         ToolName(AutomationTools.WAIT),
-                        ToolName(AutomationTools.LONG_CLICK),
+                        ToolName(AutomationTools.LONG_PRESS),
                     )
                 }
 
                 else -> {
-                    setOf(ToolName(AutomationTools.SNAPSHOT), ToolName(AutomationTools.FIND))
+                    setOf(ToolName(SCREEN), ToolName(AutomationTools.FIND))
                 }
             },
     ).withModelInputShape(
+        "view.enum",
+        "view.default",
+        "limit.minimum",
+        "limit.maximum",
         "action.enum",
         "pattern.kind.enum",
         "pattern.durationMillis.minimum",
@@ -584,7 +593,7 @@ class AutomationDeviceTools(
             put(
                 "description",
                 JsonPrimitive(
-                    "Exact latest opaque frame returned by ui_device or ui_screenshot; not a node token or page label.",
+                    "Latest frame from mobile_screen(view=summary); not a node token or page label.",
                 ),
             )
         }
@@ -704,7 +713,7 @@ class AutomationDeviceTools(
     }
 
     companion object {
-        const val DEVICE = "ui_device"
+        const val SCREEN = "mobile_screen"
         const val APPS = "ui_apps"
         const val LAUNCH = "ui_launch"
         const val SYSTEM = "ui_system"

@@ -22,9 +22,10 @@ class OwnedVisualRequestProbeDeviceTest {
     @Test fun budgetOmissionRequiresBoundToolResultNotPromptText() {
         val notice = ToolImageOmission.IMAGE_BUDGET_EXCEEDED.notice
         val text = "[SUCCEEDED] {}\nDelivery facts: {\"callRef\":\"turn/local\"}" + notice
+        val imageFunction = """{"name":"mobile_screen","arguments":"{\"view\":\"image\"}"}"""
         val assistant =
             Json.parseToJsonElement(
-                """{"role":"assistant","tool_calls":[{"id":"wire","function":{"name":"ui_screenshot"}}]}""",
+                """{"role":"assistant","tool_calls":[{"id":"wire","function":$imageFunction}]}""",
             )
 
         fun detect(
@@ -131,7 +132,7 @@ class OwnedVisualRequestProbeDeviceTest {
             callRef: String = ref,
             visible: Boolean = true,
             duplicate: Boolean = false,
-            tool: String = "ui_snapshot",
+            tool: String = "mobile_screen",
             attached: Boolean = false,
         ): Boolean {
             val function = """{"name":"$tool","arguments":"1.2.3"}"""

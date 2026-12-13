@@ -27,6 +27,8 @@
 
 本次讨论范围内，现行 18 个 `device_*` 中有 6 个改归 `hilex_*`，3 个分享入口合并为 1 个，得到 6 个 `hilex_*` 和 10 个 `device_*`；现行 18 个 Mobile Use `ui_*` 调整为 16 个。三组目标工具共 32 个。以下场景使用目标名称，现行名称见后面的映射表；具体可用性取决于会话能力和授权。
 
+手机交互工具统一使用 `mobile_*` 前缀，名称在工具搜索、调用轨迹及独立展示时均能表达手机操作。Mobile Next 的模型工具同样以 `mobile_*` 命名。第一批迁移观察、查找、点击和长按，其余入口随对应批次迁移。[Mobile Next Mobile MCP](https://github.com/mobile-next/mobile-mcp)
+
 **先看操作对象由谁管理，再看用户要求什么结果。** `device_*` 面向 Android 系统功能或内置应用提供的具名功能，例如读取系统剪贴板、打开某个包的 Android 设置页、写入系统日历。`hilex_*` 面向 Hilex 自己的页面、业务记录和应用权限，例如直达会话页、管理 Hilex 提醒，以及查询或申请 Hilex 自身所需的权限。权限工具按被授权的应用归类，即使申请流程需要打开 Android 系统设置页。`ui_*` 用于观察或操作会话所选屏幕上的窗口、控件和画面，也包括为该屏幕发现和启动应用。即使三条路径最终显示相似的页面，回执也只报告各自能确认的结果。
 
 | 场景 | 具名能力路径 | 屏幕交互路径与选用依据 |
@@ -146,11 +148,11 @@
 
 | 工具与用途 | 输入 | 返回值 | 典型失败 |
 | --- | --- | --- | --- |
-| `ui_screen` 看整页、单张截图或屏幕概况 | `view?: tree / image / summary`（默认 `tree`）。首次调用前的工具说明列出本会话支持的视图，纯视觉会话明确给出 `ui_screen({"view":"image"})`。`limit?` 仅用于树 | `package`、`display`、`capabilities`。树返回节点和完整性；单图返回截图和尺寸，由宿主关联坐标动作；概况返回窗口和 `systemActions` | `NO_WINDOW`、`TREE_UNAVAILABLE`、`IMAGE_UNAVAILABLE`、`PROTECTED_CONTENT` |
-| `ui_find` 立即查当前界面 | `selector`、`limit?` | `nodes[]`、`observedMatches`、`captureComplete`、`hasMoreResults` | `INVALID_SELECTOR`、`PACKAGE_MISMATCH`、`TREE_UNAVAILABLE`、`STALE_REF` |
+| `mobile_screen` 看整页、单张截图或屏幕概况 | `view?: tree / image / summary`（默认 `tree`）。首次调用前的工具说明列出本会话支持的视图，纯视觉会话明确给出 `mobile_screen({"view":"image"})`。`limit?` 仅用于树 | `package`、`display`、`capabilities`。树返回节点和完整性；单图返回截图和尺寸，由宿主关联坐标动作；概况返回窗口和 `systemActions` | `NO_WINDOW`、`TREE_UNAVAILABLE`、`IMAGE_UNAVAILABLE`、`PROTECTED_CONTENT` |
+| `mobile_find` 立即查当前界面 | `selector`、`limit?` | `nodes[]`、`observedMatches`、`captureComplete`、`hasMoreResults` | `INVALID_SELECTOR`、`PACKAGE_MISMATCH`、`TREE_UNAVAILABLE`、`STALE_REF` |
 | `ui_wait` 在设备端等待条件 | `condition: present / absent`、`selector?`、`package?`、`timeoutMs?`。`present` 至少指定包或选择器；`absent` 需要选择器 | `condition`、`elapsedMs`、`evidence`、最终观察。仅等包窗口时只确认包可见 | `INVALID_CONDITION`、`PACKAGE_MISMATCH`、`WAIT_TIMEOUT`、`INCOMPLETE_OBSERVATION`。采集不完整时不能确认目标已消失 |
-| `ui_click` 按坐标、引用或唯一选择器点击 | `target: clickTarget`、`timeoutMs?`、`after?`。仅选择器可等待出现，默认立即检查；出现歧义即停止 | 动作回执和可选新观察 | `NO_MATCH`、`AMBIGUOUS_TARGET`、`INCOMPLETE_OBSERVATION`、`STALE_REF`、`TARGET_OFFSCREEN`、`POINT_OUT_OF_BOUNDS`、`STALE_FRAME`（依赖截图映射时）、`ACTION_UNSUPPORTED` |
-| `ui_long_press` 按坐标、引用或唯一选择器长按，进入选择态或上下文菜单 | 与 `ui_click` 相同 | 动作回执；附加观察可用于验证选中标签或菜单 | 与点击相同；不支持时列出实际动作 |
+| `mobile_click` 按坐标、引用或唯一选择器点击 | `target: clickTarget`、`timeoutMs?`、`after?`。仅选择器可等待出现，默认立即检查；出现歧义即停止 | 动作回执和可选新观察 | `NO_MATCH`、`AMBIGUOUS_TARGET`、`INCOMPLETE_OBSERVATION`、`STALE_REF`、`TARGET_OFFSCREEN`、`POINT_OUT_OF_BOUNDS`、`STALE_FRAME`（依赖截图映射时）、`ACTION_UNSUPPORTED` |
+| `mobile_long_press` 按坐标、引用或唯一选择器长按，进入选择态或上下文菜单 | 与 `mobile_click` 相同 | 动作回执；附加观察可用于验证选中标签或菜单 | 与点击相同；不支持时列出实际动作 |
 | `ui_type` 向当前焦点输入文字 | `text: string`，按会话当前可用的文字输入能力执行 | 在光标处输入或替换当前选区，报告实际派发结果；需确认时观察字段或搜索结果 | 后端缺少文字输入能力、焦点窗口变化或效果未知时说明原因。无需可访问的字段节点，不隐含提交 |
 | `ui_set_text` 替换可编辑字段，空串清空 | `target: nodeTarget`、`value: string`、`after?` | 动作回执；允许读回时附 `observedValue` 或 `valueMatches`，敏感值按现行规则保护 | `NOT_EDITABLE`、`TARGET_CHANGED`、`PLATFORM_REJECTED`、`OUTCOME_UNKNOWN` |
 | `ui_ime_action` 触发目标输入框当前的输入法动作，如搜索、下一项或发送。页面上的提交按钮用 `ui_click` | `target: nodeTarget`、`after?`；动作由输入框决定 | 返回动作回执；仅在后端能识别具体动作时附 `imeAction`。是否发出消息要由页面或记录验证 | `IME_ACTION_UNAVAILABLE`、`TARGET_CHANGED`、`OUTCOME_UNKNOWN` |

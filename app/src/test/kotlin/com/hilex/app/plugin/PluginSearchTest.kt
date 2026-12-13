@@ -32,7 +32,7 @@ class PluginSearchTest {
         assertTrue(matchesPluginQuery(native, "mobile-use"))
         assertTrue(matchesPluginQuery(native, "手机操作"))
         assertFalse(matchesPluginQuery(portable.copy(name = "mobile-use"), "手机操作"))
-        assertTrue(matchesPluginQuery(native, "ui_snapshot", listOf("ui_snapshot")))
+        assertTrue(matchesPluginQuery(native, "mobile_screen", listOf("mobile_screen")))
         assertTrue(matchesPluginQuery(portable, "CALENDAR"))
         assertTrue(matchesPluginQuery(portable, "meeting"))
         assertTrue(matchesPluginQuery(portable, "  "))

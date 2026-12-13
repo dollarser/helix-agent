@@ -43,7 +43,7 @@ class RepeatedSnapshotReplayDeviceTest {
                 val result =
                     JSONObject()
                         .put("id", id)
-                        .put("tool", "ui_snapshot")
+                        .put("tool", "mobile_screen")
                         .put("status", "SUCCEEDED")
                         .put("summary", page.toString())
                         .put("inlineLimited", false)
@@ -84,7 +84,7 @@ class RepeatedSnapshotReplayDeviceTest {
             check(!manifest.optBoolean("tr"))
             val snapshotCount = inlineSnapshotCount(manifest)
             val before = readHistory(db, store, manifest.getJSONArray("m"))
-            val indices = before.indices.filter { before[it].toolName?.value == "ui_snapshot" }
+            val indices = before.indices.filter { before[it].toolName?.value == "mobile_screen" }
             assertEquals(requireNotNull(args.getString("snapshotCount")).toInt(), indices.size)
             assertEquals(indices.size, snapshotCount)
             assertEquals(expectedHistory, history(before))
@@ -121,7 +121,7 @@ class RepeatedSnapshotReplayDeviceTest {
         val snapshots =
             (0 until results.length()).map(results::getJSONObject).filter {
                 it.getString("tool") ==
-                    "ui_snapshot"
+                    "mobile_screen"
             }
         check(snapshots.all { it.getString("text") == "INLINE" && it.getInt("images") == 0 && !it.has("omitted") })
         return snapshots.size

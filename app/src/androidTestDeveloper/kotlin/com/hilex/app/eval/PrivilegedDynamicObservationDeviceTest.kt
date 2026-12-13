@@ -73,7 +73,7 @@ class PrivilegedDynamicObservationDeviceTest {
             )
             val ticks = mutableSetOf<String>()
             repeat(3) {
-                val snapshot = execute("ui_snapshot")
+                val snapshot = execute("mobile_screen")
                 assertEquals("SUCCESS", snapshot["status"]?.jsonPrimitive?.content)
                 assertEquals("shizuku", snapshot["backend"]?.jsonPrimitive?.content)
                 ticks +=
@@ -86,11 +86,11 @@ class PrivilegedDynamicObservationDeviceTest {
                 SystemClock.sleep(120)
             }
             assertEquals(3, ticks.size)
-            val frame = execute("ui_device").getValue("frame").jsonPrimitive.content
+            val frame = execute("mobile_screen", """{"view":"summary"}""").getValue("frame").jsonPrimitive.content
             println("OVERLAY_PROBE_READY")
             SystemClock.sleep(2500)
             repeat(12) {
-                val image = execute("ui_screenshot", """{"frame":"$frame"}""")
+                val image = execute("mobile_screen", """{"view":"image"}""")
                 assertEquals("SAVED", image["status"]?.jsonPrimitive?.content)
                 assertTrue(
                     image

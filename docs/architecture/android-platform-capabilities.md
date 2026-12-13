@@ -190,25 +190,25 @@ Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAu
 
 ### 5.2 工具与操作类型
 
-`ui_click` / `ui_click_match` 可用 `observeAfter=true` 返回同一授权调用中的有界新语义观察，默认不读取。复用附件中的新 token；`UNSETTLED`、截断或不可用需按实际状态继续观察，不能证明效果或授权重放。此选项不采集截图，详见 [工具契约决定](../adr/tools/001-descriptor-contract.md#decision-history--2026-11-17mobile-use-按需动作后观察)。
+`mobile_click` 和 `mobile_long_press` 接受 `target.ref`、`target.selector` 或当前目标显示的物理像素 `target.point`。传入 `after="snapshot"` 可在原调用内读取动作后的语义树；后续读取失败仍保留动作回执。派发回执只说明输入执行情况，选中哪一行等业务效果需从后续观察确认。见[工具提案与竞品依据](../research/topics/mobile-use-ui-tool-contract-2026-12-13.md)。
 
 | Tool | 操作类型 | 实际能力 |
 | --- | --- | --- |
-| `ui_snapshot` / `ui_find` | READ_ONLY | 当前语义树、文本/属性匹配、token 与节点边界 |
-| `ui_click` / `ui_click_match` / `ui_long_click` | EXTERNAL_ACTION | 操作当前有效节点；`click_match` 原子执行最新快照上的唯一语义匹配，歧义/不可点时零副作用拒绝 |
+| `mobile_screen` | `tree`、`summary` 为 READ_ONLY，`image` 为 LOCAL_MUTATION | 默认读取语义树；概况报告窗口、显示和能力；单图通过原调用核验截图授权并发布产物 |
+| `mobile_find` | READ_ONLY | 按选择器立即查找，分别报告已观察的匹配数、采集完整性和返回上限 |
+| `mobile_click` / `mobile_long_press` | EXTERNAL_ACTION | 执行单次点击或长按；选择器须定位到唯一动作控件，采集不完整或匹配歧义时不派发 |
 | `ui_set_text` / `ui_ime_enter` / `ui_set_progress` | EXTERNAL_ACTION | 原生文本输入、IME 提交与滑块；只在节点声明对应能力时执行，拒绝不存在的能力与越界数值 |
 | `ui_scroll` | EXTERNAL_ACTION | 节点 forward/backward 滚动，屏幕手势另走 gesture |
 | `ui_back` / `ui_home` | EXTERNAL_ACTION | 保留原便捷动作入口，可离开暂停目标 |
 | `ui_wait` | READ_ONLY | 等待出现、消失、匹配内容改变、语义稳定；单次最多 60 秒 |
-| `ui_device` | READ_ONLY | 当前 display/window、旋转、物理像素、frame 和实际系统动作 |
 | `ui_apps` | READ_ONLY | Android 可见且已授权的可启动应用；列表截断明确标记 |
 | `ui_launch` / `ui_system` | EXTERNAL_ACTION | 启动应用；返回/主屏/最近任务、通知/快捷设置、电源菜单/分屏/锁屏、方向键、应用抽屉、媒体/耳机及菜单动作；只调用平台实际支持项 |
 | `ui_gesture` | EXTERNAL_ACTION | 单点点击/长按、路径滑动/拖动、多指缩放；一组 strokes 为一次原生手势 |
-| `ui_screenshot` | LOCAL_MUTATION | 授权窗口/屏幕 PNG、会话/Turn 产物和既有视觉回填，不往 JSON 塞 Base64 |
+| `ui_screenshot` | LOCAL_MUTATION | 连续采集 2–4 帧，使用 `mobile_screen(view=summary)` 返回的 frame；按原会话授权发布图像 |
 
-该基础工具组为 18 项；当前名称及增量以注册 descriptor 为准。`ui_system` 枚举 18 种动作，设备可用集合来自 `getSystemActions()`（API 29 使用平台已有基础动作）。`ui_ime_enter` 仅在 API 30+ 且当前可编辑节点实际声明 IME Enter action 时可用；枚举存在不是设备支持证明。`headset_hook` 可接听/挂断电话，`lock_screen` 会暂停物理操作而不删除 Conversation 授权，应由模型按任务意图选择。
+当前工具清单以插件注册的 descriptor 为准。`ui_system` 枚举 18 种动作，设备可用集合来自 `getSystemActions()`（API 29 使用平台已有基础动作）。`ui_ime_enter` 仅在 API 30+ 且当前可编辑节点实际声明 IME Enter action 时可用；枚举存在不是设备支持证明。`headset_hook` 可接听/挂断电话，`lock_screen` 会暂停物理操作而不删除 Conversation 授权，应由模型按任务意图选择。
 
-手机操作按各工具/参数实际支持能力选择已就绪的 Root → 已连接电脑 ADB helper → Shizuku → Accessibility，不只限于早期精确点击。语义节点 token 绑定原观察后端，执行不能把旧 token 移到另一后端；派发失败或 UNKNOWN 不跨后端重放。工具名称/schema 以当前发布 descriptor 为准，`ui_device` 返回实际后端状态及能力，不能把一个后端就绪解释为所有操作均支持。应用启动与系统动作也采用已实现的独立特权路径，合同见 ADR-PERMISSIONS-001 的 2026-10-06 决定。
+手机操作按各工具/参数实际支持能力选择已就绪的 Root → 已连接电脑 ADB helper → Shizuku → Accessibility，不只限于早期精确点击。语义节点 token 绑定原观察后端，执行不能把旧 token 移到另一后端；派发失败或 UNKNOWN 不跨后端重放。工具名称/schema 以当前发布 descriptor 为准，`mobile_screen(view=summary)` 返回实际后端状态及能力，不能把一个后端就绪解释为所有操作均支持。应用启动与系统动作也采用已实现的独立特权路径，合同见 ADR-PERMISSIONS-001 的 2026-10-06 决定。
 
 Mobile Use 的 Root 连接由设置中的明确授权按钮创建，允许切换目标应用，并可主动断开；状态查询和模型调用不请求 Root、不冷绑定。复用 libsu 非 daemon 服务与同一有界特权点击协议，原 `root.*` 的后台失权规则不变。Root manager 撤销未来授权未必杀死已运行的 UID 0 服务；逐调用仍检查原会话范围、停止、锁屏和取消，不能将系统 Root 授权视为业务授权。验证与边界见 [Root 优先级证据](../evidence/development/mobile-use-root-priority-2026-10-04.md)。
 
@@ -224,11 +224,11 @@ Mobile Use 的 Root 连接由设置中的明确授权按钮创建，允许切换
 
 ### 图片交给模型处理的确认
 
-系统无障碍许可、Mobile Use 操作范围、`ui_screenshot` 工具授权与网络图片确认是不同对象。`WorkspaceToolImagePublisher` 先登记本会话/Turn 的截图，`ToolImagePreparer` 产生可选的规范化视觉来源；工具返回的视觉来源不等于图片已经发送成功。
+系统无障碍许可、Mobile Use 操作范围、截图调用的工具授权与网络图片确认是不同对象。`WorkspaceToolImagePublisher` 先登记本会话/Turn 的截图，`ToolImagePreparer` 产生可选的规范化视觉来源；工具返回的视觉来源不等于图片已经发送成功。
 
 Mobile Use 采集时核验会话插件选择、有效操作范围与显式截图共享选择。无障碍后端须在请求 Android 窗口或整屏截图前检查 `shareScreens`；关闭时不调用平台截图 API，不产生截图。共享覆盖本会话当前及以后用户选择的模型，界面显示接收 Provider、模型及服务 origin。未选模型也可配置插件；锁屏或服务断开暂停物理执行，保留用户配置。
 
-成功的原生 `ui_screenshot` 直接结果通过原调用的 TOOL 消息及附件绑定回填。请求投影与 `BoundImageAccess` 读取字节时核对活动原会话、原 Turn、实际接收方、模型视觉能力和内容完整性，无需再查截图来源记录或原采集范围。采集后停用插件或更改范围约束后续采集；停止任务则阻止后续请求。
+成功的原生 `mobile_screen(view=image)` 或连续截图直接结果通过原调用的 TOOL 消息及附件绑定回填。请求投影与 `BoundImageAccess` 读取字节时核对活动原会话、原 Turn、实际接收方、模型视觉能力和内容完整性，无需再查截图来源记录或原采集范围。采集后停用插件或更改范围约束后续采集；停止任务则阻止后续请求。
 
 `view_image` 重读截图仍需匹配可信内容来源及有效原范围，最终读取时复核继承资格。普通附件、浏览器图片和其他文件图像沿用既有披露规则。`ProviderTransport.OnDeviceLocal` 无需网络外发确认；HTTP/HTTPS 的自建、LAN 或 loopback Provider 均按网络传输处理。会话工具权限始终独立：FULL_ACCESS 不加额外逐动作卡，APPROVAL_REQUIRED/READ_ONLY/CUSTOM 保留用户设置。
 
@@ -342,7 +342,7 @@ P2 高权限：ui.*, root.*
 
 Mobile Use 的显示设置允许选择主屏或后台屏，及是否允许迁移主屏正在使用的同一 App；保存设置不授予 Root、Shizuku 或 Android 权限。后台模式复用已连接 Root 服务（UID0）或已授权 Shizuku UserService（UID2000），并固定原显示后端。配对与连接由 Shizuku 管理，Helix 不自行开启无线调试或创建信任，不新增第二套工具/Agent 循环。选中后台模式而连接不可用时明确失败，主屏能力保持原实现。
 
-`ShellBackgroundDisplay` 创建 own-content VirtualDisplay，输出到 ImageReader，最多约 10 fps 消费最新帧。应用内和悬浮窗预览读取成功后按 100 ms 周期取下一帧，计入本次读取耗时；没有画面时按 250 ms 退避。`ShizukuHierarchy` 按 windowsOnAllDisplays 精确取对应显示的 root，节点动作仍走现有 PrivilegedSemanticEngine。应用启动固定 `am start --display`，触摸/返回事件明确设置 displayId；不向后台屏派发无法绑定显示的系统动作。Home 的系统策略会关闭全局系统窗口，因此后台模式不发布 Home 能力，主屏仍支持。ui_device 反馈 displayId、executionDisplay、独立焦点事实；帧内部绑定随机 displaySession，防止 displayId 回收误用。截图仍经过原分享授权、大小预算及视觉产物发布，指定 App 范围不允许无条件曝光其他覆盖窗口。
+`ShellBackgroundDisplay` 创建 own-content VirtualDisplay，输出到 ImageReader，最多约 10 fps 消费最新帧。应用内和悬浮窗预览读取成功后按 100 ms 周期取下一帧，计入本次读取耗时；没有画面时按 250 ms 退避。`ShizukuHierarchy` 按 windowsOnAllDisplays 精确取对应显示的 root，节点动作仍走现有 PrivilegedSemanticEngine。应用启动固定 `am start --display`，触摸/返回事件明确设置 displayId；不向后台屏派发无法绑定显示的系统动作。Home 的系统策略会关闭全局系统窗口，因此后台模式不发布 Home 能力，主屏仍支持。`mobile_screen(view=summary)` 反馈 displayId、executionDisplay、独立焦点事实；帧内部绑定随机 displaySession，防止 displayId 回收误用。截图仍经过原分享授权、大小预算及视觉产物发布，指定 App 范围不允许无条件曝光其他覆盖窗口。
 
 API31 起提供本后端；API34+ 请求独立焦点及禁止抢主焦点，以实际 Display flags 核验，非 trusted/OEM/旧系统可能共享焦点。无 ALWAYS_UNLOCKED 标志，锁屏时不继续 GUI。后台屏是原 App 的显示位置，不是账号/数据隔离；移入主屏正在使用的 App 需用户选项，正常释放显示按 Android 任务迁移行为保留 task，并有界恢复原主屏焦点；异常 helper 死亡与宿主死亡的资源恢复不同，具体见权限 ADR，不保证所有 OEM 或 Activity 内存状态保留。应用若自行跳主屏，后台观察不追随，用户可选择主屏继续。
 

@@ -82,7 +82,7 @@ internal class RoomOriginalInspection(
     @Suppress("ReturnCount") // Each owner, availability or grant mismatch vetoes this observer.
     private fun available(session: String, target: OriginalInspectionTarget): Boolean {
         val observer = pipeline.registry.resolveLatestBinding(target.tool) ?: return false
-        val mobile = target.tool == "ui_find"
+        val mobile = target.tool == "mobile_find"
         val owner = if (mobile) WorkflowReviewTarget.owner else WorkflowReviewTarget.builtIn
         if (observer.ref.owner != owner || observer.descriptor.operationClass != ToolOperationClass.READ_ONLY ||
             !pipeline.modelAvailability(session)(observer.descriptor)
@@ -93,7 +93,7 @@ internal class RoomOriginalInspection(
             val workflow = target.arguments.string("path")?.startsWith("scope:mobile-use:") == true
             return !workflow || AutomationModule.workflowSelectionId(session) != null
         }
-        val pkg = target.arguments.string("packageName")
+        val pkg = (target.arguments["selector"] as? kotlinx.serialization.json.JsonObject)?.string("package")
         val scope = AutomationModule.scopeFor(target.tool, session)
         return pkg != null && scope is AutomationSessionScope && Instant.now() < scope.expiresAt &&
             scope.permitsPackage(pkg)

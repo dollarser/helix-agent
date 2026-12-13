@@ -14,7 +14,14 @@ internal fun AutomationActionResult.toToolOutcome(coordinateAction: Boolean = fa
     if (status == AutomationActionStatus.SUCCEEDED) {
         ToolExecutorResult.Completed(dispatchedActionPayload())
     } else {
-        val failure = if (status in imeDispatchFailures) imeFailureOutcome() else otherFailureOutcome(coordinateAction)
+        val failure =
+            if (status in
+                imeDispatchFailures
+            ) {
+                imeFailureOutcome()
+            } else {
+                otherFailureOutcome(coordinateAction)
+            }
         failure.copy(auditDetail = if (coordinateAction) gestureAuditDetail else clickAuditDetail)
     }
 
@@ -83,7 +90,7 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
     if (receipt != null) {
         return ToolExecutorResult.Failed(
             "${status.name}: $receipt The effect is unknown. Do not replay the action. " +
-                "Use an authorized read (ui_snapshot, ui_find or ui_device) to check the requested result.",
+                "Use an authorized read (mobile_screen or mobile_find) to check the requested result.",
             sideEffectFree = false,
             requiresReview = true,
         )
@@ -104,8 +111,9 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
         } else if (status == AutomationActionStatus.TOKEN_UNKNOWN) {
             "TOKEN_UNKNOWN: This token is not recognized in the active observation; no action was dispatched. " +
                 "It may belong to an older observation or have been copied incorrectly; this code alone " +
-                "does not prove time-based expiry. Obtain ui_find/ui_snapshot and copy the exact fresh token, " +
-                "then act without another observation. For a known unique click selector use ui_click_match. " +
+                "does not prove time-based expiry. Obtain mobile_find/mobile_screen and copy the exact fresh token, " +
+                "then act without another observation. For a known unique click selector use " +
+                "mobile_click with target.selector. " +
                 "For scrolling find scrollable=true. Never reconstruct a token."
         } else if (status == AutomationActionStatus.ACTION_NOT_SUPPORTED) {
             unsupportedActionHint()
@@ -116,12 +124,12 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
         } else if (status == AutomationActionStatus.STALE_TOKEN) {
             "STALE_TOKEN: This observation is no longer actionable; no action was dispatched. " +
                 "A later observation, attempted action or changed target can invalidate it. " +
-                "Re-observe with ui_find/ui_snapshot and decide whether the action is still needed. " +
-                "Use only the new token without an intervening observation, or ui_click_match " +
+                "Re-observe with mobile_find/mobile_screen and decide whether the action is still needed. " +
+                "Use only the new token without an intervening observation, or mobile_click with target.selector " +
                 "for a unique selector. Never reuse the stale token."
         } else if (status == AutomationActionStatus.TARGET_CHANGED) {
             "TARGET_CHANGED: The target changed before dispatch; no input was dispatched. " +
-                "An ad or page transition may already have completed. Observe with ui_snapshot or ui_device and " +
+                "An ad or page transition may already have completed. Observe with mobile_screen and " +
                 "decide whether the original action is still needed. Never replay old tokens or coordinates, " +
                 "and do not treat this refusal as proof that an earlier action failed."
         } else {
@@ -147,6 +155,8 @@ internal fun automationActionOutputSchema(includeBackend: Boolean = false): Json
             buildJsonObject {
                 put("status", actionLiteral("DISPATCHED"))
                 put("effectStatus", actionLiteral("UNVERIFIED"))
+                put("dispatch", actionLiteral("sent"))
+                put("effect", actionLiteral("unverified"))
                 put(
                     "observationRequired",
                     buildJsonObject {
@@ -186,7 +196,7 @@ private fun inputFailureHint(status: AutomationActionStatus): String? =
     when (status) {
         AutomationActionStatus.IME_ENTER_UNAVAILABLE -> {
             "IME_ENTER_UNAVAILABLE: This field exposed canImeEnter=false. This call dispatched neither text nor " +
-                "submission. Use ui_snapshot or ui_find to check editableValue and visible actions. If filling " +
+                "submission. Use mobile_screen or mobile_find to check editableValue and visible actions. If filling " +
                 "is still needed, use ui_set_text without submit. If already filled, keep the value. Choose a " +
                 "visible submit control or matching suggestion only if observed, then verify the resulting state."
         }
@@ -205,10 +215,12 @@ private fun dispatchedActionPayload() =
     buildJsonObject {
         put("status", JsonPrimitive("DISPATCHED"))
         put("effectStatus", JsonPrimitive("UNVERIFIED"))
+        put("dispatch", JsonPrimitive("sent"))
+        put("effect", JsonPrimitive("unverified"))
         put("observationRequired", JsonPrimitive(true))
         put(
             "nextObservation",
-            JsonPrimitive("ui_wait for an expected label/state; ui_snapshot or ui_find; ui_device for visual results"),
+            JsonPrimitive("ui_wait for expected state; mobile_find or mobile_screen(view=image) for visual results"),
         )
         put(
             "actionHint",
@@ -221,14 +233,15 @@ private fun dispatchedActionPayload() =
 
 private const val STALE_COORDINATE_FRAME_HINT =
     "STALE_TOKEN: This coordinate frame is unknown, consumed or changed; no gesture was dispatched. " +
-        "Call ui_device and copy its exact opaque frame, then recheck the current target before acting. " +
-        "ui_snapshot/ui_find tokens and generation numbers are not coordinate frames. " +
+        "Call mobile_screen(view=summary) and copy its exact opaque frame, then recheck the current " +
+        "target before acting. " +
+        "mobile_screen/mobile_find tokens and generation numbers are not coordinate frames. " +
         "Every attempted gesture consumes its frame; never reuse it or blindly replay an earlier effect."
 
 private fun unsupportedActionHint(): String =
-    "ACTION_NOT_SUPPORTED: This action was rejected as unsupported. Observe again with ui_snapshot or ui_find; " +
+    "ACTION_NOT_SUPPORTED: This action was rejected as unsupported. Observe again with mobile_screen or mobile_find; " +
         "choose a target supporting the requested action (a scrollable container for ui_scroll). " +
-        "For ui_system, check ui_device.systemActions; use back to close the shade when " +
+        "For ui_system, check mobile_screen(view=summary).systemActions; use back to close the shade when " +
         "dismiss_notification_shade is unavailable. " +
         "For scrolling, copy one of its advertised scrollDirections exactly: these " +
         "are viewport directions, " +
@@ -239,7 +252,7 @@ internal val waitRecoveryHints =
     mapOf(
         AutomationWaitStatus.INVALID_ARGUMENT to
             "For present, supply packageName or a selector. For absent, supply a selector. " +
-            "Use ui_snapshot to inspect the current screen immediately.",
+            "Use mobile_screen to inspect the current screen immediately.",
         AutomationWaitStatus.TIMED_OUT to
             "The requested condition was not observed before the deadline. " +
             "This does not prove the previous action failed; inspect the current state " +

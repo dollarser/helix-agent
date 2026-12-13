@@ -31,6 +31,7 @@ class ToolImageDisclosurePolicyTest {
         assertTrue(permits(full, "browser_screenshot", "{}"))
         assertTrue(permits(full, "view_image", """{"path":"$outside"}"""))
         assertFalse(permits(full, "ui_screenshot", "{}"))
+        assertFalse(permits(full, "mobile_screen", """{"view":"image"}"""))
         val args = """{"path":"$inside"}"""
         assertTrue(permits(trusted, "view_image", args))
         listOf(SessionPermissionMode.READ_ONLY, SessionPermissionMode.APPROVAL_REQUIRED).forEach {

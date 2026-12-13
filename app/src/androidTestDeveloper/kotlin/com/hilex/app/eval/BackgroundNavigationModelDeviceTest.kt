@@ -136,11 +136,11 @@ class BackgroundNavigationModelDeviceTest {
         val backend = center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name
         evidence.put("backgroundBackendAtBinding", backend)
         check(backend == "SHIZUKU") { "Expected Shizuku at original display binding; got $backend" }
-        val initial = turn(session, "用 ui_launch 打开 Chrome（com.android.chrome），然后调用 ui_device 和 ui_snapshot。")
-        val device = initial.last { it.name == "ui_device" }.result
+        val initial = turn(session, "用 ui_launch 打开 Chrome（com.android.chrome），然后调用 mobile_screen 的 summary 和 tree 视图。")
+        val device = initial.last { it.name == "mobile_screen" && it.args.optString("view") == "summary" }.result
         check(device.getString("clickMatchBackend") == "shizuku" && device.getBoolean("allApplications"))
         val display = device.getInt("displayId")
-        val snapshot = initial.last { it.name == "ui_snapshot" }.result
+        val snapshot = initial.last { it.name == "mobile_screen" && it.args.optString("view", "tree") == "tree" }.result
         check(display > 0 && snapshot.getString("packageName") == CHROME)
         evidence.put("backend", snapshot.getString("backend"))
         check(snapshot.getString("backend") == "task_display")
@@ -157,7 +157,7 @@ class BackgroundNavigationModelDeviceTest {
     ) {
         var served = false
         val calls =
-            turn(session, "仅调用一次 device_open_url 打开 ${page.url}。随后调用 ui_device 和 ui_snapshot，读取页面正文。") {
+            turn(session, "仅调用一次 device_open_url 打开 ${page.url}。随后调用 mobile_screen 的 summary 和 tree 视图，读取页面正文。") {
                 if (!served) served = page.serveNext()
             }
         val call = calls.single { it.name == "device_open_url" }
@@ -165,7 +165,7 @@ class BackgroundNavigationModelDeviceTest {
         val snapshot = afterNavigation(calls, call, display)
         val rendered =
             nodes(snapshot).any { node ->
-                listOf("text", "contentDescription").any { node.optString(it) == page.marker }
+                listOf("text", "description").any { node.optString(it) == page.marker }
             }
         evidence.put("httpGetServed", served).put("bodyVisibleOnOriginalDisplay", rendered)
         val browsers = tasks("url").filter { it.pkg == CHROME }
@@ -184,7 +184,7 @@ class BackgroundNavigationModelDeviceTest {
     ) {
         val prompt =
             "仅调用一次 device_open_settings，action=unknown_app_sources，packageName=com.android.chrome。" +
-                "随后调用 ui_device 和 ui_snapshot，读取 Chrome 的开关状态。如果设置在主屏，只报告后台屏实际内容。"
+                "随后调用 mobile_screen 的 summary 和 tree 视图，读取 Chrome 的开关状态。如果设置在主屏，只报告后台屏实际内容。"
         val calls = turn(session, prompt)
         val call = calls.single { it.name == "device_open_settings" }
         check(call.args.getString("action") == "unknown_app_sources" && call.args.getString("packageName") == CHROME)
@@ -203,7 +203,7 @@ class BackgroundNavigationModelDeviceTest {
             val nodes = nodes(snapshot)
             check(
                 nodes.any { node ->
-                    listOf("text", "contentDescription").any { node.optString(it).equals("Chrome", ignoreCase = true) }
+                    listOf("text", "description").any { node.optString(it).equals("Chrome", ignoreCase = true) }
                 },
             )
             val toggle = nodes.single { it.optBoolean("checkable") && it.has("checked") }
@@ -244,10 +244,26 @@ class BackgroundNavigationModelDeviceTest {
         display: Int,
     ): JSONObject {
         val following = calls.drop(calls.indexOf(call) + 1)
-        check(following.last { it.name == "ui_device" }.result.getInt("displayId") == display)
-        return following.last { it.name == "ui_snapshot" }.result.also {
-            check(it.getString("backend") == "task_display")
-        }
+        check(
+            following
+                .last {
+                    it.name == "mobile_screen" && it.args.optString(
+                        "view",
+                    ) == "summary"
+                }.result
+                .getInt("displayId") ==
+                display,
+        )
+        return following
+            .last {
+                it.name == "mobile_screen" && it.args.optString(
+                    "view",
+                    "tree",
+                ) == "tree"
+            }.result
+            .also {
+                check(it.getString("backend") == "task_display")
+            }
     }
 
     private fun nodes(snapshot: JSONObject): List<JSONObject> {

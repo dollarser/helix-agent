@@ -148,6 +148,44 @@ internal class AutomationPrivilegedDeviceHost(
         clickMatchBackend = center.preferredClickBackend(),
     )
 
+    fun press(
+        call: ExecutableToolCall,
+        backend: AutomationPrivilegedBackend,
+        stroke: AutomationStroke,
+    ): Pair<AutomationActionResult, String?> =
+        AutomationServiceController.withPhysicalOperation {
+            val grant =
+                center.liveDeviceGrant(call)
+                    ?: return@withPhysicalOperation pressRefusal(AutomationActionStatus.NO_ACTIVE_SESSION)
+            if (stroke.points.size != 1 || stroke.startMillis != 0L || stroke.durationMillis !in 1..10_000) {
+                return@withPhysicalOperation pressRefusal(AutomationActionStatus.INVALID_ARGUMENT)
+            }
+            val request =
+                AutomationDeviceRequest(
+                    AutomationDeviceOperation.GESTURE,
+                    strokes = listOf(stroke),
+                    wholeDisplay = wholeDisplay(grant.scope),
+                    pressScope = grant.scope,
+                )
+            if (AutomationDeviceOperation.GESTURE !in backend.deviceOperations) {
+                return@withPhysicalOperation pressRefusal(AutomationActionStatus.ACTION_NOT_SUPPORTED)
+            }
+            val ticket =
+                AutomationServiceController.physicalInput.acquire()
+                    ?: return@withPhysicalOperation pressRefusal(AutomationActionStatus.ACTION_NOT_DISPATCHED)
+            try {
+                bound = null
+                AutomationServiceController.invalidateObservations()
+                val reply = backend.device(request) { center.liveDeviceGrant(call) == grant }
+                val status = AutomationActionStatus.entries.firstOrNull { it.name == reply.status }
+                val result =
+                    reply.action ?: AutomationActionResult(status ?: AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+                result to reply.target?.packageName?.takeIf(grant.scope::permitsPackage)
+            } finally {
+                AutomationServiceController.physicalInput.release(ticket)
+            }
+        }
+
     fun owns(token: String): Boolean =
         AutomationServiceController.withPhysicalOperation { bound?.frame?.token == token }
 
@@ -264,7 +302,9 @@ internal class AutomationPrivilegedDeviceHost(
             screenshot = capture.copy(acquisitionScopeRef = call.authorizationScopeRef, frame = next.frame.token),
         )
     }
-
-    private fun wholeDisplay(scope: com.hilex.core.policy.AutomationSessionScope) =
-        scope.allApplications && scope.deniedPackages.isEmpty()
 }
+
+private fun wholeDisplay(scope: com.hilex.core.policy.AutomationSessionScope) =
+    scope.allApplications && scope.deniedPackages.isEmpty()
+
+private fun pressRefusal(status: AutomationActionStatus) = AutomationActionResult(status) to null

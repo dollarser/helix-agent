@@ -130,7 +130,10 @@ class DouyinJourneyModelDeviceTest {
                         "Expected actual mobile tool execution",
                         c.storage.toolCalls
                             .listByTurn(id)
-                            .any { it.name.startsWith("ui_") && it.state == "COMPLETED" },
+                            .any {
+                                (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) &&
+                                    it.state == "COMPLETED"
+                            },
                     )
                     if (requestedBackend == "shizuku") {
                         assertTrue(

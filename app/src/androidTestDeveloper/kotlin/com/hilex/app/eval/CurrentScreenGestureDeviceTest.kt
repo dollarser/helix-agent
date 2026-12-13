@@ -16,6 +16,7 @@ import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -84,9 +85,9 @@ class CurrentScreenGestureDeviceTest {
                     ),
                 )
 
-            val device = readWhenReady("ui_device", "READY", ::dispatch)
+            val device = readWhenReady("summary", "READY", ::dispatch)
             println("OBSERVED_DEVICE=$device")
-            val semantic = readWhenReady("ui_snapshot", "SUCCESS", ::dispatch)
+            val semantic = readWhenReady("tree", "SUCCESS", ::dispatch)
             println("OBSERVED_SEMANTIC=${semantic.result.payload}")
             if (snapshotOnly) {
                 assertTrue("$semantic", semantic is ToolDispatchOutcome.Succeeded)
@@ -98,7 +99,11 @@ class CurrentScreenGestureDeviceTest {
                 assertTrue(result.getValue("status").jsonPrimitive.content == "SUCCESS")
                 assertTrue(result.getValue("backend").jsonPrimitive.content in setOf("root", "shizuku"))
                 args.getString("helixClickLabel")?.let { label ->
-                    val found = dispatch("ui_find", buildJsonObject { put("text", label) })
+                    val found =
+                        dispatch(
+                            "mobile_find",
+                            buildJsonObject { put("selector", buildJsonObject { put("text", label) }) },
+                        )
                     assertTrue("$found", found is ToolDispatchOutcome.Succeeded)
                     val payload =
                         Json
@@ -106,22 +111,27 @@ class CurrentScreenGestureDeviceTest {
                                 (found as ToolDispatchOutcome.Succeeded).result.payload,
                             ).jsonObject
                     val token =
-                        requireNotNull(payload["suggestedClickToken"]) { "Missing unique click target: $payload" }
-                            .jsonPrimitive.content
-                    val clicked = dispatch("ui_click", buildJsonObject { put("token", token) })
+                        requireNotNull(
+                            payload
+                                .getValue("nodes")
+                                .jsonArray
+                                .single()
+                                .jsonObject["ref"],
+                        ) {
+                            "Missing unique click target: $payload"
+                        }.jsonPrimitive.content
+                    val clicked =
+                        dispatch(
+                            "mobile_click",
+                            buildJsonObject { put("target", buildJsonObject { put("ref", token) }) },
+                        )
                     assertTrue("$clicked", clicked is ToolDispatchOutcome.Succeeded)
                     println("SEMANTIC_NODE_ACTION=$clicked")
                 }
                 return
             }
             println("OBSERVED_DEVICE=$device")
-            val frame =
-                Json
-                    .parseToJsonElement(device.result.payload)
-                    .jsonObject
-                    .getValue("frame")
-                    .jsonPrimitive.content
-            val capture = dispatch("ui_screenshot", buildJsonObject { put("frame", frame) })
+            val capture = dispatch("mobile_screen", buildJsonObject { put("view", "image") })
             assertTrue("$capture", capture is ToolDispatchOutcome.Succeeded)
             val capturedFrame =
                 Json
@@ -148,14 +158,14 @@ class CurrentScreenGestureDeviceTest {
     }
 
     private fun readWhenReady(
-        name: String,
+        view: String,
         expected: String,
         dispatch: (String, JsonObject) -> ToolDispatchOutcome,
     ): ToolDispatchOutcome.Succeeded {
         val deadline = android.os.SystemClock.elapsedRealtime() + 5_000
         var outcome: ToolDispatchOutcome
         do {
-            outcome = dispatch(name, JsonObject(emptyMap()))
+            outcome = dispatch("mobile_screen", buildJsonObject { put("view", view) })
             if (outcome is ToolDispatchOutcome.Succeeded) {
                 val status =
                     Json
@@ -167,6 +177,6 @@ class CurrentScreenGestureDeviceTest {
             }
             android.os.SystemClock.sleep(100)
         } while (android.os.SystemClock.elapsedRealtime() < deadline)
-        error("$name did not become $expected: $outcome")
+        error("$view did not become $expected: $outcome")
     }
 }

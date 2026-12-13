@@ -132,7 +132,7 @@ class ChatToolPresentationTest {
         val target = "TARGET_CHANGED: The target changed before dispatch; no input was dispatched."
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_reason_target_changed),
-            reason("ui_click_match", ToolCallState.FAILED, target),
+            reason("mobile_click", ToolCallState.FAILED, target),
         )
         val schema = "arguments violate the registered schema: "
         val bounds = """$["pollMillis"]: value 1500 is greater than maximum 1000"""
@@ -165,7 +165,7 @@ class ChatToolPresentationTest {
             reason("ui_screenshot", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: publication attempted"),
         )
         assertEquals(null, reason("bash", ToolCallState.FAILED, target))
-        assertEquals(null, reason("ui_click_match", ToolCallState.NEEDS_REVIEW, target))
+        assertEquals(null, reason("mobile_click", ToolCallState.NEEDS_REVIEW, target))
         assertEquals(null, reason("ui_wait", ToolCallState.CANCELLED, "AUTOMATION_WAIT_CANCELLED"))
     }
 

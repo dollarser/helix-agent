@@ -51,7 +51,7 @@ class ToolPayloadPresentationTest {
             "text":"ownerId is a visible label",
             "enabled":true}]}
             """.trimIndent()
-        val shown = presentToolPayload("ui_snapshot", raw).text
+        val shown = presentToolPayload("mobile_screen", raw).text
         assertFalse(shown.contains("private-node"))
         assertFalse(shown.contains("parent-node"))
         assertFalse(shown.contains("88"))

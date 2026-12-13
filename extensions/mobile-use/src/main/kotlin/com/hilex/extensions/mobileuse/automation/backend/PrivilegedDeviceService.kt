@@ -72,6 +72,7 @@ internal class PrivilegedDeviceService(
                         mobileUseStageTiming("gesture_dispatch") {
                             PrivilegedGestureExecution(screen, ::allowed).execute(request)
                         }
+                    if (request.pressScope != null) responseTarget = gestureReply.dispatchedTarget
                     gestureReply.status
                 }
 
@@ -218,7 +219,7 @@ internal class PrivilegedDeviceService(
             screen.synchronizeWindowTransactions()
             check(allowed())
         }
-        return if (operation == AutomationDeviceOperation.LAUNCH) {
+        return if (operation == AutomationDeviceOperation.LAUNCH || request.pressScope != null) {
             null
         } else if (operation == AutomationDeviceOperation.OBSERVE) {
             // WindowManager synchronization may finish before Accessibility's final bounds update arrives.

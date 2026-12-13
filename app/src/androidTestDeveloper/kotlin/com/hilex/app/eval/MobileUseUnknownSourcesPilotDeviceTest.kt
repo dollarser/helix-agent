@@ -156,7 +156,7 @@ class MobileUseUnknownSourcesPilotDeviceTest {
         while (
             container.chatService.screen.value.openSessionId != session ||
             com.hilex.app.automation.AutomationModule
-                .scopeFor("ui_snapshot", session) == null
+                .scopeFor("mobile_screen", session) == null
         ) {
             check(SystemClock.elapsedRealtime() < deadline) { "Mobile Use projection did not converge" }
             Thread.sleep(50)

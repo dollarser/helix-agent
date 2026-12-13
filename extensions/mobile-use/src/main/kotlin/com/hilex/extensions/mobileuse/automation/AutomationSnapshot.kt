@@ -61,6 +61,7 @@ data class AutomationSnapshotNode(
     val visibleToUser: Boolean = true,
     val hintText: String? = null,
     val isShowingHintText: Boolean? = null,
+    val selected: Boolean = false,
 )
 
 data class AutomationSnapshot(
@@ -71,6 +72,8 @@ data class AutomationSnapshot(
     val nodes: List<AutomationSnapshotNode>,
     val truncated: Boolean,
     val truncationReasons: Set<String> = emptySet(),
+    /** Previous model-visible token to its proven equivalent in this capture. Not serialized. */
+    val refAliases: Map<String, String> = emptyMap(),
 )
 
 data class AutomationSnapshotResult(
@@ -123,11 +126,21 @@ internal class NodeTokenRegistry(
     private val tokenBytes: () -> ByteArray = { ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes) },
 ) {
     private val entries = LinkedHashMap<String, NodeTokenBinding>()
+    private val retained = LinkedHashMap<String, NodeTokenBinding>()
     private val retired = RetiredNodeTokens()
 
     @Synchronized
     fun beginSnapshot() {
-        invalidate()
+        retained.keys.retainAll(PublishedNodeTokens::contains)
+        entries.filterKeys(PublishedNodeTokens::contains).forEach(retained::put)
+        retired.remember(entries.keys)
+        entries.clear()
+    }
+
+    @Synchronized
+    fun refAliases(): Map<String, String> {
+        val fresh = entries.entries.associate { (token, binding) -> binding to token }
+        return retained.mapNotNull { (old, binding) -> fresh[binding]?.let { old to it } }.toMap()
     }
 
     @Synchronized
@@ -141,7 +154,11 @@ internal class NodeTokenRegistry(
 
     @Synchronized
     fun lookup(token: String): NodeTokenLookup =
-        entries[token]?.let { NodeTokenLookup(NodeTokenLookupStatus.VALID, it) }
+        (
+            entries[token] ?: retained[token]?.takeIf {
+                PublishedNodeTokens.contains(token)
+            }
+        )?.let { NodeTokenLookup(NodeTokenLookupStatus.VALID, it) }
             ?: NodeTokenLookup(if (token in retired) NodeTokenLookupStatus.RETIRED else NodeTokenLookupStatus.UNKNOWN)
 
     @Synchronized
@@ -152,7 +169,7 @@ internal class NodeTokenRegistry(
         generation: Long,
         fingerprint: String,
     ): NodeTokenResolution {
-        val binding = entries[token] ?: return NodeTokenResolution(NodeTokenResolutionStatus.UNKNOWN)
+        val binding = lookup(token).binding ?: return NodeTokenResolution(NodeTokenResolutionStatus.UNKNOWN)
         val status =
             when {
                 binding.packageName != packageName -> NodeTokenResolutionStatus.PACKAGE_MISMATCH
@@ -166,6 +183,8 @@ internal class NodeTokenRegistry(
 
     @Synchronized
     fun invalidate() {
+        retired.remember(retained.keys)
+        retained.clear()
         retired.remember(entries.keys)
         entries.clear()
     }

@@ -55,13 +55,13 @@ class AutomationShizukuContractTest {
     private val tools = AutomationTools(port)
     private val fields =
         mapOf(
-            "packageName" to "com.example.installer",
-            "viewId" to "android:id/button1",
+            "package" to "com.example.installer",
+            "resourceId" to "android:id/button1",
             "text" to "Update",
         )
 
     @Test fun exactClickUsesBoundOriginalCallAndKeepsExternalActionPolicy() {
-        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.CLICK_MATCH }
+        val descriptor = tools.descriptors().single { it.name.value == AutomationTools.CLICK }
         assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor.operationClass)
         val input = json(fields)
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, input))
@@ -80,10 +80,10 @@ class AutomationShizukuContractTest {
     }
 
     @Test fun missingOrMalformedSelectorIsRejected() {
-        for (key in listOf("packageName", "viewId", "text")) {
+        for (key in listOf("package", "resourceId", "text")) {
             assertTrue(execute(json(fields - key)) is ToolExecutorResult.Failed)
         }
-        assertTrue(execute(json(fields + ("packageName" to "com.bad;id"))) is ToolExecutorResult.Failed)
+        assertTrue(execute(json(fields + ("package" to "com.bad;id"))) is ToolExecutorResult.Failed)
         assertTrue(execute(json(fields + ("text" to ""))) is ToolExecutorResult.Failed)
         assertEquals(0, port.clicks)
     }
@@ -106,11 +106,11 @@ class AutomationShizukuContractTest {
     }
 
     private fun execute(args: JsonObject) =
-        tools.executor(AutomationTools.CLICK_MATCH).execute(
+        tools.executor(AutomationTools.CLICK).execute(
             ExecutableToolCall(
                 "call",
-                AutomationTools.CLICK_MATCH,
-                "4",
+                AutomationTools.CLICK,
+                "1",
                 args,
                 ExecutionTargetType.LOCAL_ANDROID,
                 Instant.now().plusSeconds(60),
@@ -120,7 +120,12 @@ class AutomationShizukuContractTest {
             ),
         )
 
-    private fun json(values: Map<String, String>) = JsonObject(values.mapValues { JsonPrimitive(it.value) })
+    private fun json(values: Map<String, String>) =
+        JsonObject(
+            mapOf(
+                "target" to JsonObject(mapOf("selector" to JsonObject(values.mapValues { JsonPrimitive(it.value) }))),
+            ),
+        )
 }
 
 private class ShizukuPortFixture : AutomationToolPort {

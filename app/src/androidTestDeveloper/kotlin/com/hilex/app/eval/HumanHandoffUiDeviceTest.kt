@@ -70,7 +70,7 @@ class HumanHandoffUiDeviceTest {
             id,
             id,
             id,
-            "ui_snapshot",
+            "mobile_screen",
             "1",
             "{}",
             com.hilex.core.model.ToolCallState.COMPLETED.name,
@@ -79,7 +79,7 @@ class HumanHandoffUiDeviceTest {
         compose.waitUntil(10_000) {
             val screen = c.chatService.screen.value
             screen.openSessionId == id && screen.activeTurn?.state == TurnState.RECEIVING_MODEL &&
-                screen.toolTimeline.any { it.turnId == id && it.toolName == "ui_snapshot" }
+                screen.toolTimeline.any { it.turnId == id && it.toolName == "mobile_screen" }
         }
         compose.runOnIdle {
             turn = id

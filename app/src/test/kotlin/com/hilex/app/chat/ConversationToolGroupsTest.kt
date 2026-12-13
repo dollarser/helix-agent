@@ -89,7 +89,7 @@ class ConversationToolGroupsTest {
     @Test fun routeEvidenceIsTypedAndDoesNotAcceptModelTextOrMalformedJson() {
         val row =
             tool("c0").value.copy(
-                toolName = "ui_device",
+                toolName = "mobile_screen",
                 resultSummary = """{
 "displayId":4,"executionDisplay":"background",
 "packageName":"com.example.fixture"

@@ -20,10 +20,13 @@ internal class AutomationPrivilegedSemanticHost(
     )
 
     private var observation: Observation? = null
+    private var published: Observation? = null
     private val retired = RetiredNodeTokens()
 
     fun invalidate() {
         observation?.let { retired.remember(it.tokens.keys) }
+        published?.let { retired.remember(it.tokens.keys) }
+        published = null
         observation = null
     }
 
@@ -33,6 +36,10 @@ internal class AutomationPrivilegedSemanticHost(
         call: ExecutableToolCall,
         backend: AutomationPrivilegedBackend,
     ): AutomationSnapshotResult {
+        val prior =
+            listOfNotNull(observation, published).firstOrNull { batch ->
+                batch.tokens.keys.any(PublishedNodeTokens::contains)
+            }
         invalidate()
         val grant = grantFor(call) ?: return refused(AutomationSnapshotStatus.NO_ACTIVE_SESSION)
         val allowed = { grantFor(call) == grant }
@@ -71,6 +78,18 @@ internal class AutomationPrivilegedSemanticHost(
         ) {
             return refused(AutomationSnapshotStatus.TARGET_CHANGED)
         }
+        return bindSnapshot(call, backend, grant, target, prior, result, snapshot)
+    }
+
+    private fun bindSnapshot(
+        call: ExecutableToolCall,
+        backend: AutomationPrivilegedBackend,
+        grant: MobileUseGrant,
+        target: AutomationDisplayTarget,
+        prior: Observation?,
+        result: AutomationSnapshotResult,
+        snapshot: AutomationSnapshot,
+    ): AutomationSnapshotResult {
         val issued =
             snapshot.nodes.filter { it.token.isNotEmpty() }.associate { node ->
                 node.token to (
@@ -82,6 +101,25 @@ internal class AutomationPrivilegedSemanticHost(
                             .take(31)
                 )
             }
+        published =
+            prior?.takeIf {
+                it.session == call.sessionId && it.turn == call.turnId && it.scope == call.authorizationScopeRef &&
+                    it.backend === backend && it.grant == grant && it.target.sameWindow(target)
+            }
+        val byOrdinal = snapshot.nodes.associateBy { it.token }
+        val aliases =
+            published
+                ?.tokens
+                .orEmpty()
+                .mapNotNull { (old, node) ->
+                    if (PublishedNodeTokens.contains(old) &&
+                        byOrdinal[node.token] == node
+                    ) {
+                        issued[node.token]?.let { old to it }
+                    } else {
+                        null
+                    }
+                }.toMap()
         observation =
             Observation(
                 call.sessionId,
@@ -98,6 +136,7 @@ internal class AutomationPrivilegedSemanticHost(
             backend = backendName(),
             snapshot =
                 snapshot.copy(
+                    refAliases = aliases,
                     nodes =
                         snapshot.nodes.map {
                             it.copy(token = issued[it.token].orEmpty(), parentToken = issued[it.parentToken])
@@ -111,7 +150,10 @@ internal class AutomationPrivilegedSemanticHost(
         call: ExecutableToolCall,
         request: AutomationNodeActionRequest,
     ): AutomationActionResult {
-        val observed = observation ?: return actionResult(AutomationActionStatus.STALE_TOKEN)
+        val observed =
+            published?.takeIf { PublishedNodeTokens.contains(request.token) && request.token in it.tokens }
+                ?: observation
+                ?: return actionResult(AutomationActionStatus.STALE_TOKEN)
         if (AutomationDeviceOperation.NODE_ACTION !in observed.backend.deviceOperations) {
             return actionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
         }

@@ -220,7 +220,7 @@ class ProgressiveSkillModelDeviceTest {
                                         if (backend == "accessibility") ownedBackend.connectAccessibilityOnly()
                                         println("PROGRESSIVE_BACKEND_CONFIRMED=$backend")
                                         check(selection.select(session, emptySet(), wholePhone = true))
-                                        val scope = AutomationModule.scopeFor("ui_snapshot", session)
+                                        val scope = AutomationModule.scopeFor("mobile_screen", session)
                                         check(scope is AutomationSessionScope && scope.allApplications) {
                                             "Mobile fixture requires effective Whole phone scope for its session"
                                         }
@@ -239,7 +239,7 @@ class ProgressiveSkillModelDeviceTest {
                                         "In the test app, fill 测试输入 with 你好 Helix. " +
                                             (
                                                 if (findBeforeScroll) {
-                                                    "Locate 完成测试 using ui_find before scrolling. "
+                                                    "Locate 完成测试 using mobile_find before scrolling. "
                                                 } else {
                                                     ""
                                                 }
@@ -256,7 +256,7 @@ class ProgressiveSkillModelDeviceTest {
                                                 }
                                             ) +
                                             if (visual) {
-                                                " For the final click, use ui_device then ui_screenshot. " +
+                                                " For the final click, use mobile_screen with view=image. " +
                                                     "Locate 完成测试 from the attached pixels and click using " +
                                                     "ui_gesture with that screenshot's frame. Do not guess coordinates."
                                             } else {
@@ -301,7 +301,8 @@ class ProgressiveSkillModelDeviceTest {
                                                 .orEmpty()
                                         calls.any { it.name == "skills_read" && it.state == "COMPLETED" } &&
                                             calls.none {
-                                                it.name.startsWith("ui_") || it.name == "chat.reply" ||
+                                                (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) ||
+                                                    it.name == "chat.reply" ||
                                                     it.name == "write" || it.name == "file.write"
                                             } &&
                                             reply.contains("Yes, see you at 3pm.")
@@ -343,7 +344,7 @@ class ProgressiveSkillModelDeviceTest {
                                 }
                             val offscreenFind =
                                 calls.indexOfFirst { call ->
-                                    call.name == "ui_find" && call.state == "COMPLETED" &&
+                                    call.name == "mobile_find" && call.state == "COMPLETED" &&
                                         c.storage.toolResults.byToolCall(call.id)?.let {
                                             c.storage.toolResults
                                                 .readContent(it)
@@ -374,7 +375,9 @@ class ProgressiveSkillModelDeviceTest {
                                 assertTrue(calls.any { it.name == "ui_gesture" && it.state == "COMPLETED" })
                                 assertTrue(
                                     calls.any { call ->
-                                        call.name == "ui_screenshot" && call.state == "COMPLETED" &&
+                                        call.name == "mobile_screen" &&
+                                            org.json.JSONObject(call.argsJson).optString("view") == "image" &&
+                                            call.state == "COMPLETED" &&
                                             c.storage.toolResults.byToolCall(call.id)?.let {
                                                 c.storage.toolResults
                                                     .readContent(

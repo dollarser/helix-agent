@@ -324,7 +324,7 @@ internal class ChatRequestAssembler(
         val admitted =
             ModePolicy
                 .filterTools(control.mode, latest, control.chatToolsEnabled) {
-                    ToolModeProfile(it.operationClass)
+                    ToolModeProfile(it.discoveryOperationClass)
                 }.filter {
                     it.name.value !in
                         (com.hilex.app.memory.MemoryTools.reads + com.hilex.app.memory.MemoryTools.writes) ||
@@ -358,9 +358,12 @@ internal class ChatRequestAssembler(
                     preferred = preferred,
                 )
             }.map { descriptor ->
-                ToolModelSchemaProjection.project(descriptor, skillSelectors).copy(
-                    bindingRef = bindings.single { it.descriptor == descriptor }.ref,
-                )
+                val schema =
+                    ToolModelSchemaProjection.project(descriptor, skillSelectors).copy(
+                        bindingRef = bindings.single { it.descriptor == descriptor }.ref,
+                    )
+                com.hilex.app.automation.AutomationModule.ScreenSchema
+                    .project(sessionId, control.mode, schema)
             }
     }
 

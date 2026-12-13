@@ -35,7 +35,7 @@ class GestureSchemaAdmissionDeviceTest {
                 c.toolPipeline.registry
                     .snapshot()
                     .map { it.descriptor }
-                    .filter { it.name.value.startsWith("ui_") }
+                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
             val gesture = descriptors.single { it.name.value == "ui_gesture" }
             val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
             val provider = c.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)

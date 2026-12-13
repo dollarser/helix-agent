@@ -257,7 +257,7 @@ class ToolVisionFlowDeviceTest {
     @Test fun originalScreenCaptureAllowsActiveTurnReadsAndRejectsMismatchedOrCancellingReads() =
         runBlocking {
             for (local in listOf(false, true)) {
-                Fixture(onDevice = local, toolName = "ui_screenshot").use { fixture ->
+                Fixture(onDevice = local, toolName = "mobile_screen").use { fixture ->
                     val capture = fixture.publishScreen()
                     val result =
                         ToolExecutorResult.Completed(
@@ -544,10 +544,12 @@ class ToolVisionFlowDeviceTest {
                     },
                     ownsTurn = { session, turn -> storage.turns.resolve(turn).sessionId == session },
                 ).publish(
-                    call.copy(toolName = "ui_screenshot", deadline = Instant.now().plusSeconds(30)),
+                    call.copy(toolName = "mobile_screen", args = screenArgs, deadline = Instant.now().plusSeconds(30)),
                     input.readBytes(),
                     phoneScope!!.toScopeRef(),
                 )
+
+        private val screenArgs = JsonObject(mapOf("view" to JsonPrimitive("image")))
 
         val call =
             ExecutableToolCall(
@@ -559,7 +561,9 @@ class ToolVisionFlowDeviceTest {
                     com.hilex.tools.browser.BrowserScreenshotTool.VERSION
                         .toString()
                 },
-                if (browser == null) {
+                if (toolName == "mobile_screen") {
+                    screenArgs
+                } else if (browser == null) {
                     JsonObject(mapOf("path" to JsonPrimitive("scope:ws:input/sample.png")))
                 } else {
                     JsonObject(mapOf("tabId" to JsonPrimitive(requireNotNull(tabId))))
@@ -643,6 +647,9 @@ class ToolVisionFlowDeviceTest {
                             result.visualArtifact,
                         ),
                     ),
+                    nativeScreenImageRequest =
+                        com.hilex.app.vision
+                            .isNativeScreenImageRequest(toolName, call.args),
                 ),
             )
 

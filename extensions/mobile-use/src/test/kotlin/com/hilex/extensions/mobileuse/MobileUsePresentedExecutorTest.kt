@@ -2,10 +2,12 @@ package com.hilex.extensions.mobileuse
 
 import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.NoCancellation
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -21,7 +23,7 @@ class MobileUsePresentedExecutorTest {
     private val call =
         ExecutableToolCall(
             "call",
-            "ui_snapshot",
+            "mobile_screen",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,
@@ -62,6 +64,16 @@ class MobileUsePresentedExecutorTest {
         assertEquals(call, surface.bound)
         assertFalse(surface.hidden)
         assertEquals(1, calls)
+    }
+
+    @Test fun onlyBarePointPressesUseInputWindowClearance() {
+        val args = Json.parseToJsonElement("""{"target":{"point":{"x":13,"y":24}}}""") as JsonObject
+        val point = AutomationPoint(13f, 24f)
+        for (name in listOf("mobile_click", "mobile_long_press")) {
+            assertEquals(point, call.copy(toolName = name, args = args).overlayPressPoint())
+            assertNull(call.copy(toolName = name).overlayPressPoint())
+        }
+        assertNull(call.copy(args = args).overlayPressPoint())
     }
 
     @Test fun missingGrantNeverBindsOrExecutes() {
@@ -126,11 +138,19 @@ class MobileUsePresentedExecutorTest {
     }
 
     @Test fun registeredObservationsKeepControlsAndPreserveTakeoverCancellation() {
-        for (name in listOf("ui_snapshot", "ui_find", "ui_wait", "ui_device", "ui_apps")) {
-            assertTrue(retainsMobileUseOverlay(name))
+        for (name in listOf("mobile_screen", "mobile_find", "ui_wait", "ui_apps")) {
+            assertTrue(retainsMobileUseOverlay(name, call.args))
         }
-        for (name in listOf("ui_screenshot", "ui_gesture", "ui_click", "ui_set_text", "ui_launch", "future.read")) {
-            assertFalse(retainsMobileUseOverlay(name))
+        assertFalse(
+            retainsMobileUseOverlay(
+                "mobile_screen",
+                kotlinx.serialization.json.buildJsonObject {
+                    put("view", kotlinx.serialization.json.JsonPrimitive("image"))
+                },
+            ),
+        )
+        for (name in listOf("ui_screenshot", "ui_gesture", "mobile_click", "ui_set_text", "ui_launch", "future.read")) {
+            assertFalse(retainsMobileUseOverlay(name, call.args))
         }
         val observing =
             object : ToolExecutor {
@@ -146,14 +166,18 @@ class MobileUsePresentedExecutorTest {
             }
         assertEquals(
             completed,
-            MobileUsePresentedExecutor(observing, { resource.borrow() }, true) { null }.execute(call),
+            MobileUsePresentedExecutor(observing, { resource.borrow() }, { true }) { null }.execute(call),
         )
         assertEquals(1, calls)
     }
 
     @Test fun retainedObservationsStillRejectRevocationAndPreCancellation() {
         val observing =
-            MobileUsePresentedExecutor(delegate, { resource.borrow() }, true) { if (authorized) null else "REVOKED" }
+            MobileUsePresentedExecutor(
+                delegate,
+                { resource.borrow() },
+                { true },
+            ) { if (authorized) null else "REVOKED" }
         authorized = false
         assertEquals("REVOKED", (observing.execute(call) as ToolExecutorResult.Failed).detail)
         authorized = true
@@ -187,7 +211,12 @@ class MobileUsePresentedExecutorTest {
         cancelled = false
         surface.afterHide = { Thread.sleep(30) }
         val timeout =
-            executor.execute(call.copy(deadline = Instant.now().plusMillis(10))) as
+            executor.execute(
+                call.copy(
+                    args = JsonObject(mapOf("view" to kotlinx.serialization.json.JsonPrimitive("image"))),
+                    deadline = Instant.now().plusMillis(10),
+                ),
+            ) as
                 ToolExecutorResult.TimedOutWithEffectTruth
         assertTrue(timeout.sideEffectFree)
         assertFalse(timeout.requiresReview)

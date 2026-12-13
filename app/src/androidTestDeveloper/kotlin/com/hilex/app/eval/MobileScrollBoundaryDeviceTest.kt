@@ -61,7 +61,7 @@ class MobileScrollBoundaryDeviceTest {
                             .put("sideEffectFree", refused.sideEffectFree)
                             .put("requiresReview", refused.requiresReview),
                     )
-                    assertEquals("y=3500;calls=0", receipt(session.output("ui_snapshot")))
+                    assertEquals("y=3500;calls=0", receipt(session.output("mobile_screen")))
                 }
                 val result = session.dispatch("ui_scroll", args(target(session), "backward"))
                 if (negativeAck) {
@@ -80,7 +80,7 @@ class MobileScrollBoundaryDeviceTest {
                     assertTrue(result is ToolDispatchOutcome.Succeeded)
                 }
                 SystemClock.sleep(500)
-                val after = session.output("ui_snapshot")
+                val after = session.output("mobile_screen")
                 report.put("after", JSONObject(after.toString()))
                 val value = receipt(after)
                 assertTrue(value.endsWith(";calls=1"))
@@ -97,7 +97,7 @@ class MobileScrollBoundaryDeviceTest {
         var before = JsonObject(emptyMap())
         try {
             fixture.await("native bottom edge") {
-                before = session.output("ui_snapshot")
+                before = session.output("mobile_screen")
                 before["nodes"]?.jsonArray?.any {
                     it.jsonObject["text"]?.jsonPrimitive?.content == "y=3500;calls=0"
                 } == true
@@ -120,8 +120,10 @@ class MobileScrollBoundaryDeviceTest {
 
     private fun target(session: MobileInteractionSession): JsonObject =
         session
-            .output("ui_find", fixture.json("""{"contentDescription":"Boundary scroll target","scrollable":true}"""))
-            .getValue("nodes")
+            .output(
+                "mobile_find",
+                fixture.json("""{"selector":{"description":"Boundary scroll target","state":{"scrollable":true}}}"""),
+            ).getValue("nodes")
             .jsonArray
             .single()
             .jsonObject
@@ -139,7 +141,7 @@ class MobileScrollBoundaryDeviceTest {
             .getValue("nodes")
             .jsonArray
             .map { it.jsonObject }
-            .single { it["contentDescription"]?.jsonPrimitive?.content == "Scroll receipt" }
+            .single { it["description"]?.jsonPrimitive?.content == "Scroll receipt" }
             .getValue("text")
             .jsonPrimitive.content
 }

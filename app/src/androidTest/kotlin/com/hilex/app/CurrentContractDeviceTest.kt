@@ -65,7 +65,12 @@ class CurrentDiscoveryDeviceTest {
         val developer = app.packageName.endsWith(".pro")
         assertEquals(developer, all.any { it.name.value == "bash" })
         if (!developer) {
-            assertFalse(all.any { it.name.value.startsWith("ui_") || it.name.value.startsWith("code_linux_") })
+            assertFalse(
+                all.any {
+                    (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) ||
+                        it.name.value.startsWith("code_linux_")
+                },
+            )
         }
         val names =
             listOf("browser_click", "documents_read") +

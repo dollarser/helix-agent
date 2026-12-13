@@ -37,6 +37,7 @@ import com.hilex.extensions.plugin.PluginTaskSnapshot
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -368,6 +369,42 @@ class MobileUseOverlayDeviceTest {
         }
     }
 
+    @Test fun removeBeforeFirstTraversalAllowsImmediateRegistrationOfSameControls() {
+        withOverlay { _, _ ->
+            instrumentation.runOnMainSync {
+                val service = requireNotNull(AutomationServiceController.overlayContext())
+                val windows = MobileUseOverlayWindows(service, {}, {}, { _, _ -> })
+                try {
+                    windows.show(R.string.mobile_overlay_working, false)
+                    windows.remove()
+                    windows.show(R.string.mobile_overlay_working, false)
+                } finally {
+                    windows.remove()
+                }
+            }
+            instrumentation.waitForIdleSync()
+            assertFalse(hasControl())
+        }
+    }
+
+    @Test fun nestedBarePointSuppressionPassesThroughFormerTakeOverUntilLastRelease() {
+        withOverlay { overlay, stopped ->
+            assertTrue(overlay.bind(call()))
+            waitUntil { hasControl() }
+            val covered = requireNotNull(controlBounds())
+            val args = """{"target":{"point":{"x":${covered.centerX()},"y":${covered.centerY()}}}}"""
+            val press = call().copy(toolName = "mobile_long_press", args = Json.parseToJsonElement(args) as JsonObject)
+            val outer = requireNotNull(overlay.hideForOperation(press))
+            outer.use {
+                requireNotNull(overlay.hideForOperation(press)).use {
+                    outer.close()
+                    tapThroughFormerTakeOver(covered, stopped)
+                }
+            }
+            waitUntil { hasControl() }
+        }
+    }
+
     @Test fun compactWindowLeavesFormerStatusAreaUntouchedAndSuppressionRestoresPixels() {
         withOverlay { overlay, stopped ->
             val baseline = awaitScreenshot { Color.red(it.getPixel(dp(40), dp(90))) == 240 }
@@ -499,7 +536,7 @@ class MobileUseOverlayDeviceTest {
                         }
                     },
                     { AutomationRuntimePresentationFactory.borrow() },
-                    retainOverlay = true,
+                    retainOverlay = { true },
                 ) { null }
             try {
                 repeat(10) {

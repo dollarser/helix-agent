@@ -13,6 +13,8 @@ data class SettledCall(
     val toolName: String,
     val outcome: ToolDispatchOutcome,
     val resultReference: String? = null,
+    /** From the original trusted binding and arguments; result JSON cannot claim this identity. */
+    val nativeScreenImageRequest: Boolean = false,
 )
 
 /** One fully persisted tool batch. UNKNOWN calls are explicit loop control, not exceptions. */

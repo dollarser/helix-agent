@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.hilex.extensions.mobileuse.automation.backend.ShizukuExecutionGuard
 import com.hilex.extensions.mobileuse.config.MobileUseGrant
+import com.hilex.extensions.mobileuse.tools.AutomationEnablement
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -380,10 +381,10 @@ class AutomationPermissionCenter(
                 hasGrant = grant != null,
                 scopeMatches = scopeMatches,
                 backendReady =
-                    supports(
-                        com.hilex.extensions.mobileuse.tools.AutomationEnablement
-                            .capabilityFor(call.toolName),
-                    ),
+                    grant != null &&
+                        AutomationEnablement.admitted(call.toolName, call.args) {
+                            supportsGrantCapability(grant, it)
+                        },
                 cancelled = call.cancel.isCancelled(),
                 expired =
                     !java.time.Instant
@@ -447,16 +448,34 @@ class AutomationPermissionCenter(
 
     fun globalConfiguration() = AutomationServiceController.globalConfiguration()
 
-    /** System capability facts; plugin tool names and model schemas do not belong in this layer. */
-    fun supports(capability: AutomationCapability): Boolean =
-        capability == AutomationCapability.APPS ||
-            (!backgroundSelected() && serviceState() == AutomationServiceState.CONNECTED) ||
-            (capability.operation?.let { deviceBackend(it) } != null)
-
-    fun availableConversationGrant(
-        id: String,
+    /** Static session/backend constraints only; the executor rechecks the actual window and scope before capture. */
+    internal fun supportsGrantCapability(
+        grant: MobileUseGrant,
         capability: AutomationCapability,
-    ) = conversationGrant(id).takeIf { supports(capability) }
+    ): Boolean {
+        if (capability == AutomationCapability.APPS) return true
+        val backend = capability.operation?.let { deviceBackend(it) }
+        val accessibility = !grant.backgroundDisplay && serviceState() == AutomationServiceState.CONNECTED
+        return if (capability == AutomationCapability.SCREENSHOT) {
+            grant.shareScreens && supportsCapture(grant, accessibility, backend)
+        } else {
+            accessibility || capability.operation in backend?.deviceOperations.orEmpty()
+        }
+    }
+
+    private fun supportsCapture(
+        grant: MobileUseGrant,
+        accessibility: Boolean,
+        backend: AutomationPrivilegedBackend?,
+    ): Boolean {
+        val whole = grant.scope.allApplications && grant.scope.deniedPackages.isEmpty()
+        val api = android.os.Build.VERSION.SDK_INT
+        val accessibilityCapture = accessibility && (api >= 34 || (api >= 30 && whole))
+        return accessibilityCapture || backend?.let {
+            it.supportsScopedCapture || (whole && AutomationDeviceOperation.SCREENSHOT in it.deviceOperations) ||
+                windowCaptureAvailable()
+        } == true
+    }
 
     /** Read-only discovery uses the original call identity and checks authorization again after reading. */
     @Suppress("ReturnCount") // Fail closed before reading and before publishing scoped application data.

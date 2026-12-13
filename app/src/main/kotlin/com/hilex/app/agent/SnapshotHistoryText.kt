@@ -33,19 +33,15 @@ internal object SnapshotHistoryText {
     ): SnapshotObservation? {
         val nodes = page["nodes"] as? JsonArray ?: return null
         val observed = (page["observedAtMillis"] as? JsonPrimitive)?.longOrNull
-        val complete =
-            (page["truncated"] as? JsonPrimitive)?.booleanOrNull == false &&
-                (page["returnedNodeCount"] as? JsonPrimitive)?.intOrNull == nodes.size &&
-                ((page["capturedNodeCount"] as? JsonPrimitive)?.intOrNull ?: -1) >= nodes.size
         val scope = listOf("backend", "packageName", "windowId", "generation").all { page[it] is JsonPrimitive }
         val usable = observed != null && nodes.isNotEmpty() && page["status"] == JsonPrimitive("SUCCESS")
-        return if (usable && complete && scope) {
+        return if (usable && scope && completeTree(page, nodes.size)) {
             normalizedNodes(nodes)?.let { normalized ->
                 val state = JsonObject((page - "observedAtMillis") + ("nodes" to normalized))
                 val hash = Hex.encode(MessageDigest.getInstance("SHA-256").digest(state.toString().toByteArray()))
                 val metadata = JsonObject(page - "nodes")
                 val facts = if (delivery.isEmpty()) "" else "\nDelivery facts: $delivery"
-                val text = "[SUCCEEDED] $metadata\nHistorical nodes repeated in the next ui_snapshot.$facts"
+                val text = "[SUCCEEDED] $metadata\nHistorical nodes repeated in the next mobile_screen.$facts"
                 SnapshotObservation(hash, requireNotNull(observed), text)
             }
         } else {
@@ -53,14 +49,28 @@ internal object SnapshotHistoryText {
         }
     }
 
+    private fun completeTree(
+        page: JsonObject,
+        size: Int,
+    ): Boolean =
+        page["view"] == JsonPrimitive("tree") && page["captureComplete"] == JsonPrimitive(true) &&
+            page["hasMoreResults"] == JsonPrimitive(false) &&
+            (page["truncated"] as? JsonPrimitive)?.booleanOrNull == false &&
+            (page["returnedNodeCount"] as? JsonPrimitive)?.intOrNull == size &&
+            ((page["capturedNodeCount"] as? JsonPrimitive)?.intOrNull ?: -1) >= size
+
     private fun normalizedNodes(nodes: JsonArray): JsonArray? {
         val objects = nodes.filterIsInstance<JsonObject>()
-        val positions = objects.mapIndexed { index, node -> node["token"] to JsonPrimitive(index) }.toMap()
+
+        fun positions(field: String) = objects.mapIndexed { i, node -> node[field] to JsonPrimitive(i) }.toMap()
+        val tokens = positions("token")
+        val refs = positions("ref")
         val valid =
-            objects.size == nodes.size && positions.size == nodes.size &&
-                positions.keys.all { it is JsonPrimitive && it.isString && it.content.isNotEmpty() }
-        if (!valid) return null
-        return JsonArray(objects.map { normalize(it, positions) })
+            listOf(tokens, refs).all { index ->
+                index.size == nodes.size &&
+                    index.keys.all { it is JsonPrimitive && it.isString && it.content.isNotEmpty() }
+            }
+        return if (valid) JsonArray(objects.map { normalize(it, tokens + refs) }) else null
     }
 
     private fun normalize(
@@ -70,7 +80,7 @@ internal object SnapshotHistoryText {
         JsonObject(
             node.mapValues { (key, value) ->
                 when (key) {
-                    "token", "clickTargetToken", "parentToken" -> {
+                    "ref", "token", "clickTargetToken", "parentToken" -> {
                         positions[value] ?: value
                     }
 

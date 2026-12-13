@@ -8,10 +8,8 @@ import com.hilex.core.model.ToolVersion
 import com.hilex.extensions.mobileuse.AutomationTermination
 import com.hilex.extensions.mobileuse.automation.AUTOMATION_MAX_SET_TEXT
 import com.hilex.extensions.mobileuse.automation.AutomationActionResult
+import com.hilex.extensions.mobileuse.automation.AutomationDevicePort
 import com.hilex.extensions.mobileuse.automation.AutomationFindQuery
-import com.hilex.extensions.mobileuse.automation.AutomationFindResult
-import com.hilex.extensions.mobileuse.automation.AutomationFindStatus
-import com.hilex.extensions.mobileuse.automation.AutomationFinder
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
@@ -59,24 +57,23 @@ import kotlin.time.Duration.Companion.seconds
 class AutomationTools(
     private val port: AutomationToolPort,
     private val origin: ToolOrigin = ToolOrigin.BuiltInOrigin,
+    private val devicePort: AutomationDevicePort? = null,
 ) {
     fun descriptors(): List<ToolDescriptor> =
         listOf(
-            descriptor(SNAPSHOT, ToolOperationClass.READ_ONLY, emptyObject(), snapshotOutput()),
-            descriptor(FIND, ToolOperationClass.READ_ONLY, findInput(), findOutput()),
+            descriptor(FIND, ToolOperationClass.READ_ONLY, AutomationSelectors.findInput(), findOutput()),
             descriptor(
                 CLICK,
                 ToolOperationClass.EXTERNAL_ACTION,
-                clickInput(),
+                AutomationSelectors.clickInput(),
                 actionOutput(optionalObservation = true),
             ),
             descriptor(
-                CLICK_MATCH,
+                LONG_PRESS,
                 ToolOperationClass.EXTERNAL_ACTION,
-                clickMatchInput(),
+                AutomationSelectors.clickInput(),
                 actionOutput(optionalObservation = true),
             ),
-            descriptor(LONG_CLICK, ToolOperationClass.EXTERNAL_ACTION, tokenInput(), actionOutput()),
             descriptor(SET_TEXT, ToolOperationClass.EXTERNAL_ACTION, textInput(), actionOutput(observeAfter = true)),
             descriptor(IME_ENTER, ToolOperationClass.EXTERNAL_ACTION, tokenInput(), actionOutput()),
             descriptor(SET_PROGRESS, ToolOperationClass.EXTERNAL_ACTION, progressInput(), actionOutput()),
@@ -97,7 +94,7 @@ class AutomationTools(
         object : ToolExecutor {
             override val deadlineEffects =
                 if (name in
-                    setOf(SNAPSHOT, FIND, WAIT)
+                    setOf(FIND, WAIT)
                 ) {
                     AutomationTermination.readOnly
                 } else {
@@ -109,30 +106,23 @@ class AutomationTools(
                     .beforeDispatch(
                         call,
                         deadlineEffects,
-                        admitMutation = name != CLICK_MATCH,
+                        admitMutation = name !in setOf(CLICK, LONG_PRESS),
                     )?.let { return it }
                 val boundPort = port.forCall(call)
                 return try {
                     val result =
                         when (name) {
-                            SNAPSHOT -> {
-                                ToolExecutorResult.Completed(snapshotJson(boundPort.snapshot()))
-                            }
-
                             FIND -> {
-                                ToolExecutorResult.Completed(findJson(boundPort.snapshot(), call.args))
+                                ToolExecutorResult.Completed(findJson(boundPort, call))
                             }
 
-                            CLICK -> {
-                                action(boundPort.nodeAction(nodeRequest(AutomationNodeAction.CLICK, call.args)))
-                            }
-
-                            CLICK_MATCH -> {
-                                clickMatch(boundPort, call)
-                            }
-
-                            LONG_CLICK -> {
-                                action(boundPort.nodeAction(nodeRequest(AutomationNodeAction.LONG_CLICK, call.args)))
+                            CLICK, LONG_PRESS -> {
+                                AutomationPressExecutor(
+                                    boundPort,
+                                    devicePort,
+                                    call,
+                                    if (name == CLICK) AutomationNodeAction.CLICK else AutomationNodeAction.LONG_CLICK,
+                                ).execute()
                             }
 
                             SET_TEXT -> {
@@ -184,45 +174,13 @@ class AutomationTools(
     ): ToolExecutorResult {
         val uncertain = result is ToolExecutorResult.Failed && result.requiresReview
         return if (uncertain || shouldObserveAfter(name, call.args)) {
-            AutomationPostActionObservation(boundPort::snapshot, ::snapshotJson).attach(result, call)
+            AutomationPostActionObservation(boundPort::snapshot, { read ->
+                if (uncertain) snapshotJson(read) else snapshotWithRefs(read, call)
+            }).attach(result, call)
         } else {
             result
         }
     }
-
-    private fun clickMatch(
-        boundPort: AutomationToolPort,
-        call: ExecutableToolCall,
-    ): ToolExecutorResult {
-        require("backend" !in call.args) { "BACKEND_IS_HOST_SELECTED" }
-        val exact =
-            call.args.keys.all { it in setOf("packageName", "viewId", "text", "observeAfter") } &&
-                listOf("packageName", "viewId", "text").all { it in call.args }
-        val backend = boundPort.preferredClickBackend().name.lowercase()
-        if (backend in setOf("root", "adb", "shizuku") && exact && !boundPort.usesBackgroundDisplay()) {
-            return withClickBackend(privilegedClickMatch(boundPort, call, backend), backend)
-        }
-        return withClickBackend(
-            AutomationClickMatchExecutor(boundPort).execute(
-                call = call,
-                query = query(call.args).copy(maxResults = 50),
-                timeoutMillis = optionalInt(call.args, "timeoutMillis", 0),
-                pollMillis = optionalInt(call.args, "pollMillis", 100),
-                packageName = call.args["packageName"]?.jsonPrimitive?.contentOrNull,
-            ),
-            backend,
-        )
-    }
-
-    private fun withClickBackend(
-        result: ToolExecutorResult,
-        backend: String,
-    ): ToolExecutorResult =
-        if (result is ToolExecutorResult.Completed) {
-            result.withActionOutput(JsonObject((result.output as JsonObject) + ("backend" to JsonPrimitive(backend))))
-        } else {
-            result
-        }
 
     @Suppress("ReturnCount") // Read-only timeout and cancellation remain distinct from condition results.
     private fun wait(call: ExecutableToolCall, boundPort: AutomationToolPort): ToolExecutorResult {
@@ -268,7 +226,7 @@ class AutomationTools(
                         .associateBy { it.token }
                 put("nodes", JsonArray(result.matches.map { AutomationNodeJson.full(it, nodeIndex) }))
                 observation?.let { recoveryJson(it, query.packageName).forEach { (key, value) -> put(key, value) } }
-                waitScopeJson(result, query, nodeIndex).forEach { (key, value) -> put(key, value) }
+                waitScopeJson(result, query).forEach { (key, value) -> put(key, value) }
             },
             auditDetail = waitTimeoutAudit(result, available <= requested),
         )
@@ -289,7 +247,6 @@ class AutomationTools(
     private fun waitScopeJson(
         result: AutomationWaitResult,
         query: AutomationFindQuery,
-        nodeIndex: Map<String, AutomationSnapshotNode>,
     ): JsonObject =
         buildJsonObject {
             val observation = result.observation
@@ -311,56 +268,86 @@ class AutomationTools(
                 put("ambiguous", JsonPrimitive(count > 1))
                 put("queryTruncated", JsonPrimitive(queryTruncated))
                 put("truncated", JsonPrimitive(truncated))
-                clickSuggestion(query, count, truncated, result.matches, nodeIndex)?.forEach { (key, value) ->
-                    put(key, value)
-                }
                 if (queryTruncated && observation?.snapshot?.truncated != true) {
                     put(
                         "recoveryHint",
                         JsonPrimitive(
                             "Returned nodes are limited by maxResults; the wait condition used all matching nodes. " +
-                                "Narrow the selector with ui_find or inspect ui_snapshot for more context.",
+                                "Narrow the selector with mobile_find or inspect mobile_screen for more context.",
                         ),
                     )
                 }
             }
         }
 
-    private fun find(
-        result: AutomationSnapshotResult,
-        query: AutomationFindQuery,
-    ): AutomationFindResult =
-        result.snapshot?.let { AutomationFinder.find(it, query) }
-            ?: AutomationFindResult(AutomationFindStatus.NOT_FOUND)
-
     private fun findJson(
-        result: AutomationSnapshotResult,
-        args: JsonObject,
+        port: AutomationToolPort,
+        call: ExecutableToolCall,
     ): JsonObject {
-        val packageName = args["packageName"]?.jsonPrimitive?.content
-        packageMismatch(result, packageName)?.let { return it }
-        val query = query(args)
-        val found = find(result, query)
-        val nodeIndex =
-            result.snapshot
-                ?.nodes
-                .orEmpty()
-                .associateBy { it.token }
+        val selector =
+            AutomationSelectors.parse(
+                requireNotNull(call.args["selector"] as? JsonObject) {
+                    "INVALID_SELECTOR"
+                },
+                call,
+            )
+        val limit = optionalInt(call.args, "limit", 20)
+        require(limit in 1..50) { "INVALID_LIMIT" }
+        val result = port.snapshot()
+        val snapshot = result.snapshot
+        val matches = snapshot?.let(selector::matches).orEmpty()
+        val nodes = snapshot?.let { AutomationNodeRefs.publish(call, it, matches.take(limit)) }.orEmpty()
         return buildJsonObject {
-            put("status", JsonPrimitive(if (result.snapshot == null) result.status.name else found.status.name))
-            put("nodes", JsonArray(found.nodes.map { AutomationNodeJson.full(it, nodeIndex) }))
-            recoveryJson(result, packageName).forEach { (key, value) -> put(key, value) }
-            put("matchCount", JsonPrimitive(found.matchCount))
-            put("ambiguous", JsonPrimitive(found.matchCount > 1))
-            put("truncated", JsonPrimitive(found.truncated))
-            result.snapshot?.let { put("observedAtMillis", JsonPrimitive(it.createdAt.toEpochMilli())) }
-            clickSuggestion(query, found.matchCount, found.truncated, found.nodes, nodeIndex)?.forEach { (key, value) ->
-                put(key, value)
+            recoveryJson(result, selector.attributes["package"]).forEach { (key, value) -> put(key, value) }
+            put(
+                "status",
+                JsonPrimitive(
+                    if (snapshot ==
+                        null
+                    ) {
+                        result.status.name
+                    } else if (matches.isEmpty()) {
+                        "NOT_FOUND"
+                    } else {
+                        "FOUND"
+                    },
+                ),
+            )
+            put("nodes", JsonArray(nodes))
+            put("observedMatches", JsonPrimitive(matches.size))
+            put("captureComplete", JsonPrimitive(snapshot != null && !snapshot.truncated))
+            put("hasMoreResults", JsonPrimitive(nodes.size < matches.size))
+        }
+    }
+
+    private fun snapshotWithRefs(
+        result: AutomationSnapshotResult,
+        call: ExecutableToolCall,
+    ): JsonObject {
+        val body = snapshotJson(result, 32, 12 * 1024)
+        val snapshot = result.snapshot ?: return body
+        val index = snapshot.nodes.associateBy { it.token }
+        val selected =
+            (body["nodes"] as JsonArray).mapNotNull {
+                index[
+                    (it as JsonObject)["token"]
+                        ?.jsonPrimitive
+                        ?.content,
+                ]
+            }
+        val nodes = AutomationNodeRefs.publish(call, snapshot, selected, 12 * 1024)
+        return buildJsonObject {
+            body.forEach { (key, value) -> put(key, value) }
+            put("nodes", JsonArray(nodes))
+            put("returnedNodeCount", JsonPrimitive(nodes.size))
+            if (nodes.size < selected.size) {
+                put("truncated", JsonPrimitive(true))
+                put("truncationReasons", JsonArray((snapshot.truncationReasons + "OUTPUT_LIMIT").map(::JsonPrimitive)))
             }
         }
     }
 
-    private fun snapshotJson(
+    internal fun snapshotJson(
         result: AutomationSnapshotResult,
         maxNodes: Int = AutomationSnapshotProjection.MAX_NODES,
         maxBytes: Int = AutomationSnapshotProjection.MAX_BYTES,
@@ -387,7 +374,7 @@ class AutomationTools(
                             "recoveryHint",
                             JsonPrimitive(
                                 "Model output is limited to $maxNodes nodes and ${maxBytes / 1024} KiB. " +
-                                    "Use ui_find for a specific observed label/attribute in the captured tree. " +
+                                    "Use mobile_find for a specific observed label/attribute in the captured tree. " +
                                     "OUTPUT_LIMIT is separate from collection limits; " +
                                     "do not assume omitted controls are absent.",
                             ),
@@ -408,7 +395,7 @@ class AutomationTools(
 
             snapshot.truncated -> {
                 "The captured tree is incomplete; result pages cannot recover omitted nodes. " +
-                    "If the target is missing, use ui_device then ui_screenshot. " +
+                    "If the target is missing, use mobile_screen(view=image). " +
                     "Perform the next permitted tool call; do not end with a plan to do it."
             }
 
@@ -451,9 +438,10 @@ class AutomationTools(
                     JsonPrimitive(
                         "Semantic observation is unavailable; " +
                             "this does not establish that the screen has no controls. " +
-                            "Check ui_device for an independently authorized screenshot/gesture backend. " +
+                            "Check mobile_screen(view=summary) for an independently authorized " +
+                            "screenshot/gesture backend. " +
                             "If available, " +
-                            "use ui_screenshot and act only on a visible target with ui_gesture. " +
+                            "use mobile_screen(view=image) and act only on a visible target with ui_gesture. " +
                             "Do not repeat equivalent semantic queries or bypass authorization; " +
                             "otherwise report the limitation.",
                     ),
@@ -471,7 +459,7 @@ class AutomationTools(
                 put(
                     "recoveryHint",
                     JsonPrimitive(
-                        "Inspect the current target with ui_snapshot. A verified return to an already authorized " +
+                        "Inspect the current target with mobile_screen. A verified return to an already authorized " +
                             "target resumes automatically. A new target needs authorization; never bypass it. " +
                             "If no permitted path exists, report the incomplete work and stop.",
                     ),
@@ -515,22 +503,19 @@ class AutomationTools(
         input,
         output,
         operation,
-        if (name in setOf(WAIT, CLICK_MATCH)) 65.seconds else 15.seconds,
+        if (name in setOf(WAIT, CLICK, LONG_PRESS)) 65.seconds else 15.seconds,
         MAX_OUTPUT_BYTES,
         setOf(Capability.MOBILE_USE),
         if (operation == ToolOperationClass.READ_ONLY) Idempotency.IDEMPOTENT else Idempotency.NON_IDEMPOTENT,
         ExecutionTargetType.LOCAL_ANDROID,
         origin,
         discovery = ToolDiscoveryHints(category = "ui"),
-        discoveryCompanions = setOf(SNAPSHOT, FIND, LONG_CLICK).filter { it != name }.map(::ToolName).toSet(),
+        discoveryCompanions = setOf("mobile_screen", FIND, LONG_PRESS).filter { it != name }.map(::ToolName).toSet(),
     ).withModelInputShape("direction.enum", "direction.description", "submit.description")
 
     private fun emptyObject() = obj(emptyMap(), emptyList())
 
     private fun tokenInput() = obj(mapOf("token" to str(32)), listOf("token"))
-
-    private fun clickInput() =
-        obj(mapOf("token" to str(32), "observeAfter" to automationObservationInput()), listOf("token"))
 
     private fun textInput() =
         obj(
@@ -582,10 +567,6 @@ class AutomationTools(
             listOf("token", "direction"),
         )
 
-    private fun findInput() = querySchema(includeWait = false)
-
-    private fun waitInput() = querySchema(includeWait = true)
-
     private fun pollIntervalSchema() =
         JsonObject(
             integer(50, 1_000) +
@@ -600,26 +581,7 @@ class AutomationTools(
                 ),
         )
 
-    private fun clickMatchInput(): JsonObject {
-        val fields =
-            linkedMapOf(
-                "observeAfter" to automationObservationInput(),
-                "packageName" to str(255),
-                "text" to str(2_000),
-                "contentDescription" to str(2_000),
-                "viewId" to str(512),
-                "className" to str(512),
-                "clickable" to bool(),
-                "match" to AutomationToolSchemas.textMatch,
-                "checkable" to bool(),
-                "checked" to bool(),
-                "timeoutMillis" to integer(0, 60_000),
-                "pollMillis" to pollIntervalSchema(),
-            )
-        return obj(fields, emptyList())
-    }
-
-    private fun querySchema(includeWait: Boolean): JsonObject {
+    private fun waitInput(): JsonObject {
         val fields =
             linkedMapOf(
                 "text" to str(2_000),
@@ -642,34 +604,32 @@ class AutomationTools(
             )
         fields["scrollable"] = bool()
         fields["editable"] = bool()
-        fields["packageName"] = str(255)
-        if (includeWait) {
-            fields["timeoutMillis"] = integer(1, 60_000)
-            fields["packageName"] =
-                JsonObject(
-                    str(255) + (
-                        "description" to
-                            JsonPrimitive(
-                                "Alone with present: wait for this package window. " +
-                                    "With node selectors or other conditions: require this package on each read.",
-                            )
-                    ),
-                )
-            fields["stableMillis"] = integer(50, 60_000)
-            fields["condition"] =
-                buildJsonObject {
-                    put("type", JsonPrimitive("string"))
-                    put("enum", JsonArray(listOf("present", "absent", "changed", "stable").map(::JsonPrimitive)))
-                }
-            fields["pollMillis"] = pollIntervalSchema()
-        }
+        fields["timeoutMillis"] = integer(1, 60_000)
+        fields["packageName"] =
+            JsonObject(
+                str(255) + (
+                    "description" to
+                        JsonPrimitive(
+                            "Alone with present: wait for this package window. " +
+                                "With node selectors or other conditions: require this package on each read.",
+                        )
+                ),
+            )
+        fields["stableMillis"] = integer(50, 60_000)
+        fields["condition"] =
+            buildJsonObject {
+                put("type", JsonPrimitive("string"))
+                put("enum", JsonArray(listOf("present", "absent", "changed", "stable").map(::JsonPrimitive)))
+            }
+        fields["pollMillis"] = pollIntervalSchema()
         return obj(fields, emptyList())
     }
 
     private fun actionOutput(
         observeAfter: Boolean = false,
         optionalObservation: Boolean = false,
-    ): JsonObject = AutomationToolSchemas.actionOutput(observeAfter, optionalObservation, snapshotOutput())
+    ): JsonObject =
+        AutomationToolSchemas.actionOutput(observeAfter, optionalObservation, snapshotOutput(withRefs = true))
 
     private fun findOutput(includeObservation: Boolean = false) =
         obj(
@@ -680,7 +640,10 @@ class AutomationTools(
                 "requiresAuthorization" to bool(),
                 "recoveryHint" to str(512),
                 "backend" to str(16),
-                "nodes" to array(nodeSchema(), 50),
+                "nodes" to array(if (includeObservation) nodeSchema() else AutomationNodeRefs.schema(), 50),
+                "observedMatches" to integer(0),
+                "captureComplete" to bool(),
+                "hasMoreResults" to bool(),
                 "matchCount" to integer(0),
                 "returnedNodeCount" to integer(0),
                 "maxResults" to integer(1, 50),
@@ -693,13 +656,12 @@ class AutomationTools(
                 "truncationReasons" to array(str(32), SnapshotTruncationReasons.all.size),
                 "waitStatus" to str(64),
                 "suggestedAction" to str(32),
-                "suggestedClickToken" to str(32),
                 "actionHint" to str(256),
             ) + if (includeObservation) mapOf("observation" to snapshotOutput()) else emptyMap(),
             listOf("status", "nodes"),
         )
 
-    private fun snapshotOutput() =
+    internal fun snapshotOutput(withRefs: Boolean = false) =
         obj(
             mapOf(
                 "status" to str(64),
@@ -716,7 +678,11 @@ class AutomationTools(
                 "observedAtMillis" to integer(0),
                 "truncated" to bool(),
                 "truncationReasons" to array(str(32), SnapshotTruncationReasons.all.size),
-                "nodes" to array(nodeSchema(compact = true), AutomationSnapshotProjection.MAX_NODES),
+                "nodes" to
+                    array(
+                        if (withRefs) AutomationNodeRefs.schema() else nodeSchema(compact = true),
+                        AutomationSnapshotProjection.MAX_NODES,
+                    ),
             ),
             listOf("status"),
         )
@@ -728,11 +694,9 @@ class AutomationTools(
                 "Do not bypass protection with screenshots, coordinates or another backend. " +
                 "Do not finish with a promise to take a screenshot without a tool call."
 
-        const val SNAPSHOT = "ui_snapshot"
-        const val FIND = "ui_find"
-        const val CLICK = "ui_click"
-        const val CLICK_MATCH = "ui_click_match"
-        const val LONG_CLICK = "ui_long_click"
+        const val FIND = "mobile_find"
+        const val CLICK = "mobile_click"
+        const val LONG_PRESS = "mobile_long_press"
         const val SET_TEXT = "ui_set_text"
         const val IME_ENTER = "ui_ime_enter"
         const val SET_PROGRESS = "ui_set_progress"
@@ -741,18 +705,6 @@ class AutomationTools(
         const val HOME = "ui_home"
         const val WAIT = "ui_wait"
         const val MAX_OUTPUT_BYTES = 512L * 1024L
-    }
-}
-
-private fun packageMismatch(
-    result: AutomationSnapshotResult,
-    packageName: String?,
-): JsonObject? {
-    val snapshot = result.snapshot
-    if (snapshot == null || packageName == null || snapshot.packageName == packageName) return null
-    return buildJsonObject {
-        put("status", JsonPrimitive("PACKAGE_MISMATCH"))
-        put("nodes", JsonArray(emptyList()))
     }
 }
 

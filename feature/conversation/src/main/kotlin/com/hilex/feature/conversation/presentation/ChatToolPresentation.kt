@@ -147,7 +147,7 @@ class ChatToolPresentation(
             row(fact.call, str(label), fact.summary, fact.durationMs, typedState = fact.state)
             return
         }
-        val reason = mobileToolFailureReason(fact.call.name, fact.state, fact.summary)
+        val reason = mobileToolFailureReason(fact.call.name, fact.state, fact.summary, fact.call.arguments)
         when (fact.state) {
             ToolCallState.COMPLETED -> {
                 timeline.setCardStateForCall(fact.call.turnId, fact.callId, ApprovalCardState.SUCCEEDED, null)

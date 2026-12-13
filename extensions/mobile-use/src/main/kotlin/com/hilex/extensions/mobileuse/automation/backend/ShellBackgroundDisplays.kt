@@ -84,6 +84,10 @@ internal class ShellBackgroundDisplays(
         ) {
             "BACKGROUND_DISPLAY_UNAVAILABLE"
         }
+        if (request.pressScope != null) {
+            val existing = entries[route.key]
+            check(existing?.owner == route.owner && existing.display.valid) { "BACKGROUND_DISPLAY_STALE" }
+        }
         request.navigation?.let { navigation ->
             val existing = entries[route.key]
             check(

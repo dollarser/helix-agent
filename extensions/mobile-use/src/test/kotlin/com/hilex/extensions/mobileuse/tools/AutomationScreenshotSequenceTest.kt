@@ -64,6 +64,11 @@ class AutomationScreenshotSequenceTest {
                 call: ExecutableToolCall,
             ): AutomationActionResult = error("No launch")
 
+            override fun press(
+                stroke: AutomationStroke,
+                call: ExecutableToolCall,
+            ) = error("Unexpected point input")
+
             override fun gesture(
                 frame: String,
                 strokes: List<AutomationStroke>,

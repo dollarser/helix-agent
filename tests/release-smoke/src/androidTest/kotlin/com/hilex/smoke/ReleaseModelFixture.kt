@@ -136,7 +136,7 @@ internal class ReleaseModelFixture(
         } else {
             if (phase == "stale-capture") {
                 val observation = results.getValue("r8-stale-snapshot").opt("content")
-                oldToken = checkNotNull(findNode(observation)).getString("token")
+                oldToken = checkNotNull(findNode(observation)).getString("ref")
             }
             text("R8_DONE_$phase")
         }
@@ -177,7 +177,7 @@ internal class ReleaseModelFixture(
 
                 "unknown" -> {
                     listOf(
-                        Step("r8-unknown-device", "ui_device") { JSONObject() },
+                        Step("r8-unknown-device", "mobile_screen") { JSONObject().put("view", "summary") },
                         Step("r8-unknown-gesture", "ui_gesture") {
                             val observation = results.getValue("r8-unknown-device").opt("content")
                             val frame = checkNotNull(findField(observation, "frame"))
@@ -192,18 +192,21 @@ internal class ReleaseModelFixture(
                 }
 
                 "stale-capture" -> {
-                    listOf(Step("r8-stale-snapshot", "ui_snapshot") { JSONObject() })
+                    listOf(Step("r8-stale-snapshot", "mobile_screen") { JSONObject() })
                 }
 
                 "stale-replay" -> {
                     listOf(
-                        Step("r8-stale-old", "ui_click") { JSONObject().put("token", checkNotNull(oldToken)) },
-                        Step("r8-stale-fresh-snapshot", "ui_snapshot") { JSONObject() },
-                        Step("r8-stale-fresh", "ui_click") {
+                        Step(
+                            "r8-stale-old",
+                            "mobile_click",
+                        ) { JSONObject().put("target", JSONObject().put("ref", checkNotNull(oldToken))) },
+                        Step("r8-stale-fresh-snapshot", "mobile_screen") { JSONObject() },
+                        Step("r8-stale-fresh", "mobile_click") {
                             val observation = results.getValue("r8-stale-fresh-snapshot").opt("content")
-                            val fresh = checkNotNull(findNode(observation)).getString("token")
+                            val fresh = checkNotNull(findNode(observation)).getString("ref")
                             check(fresh != oldToken)
-                            JSONObject().put("token", fresh)
+                            JSONObject().put("target", JSONObject().put("ref", fresh))
                         },
                     )
                 }
@@ -271,7 +274,7 @@ private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
 private fun requireStableWindow(result: JSONObject) {
     val state = findField(result.opt("content"), "waitStatus")
-    check(state == "STABLE" && findNode(result.opt("content")) != null) {
+    check(state == "STABLE" && findNode(result.opt("content"), "token") != null) {
         "Fixture window did not become stable and observable: $state"
     }
 }
@@ -283,12 +286,15 @@ private fun decoded(value: Any?): Any? =
         value
     }
 
-private fun findNode(value: Any?): JSONObject? {
+private fun findNode(
+    value: Any?,
+    identity: String = "ref",
+): JSONObject? {
     val item = decoded(value)
     if (item is JSONObject && item.optString("text") == "R8 target button") {
-        if (item.has("token")) return item
+        if (item.has(identity)) return item
     }
-    return children(item).firstNotNullOfOrNull(::findNode)
+    return children(item).firstNotNullOfOrNull { findNode(it, identity) }
 }
 
 private fun findField(

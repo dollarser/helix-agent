@@ -18,6 +18,7 @@ data class AutomationDeviceRequest(
     val background: AutomationBackgroundRoute? = null,
     val clickFieldDigests: List<Long> = emptyList(),
     val navigation: ExternalNavigation? = null,
+    val pressScope: com.hilex.core.policy.AutomationSessionScope? = null,
 )
 
 data class AutomationDeviceReply(
@@ -84,6 +85,7 @@ private val privilegedFields =
         "canImeEnter" to { canImeEnter.toString() },
         "checkable" to { checkable.toString() },
         "checked" to { checked.toString() },
+        "selected" to { selected.toString() },
         "scrollDirections" to { scrollDirections.sortedBy { it.ordinal }.toString() },
     )
 

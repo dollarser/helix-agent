@@ -20,7 +20,7 @@ internal fun evaluationAutomationPort(
     val call =
         com.hilex.tools.framework.ExecutableToolCall(
             "fixture-observe",
-            "ui_snapshot",
+            "mobile_screen",
             "1",
             JsonObject(emptyMap()),
             com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,
@@ -52,7 +52,7 @@ internal fun exposedEvaluationTools(
     val admitted =
         ModePolicy
             .filterTools(mode, latest, control.chatToolsEnabled) {
-                ToolModeProfile(it.operationClass)
+                ToolModeProfile(it.discoveryOperationClass)
             }.filter {
                 it.name.value !in
                     (com.hilex.app.memory.MemoryTools.reads + com.hilex.app.memory.MemoryTools.writes) ||

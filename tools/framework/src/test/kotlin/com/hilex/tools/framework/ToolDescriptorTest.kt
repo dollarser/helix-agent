@@ -38,6 +38,27 @@ class ToolDescriptorTest {
         )
 
     @Test
+    fun mobileScreenClassifiesReadViewsAndBindsItsPolicyToTheRegisteredContract() {
+        val original =
+            builtIn().copy(
+                name = ToolName("mobile_screen"),
+                origin = ToolOrigin.PluginOrigin("mobile-use", "1", "mobile-use"),
+                operationClass = ToolOperationClass.LOCAL_MUTATION,
+            )
+        val screen = original
+        val other = screen.copy(origin = ToolOrigin.BuiltInOrigin)
+        assertTrue(other.contractHash != screen.contractHash)
+        assertEquals(ToolOperationClass.READ_ONLY, screen.discoveryOperationClass)
+        for (args in listOf("{}", """{"view":"tree"}""", """{"view":"summary"}""")) {
+            assertEquals(ToolOperationClass.READ_ONLY, screen.operationClassFor(json(args)))
+        }
+        for (args in listOf("""{"view":"image"}""", """{"view":null}""", """{"view":"other"}""")) {
+            assertEquals(ToolOperationClass.LOCAL_MUTATION, screen.operationClassFor(json(args)))
+        }
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, other.operationClassFor(json("{}")))
+    }
+
+    @Test
     fun validDescriptorExposesItsSchemaHash() {
         val d = builtIn()
         assertEquals(64, d.schemaHash.hex.length)

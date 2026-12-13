@@ -152,7 +152,7 @@ class ConversationToolGroupsDeviceTest : ConversationDeviceTestFixture(usesClipb
                         ToolTimelineItem(
                             rows.first().copy(
                                 callId = "display",
-                                toolName = "ui_device",
+                                toolName = "mobile_screen",
                                 resultSummary =
                                     """{
 "displayId":7,"executionDisplay":"background",

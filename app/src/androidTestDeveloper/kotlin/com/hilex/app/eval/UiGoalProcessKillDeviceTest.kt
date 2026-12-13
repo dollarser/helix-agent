@@ -90,8 +90,8 @@ class UiGoalProcessKillDeviceTest {
         chat.setMode(AgentMode.GOAL)
         chat.setTurnBudgets(TurnBudgets(maxOutputTokens = 512))
         facts.setProperty("unsettled", unsettled.toString())
-        if (unsettled) hold.install(container, "ui_click")
-        chat.continueGoal(goal, "UI_GOAL_KILL Take a fresh ui_snapshot and click the Fixture click button once.")
+        if (unsettled) hold.install(container, "mobile_click")
+        chat.continueGoal(goal, "UI_GOAL_KILL Take a fresh mobile_screen and click the Fixture click button once.")
         awaitRunning(facts)
         await { fixtureClicked(automation) }
         val run =
@@ -142,7 +142,7 @@ class UiGoalProcessKillDeviceTest {
         facts.setProperty("provider", provider)
         save(facts)
         assertTrue(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
-        facts.setProperty("tool", "ui_click")
+        facts.setProperty("tool", "mobile_click")
         save(facts)
     }
 
@@ -222,11 +222,17 @@ class UiGoalProcessKillDeviceTest {
                 turn?.let {
                     container.storage.toolCalls
                         .listByTurn(it.id)
-                        .singleOrNull { it.name == "ui_click" }
+                        .singleOrNull { it.name == "mobile_click" }
                 }
             if (call != null) {
                 assertEquals(facts.getProperty("tool"), call.name)
-                assertTrue(call.argsJson.contains("token"))
+                assertTrue(
+                    org.json
+                        .JSONObject(call.argsJson)
+                        .getJSONObject("target")
+                        .getString("ref")
+                        .isNotBlank(),
+                )
                 if (call.state == "AWAITING_APPROVAL") {
                     val approval = requireNotNull(container.storage.approvals.byToolCall(call.callId))
                     if (approved.add(approval.id)) {
@@ -257,9 +263,9 @@ class UiGoalProcessKillDeviceTest {
         val goal = storage.goals.resolve(id)
         val run = storage.goalRuns.listByGoal(id).minBy { it.startedAt }
         val turn = storage.turns.resolve(facts.getProperty("turn"))
-        val call = storage.toolCalls.listByTurn(turn.id).single { it.name == "ui_click" }
+        val call = storage.toolCalls.listByTurn(turn.id).single { it.name == "mobile_click" }
         assertEquals(
-            listOf("tools_search", "ui_snapshot", "tools_search", "ui_click"),
+            listOf("tools_search", "mobile_screen", "tools_search", "mobile_click"),
             storage.toolCalls.listByTurn(turn.id).map { it.name },
         )
         assertEquals(facts.getProperty("turn"), turn.id)
@@ -279,7 +285,7 @@ class UiGoalProcessKillDeviceTest {
         assertEquals(run, storage.goalRuns.listByGoal(id).single { it.id == run.id })
         com.hilex.app.test
             .assertReadOnlyRecoverySuccessors(storage, turn)
-        assertEquals(call, storage.toolCalls.listByTurn(turn.id).single { it.name == "ui_click" })
+        assertEquals(call, storage.toolCalls.listByTurn(turn.id).single { it.name == "mobile_click" })
     }
 
     private suspend fun cleanup(facts: Properties) {

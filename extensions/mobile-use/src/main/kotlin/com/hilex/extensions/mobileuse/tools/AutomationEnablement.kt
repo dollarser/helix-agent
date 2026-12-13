@@ -1,10 +1,65 @@
 package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.automation.AutomationCapability
+import com.hilex.extensions.mobileuse.automation.AutomationCapability.NODE_ACTION
+import com.hilex.extensions.mobileuse.automation.AutomationCapability.SNAPSHOT
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Availability is per operation; app discovery does not require a screen-control service. */
 object AutomationEnablement {
-    fun capabilityFor(tool: String?): AutomationCapability =
+    val screenViews =
+        mapOf(
+            "tree" to AutomationCapability.SNAPSHOT,
+            "summary" to AutomationCapability.OBSERVE,
+            "image" to AutomationCapability.SCREENSHOT,
+        )
+
+    fun available(
+        tool: String?,
+        supports: (AutomationCapability) -> Boolean,
+    ): Boolean =
+        when (tool) {
+            AutomationDeviceTools.SCREEN -> {
+                screenViews.values.any(supports)
+            }
+
+            AutomationTools.CLICK, AutomationTools.LONG_PRESS -> {
+                supports(AutomationCapability.NODE_ACTION) ||
+                    supports(AutomationCapability.GESTURE)
+            }
+
+            else -> {
+                capabilityFor(tool)?.let(supports) == true
+            }
+        }
+
+    fun admitted(
+        tool: String,
+        args: JsonObject,
+        supports: (AutomationCapability) -> Boolean,
+    ): Boolean =
+        when (tool) {
+            AutomationDeviceTools.SCREEN -> {
+                val view = args["view"] ?: JsonPrimitive("tree")
+                screenViews.entries.any { (name, capability) -> view == JsonPrimitive(name) && supports(capability) }
+            }
+
+            AutomationTools.CLICK, AutomationTools.LONG_PRESS -> {
+                when ((args["target"] as? JsonObject)?.keys) {
+                    setOf("point") -> supports(AutomationCapability.GESTURE)
+                    setOf("selector") -> supports(SNAPSHOT) && supports(NODE_ACTION)
+                    setOf("ref") -> supports(AutomationCapability.NODE_ACTION)
+                    else -> false
+                }
+            }
+
+            else -> {
+                capabilityFor(tool)?.let(supports) == true
+            }
+        }
+
+    private fun capabilityFor(tool: String?): AutomationCapability? =
         when (tool) {
             AutomationDeviceTools.APPS -> AutomationCapability.APPS
 
@@ -12,17 +67,16 @@ object AutomationEnablement {
 
             AutomationDeviceTools.SYSTEM, AutomationTools.BACK, AutomationTools.HOME -> AutomationCapability.GLOBAL
 
-            AutomationTools.SNAPSHOT, AutomationTools.FIND, AutomationTools.WAIT -> AutomationCapability.SNAPSHOT
+            AutomationTools.FIND, AutomationTools.WAIT -> AutomationCapability.SNAPSHOT
 
-            AutomationTools.CLICK, AutomationTools.LONG_CLICK, AutomationTools.SET_TEXT,
+            AutomationTools.SET_TEXT,
             AutomationTools.IME_ENTER, AutomationTools.SET_PROGRESS, AutomationTools.SCROLL,
-            AutomationTools.CLICK_MATCH,
             -> AutomationCapability.NODE_ACTION
 
             AutomationDeviceTools.SCREENSHOT -> AutomationCapability.SCREENSHOT
 
             AutomationDeviceTools.GESTURE -> AutomationCapability.GESTURE
 
-            else -> AutomationCapability.OBSERVE
+            else -> null
         }
 }

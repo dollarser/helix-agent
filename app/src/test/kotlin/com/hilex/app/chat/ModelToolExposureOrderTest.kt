@@ -25,15 +25,13 @@ class ModelToolExposureOrderTest {
         setOf(
             "ui_apps",
             "ui_launch",
-            "ui_snapshot",
-            "ui_find",
-            "ui_click",
-            "ui_click_match",
+            "mobile_screen",
+            "mobile_find",
+            "mobile_click",
             "ui_set_text",
             "ui_scroll",
             "ui_back",
             "ui_wait",
-            "ui_device",
             "ui_screenshot",
             "ui_gesture",
             "device_open_url",
@@ -88,9 +86,9 @@ class ModelToolExposureOrderTest {
                 "goal_report",
                 "mcp_fixture_a",
                 "ask_user",
-                "ui_snapshot",
+                "mobile_screen",
             ).map(::descriptor)
-        val preferred = setOf("ui_snapshot", "mcp_fixture_z")
+        val preferred = setOf("mobile_screen", "mcp_fixture_z")
         val encoders =
             listOf(
                 com.hilex.provider.openai.responses
@@ -142,16 +140,14 @@ class ModelToolExposureOrderTest {
     @Test fun tokenActionsKeepTheirSnapshotAndNavigationContractsUnderCrowding() {
         val ui =
             listOf(
-                "ui_snapshot",
-                "ui_find",
-                "ui_click",
-                "ui_click_match",
+                "mobile_screen",
+                "mobile_find",
+                "mobile_click",
                 "ui_set_text",
                 "ui_ime_enter",
                 "ui_scroll",
                 "ui_back",
                 "ui_wait",
-                "ui_device",
                 "ui_screenshot",
                 "ui_gesture",
                 "device_open_url",
@@ -171,7 +167,7 @@ class ModelToolExposureOrderTest {
         assertTrue(exposed.containsAll(ui))
         assertTrue(
             exposed.none {
-                it.name.value in setOf("ui_long_click", "ui_set_progress", "ui_home")
+                it.name.value in setOf("mobile_long_press", "ui_set_progress", "ui_home")
             },
         )
         assertTrue(exposed.any { it.name.value == "write" })
@@ -184,7 +180,7 @@ class ModelToolExposureOrderTest {
     }
 
     @Test fun withoutAnActiveAutomationSessionUiDoesNotDisplaceOtherTools() {
-        val tools = (0 until 64).map { descriptor("optional_$it") } + descriptor("ui_snapshot")
+        val tools = (0 until 64).map { descriptor("optional_$it") } + descriptor("mobile_screen")
         assertEquals(tools.sortedBy { it.name.value }, ModelToolExposureOrder.prioritize(tools))
     }
 
@@ -196,13 +192,12 @@ class ModelToolExposureOrderTest {
                     "read",
                     "write",
                     "edit",
-                    "ui_snapshot",
+                    "mobile_screen",
                     "ui_apps",
-                    "ui_find",
-                    "ui_click_match",
+                    "mobile_find",
+                    "mobile_click",
                     "ui_launch",
                     "ui_wait",
-                    "ui_device",
                     "ui_screenshot",
                     "ui_gesture",
                     "device_open_url",
@@ -213,7 +208,7 @@ class ModelToolExposureOrderTest {
         assertTrue("http_fetch" !in names)
         assertTrue("code_javascript_run" !in names)
         val nonUi = ModelToolExposureOrder.defaultNames(emptySet())
-        assertTrue("ui_snapshot" !in nonUi)
+        assertTrue("mobile_screen" !in nonUi)
         assertTrue("device_open_url" !in nonUi)
         assertTrue("code_javascript_run" in nonUi)
         assertTrue("http_fetch" !in nonUi)

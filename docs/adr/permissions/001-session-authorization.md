@@ -953,3 +953,13 @@ Gemini CLI 的模型提示以两个目录各有 `app.config` 为例，要求用�
 通过界面快照定位并点击时，采集提前结束可能遗漏同名目标。即使已采集部分只解析到一个可点击节点，也应在派发前拒绝。完整采集上的 `maxResults` 只限制返回列表，唯一性判断使用全部匹配。`ui_wait` 与 `ui_find` 对子串多匹配给出相同的候选提示，供模型核对名称和目录。[Playwright 严格定位](https://playwright.dev/docs/locators#strictness) · [agent-device 单目标操作](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md)
 
 Android 节点引用对应一次观察。宿主拒绝旧引用时保留仍有效的新观察，向后端派发前消费本次引用。节点公布的可用滚动方向与执行条件一致。若服务端能确定撤权发生在任何平台动作之前，回执保留未派发事实；已进入平台动作或组合动作已执行一部分时，保留可能已产生的效果。滚动和长按的效果通过新的界面状态核实。[Android UiObject2 生命周期与滚动语义](https://developer.android.com/reference/androidx/test/uiautomator/UiObject2)
+
+## Decision history — 2026-12-13：统一观察、查找、点击和长按
+
+`mobile_screen` 的 `tree`、`summary` 和 `image` 分别读取节点、窗口状态和截图。统一名称后仍按本次请求的视图检查读取及向模型披露内容的授权。切换视图由模型选择。`mobile_find` 立即列举候选；截断采集和限制返回条数分别报告。`mobile_click`、`mobile_long_press` 接受屏幕点位、当前节点引用或选择器。选择器默认按完整文本匹配，单目标动作检查实际承接动作的控件是否唯一。读取、动作和动作后的可选观察各自报告可确认的结果。[目标接口](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md#16-个-ui-工具) · [Mobile Next 点击与长按](https://github.com/mobile-next/mobile-mcp) · [agent-device 选择器与引用](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md)
+
+已知屏幕点位使用本次调用目标显示当前方向的物理像素，模型可直接点按或长按。宿主执行原会话授权、窗口、显示身份、坐标边界及遮挡检查。源自缩放或裁剪观察的点位需要唯一对应原图，无法确定映射时在派发前报告原因。新截图不得替换在途输入的坐标依据。节点定位失败后由模型决定是否重新观察或指定点位。跨屏启动与后续接续由外部导航批次承接。[视觉动作循环](https://developers.openai.com/api/docs/guides/tools-computer-use/) · [坐标与屏幕身份](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md#按坐标选择器或引用指明目标)
+
+### 2026-12-14 · 裸坐标点击和长按
+
+`mobile_click(point)` 和 `mobile_long_press(point)` 使用原会话所选显示的屏幕像素，只申请手势能力。宿主在派发时校验当前授权、显示和点位范围。读屏、节点可见性以及观察帧的替换不决定裸坐标是否可用。显式引用截图帧的操作继续校验对应帧。Android 回调与界面实际效果分别报告。[移动 Agent 坐标动作及来源](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md#按坐标选择器或引用指明目标)

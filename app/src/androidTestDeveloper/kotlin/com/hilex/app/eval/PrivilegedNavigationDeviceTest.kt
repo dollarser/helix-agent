@@ -106,20 +106,20 @@ class PrivilegedNavigationDeviceTest {
                     ).putExtra("notificationPrompt", true),
             )
             SystemClock.sleep(1200)
-            val snapshot = execute("ui_snapshot")
+            val snapshot = execute("mobile_screen")
             assertEquals("shizuku", snapshot.getValue("backend").jsonPrimitive.content)
             val deny =
                 snapshot.getValue("nodes").jsonArray.map { it.jsonObject }.single {
-                    it["viewId"]?.jsonPrimitive?.content?.endsWith(":id/permission_deny_button") == true
+                    it["resourceId"]?.jsonPrimitive?.content?.endsWith(":id/permission_deny_button") == true
                 }
-            execute("ui_click", """{"token":"${deny.getValue("token").jsonPrimitive.content}"}""")
+            execute("mobile_click", """{"target":{"ref":"${deny.getValue("ref").jsonPrimitive.content}"}}""")
             SystemClock.sleep(400)
             val uri = android.net.Uri.parse("content://${app.packageName}.test.capability-state/result")
             app.contentResolver.query(uri, null, null, null, null)!!.use {
                 assertTrue(it.moveToFirst())
                 assertEquals(0, it.getInt(2))
             }
-            val observed = execute("ui_device")
+            val observed = execute("mobile_screen", """{"view":"summary"}""")
             assertEquals("shizuku", observed.getValue("clickMatchBackend").jsonPrimitive.content)
             println("PRIVILEGED_NAVIGATION_PASSED")
         } finally {

@@ -101,7 +101,17 @@ class AutomationBackendSelectionTest {
                         status = refusal
                     }
                 val failed = execute(port) as ToolExecutorResult.Failed
-                assertTrue(failed.detail.startsWith(refusal.name + ":"))
+                assertTrue(
+                    failed.detail.startsWith(
+                        if (refusal ==
+                            AutomationActionStatus.TARGET_NOT_FOUND
+                        ) {
+                            "NO_MATCH"
+                        } else {
+                            "AMBIGUOUS_TARGET"
+                        },
+                    ),
+                )
                 if (refusal == AutomationActionStatus.TARGET_NOT_FOUND) {
                     assertTrue(failed.detail.contains("IMMEDIATE_ZERO_MATCHES"))
                     val expected = mapOf("clickMatchReason" to JsonPrimitive("IMMEDIATE_ZERO_MATCHES"))
@@ -109,7 +119,7 @@ class AutomationBackendSelectionTest {
                     assertFalse(failed.detail.contains("pollCount"))
                     assertFalse(failed.detail.contains("finalCaptureTruncated"))
                 }
-                assertTrue(failed.detail.contains("ui_snapshot") || failed.detail.contains("ui_find"))
+                assertTrue(failed.detail.contains("mobile_screen") || failed.detail.contains("mobile_find"))
                 assertTrue(failed.sideEffectFree)
                 assertFalse(failed.requiresReview)
                 assertEquals(listOf(backend.name.lowercase()), port.actions)
@@ -134,8 +144,8 @@ class AutomationBackendSelectionTest {
 
     @Test fun accessibilityFallbackStillChecksTheRequestedPackage() {
         val port = SelectionPort().apply { selected = AutomationClickBackend.ACCESSIBILITY }
-        val result = execute(port, mapOf("packageName" to "com.other.app")) as ToolExecutorResult.Failed
-        assertTrue(result.detail.startsWith("TARGET_CHANGED:"))
+        val result = execute(port, mapOf("package" to "com.other.app")) as ToolExecutorResult.Failed
+        assertTrue(result.detail.startsWith("PACKAGE_MISMATCH"))
         assertTrue(result.sideEffectFree)
         assertTrue(port.actions.isEmpty())
     }
@@ -146,15 +156,21 @@ class AutomationBackendSelectionTest {
         observeAfter: Boolean? = null,
     ): ToolExecutorResult {
         val fields =
-            mapOf("packageName" to "com.example.target", "viewId" to "android:id/button1", "text" to "Click") + extra
-        return AutomationTools(port).executor(AutomationTools.CLICK_MATCH).execute(
+            mapOf("package" to "com.example.target", "resourceId" to "android:id/button1", "text" to "Click") + extra
+        return AutomationTools(port).executor(AutomationTools.CLICK).execute(
             ExecutableToolCall(
                 "call",
-                AutomationTools.CLICK_MATCH,
+                AutomationTools.CLICK,
                 "1",
                 JsonObject(
-                    fields.mapValues { JsonPrimitive(it.value) } +
-                        (observeAfter?.let { mapOf("observeAfter" to JsonPrimitive(it)) } ?: emptyMap()),
+                    mapOf(
+                        "target" to
+                            JsonObject(mapOf("selector" to JsonObject(fields.mapValues { JsonPrimitive(it.value) }))),
+                    ) +
+                        (
+                            observeAfter?.let { mapOf("after" to JsonPrimitive(if (it) "snapshot" else "none")) }
+                                ?: emptyMap()
+                        ),
                 ),
                 ExecutionTargetType.LOCAL_ANDROID,
                 Instant.now().plusSeconds(30),

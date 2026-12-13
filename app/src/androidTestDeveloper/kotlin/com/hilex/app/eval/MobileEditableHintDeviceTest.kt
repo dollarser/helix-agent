@@ -57,7 +57,7 @@ class MobileEditableHintDeviceTest {
                 assertEquals("", after.getValue("text").jsonPrimitive.content)
                 assertEquals(".md", after.getValue("hintText").jsonPrimitive.content)
                 assertEquals("true", after.getValue("isShowingHintText").jsonPrimitive.content)
-                val actual = session.output("ui_find", fixture.json("""{"text":"length=0;value="}"""))
+                val actual = session.output("mobile_find", fixture.json("""{"selector":{"text":"length=0;value="}}"""))
                 evidence.put("nativeValueReceipt", JSONObject(actual.toString()))
                 assertEquals(1, actual.getValue("nodes").jsonArray.size)
                 val preview =
@@ -93,8 +93,8 @@ class MobileEditableHintDeviceTest {
     ): JsonObject? =
         session
             .output(
-                "ui_find",
-                fixture.json("""{"contentDescription":"Fixture extension","editable":true}"""),
+                "mobile_find",
+                fixture.json("""{"selector":{"description":"Fixture extension","state":{"editable":true}}}"""),
             )["nodes"]
             ?.jsonArray
             ?.singleOrNull()

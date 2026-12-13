@@ -25,7 +25,8 @@ class ChatToolDeliveryFactsTest {
         fun draft(
             name: String,
             outcome: ToolDispatchOutcome,
-        ) = encoder.toolResultDraft(SettledCall("c", name, outcome))
+            imageRequest: Boolean = name == "ui_screenshot",
+        ) = encoder.toolResultDraft(SettledCall("c", name, outcome, nativeScreenImageRequest = imageRequest))
         assertEquals(
             capture,
             draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
@@ -35,6 +36,9 @@ class ChatToolDeliveryFactsTest {
             ordinary,
             draft("browser_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
         )
+        val succeeded = ToolDispatchOutcome.Succeeded(result)
+        assertEquals(capture, draft("mobile_screen", succeeded, true).visualArtifacts.single())
+        assertEquals(ordinary, draft("mobile_screen", succeeded, false).visualArtifacts.single())
         val unmarked = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = ordinary))
         assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifacts.singleOrNull())
         val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result)

@@ -115,7 +115,7 @@ private fun observed(
     vararg values: String,
 ): Boolean =
     calls
-        .filter { it.state == "COMPLETED" && it.name in setOf("ui_snapshot", "ui_wait", "ui_click", "ui_click_match") }
+        .filter { it.state == "COMPLETED" && it.name in setOf("mobile_screen", "ui_wait", "mobile_click") }
         .any { call ->
             c.storage.toolResults.byToolCall(call.callId)?.let(c.storage.toolResults::readContent)?.let { content ->
                 values.all { it in content }

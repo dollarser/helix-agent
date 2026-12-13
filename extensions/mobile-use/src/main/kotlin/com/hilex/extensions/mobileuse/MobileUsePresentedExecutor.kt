@@ -9,12 +9,14 @@ import com.hilex.extensions.plugin.NativeResource
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Presentation follows authorized calls on every backend, never grants scope or owns execution facts. */
 internal class MobileUsePresentedExecutor(
     private val delegate: ToolExecutor,
     private val borrowPresentation: () -> NativeResource.Lease<AutomationRuntimePresentation>?,
-    private val retainOverlay: Boolean = false,
+    private val retainOverlay: (ExecutableToolCall) -> Boolean = { false },
     private val backgroundDisplay: () -> Boolean = { false },
     private val admissionError: (ExecutableToolCall) -> String?,
 ) : ToolExecutor {
@@ -51,7 +53,7 @@ internal class MobileUsePresentedExecutor(
                     },
             )
         if (backgroundDisplay()) return executeBound(guarded, reference)
-        if (retainOverlay) {
+        if (retainOverlay(guarded)) {
             presentation.retainCompactForObservation()?.use { return executeBound(guarded, reference) }
         }
         val hidden =
@@ -77,9 +79,16 @@ internal class MobileUsePresentedExecutor(
     private fun refused(detail: String) = ToolExecutorResult.Failed(detail, sideEffectFree = true)
 }
 
-/** Classification comes from the trusted registered descriptor, never tool arguments or model metadata. */
-internal fun retainsMobileUseOverlay(toolName: String): Boolean =
-    toolName in setOf("ui_snapshot", "ui_find", "ui_wait", "ui_device", "ui_apps")
+/** Only known semantic reads may retain controls. Unknown views and image captures must hide them. */
+internal fun retainsMobileUseOverlay(
+    toolName: String,
+    args: JsonObject,
+): Boolean =
+    if (toolName == "mobile_screen") {
+        args["view"] in setOf(null, JsonPrimitive("tree"), JsonPrimitive("summary"))
+    } else {
+        toolName in setOf("mobile_find", "ui_wait", "ui_apps")
+    }
 
 private fun interface PresentationCancelSignal : CancelSignal {
     fun observedSource(): WaitCancelSource?

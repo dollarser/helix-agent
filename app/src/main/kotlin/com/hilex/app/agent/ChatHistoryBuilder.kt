@@ -344,7 +344,7 @@ private fun resultProjection(
         nextOffset = (preview["previewCharacters"] as JsonPrimitive).content.toInt(),
         inlineLimited = limited,
         observation =
-            if (tool == "ui_snapshot" && status == "SUCCEEDED" && intact) {
+            if (tool == "mobile_screen" && status == "SUCCEEDED" && intact) {
                 SnapshotHistoryText.observation(summary, delivery)
             } else {
                 null

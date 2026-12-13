@@ -6,12 +6,16 @@ import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
 import com.hilex.core.model.TurnState
+import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
+import com.hilex.extensions.mobileuse.tools.AutomationTools
 import com.hilex.extensions.plugin.PluginConversationLaunchResult
 import com.hilex.extensions.plugin.PluginConversationReturn
 import com.hilex.extensions.plugin.PluginTaskHost
 import com.hilex.extensions.plugin.PluginTaskIdentity
 import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.ToolJsonNumbers
+import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -211,7 +215,8 @@ internal class MobileUseOverlay(
     override fun hideForOperation(call: ExecutableToolCall): AutoCloseable? {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Physical operations cannot block the UI thread" }
         val ticket = state.suppress()
-        val timeout = if (floatingConversationOpen) ACTIVITY_REMOVAL_MILLIS else OVERLAY_REMOVAL_MILLIS
+        val point = call.overlayPressPoint()
+        val timeout = if (floatingConversationOpen || point != null) ACTIVITY_REMOVAL_MILLIS else OVERLAY_REMOVAL_MILLIS
         val released = AtomicBoolean()
         val release =
             AutoCloseable {
@@ -224,7 +229,12 @@ internal class MobileUseOverlay(
         val confirmed = AtomicBoolean()
         handler.post {
             if (!released.get() && !call.cancel.isCancelled() && Instant.now().isBefore(call.deadline)) {
-                confirmRemoval(ticket, released, confirmed, hidden)
+                if (point == null) {
+                    confirmRemoval(ticket, released, confirmed, hidden)
+                } else {
+                    if (floatingConversationOpen) host.yieldFloatingConversation()?.let(navigation::yielded)
+                    confirmPointClear(point, released, confirmed, hidden)
+                }
             } else {
                 hidden.countDown()
             }
@@ -259,6 +269,22 @@ internal class MobileUseOverlay(
         return false
     }
 
+    // Input does not consume compositor pixels. Do not publish this as a screenshot confirmation.
+    private fun confirmPointClear(
+        point: AutomationPoint,
+        released: AtomicBoolean,
+        confirmed: AtomicBoolean,
+        hidden: CountDownLatch,
+    ) {
+        if (released.get()) return
+        if (floatingConversationOpen) {
+            handler.postDelayed({ confirmPointClear(point, released, confirmed, hidden) }, CANCEL_CHECK_MILLIS)
+        } else {
+            confirmed.set(detach() || windows?.outsideControls(point) == true)
+            hidden.countDown()
+        }
+    }
+
     private fun confirmRemoval(
         ticket: Any,
         released: AtomicBoolean,
@@ -267,7 +293,7 @@ internal class MobileUseOverlay(
     ) {
         val panelWasOpen = floatingConversationOpen
         if (panelWasOpen) host.yieldFloatingConversation()?.let(navigation::yielded)
-        if (!panelWasOpen && state.reuseHiddenConfirmation() && windows?.attached != true) {
+        if (!panelWasOpen && state.reuseHiddenConfirmation() && windows?.registered != true) {
             confirmed.set(true)
             hidden.countDown()
         } else if (!panelWasOpen && windows == null) {
@@ -299,7 +325,8 @@ internal class MobileUseOverlay(
                 awaitDetachedFrames(ticket, released, confirmed, hidden)
             } else {
                 frames.postFrameCallback {
-                    confirmed.set(!floatingConversationOpen && windows?.attached != true && state.confirmHidden(ticket))
+                    val absent = !floatingConversationOpen && windows?.registered != true
+                    confirmed.set(absent && state.confirmHidden(ticket))
                     hidden.countDown()
                 }
             }
@@ -362,6 +389,15 @@ private const val OVERLAY_REMOVAL_MILLIS = 500L
 private const val ACTIVITY_REMOVAL_MILLIS = 3000L
 private const val CANCEL_CHECK_MILLIS = 50L
 private const val RESTORE_DELAY_MILLIS = 150L
+
+internal fun ExecutableToolCall.overlayPressPoint(): AutomationPoint? {
+    if (toolName !in setOf(AutomationTools.CLICK, AutomationTools.LONG_PRESS)) return null
+    val target = args["target"] as? JsonObject
+    val point = target?.takeIf { it.keys == setOf("point") }?.get("point") as? JsonObject
+    val x = ToolJsonNumbers.intOrNull(point?.get("x"))
+    val y = ToolJsonNumbers.intOrNull(point?.get("y"))
+    return if (x != null && y != null) AutomationPoint(x.toFloat(), y.toFloat()) else null
+}
 
 private fun overlayLabel(
     stopping: Boolean,

@@ -71,10 +71,18 @@ class MobileUseWorkflowLearningDeviceTest {
     private val postAnswerOnly get() =
         InstrumentationRegistry.getArguments().getString("helixWorkflowPostAnswerOnly") == "true"
     private val versionGoal = "在 Chrome 打开版本页，告诉我当前版本号，并停留在该页。"
-    private val actions = setOf("ui_set_text", "ui_click", "ui_click_match", "ui_scroll", "ui_gesture")
+    private val actions = setOf("ui_set_text", "mobile_click", "ui_scroll", "ui_gesture")
     private val navigationActions =
         actions +
-            setOf("ui_launch", "ui_ime_enter", "ui_back", "ui_home", "ui_system", "ui_long_click", "ui_set_progress")
+            setOf(
+                "ui_launch",
+                "ui_ime_enter",
+                "ui_back",
+                "ui_home",
+                "ui_system",
+                "mobile_long_press",
+                "ui_set_progress",
+            )
 
     @Test
     fun supplementsAnExistingRouteAndRetainsItsOriginalMarkdown() =
@@ -1231,7 +1239,7 @@ internal fun exactReviewMessage(
         message?.get("tool_calls") == null
 }
 
-private val observationTools = setOf("ui_snapshot", "ui_find", "ui_wait")
+private val observationTools = setOf("mobile_screen", "mobile_find", "ui_wait")
 
 internal fun boundObservationVersion(
     messages: List<JsonObject>,
@@ -1275,7 +1283,7 @@ private fun visibleObservationVersion(
     return version.isNotBlank() &&
         (payload?.get("nodes") as? JsonArray).orEmpty().map { it.jsonObject }.any { node ->
             node["visibleToUser"] == JsonPrimitive(true) &&
-                listOf("text", "contentDescription").any { key ->
+                listOf("text", "description", "contentDescription").any { key ->
                     exact.containsMatchIn((node[key] as? JsonPrimitive)?.content.orEmpty())
                 }
         }

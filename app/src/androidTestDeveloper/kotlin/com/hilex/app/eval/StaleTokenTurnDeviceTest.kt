@@ -135,21 +135,21 @@ class StaleTokenTurnDeviceTest {
         clickImageTarget: Boolean,
     ): List<ScriptedTaskModelServer.Step> =
         buildList {
-            add(step("ui_snapshot") { "{}" })
+            add(step("mobile_screen") { "{}" })
             add(
-                step("ui_click") {
+                step("mobile_click") {
                     check(staleProposalRequest.compareAndSet(0, requests.size)) {
                         "Repeated stale click proposal"
                     }
                     val node = snapshotNode(session, requests.last(), "Apply fixture")
-                    val token = node.getString("token")
+                    val token = node.getString("ref")
                     fixture.change("label")
                     awaitLabel("Different action")
                     clickArguments(token)
                 },
             )
             add(
-                step("ui_snapshot") {
+                step("mobile_screen") {
                     check(fixture.number("semanticClicks") == 0.0) { "Stale click reached the old target" }
                     fixture.change("image-target")
                     awaitImageDialogLayout()
@@ -158,9 +158,9 @@ class StaleTokenTurnDeviceTest {
             )
             if (clickImageTarget) {
                 add(
-                    step("ui_click") {
+                    step("mobile_click") {
                         val node = snapshotNode(session, requests.last(), "Image target")
-                        clickArguments(node.getString("token"))
+                        clickArguments(node.getString("ref"))
                     },
                 )
             }
@@ -178,7 +178,7 @@ class StaleTokenTurnDeviceTest {
         }
     }
 
-    private fun clickArguments(token: String) = JSONObject().put("token", token).toString()
+    private fun clickArguments(token: String) = JSONObject().put("target", JSONObject().put("ref", token)).toString()
 
     private fun snapshotNode(
         session: String,
@@ -192,7 +192,7 @@ class StaleTokenTurnDeviceTest {
         val snapshot =
             c.storage.toolCalls
                 .listByTurn(turn.id)
-                .last { it.name == "ui_snapshot" }
+                .last { it.name == "mobile_screen" }
         val content = wireResult(session, request, snapshot)
         check(content.startsWith("[SUCCEEDED] ")) { "Snapshot failed: $content" }
         val observation = JSONObject(content.removePrefix("[SUCCEEDED] ").substringBefore("\nDelivery facts:"))
@@ -256,14 +256,14 @@ class StaleTokenTurnDeviceTest {
             c.storage.toolCalls
                 .listByTurn(turn.id)
                 .filter { it.name != "tools_search" }
-        val expected = listOf("ui_snapshot", "ui_click", "ui_snapshot")
-        assertEquals(if (clickImageTarget) expected + "ui_click" else expected, calls.map { it.name })
+        val expected = listOf("mobile_screen", "mobile_click", "mobile_screen")
+        assertEquals(if (clickImageTarget) expected + "mobile_click" else expected, calls.map { it.name })
         val stale = calls[1]
         assertEquals("FAILED", stale.state)
         assertEquals(1, dispatchLog(stale.id, turn.id).count { it.event == "tool.execution_started" })
         val feedback = wireResult(session, requests[staleProposalRequest], stale)
-        assertTrue(feedback, "STALE_TOKEN" in feedback)
-        assertTrue(feedback, "Re-observe with ui_find/ui_snapshot" in feedback)
+        assertTrue(feedback, "STALE_REF" in feedback)
+        assertTrue(feedback, "observ" in feedback.lowercase())
 
         val observationWireId = wireId(session, calls[2])
         val observationRequest =
@@ -272,12 +272,14 @@ class StaleTokenTurnDeviceTest {
                     it.optString("role") == "tool" && it.optString("tool_call_id") == observationWireId
                 }
             }
-        val newToken = snapshotNode(session, observationRequest, "Image target").getString("token")
-        assertTrue(newToken.isNotBlank() && newToken != JSONObject(stale.argsJson).getString("token"))
+        val newToken = snapshotNode(session, observationRequest, "Image target").getString("ref")
+        assertTrue(
+            newToken.isNotBlank() && newToken != JSONObject(stale.argsJson).getJSONObject("target").getString("ref"),
+        )
         if (clickImageTarget) {
             val fresh = calls.last()
             assertTrue(stale.callId != fresh.callId && stale.id != fresh.id)
-            assertEquals(newToken, JSONObject(fresh.argsJson).getString("token"))
+            assertEquals(newToken, JSONObject(fresh.argsJson).getJSONObject("target").getString("ref"))
             val receipt = wireResult(session, requests.last(), fresh)
             assertEquals(receipt, "COMPLETED", fresh.state)
             assertEquals(1, dispatchLog(fresh.id, turn.id).count { it.event == "tool.execution_started" })
@@ -315,9 +317,12 @@ class StaleTokenTurnDeviceTest {
                 .filter { it.optString("role") == "assistant" }
                 .flatMap { it.optJSONArray("tool_calls")?.objects().orEmpty() }
                 .single { it.getString("id") == wire }
-        if (call.name == "ui_click") {
+        if (call.name == "mobile_click") {
             val args = JSONObject(proposal.getJSONObject("function").getString("arguments"))
-            check(args.getString("token") == JSONObject(call.argsJson).getString("token"))
+            check(
+                args.getJSONObject("target").getString("ref") ==
+                    JSONObject(call.argsJson).getJSONObject("target").getString("ref"),
+            )
         }
         val content =
             messages

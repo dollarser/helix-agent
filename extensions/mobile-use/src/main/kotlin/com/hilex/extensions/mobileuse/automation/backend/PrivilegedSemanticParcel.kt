@@ -52,6 +52,7 @@ internal object PrivilegedSemanticParcel {
                 node.checkable,
                 node.checked,
                 node.visibleToUser,
+                node.selected,
             ).forEach { parcel.writeInt(if (it) 1 else 0) }
             parcel.writeInt(node.isShowingHintText?.let { if (it) 1 else 0 } ?: -1)
             parcel.writeInt(if (node.range == null) 0 else 1)
@@ -76,7 +77,7 @@ internal object PrivilegedSemanticParcel {
                 characters += strings.drop(2).sumOf { it?.length ?: 0 }
                 require(characters <= AutomationSnapshotEngine.MAX_TOTAL_CHARACTERS)
                 val values = List(5) { parcel.readInt() }
-                val flags = List(11) { parcel.readInt() == 1 }
+                val flags = List(12) { parcel.readInt() == 1 }
                 val showingHint =
                     parcel
                         .readInt()
@@ -114,6 +115,7 @@ internal object PrivilegedSemanticParcel {
                     flags[10],
                     strings[6],
                     showingHint,
+                    flags[11],
                 )
             }
         return AutomationSnapshotResult(

@@ -99,6 +99,8 @@ internal fun shizukuActionStatus(status: String?): AutomationActionStatus =
         "BACKGROUND_DISPLAY_STALE" -> AutomationActionStatus.BACKGROUND_DISPLAY_STALE
         "BACKGROUND_DISPLAY_UNAVAILABLE" -> AutomationActionStatus.BACKGROUND_DISPLAY_UNAVAILABLE
         "MAIN_DISPLAY_IN_USE" -> AutomationActionStatus.MAIN_DISPLAY_IN_USE
+        "INVALID_ARGUMENT" -> AutomationActionStatus.INVALID_ARGUMENT
+        "TARGET_NOT_ALLOWLISTED" -> AutomationActionStatus.TARGET_NOT_ALLOWLISTED
         "DISPATCHED" -> AutomationActionStatus.SUCCEEDED
         "TARGET_NOT_FOUND" -> AutomationActionStatus.TARGET_NOT_FOUND
         "TARGET_AMBIGUOUS" -> AutomationActionStatus.TARGET_AMBIGUOUS
