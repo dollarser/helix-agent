@@ -242,22 +242,28 @@ class AutomationPrivilegedSemanticHostTest {
             AutomationActionStatus.STALE_TOKEN,
             host.action(call, AutomationNodeActionRequest(AutomationNodeAction.CLICK, first)).status,
         )
-        val fresh =
-            host
-                .snapshot(call, backend)
-                .snapshot!!
-                .nodes
-                .single()
-                .token
-        assertEquals(
-            AutomationActionStatus.NO_ACTIVE_SESSION,
-            host
-                .action(
-                    call.copy(sessionId = "other"),
-                    AutomationNodeActionRequest(AutomationNodeAction.CLICK, fresh),
-                ).status,
-        )
+        val current = AutomationNodeActionRequest(AutomationNodeAction.CLICK, second)
+        val other = call.copy(sessionId = "other")
+        assertEquals(AutomationActionStatus.NO_ACTIVE_SESSION, host.action(other, current).status)
         assertEquals(0, backend.actions)
+        assertEquals(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN, host.action(call, current).status)
+        assertEquals(AutomationActionStatus.STALE_TOKEN, host.action(call, current).status)
+        assertEquals(1, backend.actions)
+    }
+
+    @Test fun revokedGrantRetainsBackendReceiptForDispatchRefusals() {
+        val refusals =
+            listOf(AutomationActionStatus.ACTION_NOT_DISPATCHED, AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED)
+        for (status in refusals) {
+            revoked = false
+            val token = requireNotNull(host.snapshot(call, backend).snapshot).nodes.single().token
+            backend.onAction = {
+                revoked = true
+                status
+            }
+            val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "example", submit = true)
+            assertEquals(status, host.action(call, request).status)
+        }
     }
 
     @Test fun revokedOrOutOfScopeObservationNeverPublishesNodes() {
@@ -294,6 +300,7 @@ class AutomationPrivilegedSemanticHostTest {
         var actions = 0
         var lastRequest: AutomationDeviceRequest? = null
         var afterSnapshot: () -> Unit = {}
+        var onAction = { AutomationActionStatus.ACTION_OUTCOME_UNKNOWN }
 
         override fun state() = if (ready) AutomationBackendState.READY else AutomationBackendState.LOST
 
@@ -354,11 +361,8 @@ class AutomationPrivilegedSemanticHostTest {
                     assertEquals(32, request.nodeFingerprint?.length)
                     actions++
                     lastRequest = request
-                    AutomationDeviceReply(
-                        "ACTION_OUTCOME_UNKNOWN",
-                        action =
-                            AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN),
-                    )
+                    val status = onAction()
+                    AutomationDeviceReply(status.name, action = AutomationActionResult(status))
                 }
 
                 else -> {

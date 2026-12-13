@@ -217,6 +217,7 @@ class AutomationToolOutcomeTest {
             uncertain +
                 setOf(
                     AutomationActionStatus.IME_ENTER_REJECTED,
+                    AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED,
                     AutomationActionStatus.TEXT_SET_IME_REJECTED,
                 )
         AutomationActionStatus.entries.filter { it != AutomationActionStatus.SUCCEEDED }.forEach { status ->

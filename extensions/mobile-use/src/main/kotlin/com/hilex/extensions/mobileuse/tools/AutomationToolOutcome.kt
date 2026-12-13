@@ -48,6 +48,10 @@ private val AutomationActionResult.gestureAuditDetail: JsonObject?
 private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult.Failed {
     val facts =
         when (status) {
+            AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED -> {
+                "Android acknowledged text insertion. IME submission was not dispatched."
+            }
+
             AutomationActionStatus.TEXT_SET_IME_REJECTED -> {
                 "Android acknowledged text insertion and returned false for IME submission."
             }
@@ -129,6 +133,7 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
 private val imeDispatchFailures =
     setOf(
         AutomationActionStatus.IME_ENTER_REJECTED,
+        AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED,
         AutomationActionStatus.TEXT_SET_IME_REJECTED,
         AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
     )

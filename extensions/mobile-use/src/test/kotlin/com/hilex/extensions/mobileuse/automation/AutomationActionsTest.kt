@@ -355,6 +355,28 @@ class AutomationNodeActionExecutorTest {
     }
 
     @Test
+    fun grantRefusalAtDispatchSkipsPlatformAndPreservesAnyAcknowledgedText() {
+        for (allowText in listOf(false, true)) {
+            val node = ActionFakeNode(editable = true, canImeEnter = true)
+            val token = issue(node, emptyList(), 6)
+            val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
+            val guarded = AutomationNodeActionExecutor(registry) { allowText && node.performedActions.isEmpty() }
+            val result = guarded.execute(node, session, 6, request)
+            val expected =
+                if (allowText) {
+                    AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED
+                } else {
+                    AutomationActionStatus.ACTION_NOT_DISPATCHED
+                }
+            assertEquals(expected, result.status)
+            val actions = if (allowText) listOf(AccessibilityNodeInfo.ACTION_SET_TEXT) else emptyList()
+            assertEquals(actions, node.performedActions)
+            assertEquals(0, node.imeEnterCount)
+            assertEquals(!allowText, (result.toToolOutcome() as ToolExecutorResult.Failed).sideEffectFree)
+        }
+    }
+
+    @Test
     fun failedImeAfterTextDispatchRetiresToken() {
         val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false)
         val token = issue(node, emptyList(), generation = 6)
@@ -525,6 +547,29 @@ class AutomationNodeActionExecutorTest {
                 )
                 assertEquals(if (supported) listOf(allowed.platformAction) else emptyList(), node.performedActions)
             }
+        }
+    }
+
+    @Test fun snapshotOnlyAdvertisesScrollDirectionsThatCanBeDispatched() {
+        val down = setOf(AutomationScrollDirection.DOWN)
+        val nodes =
+            listOf(
+                ActionFakeNode(text = "List", scrollable = false, scrollDirections = down),
+                ActionFakeNode(text = "List", enabled = false, scrollable = true, scrollDirections = down),
+                ActionFakeNode(text = "List", scrollable = true, scrollDirections = down),
+            )
+        for (node in nodes) {
+            val snapshot = requireNotNull(AutomationSnapshotEngine(registry).capture(node, session, 7).snapshot)
+            val published = snapshot.nodes.single()
+            val supported = node.enabled && node.scrollable
+            assertEquals(if (supported) down else emptySet(), published.scrollDirections)
+            val request = AutomationNodeActionRequest(AutomationNodeAction.SCROLL_DOWN, published.token)
+            val result = executor.execute(node, session, 7, request)
+            assertEquals(
+                if (supported) AutomationActionStatus.SUCCEEDED else AutomationActionStatus.ACTION_NOT_SUPPORTED,
+                result.status,
+            )
+            assertEquals(if (supported) listOf(down.single().platformAction) else emptyList(), node.performedActions)
         }
     }
 

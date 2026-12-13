@@ -498,6 +498,31 @@ class AutomationToolsTest {
     }
 
     @Test
+    fun substringCandidatesDoNotRecommendACopyBeforeTheExactFile() {
+        val result = clickableAncestorSnapshot()
+        val snapshot = requireNotNull(result.snapshot)
+        val parent = snapshot.nodes.first { it.token == PARENT_TOKEN }
+        val child = snapshot.nodes.first { it.token == CHILD_TOKEN }
+        val name = "agenda.txt"
+        val nodes =
+            listOf(
+                parent.copy(token = SECOND_TOKEN),
+                child.copy(token = TOKEN, parentToken = SECOND_TOKEN, text = "copy_$name"),
+                parent,
+                child.copy(text = name),
+            )
+        port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = nodes))
+        val candidates = completed(execute(AutomationTools.FIND, args("text" to name, "match" to "contains")))
+        assertEquals("2", candidates.getValue("matchCount").jsonPrimitive.content)
+        val hint = candidates.getValue("actionHint").jsonPrimitive.content
+        assertTrue(hint.contains("exact label"))
+        assertFalse(candidates.containsKey("suggestedClickToken"))
+        val exact = completed(execute(AutomationTools.FIND, args("text" to name)))
+        assertEquals(PARENT_TOKEN, exact.getValue("suggestedClickToken").jsonPrimitive.content)
+        assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test
     fun waitResultLimitDoesNotImplyUniqueClickableAncestor() {
         val result = clickableAncestorSnapshot()
         val snapshot = requireNotNull(result.snapshot)
@@ -544,6 +569,20 @@ class AutomationToolsTest {
         assertEquals("false", output.getValue("truncated").jsonPrimitive.content)
         assertEquals(PARENT_TOKEN, output.getValue("suggestedClickToken").jsonPrimitive.content)
         assertWaitSchema(output)
+        val substring = args("text" to "weixin", "match" to "contains")
+        for (tool in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
+            val candidates = completed(execute(tool, substring))
+            assertEquals("2", candidates.getValue("matchCount").jsonPrimitive.content)
+            assertEquals(2, candidates.getValue("nodes").jsonArray.size)
+            assertTrue(
+                candidates
+                    .getValue("actionHint")
+                    .jsonPrimitive.content
+                    .contains("exact label"),
+            )
+            assertFalse(candidates.containsKey("suggestedClickToken"))
+            if (tool == AutomationTools.WAIT) assertWaitSchema(candidates)
+        }
     }
 
     @Test
@@ -937,6 +976,23 @@ class AutomationToolsTest {
     }
 
     @Test
+    fun clickMatchCannotEstablishUniquenessFromATruncatedHierarchy() {
+        val result = successfulSnapshot()
+        port.snapshotResult = result.copy(snapshot = requireNotNull(result.snapshot).copy(truncated = true))
+        for (timeout in listOf(0, 200)) {
+            val query =
+                buildJsonObject {
+                    put("text", JsonPrimitive("Continue"))
+                    put("timeoutMillis", JsonPrimitive(timeout))
+                }
+            val refused = execute(AutomationTools.CLICK_MATCH, query) as ToolExecutorResult.Failed
+            assertTrue(refused.detail.startsWith("INCOMPLETE_SNAPSHOT:"))
+            assertTrue(refused.sideEffectFree)
+            assertTrue(port.nodeRequests.isEmpty())
+        }
+    }
+
+    @Test
     fun modelCannotOverrideTheSelectedBackend() {
         val result =
             execute(
@@ -1007,7 +1063,10 @@ class AutomationToolsTest {
 
     @Test
     fun clickMatchUsesOneSharedClickableAncestorButRefusesDistinctAmbiguity() {
-        port.snapshotResult = clickableAncestorSnapshot()
+        val result = clickableAncestorSnapshot()
+        val snapshot = requireNotNull(result.snapshot)
+        val child = snapshot.nodes.single { it.token == CHILD_TOKEN }
+        port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = snapshot.nodes + child.copy(token = TOKEN)))
         completed(execute(AutomationTools.CLICK_MATCH, args("text" to "weixin.qq.com")))
         assertEquals(PARENT_TOKEN, port.nodeRequests.single().token)
 

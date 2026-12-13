@@ -9,6 +9,7 @@ internal class AutomationNodeActionExecutor(
     private val sensitiveTargetPolicy: SensitiveAutomationTargetPolicy = SensitiveAutomationTargetPolicy,
     private val sensitiveSemanticPolicy: SensitiveAutomationSemanticPolicy =
         SensitiveAutomationSemanticPolicy,
+    private val dispatchAllowed: () -> Boolean = { true },
 ) {
     @Suppress("ReturnCount")
     fun execute(
@@ -122,7 +123,9 @@ internal class AutomationNodeActionExecutor(
             if (needsIme) {
                 dispatchIme(node, request)
             } else {
-                performPlatformAutomationAction { dispatchNodeAction(node, request, actionAndArguments) }
+                performPlatformAutomationAction(dispatchAllowed) {
+                    dispatchNodeAction(node, request, actionAndArguments)
+                }
             }
         } finally {
             // Every attempted action requires a new observation, including lost acknowledgements.
@@ -136,11 +139,15 @@ internal class AutomationNodeActionExecutor(
     ): AutomationActionResult {
         val setText = request.action == AutomationNodeAction.SET_TEXT
         if (setText) {
-            val text = performPlatformAutomationAction { node.setText(requireNotNull(request.text)) }
+            val text = performPlatformAutomationAction(dispatchAllowed) { node.setText(requireNotNull(request.text)) }
             if (text.status != AutomationActionStatus.SUCCEEDED) return text
         }
-        val ime = performPlatformAutomationAction(node::imeEnter)
+        val ime = performPlatformAutomationAction(dispatchAllowed, node::imeEnter)
         return when {
+            ime.status == AutomationActionStatus.ACTION_NOT_DISPATCHED && setText -> {
+                result(AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED)
+            }
+
             ime.status == AutomationActionStatus.ACTION_FAILED && setText -> {
                 result(
                     AutomationActionStatus.TEXT_SET_IME_REJECTED,
@@ -248,9 +255,8 @@ internal class AutomationNodeActionExecutor(
             AutomationNodeAction.SCROLL_LEFT, AutomationNodeAction.SCROLL_RIGHT,
             -> {
                 request.action.scrollDirection
-                    ?.takeIf {
-                        observed.enabled && observed.scrollable && it in observed.scrollDirections
-                    }?.platformAction
+                    ?.takeIf { it in observed.availableScrollDirections }
+                    ?.platformAction
                     ?.to(null)
             }
         }

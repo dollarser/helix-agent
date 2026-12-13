@@ -112,7 +112,6 @@ internal class AutomationPrivilegedSemanticHost(
         request: AutomationNodeActionRequest,
     ): AutomationActionResult {
         val observed = observation ?: return actionResult(AutomationActionStatus.STALE_TOKEN)
-        invalidate()
         if (AutomationDeviceOperation.NODE_ACTION !in observed.backend.deviceOperations) {
             return actionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
         }
@@ -130,6 +129,7 @@ internal class AutomationPrivilegedSemanticHost(
                 grantFor(call) == observed.grant && observed.backend.state() == AutomationBackendState.READY
         }
         if (!allowed()) return actionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        invalidate()
         val reply =
             observed.backend.device(
                 AutomationDeviceRequest(
@@ -152,8 +152,18 @@ internal class AutomationPrivilegedSemanticHost(
                 ),
                 allowed,
             )
-        if (!allowed()) return actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
-        return reply.action ?: actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        return actionReceipt(reply, allowed)
+    }
+
+    private fun actionReceipt(
+        reply: AutomationDeviceReply,
+        allowed: () -> Boolean,
+    ): AutomationActionResult {
+        val receipt = reply.action ?: return actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        return when (receipt.status) {
+            AutomationActionStatus.ACTION_NOT_DISPATCHED, AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED -> receipt
+            else -> if (allowed()) receipt else actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        }
     }
 
     private fun missingTarget(status: String): AutomationSnapshotResult {

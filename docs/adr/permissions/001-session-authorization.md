@@ -941,3 +941,15 @@ scrcpy 在虚拟显示上启动应用，包括 Settings；Appium UiAutomator2 �
 用户在主屏 Mobile Use 会话有任务进行时将 Hilex 退到后台，即显示原会话的浮窗入口，无需等待首次手机工具调用。空闲时按 Home（包括任务已经结束后）不创建入口。在同一次后台停留中，任务结束后保留已有入口，点击“查看会话”可查看最终回复。接管、停止和审批仅在对应任务或请求仍有效时展示。用户可关闭本次后台停留的入口；回到主界面时收起。窗口继续遵守 Android 的叠层授权、锁屏及输入让位约束。会话级入口沿用上文浮动聊天的设计依据。[Android 会话气泡](https://developer.android.com/develop/ui/views/notifications/bubbles)
 
 设备用例使用已授权的 Shizuku 和普通叠层权限，关闭 Hilex 无障碍服务。覆盖空闲或已完成才按 Home、首个工具前按 Home、后台完成后打开原会话并查看回复，以及关闭入口后保持收起。[设备用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/FloatingChatJourneyDeviceTest.kt)
+
+## Decision history — 2026-12-12：文件和笔记按完整名称与目录定位
+
+Gemini CLI 的模型提示以两个目录各有 `app.config` 为例，要求用路径区分目标，仍有歧义时向用户确认。Playwright 对指向多个元素的单目标操作报告歧义。Hilex 将这一原则用于 Android 界面：`ui_find` 的子串查询命中多项时保留候选与匹配数，提示按完整名称和目录核对，省略推荐点击令牌。列表顺序和可点击祖先都不能证明文件身份。[Gemini CLI v0.1.12 模型提示](https://github.com/google-gemini/gemini-cli/blob/v0.1.12/packages/core/src/core/prompts.ts#L243-L252) · [Playwright 严格定位](https://playwright.dev/docs/locators#strictness)
+
+用户指定文件或笔记时，模型核对所在目录、完整名称和扩展名。确认移动前核对选择器当前目录，移动后检查目的目录出现该文件且源目录已无该文件。编辑前核对打开的笔记。Android 只能提供应用在当前授权界面暴露的内容，工具派发回执本身无法证明这些结果。[Claude Code 结果验证指引](https://code.claude.com/docs/en/best-practices)
+
+## Decision history — 2026-12-13：不完整观察与节点动作回执
+
+通过界面快照定位并点击时，采集提前结束可能遗漏同名目标。即使已采集部分只解析到一个可点击节点，也应在派发前拒绝。完整采集上的 `maxResults` 只限制返回列表，唯一性判断使用全部匹配。`ui_wait` 与 `ui_find` 对子串多匹配给出相同的候选提示，供模型核对名称和目录。[Playwright 严格定位](https://playwright.dev/docs/locators#strictness) · [agent-device 单目标操作](https://github.com/callstackincubator/agent-device/blob/a57f2095e536337143def986398c613b5ef2026e/website/docs/docs/selectors.md)
+
+Android 节点引用对应一次观察。宿主拒绝旧引用时保留仍有效的新观察，向后端派发前消费本次引用。节点公布的可用滚动方向与执行条件一致。若服务端能确定撤权发生在任何平台动作之前，回执保留未派发事实；已进入平台动作或组合动作已执行一部分时，保留可能已产生的效果。滚动和长按的效果通过新的界面状态核实。[Android UiObject2 生命周期与滚动语义](https://developer.android.com/reference/androidx/test/uiautomator/UiObject2)

@@ -75,6 +75,9 @@ internal data class ObservedSnapshotNode(
     val isShowingHintText: Boolean? = null,
 )
 
+internal val ObservedSnapshotNode.availableScrollDirections: Set<AutomationScrollDirection>
+    get() = if (visibleToUser && enabled && scrollable) scrollDirections else emptySet()
+
 internal fun SnapshotNode.observe(): ObservedSnapshotNode {
     var fieldTruncated = false
 
@@ -303,7 +306,7 @@ internal class AutomationSnapshotEngine(
                     canImeEnter = observed.canImeEnter,
                     checkable = observed.checkable,
                     checked = observed.checked,
-                    scrollDirections = observed.scrollDirections,
+                    scrollDirections = observed.availableScrollDirections,
                     visibleToUser = observed.visibleToUser,
                 )
             state.hasUsefulSemantics =

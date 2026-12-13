@@ -311,8 +311,8 @@ class AutomationTools(
                 put("ambiguous", JsonPrimitive(count > 1))
                 put("queryTruncated", JsonPrimitive(queryTruncated))
                 put("truncated", JsonPrimitive(truncated))
-                if (!truncated) {
-                    putClickSuggestion(result.matches, nodeIndex)?.forEach { (key, value) -> put(key, value) }
+                clickSuggestion(query, count, truncated, result.matches, nodeIndex)?.forEach { (key, value) ->
+                    put(key, value)
                 }
                 if (queryTruncated && observation?.snapshot?.truncated != true) {
                     put(
@@ -339,7 +339,8 @@ class AutomationTools(
     ): JsonObject {
         val packageName = args["packageName"]?.jsonPrimitive?.content
         packageMismatch(result, packageName)?.let { return it }
-        val found = find(result, query(args))
+        val query = query(args)
+        val found = find(result, query)
         val nodeIndex =
             result.snapshot
                 ?.nodes
@@ -353,10 +354,8 @@ class AutomationTools(
             put("ambiguous", JsonPrimitive(found.matchCount > 1))
             put("truncated", JsonPrimitive(found.truncated))
             result.snapshot?.let { put("observedAtMillis", JsonPrimitive(it.createdAt.toEpochMilli())) }
-            if (!found.truncated) {
-                putClickSuggestion(found.nodes, nodeIndex)?.forEach { (key, value) ->
-                    put(key, value)
-                }
+            clickSuggestion(query, found.matchCount, found.truncated, found.nodes, nodeIndex)?.forEach { (key, value) ->
+                put(key, value)
             }
         }
     }
@@ -479,44 +478,6 @@ class AutomationTools(
                 )
             }
         }
-
-    private fun putClickSuggestion(
-        nodes: List<AutomationSnapshotNode>,
-        nodeIndex: Map<String, AutomationSnapshotNode>,
-    ): JsonObject? {
-        if (nodes.isNotEmpty() && nodes.all(::automationNodeOffscreen)) {
-            return buildJsonObject {
-                put(
-                    "actionHint",
-                    JsonPrimitive(
-                        "Offscreen matches. Call ui_snapshot or ui_find(scrollable=true); scroll a fresh container " +
-                            "token with ui_scroll, then observe. Check scrollDirections: forward/backward may switch " +
-                            "tabs. Do not click offscreen tokens or guess coordinates.",
-                    ),
-                )
-            }
-        }
-        val token =
-            nodes
-                .map { automationClickTargetToken(it, nodeIndex) }
-                .filter(String::isNotEmpty)
-                .distinct()
-                .singleOrNull()
-        return token?.let {
-            buildJsonObject {
-                put("suggestedAction", JsonPrimitive(CLICK))
-                put("suggestedClickToken", JsonPrimitive(token))
-                put(
-                    "actionHint",
-                    JsonPrimitive(
-                        "If this is the intended control, call ui_click(suggestedClickToken) next. " +
-                            "ui_find/ui_snapshot/ui_wait replace tokens: after another query use its fresh result. " +
-                            "Never reuse the earlier token.",
-                    ),
-                )
-            }
-        }
-    }
 
     private fun action(result: AutomationActionResult): ToolExecutorResult = result.toToolOutcome()
 

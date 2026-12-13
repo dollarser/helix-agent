@@ -44,8 +44,8 @@ class PrivilegedSemanticEngine(
         request: AutomationNodeActionRequest,
         allowed: () -> Boolean,
     ): AutomationActionResult =
-        AutomationNodeActionExecutor(registry).execute(
-            root?.let { GuardedSemanticNode(AndroidSnapshotNode(it, permissionController, installer), allowed) },
+        AutomationNodeActionExecutor(registry, dispatchAllowed = allowed).execute(
+            root?.let { AndroidSnapshotNode(it, permissionController, installer) },
             session,
             0,
             request,
@@ -58,22 +58,4 @@ internal fun privilegedSemanticToken(ordinal: Int): ByteArray {
         .allocate(16)
         .putInt(ordinal)
         .array()
-}
-
-private class GuardedSemanticNode(
-    private val node: SnapshotNode,
-    private val allowed: () -> Boolean,
-) : SnapshotNode by node {
-    override fun childAt(index: Int): SnapshotNode? = node.childAt(index)?.let { GuardedSemanticNode(it, allowed) }
-
-    override fun performAction(
-        action: Int,
-        arguments: android.os.Bundle?,
-    ): Boolean = allowed() && node.performAction(action, arguments)
-
-    override fun setText(value: String): Boolean = allowed() && node.setText(value)
-
-    override fun imeEnter(): Boolean = allowed() && node.imeEnter()
-
-    override fun setProgress(value: Float): Boolean = allowed() && node.setProgress(value)
 }

@@ -181,6 +181,7 @@ internal class AutomationClickMatchExecutor(
                 .distinct()
         val background = port.usesBackgroundDisplay()
         return when {
+            targets.size == 1 && snapshot.truncated -> clickMatchRefusal("INCOMPLETE_SNAPSHOT")
             targets.size == 1 -> clickResolvedTarget(call, targets.single(), background)
             background -> observedClickRefusal(matches, targets.map(nodeIndex::getValue))
             targets.isEmpty() -> clickMatchRefusal("TARGET_NOT_CLICKABLE")

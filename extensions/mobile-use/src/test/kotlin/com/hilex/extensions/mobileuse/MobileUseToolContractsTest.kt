@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,7 +81,8 @@ class MobileUseToolContractsTest {
             com.hilex.extensions.skills
                 .SkillLoader()
                 .loadBuiltIn(entry, "android-ui-task", changed)
-        assertTrue(document.catalogEntry.contentHash != updated.catalogEntry.contentHash)
+        assertEquals(document.catalogEntry, updated.catalogEntry)
+        assertEquals(changed, updated.resources)
     }
 
     @Test fun shippedSaveExampleIsAcceptedByTheCurrentWorkflowFormat() {

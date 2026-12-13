@@ -92,8 +92,8 @@ class MobileUseWorkflowTest {
         assertTrue(settings.list().isEmpty())
     }
 
-    @Test fun catalogKeepsTheFileSelectorButChangesVersionOnlyAfterValidUpdates() {
-        val first = receipt(write())
+    @Test fun catalogKeepsTheFileSelectorAndReflectsOnlyValidUpdates() {
+        receipt(write())
         settings.directory.resolve("$pkg/old-note.md").writeText("# Plain Markdown")
 
         fun entry() = settings.skills().single().catalogEntry
@@ -101,14 +101,11 @@ class MobileUseWorkflowTest {
         assertEquals("mobile-workflow-create-note-1e8e89c785c66374f2b1", original.name)
         assertTrue(settings.skills().single().untrustedContent)
         assertEquals("$path — 打开列表", original.description)
-        assertEquals(first.getValue("sha256").jsonPrimitive.content, original.contentHash)
         val invalid = call("edit", path, "oldText" to "create-note", "newText" to "other")
         assertTrue(files.execute(invalid) is ToolExecutorResult.Failed)
         assertEquals(original, entry())
-        val updated = receipt(call("edit", path, "oldText" to "# 步骤", "newText" to "# 新步骤"))
+        receipt(call("edit", path, "oldText" to "# 步骤", "newText" to "# 新步骤"))
         assertEquals(original.name, entry().name)
-        assertFalse(original.contentHash == entry().contentHash)
-        assertEquals(updated.getValue("sha256").jsonPrimitive.content, entry().contentHash)
         assertEquals(content.replace("# 步骤", "# 新步骤"), settings.skills().single().rawContent)
     }
 

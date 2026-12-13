@@ -88,6 +88,7 @@ private const val FIND_DESCRIPTION =
         "exactly or the result is PACKAGE_MISMATCH with no nodes. " +
         "Text is exact by default; use match=contains for a substring. For labels omit clickable=true: " +
         "a non-clickable label may return a clickTargetToken for a clickable ancestor. " +
+        "Match the full name in its folder, not a substring. " +
         "Compare ancestorContexts for same-label overlapping controls; never pick the first arbitrarily. " +
         "A node's longClick gives the tool and token for selection/context actions. " +
         "For a known label/viewId without a current click target, use ui_click_match. " +
@@ -137,6 +138,8 @@ private const val CLICK_MATCH_DESCRIPTION =
 
 private const val CLICK_DESCRIPTION =
     "Click the exact token from the latest ui_snapshot/find/wait or returned post-action observation. " +
+        "For a file or note, check the row's full name and folder; a partial name is not identity. " +
+        "Before confirming a move, check the picker is open in the requested destination. " +
         "Do not insert another observation between finding and clicking: it replaces old tokens. " +
         "Use clickTargetToken for a non-clickable child. Without a current token, use ui_click_match. " +
         "Set observeAfter=true when the next step needs screen state; read the returned bounded observation " +

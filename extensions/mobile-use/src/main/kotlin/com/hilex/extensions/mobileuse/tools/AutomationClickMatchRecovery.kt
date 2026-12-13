@@ -69,6 +69,11 @@ internal fun clickMatchMiss(
 internal fun clickMatchRefusal(status: String): ToolExecutorResult.Failed {
     val hint =
         when (status) {
+            "INCOMPLETE_SNAPSHOT" -> {
+                "No click dispatched. The hierarchy was truncated, so the target could not be confirmed unique. " +
+                    "Inspect a fresh ui_snapshot or ui_find and verify the intended control before acting."
+            }
+
             "TARGET_AMBIGUOUS" -> {
                 "No click dispatched. Inspect ui_find/ui_snapshot and narrow the selector " +
                     "with an observed viewId, exact text or other attributes; packageName pins the app. " +
