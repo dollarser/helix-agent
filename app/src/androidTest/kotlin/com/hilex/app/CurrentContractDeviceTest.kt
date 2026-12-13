@@ -74,7 +74,7 @@ class CurrentDiscoveryDeviceTest {
         }
         val names =
             listOf("browser_click", "documents_read") +
-                if (developer) listOf("ui_screenshot", "bash") else emptyList()
+                if (developer) listOf("mobile_capture_series", "bash") else emptyList()
         for (name in names) {
             val descriptor = requireNotNull(all.singleOrNull { it.name.value == name }) { "Missing tool: $name" }
             assertTrue("Missing declarations: $name", descriptor.discoveryCompanions.isNotEmpty())

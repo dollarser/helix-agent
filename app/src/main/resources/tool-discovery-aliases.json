@@ -51,6 +51,7 @@
     "snapshot": "观察 节点 快照",
     "screenshot": "截图 图片 像素",
     "capture": "截图",
+    "capture_series": "连续截图 截图序列 图片 像素",
     "view_image": "图片",
     "click": "点击",
     "click_match": "点击",

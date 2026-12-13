@@ -153,7 +153,7 @@
     <string name="tool_purpose_apps">List installed apps</string>
     <string name="tool_purpose_launch">Open app</string>
     <string name="tool_purpose_snapshot">View current screen</string>
-    <string name="tool_purpose_screenshot">Capture screen</string>
+    <string name="tool_purpose_screenshot">Capture a series of screen images</string>
     <string name="tool_purpose_find_control">Find screen element</string>
     <string name="tool_purpose_click">Tap screen element</string>
     <string name="tool_purpose_input">Enter text</string>

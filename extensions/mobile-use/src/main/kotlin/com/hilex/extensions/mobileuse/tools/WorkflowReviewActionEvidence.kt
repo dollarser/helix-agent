@@ -33,7 +33,7 @@ internal fun actionPackages(
                     bindings.afterAction(call.result()?.let(::parseReviewObject))
                 }
 
-                AutomationDeviceTools.SCREENSHOT -> {
+                AutomationDeviceTools.CAPTURE_SERIES -> {
                     bindings.frames = emptyMap()
                 }
 

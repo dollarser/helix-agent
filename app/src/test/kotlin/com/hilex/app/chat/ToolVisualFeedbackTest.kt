@@ -279,7 +279,7 @@ class ToolVisualFeedbackTest {
     @Test fun nativeScreenCaptureProjectsWithoutSourceRegistrationOrGrantForBothTransports() =
         runBlocking {
             for (local in listOf(false, true)) {
-                val fixture = Fixture(toolName = "ui_screenshot", purpose = AttachmentPurpose.SCREEN_CAPTURE)
+                val fixture = Fixture(toolName = "mobile_capture_series", purpose = AttachmentPurpose.SCREEN_CAPTURE)
                 if (local) fixture.destination = fixture.localConfig()
                 fixture.phoneScope = null
                 val message = fixture.restoreCurrentDestination()
@@ -306,7 +306,7 @@ class ToolVisualFeedbackTest {
     @Test fun screenshotWithoutScreenCaptureBindingWithholdsPixelsEvenWithLiveGrant() =
         runBlocking {
             for (local in listOf(false, true)) {
-                val fixture = Fixture(toolName = "ui_screenshot")
+                val fixture = Fixture(toolName = "mobile_capture_series")
                 if (local) fixture.destination = fixture.localConfig()
                 fixture.registerNativeScreen()
                 for (relationPresent in listOf(true, false)) {
@@ -387,7 +387,7 @@ class ToolVisualFeedbackTest {
     @Test fun latestScreenBatchShowsAllFittingFramesAcrossTextResultsThenReturnsToRecentWindow() =
         runBlocking {
             val frames = List(8) { "frame-$it" }
-            val fixture = Fixture(toolName = "ui_screenshot", purpose = AttachmentPurpose.SCREEN_CAPTURE)
+            val fixture = Fixture(toolName = "mobile_capture_series", purpose = AttachmentPurpose.SCREEN_CAPTURE)
             fixture.prepareCompetingImages(0, frames, imageSize = 70)
             fixture.insertBatchWithTextResult()
             val projected = fixture.restore(config = fixture.destination)
@@ -617,7 +617,7 @@ class ToolVisualFeedbackTest {
             val call =
                 com.hilex.tools.framework.ExecutableToolCall(
                     "call",
-                    "ui_screenshot",
+                    "mobile_capture_series",
                     "1",
                     kotlinx.serialization.json.JsonObject(emptyMap()),
                     com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,

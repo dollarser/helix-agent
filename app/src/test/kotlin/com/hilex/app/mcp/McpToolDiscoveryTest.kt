@@ -573,7 +573,11 @@ class McpToolDiscoveryTest {
     }
 
     @Test fun chineseActionAndSchemaFieldsAreDiscoverableWithSourceFilters() {
-        val screenshot = search.copy(name = ToolName("ui_screenshot"), description = "Capture current frame")
+        val screenshot =
+            search.copy(
+                name = ToolName("mobile_capture_series"),
+                description = "Capture a screenshot series",
+            )
         val click = search.copy(name = ToolName("mobile_click"), description = "Press a node")
         val archive =
             search.copy(
@@ -640,17 +644,17 @@ class McpToolDiscoveryTest {
             search.copy(
                 name = ToolName("ui_gesture"),
                 origin = origin,
-                discoveryCompanions = setOf(ToolName("ui_screenshot"), ToolName("mobile_screen")),
+                discoveryCompanions = setOf(ToolName("ui_wait"), ToolName("mobile_screen")),
             )
-        val screenshot = search.copy(name = ToolName("ui_screenshot"), origin = origin)
+        val wait = search.copy(name = ToolName("ui_wait"), origin = origin)
         val device = search.copy(name = ToolName("mobile_screen"), origin = origin)
-        listOf(gesture, screenshot, device).forEach(::registerFixture)
+        listOf(gesture, wait, device).forEach(::registerFixture)
         val filtered = McpToolDiscovery(registry) { _, descriptor -> descriptor != device }
         assertEquals(listOf(gesture), filtered.search("session", "ui_gesture", 1))
         val visible = filtered.visible("session", registry.all())
-        assertTrue(screenshot in visible)
+        assertTrue(wait in visible)
         assertFalse(device in visible)
-        assertFalse(screenshot in filtered.visible("other", registry.all()))
+        assertFalse(wait in filtered.visible("other", registry.all()))
     }
 
     @Test fun cheapMcpSourcesDoNotHaveASixteenToolCliff() {

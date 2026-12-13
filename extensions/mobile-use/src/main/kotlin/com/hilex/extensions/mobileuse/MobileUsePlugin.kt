@@ -163,7 +163,7 @@ class MobileUsePlugin(
             "ui_scroll",
             "ui_back",
             "ui_wait",
-            "ui_screenshot",
+            "mobile_capture_series",
             "ui_gesture",
             "device_open_url",
         )

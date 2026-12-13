@@ -73,7 +73,7 @@ object AutomationEnablement {
             AutomationTools.IME_ENTER, AutomationTools.SET_PROGRESS, AutomationTools.SCROLL,
             -> AutomationCapability.NODE_ACTION
 
-            AutomationDeviceTools.SCREENSHOT -> AutomationCapability.SCREENSHOT
+            AutomationDeviceTools.CAPTURE_SERIES -> AutomationCapability.SCREENSHOT
 
             AutomationDeviceTools.GESTURE -> AutomationCapability.GESTURE
 

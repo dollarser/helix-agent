@@ -210,9 +210,12 @@ class ChatScreenProjectionTest {
         assertEquals(R.string.tool_timeout_before_dispatch, reason("ui_ime_enter", "FAILED", beforeDispatch))
         assertEquals(R.string.tool_timeout_uncertain, reason("mobile_click", "NEEDS_REVIEW", uncertain))
         assertEquals(R.string.tool_timeout_uncertain, reason("mobile_find", "NEEDS_REVIEW", readOnly))
-        assertEquals(R.string.tool_timeout_image_unpublished, reason("ui_screenshot", "FAILED", beforeDispatch))
-        assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", uncertain))
-        assertEquals(R.string.tool_timeout_image_uncertain, reason("ui_screenshot", "NEEDS_REVIEW", beforeDispatch))
+        assertEquals(R.string.tool_timeout_image_unpublished, reason("mobile_capture_series", "FAILED", beforeDispatch))
+        assertEquals(R.string.tool_timeout_image_uncertain, reason("mobile_capture_series", "NEEDS_REVIEW", uncertain))
+        assertEquals(
+            R.string.tool_timeout_image_uncertain,
+            reason("mobile_capture_series", "NEEDS_REVIEW", beforeDispatch),
+        )
         assertEquals(null, reason("bash", "FAILED", beforeDispatch))
         assertEquals(null, reason("ui_wait", "COMPLETED", readOnly))
         assertEquals(null, reason("ui_wait", "FAILED", "MOBILE_USE_TIMEOUT_READ_ONLY_OTHER"))

@@ -24,6 +24,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+// Decode the platform callback status. The numeric constant is inlined on every supported API.
+@android.annotation.SuppressLint("InlinedApi")
+internal const val SECURE_WINDOW_STATUS = "PLATFORM_SCREENSHOT_ERROR_$ERROR_TAKE_SCREENSHOT_SECURE_WINDOW"
+
 /** One call-bound observation: only image explicitly requests publication of pixels. */
 internal class AutomationScreen(
     private val device: AutomationDevicePort,
@@ -162,7 +166,7 @@ internal class AutomationScreen(
                 "NO_WINDOW"
             }
 
-            "PLATFORM_SCREENSHOT_ERROR_$ERROR_TAKE_SCREENSHOT_SECURE_WINDOW" -> {
+            SECURE_WINDOW_STATUS -> {
                 "PROTECTED_CONTENT"
             }
 

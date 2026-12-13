@@ -429,7 +429,9 @@ class MobileUseOverlayDeviceTest {
                     shown.recycle()
                 }
                 val covered = requireNotNull(controlBounds())
-                val lease = overlay.hideForOperation(call())
+                // A busy UI thread can deliver the clear-frame callback after the ordinary overlay timeout.
+                android.os.Handler(android.os.Looper.getMainLooper()).post { android.os.SystemClock.sleep(750) }
+                val lease = overlay.hideForOperation(call().copy(toolName = "mobile_capture_series"))
                 assertNotNull("Overlay must hide before capture", lease)
                 try {
                     assertFalse(hasControl())

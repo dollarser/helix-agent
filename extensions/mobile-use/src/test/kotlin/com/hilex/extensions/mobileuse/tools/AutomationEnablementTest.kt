@@ -23,7 +23,7 @@ class AutomationEnablementTest {
                         AutomationTools.SET_PROGRESS,
                         AutomationTools.SCROLL,
                     ),
-                AutomationCapability.SCREENSHOT to listOf(AutomationDeviceTools.SCREENSHOT),
+                AutomationCapability.SCREENSHOT to listOf(AutomationDeviceTools.CAPTURE_SERIES),
                 AutomationCapability.GESTURE to listOf(AutomationDeviceTools.GESTURE),
             )
         groups.forEach { (capability, tools) ->

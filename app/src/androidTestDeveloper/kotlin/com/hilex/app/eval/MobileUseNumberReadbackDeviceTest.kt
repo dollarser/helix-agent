@@ -198,7 +198,7 @@ class MobileUseNumberReadbackDeviceTest {
         val turn = c.storage.turns.resolve(turnId)
         assertEquals(TurnState.COMPLETED.name, turn.state)
         val calls = c.storage.toolCalls.listByTurn(turn.id)
-        assertTrue(calls.any { it.name in setOf("ui_screenshot", "mobile_screen") && it.state == "COMPLETED" })
+        assertTrue(calls.any { it.name in setOf("mobile_capture_series", "mobile_screen") && it.state == "COMPLETED" })
         val imageConsumed =
             c.storage.modelCalls.listByTurn(turn.id).any { model ->
                 model.budgetRequest?.let { payload ->

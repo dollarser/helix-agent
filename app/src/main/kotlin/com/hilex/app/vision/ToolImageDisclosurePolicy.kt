@@ -142,7 +142,7 @@ internal fun sourcePermitted(
     workspace: () -> FileScopePath?,
     documentPath: (String) -> String?,
 ): Boolean {
-    if (tool in setOf("ui_screenshot", "mobile_screen") ||
+    if (tool in setOf("mobile_capture_series", "mobile_screen") ||
         config.mode !in setOf(SessionPermissionMode.FULL_ACCESS, SessionPermissionMode.WORKSPACE_TRUSTED)
     ) {
         return false

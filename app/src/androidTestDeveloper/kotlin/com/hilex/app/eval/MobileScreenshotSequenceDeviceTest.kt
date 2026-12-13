@@ -73,12 +73,11 @@ class MobileScreenshotSequenceDeviceTest {
                 device["packageName"]?.jsonPrimitive?.content == target &&
                     device["windowBounds"] == device["screenBounds"]
             }
-            val frame = device.getValue("frame").jsonPrimitive.content
             val before = Instant.now()
             val result =
                 session.output(
-                    "ui_screenshot",
-                    fixture.json("""{"frame":"$frame","count":4,"intervalMillis":700}"""),
+                    "mobile_capture_series",
+                    fixture.json("""{"count":4,"intervalMs":700}"""),
                 )
             val after = Instant.now()
             File(

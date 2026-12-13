@@ -204,7 +204,7 @@ Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAu
 | `ui_apps` | READ_ONLY | Android 可见且已授权的可启动应用；列表截断明确标记 |
 | `ui_launch` / `ui_system` | EXTERNAL_ACTION | 启动应用；返回/主屏/最近任务、通知/快捷设置、电源菜单/分屏/锁屏、方向键、应用抽屉、媒体/耳机及菜单动作；只调用平台实际支持项 |
 | `ui_gesture` | EXTERNAL_ACTION | 单点点击/长按、路径滑动/拖动、多指缩放；一组 strokes 为一次原生手势 |
-| `ui_screenshot` | LOCAL_MUTATION | 连续采集 2–4 帧，使用 `mobile_screen(view=summary)` 返回的 frame；按原会话授权发布图像 |
+| `mobile_capture_series` | LOCAL_MUTATION | 按 `count`、`intervalMs` 在原会话所选屏幕连续采集 2–4 帧，发布有序拼图和各次采集时间 |
 
 当前工具清单以插件注册的 descriptor 为准。`ui_system` 枚举 18 种动作，设备可用集合来自 `getSystemActions()`（API 29 使用平台已有基础动作）。`ui_ime_enter` 仅在 API 30+ 且当前可编辑节点实际声明 IME Enter action 时可用；枚举存在不是设备支持证明。`headset_hook` 可接听/挂断电话，`lock_screen` 会暂停物理操作而不删除 Conversation 授权，应由模型按任务意图选择。
 

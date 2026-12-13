@@ -216,7 +216,7 @@ internal class ToolVisualFeedback(
                 binding.copy(destinationIdentity = ToolVisionConsent.identity(image, target.config))
             }
 
-            message.toolName?.value in setOf("ui_screenshot", "mobile_screen") -> {
+            message.toolName?.value in setOf("mobile_capture_series", "mobile_screen") -> {
                 null
             }
 

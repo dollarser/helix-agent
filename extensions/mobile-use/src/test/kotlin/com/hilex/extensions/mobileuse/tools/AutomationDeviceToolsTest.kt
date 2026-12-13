@@ -116,27 +116,55 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun samplingParametersShareExactIntegerSemanticsWithTheirSchema() {
-        val args = """{"frame":"frame","count":2e0,"intervalMillis":1e3}"""
+        val args = """{"count":2e0,"intervalMs":1e3}"""
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_screenshot").inputSchema, json(args)),
+            ToolSchemaValidator.validate(descriptor("mobile_capture_series").inputSchema, json(args)),
         )
         port.capture = AutomationScreenshot("CAPTURE_FAILED")
-        val result = execute("ui_screenshot", args) as ToolExecutorResult.Completed
+        val result = execute("mobile_capture_series", args) as ToolExecutorResult.Completed
         assertEquals(
             "CAPTURE_FAILED",
             result.output.jsonObject
                 .getValue("status")
                 .jsonPrimitive.content,
         )
+        val output = result.output.jsonObject
+        assertEquals(json("""{"code":"IMAGE_UNAVAILABLE","reason":"CAPTURE_FAILED"}"""), output["error"])
+        assertEquals("0", output.getValue("successfulFrames").toString())
+        assertEquals("0", output.getValue("failedIndex").toString())
+        assertEquals(1, port.observations)
+        assertEquals(null, publishedCall)
+        val schema = descriptor("mobile_capture_series").inputSchema
+        assertEquals(setOf("count", "intervalMs"), schema.getValue("properties").jsonObject.keys)
+        assertTrue(tools.descriptors().none { it.name.value == "ui_screenshot" })
         for (bad in listOf("0", "1", "5", "1.5", "\"2\"")) {
             assertTrue(
                 ToolSchemaValidator.validate(
-                    descriptor("ui_screenshot").inputSchema,
-                    json("""{"frame":"frame","count":$bad}"""),
+                    descriptor("mobile_capture_series").inputSchema,
+                    json("""{"count":$bad}"""),
                 ) is ToolSchemaValidation.Invalid,
             )
         }
+    }
+
+    @Test fun seriesReportsUnavailableStartingFrameAndProtectedPixelsWithoutPublication() {
+        val name = "mobile_capture_series"
+        val args = """{"count":2,"intervalMs":500}"""
+        port.frameAvailable = false
+        val unavailable = execute(name, args) as ToolExecutorResult.Completed
+        assertEquals(
+            json("""{"code":"IMAGE_UNAVAILABLE","reason":"UNAVAILABLE"}"""),
+            unavailable.output.jsonObject["error"],
+        )
+        port.frameAvailable = true
+        port.capture = AutomationScreenshot(SECURE_WINDOW_STATUS)
+        val protected = execute(name, args) as ToolExecutorResult.Completed
+        val body = protected.output.jsonObject
+        assertEquals(json("""{"code":"PROTECTED_CONTENT","reason":"$SECURE_WINDOW_STATUS"}"""), body["error"])
+        assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor(name).outputSchema, body))
+        assertFalse(body.containsKey("reference"))
+        assertEquals(null, publishedCall)
     }
 
     private val port = FakeDevicePort()
@@ -166,7 +194,7 @@ class AutomationDeviceToolsTest {
                 .map { it.value }
                 .toSet()
         assertEquals(setOf("mobile_screen", "ui_wait", "mobile_long_press"), companions("ui_gesture"))
-        assertEquals(setOf("mobile_screen"), companions("ui_screenshot"))
+        assertTrue(companions("mobile_capture_series").isEmpty())
         assertTrue(companions("mobile_screen").isEmpty())
     }
 
@@ -178,7 +206,7 @@ class AutomationDeviceToolsTest {
             assertEquals(setOf(expected), it.requiredCapabilities)
         }
         assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor("ui_gesture").operationClass)
-        assertEquals(ToolOperationClass.LOCAL_MUTATION, descriptor("ui_screenshot").operationClass)
+        assertEquals(ToolOperationClass.LOCAL_MUTATION, descriptor("mobile_capture_series").operationClass)
         val screen = descriptor("mobile_screen")
         for (read in listOf("{}", """{"view":"tree"}""", """{"view":"summary"}""")) {
             assertEquals(ToolOperationClass.READ_ONLY, screen.operationClassFor(json(read)))
@@ -540,7 +568,7 @@ class AutomationDeviceToolsTest {
         assertFalse(result.output.jsonObject.containsKey("reference"))
     }
 
-    @Test fun failedCapturePreservesStatusAndExplainsOpaqueFrameRecoveryWithoutPublishing() {
+    @Test fun failedCapturePreservesStatusAndExplainsFreshImageRecoveryWithoutPublishing() {
         val refresh = setOf("STALE_TOKEN", "FRAME_STALE", "STALE_FRAME", "TARGET_CHANGED", "CAPTURE_MAPPING_CHANGED")
         val scoped = "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT"
         for (status in refresh + listOf("NO_ACTIVE_SESSION", "SCOPE_DENIED", scoped, "CAPTURE_FAILED")) {
@@ -556,7 +584,7 @@ class AutomationDeviceToolsTest {
                 result.output.jsonObject
                     .getValue("actionHint")
                     .jsonPrimitive.content
-            assertEquals(status in refresh, "mobile_screen(view=summary)" in hint)
+            assertEquals(status in refresh, "mobile_screen(view=image)" in hint)
             if (status == scoped) {
                 assertTrue("mobile_screen" in hint)
                 assertTrue("visual verification is unavailable" in hint)

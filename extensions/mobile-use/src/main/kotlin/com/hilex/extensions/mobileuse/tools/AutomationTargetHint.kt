@@ -89,8 +89,7 @@ internal fun screenshotFailureHint(status: String): String =
     when (status) {
         "STALE_TOKEN", "STALE_FRAME", "FRAME_STALE", "TARGET_CHANGED", "CAPTURE_MAPPING_CHANGED" -> {
             "The capture frame or target changed or is no longer valid. Call " +
-                "mobile_screen(view=summary), inspect the current target " +
-                "and copy its exact frame if a screenshot is still needed."
+                "mobile_screen(view=image) for a fresh single screenshot, or start a new series if needed."
         }
 
         "WINDOW_CAPTURE_REQUIRES_API_34_OR_WHOLE_PHONE_GRANT", "WINDOW_CAPTURE_REQUIRES_ACCESSIBILITY_API_34" -> {

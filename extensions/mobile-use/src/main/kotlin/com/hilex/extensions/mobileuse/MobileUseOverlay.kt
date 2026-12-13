@@ -8,6 +8,7 @@ import android.view.Choreographer
 import com.hilex.core.model.TurnState
 import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import com.hilex.extensions.mobileuse.automation.AutomationRuntimePresentation
+import com.hilex.extensions.mobileuse.tools.AutomationDeviceTools
 import com.hilex.extensions.mobileuse.tools.AutomationTools
 import com.hilex.extensions.plugin.PluginConversationLaunchResult
 import com.hilex.extensions.plugin.PluginConversationReturn
@@ -16,6 +17,7 @@ import com.hilex.extensions.plugin.PluginTaskIdentity
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -260,7 +262,14 @@ internal class MobileUseOverlay(
         hidden: CountDownLatch,
         timeoutMillis: Long,
     ): Boolean {
-        val end = android.os.SystemClock.elapsedRealtime() + timeoutMillis
+        // Captures require a compositor acknowledgement. Their caller's deadline bounds that wait.
+        val end =
+            if (call.capturesScreenPixels()) {
+                Long.MAX_VALUE
+            } else {
+                android.os.SystemClock.elapsedRealtime() +
+                    timeoutMillis
+            }
         while (!call.cancel.isCancelled() && Instant.now().isBefore(call.deadline)) {
             val remaining = end - android.os.SystemClock.elapsedRealtime()
             if (remaining <= 0) break
@@ -389,6 +398,10 @@ private const val OVERLAY_REMOVAL_MILLIS = 500L
 private const val ACTIVITY_REMOVAL_MILLIS = 3000L
 private const val CANCEL_CHECK_MILLIS = 50L
 private const val RESTORE_DELAY_MILLIS = 150L
+
+private fun ExecutableToolCall.capturesScreenPixels(): Boolean =
+    toolName == AutomationDeviceTools.CAPTURE_SERIES ||
+        (toolName == AutomationDeviceTools.SCREEN && args["view"] == JsonPrimitive("image"))
 
 internal fun ExecutableToolCall.overlayPressPoint(): AutomationPoint? {
     if (toolName !in setOf(AutomationTools.CLICK, AutomationTools.LONG_PRESS)) return null

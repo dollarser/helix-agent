@@ -108,7 +108,7 @@ internal class DurableToolLoopProgress(
                     ToolLoopProgress.WorkflowStep(
                         "${call.name}:${call.version}",
                         descriptor.operationClass == ToolOperationClass.READ_ONLY ||
-                            call.name in setOf("ui_screenshot", "mobile_screen"),
+                            call.name in setOf("mobile_capture_series", "mobile_screen"),
                     )
                 }
             }

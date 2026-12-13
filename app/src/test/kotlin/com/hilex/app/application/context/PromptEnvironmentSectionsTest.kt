@@ -116,7 +116,7 @@ class PromptEnvironmentSectionsTest {
         val registry = PromptRegistry()
         PromptEnvironmentSections.register(registry, directory, AgentMode.CHAT, false, packagedPromptTemplates)
         assertTrue(registry.resolve().none { it.name.startsWith("plugin.required.") })
-        assertTrue(!registry.assemble().contains("ui_screenshot"))
+        assertTrue(!registry.assemble().contains("mobile_capture_series"))
     }
 
     private val templates =

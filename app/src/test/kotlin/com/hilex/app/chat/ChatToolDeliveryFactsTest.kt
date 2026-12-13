@@ -25,11 +25,11 @@ class ChatToolDeliveryFactsTest {
         fun draft(
             name: String,
             outcome: ToolDispatchOutcome,
-            imageRequest: Boolean = name == "ui_screenshot",
+            imageRequest: Boolean = name == "mobile_capture_series",
         ) = encoder.toolResultDraft(SettledCall("c", name, outcome, nativeScreenImageRequest = imageRequest))
         assertEquals(
             capture,
-            draft("ui_screenshot", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
+            draft("mobile_capture_series", ToolDispatchOutcome.Succeeded(result)).visualArtifacts.singleOrNull(),
         )
         val ordinary = capture.copy(registeredScreenCapture = false)
         assertEquals(
@@ -40,11 +40,11 @@ class ChatToolDeliveryFactsTest {
         assertEquals(capture, draft("mobile_screen", succeeded, true).visualArtifacts.single())
         assertEquals(ordinary, draft("mobile_screen", succeeded, false).visualArtifacts.single())
         val unmarked = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = ordinary))
-        assertEquals(ordinary, draft("ui_screenshot", unmarked).visualArtifacts.singleOrNull())
+        assertEquals(ordinary, draft("mobile_capture_series", unmarked).visualArtifacts.singleOrNull())
         val failure = ToolDispatchOutcome.ExecutionFailed(DispatchOutcomeCode.TOOL_FAILED, "failed", result = result)
-        assertEquals(ordinary, draft("ui_screenshot", failure).visualArtifacts.singleOrNull())
+        assertEquals(ordinary, draft("mobile_capture_series", failure).visualArtifacts.singleOrNull())
         val payloadOnly = ToolDispatchOutcome.Succeeded(result.copy(visualArtifact = null))
-        assertEquals(null, draft("ui_screenshot", payloadOnly).visualArtifacts.singleOrNull())
+        assertEquals(null, draft("mobile_capture_series", payloadOnly).visualArtifacts.singleOrNull())
     }
 
     @Test fun requestPreviewOffsetsAlwaysAddressSavedUnicodeNotTheProducerProjection() {

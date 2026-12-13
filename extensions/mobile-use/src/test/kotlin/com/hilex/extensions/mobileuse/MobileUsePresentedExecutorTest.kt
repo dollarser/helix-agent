@@ -149,7 +149,14 @@ class MobileUsePresentedExecutorTest {
                 },
             ),
         )
-        for (name in listOf("ui_screenshot", "ui_gesture", "mobile_click", "ui_set_text", "ui_launch", "future.read")) {
+        for (name in listOf(
+            "mobile_capture_series",
+            "ui_gesture",
+            "mobile_click",
+            "ui_set_text",
+            "ui_launch",
+            "future.read",
+        )) {
             assertFalse(retainsMobileUseOverlay(name, call.args))
         }
         val observing =

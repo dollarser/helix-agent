@@ -49,7 +49,7 @@ object ToolPurpose {
             "ui_apps" to R.string.tool_purpose_apps,
             "ui_launch" to R.string.tool_purpose_launch,
             "mobile_screen" to R.string.tool_purpose_snapshot,
-            "ui_screenshot" to R.string.tool_purpose_screenshot,
+            "mobile_capture_series" to R.string.tool_purpose_screenshot,
             "mobile_find" to R.string.tool_purpose_find_control,
             "mobile_click" to R.string.tool_purpose_click,
             "ui_set_text" to R.string.tool_purpose_input,
@@ -162,7 +162,7 @@ object ToolPurpose {
             "ui_launch",
             "ui_system",
             "ui_gesture",
-            "ui_screenshot",
+            "mobile_capture_series",
         )
 
     private fun isRead(name: String): Boolean = name in readActions

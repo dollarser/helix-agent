@@ -118,20 +118,18 @@ class AutomationDeviceTools(
                     "DISPATCHED is input only: verify the effect, never replay.",
             ),
             descriptor(
-                SCREENSHOT,
+                CAPTURE_SERIES,
                 ToolOperationClass.LOCAL_MUTATION,
                 obj(
                     mapOf(
-                        "frame" to screenshotFrameInput(),
                         "count" to boundedInteger(2, 4),
-                        "intervalMillis" to boundedInteger(500, 3000),
+                        "intervalMs" to boundedInteger(500, 3000),
                     ),
-                    "frame",
                     "count",
                 ),
                 screenshotOutput(),
-                "Sample 2..4 frames on-device using the exact frame from mobile_screen(view=summary). " +
-                    "intervalMillis (500..3000, default 1000) separates requests, within 15s. " +
+                "Capture a screenshot series of 2..4 frames on-device from the current authorized screen. " +
+                    "intervalMs (500..3000, default 1000) separates requests, within 15s. " +
                     "The indexed sheet has no gesture mapping and cannot recover earlier video or audio. " +
                     "For one image use mobile_screen(view=image).",
             ),
@@ -153,43 +151,18 @@ class AutomationDeviceTools(
                     .beforeDispatch(
                         call,
                         effects,
-                        admitMutation = name !in setOf(SCREEN, SCREENSHOT),
-                    )?.let { return it }
-                return try {
-                    val result =
-                        when (name) {
-                            SCREEN -> {
-                                screen.execute(call)
-                            }
-
-                            APPS -> {
-                                apps(call)
-                            }
-
-                            LAUNCH -> {
-                                port.forCall(call).launch(text(call.args, "packageName"), call).toToolOutcome()
-                            }
-
-                            SYSTEM -> {
-                                val requested = text(call.args, "action").uppercase(Locale.ROOT)
-                                val action = AutomationGlobalAction.valueOf(requested)
-                                actions.forCall(call).globalAction(action).toToolOutcome()
-                            }
-
-                            GESTURE -> {
-                                gesture(call)
-                            }
-
-                            SCREENSHOT -> {
-                                val count = requireNotNull(ToolJsonNumbers.intOrNull(call.args["count"]))
-                                require(count in 2..4)
-                                screenshot(call, text(call.args, "frame"), count)
-                            }
-
-                            else -> {
-                                ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
-                            }
+                        admitMutation = name !in setOf(SCREEN, CAPTURE_SERIES),
+                    )?.let {
+                        return if (name ==
+                            CAPTURE_SERIES
+                        ) {
+                            it.withCaptureProgress(JsonArray(emptyList()), complete = false)
+                        } else {
+                            it
                         }
+                    }
+                return try {
+                    val result = dispatch(name, call)
                     if (result is ToolExecutorResult.Failed && result.requiresReview &&
                         name in setOf(LAUNCH, SYSTEM, GESTURE)
                     ) {
@@ -201,9 +174,47 @@ class AutomationDeviceTools(
                     ToolExecutorResult.Failed(
                         "AUTOMATION_ARGUMENT_INVALID",
                         sideEffectFree =
-                            name !in setOf(SCREEN, SCREENSHOT),
+                            name !in setOf(SCREEN, CAPTURE_SERIES),
                     )
                 }
+            }
+        }
+
+    private fun dispatch(
+        name: String,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult =
+        when (name) {
+            SCREEN -> {
+                screen.execute(call)
+            }
+
+            APPS -> {
+                apps(call)
+            }
+
+            LAUNCH -> {
+                port.forCall(call).launch(text(call.args, "packageName"), call).toToolOutcome()
+            }
+
+            SYSTEM -> {
+                val requested = text(call.args, "action").uppercase(Locale.ROOT)
+                val action = AutomationGlobalAction.valueOf(requested)
+                actions.forCall(call).globalAction(action).toToolOutcome()
+            }
+
+            GESTURE -> {
+                gesture(call)
+            }
+
+            CAPTURE_SERIES -> {
+                val count = requireNotNull(ToolJsonNumbers.intOrNull(call.args["count"]))
+                require(count in 2..4)
+                screenshot(call, null, count)
+            }
+
+            else -> {
+                ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
             }
         }
 
@@ -282,16 +293,20 @@ class AutomationDeviceTools(
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
     private fun screenshot(
         call: ExecutableToolCall,
-        frame: String,
+        frame: String?,
         count: Int,
     ): ToolExecutorResult {
-        val interval = call.args["intervalMillis"]?.let { requireNotNull(ToolJsonNumbers.longOrNull(it)) } ?: 1000
+        val interval = call.args["intervalMs"]?.let { requireNotNull(ToolJsonNumbers.longOrNull(it)) } ?: 1000
         val sequence = AutomationScreenshotSequence(port).capture(call, frame, count, interval)
         sequence.termination?.let { return it }
         val capture = sequence.capture
-        val bytes = capture.png ?: return refusedCapture(capture.status)
-        AutomationTermination.beforeDispatch(call)?.let { return it }
-        call.beginDeadlineEffect?.invoke()?.let { return it }
+
+        fun captureProgress(result: ToolExecutorResult): ToolExecutorResult =
+            if (count > 1) result.withCaptureProgress(sequence.samples, sequence.samples.size == count) else result
+
+        AutomationTermination.beforeDispatch(call)?.let { return captureProgress(it) }
+        val bytes = capture.png ?: return refusedCapture(capture.status, sequence.samples, count)
+        call.beginDeadlineEffect?.invoke()?.let { return captureProgress(it) }
         val published = images.publish(call, bytes, capture.acquisitionScopeRef)
         val mapping = ScreenshotGestureMapping.from(call, capture, published.visual, count)
         if (mapping != null) rememberIfCurrent(call, requireNotNull(capture.frame), mapping)
@@ -310,32 +325,7 @@ class AutomationDeviceTools(
                 put("imageWidth", JsonPrimitive(published.visual?.width ?: capture.width))
                 put("imageHeight", JsonPrimitive(published.visual?.height ?: capture.height))
                 put("pixelsAttached", JsonPrimitive(published.visual != null))
-                put(
-                    "actionHint",
-                    JsonPrimitive(
-                        if (published.visual != null && count > 1) {
-                            "Read indexed frames in order. Times bracket real capture requests, not video " +
-                                "presentation timestamps; gaps may omit content. The sheet has no phone " +
-                                "coordinate mapping or gesture frame. Obtain a fresh single screenshot " +
-                                "before acting. Sampling cannot recover content that ended before this call."
-                        } else if (published.visual != null) {
-                            "Pixels are attached. If this screenshot was taken because semantic targeting failed " +
-                                "and the intended visual target is now clear, you may try ui_gesture with this same " +
-                                "returned frame and the point you see in the image. " +
-                                "This frame replaces its input. " +
-                                "Content may change; execute one action, then observe its result. " +
-                                "Do not repeat equivalent semantic searches " +
-                                "or end with a future-intent statement. Missing nodes have " +
-                                "unknown cause; pixels do not prove touch acceptance. If an" +
-                                " observed attempt has no effect, reassess instead of " +
-                                "repeating the same gesture. Accessibility touches may be " +
-                                "filtered on sensitive controls; request a manual step when" +
-                                " needed."
-                        } else {
-                            "Pixels were not attached. Do not infer image content or guess coordinates."
-                        },
-                    ),
-                )
+                put("actionHint", JsonPrimitive(screenshotActionHint(published.visual != null, count)))
                 capture.screenBounds?.let { put("screenBounds", boundsJson(it)) }
                 put("note", JsonPrimitive(published.note))
             }
@@ -353,10 +343,32 @@ class AutomationDeviceTools(
         if (port.forCall(call).ownsFrame(token)) imageMapping = mapping
     }
 
-    private fun refusedCapture(status: String): ToolExecutorResult =
+    private fun refusedCapture(
+        status: String,
+        samples: JsonArray,
+        count: Int,
+    ): ToolExecutorResult =
         ToolExecutorResult.Completed(
             buildJsonObject {
                 put("status", JsonPrimitive(status))
+                if (count > 1) {
+                    val code =
+                        when {
+                            status == SECURE_WINDOW_STATUS -> "PROTECTED_CONTENT"
+                            samples.isEmpty() -> "IMAGE_UNAVAILABLE"
+                            else -> "CAPTURE_INTERRUPTED"
+                        }
+                    put(
+                        "error",
+                        buildJsonObject {
+                            put("code", JsonPrimitive(code))
+                            put("reason", JsonPrimitive(status))
+                        },
+                    )
+                    put("successfulFrames", JsonPrimitive(samples.size))
+                    put("failedIndex", JsonPrimitive(samples.size))
+                    put("samples", samples)
+                }
                 put(
                     "actionHint",
                     JsonPrimitive(screenshotFailureHint(status)),
@@ -470,12 +482,8 @@ class AutomationDeviceTools(
         discovery = ToolDiscoveryHints(category = "ui"),
         discoveryCompanions =
             when (name) {
-                SCREEN -> {
+                SCREEN, CAPTURE_SERIES -> {
                     emptySet()
-                }
-
-                SCREENSHOT -> {
-                    setOf(ToolName(SCREEN))
                 }
 
                 GESTURE -> {
@@ -586,18 +594,6 @@ class AutomationDeviceTools(
         )
     }
 
-    private fun screenshotFrameInput() =
-        buildJsonObject {
-            put("type", JsonPrimitive("string"))
-            put("maxLength", JsonPrimitive(64))
-            put(
-                "description",
-                JsonPrimitive(
-                    "Latest frame from mobile_screen(view=summary); not a node token or page label.",
-                ),
-            )
-        }
-
     private fun screenshotOutput() =
         obj(
             mapOf(
@@ -611,6 +607,9 @@ class AutomationDeviceTools(
                 "imageWidth" to integer(),
                 "imageHeight" to integer(),
                 "pixelsAttached" to bool(),
+                "successfulFrames" to integer(),
+                "failedIndex" to integer(),
+                "error" to obj(mapOf("code" to str(128), "reason" to str(128)), "code", "reason"),
                 "captureKind" to choices(listOf("single", "contact_sheet")),
                 "timingBasis" to choices(listOf("capture_request_interval")),
                 "samples" to
@@ -718,6 +717,32 @@ class AutomationDeviceTools(
         const val LAUNCH = "ui_launch"
         const val SYSTEM = "ui_system"
         const val GESTURE = "ui_gesture"
-        const val SCREENSHOT = "ui_screenshot"
+        const val CAPTURE_SERIES = "mobile_capture_series"
     }
 }
+
+private fun screenshotActionHint(
+    pixelsAttached: Boolean,
+    count: Int,
+): String =
+    if (pixelsAttached && count > 1) {
+        "Read indexed frames in order. Times bracket real capture requests, not video " +
+            "presentation timestamps; gaps may omit content. The sheet has no phone " +
+            "coordinate mapping or gesture frame. Obtain a fresh single screenshot " +
+            "before acting. Sampling cannot recover content that ended before this call."
+    } else if (pixelsAttached) {
+        "Pixels are attached. If this screenshot was taken because semantic targeting failed " +
+            "and the intended visual target is now clear, you may try ui_gesture with this same " +
+            "returned frame and the point you see in the image. " +
+            "This frame replaces its input. " +
+            "Content may change; execute one action, then observe its result. " +
+            "Do not repeat equivalent semantic searches " +
+            "or end with a future-intent statement. Missing nodes have " +
+            "unknown cause; pixels do not prove touch acceptance. If an" +
+            " observed attempt has no effect, reassess instead of " +
+            "repeating the same gesture. Accessibility touches may be " +
+            "filtered on sensitive controls; request a manual step when" +
+            " needed."
+    } else {
+        "Pixels were not attached. Do not infer image content or guess coordinates."
+    }

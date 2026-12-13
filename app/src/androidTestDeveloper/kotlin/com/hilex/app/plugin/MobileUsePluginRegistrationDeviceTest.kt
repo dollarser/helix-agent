@@ -120,7 +120,7 @@ class MobileUsePluginRegistrationDeviceTest {
                 "ui_launch",
                 "ui_system",
                 "ui_gesture",
-                "ui_screenshot",
+                "mobile_capture_series",
             ),
             uiTools.map { it.name.value }.toSet(),
         )

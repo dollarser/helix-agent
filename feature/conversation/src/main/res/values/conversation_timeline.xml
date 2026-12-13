@@ -153,7 +153,7 @@
     <string name="tool_purpose_apps">查看已安装应用</string>
     <string name="tool_purpose_launch">打开应用</string>
     <string name="tool_purpose_snapshot">查看当前界面</string>
-    <string name="tool_purpose_screenshot">截取屏幕</string>
+    <string name="tool_purpose_screenshot">连续截取屏幕</string>
     <string name="tool_purpose_find_control">查找界面元素</string>
     <string name="tool_purpose_click">点击界面元素</string>
     <string name="tool_purpose_input">输入文字</string>

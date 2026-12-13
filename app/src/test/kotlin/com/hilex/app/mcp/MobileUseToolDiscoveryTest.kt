@@ -16,16 +16,16 @@ class MobileUseToolDiscoveryTest {
     private val discovery = McpToolDiscovery(registry).also { it.register(registry) }
     private val search = requireNotNull(registry.resolveLatest(ToolName("tools_search")))
     private val origin = ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use")
-    private val screenshot =
+    private val gesture =
         search.copy(
-            name = ToolName("ui_screenshot"),
+            name = ToolName("ui_gesture"),
             origin = origin,
             discoveryCompanions = setOf(ToolName("mobile_screen")),
         )
     private val device = search.copy(name = ToolName("mobile_screen"), origin = origin)
 
     init {
-        listOf(screenshot, device).forEach { descriptor ->
+        listOf(gesture, device).forEach { descriptor ->
             registry.register(
                 descriptor,
                 object : ToolExecutor {
@@ -39,7 +39,7 @@ class MobileUseToolDiscoveryTest {
 
     @Test fun bilingualPluginNamesDiscoverTheSameToolsWithoutBroadeningAdmission() {
         for (query in listOf("手机操作", "Mobile Use", "mobile-use")) {
-            assertEquals(setOf(screenshot, device), discovery.search("selected", query, 8).toSet())
+            assertEquals(setOf(gesture, device), discovery.search("selected", query, 8).toSet())
         }
         discovery.visible("restricted", listOf(search))
         assertTrue(discovery.search("restricted", "手机操作", 8).isEmpty())
@@ -50,28 +50,28 @@ class MobileUseToolDiscoveryTest {
         assertEquals(listOf("mobile-use", "Mobile Use", "手机操作"), entry.aliases)
     }
 
-    @Test fun screenshotSearchLoadsItsFrameContractInOnlyTheRequestingConversation() {
+    @Test fun gestureSearchLoadsItsFrameContractInOnlyTheRequestingConversation() {
         discovery.visible("selected", registry.all())
-        assertEquals(listOf(screenshot), discovery.search("selected", "ui_screenshot", 1))
-        assertEquals(setOf(search, screenshot, device), discovery.visible("selected", registry.all()).toSet())
+        assertEquals(listOf(gesture), discovery.search("selected", "ui_gesture", 1))
+        assertEquals(setOf(search, gesture, device), discovery.visible("selected", registry.all()).toSet())
         assertEquals(listOf(search), discovery.visible("other", registry.all()))
     }
 
     @Test fun disabledOrRevokedFrameContractCannotBeLoadedAsADependency() {
         var allowed = true
         val filtered = McpToolDiscovery(registry) { _, tool -> allowed || tool != device }
-        filtered.search("selected", "ui_screenshot", 1)
+        filtered.search("selected", "ui_gesture", 1)
         assertTrue(device in filtered.visible("selected", registry.all()))
         allowed = false
         assertFalse(device in filtered.visible("selected", registry.all()))
-        filtered.search("selected", "ui_screenshot", 1)
+        filtered.search("selected", "ui_gesture", 1)
         assertFalse(device in filtered.visible("selected", registry.all()))
     }
 
     @Test fun dependencyCannotEscapeTheAdmittedRequestSnapshot() {
-        discovery.visible("selected", listOf(search, screenshot))
-        discovery.search("selected", "ui_screenshot", 1)
-        assertEquals(setOf(search, screenshot), discovery.visible("selected", listOf(search, screenshot)).toSet())
+        discovery.visible("selected", listOf(search, gesture))
+        discovery.search("selected", "ui_gesture", 1)
+        assertEquals(setOf(search, gesture), discovery.visible("selected", listOf(search, gesture)).toSet())
     }
 
     @Test fun frameDependencyNeverBorrowsAnotherPluginOrRuntimeBinding() {
@@ -81,8 +81,8 @@ class MobileUseToolDiscoveryTest {
             ToolOrigin.PluginOrigin("mobile-use", "0.3.0", "mobile-use"),
         )) {
             assertEquals(
-                listOf(screenshot),
-                ToolDiscoveryWorkset.complete(listOf(screenshot), listOf(screenshot, device.copy(origin = foreign))),
+                listOf(gesture),
+                ToolDiscoveryWorkset.complete(listOf(gesture), listOf(gesture, device.copy(origin = foreign))),
             )
         }
     }

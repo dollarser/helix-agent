@@ -34,7 +34,7 @@ class MobileScreenInheritanceTest {
     private val call =
         ExecutableToolCall(
             "capture",
-            "ui_screenshot",
+            "mobile_capture_series",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,

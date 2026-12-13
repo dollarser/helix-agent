@@ -29,7 +29,7 @@ internal class AutomationScreenshotSequence(
     @Suppress("ReturnCount", "LongMethod", "CyclomaticComplexMethod")
     fun capture(
         original: ExecutableToolCall,
-        frame: String,
+        frame: String?,
         count: Int,
         interval: Long,
     ): Result {
@@ -44,25 +44,41 @@ internal class AutomationScreenshotSequence(
             }
         val bound = port.forCall(call)
         val samples = mutableListOf<JsonObject>()
+
+        fun stopped(reason: ToolExecutorResult): Result {
+            val accepted = JsonArray(samples)
+            val termination = if (count > 1) reason.withCaptureProgress(accepted, samples.size == count) else reason
+            return Result(AutomationScreenshot("CAPTURE_ABORTED"), accepted, termination)
+        }
         val start = nanos()
-        var token = frame
         var first: AutomationScreenshot? = null
         val contact = if (count > 1) sheet() else null
         try {
+            AutomationTermination.beforeDispatch(call)?.let {
+                return stopped(it)
+            }
+            var token =
+                frame ?: bound.observe().let { observation ->
+                    AutomationTermination.beforeDispatch(call)?.let {
+                        return stopped(it)
+                    }
+                    val token = observation.frame?.token
+                    token ?: return Result(AutomationScreenshot(observation.status), JsonArray(samples))
+                }
             repeat(count) { index ->
                 if (index > 0) waitInterval(call, interval)
                 AutomationTermination.beforeDispatch(call)?.let {
-                    return Result(AutomationScreenshot("CAPTURE_ABORTED"), JsonArray(samples), it)
+                    return stopped(it)
                 }
                 val started = now()
                 val tick = nanos()
                 val captured = bound.screenshot(token, call)
                 val finished = now()
                 val elapsed = (nanos() - tick) / NANOS_PER_MILLI
-                if (captured.png == null) return Result(captured, JsonArray(samples))
                 AutomationTermination.beforeDispatch(call)?.let {
-                    return Result(AutomationScreenshot("CAPTURE_ABORTED"), JsonArray(samples), it)
+                    return stopped(it)
                 }
+                if (captured.png == null) return Result(captured, JsonArray(samples))
                 val initial = first
                 if (initial != null && !sameMapping(initial, captured)) {
                     return Result(AutomationScreenshot("CAPTURE_MAPPING_CHANGED"), JsonArray(samples))
@@ -81,12 +97,12 @@ internal class AutomationScreenshotSequence(
                 token = captured.frame ?: token
             }
             AutomationTermination.beforeDispatch(call)?.let {
-                return Result(AutomationScreenshot("CAPTURE_ABORTED"), JsonArray(samples), it)
+                return stopped(it)
             }
             val captured = checkNotNull(first)
             val image = contact?.finish(captured.acquisitionScopeRef) ?: captured
             AutomationTermination.beforeDispatch(call)?.let {
-                return Result(AutomationScreenshot("CAPTURE_ABORTED"), JsonArray(samples), it)
+                return stopped(it)
             }
             return Result(image, JsonArray(samples))
         } finally {
@@ -124,4 +140,38 @@ internal interface ScreenshotSheet : AutoCloseable {
     )
 
     fun finish(scope: String?): AutomationScreenshot
+}
+
+internal fun ToolExecutorResult.withCaptureProgress(
+    samples: JsonArray,
+    complete: Boolean,
+): ToolExecutorResult {
+    val progress =
+        buildJsonObject {
+            put("successfulFrames", JsonPrimitive(samples.size))
+            if (!complete) put("failedIndex", JsonPrimitive(samples.size))
+        }
+    val position = if (!complete) "at frame index ${samples.size}" else "before publication"
+    val detailSuffix = " Capture stopped $position after ${samples.size} successful frames."
+    return when (this) {
+        is ToolExecutorResult.CancelledWithEffectTruth -> {
+            copy(
+                detail = detail + detailSuffix,
+                auditDetail =
+                    JsonObject(auditDetail.orEmpty() + progress),
+            )
+        }
+
+        is ToolExecutorResult.TimedOutWithEffectTruth -> {
+            copy(
+                detail = detail + detailSuffix,
+                auditDetail =
+                    JsonObject(auditDetail.orEmpty() + progress),
+            )
+        }
+
+        else -> {
+            this
+        }
+    }
 }

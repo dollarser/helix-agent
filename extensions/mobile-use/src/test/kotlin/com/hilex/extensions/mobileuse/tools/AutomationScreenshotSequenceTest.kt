@@ -6,6 +6,8 @@ import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationAppListing
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceObservation
 import com.hilex.extensions.mobileuse.automation.AutomationDevicePort
+import com.hilex.extensions.mobileuse.automation.AutomationDisplayTarget
+import com.hilex.extensions.mobileuse.automation.AutomationFrame
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationScreenshot
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
@@ -24,6 +26,8 @@ import org.junit.Test
 import java.time.Instant
 
 class AutomationScreenshotSequenceTest {
+    private var observations = 0
+    private var boundCall: ExecutableToolCall? = null
     private var tick = 0L
     private var sharing = true
     private var cancelled = false
@@ -40,7 +44,7 @@ class AutomationScreenshotSequenceTest {
     private val call =
         ExecutableToolCall(
             "call",
-            "ui_screenshot",
+            "mobile_capture_series",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,
@@ -55,7 +59,16 @@ class AutomationScreenshotSequenceTest {
         object : AutomationDevicePort {
             override fun ownsFrame(token: String) = error("sequence never installs gesture mappings")
 
-            override fun observe(): AutomationDeviceObservation = error("No automatic observation")
+            override fun forCall(call: ExecutableToolCall): AutomationDevicePort {
+                boundCall = call
+                return this
+            }
+
+            override fun observe(): AutomationDeviceObservation {
+                observations++
+                val target = AutomationDisplayTarget("example", 1, 0, 10, 20, 0, AutomationNodeBounds(0, 0, 10, 20))
+                return AutomationDeviceObservation("READY", AutomationFrame("initial", "grant", target))
+            }
 
             override fun apps(packageName: String?): AutomationAppListing = error("No apps")
 
@@ -133,9 +146,11 @@ class AutomationScreenshotSequenceTest {
         )
 
     @Test fun deviceCapturesKeepOriginalIdentityAndUseReturnedFrameWithoutRoundTrips() {
-        val result = sequence().capture(call, "initial", 4, 1000)
+        val result = sequence().capture(call, null, 4, 1000)
         assertEquals(listOf("initial", "frame-1", "frame-2", "frame-3"), frames)
         assertEquals(listOf(0, 1, 2, 3), tiles)
+        assertEquals(1, observations)
+        assertTrue(calls.all { it === boundCall })
         assertTrue(
             calls.all {
                 it.toolCallId == call.toolCallId && it.sessionId == call.sessionId &&
@@ -171,7 +186,7 @@ class AutomationScreenshotSequenceTest {
         assertTrue(frames.isEmpty())
 
         sharing = true
-        val multiple = sequence { sharing = false }.capture(call, "initial", 4, 500)
+        val multiple = sequence { sharing = false }.capture(call, null, 4, 500)
         assertEquals("SCREEN_SHARING_NOT_AUTHORIZED", multiple.capture.status)
         assertNull(multiple.capture.png)
         assertEquals(listOf("initial"), frames)
@@ -181,9 +196,13 @@ class AutomationScreenshotSequenceTest {
     }
 
     @Test fun cancellationDuringSpacingStopsBeforeNextCaptureAndDiscardsPixels() {
-        val result = sequence { cancelled = true }.capture(call, "initial", 4, 1000)
+        val result = sequence { cancelled = true }.capture(call, null, 4, 1000)
         assertEquals(1, frames.size)
-        assertTrue(result.termination is ToolExecutorResult.CancelledWithEffectTruth)
+        val termination = result.termination as ToolExecutorResult.CancelledWithEffectTruth
+        assertTrue(termination.sideEffectFree)
+        assertFalse(termination.requiresReview)
+        assertEquals("1", termination.auditDetail?.get("successfulFrames").toString())
+        assertEquals("1", termination.auditDetail?.get("failedIndex").toString())
         assertNull(result.capture.png)
         assertTrue(closed)
         assertFalse(finished)
@@ -191,7 +210,7 @@ class AutomationScreenshotSequenceTest {
 
     @Test fun cancellationAfterCaptureDiscardsCurrentAndEarlierFrames() {
         cancelAfter = 1
-        val result = sequence().capture(call, "initial", 4, 500)
+        val result = sequence().capture(call, null, 4, 500)
         assertTrue(result.termination is ToolExecutorResult.CancelledWithEffectTruth)
         assertEquals(2, frames.size)
         assertEquals(listOf(0), tiles)
@@ -201,8 +220,10 @@ class AutomationScreenshotSequenceTest {
 
     @Test fun changedTargetDoesNotRefreshOrPublishAPartialSequence() {
         refuseAt = 1
-        val result = sequence().capture(call, "initial", 4, 500)
+        val result = sequence().capture(call, null, 4, 500)
         assertEquals("TARGET_CHANGED", result.capture.status)
+        assertEquals(1, observations)
+        assertEquals(1, result.samples.size)
         assertNull(result.capture.png)
         assertEquals(2, frames.size)
         assertFalse(finished)
@@ -211,11 +232,11 @@ class AutomationScreenshotSequenceTest {
 
     @Test fun changedGrantOrMappingNeverCombinesImages() {
         changeScopeAt = 1
-        assertEquals("CAPTURE_MAPPING_CHANGED", sequence().capture(call, "initial", 4, 500).capture.status)
+        assertEquals("CAPTURE_MAPPING_CHANGED", sequence().capture(call, null, 4, 500).capture.status)
         frames.clear()
         changeScopeAt = -1
         changeBoundsAt = 1
-        assertEquals("CAPTURE_MAPPING_CHANGED", sequence().capture(call, "initial", 4, 500).capture.status)
+        assertEquals("CAPTURE_MAPPING_CHANGED", sequence().capture(call, null, 4, 500).capture.status)
         assertFalse(finished)
     }
 

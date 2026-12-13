@@ -56,7 +56,7 @@ private fun timeoutReason(
     summary: String,
 ): Int? {
     val screenshot =
-        tool == "ui_screenshot" || (
+        tool == "mobile_capture_series" || (
             tool == "mobile_screen" &&
                 try {
                     (Json.parseToJsonElement(arguments) as? JsonObject)?.get("view") == JsonPrimitive("image")

@@ -126,4 +126,4 @@ class MobileUseScreenConsent(
 internal fun isNativeScreenImageRequest(
     name: String,
     args: JsonObject,
-): Boolean = name == "ui_screenshot" || (name == "mobile_screen" && args["view"] == JsonPrimitive("image"))
+): Boolean = name == "mobile_capture_series" || (name == "mobile_screen" && args["view"] == JsonPrimitive("image"))

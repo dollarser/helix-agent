@@ -136,7 +136,7 @@ private fun imageCallIds(message: JsonObject): List<String> =
         .filter { call ->
             val function = call["function"] as? JsonObject ?: return@filter false
             when (function["name"]?.jsonPrimitive?.content) {
-                "view_image", "ui_screenshot" -> {
+                "view_image", "mobile_capture_series" -> {
                     true
                 }
 

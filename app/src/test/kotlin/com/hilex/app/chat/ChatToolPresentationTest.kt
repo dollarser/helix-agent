@@ -162,7 +162,11 @@ class ChatToolPresentationTest {
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_timeout_image_uncertain),
-            reason("ui_screenshot", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: publication attempted"),
+            reason(
+                "mobile_capture_series",
+                ToolCallState.NEEDS_REVIEW,
+                "MOBILE_USE_TIMEOUT_UNCERTAIN: publication attempted",
+            ),
         )
         assertEquals(null, reason("bash", ToolCallState.FAILED, target))
         assertEquals(null, reason("mobile_click", ToolCallState.NEEDS_REVIEW, target))

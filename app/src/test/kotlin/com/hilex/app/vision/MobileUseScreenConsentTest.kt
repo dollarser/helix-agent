@@ -69,7 +69,7 @@ class MobileUseScreenConsentTest {
         val call =
             ExecutableToolCall(
                 "call",
-                "ui_screenshot",
+                "mobile_capture_series",
                 "1",
                 JsonObject(emptyMap()),
                 ExecutionTargetType.LOCAL_ANDROID,

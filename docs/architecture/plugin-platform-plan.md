@@ -118,7 +118,7 @@ App 装配 → 唯一 PluginRegistry 校验 plugin/runtime 身份
 
 ## 10. Artifact / screenshot
 
-`ui_screenshot` 通过[工具视觉反馈契约](../adr/agent/011-tool-multimodal-vision-feedback.md)回传类型化图片。截图成功与像素实际进入模型请求分别验证，见[平台能力的图像消费说明](android-platform-capabilities.md#图片交给模型处理的确认)。Android API、受保护窗口及截图授权的早期比较见[可靠性研究第 4.8 节](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md#48-mu-08--mu-09截图与授权摩擦是不同工作)。
+`mobile_screen(view=image)` 和 `mobile_capture_series` 通过[工具视觉反馈契约](../adr/agent/011-tool-multimodal-vision-feedback.md)回传类型化图片。截图成功与像素实际进入模型请求分别验证，见[平台能力的图像消费说明](android-platform-capabilities.md#图片交给模型处理的确认)。Android API、受保护窗口及截图授权的早期比较见[可靠性研究第 4.8 节](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md#48-mu-08--mu-09截图与授权摩擦是不同工作)。
 
 ## 11. 与 MCP Mobile Use 的关系
 

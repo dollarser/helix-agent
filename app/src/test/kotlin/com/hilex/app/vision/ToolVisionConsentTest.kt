@@ -289,7 +289,7 @@ class ToolVisionConsentTest {
         val call =
             com.hilex.tools.framework.ExecutableToolCall(
                 "call",
-                "ui_screenshot",
+                "mobile_capture_series",
                 "1",
                 kotlinx.serialization.json.JsonObject(emptyMap()),
                 com.hilex.core.model.ExecutionTargetType.LOCAL_ANDROID,

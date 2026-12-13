@@ -149,7 +149,7 @@ internal val UI_TOOLS =
         "ui_apps",
         "ui_launch",
         "mobile_screen",
-        "ui_screenshot",
+        "mobile_capture_series",
         "mobile_find",
         "mobile_click",
         "mobile_long_press",

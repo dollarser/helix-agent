@@ -163,7 +163,7 @@
 | `ui_apps` 查可启动应用或精确包安装状态 | `query?` 或 `package?`，二选一；都省略则列举 | 列表模式返回 `apps[]` 和截断信息；精确包模式返回 `installed / not_installed / unknown`。空列表仅说明当前查询无可见结果 | `INVALID_ARGUMENT`、`PACKAGE_QUERY_UNAVAILABLE` |
 | `ui_launch` 打开应用，优先使用会话所选屏幕，后台路由不可用时按普通 Android 路径启动 | `package`、`after?` | 动作回执；观察到后报告实际包和显示屏。系统改变落点时同时给出请求与实际落点 | `APP_NOT_FOUND`、`APP_NOT_LAUNCHABLE`、`DISPLAY_UNAVAILABLE` |
 | `ui_system` 执行返回、主页或受支持的系统动作 | `action`、`after?`。动作来自当前 `systemActions`，按动作检查授权 | 动作回执和可选新窗口观察 | `SYSTEM_ACTION_UNAVAILABLE`、`SCOPE_DENIED`、`OUTCOME_UNKNOWN` |
-| `ui_capture_series` 短时连续采样动态画面 | `count`、`intervalMs`，受后端张数、间隔和总时长限制 | 按序图片、采集时间；中断时报告失败位置与成功帧数。连续采样图只用于观察 | `IMAGE_UNAVAILABLE`、`PROTECTED_CONTENT`、`CAPTURE_INTERRUPTED` |
+| `mobile_capture_series` 短时连续采样动态画面 | `count`、`intervalMs`，受后端张数、间隔和总时长限制 | 按序图片、采集时间；中断时报告失败位置与成功帧数。连续采样图只用于观察 | `IMAGE_UNAVAILABLE`、`PROTECTED_CONTENT`、`CAPTURE_INTERRUPTED` |
 
 ### 首次观察与无节点输入
 
