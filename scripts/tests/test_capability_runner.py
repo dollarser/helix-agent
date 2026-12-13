@@ -88,6 +88,7 @@ class CapabilityRunnerTest(unittest.TestCase):
             return ''
         def execute(command, **kwargs):
             if 'instrument' in command:
+                self.assertEqual(kwargs.get('timeout'), 310 if timeout else None)
                 if timeout: raise subprocess.TimeoutExpired(command, 310)
                 kwargs['stdout'].write(SUCCESS.replace('STATUS_CODE: 0', 'STATUS_CODE: -2'))
         cwd = Path.cwd()
@@ -95,7 +96,8 @@ class CapabilityRunnerTest(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             try:
                 os.chdir(temporary)
-                args = runner.arguments(['audit', 'gui', '--allow-real-model'])
+                flags = ['--timeout', '310'] if timeout else []
+                args = runner.arguments(['audit', 'gui', '--allow-real-model', *flags])
                 with patch.dict(os.environ, HELIX_EVAL_PROVIDER='test', HELIX_EVAL_MODEL='test'), \
                      patch('subprocess.check_output', side_effect=output), patch('subprocess.run', side_effect=execute):
                     if timeout:

@@ -7,11 +7,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.workspace.FileScopePath
 import kotlinx.coroutines.runBlocking
@@ -64,7 +62,7 @@ class CurrentModelCapabilityDeviceTest {
             val started = SystemClock.elapsedRealtime()
             try {
                 c.pluginService.setEnabled(plugin.id, true)
-                selection.select(session, setOf(app.packageName, "${app.packageName}.test"), case == "notification")
+                selection.select(session, emptySet(), wholePhone = true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -72,7 +70,6 @@ class CurrentModelCapabilityDeviceTest {
                 )
                 c.chatService.openSession(session)
                 c.chatService.setMode(AgentMode.ACT)
-                c.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 8192))
                 await(10_000) { c.chatService.screen.value.openSessionId == session }
                 if (case in setOf("gui", "combined", "keyboard", "notification")) {
                     app.startActivity(
@@ -92,19 +89,10 @@ class CurrentModelCapabilityDeviceTest {
                 }
                 val prompt = capabilityPrompt(case, ref)
                 println("CAPABILITY_SESSION=$session;CASE=$case;MODEL=$model")
-                c.chatService.sendTestMessage(session, prompt)
-                await(240_000) {
-                    c.storage.turns
-                        .listBySession(session)
-                        .lastOrNull()
-                        ?.let { TurnState.valueOf(it.state).isTerminal } ==
-                        true
-                }
-                val completed =
-                    c.storage.turns
-                        .listBySession(session)
-                        .last()
-                        .state == "COMPLETED"
+                requireWholePhoneForMobileModel(session)
+                val turnId = c.chatService.submitLiveTestMessage(session, prompt)
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
+                val completed = turn.state == "COMPLETED"
                 val screenDone =
                     if (case in setOf("gui", "combined", "keyboard", "notification")) {
                         fixtureCompletedOnce(case == "notification")
@@ -231,7 +219,7 @@ private fun capabilityPrompt(
     case: String,
     root: String,
 ): String {
-    val boundary = "这是隔离测试，只允许操作当前测试页面和本会话目录 $root，不操作其他应用或账号。"
+    val boundary = "使用当前测试页面和本会话目录 $root 完成任务，不更改其他应用的数据，不登录账号。"
     val gui = "把当前页面的“测试输入”填写为“你好 Helix”，向下找到“完成测试”并点击一次，确认实际显示成功结果。"
     return boundary +
         when (case) {

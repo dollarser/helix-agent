@@ -4,6 +4,7 @@ import com.hilex.core.model.AgentMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.feature.conversation.application.ChatService
 import com.hilex.feature.conversation.input.ChatSubmission
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
@@ -23,17 +24,23 @@ internal fun ChatService.sendTestMessage(
     sessionId: String,
     text: String,
 ) {
-    val stagedAttachmentIds = screen.value.pendingAttachments.map { it.id }
-    sendSubmission(
-        ChatSubmission(
-            sessionId,
-            0,
-            UUID.randomUUID().toString(),
-            text,
-            stagedAttachmentIds,
-        ),
-    )
+    sendSubmission(testSubmission(sessionId, text))
 }
+
+/** Fresh live fixture sessions expect admission, not a queued or rejected submission. */
+internal suspend fun ChatService.submitLiveTestMessage(
+    sessionId: String,
+    text: String,
+): String {
+    val outcome = sendSubmission(testSubmission(sessionId, text)).await().outcome
+    check(outcome is ChatSubmissionOutcome.Accepted) { "Unexpected live submission: ${outcome::class.simpleName}" }
+    return outcome.turnId
+}
+
+private fun ChatService.testSubmission(
+    sessionId: String,
+    text: String,
+) = ChatSubmission(sessionId, 0, UUID.randomUUID().toString(), text, screen.value.pendingAttachments.map { it.id })
 
 internal fun ChatService.sendTestMessage(text: String) {
     val sessionId = requireNotNull(screen.value.openSessionId) { "test chat session is not open" }
@@ -44,7 +51,7 @@ internal fun ChatService.sendTestMessage(text: String) {
 internal suspend fun ChatService.openTestSessionControl(
     sessionId: String,
     mode: AgentMode,
-    budgets: TurnBudgets,
+    budgets: TurnBudgets? = null,
 ) {
     openSession(sessionId)
     var phase = "session"
@@ -53,8 +60,8 @@ internal suspend fun ChatService.openTestSessionControl(
             screen.first { it.openSessionId == sessionId }
             phase = "configuration"
             setMode(mode)
-            setTurnBudgets(budgets)
-            runControl.first { it.mode == mode && it.budgets == budgets }
+            if (budgets != null) setTurnBudgets(budgets)
+            runControl.first { it.mode == mode && (budgets == null || it.budgets == budgets) }
         }
     } catch (timeout: TimeoutCancellationException) {
         println(

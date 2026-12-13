@@ -5,6 +5,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
@@ -12,15 +13,13 @@ import com.hilex.app.plugin.PluginService
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.provider.InAppMcpServer
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.storage.repository.MessageRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -96,23 +95,19 @@ class MarketplaceReuseModelDeviceTest {
                     val id = c.chatService.createSession("Imported market model fixture", provider, model)
                     session = id
                     c.pluginService.selectFromUser(id, installed.id, true)
-                    c.chatService.openTestSessionControl(id, AgentMode.ACT, TurnBudgets(maxOutputTokens = 32768))
-                    c.chatService.sendTestMessage(
-                        id,
-                        "Read the selected $name Skill using skills_list and skills_read with exact identity. " +
-                            "Execute its marker workflow. Use tools_search with its desktop example name to " +
-                            "find the current tool; do not call the desktop alias. Only that synthetic MCP " +
-                            "read is authorized. Report the exact returned marker. Do not use phone or file tools.",
-                    )
-                    val deadline = android.os.SystemClock.elapsedRealtime() + 240000
-                    while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                        val turn =
-                            c.storage.turns
-                                .listBySession(id)
-                                .lastOrNull()
-                        if (turn != null) {
+                    c.chatService.openTestSessionControl(id, AgentMode.ACT)
+                    val turnId =
+                        c.chatService.submitLiveTestMessage(
+                            id,
+                            "Read the selected $name Skill using skills_list and skills_read with exact identity. " +
+                                "Execute its marker workflow. Use tools_search with its desktop example name to " +
+                                "find the current tool; do not call the desktop alias. Only that synthetic MCP " +
+                                "read is authorized. Report the exact returned marker. Do not use phone or file tools.",
+                        )
+                    val turn =
+                        awaitModelTurnOutcome(c.storage, turnId) {
                             c.storage.toolCalls
-                                .listByTurn(turn.id)
+                                .listByTurn(turnId)
                                 .filter {
                                     it.name ==
                                         com.hilex.tools.framework.RemoteToolNames
@@ -126,14 +121,7 @@ class MarketplaceReuseModelDeviceTest {
                                         c.chatService.approveApproval(approval.id)
                                     }
                                 }
-                            if (TurnState.valueOf(turn.state).isTerminal) break
                         }
-                        delay(250)
-                    }
-                    val turn =
-                        c.storage.turns
-                            .listBySession(id)
-                            .last()
                     val calls = c.storage.toolCalls.listByTurn(turn.id)
                     println("MARKET_MODEL_TRAJECTORY=" + calls.joinToString { "${it.name}:${it.state}" })
                     assertEquals(turn.errorCode, "COMPLETED", turn.state)

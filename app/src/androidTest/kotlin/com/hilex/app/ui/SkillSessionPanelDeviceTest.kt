@@ -51,7 +51,7 @@ class SkillSessionPanelDeviceTest {
         ) { compose.onAllNodesWithTag("skill-invoke-workflow").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(context.getString(ConversationR.string.skill_selection_title)).assertExists()
         val key = repository.list().single().key
-        compose.onNodeWithTag("session-skill-workflow-${key.snapshotHash.take(8)}").assertDoesNotExist()
+        compose.onNodeWithTag("session-${skillSuggestionId(key)}").assertDoesNotExist()
         compose.onNodeWithTag("skill-invoke-workflow").performScrollTo().performClick()
         compose.onNodeWithTag("skill-invocation-arguments").assertDoesNotExist()
         compose.onNodeWithTag("skill-invocation-confirm").performClick()
@@ -76,7 +76,7 @@ class SkillSessionPanelDeviceTest {
             compose.setContent {
                 MaterialTheme { SkillSessionPanel(repository, session, {}, {}) }
             }
-            val tag = "session-skill-${first.key.name}-${first.key.snapshotHash.take(8)}"
+            val tag = "session-${skillSuggestionId(first.key)}"
             compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             compose
                 .onNodeWithText(

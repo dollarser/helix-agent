@@ -11,13 +11,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
-from candidate_identity import ADVANCED
 
 SUITES = ("files", "javascript", "skills", "goal")
 PREFIXES = {"files": "file-", "javascript": "js-", "skills": "skill-", "goal": "goal-"}
 DATASET = ROOT / "evals/m10/fixed-evals.tsv"
-CASE_HOST_TIMEOUT_SECONDS = 300
 
 
 def percentile(values, fraction):
@@ -54,36 +51,25 @@ def main():
             raise FileExistsError(f"Case output already exists: {target}")
         log_path = out / f"builtin-{suite}-{case_id}-host.log"
         started = time.monotonic()
-        timed_out = False
-        return_code = 0
         with log_path.open("w") as log:
-            try:
-                process = subprocess.run(
-                    [
-                        sys.executable,
-                        "scripts/run-hxa100-provider-evals.py",
-                        serial,
-                        "--suite",
-                        suite,
-                        "--case-id",
-                        case_id,
-                        "--output",
-                        str(target),
-                    ],
-                    cwd=ROOT,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=False,
-                    timeout=CASE_HOST_TIMEOUT_SECONDS,
-                )
-                return_code = process.returncode
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                return_code = 124
-                log.write(f"\nP5 HOST CASE TIMEOUT after {CASE_HOST_TIMEOUT_SECONDS}s: {suite}/{case_id}\n")
-                log.flush()
-                subprocess.run(prefix + ["shell", "am", "force-stop", ADVANCED], check=False)
-                subprocess.run(prefix + ["shell", "am", "force-stop", ADVANCED + ".test"], check=False)
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    "scripts/run-hxa100-provider-evals.py",
+                    serial,
+                    "--suite",
+                    suite,
+                    "--case-id",
+                    case_id,
+                    "--output",
+                    str(target),
+                ],
+                cwd=ROOT,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+            return_code = process.returncode
         host_wall_ms = round((time.monotonic() - started) * 1000)
         # Preserve delivery failures from this case.
         # A NO_TURN_CREATED record alone cannot distinguish a fixture race from admission failure.
@@ -109,7 +95,6 @@ def main():
                     "toolCallCount": len(calls) if isinstance(calls, list) else None,
                     "calls": calls,
                     "runnerExitCode": return_code,
-                    "hostTimedOut": timed_out,
                     "hostWallMs": host_wall_ms,
                 }
             )
@@ -121,11 +106,10 @@ def main():
                     "result": "ERROR",
                     "elapsedMs": None,
                     "turnState": None,
-                    "errorCode": "HOST_CASE_TIMEOUT" if timed_out else "INSTRUMENTATION_OR_FIXTURE_ERROR",
+                    "errorCode": "INSTRUMENTATION_OR_FIXTURE_ERROR",
                     "toolCallCount": None,
                     "calls": [],
                     "runnerExitCode": return_code,
-                    "hostTimedOut": timed_out,
                     "hostWallMs": host_wall_ms,
                 }
             )

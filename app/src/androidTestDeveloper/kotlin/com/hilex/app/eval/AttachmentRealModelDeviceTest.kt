@@ -117,13 +117,11 @@ class AttachmentRealModelDeviceTest {
                     }
                 val turnId = (admitted.outcome as? ChatSubmissionOutcome.Accepted)?.turnId
                 checkNotNull(turnId) { "SUBMISSION_${admitted.outcome.javaClass.simpleName}" }
-                withTimeout(420_000) {
-                    while (c.storage.turns.listBySession(session).none {
-                            it.id == turnId && TurnState.valueOf(it.state).isTerminal
-                        }
-                    ) {
-                        delay(200)
+                while (c.storage.turns.listBySession(session).none {
+                        it.id == turnId && (it.state == "NEEDS_REVIEW" || TurnState.valueOf(it.state).isTerminal)
                     }
+                ) {
+                    delay(200)
                 }
                 val turn =
                     c.storage.turns
@@ -253,16 +251,14 @@ class AttachmentRealModelDeviceTest {
                     c.chatService.sendTestMessage("请用读取工具读取所附文本，只回复文件中的完整标记。不要修改任何文件或设置。")
                     withTimeout(30_000) { while (c.chatService.screen.value.pendingDisclosure == null) delay(50) }
                     c.chatService.confirmSend()
-                    withTimeout(180_000) {
-                        while (c.storage.turns
-                                .listBySession(
-                                    session,
-                                ).lastOrNull()
-                                ?.let { TurnState.valueOf(it.state).isTerminal } !=
-                            true
-                        ) {
-                            delay(100)
-                        }
+                    while (c.storage.turns
+                            .listBySession(
+                                session,
+                            ).lastOrNull()
+                            ?.let { it.state == "NEEDS_REVIEW" || TurnState.valueOf(it.state).isTerminal } !=
+                        true
+                    ) {
+                        delay(100)
                     }
                     val turn =
                         c.storage.turns

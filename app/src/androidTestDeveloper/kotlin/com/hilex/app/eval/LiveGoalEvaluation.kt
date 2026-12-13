@@ -305,6 +305,13 @@ private class LiveGoalScenario(
                 mark("successorWakeReason", it.wakeReason)
             }
         }
+        return verifyReconciliationReport(report, expected) && ended
+    }
+
+    private fun verifyReconciliationReport(
+        report: File,
+        expected: Map<String, Int>,
+    ): Boolean {
         val content = if (report.isFile && report.length() <= 64 * 1024) report.readText() else null
         mark(
             "reportFileState",
@@ -336,8 +343,7 @@ private class LiveGoalScenario(
                     },
                 )
         }
-        val correct = observed("reopenedReportMatches", content != null && matchesWarehouseReport(content, expected))
-        return ended && correct
+        return observed("reopenedReportMatches", content != null && matchesWarehouseReport(content, expected))
     }
 
     @Suppress("ReturnCount") // Fail before each user action if its preceding boundary was not established.

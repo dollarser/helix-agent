@@ -166,7 +166,7 @@ class SkillUseReviewDeviceTest {
         awaitReview()
         compose.onNodeWithTag("skill-invocation-confirm").performClick()
         compose.waitUntil(10_000) { started == 1 }
-        compose.runOnIdle { key.value = original.copy(snapshotHash = "different-snapshot") }
+        compose.runOnIdle { key.value = original.copy(name = "missing-skill") }
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("skill-use-failed").fetchSemanticsNodes().isNotEmpty()
         }

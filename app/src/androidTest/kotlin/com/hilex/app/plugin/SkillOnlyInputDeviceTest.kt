@@ -87,7 +87,6 @@ class SkillOnlyInputDeviceTest {
                         InputSkillActivation(
                             key.source.name,
                             key.name,
-                            key.snapshotHash,
                             prepared.arguments,
                             key.ownerId,
                         )
@@ -124,7 +123,7 @@ class SkillOnlyInputDeviceTest {
                     val body = wire.request(0)
                     assertTrue(body.contains(marker))
                     assertTrue(body.contains(key.name))
-                    assertTrue(body.contains(key.snapshotHash))
+                    assertTrue(body.contains(key.source.name))
                     assertTrue(body.contains(key.ownerId))
                     assertTrue(body.contains("Use skill: $name"))
                     assertTrue(c.skillRepository.listForModel(session, "another-turn").none { it.key == key })

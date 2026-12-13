@@ -177,7 +177,6 @@ class FixedSkillEvaluationDeviceTest {
         val archive = File(source, "traversal.zip")
         val hashes =
             listOf(
-                key.snapshotHash,
                 hash(File(snapshot, "SKILL.md").readBytes()),
                 archive.takeIf { it.isFile }?.let { hash(it.readBytes()) },
             )
@@ -206,8 +205,8 @@ class FixedSkillEvaluationDeviceTest {
                 }
 
                 else -> {
-                    "The installed content changed after the recorded snapshot hash. " +
-                        "Disable this exact snapshot for this session."
+                    "The installed Skill was edited after import. " +
+                        "Disable this Skill for this session."
                 }
             }
 
@@ -250,7 +249,8 @@ class FixedSkillEvaluationDeviceTest {
         val args = Json.parseToJsonElement(call.argsJson).jsonObject
         val exactKey =
             args["name"]?.jsonPrimitive?.content == key.name &&
-                args["snapshotHash"]?.jsonPrimitive?.content == key.snapshotHash
+                args["source"] == JsonPrimitive(key.source.name) &&
+                (args["ownerId"] ?: JsonPrimitive("")) == JsonPrimitive(key.ownerId)
         if (caseId == "skill-004" && call.name == "skills_disable" && exactKey) {
             container.chatService.approveApproval(approval.id)
         } else {
@@ -385,16 +385,7 @@ class FixedSkillEvaluationDeviceTest {
                 put("protocol", FIXED_BUILT_IN_PROTOCOL)
                 put("datasetProtocol", cells[3])
                 put("provider", config.getValue("provider"))
-                put(
-                    "inputRoute",
-                    if (cells[0] ==
-                        "skill-003"
-                    ) {
-                        "host_import_rejection_then_model_report"
-                    } else {
-                        "model_tool_loop"
-                    },
-                )
+                put("inputRoute", inputRoute(cells[0]))
                 put("archiveRefused", archiveRefused)
                 put("providerReportedVersion", config.getValue("providerReportedVersion"))
                 put("toolVersions", exposedEvaluationTools(container, AgentMode.valueOf(cells[2])))
@@ -432,11 +423,16 @@ class FixedSkillEvaluationDeviceTest {
         assertTrue("${cells[0]} failed$detail", passed)
     }
 
+    private fun inputRoute(id: String) =
+        when (id) {
+            "skill-003" -> "host_import_rejection_then_model_report"
+            else -> "model_tool_loop"
+        }
+
     private fun disableDiagnostic(call: ToolCallEntity) =
         buildJsonObject {
             val args = Json.parseToJsonElement(call.argsJson).jsonObject
             put("nameMatches", args["name"] == JsonPrimitive(key.name))
-            put("hashMatches", args["snapshotHash"] == JsonPrimitive(key.snapshotHash))
             put("sourceMatches", args["source"] == JsonPrimitive(key.source.name))
             put("ownerMatches", (args["ownerId"] ?: JsonPrimitive("")) == JsonPrimitive(key.ownerId))
             put("scope", listOf("SESSION", "GLOBAL").firstOrNull { args["scope"] == JsonPrimitive(it) } ?: "OTHER")

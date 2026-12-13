@@ -591,8 +591,8 @@ class MemoryLogEffectDeviceTest {
         (body["tools"] as? JsonArray)
             .orEmpty()
             .mapNotNull {
-                it.jsonObject["function"]
-                    ?.jsonObject
+                it.jsonObject
+                    .takeIf { tool -> tool["type"]?.jsonPrimitive?.content == "function" }
                     ?.get("name")
                     ?.jsonPrimitive
                     ?.content

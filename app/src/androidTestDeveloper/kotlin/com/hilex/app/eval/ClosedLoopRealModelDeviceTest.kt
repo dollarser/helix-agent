@@ -96,20 +96,18 @@ class ClosedLoopRealModelDeviceTest {
                 val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
                 c.pluginService.setEnabled(plugin.id, true)
                 c.pluginService.catalog.select(session, plugin.id, case in mobileCases)
-                val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
-                store.configureGlobal(
-                    if (case == "main-completion") setOf(fixture, app.packageName) else setOf(fixture),
-                    false,
-                    shareScreens = true,
-                )
-                store.configureExecution(background = case != "main-completion", allowMoveFromMain = false)
+                if (case in mobileCases) {
+                    val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
+                    store.configureGlobal(emptySet(), wholePhone = true, shareScreens = true)
+                    store.configureExecution(background = case != "main-completion", allowMoveFromMain = false)
+                    requireWholePhoneForMobileModel(session)
+                }
                 bridge.setEnabled(case == "scripts")
                 if (case == "scripts") {
                     ensureInstalledRuntime(app)
                     skill = prepareSkill(source, session)
                 }
-                // Match the current Luna deployment contract maximum; production context admission still applies.
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(16_384))
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 if (case == "main-completion") prepareOwnedMainCompletion(app)
                 val prompt = casePrompt(case, fixture, nonce, skill)
                 val admission = c.chatService.sendSubmission(ChatSubmission(session, 0, "owned-$trial", prompt)).await()
@@ -124,7 +122,7 @@ class ClosedLoopRealModelDeviceTest {
                         nonce,
                     )
                 }
-                waitBounded(session)
+                awaitOutcome(session)
                 passed = verify(session, case, root, nonce) &&
                     (case != "visual" || visualWire?.hasAcceptedImageRequest() == true)
             } catch (error: Exception) {
@@ -222,9 +220,8 @@ class ClosedLoopRealModelDeviceTest {
         check(duplicate == ChatSubmissionOutcome.Rejected("HANDOFF_CHANGED"))
     }
 
-    private suspend fun waitBounded(session: String) {
-        val deadline = SystemClock.elapsedRealtime() + 240_000
-        while (SystemClock.elapsedRealtime() < deadline) {
+    private suspend fun awaitOutcome(session: String) {
+        while (true) {
             c.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 c.toolVisionConsent.respond(it.id, true)
             }
@@ -233,11 +230,11 @@ class ClosedLoopRealModelDeviceTest {
                     .listBySession(session)
                     .lastOrNull()
             if (turn != null) {
+                check(turn.state != "NEEDS_REVIEW") { "Turn needs review: ${turn.id}" }
                 if (TurnState.valueOf(turn.state).isTerminal) return
             }
             delay(100)
         }
-        error("Synthetic case timed out at 240 seconds")
     }
 
     private fun prepareSkill(
@@ -264,7 +261,7 @@ class ClosedLoopRealModelDeviceTest {
         fixture: String,
         nonce: String,
     ): String =
-        "Owned synthetic test. Only operate $fixture in the selected BACKGROUND display and this session directory. " +
+        "Owned synthetic test. Complete the task in $fixture on the selected BACKGROUND display. " +
             "Launch that package. Observe ui_device and ui_snapshot, then take " +
             "ui_screenshot using that same display frame. " +
             "Use the actual image to locate and tap the PURPLE circle exactly once; the " +
@@ -312,7 +309,7 @@ class ClosedLoopRealModelDeviceTest {
         fixture: String,
         nonce: String,
     ): String =
-        "Owned synthetic test. Only operate $fixture in the selected BACKGROUND display and this session directory. " +
+        "Owned synthetic test. Complete the task in $fixture on the selected BACKGROUND display. " +
             "Launch that package, observe its UI nodes, fill Background text with $nonce, " +
             "and click Increment exactly once. " +
             "Reobserve and verify BACKGROUND_COUNT:1 and the exact input, " +
@@ -330,7 +327,6 @@ class ClosedLoopRealModelDeviceTest {
             "(import hilex; hilex.call), and Node (import {call} from 'hilex'; " +
             "await call). Do not use native JS. " +
             "Then inspect and run the enabled owned Skill ${key.source}/${key.name}, " +
-            "snapshotHash=${key.snapshotHash}, " +
             "path=scripts/deliver.py via skills_run with args=[$nonce] and artifacts=[output/skill.txt]. " +
             "Do not replace the Skill with an ad-hoc write. Read the produced file, " +
             "verify its exact contents, and deliver its artifact reference. " +

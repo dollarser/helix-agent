@@ -8,7 +8,6 @@ import com.hilex.app.eval.finishOwnedSkillModelRun
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -21,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.nio.file.Files
 
-/** Explicit opt-in real model test; approves only its owned draft and exact installed snapshot. */
+/** Explicit opt-in real model test; approves only its owned draft and installed Skill. */
 class SkillInstallerModelDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
@@ -45,15 +44,14 @@ class SkillInstallerModelDeviceTest {
                 val ownedSession = chat.createSession("Skill Creator evaluation", provider, model)
                 container.storage.requireSessionApproval(ownedSession)
                 session = ownedSession
-                val budgets = TurnBudgets(maxOutputTokens = 32768)
-                chat.openTestSessionControl(ownedSession, AgentMode.ACT, budgets)
+                chat.openTestSessionControl(ownedSession, AgentMode.ACT)
                 chat.sendTestMessage(
                     ownedSession,
                     "Create a useful Skill for summarizing a local text file. Use write to create $path/SKILL.md. " +
                         "Its YAML name must be $name, with description and Markdown instructions. The parent exists. " +
                         "Then call skills_preview on $path and fix any errors. " +
-                        "Then call skills_install with the exact preview hash. " +
-                        "After approval enable this snapshot and read it with skills_read.",
+                        "Then call skills_install with the previewId from that result. " +
+                        "After approval enable this Skill and read it with skills_read.",
                 )
                 awaitCreatedDraft(container, ownedSession, path)
                 assertEquals(name, requireNotNull(container.skillAuthoringService).preview(path).name)
@@ -76,18 +74,16 @@ class SkillInstallerModelDeviceTest {
             }
 
             "skills_install" -> {
-                target == path && args["expectedHash"]?.jsonPrimitive?.content ==
-                    requireNotNull(container.skillAuthoringService).preview(path).snapshotHash
+                target == path && args["previewId"]?.jsonPrimitive?.content?.isNotBlank() == true
             }
 
             "skills_enable" -> {
                 val ownName = path.substringAfterLast('/')
-                val ownHash = requireNotNull(container.skillAuthoringService).preview(path).snapshotHash
                 container.skillRepository.list().any {
-                    it.key.name == ownName && it.key.snapshotHash == ownHash &&
+                    it.key.name == ownName && it.key.ownerId.isEmpty() &&
                         args["source"]?.jsonPrimitive?.content == it.key.source.name &&
                         args["name"]?.jsonPrimitive?.content == it.key.name &&
-                        args["snapshotHash"]?.jsonPrimitive?.content == it.key.snapshotHash
+                        args["ownerId"]?.jsonPrimitive?.content.orEmpty() == it.key.ownerId
                 }
             }
 

@@ -1,7 +1,9 @@
 package com.hilex.app.proot
 
 import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.api.StreamDecoder
 import com.hilex.provider.api.wire.WireBody
+import com.hilex.provider.openai.chat.ChatCompletionsStreamDecoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -16,6 +18,7 @@ internal class SyntheticSseCapture(
     private val directory: File,
     private val index: Int,
     private val maxBytes: Int = 2 * 1024 * 1024,
+    private val decoder: StreamDecoder = ChatCompletionsStreamDecoder(),
 ) : WireBody {
     private val bytes = ByteArrayOutputStream()
     private val lengths = mutableListOf<Int>()
@@ -94,7 +97,7 @@ internal class SyntheticSseCapture(
         val unchanged = redacted == text && validUtf8
         val complete = !clipped && observationFailure == null && returned
         if (validUtf8) File(directory, "response-$index.sse.txt").writeText(redacted)
-        val replay = syntheticDecoderReplay(original, lengths, complete)
+        val replay = syntheticDecoderReplay(original, lengths, complete, decoder)
         var offset = 0
         val chunks =
             lengths.mapIndexed { position, length ->

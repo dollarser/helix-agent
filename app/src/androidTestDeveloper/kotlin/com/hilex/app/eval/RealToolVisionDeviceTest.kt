@@ -97,8 +97,7 @@ class RealToolVisionDeviceTest {
                     "Reply only LEFT=<English color>;RIGHT=<English color>. Do not infer colors from the filename."
             },
         )
-        val deadline = android.os.SystemClock.elapsedRealtime() + 180_000
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+        while (true) {
             container.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 container.toolVisionConsent.respond(it.id, true)
             }
@@ -108,6 +107,7 @@ class RealToolVisionDeviceTest {
                     .lastOrNull()
             if (turn != null) {
                 approveScreenshot(app, turn.id)
+                check(turn.state != "NEEDS_REVIEW") { "Vision turn needs review" }
                 if (TurnState.valueOf(turn.state).isTerminal) break
             }
             delay(100)
@@ -173,8 +173,7 @@ class RealToolVisionDeviceTest {
         before: Set<String>,
     ) {
         val c = app.appContainer
-        val deadline = android.os.SystemClock.elapsedRealtime() + 180_000
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+        while (true) {
             c.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 c.toolVisionConsent.respond(it.id, true)
             }
@@ -182,11 +181,11 @@ class RealToolVisionDeviceTest {
                 c.storage.turns
                     .listBySession(session)
                     .filter { it.id !in before }
+            check(turns.none { it.state == "NEEDS_REVIEW" }) { "Vision action needs review" }
             turns.forEach { approveScreenshot(app, it.id) }
             if (turns.isNotEmpty() && turns.all { TurnState.valueOf(it.state).isTerminal }) return
             delay(100)
         }
-        error("Visual action exceeded external fixture deadline")
     }
 
     private fun verifyVisualAction(

@@ -116,22 +116,10 @@ class SkillCreationRealModelDeviceTest {
                 Finish with a concise result.
                 """.trimIndent()
             val admission = c.chatService.sendSubmission(ChatSubmission(session, 0, trial, prompt)).await()
-            check(admission.outcome is ChatSubmissionOutcome.Accepted)
-            while (true) {
-                val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .lastOrNull()
-                if (turn != null && TurnState.valueOf(turn.state).isTerminal) break
-                delay(200)
-            }
-            val turn =
-                requireNotNull(
-                    c.storage.turns
-                        .listBySession(session)
-                        .lastOrNull(),
-                )
-            check(TurnState.valueOf(turn.state).isTerminal)
+            val accepted = admission.outcome
+            check(accepted is ChatSubmissionOutcome.Accepted) { "Submission not accepted: $accepted" }
+            val turn = awaitModelTurnOutcome(c.storage, accepted.turnId)
+            check(turn.state == "COMPLETED") { "Turn ${turn.id}: ${turn.state} (${turn.errorCode})" }
             val calls = c.storage.toolCalls.listByTurn(turn.id)
             val requiredTools =
                 listOf(
@@ -139,13 +127,17 @@ class SkillCreationRealModelDeviceTest {
                     "skills_install",
                     "skills_enable",
                     "skills_list",
-                    "skills_read",
-                    "skills_read_resource",
                     "skills_run",
                 )
             for (tool in requiredTools) {
                 check(calls.any { it.name == tool && it.state == "COMPLETED" }) { "Missing actual completed $tool" }
             }
+            val readPaths =
+                calls.filter { it.name == "skills_read" && it.state == "COMPLETED" }.mapNotNull {
+                    val args = org.json.JSONObject(it.argsJson)
+                    if (args.optString("name") == name) args.optString("path", "") else null
+                }
+            check("" in readPaths && "references/guide.md" in readPaths) { "Missing Skill instructions or guide read" }
             check(c.skillRepository.list(session).any { it.key.name == name && it.enabled })
             check(File(root, ".agents/skills/$name/SKILL.md").isFile)
             check(File(root, "output/skill-result.txt").readText() == expected) { "File content differs" }

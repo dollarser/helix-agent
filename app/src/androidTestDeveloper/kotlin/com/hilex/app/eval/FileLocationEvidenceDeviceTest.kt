@@ -19,6 +19,20 @@ class FileLocationEvidenceDeviceTest {
             assertFalse(verifyFileLocationEvidence(directory, FileLocationAcceptance.SEARCH_TOOLS))
         }
 
+    @Test fun autonomousAlternativeNeedsActualDeliveryButNotTheReadTool() =
+        fixture { directory, result, requests ->
+            result.put("tools", JSONArray())
+            requests.last().put("messages", JSONArray())
+            addCall(result, requests, "bash", TOKEN, false)
+            save(directory, result, requests)
+            assertFalse(verifyFileLocationEvidence(directory, FileLocationAcceptance.AUTONOMOUS))
+            result.put("tools", JSONArray())
+            addCall(result, requests, "bash", TOKEN, true)
+            save(directory, result, requests)
+            assertTrue(verifyFileLocationEvidence(directory, FileLocationAcceptance.AUTONOMOUS))
+            assertFalse(verifyFileLocationEvidence(directory, FileLocationAcceptance.SEARCH_TOOLS))
+        }
+
     @Test fun searchSpecialistRequiresBothToolsAndTheirActualConsumption() =
         fixture { directory, result, requests ->
             addSearch(result, requests, "glob")

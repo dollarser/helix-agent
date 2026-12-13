@@ -78,6 +78,13 @@ class ConnectorLifecycleDeviceTest {
                     faulty.install(bundle(identity, point), identity, old.revision)
                 }
                 assertEquals(old, service.list().single { it.id == old.id })
+                assertEquals(
+                    "old",
+                    c.skillRepository
+                        .inspect(old.skills.single())
+                        .body
+                        .trim(),
+                )
                 assertEquals("synthetic-credential", c.storage.secrets.get(alias))
                 assertEquals(
                     setOf(old.skills.single()),
@@ -123,6 +130,13 @@ class ConnectorLifecycleDeviceTest {
             }
             assertEquals(old, service.list().single { it.id == old.id })
             assertEquals(selectedBefore, service.catalog.selected(session))
+            assertEquals(
+                "old",
+                c.skillRepository
+                    .read(old.skills.single(), session)
+                    .body
+                    .trim(),
+            )
             assertEquals("synthetic-database-failure", c.storage.secrets.get(alias))
         } finally {
             db.execSQL("DROP TRIGGER IF EXISTS connector_fixture_failure")
@@ -146,6 +160,14 @@ class ConnectorLifecycleDeviceTest {
             }
             val committed = service.list().single { it.id == old.id }
             assertEquals(old.revision + 1, committed.revision)
+            assertEquals(old.skills.single(), committed.skills.single())
+            assertEquals(
+                "new",
+                c.skillRepository
+                    .inspect(old.skills.single())
+                    .body
+                    .trim(),
+            )
             assertEquals(old.endpoints.single().id, committed.endpoints.single().id)
             assertEquals("synthetic-credential", c.storage.secrets.get(alias))
             assertEquals(committed, service.install(next, identity, old.revision))
@@ -241,7 +263,7 @@ class ConnectorLifecycleDeviceTest {
             service.catalog.setDefault(first.id, false)
             assertTrue(service.catalog.skillAvailable(key, b))
             val otherKey = second.skills.single()
-            assertEquals(key.snapshotHash, otherKey.snapshotHash)
+            assertEquals(c.skillRepository.inspect(key).rawContent, c.skillRepository.inspect(otherKey).rawContent)
             assertNotEquals(key, otherKey)
             service.catalog.select(a, second.id, true)
             assertFalse(service.catalog.skillAvailable(key, a))
@@ -250,6 +272,7 @@ class ConnectorLifecycleDeviceTest {
             assertFalse(service.catalog.skillAvailable(key, b))
             service.remove(first)
             assertFalse(c.skillRepository.hasSnapshot(key))
+            assertThrows(IllegalArgumentException::class.java) { c.skillRepository.read(key, a) }
             assertTrue(service.catalog.skillAvailable(otherKey, a))
             assertTrue(
                 c.skillRepository

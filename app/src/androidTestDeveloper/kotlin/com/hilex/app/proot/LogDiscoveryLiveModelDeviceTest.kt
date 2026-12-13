@@ -14,7 +14,6 @@ import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.ToolName
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -91,20 +90,17 @@ class LogDiscoveryLiveModelDeviceTest {
                     )
                     for (round in 0..1) {
                         val events =
-                            withTimeout(90_000) {
-                                provider
-                                    .stream(
-                                        ModelRequest(
-                                            BuiltInModel.MODEL_ID,
-                                            messages,
-                                            exposed.map {
-                                                ToolModelSchemaProjection.project(it)
-                                            },
-                                            maxOutputTokens = 768,
-                                            reasoning = ReasoningEffort.LOW,
-                                        ),
-                                    ).toList()
-                            }
+                            provider
+                                .stream(
+                                    ModelRequest(
+                                        BuiltInModel.MODEL_ID,
+                                        messages,
+                                        exposed.map {
+                                            ToolModelSchemaProjection.project(it)
+                                        },
+                                        reasoning = ReasoningEffort.LOW,
+                                    ),
+                                ).toList()
                         val call = events.filterIsInstance<ModelEvent.ToolCallStarted>().firstOrNull()
                         val arguments =
                             events

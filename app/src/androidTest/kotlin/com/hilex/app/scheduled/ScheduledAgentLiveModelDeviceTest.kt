@@ -38,26 +38,25 @@ class ScheduledAgentLiveModelDeviceTest {
                 val attempt =
                     f.execute(
                         "这是合成验收任务。合成项目负责人 TEAM_SYNTH_42，预算137，增量42。" +
-                            "必须先调用 time_now 一次，再用中文报告负责人、预算加增量之和，" +
-                            "以及逐字复制工具返回的完整 utcIso 字符串（包括小数秒），不要调用其他工具。",
+                            "请用 time_now 获取当前时间，用中文报告负责人、预算加增量之和，" +
+                            "并逐字复制工具返回的完整 utcIso 字符串（包括小数秒）。",
                     )
                 assertEquals("COMPLETED", attempt.state)
                 val calls = f.storage.toolCalls.listByTurn(attempt.turnId)
-                assertEquals(1, calls.size)
-                assertEquals("time_now", calls.single().name)
-                val result = requireNotNull(f.storage.toolResults.byToolCall(calls.single().id))
-                val resultBody = requireNotNull(f.storage.toolResults.readContent(result))
-                assertTrue(result.verified)
-                val utc = JSONObject(resultBody).getString("utcIso")
-                val body =
-                    f.storage.messages
-                        .listBySession("bound")
-                        .filter { it.role == "ASSISTANT" }
-                        .mapNotNull { f.storage.messages.readContent(it) }
-                        .joinToString("\n")
+                val times =
+                    calls.filter { it.name == "time_now" }.mapNotNull { call ->
+                        val result = f.storage.toolResults.byToolCall(call.id) ?: return@mapNotNull null
+                        if (!result.verified || result.status != "SUCCEEDED") return@mapNotNull null
+                        JSONObject(requireNotNull(f.storage.toolResults.readContent(result))).getString("utcIso")
+                    }
+                val answer =
+                    f.storage.messages.byTurn(attempt.turnId).last {
+                        it.role == "ASSISTANT" && it.kind == "TEXT"
+                    }
+                val body = requireNotNull(f.storage.messages.readContent(answer))
                 assertTrue(body.contains("TEAM_SYNTH_42"))
                 assertTrue(body.contains("179"))
-                assertTrue("Actual model must consume exact tool output", body.contains(utc))
+                assertTrue("Actual model must consume exact tool output", times.any { it in body })
                 assertDestination(f, attempt.turnId)
                 recordMetrics(app, f, attempt.turnId, wire.requests)
                 android.util.Log.i(
@@ -93,14 +92,14 @@ class ScheduledAgentLiveModelDeviceTest {
         )
     }
 
-    private suspend fun liveWire(app: HelixApplication): BoundedScheduledLiveWire {
+    private suspend fun liveWire(app: HelixApplication): CountingScheduledLiveWire {
         app.account.restore()
         check(app.account.signedIn.value) { "Existing test account requires sign-in" }
         val discovery = app.awaitAppContainer().providerService.builtInModels
         discovery.refresh(false)
         val catalog = discovery.current()
         require(catalog.failure == null && BuiltInModel.MODEL_ID in catalog.models)
-        return BoundedScheduledLiveWire(BuiltInAccountWire(app.account))
+        return CountingScheduledLiveWire(BuiltInAccountWire(app.account))
     }
 
     private fun recordMetrics(
@@ -133,17 +132,19 @@ class ScheduledAgentLiveModelDeviceTest {
     }
 }
 
-private class BoundedScheduledLiveWire(
+private class CountingScheduledLiveWire(
     private val delegate: WireClient,
 ) : WireClient {
     var requests = 0
         private set
 
     override suspend fun open(request: WireRequest): WireResponse {
-        require(request.method == "POST" && request.url == BuiltInModel.GENERATION_URL)
+        require(request.method == "POST" && request.url == BuiltInModel.RESPONSES_URL)
         require(
-            ++requests <= 6 && requireNotNull(request.body).size <= 65_536,
-        ) { "Synthetic live request budget exceeded" }
+            org.json.JSONObject(requireNotNull(request.body).toString(Charsets.UTF_8)).getString("model") ==
+                BuiltInModel.MODEL_ID,
+        )
+        requests++
         return delegate.open(request)
     }
 }

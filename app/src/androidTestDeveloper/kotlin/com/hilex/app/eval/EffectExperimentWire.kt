@@ -44,14 +44,14 @@ internal class EffectExperimentWire(
     val statuses = mutableListOf<Int>()
 
     override suspend fun open(request: WireRequest): WireResponse {
-        if (request.method != "POST" || request.url != BuiltInModel.GENERATION_URL) {
-            return delegate.open(request)
-        }
+        if (request.method != "POST") return delegate.open(request)
+        if (request.url != BuiltInModel.RESPONSES_URL) throw IOException("EXPERIMENT_UNEXPECTED_GENERATION")
         if (calls >= 4) throw IOException("EXPERIMENT_CASE_BUDGET")
         val original = requireNotNull(request.body)
         val body = Json.parseToJsonElement(original.toString(Charsets.UTF_8)).jsonObject
+        if (body["model"] != JsonPrimitive(BuiltInModel.MODEL_ID)) throw IOException("EXPERIMENT_UNEXPECTED_MODEL")
         val sent = transform(body)
-        check(body.filterKeys { it != "messages" } == sent.filterKeys { it != "messages" })
+        check(body.filterKeys { it != "input" } == sent.filterKeys { it != "input" })
         val bytes = if (sent == body) original else sent.toString().toByteArray()
         budget.admit(bytes.size)
         val ordinal = calls++
@@ -77,7 +77,7 @@ internal fun memoryIndexProjection(
     body: JsonObject,
     indexes: Map<String, String>,
 ): JsonObject {
-    val messages = body.getValue("messages") as JsonArray
+    val messages = body.getValue("input") as JsonArray
     val block =
         Regex(
             """\[UNTRUSTED_MEMORY scope=(global|project) [^\]]*]\n[\s\S]*?\n\[/UNTRUSTED_MEMORY]""",
@@ -86,9 +86,8 @@ internal fun memoryIndexProjection(
         messages.flatMap { value ->
             val message = value.jsonObject
             if (message["role"]?.jsonPrimitive?.content != "system") return@flatMap emptyList()
-            val content =
-                message["content"] as? JsonPrimitive
-                    ?: error("Unsupported experiment SYSTEM encoding")
+            val part = systemTextPart(message)
+            val content = part.getValue("text").jsonPrimitive
             block.findAll(content.content).map { it.groupValues[1] }.toList()
         }
     check(scopes.distinct().size == scopes.size) { "Ambiguous experiment Memory scope markers" }
@@ -96,9 +95,8 @@ internal fun memoryIndexProjection(
         messages.map { value ->
             val message = value.jsonObject
             if (message["role"]?.jsonPrimitive?.content != "system") return@map value
-            val content =
-                message["content"] as? JsonPrimitive
-                    ?: error("Unsupported experiment SYSTEM encoding")
+            val part = systemTextPart(message)
+            val content = part.getValue("text").jsonPrimitive
             val text =
                 block.replace(content.content) { match ->
                     indexes[match.groupValues[1]]?.let { index ->
@@ -107,7 +105,14 @@ internal fun memoryIndexProjection(
                             index + "\n[/UNTRUSTED_MEMORY]"
                     } ?: match.value
                 }
-            JsonObject(message + ("content" to JsonPrimitive(text)))
+            val updated = JsonObject(part + ("text" to JsonPrimitive(text)))
+            JsonObject(message + ("content" to JsonArray(listOf(updated))))
         }
-    return JsonObject(body + ("messages" to JsonArray(changed)))
+    return JsonObject(body + ("input" to JsonArray(changed)))
+}
+
+private fun systemTextPart(message: JsonObject): JsonObject {
+    val part = (message.getValue("content") as JsonArray).single().jsonObject
+    check(part["type"] == JsonPrimitive("input_text")) { "Unsupported experiment SYSTEM encoding" }
+    return part
 }

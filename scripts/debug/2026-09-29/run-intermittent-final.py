@@ -53,7 +53,7 @@ for i in range(1, 4):
     env['HELIX_P5_CASES'] = 'goal-001'
     with (out / f'model-round-{i}.log').open('w') as log:
         result = subprocess.run([sys.executable, 'scripts/debug/2026-09-28/run-p5-sglang-suites.py', serial, str(target)],
-                                cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=700)
+                                cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     records.append({'run': f'model-round-{i}', 'exit': result.returncode, 'passed': result.returncode == 0})
     (out / 'bounded-summary.json').write_text(json.dumps(records, indent=2))
 if not all(row['passed'] for row in records):

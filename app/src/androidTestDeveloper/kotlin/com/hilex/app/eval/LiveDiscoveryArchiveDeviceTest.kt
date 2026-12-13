@@ -13,7 +13,6 @@ import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -66,19 +65,15 @@ class LiveDiscoveryArchiveDeviceTest {
                                         "scope:app:work/$marker/source to scope:app:work/$marker/result.zip. " +
                                         "Only use tools_search and files_archive; reply DONE after success. " +
                                         "Do not modify the source or repeat the archive operation.",
-                                budgets = TurnBudgets(maxOutputTokens = 2048),
+                                budgets =
+                                    c.storage.sessionRunControls
+                                        .forSession(session)
+                                        ?.budgets
+                                        ?: c.runControlStore.flow.value.budgets,
                                 clientRequestId = UUID.randomUUID().toString(),
                             ),
                         ).value
-                withTimeout(240_000) {
-                    while (c.storage.turns
-                            .resolve(requireNotNull(turn))
-                            .state !in terminalStates
-                    ) {
-                        delay(200)
-                    }
-                }
-                val record = c.storage.turns.resolve(requireNotNull(turn))
+                val record = awaitModelTurnOutcome(c.storage, requireNotNull(turn))
                 assertEquals(record.errorCode, "COMPLETED", record.state)
                 val calls = c.storage.toolCalls.listByTurn(requireNotNull(turn))
                 assertEquals(1, calls.count { it.name == "files_archive" })
@@ -116,6 +111,4 @@ class LiveDiscoveryArchiveDeviceTest {
                 }
             }
         }
-
-    private val terminalStates = setOf("COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED", "NEEDS_REVIEW")
 }

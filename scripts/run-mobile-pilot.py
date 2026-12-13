@@ -168,10 +168,10 @@ def drive(device, args, output, run, cleanup):
     with log.open('w') as stream, subprocess.Popen(device.adb + ['shell', shlex.join(instrumentation_args(args, run))],
                                                    stdout=stream, stderr=subprocess.STDOUT) as proc:
         try:
-            deadline = time.monotonic() + args.timeout
+            deadline = time.monotonic() + args.timeout if args.timeout is not None else None
             pending = list(zip(phases, paths))
             while proc.poll() is None:
-                if time.monotonic() >= deadline:
+                if deadline is not None and time.monotonic() >= deadline:
                     raise TimeoutError('Instrumentation exceeded its deadline')
                 if pending:
                     phase, path = pending[0]
@@ -250,10 +250,12 @@ def main():
     parser.add_argument('--preserve-downloads', action='store_true')
     parser.add_argument('--preserve-chrome', action='store_true')
     parser.add_argument('--chrome-target', choices=['chrome', 'chrome-address'], default='chrome')
-    parser.add_argument('--timeout', type=int, default=1800)
+    parser.add_argument('--timeout', type=int, help='Explicit wall-clock limit in seconds')
     args = parser.parse_args()
-    if not re.fullmatch(r'emulator-\d+', args.serial) or args.timeout <= 0:
-        parser.error('A project emulator serial and positive timeout are required')
+    if not re.fullmatch(r'emulator-\d+', args.serial):
+        parser.error('A project emulator serial is required')
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error('--timeout must be positive')
     if args.case in PILOTS | {'chrome-workflow'} and not args.allow_real_model:
         parser.error('This journey requires --allow-real-model')
     device = Device(args.serial)

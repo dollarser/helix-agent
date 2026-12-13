@@ -18,6 +18,8 @@ import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.policy.SsrfDenialCode
 import com.hilex.extensions.mcp.McpEndpointDeniedException
 import com.hilex.extensions.plugin.PluginPackageReader
+import com.hilex.extensions.skills.SkillKey
+import com.hilex.extensions.skills.SkillSource
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -48,7 +50,7 @@ import java.util.concurrent.TimeUnit
  * the authorization decision, never the outcome code alone.
  *
  * Scenarios (task spec):
- *  - content changed after preview: a stale preview hash must reject the install; a fresh one commits.
+ *  - content changed after preview: a stale preview must reject the install; a fresh one commits.
  *  - import cancelled: a cancelled import throws before anything is committed.
  *  - double-click: a second identical connector import is idempotent (one record, not two).
  *  - invalid config: a config whose only endpoint is non-portable installs nothing.
@@ -283,11 +285,11 @@ class ExtensionJourneyDeviceTest {
         val installation = requireNotNull(container.skillInstallationService)
         val path = author.saveDraft(name, "content changed", "Body")
         try {
-            val staleHash = author.preview(path).snapshotHash
-            // The draft changes AFTER the preview: the stale hash no longer describes the bytes.
+            val staleReview = author.prepareInstall(path).previewId
+            // The draft changes AFTER the preview: the original review no longer matches the bytes.
             val draft = author.loadDraft(path)
-            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.contentHash)
-            val e = assertThrows(IllegalArgumentException::class.java) { installation.install(path, staleHash) }
+            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.manifest)
+            val e = assertThrows(IllegalArgumentException::class.java) { installation.install(path, staleReview) }
             assertTrue(
                 "expected SKILL_CONTENT_CHANGED, got: ${e.message}",
                 e.message?.contains("SKILL_CONTENT_CHANGED") == true,
@@ -297,11 +299,16 @@ class ExtensionJourneyDeviceTest {
                 container.skillRepository.list().any { it.key.name == name },
             )
             // A fresh preview (matching the new bytes) commits the install.
-            val freshHash = author.preview(path).snapshotHash
-            installation.install(path, freshHash)
+            val freshReview = author.prepareInstall(path).previewId
+            assertFalse(staleReview == freshReview)
+            val installed = installation.install(path, freshReview)
+            assertEquals(
+                SkillKey(SkillSource.USER_IMPORTED, name),
+                installed,
+            )
             assertTrue(
                 "a fresh preview must commit the install",
-                container.skillRepository.list().any { it.key.name == name },
+                container.skillRepository.list().any { it.key == installed },
             )
         } finally {
             container.skillRepository.list().filter { it.key.name == name }.forEach {
@@ -318,10 +325,10 @@ class ExtensionJourneyDeviceTest {
         val installation = requireNotNull(container.skillInstallationService)
         val path = author.saveDraft(name, "cancelled", "Body")
         try {
-            val hash = author.preview(path).snapshotHash
+            val review = author.prepareInstall(path).previewId
             val e =
                 assertThrows(IllegalStateException::class.java) {
-                    installation.install(path, hash, cancelled = { true })
+                    installation.install(path, review, cancelled = { true })
                 }
             assertTrue(
                 "expected IMPORT_CANCELLED, got: ${e.message}",

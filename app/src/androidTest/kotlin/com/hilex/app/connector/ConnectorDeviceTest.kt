@@ -96,19 +96,24 @@ class ConnectorDeviceTest {
             val second = service.install(reader.parse(fixture(name, pluginName = secondName)))
             val alias = SecretAlias(first.endpoints.single().id)
             val secondAlias = SecretAlias(second.endpoints.single().id)
-            assertEquals(first.skills.single().snapshotHash, second.skills.single().snapshotHash)
-            assertTrue(first.skills.single() != second.skills.single())
-            assertEquals(first.id, first.skills.single().ownerId)
-            assertEquals(second.id, second.skills.single().ownerId)
+            val skills = container.skillRepository
+            val firstKey = first.skills.single()
+            val secondKey = second.skills.single()
+            assertEquals(skills.inspect(firstKey).rawContent, skills.inspect(secondKey).rawContent)
+            assertTrue(firstKey != secondKey)
+            assertEquals(first.id, firstKey.ownerId)
+            assertEquals(second.id, secondKey.ownerId)
             container.storage.secrets.put(alias, "connector-device-fixture")
             container.storage.secrets.put(secondAlias, "second-owner-fixture")
             service.remove(first)
-            assertTrue(service.skillEnabled(second.skills.single()))
+            assertTrue(service.skillEnabled(secondKey))
+            assertEquals("Read selected documents.", skills.inspect(secondKey).body.trim())
+            assertThrows(IllegalArgumentException::class.java) { skills.inspect(firstKey) }
             assertFalse(container.storage.secrets.contains(alias))
             assertEquals("second-owner-fixture", container.storage.secrets.get(secondAlias))
             service.remove(second)
-            assertFalse(service.skillEnabled(second.skills.single()))
-            assertThrows(IllegalArgumentException::class.java) { service.setSkillEnabled(second.skills.single(), true) }
+            assertFalse(service.skillEnabled(secondKey))
+            assertThrows(IllegalArgumentException::class.java) { service.setSkillEnabled(secondKey, true) }
         } finally {
             service.list().filter { it.id == first.id || it.name == secondName }.forEach(service::remove)
         }

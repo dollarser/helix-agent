@@ -13,13 +13,10 @@ import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ProviderId
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -58,7 +55,7 @@ class MobileTaskContractModelDeviceTest {
                 val probe = c.providerService.runConnectionTest(provider, model)
                 File(evidence, "provider-probe.txt").writeText(probe.toString())
                 check(probe is com.hilex.provider.api.ProbeOutcome.Ok) { "Configured model probe failed: $probe" }
-                store.configureGlobal(setOf(target), wholePhone = false)
+                store.configureGlobal(emptySet(), wholePhone = true)
                 store.configureExecution(background = false, allowMoveFromMain = false)
                 c.pluginService.setEnabled(plugin.id, true)
                 val prompts =
@@ -74,7 +71,7 @@ class MobileTaskContractModelDeviceTest {
                 for ((index, prompt) in prompts.withIndex()) {
                     launch(index + 1)
                     val session = c.chatService.createSession("Synthetic contract $index", provider, model)
-                    c.pluginService.catalog.select(session, plugin.id, true)
+                    c.pluginService.selectFromUser(session, plugin.id, true)
                     c.sessionPermissionEdit.saveSessionConfig(
                         session,
                         SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -82,6 +79,7 @@ class MobileTaskContractModelDeviceTest {
                     )
                     var turn: String? = null
                     try {
+                        requireWholePhoneForMobileModel(session)
                         turn =
                             c.agentRuntime
                                 .submit(
@@ -90,27 +88,20 @@ class MobileTaskContractModelDeviceTest {
                                         ProviderId(provider),
                                         AgentMode.ACT,
                                         prompt,
-                                        budgets = TurnBudgets(maxOutputTokens = 4096),
+                                        budgets =
+                                            c.storage.sessionRunControls
+                                                .forSession(session)
+                                                ?.budgets
+                                                ?: c.runControlStore.current.budgets,
                                         clientRequestId = UUID.randomUUID().toString(),
                                         directUserRequest = true,
                                     ),
                                 ).value
-                        withTimeout(360_000) {
-                            while (c.storage.turns
-                                    .resolve(turn)
-                                    .state !in terminal
-                            ) {
-                                delay(200)
-                            }
-                        }
-                        val state =
-                            c.storage.turns
-                                .resolve(turn)
-                                .state
+                        val state = awaitModelTurnOutcome(c.storage, turn).state
                         val answer =
                             c.storage.messages
                                 .listBySession(session)
-                                .filter { it.role == "ASSISTANT" && it.kind == "TEXT" }
+                                .filter { it.turnId == turn && it.role == "ASSISTANT" && it.kind == "TEXT" }
                                 .mapNotNull(c.storage.messages::readContent)
                                 .lastOrNull()
                                 .orEmpty()
@@ -246,8 +237,4 @@ class MobileTaskContractModelDeviceTest {
                 )
             }
         }
-
-    private companion object {
-        val terminal = setOf("COMPLETED", "FAILED", "CANCELLED", "NEEDS_REVIEW", "INTERRUPTED")
-    }
 }

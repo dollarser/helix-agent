@@ -8,10 +8,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.chat.SessionInputProtocolStreams.responsesText
+import com.hilex.app.chat.SessionInputProtocolStreams.responsesTool
 import com.hilex.app.chat.SseBody
 import com.hilex.app.chat.sseResponse
-import com.hilex.app.chat.textAnswerStream
-import com.hilex.app.chat.toolCallStream
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.ui.container
 import com.hilex.core.model.AgentMode
@@ -181,48 +181,51 @@ class ResourceConsumptionDeviceTest {
                                 )
                             }
                             val body = request.body?.toString(Charsets.UTF_8).orEmpty()
-                            val generation = request.method == "POST" && request.url == BuiltInModel.GENERATION_URL
+                            val generation = request.method == "POST" && request.url == BuiltInModel.RESPONSES_URL
                             wireStages += "generation=$generation;owned=${suffix in body}"
-                            check(generation && suffix in body) { "RESOURCE_FIXTURE_UNEXPECTED_REQUEST" }
+                            check(
+                                generation && suffix in body &&
+                                    JSONObject(body).getString("model") == BuiltInModel.MODEL_ID,
+                            ) { "RESOURCE_FIXTURE_UNEXPECTED_REQUEST" }
                             requests += body
                             val stream =
                                 when (requests.size) {
                                     1 -> {
-                                        toolCallStream(
-                                            "wire-discover-web",
-                                            JSONObject.quote("tools_search"),
+                                        responsesTool(
+                                            "tools_search",
                                             """{"query":"${WebFetchTool.NAME}"}""",
+                                            "wire-discover-web",
                                         )
                                     }
 
                                     2 -> {
                                         requireExposed(body, WebFetchTool.NAME)
-                                        toolCallStream(
-                                            "wire-web",
-                                            JSONObject.quote(WebFetchTool.NAME),
+                                        responsesTool(
+                                            WebFetchTool.NAME,
                                             """{"url":"$WEB_REQUEST#ignored"}""",
+                                            "wire-web",
                                         )
                                     }
 
                                     3 -> {
-                                        toolCallStream(
-                                            "wire-discover-resource",
-                                            JSONObject.quote("tools_search"),
+                                        responsesTool(
+                                            "tools_search",
                                             """{"query":"$serverId"}""",
+                                            "wire-discover-resource",
                                         )
                                     }
 
                                     4 -> {
                                         requireExposed(body, readName)
-                                        toolCallStream(
-                                            "wire-resource",
-                                            JSONObject.quote(readName),
+                                        responsesTool(
+                                            readName,
                                             """{"uri":"$RESOURCE_URI"}""",
+                                            "wire-resource",
                                         )
                                     }
 
                                     5 -> {
-                                        textAnswerStream("SYNTHETIC_RESOURCE_END")
+                                        responsesText("SYNTHETIC_RESOURCE_END")
                                     }
 
                                     else -> {
@@ -372,7 +375,7 @@ class ResourceConsumptionDeviceTest {
         val tools = JSONObject(body).getJSONArray("tools")
         val names =
             (0 until tools.length()).map {
-                tools.getJSONObject(it).getJSONObject("function").getString("name")
+                tools.getJSONObject(it).getString("name")
             }
         check(name in names) { "RESOURCE_FIXTURE_TOOL_NOT_EXPOSED: $name" }
     }
@@ -381,15 +384,15 @@ class ResourceConsumptionDeviceTest {
         body: String,
         id: String,
     ): String {
-        val messages = JSONObject(body).getJSONArray("messages")
-        val rows = (0 until messages.length()).map { messages.getJSONObject(it) }
-        val call =
-            rows.flatMap { row ->
-                val calls = row.optJSONArray("tool_calls")
-                (0 until (calls?.length() ?: 0)).map { calls!!.getJSONObject(it).getString("id") }
-            }
-        assertTrue("Original provider call missing", id in call)
-        return rows.single { it.optString("role") == "tool" && it.optString("tool_call_id") == id }.getString("content")
+        val input = JSONObject(body).getJSONArray("input")
+        val rows = (0 until input.length()).map(input::getJSONObject)
+        val call = rows.indexOfFirst { it.optString("type") == "function_call" && it.optString("call_id") == id }
+        assertTrue("Original provider call missing", call >= 0)
+        return rows
+            .drop(call + 1)
+            .single {
+                it.optString("type") == "function_call_output" && it.optString("call_id") == id
+            }.getString("output")
     }
 
     private fun field(

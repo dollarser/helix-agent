@@ -3,9 +3,9 @@ package com.hilex.app.knowledge
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.TurnState
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.wire.OkHttpWireClient
@@ -27,10 +27,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
-/** Opt-in synthetic-only real account acceptance with a bounded generation budget. */
+/** Opt-in real account acceptance using synthetic knowledge sources. */
 class KnowledgeLiveModelDeviceTest {
     @Test
     fun liveSyntheticConversationReferencesAndSave(): Unit =
@@ -138,17 +137,7 @@ class KnowledgeLiveModelDeviceTest {
             assertEquals(0, wire.requests)
             val request = begin()
             val accepted = chat.confirmSubmission(request).await().outcome as ChatSubmissionOutcome.Accepted
-            withTimeout(90_000) {
-                while (!TurnState
-                        .valueOf(
-                            container.storage.turns
-                                .resolve(accepted.turnId)
-                                .state,
-                        ).isTerminal
-                ) {
-                    delay(50)
-                }
-            }
+            awaitModelTurnOutcome(container.storage, accepted.turnId)
             val reply =
                 container.storage.messages.byTurn(accepted.turnId).last {
                     it.role == "ASSISTANT" &&
@@ -229,17 +218,7 @@ class KnowledgeLiveModelDeviceTest {
                     } else {
                         outcome as ChatSubmissionOutcome.Accepted
                     }
-                withTimeout(90_000) {
-                    while (!TurnState
-                            .valueOf(
-                                c.storage.turns
-                                    .resolve(accepted.turnId)
-                                    .state,
-                            ).isTerminal
-                    ) {
-                        delay(50)
-                    }
-                }
+                awaitModelTurnOutcome(c.storage, accepted.turnId)
                 assertEquals(
                     "COMPLETED",
                     c.storage.turns
@@ -355,17 +334,7 @@ class KnowledgeLiveModelDeviceTest {
                 )
             assertTrue(chat.sendSubmission(request).await().outcome is ChatSubmissionOutcome.PendingConfirmation)
             val accepted = chat.confirmSubmission(request).await().outcome as ChatSubmissionOutcome.Accepted
-            withTimeout(90_000) {
-                while (!TurnState
-                        .valueOf(
-                            c.storage.turns
-                                .resolve(accepted.turnId)
-                                .state,
-                        ).isTerminal
-                ) {
-                    delay(50)
-                }
-            }
+            awaitModelTurnOutcome(c.storage, accepted.turnId)
             assertEquals(
                 "COMPLETED",
                 c.storage.turns
@@ -396,17 +365,7 @@ class KnowledgeLiveModelDeviceTest {
                 } else {
                     followupResult as ChatSubmissionOutcome.Accepted
                 }
-            withTimeout(90_000) {
-                while (!TurnState
-                        .valueOf(
-                            c.storage.turns
-                                .resolve(followupAccepted.turnId)
-                                .state,
-                        ).isTerminal
-                ) {
-                    delay(50)
-                }
-            }
+            awaitModelTurnOutcome(c.storage, followupAccepted.turnId)
             assertEquals(
                 "COMPLETED",
                 c.storage.turns
@@ -507,9 +466,11 @@ private class KnowledgeLiveWire(
     }
 
     override suspend fun open(request: WireRequest): WireResponse {
-        if (request.method == "POST" && request.url == BuiltInModel.GENERATION_URL) {
-            if (++requests > 10) throw IOException("Synthetic acceptance request budget exhausted")
+        if (request.method == "POST") {
+            require(request.url == BuiltInModel.RESPONSES_URL)
+            requests++
             val body = requireNotNull(request.body).toString(Charsets.UTF_8)
+            require(org.json.JSONObject(body).getString("model") == BuiltInModel.MODEL_ID)
             observeTitle?.invoke(body)
             if (requests == 1) {
                 conversationMetadataOnly = body.contains("helix://conversation-reference/") &&

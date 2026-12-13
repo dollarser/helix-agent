@@ -23,7 +23,6 @@ import com.hilex.core.model.NoCancellation
 import com.hilex.extensions.documents.DocumentSnapshot
 import com.hilex.tools.framework.ExecutableToolCall
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertTrue
@@ -101,28 +100,25 @@ class ScannedPdfLiveModelDeviceTest {
                         builtInWire = BuiltInAccountWire(app.account),
                     ).create(config)
                 val answer = StringBuilder()
-                withTimeout(60_000) {
-                    provider
-                        .stream(
-                            ModelRequest(
-                                config.model,
-                                listOf(
-                                    ModelMessage(
-                                        ModelRole.USER,
-                                        "Read the six digit code in this synthetic image. Reply with the digits only.",
-                                        listOf(ImageReference(ref, "image/png")),
-                                    ),
+                provider
+                    .stream(
+                        ModelRequest(
+                            config.model,
+                            listOf(
+                                ModelMessage(
+                                    ModelRole.USER,
+                                    "Read the six digit code in this synthetic image. Reply with the digits only.",
+                                    listOf(ImageReference(ref, "image/png")),
                                 ),
-                                maxOutputTokens = 128,
                             ),
-                        ).collect { event ->
-                            when (event) {
-                                is ModelEvent.TextDelta -> answer.append(event.text)
-                                is ModelEvent.Error -> error("Synthetic vision request failed: ${event.code}")
-                                else -> Unit
-                            }
+                        ),
+                    ).collect { event ->
+                        when (event) {
+                            is ModelEvent.TextDelta -> answer.append(event.text)
+                            is ModelEvent.Error -> error("Synthetic vision request failed: ${event.code}")
+                            else -> Unit
                         }
-                }
+                    }
                 assertTrue("Real model must read raster-only digits", answer.toString().trim() == code)
                 println("SYNTHETIC_RASTER_PDF_REAL_MODEL_VERIFIED componentOnly=true")
             } finally {

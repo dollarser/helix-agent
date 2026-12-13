@@ -7,8 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.audit.dispatchLog
 import com.hilex.core.model.ToolDispatchOutcome
-import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.JsonObject
@@ -136,6 +134,17 @@ class MobileWaitScopeDeviceTest {
             assertTrue(targets.all { it.isNotBlank() })
             assertEquals(2, targets.distinct().size)
 
+            val partialName = fixture.json("""{"text":"Wait duplicate","match":"contains"}""")
+            val found = session.output("ui_find", partialName)
+            val waited = session.output("ui_wait", partialName)
+            for (observation in listOf(found, waited)) {
+                assertEquals(2, observation.getValue("matchCount").jsonPrimitive.int)
+                assertFalse(observation.getValue("truncated").jsonPrimitive.boolean)
+                assertFalse(observation.containsKey("suggestedClickToken"))
+            }
+            assertEquals(found.getValue("actionHint"), waited.getValue("actionHint"))
+            assertWaitSchema(waited)
+
             fun waitForPackage(packageName: String) =
                 session.output(
                     "ui_wait",
@@ -260,8 +269,19 @@ class MobileWaitScopeDeviceTest {
         verify: (MobileInteractionSession, JSONObject) -> Unit,
     ) {
         require(InstrumentationRegistry.getArguments().getString("helixWaitScope") == "true")
-        val center = AutomationPermissionCenter(app)
-        fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
+        OwnedAccessibilityBackend(app).use { backend ->
+            kotlinx.coroutines.runBlocking {
+                app.runtimeRecoveryReady.await()
+                backend.connectForMobileTools()
+            }
+            verifyWaitFixture(name, verify)
+        }
+    }
+
+    private fun verifyWaitFixture(
+        name: String,
+        verify: (MobileInteractionSession, JSONObject) -> Unit,
+    ) {
         val evidence = JSONObject()
         try {
             MobileInteractionSession(app, setOf(target)).use { session ->

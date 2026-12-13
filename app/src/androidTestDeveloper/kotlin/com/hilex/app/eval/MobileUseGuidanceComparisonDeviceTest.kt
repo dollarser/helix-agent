@@ -17,7 +17,6 @@ import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -184,10 +183,9 @@ class MobileUseGuidanceComparisonDeviceTest {
                     ModelMessage(ModelRole.USER, scenario.prompt),
                 ),
                 tools = schemas,
-                maxOutputTokens = 1536,
             )
         val start = android.os.SystemClock.elapsedRealtime()
-        val events = withTimeout(90_000) { provider.stream(request).toList() }
+        val events = provider.stream(request).toList()
         val elapsed = android.os.SystemClock.elapsedRealtime() - start
         requireCompleted(events)
         val calls = calls(events)

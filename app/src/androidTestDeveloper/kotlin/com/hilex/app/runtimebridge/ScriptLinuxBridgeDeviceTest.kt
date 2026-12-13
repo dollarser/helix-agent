@@ -30,7 +30,7 @@ import java.util.UUID
 class ScriptLinuxBridgeDeviceTest {
     @Suppress("LongMethod") // One original task owns settings, imports, resources and cleanup throughout the journey.
     @Test
-    fun pythonNodeAndPinnedSkillsUseOriginalWorkspaceAndPersistDelegatedCalls() {
+    fun pythonNodeAndOwnerBoundSkillsUseOriginalWorkspaceAndPersistDelegatedCalls() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val container = app.appContainer
         val storage = container.storage
@@ -47,6 +47,9 @@ class ScriptLinuxBridgeDeviceTest {
         val workspace = File(app.filesDir, "workspaces/app/$cwd").apply { mkdirs() }
         val source = File(app.cacheDir, name).apply { mkdirs() }
         val keys = mutableListOf<SkillKey>()
+        val otherOwner = "bridge-$identity"
+        val publicationId = UUID.randomUUID().toString()
+        val otherOwnerDirectory = File(app.filesDir, "skills/snapshots/.packages/$otherOwner")
         val now = System.currentTimeMillis()
         storage.sessions.create(session, "Synthetic script Linux", null, null, now)
         storage.turns.start(session, session, now)
@@ -109,12 +112,15 @@ class ScriptLinuxBridgeDeviceTest {
 
             File(source, "scripts/run.py").writeText("print('OTHER_COPY')")
             val otherSnapshot =
-                container.skillImportService.commit(
+                container.skillImportService.preparePlugin(
                     container.skillImportService.stageDirectory(source.toPath()),
                     File(app.filesDir, "skills/snapshots").toPath(),
+                    otherOwner,
+                    publicationId,
                 )
-            val other = container.skillRepository.registerSnapshot(otherSnapshot).also(keys::add)
-            container.skillRepository.setEnabled(other, true, SkillEnablementScope.SESSION, session)
+            container.skillRepository.replacePluginSkills(otherOwner, publicationId, listOf(name))
+            val other = SkillKey(otherSnapshot.source, name, otherOwner).also(keys::add)
+            assertFalse(other == key)
             val descriptor =
                 container.toolPipeline.registry
                     .all()
@@ -209,7 +215,9 @@ class ScriptLinuxBridgeDeviceTest {
         } finally {
             settings.setEnabled(enabled)
             storage.deleteSessionPermanently(session)
-            keys.forEach(container.skillRepository::removePermanentlyForPrivacy)
+            container.skillRepository.replacePluginSkills(otherOwner, publicationId, emptyList())
+            otherOwnerDirectory.deleteRecursively()
+            keys.filter { it.ownerId.isEmpty() }.forEach(container.skillRepository::removePermanentlyForPrivacy)
             source.deleteRecursively()
             workspace.deleteRecursively()
         }

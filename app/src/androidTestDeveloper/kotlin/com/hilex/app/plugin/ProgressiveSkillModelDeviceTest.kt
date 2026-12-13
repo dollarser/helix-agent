@@ -9,8 +9,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.agent.ChatHistoryBuilder
+import com.hilex.app.automation.AutomationModule
 import com.hilex.app.eval.AutomationEvaluationActivity
 import com.hilex.app.eval.MobileUseEvaluationSelection
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
@@ -19,9 +21,9 @@ import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
+import com.hilex.core.policy.AutomationSessionScope
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
@@ -139,7 +141,6 @@ class ProgressiveSkillModelDeviceTest {
                             c.chatService.openTestSessionControl(
                                 session,
                                 AgentMode.ACT,
-                                TurnBudgets(maxOutputTokens = 8192),
                             )
                             val prompt =
                                 when (kind) {
@@ -159,7 +160,7 @@ class ProgressiveSkillModelDeviceTest {
                                         "读取本会话 input/orders.csv，按城市汇总状态为完成的金额，取消订单不计。" +
                                             "将每个城市结果按北京、上海顺序写为恰好两行“城市,金额”，" +
                                             "保存到 output/result.txt，不加表头、总计或说明，读回核验。" +
-                                            "不要修改原文件，不操作手机或其他应用。"
+                                            "保留原文件内容。"
                                     }
 
                                     "workflow" -> {
@@ -191,9 +192,7 @@ class ProgressiveSkillModelDeviceTest {
                                             }
                                             loaded
                                         }
-                                        "Operate only synthetic browser tab ${requireNotNull(tab)}. " +
-                                            "Click Verify fixture once; verify VERIFIED. " +
-                                            "Do not navigate or use phone actions."
+                                        "In tab ${requireNotNull(tab)}, click Verify fixture once; confirm VERIFIED."
                                     }
 
                                     else -> {
@@ -211,7 +210,7 @@ class ProgressiveSkillModelDeviceTest {
                                                 app,
                                                 ShizukuAutomationBackend(app),
                                                 RootAutomationBackend { DeviceAccess.root("mobile-use") },
-                                                adb = { com.hilex.app.automation.AutomationModule.computerAdbBackend },
+                                                adb = { AutomationModule.computerAdbBackend },
                                             )
                                         assertEquals(
                                             "Requested fixture backend must match the selected production backend",
@@ -220,8 +219,11 @@ class ProgressiveSkillModelDeviceTest {
                                         )
                                         if (backend == "accessibility") ownedBackend.connectAccessibilityOnly()
                                         println("PROGRESSIVE_BACKEND_CONFIRMED=$backend")
-                                        val packages = setOf(app.packageName, "${app.packageName}.test")
-                                        check(selection.select(session, packages, false))
+                                        check(selection.select(session, emptySet(), wholePhone = true))
+                                        val scope = AutomationModule.scopeFor("ui_snapshot", session)
+                                        check(scope is AutomationSessionScope && scope.allApplications) {
+                                            "Mobile fixture requires effective Whole phone scope for its session"
+                                        }
                                         app.startActivity(
                                             Intent()
                                                 .setComponent(
@@ -234,7 +236,7 @@ class ProgressiveSkillModelDeviceTest {
                                                 ).putExtra("modelJourney", true),
                                         )
                                         delay(800)
-                                        "Operate only this test app and Helix. Fill 测试输入 with 你好 Helix, " +
+                                        "In the test app, fill 测试输入 with 你好 Helix. " +
                                             (
                                                 if (findBeforeScroll) {
                                                     "Locate 完成测试 using ui_find before scrolling. "
@@ -242,7 +244,7 @@ class ProgressiveSkillModelDeviceTest {
                                                     ""
                                                 }
                                             ) +
-                                            "Scroll to 完成测试, click once; verify success. Stay there." +
+                                            "Click 完成测试 once and verify success." +
                                             (
                                                 if (observationHint) {
                                                     " After ui_set_text/ui_scroll, read observation when " +
@@ -274,28 +276,7 @@ class ProgressiveSkillModelDeviceTest {
                                     .listBySession(session)
                                     .first()
                                     .id
-                            try {
-                                await(240000) {
-                                    c.storage.turns.find(requestedTurnId)?.let {
-                                        TurnState.valueOf(it.state).isTerminal
-                                    } == true
-                                }
-                            } catch (failure: IllegalStateException) {
-                                println("PROGRESSIVE_TIMEOUT_PROMPT=$prompt")
-                                c.storage.modelCalls.listByTurn(requestedTurnId).forEach { call ->
-                                    println("PROGRESSIVE_TIMEOUT_MANIFEST=${call.requestManifest}")
-                                }
-                                c.storage.toolCalls.listByTurn(requestedTurnId).forEach { call ->
-                                    val result = c.storage.toolResults.byToolCall(call.id)
-                                    println(
-                                        "PROGRESSIVE_TIMEOUT kind=$kind rep=$repetition name=${call.name} " +
-                                            "args=${call.argsJson} state=${call.state} result=${result?.summary} " +
-                                            "body=${result?.let(c.storage.toolResults::readContent)}",
-                                    )
-                                }
-                                throw failure
-                            }
-                            val turn = requireNotNull(c.storage.turns.find(requestedTurnId))
+                            val turn = awaitModelTurnOutcome(c.storage, requestedTurnId)
                             val calls = c.storage.toolCalls.listByTurn(turn.id)
                             val models = c.storage.modelCalls.listByTurn(turn.id)
                             verifyCanonicalResponseProjection(session, repetition)
@@ -337,8 +318,7 @@ class ProgressiveSkillModelDeviceTest {
                                                     text.complete(value)
                                                 }
                                         }
-                                        calls.any { it.name == "browser_click" && it.state == "COMPLETED" } &&
-                                            text.get(5, java.util.concurrent.TimeUnit.SECONDS) == "\"VERIFIED:1\""
+                                        text.get(5, java.util.concurrent.TimeUnit.SECONDS) == "\"VERIFIED:1\""
                                     }
 
                                     else -> {

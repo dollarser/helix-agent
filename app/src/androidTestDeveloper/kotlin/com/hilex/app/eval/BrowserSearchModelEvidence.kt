@@ -1,5 +1,7 @@
 package com.hilex.app.eval
 
+import com.hilex.core.model.ModelEvent
+import com.hilex.provider.openai.responses.ResponsesStreamDecoder
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -57,7 +59,7 @@ private data class SourceCall(
     val id: String = saved.getString("callId")
     val name: String = saved.getString("name")
     val args: JSONObject = saved.getJSONObject("args")
-    val payload: JSONObject = JSONObject(saved.getString("result"))
+    val payload: JSONObject by lazy { JSONObject(saved.getString("result")) }
     val ref: String = saved.getString("turnId") + "/" + saved.getString("id")
 }
 
@@ -87,7 +89,7 @@ private class BrowserSourceEvidence(
     private val wireIds: Map<String, String> =
         requests
             .flatMap { request ->
-                request.getJSONArray("messages").objects().filter { it.optString("role") == "tool" }
+                observedMessages(request).objects().filter { it.optString("role") == "tool" }
             }.filter { deliveryReference(it).isNotEmpty() && it.optString("tool_call_id").isNotEmpty() }
             .groupBy { deliveryReference(it) }
             .mapNotNull { (reference, messages) ->
@@ -322,14 +324,14 @@ private class BrowserSourceEvidence(
         val delivered = deliveryFirstSeen(call)
         val hasDelivery =
             requests.any { request ->
-                request.getJSONArray("messages").objects().any { deliveryReference(it) == call.ref }
+                observedMessages(request).objects().any { deliveryReference(it) == call.ref }
             }
         return if (delivered >= 0 || !unknownClick(call.saved) || hasDelivery) delivered else durableFirstSeen(call)
     }
 
     private fun deliveryFirstSeen(call: SourceCall): Int =
         requests.indexOfFirst { request ->
-            request.getJSONArray("messages").objects().any { message ->
+            observedMessages(request).objects().any { message ->
                 message.optString("role") == "assistant" &&
                     message.optJSONArray("tool_calls").objects().any { wire ->
                         val function = wire.optJSONObject("function")
@@ -381,6 +383,21 @@ private class BrowserSourceEvidence(
         if (!metadata.isFile || !stream.isFile) return emptyList()
         val capture = JSONObject(metadata.readText())
         if (!capture.optBoolean("completeObservedDelivery") || capture.optBoolean("captureClipped")) return emptyList()
+        if (requests[index].has("input")) {
+            val events = capturedResponseEvents(stream, "tool_calls")
+            return events.filterIsInstance<ModelEvent.ToolCallStarted>().map { call ->
+                JSONObject()
+                    .put("id", call.id.value)
+                    .put("name", call.name)
+                    .put(
+                        "arguments",
+                        events
+                            .filterIsInstance<ModelEvent.ToolArgumentsDelta>()
+                            .filter { it.index == call.index }
+                            .joinToString("") { it.jsonFragment },
+                    )
+            }
+        }
         val choices =
             stream
                 .readLines()
@@ -433,7 +450,7 @@ private class BrowserSourceEvidence(
                 }.associateBy { wireIds[it.ref] }
         return requests.indices.firstOrNull { index ->
             index >= firstSeen(source) && firstSeen(source) >= 0 &&
-                requests[index].getJSONArray("messages").objects().any { message ->
+                observedMessages(requests[index]).objects().any { message ->
                     val call = eligible[message.optString("tool_call_id")]
                     message.optString("role") == "tool" && call != null && deliveryReference(message) == call.ref &&
                         firstSeen(call) in 0..index &&
@@ -458,18 +475,38 @@ private class BrowserSourceEvidence(
         source: String,
     ): Boolean = source in text && SOURCE_QUOTE in text && ("文档" in text || "documentation" in text.lowercase())
 
+    private fun capturedResponseEvents(
+        stream: File,
+        reason: String,
+    ): List<ModelEvent> {
+        val decoder = ResponsesStreamDecoder()
+        val events = decoder.feed(stream.readBytes()) + decoder.finish()
+        return events
+            .takeIf {
+                decoder.failure == null &&
+                    it.filterIsInstance<ModelEvent.Completed>().singleOrNull()?.finishReason == reason
+            }.orEmpty()
+    }
+
     private fun capturedAnswer(): Pair<JSONObject, String>? {
         val last = requests.lastIndex
         val metadata = File(directory, "response-$last.json")
         val stream = File(directory, "response-$last.sse.txt")
         if (!metadata.isFile || !stream.isFile) return null
         val text =
-            stream
-                .readLines()
-                .filter { it.startsWith("data: ") && it != "data: [DONE]" }
-                .map { JSONObject(it.removePrefix("data: ")) }
-                .flatMap { it.optJSONArray("choices").objects() }
-                .joinToString("") { it.optJSONObject("delta")?.optString("content").orEmpty() }
+            if (requests[last].has("input")) {
+                capturedResponseEvents(
+                    stream,
+                    "stop",
+                ).filterIsInstance<ModelEvent.TextDelta>().joinToString("") { it.text }
+            } else {
+                stream
+                    .readLines()
+                    .filter { it.startsWith("data: ") && it != "data: [DONE]" }
+                    .map { JSONObject(it.removePrefix("data: ")) }
+                    .flatMap { it.optJSONArray("choices").objects() }
+                    .joinToString("") { it.optJSONObject("delta")?.optString("content").orEmpty() }
+            }
         return JSONObject(metadata.readText()) to text
     }
 }
@@ -506,6 +543,8 @@ internal fun exerciseBrowserSearchEvidenceVerifier() {
     try {
         val fixture = BrowserEvidenceFixture(directory)
         fixture.baseline()
+        check(verifyBrowserSearchModelEvidence(directory))
+        fixture.baseline(withPlainTextTool = true)
         check(verifyBrowserSearchModelEvidence(directory))
         fixture.paginated()
         check(verifyBrowserSearchModelEvidence(directory))
@@ -584,6 +623,7 @@ private class BrowserEvidenceFixture(
         open: Boolean = false,
         bodyTab: String = "tab",
         interveningNavigation: Boolean = false,
+        withPlainTextTool: Boolean = false,
     ) {
         val answer = "$finalSource 文档 $SOURCE_QUOTE"
         directory.listFiles().orEmpty().forEach { check(it.delete()) }
@@ -644,16 +684,16 @@ private class BrowserEvidenceFixture(
                 JSONObject().put("status", "started").put("url", "https://example.com/"),
             )
         val calls =
-            if (interveningNavigation) {
-                listOf(
-                    search,
-                    page,
-                    nav,
-                    intervening,
-                    body,
-                )
-            } else {
-                listOf(search, page, nav, body)
+            buildList {
+                if (withPlainTextTool) {
+                    val readArgs = JSONObject().put("path", "note.txt")
+                    add(tool("read", "read", readArgs, JSONObject()).put("result", "plain text"))
+                }
+                add(search)
+                add(page)
+                add(nav)
+                if (interveningNavigation) add(intervening)
+                add(body)
             }
         val result =
             JSONObject()

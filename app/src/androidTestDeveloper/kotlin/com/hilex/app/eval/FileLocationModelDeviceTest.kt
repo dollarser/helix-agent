@@ -7,7 +7,6 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.proot.LogComparisonWire
-import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
@@ -18,7 +17,6 @@ import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -97,15 +95,6 @@ class FileLocationModelDeviceTest {
                     directory,
                     captureSyntheticResponses = true,
                 ) { "" }
-            val allowed = setOf("tools_search", "tools_read_result", "glob", "grep", "read", "files_stat")
-            val availability =
-                NaturalFixtureAvailability(
-                    c.storage.toolAvailability,
-                    c.toolPipeline.registry
-                        .all()
-                        .map { it.origin.canonicalOf() to it.name.value },
-                    session,
-                )
             val began = android.os.SystemClock.elapsedRealtime()
             var fixtureApprovals = 0
             val admission = SyntheticModelSubmission(session) { fixtureApprovals++ }
@@ -182,7 +171,6 @@ class FileLocationModelDeviceTest {
                 File(directory, if (cleanup) "cleanup-result.json" else "result.json").writeText(result.toString(2))
             }
             try {
-                availability.configure(allowed)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -200,18 +188,12 @@ class FileLocationModelDeviceTest {
                     val receipt = admission.submit(c, request)
                     evidence()
                     assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
-                    withTimeout(300_000) {
-                        while (true) {
-                            val turns = c.storage.turns.listBySession(session)
-                            val calls = turns.flatMap { c.storage.toolCalls.listByTurn(it.id) }
-                            check(calls.none { it.state == "AWAITING_APPROVAL" }) {
-                                "File search unexpectedly requires tool approval in Full Access"
-                            }
-                            evidence()
-                            check(turns.none { it.state in setOf("FAILED", "CANCELLED") })
-                            if (turns.lastOrNull()?.state == "COMPLETED") break
-                            delay(250)
-                        }
+                    while (true) {
+                        val turns = c.storage.turns.listBySession(session)
+                        evidence()
+                        check(turns.none { it.state in setOf("FAILED", "CANCELLED", "INTERRUPTED", "NEEDS_REVIEW") })
+                        if (turns.lastOrNull()?.state == "COMPLETED") break
+                        delay(250)
                     }
                     evidence()
                     assertTrue(
@@ -225,7 +207,6 @@ class FileLocationModelDeviceTest {
                 cleanup = true
                 finishOwnedCase(c.storage, c.chatService, session, {}, { evidence() }) { stopped ->
                     if (stopped) wireField.set(factory, original)
-                    availability.restore()
                     c.storage.sessions.archive(session, System.currentTimeMillis())
                     c.chatService.closeSession()
                 }

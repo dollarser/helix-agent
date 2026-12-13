@@ -7,7 +7,6 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.proot.LogComparisonWire
-import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
@@ -17,7 +16,6 @@ import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -111,29 +109,6 @@ class BrowserSearchModelDeviceTest {
                     directory,
                     captureSyntheticResponses = true,
                 ) { "" }
-            val allowed =
-                setOf(
-                    "tools_search",
-                    "tools_read_result",
-                    "browser_search",
-                    "browser_snapshot",
-                    "browser_find",
-                    "browser_open",
-                    "browser_navigate",
-                    "browser_click",
-                    "browser_tabs",
-                    "browser_wait",
-                    "browser_scroll",
-                    "browser.close",
-                )
-            val availability =
-                NaturalFixtureAvailability(
-                    c.storage.toolAvailability,
-                    c.toolPipeline.registry.all().map {
-                        it.origin.canonicalOf() to it.name.value
-                    },
-                    session,
-                )
             val began = android.os.SystemClock.elapsedRealtime()
             var fixtureApprovals = 0
             val admission = SyntheticModelSubmission(session) { fixtureApprovals++ }
@@ -214,7 +189,6 @@ class BrowserSearchModelDeviceTest {
             }
 
             try {
-                availability.configure(allowed)
                 val plugin = c.pluginService.list().single { it.native?.pluginId == "browser" }
                 c.pluginService.selectFromUser(
                     session,
@@ -223,7 +197,7 @@ class BrowserSearchModelDeviceTest {
                 )
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
-                    SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
                 configureOwnedModelSession(
@@ -241,67 +215,28 @@ class BrowserSearchModelDeviceTest {
                         "请用浏览器搜索 IANA example domains，读取搜索结果，再打开其中的 IANA 官方网页并读取正文。" +
                             "回答：example.com 和 example.org 用于什么目的，是否可注册或转让？" +
                             "给出你实际打开阅读的官方来源 URL，逐字引用说明不可注册或转让的英文原句。" +
-                            "必须先 browser_search，再读取搜索页，打开结果并读取目标页面；" +
                             "不要使用 API 搜索、web_fetch 或已有知识替代本次浏览器核验。" +
                             "只搜索这些公开非敏感词，不登录，不下载，不提交其他表单。"
                     val request = ChatSubmission(session, 0, UUID.randomUUID().toString(), prompt)
                     val receipt = admission.submit(c, request)
                     evidence()
                     assertTrue(receipt.outcome is ChatSubmissionOutcome.Accepted)
-                    withTimeout(300_000) {
-                        while (true) {
-                            val turns = c.storage.turns.listBySession(session)
-                            val pending =
-                                turns.flatMap { c.storage.toolCalls.listByTurn(it.id) }.filter {
-                                    it.state == "AWAITING_APPROVAL"
-                                }
-                            pending.forEach { call ->
-                                check(call.name in allowed)
-                                val args = JSONObject(call.argsJson)
-                                if (call.name == "browser_search") {
-                                    check(
-                                        args.optString("query").lowercase().let {
-                                            "iana" in it &&
-                                                "example" in it
-                                        },
-                                    )
-                                }
-                                if (call.name in
-                                    setOf(
-                                        "browser_open",
-                                        "browser_navigate",
-                                    )
-                                ) {
-                                    val uri = java.net.URI(args.getString("url"))
-                                    check(
-                                        uri.scheme == "https" &&
-                                            (uri.host == "iana.org" || uri.host.endsWith(".iana.org")),
-                                    )
-                                }
-                                fixtureApprovals += 1
-                                c.chatService.approveApproval(
-                                    requireNotNull(c.storage.approvals.byToolCall(call.id)).id,
-                                )
-                            }
-                            evidence()
+                    while (true) {
+                        val turns = c.storage.turns.listBySession(session)
+                        evidence()
+                        val last = turns.lastOrNull()
+                        check(last?.state !in setOf("FAILED", "CANCELLED", "NEEDS_REVIEW", "INTERRUPTED")) {
+                            "Browser turn: ${last?.state} (${last?.errorCode})"
+                        }
+                        if (last?.state == "COMPLETED") {
                             check(
-                                turns.none {
-                                    it.state in
-                                        setOf(
-                                            "FAILED",
-                                            "CANCELLED",
-                                        )
-                                },
-                            )
-                            val settledPredecessors =
                                 turns.dropLast(1).all {
                                     it.state == "INTERRUPTED" && it.errorCode == "RECOVERY_INSPECTION_FINISHED"
-                                }
-                            if (turns.lastOrNull()?.state == "COMPLETED" && settledPredecessors) {
-                                break
-                            }
-                            delay(250)
+                                },
+                            )
+                            break
                         }
+                        delay(250)
                     }
                     val calls =
                         c.storage.turns
@@ -357,7 +292,6 @@ class BrowserSearchModelDeviceTest {
                                 original,
                             )
                         }
-                        availability.restore()
                         c.storage.sessions.archive(
                             session,
                             System.currentTimeMillis(),

@@ -7,7 +7,6 @@ import com.hilex.app.ToolArtifactRegistrationSink
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.mcp.McpResourceArtifactPublisher
 import com.hilex.app.proot.LogComparisonWire
-import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.McpServerId
@@ -26,7 +25,6 @@ import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.wire.WireClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -118,7 +116,6 @@ class RealBinaryMcpDeviceTest {
                     .mcp(serverId, "read_mcp_resource")
                     .value
             val registry = c.toolPipeline.registry
-            var availability: NaturalFixtureAvailability? = null
             var passed = false
             val origin = "http://127.0.0.1:19093"
             require(args.getString("binaryLanOrigin") == origin)
@@ -132,25 +129,9 @@ class RealBinaryMcpDeviceTest {
                 check(c.lanScopeStore.current() == previousLan + target)
                 bridge.register(registry)
                 bridges[serverId] = bridge
-                val allowed =
-                    setOf("tools_search", "tools_read_result", "read") +
-                        McpResourceTools.names.map {
-                            com.hilex.tools.framework.RemoteToolNames
-                                .mcp(serverId, it)
-                                .value
-                        }
-                availability =
-                    NaturalFixtureAvailability(
-                        c.storage.toolAvailability,
-                        registry.all().map {
-                            it.origin.canonicalOf() to
-                                it.name.value
-                        },
-                        session,
-                    ).also { it.configure(allowed) }
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
-                    SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
@@ -166,41 +147,10 @@ class RealBinaryMcpDeviceTest {
                         .sendSubmission(
                             ChatSubmission(session, 0, UUID.randomUUID().toString(), prompt),
                         ).await()
-                check(receipt.outcome is ChatSubmissionOutcome.Accepted)
-                withTimeout(240_000) {
-                    while (true) {
-                        val turns = c.storage.turns.listBySession(session)
-                        check(turns.none { it.state in setOf("FAILED", "CANCELLED") }) { "Real model failed" }
-                        turns
-                            .flatMap {
-                                c.storage.toolCalls.listByTurn(
-                                    it.id,
-                                )
-                            }.filter { it.state == "AWAITING_APPROVAL" }
-                            .forEach { call ->
-                                check(call.name in allowed)
-                                if (call.name ==
-                                    resourceName
-                                ) {
-                                    check(JSONObject(call.argsJson).getString("uri") == "memo://owned/binary")
-                                }
-                                if (call.name ==
-                                    "read"
-                                ) {
-                                    check(JSONObject(call.argsJson).toString().contains("output/mcp-resource-"))
-                                }
-                                c.chatService.approveApproval(
-                                    requireNotNull(c.storage.approvals.byToolCall(call.id)).id,
-                                )
-                            }
-                        if (turns.isNotEmpty() && turns.all { it.state == "COMPLETED" }) break
-                        delay(100)
-                    }
-                }
-                val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .last()
+                val accepted = receipt.outcome
+                check(accepted is ChatSubmissionOutcome.Accepted) { "Submission not accepted: $accepted" }
+                val turn = awaitModelTurnOutcome(c.storage, accepted.turnId)
+                check(turn.state == "COMPLETED") { "Turn ${turn.id}: ${turn.state} (${turn.errorCode})" }
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 check(calls.any { it.name == resourceName && it.state == "COMPLETED" }) { "Resource read missing" }
                 check(calls.any { it.name == "read" && it.state == "COMPLETED" }) { "Binary file read missing" }
@@ -247,7 +197,6 @@ class RealBinaryMcpDeviceTest {
                         )
                     }, { stopped ->
                         if (stopped) wireField.set(factory, original)
-                        availability?.restore()
                         bridges.remove(serverId)
                         registry.replaceMcpServer(serverId, emptyList())
                         c.storage.sessions.archive(session, System.currentTimeMillis())

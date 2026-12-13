@@ -51,9 +51,9 @@ class SkillToolsDeviceTest {
             val snapshot = container.skillImportService.commit(staged, installedRoot)
             val installed = container.skillRepository.registerSnapshot(snapshot)
             key = installed
-            verifyToolLifecycle(container, installed.source.name, installed.name, installed.snapshotHash)
+            verifyToolLifecycle(container, installed.source.name, installed.name)
             assertFalse(Files.exists(snapshot.directory))
-            assertRecoverableCopy(app.filesDir.toPath().resolve("skills/trash"), "$name-${installed.snapshotHash}-")
+            assertRecoverableCopy(app.filesDir.toPath().resolve("skills/trash"), "$name-")
         } finally {
             try {
                 cleanupInstalledFixture(
@@ -77,7 +77,12 @@ class SkillToolsDeviceTest {
             assertTrue(
                 "Removal must really retain a recoverable copy",
                 paths.anyMatch {
-                    it.fileName.toString().startsWith(prefix) && Files.isRegularFile(it.resolve("SKILL.md"))
+                    it.fileName.toString().startsWith(prefix) &&
+                        Files.walk(it).use { retained ->
+                            retained.anyMatch { file ->
+                                file.fileName.toString() == "SKILL.md" && Files.isRegularFile(file)
+                            }
+                        }
                 },
             )
         }
@@ -130,15 +135,12 @@ class SkillToolsDeviceTest {
         container: AppContainer,
         source: String,
         name: String,
-        snapshotHash: String,
     ) {
         val firstPage = execute(container, SkillTools.LIST, "{\"limit\":2}")
         assertEquals(2, firstPage.getValue("entries").jsonArray.size)
         assertEquals("false", firstPage.getValue("eof").jsonPrimitive.content)
 
-        val keyArgs =
-            "\"source\":\"$source\",\"name\":\"$name\"," +
-                "\"snapshotHash\":\"$snapshotHash\""
+        val keyArgs = "\"source\":\"$source\",\"name\":\"$name\""
         execute(
             container,
             SkillTools.ENABLE,
@@ -161,7 +163,7 @@ class SkillToolsDeviceTest {
         val resource =
             execute(
                 container,
-                SkillTools.READ_RESOURCE,
+                SkillTools.READ,
                 "{$keyArgs,\"path\":\"references/guide.txt\"}",
             )
         assertEquals("device guide", resource.getValue("content").jsonPrimitive.content)

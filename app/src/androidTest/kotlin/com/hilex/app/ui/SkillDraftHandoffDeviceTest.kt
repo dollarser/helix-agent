@@ -39,7 +39,6 @@ class SkillDraftHandoffDeviceTest {
                     InputSkillActivation(
                         prepared.key.source.name,
                         prepared.key.name,
-                        prepared.key.snapshotHash,
                         prepared.arguments,
                         prepared.key.ownerId,
                     )
@@ -48,7 +47,7 @@ class SkillDraftHandoffDeviceTest {
                 assertEquals(original.text, first.text)
                 assertEquals(original.attachmentIds, first.attachmentIds)
                 assertEquals(1, first.skillActivations.size)
-                assertEquals(row.key.snapshotHash, first.skillActivations.single().snapshotHash)
+                assertEquals(activation, first.skillActivations.single())
                 assertEquals(row.key.ownerId, first.skillActivations.single().ownerId)
                 assertTrue(first.revision > original.revision)
                 assertTrue(service.stageSkillActivation(id, activation.copy(arguments = "参数二")).await())
@@ -57,13 +56,13 @@ class SkillDraftHandoffDeviceTest {
                 assertEquals("参数二", next.skillActivations.single().arguments)
                 assertFalse(service.stageSkillActivation("wrong-$id", activation).await())
                 assertEquals(next, service.loadComposerDraft(id))
-                val older = activation.copy(snapshotHash = "b".repeat(64))
+                val otherOwner = activation.copy(ownerId = "another-owner")
                 val blank =
                     next.copy(
                         text = "",
                         revision = next.revision + 1,
                         clientRequestId = UUID.randomUUID().toString(),
-                        skillActivations = listOf(older, activation),
+                        skillActivations = listOf(otherOwner, activation),
                     )
                 assertTrue(service.saveComposerDraft(blank))
                 assertEquals(

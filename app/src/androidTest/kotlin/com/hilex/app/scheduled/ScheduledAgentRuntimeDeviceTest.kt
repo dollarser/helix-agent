@@ -1,9 +1,9 @@
 package com.hilex.app.scheduled
 
 import com.hilex.app.chat.ScriptedSseWire
+import com.hilex.app.chat.SessionInputProtocolStreams.responsesText
+import com.hilex.app.chat.SessionInputProtocolStreams.responsesTool
 import com.hilex.app.chat.sseResponse
-import com.hilex.app.chat.textAnswerStream
-import com.hilex.app.chat.toolCallStream
 import com.hilex.core.model.ModelMessage
 import com.hilex.core.model.ModelRequest
 import com.hilex.core.model.ModelRole
@@ -24,7 +24,7 @@ import org.junit.Test
 class ScheduledAgentRuntimeDeviceTest {
     @Test fun runNowUsesConfirmedPlanScopeAndBindsTheRealTurnToItsFreshRequest(): Unit =
         runBlocking {
-            val wire = ScriptedSseWire().apply { script(sseResponse(textAnswerStream("Manual result"))) }
+            val wire = ScriptedSseWire().apply { script(sseResponse(responsesText("Manual result"))) }
             ScheduledRuntimeFixture(wire.wireClient).use { f ->
                 f.ready()
                 val draft =
@@ -67,8 +67,8 @@ class ScheduledAgentRuntimeDeviceTest {
         runBlocking {
             val wire =
                 ScriptedSseWire().apply {
-                    val firstReply = sseResponse(textAnswerStream("First result"))
-                    val secondReply = sseResponse(textAnswerStream("Second result"))
+                    val firstReply = sseResponse(responsesText("First result"))
+                    val secondReply = sseResponse(responsesText("Second result"))
                     script(firstReply, secondReply)
                 }
             ScheduledRuntimeFixture(wire.wireClient).use { f ->
@@ -106,9 +106,9 @@ class ScheduledAgentRuntimeDeviceTest {
         runBlocking {
             val wire =
                 ScriptedSseWire().apply {
-                    scriptToolCall("safe-time", "time_now", "{}")
+                    scriptResponsesToolCall("safe-time", "time_now", "{}")
                     script(
-                        sseResponse(textAnswerStream("Synthetic clock reviewed.")),
+                        sseResponse(responsesText("Synthetic clock reviewed.")),
                     )
                 }
             ScheduledRuntimeFixture(wire.wireClient).use { f ->
@@ -134,7 +134,7 @@ class ScheduledAgentRuntimeDeviceTest {
                         .isEmpty(),
                 )
                 assertEquals(2, wire.callCount)
-                assertTrue(wire.lastRequestBody.contains("tool_call_id"))
+                assertTrue(wire.lastRequestBody.contains("function_call_output"))
                 val call =
                     f.storage.toolCalls
                         .listByTurn(attempt.turnId)
@@ -155,8 +155,8 @@ class ScheduledAgentRuntimeDeviceTest {
             val wire =
                 ScriptedSseWire().apply {
                     script(
-                        sseResponse(toolCallStream("unsafe", "\"synthetic_write\"", "{}")),
-                        sseResponse(textAnswerStream("Cannot perform the write.")),
+                        sseResponse(responsesTool("synthetic_write", "{}", "unsafe")),
+                        sseResponse(responsesText("Cannot perform the write.")),
                     )
                 }
             ScheduledRuntimeFixture(wire.wireClient).use { f ->
@@ -196,7 +196,7 @@ class ScheduledAgentRuntimeDeviceTest {
 
     @Test fun eachModelRequestRejectsChangedTargetWorkspaceOrPrivilegeScope(): Unit =
         runBlocking {
-            val wire = ScriptedSseWire().apply { script(sseResponse(textAnswerStream("Synthetic answer"))) }
+            val wire = ScriptedSseWire().apply { script(sseResponse(responsesText("Synthetic answer"))) }
             ScheduledRuntimeFixture(wire.wireClient).use { f ->
                 val attempt = f.execute("Summarize synthetic facts.")
                 assertEquals("COMPLETED", attempt.state)
@@ -336,9 +336,9 @@ class ScheduledAgentRuntimeDeviceTest {
     private suspend fun rejectNextRequestAfterRealChange(change: (ScheduledRuntimeFixture) -> Unit) {
         val wire =
             ScriptedSseWire().apply {
-                scriptToolCall("actual-time", "time_now", "{}")
+                scriptResponsesToolCall("actual-time", "time_now", "{}")
                 script(
-                    sseResponse(textAnswerStream("Must never be requested after authorization changes")),
+                    sseResponse(responsesText("Must never be requested after authorization changes")),
                 )
             }
         ScheduledRuntimeFixture(wire.wireClient).use { fixture ->
@@ -408,7 +408,7 @@ class ScheduledAgentRuntimeDeviceTest {
 
     @Test fun confirmedRuleBudgetBeyondTwoMinutesRemainsValidUntilItsOwnDeadline(): Unit =
         runBlocking {
-            val wire = ScriptedSseWire().apply { script(sseResponse(textAnswerStream("Synthetic answer"))) }
+            val wire = ScriptedSseWire().apply { script(sseResponse(responsesText("Synthetic answer"))) }
             ScheduledRuntimeFixture(wire.wireClient).use { fixture ->
                 val attempt = fixture.execute("Summarize synthetic facts.", 300_000)
                 assertEquals("COMPLETED", attempt.state)

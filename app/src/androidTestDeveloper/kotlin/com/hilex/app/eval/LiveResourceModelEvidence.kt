@@ -88,8 +88,7 @@ internal fun publishLiveResourceEvidence(
             }
     val toolMessages =
         requests.flatMap { request ->
-            (request["messages"] as? JsonArray)
-                .orEmpty()
+            observedMessages(request)
                 .map { it.jsonObject }
                 .filter { it["role"]?.jsonPrimitive?.content == "tool" }
                 .map { it["content"]?.jsonPrimitive?.content.orEmpty() }
@@ -196,7 +195,7 @@ internal fun publishLiveResourceEvidence(
                     requests.map { request ->
                         buildJsonObject {
                             put("bytes", request.toString().toByteArray().size)
-                            put("messages", (request["messages"] as? JsonArray)?.size ?: 0)
+                            put("messages", observedMessages(request).size)
                             put("tools", request["tools"] ?: JsonNull)
                         }
                     },

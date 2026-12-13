@@ -56,21 +56,7 @@ class LiveFfmpegFrameDeviceTest {
                     source.writeBytes(Base64.decode(CLIP, Base64.DEFAULT))
                     val prompt = "请把《${source.name}》的第一帧按原尺寸保存为「${output.name}」。"
                     val turn = submit(c, session, prompt)
-                    withTimeoutOrNull(300_000L) {
-                        while (!TurnState
-                                .valueOf(
-                                    c.storage.turns
-                                        .resolve(turn)
-                                        .state,
-                                ).isTerminal
-                        ) {
-                            delay(250)
-                        }
-                    }
-                    val state =
-                        c.storage.turns
-                            .resolve(turn)
-                            .state
+                    val state = awaitModelTurnOutcome(c.storage, turn).state
                     val frameMatches = matchesFrame(output)
                     report(
                         "turn=$turn state=$state output=${output.name} bytes=${output.length()} " +
@@ -106,7 +92,7 @@ class LiveFfmpegFrameDeviceTest {
                 .forSession(session)
                 ?.mode,
         )
-        c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(16_384))
+        c.chatService.openTestSessionControl(session, AgentMode.ACT)
         val request = ChatSubmission(session, 0, UUID.randomUUID().toString(), prompt)
         val receipt = SyntheticModelSubmission(session) {}.submit(c, request)
         return (receipt.outcome as? ChatSubmissionOutcome.Accepted)?.turnId

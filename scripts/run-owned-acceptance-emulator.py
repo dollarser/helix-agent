@@ -226,7 +226,7 @@ if __name__ == "__main__":
                         help="Durable setup-process identity written by the selected recovery test")
     parser.add_argument("--runner", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--timeout", type=int, help="Explicit instrumentation and follow-up timeout in seconds")
     parser.add_argument("--memory-mb", type=int, choices=(2048, 4096), default=2048)
     parser.add_argument("--cores", type=int, choices=(2, 4), default=2)
     parser.add_argument("--reverse-port", type=int)
@@ -239,4 +239,7 @@ if __name__ == "__main__":
     parser.add_argument("--night-mode", choices=("yes", "no"), help="Owned emulator system mode; dark also uses font scale 1.3")
     parser.add_argument("--instrument-arg", action="append", default=[])
     parser.add_argument("--after-script", help="Run a checked Python follow-up on this owned serial before teardown")
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    run(args)

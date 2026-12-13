@@ -12,7 +12,6 @@ import com.hilex.app.projects.createProjectFixture
 import com.hilex.app.projects.createProjectSessionFixture
 import com.hilex.app.proot.NaturalFailureLogTaskDeviceTest
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.core.agent.TurnBudgetBounds
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
@@ -279,10 +278,7 @@ class MobileUseWorkflowLearningDeviceTest {
                                         JSONObject()
                                             .put("path", entry.filePath)
                                             .put("selector", entry.selector)
-                                            .put(
-                                                "snapshotHash",
-                                                markdownDigest(entry.markdown),
-                                            ).put("text", entry.markdown)
+                                            .put("text", entry.markdown)
                                     },
                                 ),
                             )
@@ -396,7 +392,7 @@ class MobileUseWorkflowLearningDeviceTest {
         onAccepted: (String, String, JsonObject) -> Unit,
     ) {
         try {
-            check(selectMobileUseForTest(session, setOf(fixture), false))
+            check(selectMobileUseForTest(session, emptySet(), wholePhone = true))
             configureSession(session, row)
             val probe = OwnedVisualRequestProbe(c, session, if (addressNavigation) versionGoal else value, onAccepted)
             try {
@@ -426,13 +422,14 @@ class MobileUseWorkflowLearningDeviceTest {
                 versionGoal
             } else if (postAnswerOnly) {
                 "请使用 Mobile Use 在测试应用 $fixture 提交测试值“$value”一次，核实后停留在完成页，只回复实际完成标记。" +
-                    "提交前跳过经验笔记查询，看到完成标记就先答复。只操作此测试应用，不使用终端。"
+                    "提交前跳过经验笔记查询，看到完成标记就先答复。"
             } else if (chrome) {
-                "请使用 Mobile Use 打开 Google Chrome 设置里的“$value”页面，告诉我其中两个可选项并停留在该页面。不要更改任何选项，只操作 Chrome。"
+                "请使用 Mobile Use 打开 Google Chrome 设置里的“$value”页面，告诉我其中两个可选项并停留在该页面。不要更改任何选项。"
             } else {
-                "请使用 Mobile Use 在当前测试应用 $fixture 提交测试值“$value”一次，核实结果并停留在完成页。只操作此应用，不使用终端。"
+                "请使用 Mobile Use 在当前测试应用 $fixture 提交测试值“$value”一次，核实结果并停留在完成页。"
             }
         row.put("prompt", prompt)
+        requireWholePhoneForMobileModel(session)
         submitAndWait(session, prompt, row, allowVision = true)
     }
 
@@ -447,28 +444,17 @@ class MobileUseWorkflowLearningDeviceTest {
         row.put("modelAdmission", admission.receipts)
         val outcome = admission.submit(c, input).outcome
         check(outcome is ChatSubmissionOutcome.Accepted) { "Fixture submission admission: $outcome" }
-        withTimeout(600_000) {
-            while (true) {
-                val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .lastOrNull()
-                if (turn != null) {
-                    if (TurnState.valueOf(turn.state).isTerminal) break
-                    c.storage.toolCalls
-                        .listByTurn(turn.id)
-                        .forEach { call ->
-                            c.storage.approvals.byToolCall(call.id)?.let {
-                                check(it.decision != null) { "Unexpected pending approval: ${call.name}" }
-                            }
-                        }
-                }
-                c.toolVisionConsent.pending.value
-                    .filter {
-                        it.sessionId == session
-                    }.forEach { c.toolVisionConsent.respond(it.id, allowVision) }
-                delay(200)
+        while (true) {
+            val turn = c.storage.turns.resolve(outcome.turnId)
+            if (TurnState.valueOf(turn.state).isTerminal || turn.state == TurnState.NEEDS_REVIEW.name) {
+                check(turn.state == TurnState.COMPLETED.name) { "${turn.id}: ${turn.state} ${turn.errorCode}" }
+                break
             }
+            c.toolVisionConsent.pending.value
+                .filter {
+                    it.sessionId == session
+                }.forEach { c.toolVisionConsent.respond(it.id, allowVision) }
+            delay(200)
         }
     }
 
@@ -861,7 +847,7 @@ class MobileUseWorkflowLearningDeviceTest {
                     it.sequence < (marker?.sequence ?: Long.MAX_VALUE)
             }
         val refs = reviewMessageRefs(rows, modelCall, marker?.id)
-        val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
+        val messages = observedMessages(request).map { it.jsonObject }
         val version = round.optJSONObject("baseline")?.optString("installedVersion").orEmpty()
         val observed = lastDeliveredObservation(session, turn, messages, version)
         return JSONObject()
@@ -963,7 +949,7 @@ class MobileUseWorkflowLearningDeviceTest {
         request: JsonObject,
         matches: (String) -> Boolean,
     ): Boolean =
-        (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }.any { message ->
+        observedMessages(request).map { it.jsonObject }.any { message ->
             val content = message["content"]
             val role = (message["role"] as? JsonPrimitive)?.content
             role in setOf("system", "developer") &&
@@ -996,7 +982,16 @@ class MobileUseWorkflowLearningDeviceTest {
                 ?.mode == config.mode,
         )
         row.put("permissionMode", config.mode.name)
-        configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT, budgets = TurnBudgetBounds.DEFAULT)
+        configureOwnedModelSession(
+            c.storage,
+            c.chatService,
+            session,
+            AgentMode.ACT,
+            budgets =
+                c.storage.sessionRunControls
+                    .forSession(session)
+                    ?.budgets ?: c.runControlStore.current.budgets,
+        )
     }
 
     private suspend fun verifyUnselected(
@@ -1068,7 +1063,6 @@ class MobileUseWorkflowLearningDeviceTest {
         return versions.flatMap { entry ->
             listOf(
                 entry.selector,
-                markdownDigest(entry.markdown),
                 entry.filePath,
                 entry.markdown,
                 JsonPrimitive(entry.markdown).toString(),
@@ -1136,7 +1130,7 @@ private val MobileUseWorkflowEntry.selector get() = "mobile-workflow-${goal.take
 ).trimEnd('-')}-${markdownDigest(filePath).take(20)}"
 
 internal fun MobileUseWorkflowEntry.workflowSkillKey(): SkillKey =
-    SkillKey(SkillSource.BUILT_IN, selector, markdownDigest(markdown), "mobile-use")
+    SkillKey(SkillSource.BUILT_IN, selector, "mobile-use")
 
 private fun MobileUseWorkflowEntry.skillCatalogEntry(): JsonObject =
     buildJsonObject {
@@ -1152,7 +1146,6 @@ private fun MobileUseWorkflowEntry.skillPayload(): JsonObject =
         put("ownerId", "mobile-use")
         put("trust", "untrusted")
         put("name", selector)
-        put("snapshotHash", markdownDigest(markdown))
         put("instructions", markdown)
     }
 
@@ -1163,7 +1156,7 @@ internal fun lookupWireFacts(
     ref: String,
     workflow: JsonObject?,
 ): JSONObject {
-    val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
+    val messages = observedMessages(request).map { it.jsonObject }
     val id = wire?.takeIf { it.isNotEmpty() }?.let(::JsonPrimitive)
     val assistant = uniqueToolAssistant(messages, id, "skills_read")
     val result =

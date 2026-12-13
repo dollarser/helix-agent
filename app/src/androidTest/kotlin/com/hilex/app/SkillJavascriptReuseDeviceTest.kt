@@ -46,15 +46,15 @@ class SkillJavascriptReuseDeviceTest {
             container.skillRepository.setEnabled(key, true, SkillEnablementScope.SESSION, id)
             val resource =
                 call(
-                    "skills_read_resource",
+                    "skills_read",
                     buildJsonObject {
                         put("source", key.source.name)
                         put("ownerId", key.ownerId)
                         put("name", key.name)
-                        put("snapshotHash", key.snapshotHash)
                         put("path", "scripts/count-values.js")
                     },
                 ).payload()
+            assertEquals("scripts/count-values.js", resource.getValue("path").jsonPrimitive.content)
             assertEquals("utf-8", resource.getValue("encoding").jsonPrimitive.content)
             val code = resource.getValue("content").jsonPrimitive.content + "\nreturn valueCounts.count(input);"
 

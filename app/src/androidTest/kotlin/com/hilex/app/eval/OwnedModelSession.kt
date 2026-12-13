@@ -1,11 +1,8 @@
 package com.hilex.app.eval
 
-import com.hilex.core.agent.GoalBudgetDefaults
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.storage.HelixStorage
-import com.hilex.core.storage.repository.SessionRunControlRecord
 import com.hilex.feature.conversation.application.ChatService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -16,11 +13,21 @@ internal suspend fun configureOwnedModelSession(
     chat: ChatService,
     session: String,
     mode: AgentMode,
-    budgets: TurnBudgets = TurnBudgets(4096),
+    budgets: TurnBudgets? = null,
     timing: (String, Long) -> Unit = { _, _ -> },
 ) {
     val seedStarted = android.os.SystemClock.elapsedRealtime()
-    val record = SessionRunControlRecord(mode, true, budgets, ReasoningEffort.OFF, GoalBudgetDefaults.VALUE)
+    if (storage.sessionRunControls.forSession(session) == null) {
+        chat.openSession(session)
+        withTimeout(10_000) { while (storage.sessionRunControls.forSession(session) == null) delay(20) }
+    }
+    val existing = requireNotNull(storage.sessionRunControls.forSession(session))
+    val record =
+        existing.copy(
+            mode = mode,
+            chatToolsEnabled = true,
+            budgets = budgets ?: existing.budgets,
+        )
     storage.sessionRunControls.setForSession(session, record, System.currentTimeMillis())
     timing("run_control_persist_ms", android.os.SystemClock.elapsedRealtime() - seedStarted)
     val switchStarted = android.os.SystemClock.elapsedRealtime()

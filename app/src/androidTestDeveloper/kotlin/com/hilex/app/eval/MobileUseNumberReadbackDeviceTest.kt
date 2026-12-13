@@ -78,16 +78,16 @@ class MobileUseNumberReadbackDeviceTest {
             try {
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
                 val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
-                store.configureGlobal(setOf("${app.packageName}.test"), false)
+                store.configureGlobal(emptySet(), wholePhone = true)
                 store.configureExecution(true, true)
                 c.pluginService.setEnabled(plugin.id, true)
-                c.pluginService.catalog.select(session, plugin.id, true)
+                c.pluginService.selectFromUser(session, plugin.id, true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, c.chatService.runControl.value.budgets)
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 app.startActivity(
                     Intent()
                         .setComponent(
@@ -101,16 +101,18 @@ class MobileUseNumberReadbackDeviceTest {
                         "获取公开数据校验页的截图，再读取页面的下载、评论、评分。" +
                         "最终只回答这三个字段，每个字段一行，保留原文数字和单位，不换算、不估计。" +
                         "不要写日期、其他指标或未请求字段，即使是说明它未被请求也不要复述。" +
-                        "只操作此测试应用，不操作主屏或其他应用，不使用终端、文件或OCR，完成后停留在测试页面。"
+                        "不操作主屏，不使用终端、文件或OCR，完成后停留在测试页面。"
                 val submission = ChatSubmission(session, 0, "number-$trial", prompt)
+                requireWholePhoneForMobileModel(session)
                 val admission = c.chatService.sendSubmission(submission).await()
-                check(admission.outcome is ChatSubmissionOutcome.Accepted) {
+                val outcome = admission.outcome
+                check(outcome is ChatSubmissionOutcome.Accepted) {
                     "Number input was not admitted: ${admission.outcome}; " +
                         "blocked=${c.chatService.screen.value.blockedReason}; " +
                         "sessionMatches=${c.chatService.screen.value.openSessionId == session}"
                 }
-                awaitTerminal(session)
-                verifyReadback(session)
+                awaitTerminal(session, outcome.turnId)
+                verifyReadback(session, outcome.turnId)
                 passed = true
             } catch (error: Exception) {
                 failure = "${error.javaClass.simpleName}: ${error.message}"
@@ -144,7 +146,7 @@ class MobileUseNumberReadbackDeviceTest {
                             if (driverExited) {
                                 lines.setLines(MobileUseGrantStore.CONFIG_KEY, oldScope)
                                 lines.setLines(MobileUseGrantStore.EXECUTION_KEY, oldDisplay)
-                                c.pluginService.catalog.select(session, plugin.id, false)
+                                c.pluginService.selectFromUser(session, plugin.id, false)
                                 c.pluginService.setEnabled(plugin.id, plugin.enabled)
                                 app.startActivity(
                                     Intent()
@@ -162,28 +164,24 @@ class MobileUseNumberReadbackDeviceTest {
         }
     }
 
-    private suspend fun awaitTerminal(session: String) {
-        val deadline = SystemClock.elapsedRealtime() + 240_000
+    private suspend fun awaitTerminal(
+        session: String,
+        turnId: String,
+    ) {
         var previous = ""
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (true) {
             c.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 c.toolVisionConsent.respond(it.id, true)
             }
-            val turn =
-                c.storage.turns
-                    .listBySession(session)
-                    .lastOrNull()
-            if (turn != null) {
-                val progress = "${turn.state};models=${c.storage.modelCalls.listByTurn(turn.id).size}"
-                if (previous != progress) {
-                    report("NUMBER_PROGRESS=$progress")
-                    previous = progress
-                }
-                if (TurnState.valueOf(turn.state).isTerminal) return
+            val turn = c.storage.turns.resolve(turnId)
+            val progress = "${turn.state};models=${c.storage.modelCalls.listByTurn(turn.id).size}"
+            if (previous != progress) {
+                report("NUMBER_PROGRESS=$progress")
+                previous = progress
             }
+            if (TurnState.valueOf(turn.state).isTerminal || turn.state == TurnState.NEEDS_REVIEW.name) return
             delay(250)
         }
-        error("Numeric readback timed out at 240 seconds; stop in finally, never replay")
     }
 
     private fun report(value: String) {
@@ -193,11 +191,11 @@ class MobileUseNumberReadbackDeviceTest {
         )
     }
 
-    private fun verifyReadback(session: String) {
-        val turn =
-            c.storage.turns
-                .listBySession(session)
-                .last()
+    private fun verifyReadback(
+        session: String,
+        turnId: String,
+    ) {
+        val turn = c.storage.turns.resolve(turnId)
         assertEquals(TurnState.COMPLETED.name, turn.state)
         val calls = c.storage.toolCalls.listByTurn(turn.id)
         assertTrue(calls.any { it.name in setOf("ui_screenshot", "ui_snapshot") && it.state == "COMPLETED" })
@@ -216,7 +214,7 @@ class MobileUseNumberReadbackDeviceTest {
         val answer =
             c.storage.messages
                 .listBySession(session)
-                .filter { it.role == "ASSISTANT" && it.kind == "TEXT" }
+                .filter { it.turnId == turnId && it.role == "ASSISTANT" && it.kind == "TEXT" }
                 .lastOrNull()
                 ?.let { c.storage.messages.readContent(it) }
                 .orEmpty()

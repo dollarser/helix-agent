@@ -84,7 +84,7 @@ class RoomSessionInputCommandsDeviceTest {
                     reference = reference,
                     skillActivations =
                         listOf(
-                            InputSkillActivation("PROJECT", "review", "b".repeat(64), "original args"),
+                            InputSkillActivation("PROJECT", "review", "original args"),
                         ),
                     knowledgeReferences =
                         listOf(
@@ -119,7 +119,7 @@ class RoomSessionInputCommandsDeviceTest {
 
     @Test fun clearingQueuedTextRetainsExactSkillIdentityAndParksForRevalidation() =
         fixture { storage, commands, _ ->
-            val skill = InputSkillActivation("USER_IMPORTED", "guide", "a".repeat(64), "")
+            val skill = InputSkillActivation("USER_IMPORTED", "guide", "")
             val request = spec().copy(skillActivations = listOf(skill))
             val accepted = (commands.acceptAndName(request, "Title") as InputAcceptance.Accepted).receipt
             assertTrue(commands.editTextAndPark(accepted.key, "", 2))

@@ -48,7 +48,10 @@ def arguments(argv=None):
     parser.add_argument('--serial', default='emulator-5554')
     parser.add_argument('--allow-real-model', action='store_true')
     parser.add_argument('--without-accessibility', action='store_true')
+    parser.add_argument('--timeout', type=int, help='Explicit per-case wall-clock limit in seconds')
     args = parser.parse_args(argv)
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error('--timeout must be positive')
     args.cases = args.cases or list(CASES)
     if not args.allow_real_model:
         parser.error('Current owner authorization and --allow-real-model are required')
@@ -98,7 +101,7 @@ def evaluate(args):
                               '-e', 'helixCase', case, RUNNER]
             log_path = out / f'{args.trial}-{case}.log'
             with log_path.open('w') as log:
-                subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=310, check=True)
+                subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout, check=True)
             result = run('exec-out', 'run-as', APP, 'cat', remote)
             (out / f'{args.trial}-{case}.json').write_text(result)
             try:

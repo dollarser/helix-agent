@@ -6,6 +6,7 @@ import com.hilex.extensions.plugin.PluginComponentKind
 import com.hilex.extensions.plugin.PluginPackageReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
@@ -40,6 +41,62 @@ class MobileUsePackageDeviceTest {
             assertEquals(record.id, saved.id)
             assertEquals(bundle.contentHash, saved.hash)
             assertTrue(service.inspectSkill(saved.skills.single()).contains("never permission"))
+        } finally {
+            service.list().filter { it.identity == identity }.forEach(service::remove)
+        }
+    }
+
+    @Test fun cancelledMultiSkillUpdateKeepsAllPublishedBodiesAndRetryPublishesBoth() {
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        val c = app.appContainer
+        val identity = "fixture:multi-skill:${UUID.randomUUID()}"
+        val names = listOf("fixture-first", "fixture-second")
+
+        fun bundle(body: String) =
+            PluginPackageReader().parse(
+                names.associate { name ->
+                    "skills/$name/SKILL.md" to "---\nname: $name\ndescription: Fixture\n---\n$body $name".toByteArray()
+                },
+            )
+        val old = c.pluginService.install(bundle("original"), identity)
+        var cancelled = false
+        val service =
+            PluginService(
+                app,
+                c.storage,
+                c.mcpService,
+                c.skillImportService,
+                c.skillRepository,
+                catalog = c.pluginService.catalog,
+                installBoundary = { if (it == "before-commit") cancelled = true },
+            )
+        try {
+            assertThrows(IllegalStateException::class.java) {
+                service.install(bundle("candidate"), identity, old.revision, cancelled = { cancelled })
+            }
+            service.cleanupRetired()
+            assertEquals(old, service.list().single { it.identity == identity })
+            assertEquals(names.toSet(), old.skills.map { it.name }.toSet())
+            old.skills.forEach {
+                assertEquals(
+                    "original ${it.name}",
+                    c.skillRepository
+                        .inspect(it)
+                        .body
+                        .trim(),
+                )
+            }
+            val replacement = c.pluginService.install(bundle("retry"), identity, old.revision)
+            assertEquals(old.skills.toSet(), replacement.skills.toSet())
+            replacement.skills.forEach {
+                assertEquals(
+                    "retry ${it.name}",
+                    c.skillRepository
+                        .inspect(it)
+                        .body
+                        .trim(),
+                )
+            }
         } finally {
             service.list().filter { it.identity == identity }.forEach(service::remove)
         }

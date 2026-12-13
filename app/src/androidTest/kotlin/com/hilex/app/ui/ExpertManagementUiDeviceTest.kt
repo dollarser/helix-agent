@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.plugin.expertSkillReference
 import com.hilex.core.storage.repository.ExpertLibraryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -72,9 +73,9 @@ class ExpertManagementUiDeviceTest {
                     }
                 assertTrue(bundledSkills.isNotEmpty())
                 bundledSkills.forEach { skill ->
-                    val key = skill.key
+                    val reference = expertSkillReference(skill.key)
                     compose
-                        .onNodeWithTag("expert-dependency-${key.source.name}/${key.name}/${key.snapshotHash}")
+                        .onNodeWithTag("expert-dependency-$reference")
                         .assertDoesNotExist()
                 }
                 val reference = "native:" + com.hilex.extensions.browser.BrowserPlugin.PLUGIN_ID

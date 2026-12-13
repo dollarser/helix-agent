@@ -38,7 +38,7 @@ internal class OwnedModelRequestGate(
     }
 
     fun admit(request: WireRequest) {
-        if (request.method != "POST" || request.url != BuiltInModel.GENERATION_URL) reject()
+        if (request.method != "POST" || request.url != BuiltInModel.RESPONSES_URL) reject()
         val body = request.body?.toString(Charsets.UTF_8) ?: reject()
         val payload =
             try {
@@ -47,7 +47,7 @@ internal class OwnedModelRequestGate(
                 reject()
             }
         if (payload.optString("model") != BuiltInModel.MODEL_ID ||
-            payload.optLong("max_completion_tokens", -1) !in 1..4096 || marker !in body
+            marker !in body
         ) {
             reject()
         }
@@ -56,7 +56,7 @@ internal class OwnedModelRequestGate(
             val wallAge = wall() - state.getLong("wall")
             if (state.getBoolean("closed")) reject()
             if (state.getBoolean("bounded")) {
-                if (state.getInt("count") >= 24) reject()
+                if (payload.optLong("max_output_tokens", -1) !in 1..4096 || state.getInt("count") >= 24) reject()
                 if (age !in 0 until 240_000 || wallAge !in 0 until 240_000) reject()
             }
             state.put("count", state.getInt("count") + 1)

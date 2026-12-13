@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -18,6 +19,15 @@ class AccountingTest(unittest.TestCase):
                     final_oracle=1.0, instrumentation_ok=True)
         args.update(kwargs)
         return eval.classify(**args)
+
+    def test_pilot_submits_official_goal_with_normal_full_access(self):
+        case = dict(runId='run', caseId='min', task='SystemBrightnessMin', attempt=1, goal='降到最低')
+        args = eval.pilot_arguments('project-avd', case)
+        extras = dict(zip(args[6:-1:3], args[7:-1:3]))
+        self.assertEqual(set(extras), {'class', 'helix.androidWorld', 'helix.androidWorldFullAccess',
+                                       'avdName', 'runId', 'caseId', 'task', 'attempt', 'goalBase64'})
+        self.assertEqual(extras['helix.androidWorldFullAccess'], 'true')
+        self.assertEqual(base64.b64decode(extras['goalBase64']).decode(), case['goal'])
 
     def test_invalid_initial_oracle_never_invokes_agent(self):
         for value in (None, True, float("nan"), float("inf"), -1, 2):
@@ -53,6 +63,18 @@ class AccountingTest(unittest.TestCase):
             self.assertEqual(self.classify(evidence=dict(self.evidence, status=status))["status"], "ERROR")
         self.assertEqual(self.classify(instrumentation_ok=1)["status"], "ERROR")
         self.assertEqual(self.classify(evidence=None)["status"], "ERROR")
+
+    def test_pilot_requires_effective_whole_phone_access_before_scoring(self):
+        expected = dict(self.expected, wholePhoneFullAccess=True)
+        policy = dict(allApplications=True, effectiveSessionPermissionMode="FULL_ACCESS",
+                      uiAssistanceEnabled=False, testOnlyExecutionGuard=False)
+        self.assertEqual(self.classify(expected=expected, evidence=dict(self.evidence, **policy))["status"], "PASS")
+        for key, restricted in dict(allApplications=False, effectiveSessionPermissionMode="APPROVAL_REQUIRED",
+                                    uiAssistanceEnabled=True, testOnlyExecutionGuard=True).items():
+            for value in (restricted, None):
+                with self.subTest(key=key, value=value):
+                    evidence = {**self.evidence, **policy, key: value}
+                    self.assertEqual(self.classify(expected=expected, evidence=evidence)["status"], "BLOCKED")
 
     def test_attempt_identity_rejects_boolean_and_float_aliases(self):
         for attempt in (True, 1.0, "1"):

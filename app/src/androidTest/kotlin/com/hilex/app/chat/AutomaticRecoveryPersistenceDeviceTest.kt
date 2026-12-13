@@ -314,9 +314,13 @@ class AutomaticRecoveryPersistenceDeviceTest {
                     .writeText(receipt)
                 f.pipeline.registry.register(ReadTool.descriptor(), ReadTool.executor(files))
                 discoverFixtureTool(f.pipeline, "bound", "read")
-                wire.scriptToolCall("inspection-read", "read", """{"path":"$destination"}""")
+                wire.scriptResponsesToolCall("inspection-read", "read", """{"path":"$destination"}""")
                 wire.script(
-                    sseResponse(textAnswerStream("Read the destination; the original move remains unconfirmed.")),
+                    sseResponse(
+                        SessionInputProtocolStreams.responsesText(
+                            "Read the destination; the original move remains unconfirmed.",
+                        ),
+                    ),
                 )
                 seedReview(
                     f,
@@ -352,7 +356,7 @@ class AutomaticRecoveryPersistenceDeviceTest {
         receipt: String,
     ) {
         assertEquals(2, wire.callCount)
-        val prompt = org.json.JSONObject(wire.allBodies.first()).getJSONArray("messages")
+        val prompt = org.json.JSONObject(wire.allBodies.first()).getJSONArray("input")
         assertTrue(
             (0 until prompt.length()).any {
                 val text = prompt.getJSONObject(it).optString("content")
@@ -360,11 +364,11 @@ class AutomaticRecoveryPersistenceDeviceTest {
             },
         )
         assertTrue(!wire.allBodies.first().contains(receipt))
-        val backfill = org.json.JSONObject(wire.lastRequestBody).getJSONArray("messages")
+        val backfill = org.json.JSONObject(wire.lastRequestBody).getJSONArray("input")
         assertTrue(
             (0 until backfill.length()).map(backfill::getJSONObject).any {
-                it.optString("role") == "tool" && it.optString("tool_call_id") == "inspection-read" &&
-                    it.optString("content").contains(receipt)
+                it.optString("type") == "function_call_output" && it.optString("call_id") == "inspection-read" &&
+                    it.optString("output").contains(receipt)
             },
         )
     }

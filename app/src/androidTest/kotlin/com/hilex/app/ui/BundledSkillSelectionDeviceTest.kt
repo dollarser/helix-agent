@@ -127,8 +127,8 @@ class BundledSkillSelectionDeviceTest {
         val rows = repository.list(session)
         val independent = rows.single { it.key.name == "independent" }
         val bundled = rows.single { it.key.name == "plugin-workflow" }
-        compose.onNodeWithTag("session-skill-independent-${independent.key.snapshotHash.take(8)}").assertExists()
-        compose.onNodeWithTag("session-skill-plugin-workflow-${bundled.key.snapshotHash.take(8)}").assertDoesNotExist()
+        compose.onNodeWithTag("session-${skillSuggestionId(independent.key)}").assertExists()
+        compose.onNodeWithTag("session-${skillSuggestionId(bundled.key)}").assertDoesNotExist()
         compose.onNodeWithText("Plugin workflow").assertDoesNotExist()
     }
 

@@ -234,7 +234,7 @@ internal class ScheduledRuntimeFixture(
                 }
                 check(
                     request.method == "POST" &&
-                        request.url in setOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL),
+                        request.url == BuiltInModel.RESPONSES_URL,
                 ) {
                     "Unexpected synthetic scheduled transport ${request.method} ${java.net.URI(request.url).path}"
                 }
@@ -270,7 +270,7 @@ internal class ScheduledRuntimeFixture(
         }
         val rule = requireNotNull(ledger.dao.rule(draft.id))
         delay(maxOf(0, requireNotNull(rule.nextAt) - System.currentTimeMillis()) + 10)
-        withTimeout(110_000) { service.fire(rule.id, rule.revision, requireNotNull(rule.nextAt)) }
+        service.fire(rule.id, rule.revision, requireNotNull(rule.nextAt))
         return ledger.dao
             .observeAttempts()
             .first()

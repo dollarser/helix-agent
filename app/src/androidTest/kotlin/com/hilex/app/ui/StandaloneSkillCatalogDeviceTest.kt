@@ -31,7 +31,6 @@ class StandaloneSkillCatalogDeviceTest {
                 SkillKey(
                     doc.catalogEntry.source,
                     doc.catalogEntry.name,
-                    doc.catalogEntry.contentHash,
                     doc.catalogEntry.ownerId,
                 ),
                 doc.catalogEntry.description,
@@ -82,7 +81,7 @@ class StandaloneSkillCatalogDeviceTest {
             rows
                 .first { it.key.name == "hilex-docs" }
                 .copy(
-                    key = SkillKey(SkillSource.USER_IMPORTED, "hilex-docs", "import-hash"),
+                    key = SkillKey(SkillSource.USER_IMPORTED, "hilex-docs"),
                     description = "Imported workflow",
                     enabled = false,
                 )
@@ -98,7 +97,7 @@ class StandaloneSkillCatalogDeviceTest {
         }
     }
 
-    @Test fun replacingSnapshotResetsDetailsAndEmptyCatalogAddsNoGroup() {
+    @Test fun replacingOwnerResetsDetailsAndEmptyCatalogAddsNoGroup() {
         val current = mutableStateOf(listOf(rows.first()))
         compose.setContent { MaterialTheme { StandaloneSkillCatalog(current.value, {}, "hilex-docs") } }
         compose.runOnIdle { current.value = listOf(rows.first { it.key.name == "hilex-docs" }) }
@@ -107,14 +106,11 @@ class StandaloneSkillCatalogDeviceTest {
             .onNodeWithText(
                 context.getString(R.string.standalone_skill_identifier, "hilex-docs"),
             ).assertIsDisplayed()
-        compose.runOnIdle {
-            current.value =
-                current.value.map {
-                    it.copy(
-                        key = it.key.copy(snapshotHash = "new-hash"),
-                    )
-                }
-        }
+        compose.runOnIdle { current.value = current.value.map { it.copy(description = "Updated description") } }
+        compose
+            .onNodeWithText(context.getString(R.string.standalone_skill_identifier, "hilex-docs"))
+            .assertIsDisplayed()
+        compose.runOnIdle { current.value = current.value.map { it.copy(key = it.key.copy(ownerId = "other-owner")) } }
         compose
             .onNodeWithText(
                 context.getString(R.string.standalone_skill_identifier, "hilex-docs"),

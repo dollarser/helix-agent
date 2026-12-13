@@ -46,7 +46,7 @@ internal class OwnedVisualRequestProbe(
             override suspend fun open(request: WireRequest): WireResponse {
                 val delegate = original.newInvocation()
                 val body = ownedVisualRequestBody(request, nonce, closed.get()) ?: return delegate.open(request)
-                val messages = body.getValue("messages") as JsonArray
+                val messages = observedMessages(body)
                 val turn =
                     c.storage.turns
                         .listBySession(session)
@@ -170,13 +170,22 @@ internal fun ownedVisualRequestBody(
     nonce: String,
     closed: Boolean,
 ): JsonObject? {
-    if (request.method != "POST" || request.url != BuiltInModel.GENERATION_URL) return null
+    val model =
+        when (request.url) {
+            BuiltInModel.RESPONSES_URL -> BuiltInModel.MODEL_ID
+            BuiltInModel.GENERATION_URL -> BuiltInModel.QWEN_MODEL_ID
+            else -> null
+        }
+    if (model == null || request.method != "POST") return null
     val body =
         runCatching {
             Json
                 .parseToJsonElement(requireNotNull(request.body).toString(Charsets.UTF_8))
                 .jsonObject
-                .takeIf { isOwnedVisualRequest(it, nonce) }
+                .takeIf {
+                    val field = if (model == BuiltInModel.MODEL_ID) "input" else "messages"
+                    it[field] is JsonArray && it["model"] == JsonPrimitive(model) && isOwnedVisualRequest(it, nonce)
+                }
         }.getOrNull()
     if (body != null) check(!closed) { "Owned visual request gate closed" }
     return body
@@ -187,7 +196,7 @@ internal fun isOwnedVisualRequest(
     nonce: String,
 ): Boolean =
     body["model"]?.jsonPrimitive?.content in setOf(BuiltInModel.MODEL_ID, BuiltInModel.QWEN_MODEL_ID) &&
-        (body["messages"] as? JsonArray).orEmpty().any {
+        observedMessages(body).any {
             it.jsonObject["role"]?.jsonPrimitive?.content == "user" && nonce in it.jsonObject["content"].toString()
         }
 
@@ -221,15 +230,14 @@ internal fun ownedVisualImageCount(messages: JsonArray): Int =
         val parts = message.jsonObject["content"] as? JsonArray
         parts.orEmpty().count { part ->
             val item = part.jsonObject
-            if (item["type"]?.jsonPrimitive?.content != "image_url") {
+            if (item["type"]?.jsonPrimitive?.content !in setOf("image_url", "input_image")) {
                 false
             } else {
                 val url =
-                    item
-                        .getValue("image_url")
-                        .jsonObject
-                        .getValue("url")
-                        .jsonPrimitive.content
+                    when (val image = item.getValue("image_url")) {
+                        is JsonObject -> image.getValue("url").jsonPrimitive.content
+                        else -> image.jsonPrimitive.content
+                    }
                 val comma = url.indexOf(',')
                 check(comma > 0 && url.substring(0, comma) in setOf("data:image/png;base64", "data:image/jpeg;base64"))
                 val bytes = Base64.decode(url.substring(comma + 1), Base64.DEFAULT)

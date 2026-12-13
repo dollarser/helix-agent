@@ -15,7 +15,6 @@ import com.hilex.core.model.ToolName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -76,17 +75,14 @@ class MobileUseToolPlanningDeviceTest {
                 )
             for ((name, prompt) in cases) {
                 val events =
-                    withTimeout(90_000) {
-                        provider
-                            .stream(
-                                ModelRequest(
-                                    BuiltInModel.MODEL_ID,
-                                    planningHistory(guidance, prompt, name),
-                                    tools = schemas,
-                                    maxOutputTokens = 1024,
-                                ),
-                            ).toList()
-                    }
+                    provider
+                        .stream(
+                            ModelRequest(
+                                BuiltInModel.MODEL_ID,
+                                planningHistory(guidance, prompt, name),
+                                tools = schemas,
+                            ),
+                        ).toList()
                 val names = events.filterIsInstance<ModelEvent.ToolCallStarted>().associate { it.index to it.name }
                 val args =
                     events

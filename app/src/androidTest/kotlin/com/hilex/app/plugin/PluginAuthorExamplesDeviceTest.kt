@@ -57,7 +57,6 @@ class PluginAuthorExamplesDeviceTest {
                 buildJsonObject {
                     put("source", key.source.name)
                     put("name", key.name)
-                    put("snapshotHash", key.snapshotHash)
                     if (key.ownerId.isNotEmpty()) put("ownerId", key.ownerId)
                 }.toString()
 
@@ -221,7 +220,6 @@ class PluginAuthorExamplesDeviceTest {
                 buildJsonObject {
                     put("source", key.source.name)
                     put("name", key.name)
-                    put("snapshotHash", key.snapshotHash)
                     if (key.ownerId.isNotEmpty()) put("ownerId", key.ownerId)
                 }.toString()
             val result =

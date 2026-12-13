@@ -34,7 +34,6 @@ class HilexDocsDeviceTest {
 
         // Bundled help remains discoverable even when its readers are not initial schemas.
         assertNotNull(tools.resolveLatest(ToolName(SkillTools.READ)))
-        assertNotNull(tools.resolveLatest(ToolName(SkillTools.READ_RESOURCE)))
 
         val listing = invoke(SkillTools.LIST, buildJsonObject {})
         val entry =
@@ -50,7 +49,6 @@ class HilexDocsDeviceTest {
         assertEquals("true", entry.getValue("enabled").jsonPrimitive.content)
         val source = entry.getValue("source").jsonPrimitive.content
         val name = entry.getValue("name").jsonPrimitive.content
-        val snapshotHash = entry.getValue("snapshotHash").jsonPrimitive.content
 
         val instructions =
             invoke(
@@ -58,10 +56,9 @@ class HilexDocsDeviceTest {
                 buildJsonObject {
                     put("source", source)
                     put("name", name)
-                    put("snapshotHash", snapshotHash)
                 },
             ).getValue("instructions").jsonPrimitive.content
-        val manifest = readResource(source, name, snapshotHash, "references/manifest.json")
+        val manifest = readResource(source, name, "references/manifest.json")
         val manifestJson = Json.parseToJsonElement(manifest).jsonObject
         val revision = manifestJson.getValue("revision").jsonPrimitive.content
         assertEquals(64, revision.length)
@@ -78,12 +75,12 @@ class HilexDocsDeviceTest {
         val sections = manifestJson.getValue("sections").jsonArray.map { it.jsonObject }
         val channels = sections.single { it.getValue("id").jsonPrimitive.content == "channels" }
         val sectionPath = channels.getValue("path").jsonPrimitive.content
-        val index = readResource(source, name, snapshotHash, "references/en-US/index.md")
+        val index = readResource(source, name, "references/en-US/index.md")
         assertTrue(index.contains("| channels |"))
-        val chapter = readResource(source, name, snapshotHash, sectionPath)
+        val chapter = readResource(source, name, sectionPath)
         assertTrue(chapter.startsWith("# Channels and preview status"))
         assertTrue(chapter.contains("development preview"))
-        val chinese = readResource(source, name, snapshotHash, "references/zh-CN/mobile-use.md")
+        val chinese = readResource(source, name, "references/zh-CN/mobile-use.md")
         assertTrue(chinese.contains("授权仅属于当前 Hilex 对话"))
         assertTrue(chinese.contains("只有手动撤销结束授权"))
 
@@ -96,9 +93,9 @@ class HilexDocsDeviceTest {
                 .jsonObject
                 .getValue("zh-CN")
                 .jsonPrimitive.content
-        assertTrue(readResource(source, name, snapshotHash, "references/zh-CN/index.md").contains(translatedMediaPath))
+        assertTrue(readResource(source, name, "references/zh-CN/index.md").contains(translatedMediaPath))
         for (path in listOf(mediaPath, translatedMediaPath)) {
-            val page = readResource(source, name, snapshotHash, path)
+            val page = readResource(source, name, path)
             assertTrue(page.contains("/data/hilex-media/bin/README.md"))
             val manual =
                 app.assets
@@ -112,11 +109,10 @@ class HilexDocsDeviceTest {
 
         val unknown =
             invokeRaw(
-                SkillTools.READ_RESOURCE,
+                SkillTools.READ,
                 buildJsonObject {
                     put("source", source)
                     put("name", name)
-                    put("snapshotHash", snapshotHash)
                     put("path", "references/en-US/not-a-real-section.md")
                 },
             )
@@ -129,28 +125,19 @@ class HilexDocsDeviceTest {
     private fun readResource(
         source: String,
         name: String,
-        snapshotHash: String,
         path: String,
     ): String {
         val output =
             invoke(
-                SkillTools.READ_RESOURCE,
+                SkillTools.READ,
                 buildJsonObject {
                     put("source", source)
                     put("name", name)
-                    put("snapshotHash", snapshotHash)
                     put("path", path)
                 },
             )
         assertEquals("utf-8", output.getValue("encoding").jsonPrimitive.content)
-        val content = output.getValue("content").jsonPrimitive.content
-        val sha =
-            java.security.MessageDigest
-                .getInstance("SHA-256")
-                .digest(content.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
-        assertEquals(sha, output.getValue("sha256").jsonPrimitive.content)
-        return content
+        return output.getValue("content").jsonPrimitive.content
     }
 
     private fun invoke(

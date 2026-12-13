@@ -8,7 +8,6 @@ import com.hilex.app.eval.finishOwnedSkillModelRun
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -45,8 +44,7 @@ class SkillCreatorModelDeviceTest {
                 val ownedSession = chat.createSession("Skill Creator evaluation", provider, model)
                 container.storage.requireSessionApproval(ownedSession)
                 session = ownedSession
-                val budgets = TurnBudgets(maxOutputTokens = 32768)
-                chat.openTestSessionControl(ownedSession, AgentMode.ACT, budgets)
+                chat.openTestSessionControl(ownedSession, AgentMode.ACT)
                 chat.sendTestMessage(
                     ownedSession,
                     "Create a useful Skill for summarizing a local text file. Use write to create $path/SKILL.md. " +

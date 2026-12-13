@@ -19,7 +19,7 @@ internal object SessionInputProtocolStreams {
             }
 
             ProviderProtocol.OPENAI_RESPONSES -> {
-                event("response.output_text.delta", """{"delta":"fixture answer"}""") + responsesEnd()
+                responsesText("fixture answer")
             }
 
             ProviderProtocol.ANTHROPIC_MESSAGES -> {
@@ -56,14 +56,18 @@ internal object SessionInputProtocolStreams {
         }
     }
 
-    private fun responsesTool(
+    fun responsesText(text: String): String =
+        event("response.output_text.delta", buildJsonObject { put("delta", text) }.toString()) + responsesEnd()
+
+    fun responsesTool(
         name: String,
         args: String,
+        callId: String = CALL_ID,
     ): String =
         event(
             "response.output_item.added",
             """{"output_index":0,"item":{"id":"fc_protocol","type":"function_call",
-                "call_id":"$CALL_ID","name":"$name","arguments":""}}""",
+                "call_id":${Json.encodeToString(callId)},"name":${Json.encodeToString(name)},"arguments":""}}""",
         ) +
             event(
                 "response.function_call_arguments.done",

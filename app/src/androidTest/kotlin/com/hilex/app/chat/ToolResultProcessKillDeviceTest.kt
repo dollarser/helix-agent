@@ -44,7 +44,7 @@ class ToolResultProcessKillDeviceTest {
 
     private suspend fun prepare() {
         check(!marker.exists() && !executions.exists() && !context.getDatabasePath(DB).exists())
-        val wire = ScriptedSseWire().apply { scriptToolCall(WIRE_ID, "time_now", "{}") }
+        val wire = ScriptedSseWire().apply { scriptResponsesToolCall(WIRE_ID, "time_now", "{}") }
         lateinit var fixture: ScheduledRuntimeFixture
         fixture =
             ScheduledRuntimeFixture(
@@ -118,8 +118,8 @@ class ToolResultProcessKillDeviceTest {
             assertEquals(0, wire.callCount)
             assertEquals(1, executions.readLines().size)
             // INTERRUPTED has no FAILED-only retry button: the explicit retry is the same user input submitted anew.
-            wire.scriptToolCall(WIRE_ID, "time_now", "{}")
-            wire.script(sseResponse(textAnswerStream("New submission completed.")))
+            wire.scriptResponsesToolCall(WIRE_ID, "time_now", "{}")
+            wire.script(sseResponse(SessionInputProtocolStreams.responsesText("New submission completed.")))
             val retry = submit(f, SECOND)
             withTimeout(25_000) {
                 while (f.storage.turns

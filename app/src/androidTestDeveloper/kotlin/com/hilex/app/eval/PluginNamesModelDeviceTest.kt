@@ -73,26 +73,16 @@ class PluginNamesModelDeviceTest {
                         val row = readiness.plugins.single { it.pluginId == "bundled-plugin:$id" }
                         assertTrue(row.name.aliases.contains(chinese))
                     }
-                    c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 2048))
+                    c.chatService.openTestSessionControl(session, AgentMode.ACT)
                     val admission =
                         c.chatService
                             .sendSubmission(
                                 ChatSubmission(session, 0, "plugin-names-$index-${System.nanoTime()}", prompt),
                             ).await()
-                    assertTrue(admission.outcome.toString(), admission.outcome is ChatSubmissionOutcome.Accepted)
-                    val deadline = SystemClock.elapsedRealtime() + 180_000
-                    while (SystemClock.elapsedRealtime() < deadline &&
-                        c.storage.turns
-                            .listBySession(session)
-                            .lastOrNull()
-                            ?.let { TurnState.valueOf(it.state).isTerminal } != true
-                    ) {
-                        delay(200)
-                    }
-                    val turn =
-                        c.storage.turns
-                            .listBySession(session)
-                            .last()
+                    val accepted = admission.outcome
+                    check(accepted is ChatSubmissionOutcome.Accepted) { "Submission not accepted: $accepted" }
+                    val turn = awaitModelTurnOutcome(c.storage, accepted.turnId)
+                    check(turn.state == "COMPLETED") { "Turn ${turn.id}: ${turn.state} (${turn.errorCode})" }
                     assertEquals(turn.errorCode, TurnState.COMPLETED.name, turn.state)
                     assertTrue(
                         c.storage.modelCalls

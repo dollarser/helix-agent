@@ -4,17 +4,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.extensions.plugin.PluginPackageReader
 import com.hilex.feature.conversation.input.ChatSubmission
-import kotlinx.coroutines.delay
+import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -57,27 +56,23 @@ class SkillUserInvocationModelDeviceTest {
                 assertTrue(unavailable.modelFacts().toString().contains("REQUEST_UNAVAILABLE"))
                 assertThrows(IllegalArgumentException::class.java) { c.skillRepository.read(key, id, "fake") }
                 val activation = c.skillRepository.prepareUserActivation(key, id, "中文参数")
-                c.chatService.openTestSessionControl(id, AgentMode.ACT, TurnBudgets(maxOutputTokens = 32768))
+                c.chatService.openTestSessionControl(id, AgentMode.ACT)
                 val prompt =
                     "Read-only check: call skills_read for ${key.name} using its current skill selector. " +
                         "Report the first heading and my parameter. " +
                         "No external actions."
                 val input =
-                    InputSkillActivation(key.source.name, key.name, key.snapshotHash, activation.arguments, key.ownerId)
+                    InputSkillActivation(key.source.name, key.name, activation.arguments, key.ownerId)
                 val submission =
                     ChatSubmission(id, 0, UUID.randomUUID().toString(), prompt, skillActivations = listOf(input))
-                c.chatService.sendSubmission(submission).await()
-                val deadline = android.os.SystemClock.elapsedRealtime() + 180000
-
-                fun terminal(): Boolean =
-                    c.storage.turns.listBySession(id).lastOrNull()?.let {
-                        TurnState.valueOf(it.state).isTerminal
-                    } == true
-                while (android.os.SystemClock.elapsedRealtime() < deadline && !terminal()) delay(250)
-                val turn =
-                    c.storage.turns
-                        .listBySession(id)
-                        .last()
+                val outcome =
+                    c.chatService
+                        .sendSubmission(submission)
+                        .await()
+                        .outcome
+                check(outcome is ChatSubmissionOutcome.Accepted)
+                val turnId = outcome.turnId
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 assertTrue(calls.any { it.name == "skills_read" && it.state == "COMPLETED" })

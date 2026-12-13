@@ -82,15 +82,15 @@ class SkillAuthoringUiTest {
                 .performScrollTo()
                 .assertIsDisplayed()
                 .performClick()
-            val hash = service.preview(path).snapshotHash
+            val manifestEntry = "SKILL.md ·"
             compose.waitUntil(10000) {
                 compose
                     .onAllNodesWithTag(
                         "skill-creator-result",
                     ).fetchSemanticsNodes()
-                    .any { it.config.toString().contains(hash) }
+                    .any { it.config.toString().contains(manifestEntry) }
             }
-            compose.onNodeWithText(hash, substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(manifestEntry, substring = true).performScrollTo().assertIsDisplayed()
         } finally {
             val root = app.filesDir.toPath().resolve("workspaces/app/work/skills/$name")
             if (Files.exists(root)) {

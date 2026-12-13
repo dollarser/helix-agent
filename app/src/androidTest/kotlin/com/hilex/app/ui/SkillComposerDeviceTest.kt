@@ -32,8 +32,8 @@ import org.junit.Test
 
 class SkillComposerDeviceTest {
     @get:Rule val compose = createComposeRule()
-    private val first = InputSkillActivation("BUILT_IN", "read", "a".repeat(64), "")
-    private val second = InputSkillActivation("USER_IMPORTED", "read", "b".repeat(64), "")
+    private val first = InputSkillActivation("BUILT_IN", "read", "")
+    private val second = InputSkillActivation("USER_IMPORTED", "read", "")
     private val option =
         ComposerSuggestionItem("skill:read", "/read", "Read documents", ComposerSuggestionType.SKILL, "")
 

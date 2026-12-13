@@ -11,6 +11,7 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,14 +59,14 @@ class RegisteredToolModelSchemaDeviceTest {
     }
 
     private fun assertPublicSchemas(fixed: List<ToolDescriptor>) {
-        val skill = SkillKey(SkillSource.USER_IMPORTED, "guide", "a".repeat(64), "fixture")
-        val selectors = SkillReadArguments.selectors(listOf(skill))
+        val skill = SkillKey(SkillSource.USER_IMPORTED, "guide", "fixture")
+        val selectors = SkillReadArguments.selectors(listOf(skill, skill.copy(ownerId = "other")))
         for (descriptor in fixed) {
             val name = descriptor.name.value
             val projected = ToolModelSchemaProjection.project(descriptor, selectors)
             val root = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
             assertEquals("$name root", JsonPrimitive("object"), root["type"])
-            if (name in setOf("skills_read", "skills_read_resource", "skills_scripts", "skills_run")) {
+            if (name in setOf("skills_read", "skills_scripts", "skills_run")) {
                 val input =
                     root
                         .getValue("properties")
@@ -73,8 +74,12 @@ class RegisteredToolModelSchemaDeviceTest {
                         .getValue("skill")
                         .jsonObject
                 assertEquals("$name skill type", JsonPrimitive("string"), input["type"])
-                val names = kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(skill.name)))
+                val names = listOf("USER_IMPORTED:fixture:guide", "USER_IMPORTED:other:guide").map(::JsonPrimitive)
                 assertEquals("$name skill enum", names.takeIf { name == "skills_read" }, input["enum"])
+                if (name == "skills_read") {
+                    assertTrue("path" in root.getValue("properties").jsonObject)
+                    assertFalse(JsonPrimitive("path") in root.getValue("required").jsonArray)
+                }
             }
             assertEquals(
                 "$name.additionalProperties",
@@ -100,7 +105,7 @@ class RegisteredToolModelSchemaDeviceTest {
             session_search session_read session_rename session_archive session_restore session_create
             session_queue session_steer goal_get goal_create goal_update goal_report ask_user plan_submit
             todo_write memory_list memory_search memory_read memory_write memory_edit memory_delete
-            knowledge_search knowledge_read skills_list skills_read skills_read_resource skills_scripts
+            knowledge_search knowledge_read skills_list skills_read skills_scripts
             skills_preview skills_install skills_enable skills_disable skills_remove plugins_preview
             plugins_install settings_inspect settings_apply provider_setup tools_search tools_read_result
             browser_tabs browser_open browser_search browser_navigate browser_history browser_reload

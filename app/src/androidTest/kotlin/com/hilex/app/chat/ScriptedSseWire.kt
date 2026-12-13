@@ -54,6 +54,22 @@ class ScriptedSseWire {
         }
     }
 
+    fun scriptResponsesToolCall(
+        callId: String,
+        canonicalName: String,
+        arguments: String,
+    ) {
+        scriptForRequest { body ->
+            sseResponse(
+                SessionInputProtocolStreams.responsesTool(
+                    registeredFixtureToolName(body, canonicalName),
+                    arguments,
+                    callId,
+                ),
+            )
+        }
+    }
+
     val callCount: Int
         get() = requests.size
 

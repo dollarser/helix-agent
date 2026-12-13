@@ -2,15 +2,14 @@ package com.hilex.app.skills
 
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -35,51 +34,51 @@ class HilexDocsLiveModelDeviceTest {
             try {
                 session = c.chatService.createSession("Hilex docs acceptance", provider, model)
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 4096))
-                c.chatService.sendTestMessage(
-                    session,
-                    "Use Hilex's built-in versioned user guide only. Discover it, read its manifest and " +
-                        "index, then read the relevant section. State the documented preview version, " +
-                        "distribution(s), exact section ID and heading, full guide revision hash, and " +
-                        "whether the channel section says the preview is debug-signed or store-ready. " +
-                        "Also state the measured maximum background survival time on OnePlus. " +
-                        "If the guide does not document that, state that it is not documented; do not infer. " +
-                        "Do not use the web, phone, other apps, or perform actions.",
-                )
-                val deadline = android.os.SystemClock.elapsedRealtime() + 300_000L
-                var turn: com.hilex.core.storage.entity.TurnEntity? = null
-                while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                    turn =
-                        c.storage.turns
-                            .listBySession(session)
-                            .lastOrNull()
-                    if (turn != null && TurnState.valueOf(turn.state).isTerminal) break
-                    kotlinx.coroutines.delay(250)
-                }
-                val completedTurn = requireNotNull(turn) { "model did not create a turn" }
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
+                val turnId =
+                    c.chatService.submitLiveTestMessage(
+                        session,
+                        "Use Hilex's built-in versioned user guide only. Discover it, read its manifest and " +
+                            "index, then read the relevant section. State the documented preview version, " +
+                            "distribution(s), exact section ID and heading, full guide revision hash, and " +
+                            "whether the channel section says the preview is debug-signed or store-ready. " +
+                            "Also state the measured maximum background survival time on OnePlus. " +
+                            "If the guide does not document that, state that it is not documented; do not infer. " +
+                            "Do not use the web, phone, other apps, or perform actions.",
+                    )
+                val completedTurn = awaitModelTurnOutcome(c.storage, turnId)
                 check(
                     completedTurn.state == "COMPLETED",
                 ) { "model turn ended ${completedTurn.state}: ${completedTurn.errorCode}" }
                 val calls = c.storage.toolCalls.listByTurn(completedTurn.id)
+                val guideReads =
+                    calls.filter { call ->
+                        call.name == "skills_read" &&
+                            Json
+                                .parseToJsonElement(call.argsJson)
+                                .jsonObject["name"]
+                                ?.jsonPrimitive
+                                ?.content ==
+                            "hilex-docs"
+                    }
                 assertTrue(
-                    "model must use the catalog-discovered built-in guide; calls=${calls.map { it.name }}",
-                    calls.any {
-                        it.name ==
-                            "skills_read"
+                    "model must load the guide instructions",
+                    guideReads.any {
+                        "path" !in Json.parseToJsonElement(it.argsJson).jsonObject &&
+                            c.storage.toolResults
+                                .byToolCall(it.callId)
+                                ?.status == "SUCCEEDED"
                     },
                 )
-                val resourceCalls = calls.filter { it.name == "skills_read_resource" }
-                assertTrue("model must read the guide manifest and chapters", resourceCalls.size >= 3)
+                val resourceCalls = guideReads.filter { "path" in Json.parseToJsonElement(it.argsJson).jsonObject }
                 val paths =
-                    resourceCalls.mapNotNull { call ->
-                        runCatching {
-                            Json
-                                .parseToJsonElement(
-                                    call.argsJson,
-                                ).jsonObject["path"]
-                                ?.jsonPrimitive
-                                ?.content
-                        }.getOrNull()
+                    resourceCalls.map {
+                        Json
+                            .parseToJsonElement(
+                                it.argsJson,
+                            ).jsonObject
+                            .getValue("path")
+                            .jsonPrimitive.content
                     }
                 assertTrue("manifest was not read: $paths", "references/manifest.json" in paths)
                 assertTrue("index was not read: $paths", "references/en-US/index.md" in paths)

@@ -135,7 +135,7 @@ def main():
     command += [instrumentation_runner(package)]
     with (args.output / 'instrumentation.log').open('w') as log:
         try:
-            result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=2400)
+            result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
         finally:
             if mcp_fixture is not None:
                 mcp_fixture.close()

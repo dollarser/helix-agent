@@ -5,21 +5,20 @@ import android.graphics.pdf.PdfDocument
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -73,32 +72,22 @@ class DocumentModelDeviceTest {
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 8192))
-                c.chatService.sendTestMessage(
-                    session,
-                    "Use the documents plugin to read every page/block of input/fixture.$format. " +
-                        "Report the document's verification code, completed Beijing total, completed Shanghai total, " +
-                        "and verification status. Cancelled orders do not count. " +
-                        "Reply in exactly code|BeijingTotal|ShanghaiTotal|status format. " +
-                        "Do not modify files or operate other apps. Do not infer unread content.",
-                )
-                withTimeout(240_000) {
-                    while (c.storage.turns.listBySession(session).lastOrNull()?.let {
-                            TurnState.valueOf(it.state).isTerminal
-                        } != true
-                    ) {
-                        // Owner opted into this model and these generated documents. A PDF on
-                        // API < 35 sends pixels, so acknowledge only this fixture's disclosure.
-                        c.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
-                            c.toolVisionConsent.respond(it.id, true)
-                        }
-                        delay(100)
-                    }
-                }
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
+                val turnId =
+                    c.chatService.submitLiveTestMessage(
+                        session,
+                        "Use the documents plugin to read every page/block of input/fixture.$format. " +
+                            "Report the document's verification code, completed Beijing total, " +
+                            "completed Shanghai total, and verification status. Cancelled orders do not count. " +
+                            "Reply in exactly code|BeijingTotal|ShanghaiTotal|status format. " +
+                            "Do not modify files or operate other apps. Do not infer unread content.",
+                    )
                 val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .last()
+                    awaitModelTurnOutcome(c.storage, turnId) {
+                        c.toolVisionConsent.pending.value
+                            .filter { it.sessionId == session && it.turnId == turnId }
+                            .forEach { c.toolVisionConsent.respond(it.id, true) }
+                    }
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 val answer =
                     c.storage.messages

@@ -47,7 +47,7 @@ class PinyinComposerDeviceTest {
         var sends = 0
         val skill =
             com.hilex.core.model.input
-                .InputSkillActivation("BUILT_IN", "browser", "a".repeat(64), "")
+                .InputSkillActivation("BUILT_IN", "browser", "")
         val activations = mutableStateOf(if (withSkill) listOf(skill) else emptyList())
         compose.setContent {
             MaterialTheme {

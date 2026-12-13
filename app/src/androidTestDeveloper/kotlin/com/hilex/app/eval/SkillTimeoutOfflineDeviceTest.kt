@@ -303,14 +303,14 @@ class SkillTimeoutOfflineDeviceTest {
     private fun syntheticRequest() =
         WireRequest(
             "POST",
-            BuiltInModel.GENERATION_URL,
+            BuiltInModel.RESPONSES_URL,
             emptyMap(),
             org.json
                 .JSONObject()
                 .put("model", BuiltInModel.MODEL_ID)
-                .put("max_completion_tokens", 4096)
+                .put("max_output_tokens", 4096)
                 .put(
-                    "messages",
+                    "input",
                     org.json.JSONArray().put(
                         org.json
                             .JSONObject()
@@ -367,7 +367,7 @@ class SkillTimeoutOfflineDeviceTest {
             )
         }
         val invalidFields =
-            listOf("model" to "another-model", "max_completion_tokens" to 4097, "messages" to "foreign-task")
+            listOf("model" to "another-model", "max_output_tokens" to 4097, "input" to "foreign-task")
         for ((field, value) in invalidFields) {
             val payload = org.json.JSONObject(requireNotNull(request.body).toString(Charsets.UTF_8)).put(field, value)
             org.junit.Assert.assertThrows(java.io.IOException::class.java) {

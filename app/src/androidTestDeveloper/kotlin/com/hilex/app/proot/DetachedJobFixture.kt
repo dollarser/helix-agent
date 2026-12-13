@@ -49,7 +49,6 @@ internal class DetachedJobFixture(
             workspaceWitness = workspace?.let(com.hilex.runtime.proot.core.LiveJobWorkspace::witness),
             artifactPaths = artifacts,
             scriptDirectory = scriptDirectory?.absolutePath,
-            scriptSnapshotHash = scriptDirectory?.let { "a".repeat(64) },
         )
     private val input =
         File(directory, "input.zip").also { file ->

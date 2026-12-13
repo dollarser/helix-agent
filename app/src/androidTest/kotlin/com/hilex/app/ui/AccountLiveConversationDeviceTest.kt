@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ReasoningEffort
@@ -89,7 +90,14 @@ class AccountLiveConversationDeviceTest {
                             .isEmpty(),
                     )
                     chat.openSession(session)
-                    compose.waitUntil(120_000) {
+                    val turnId =
+                        c.storage.turns
+                            .listBySession(session)
+                            .single()
+                            .id
+                    val outcome = awaitModelTurnOutcome(c.storage, turnId)
+                    assertEquals(outcome.errorCode, "COMPLETED", outcome.state)
+                    compose.waitUntil(10_000) {
                         hasCompletedAnswer(chat, c.storage, session)
                     }
                     val turn =

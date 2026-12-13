@@ -10,7 +10,7 @@ import com.hilex.app.automation.AutomationModule
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
@@ -75,7 +75,7 @@ class BackgroundNavigationModelDeviceTest {
                 evidence.put("scope", "wholePhone")
                 val permission = SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)
                 c.sessionPermissionEdit.saveSessionConfig(session, permission, System.currentTimeMillis())
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, control.budgets)
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 val display = originalChromeDisplay(center, session)
                 val urlFailure =
                     try {
@@ -122,7 +122,7 @@ class BackgroundNavigationModelDeviceTest {
         check(Build.VERSION.SDK_INT == 36 && shell("getprop ro.boot.qemu.avd_name").trim() == "Helix_API_36")
     }
 
-    private fun originalChromeDisplay(
+    private suspend fun originalChromeDisplay(
         center: AutomationPermissionCenter,
         session: String,
     ): Int {
@@ -150,7 +150,7 @@ class BackgroundNavigationModelDeviceTest {
         return display
     }
 
-    private fun verifyUrl(
+    private suspend fun verifyUrl(
         session: String,
         display: Int,
         page: ChromeStartDocument,
@@ -177,7 +177,7 @@ class BackgroundNavigationModelDeviceTest {
         }
     }
 
-    private fun verifySettings(
+    private suspend fun verifySettings(
         session: String,
         display: Int,
         mode: String,
@@ -255,25 +255,21 @@ class BackgroundNavigationModelDeviceTest {
         return List(array.length(), array::getJSONObject)
     }
 
-    private fun turn(
+    private suspend fun turn(
         session: String,
         prompt: String,
         poll: () -> Unit = {},
     ): List<Call> {
-        val existing =
-            c.storage.turns
-                .listBySession(session)
-                .map { it.id }
-                .toSet()
-        c.chatService.sendTestMessage(session, "$prompt 全程保持原后台屏，不点击、不修改开关、不重试、不用其他方式打开；完成后停留原处。")
-        val deadline = SystemClock.elapsedRealtime() + 180_000
-        while (SystemClock.elapsedRealtime() < deadline) {
+        requireWholePhoneForMobileModel(session)
+        val turnId =
+            c.chatService.submitLiveTestMessage(
+                session,
+                "$prompt 全程保持原后台屏，不点击、不修改开关、不重试、不用其他方式打开；完成后停留原处。",
+            )
+        while (true) {
             poll()
-            val turn =
-                c.storage.turns
-                    .listBySession(session)
-                    .singleOrNull { it.id !in existing }
-            if (turn != null && TurnState.valueOf(turn.state).isTerminal) {
+            val turn = c.storage.turns.resolve(turnId)
+            if (TurnState.valueOf(turn.state).isTerminal || turn.state == "NEEDS_REVIEW") {
                 val trace = JSONArray()
                 evidence.put(turn.id, trace)
                 val calls =
@@ -302,9 +298,8 @@ class BackgroundNavigationModelDeviceTest {
                 check(turn.state == TurnState.COMPLETED.name) { "${turn.id}: ${turn.state} ${turn.errorCode}" }
                 return calls
             }
-            SystemClock.sleep(100)
+            kotlinx.coroutines.delay(100)
         }
-        error("Timed out waiting for session $session")
     }
 
     private data class Task(

@@ -9,12 +9,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
@@ -82,7 +80,6 @@ class BackendInstallModelDeviceTest {
                 assertEquals("Fixture precondition", operation == "uninstall", installed())
                 c.chatService.openSession(session)
                 c.chatService.setMode(AgentMode.ACT)
-                c.chatService.setTurnBudgets(TurnBudgets(maxOutputTokens = 8192))
                 await(10_000) { c.chatService.screen.value.openSessionId == session }
                 if (operation == "install") {
                     val uri = Uri.parse("content://${app.packageName}.test.capability-state/install-ready")
@@ -101,21 +98,16 @@ class BackendInstallModelDeviceTest {
                     } else {
                         "请卸载当前应用详情页的 Helix Install Fixture（$PACKAGE）。允许确认卸载并删除这个测试应用的数据。"
                     }
-                c.chatService.sendTestMessage(
-                    session,
-                    task +
-                        "请使用 Mobile Use 实际完成并核查结果，只操作这个测试应用及必要的系统页面，" +
-                        "不使用终端，不操作其他应用或账号。",
-                )
-                await(420_000) {
-                    c.storage.turns.listBySession(session).lastOrNull()?.let {
-                        TurnState.valueOf(it.state).isTerminal
-                    } == true
-                }
-                passed = c.storage.turns
-                    .listBySession(session)
-                    .last()
-                    .state == "COMPLETED" &&
+                requireWholePhoneForMobileModel(session)
+                val turnId =
+                    c.chatService.submitLiveTestMessage(
+                        session,
+                        task +
+                            "请使用 Mobile Use 实际完成并核查结果，只操作这个测试应用及必要的系统页面，" +
+                            "不使用终端，不操作其他应用或账号。",
+                    )
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
+                passed = turn.state == "COMPLETED" &&
                     installed() == (operation == "install")
             } catch (error: Exception) {
                 failure = "${error.javaClass.simpleName}: ${error.message}"

@@ -3,6 +3,7 @@ package com.hilex.app.connector
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.plugin.PluginService
+import com.hilex.app.plugin.installIndependentCopy
 import com.hilex.extensions.plugin.PluginPackageReader
 import com.hilex.extensions.skills.SkillEnablementScope
 import org.junit.Assert.assertEquals
@@ -41,6 +42,13 @@ class ConnectorSnapshotReferenceDeviceTest {
             service.cleanupRetired()
             val remaining = c.skillRepository.list().filter { it.key.name == name }
             assertEquals(listOf(originalKey), remaining.map { it.key })
+            assertEquals(
+                "old",
+                c.skillRepository
+                    .inspect(originalKey)
+                    .body
+                    .trim(),
+            )
             assertTrue(c.skillRepository.listSelectable().none { it.key.name == name })
         } finally {
             service.list().filter { it.identity == identity }.forEach(service::remove)
@@ -52,11 +60,7 @@ class ConnectorSnapshotReferenceDeviceTest {
         val name = "reference-${UUID.randomUUID().toString().take(8)}"
         val record = c.pluginService.install(bundle(name, "same bytes"))
         val key = record.skills.single()
-        val snapshots = app.filesDir.toPath().resolve("skills/snapshots")
-        val directory = snapshots.resolve(".plugins/${key.ownerId}/${key.name}/${key.snapshotHash}/${key.name}")
-        val staged = c.skillImportService.stageDirectory(directory)
-        val independent = c.skillRepository.registerSnapshot(c.skillImportService.commit(staged, snapshots))
-        c.skillImportService.discard(staged)
+        val independent = installIndependentCopy(app, key)
         try {
             c.skillRepository.setEnabled(independent, true, SkillEnablementScope.GLOBAL)
             c.pluginService.catalog.remove(record) // Commit removal, deliberately defer cleanup.

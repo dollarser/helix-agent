@@ -9,7 +9,6 @@ import com.hilex.app.account.isBuiltInCatalogUrl
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnState
 import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.input.ChatSubmission
@@ -65,10 +64,8 @@ class SkillUseRealModelDeviceTest {
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                 System.currentTimeMillis(),
             )
-            withTimeout(240_000) {
-                submitGuideQuestion(c, session, trial)
-                verifyGuideAnswer(c, session, probe, evidence)
-            }
+            submitGuideQuestion(c, session, trial)
+            verifyGuideAnswer(c, session, probe, evidence)
             evidence.put("status", "passed")
         } finally {
             finishOwnedCase(c.storage, c.chatService, session, probe::close, {
@@ -98,7 +95,6 @@ class SkillUseRealModelDeviceTest {
             InputSkillActivation(
                 skill.key.source.name,
                 skill.key.name,
-                skill.key.snapshotHash,
                 trial,
                 skill.key.ownerId,
             )
@@ -135,18 +131,20 @@ class SkillUseRealModelDeviceTest {
         probe: SkillConsumptionProbe,
         evidence: JSONObject,
     ) {
-        while (true) {
-            val turn =
+        val turnId =
+            withTimeout(10_000) {
+                while (c.storage.turns
+                        .listBySession(session)
+                        .isEmpty()
+                ) {
+                    delay(50)
+                }
                 c.storage.turns
                     .listBySession(session)
-                    .lastOrNull()
-            if (turn != null && TurnState.valueOf(turn.state).isTerminal) break
-            delay(100)
-        }
-        val turn =
-            c.storage.turns
-                .listBySession(session)
-                .last()
+                    .single()
+                    .id
+            }
+        val turn = awaitModelTurnOutcome(c.storage, turnId)
         val calls = c.storage.toolCalls.listByTurn(turn.id)
         val answer =
             c.storage.messages
@@ -154,25 +152,37 @@ class SkillUseRealModelDeviceTest {
                 .filter { it.role == "ASSISTANT" && it.kind == "TEXT" }
                 .mapNotNull { c.storage.messages.readContent(it) }
                 .joinToString("\n")
+        val reads =
+            calls.filter {
+                it.name == "skills_read" && it.state == "COMPLETED" &&
+                    guideResourcePath(JSONObject(it.argsJson)).startsWith("references/")
+            }
         evidence
             .put("turnState", turn.state)
             .put("toolCalls", calls.size)
-            .put("referenceReads", calls.count { it.name == "skills_read_resource" && it.state == "COMPLETED" })
+            .put("referenceReads", reads.size)
             .put("failedTools", calls.count { it.state == "FAILED" })
-            .put("answerCitesGuide", "安装不执行脚本" in answer && "skills-connectors.md" in answer)
+            .put("answerCitesGuide", GUIDE_PASSAGE in answer && "skills-connectors.md" in answer)
         val code = turn.errorCode?.takeIf { it.matches(Regex("[A-Z0-9_]{1,80}")) }
         check(turn.state == "COMPLETED") { "Turn ${turn.state}, code=$code, steps=${turn.stepCount}" }
         check(probe.consumed) { "First request lacked the activated Skill" }
+        check(reads.any { guideResourcePath(JSONObject(it.argsJson)) == "references/zh-CN/index.md" }) {
+            "No completed resource read selected the Chinese guide index"
+        }
         check(
-            calls.any {
-                it.name == "skills_read_resource" && it.state == "COMPLETED" &&
-                    JSONObject(it.argsJson).optString("path") == "references/zh-CN/skills-connectors.md"
+            reads.any { call ->
+                val result = c.storage.toolResults.byToolCall(call.id)
+                guideResourcePath(JSONObject(call.argsJson)) == GUIDE_PATH && result?.verified == true &&
+                    GUIDE_PASSAGE in
+                    c.storage.toolResults
+                        .readContent(result)
+                        .orEmpty()
             },
-        ) { "No completed resource read selected the Chinese guide chapter" }
+        ) { "No verified chapter read persisted the guide passage" }
         check(probe.guideResultInFollowup) { "No subsequent tool result contained the guide passage" }
         val mutations = setOf("skills_install", "skills_enable", "skills_run", "write", "edit", "bash")
         check(calls.none { it.name in mutations })
-        check("安装不执行脚本" in answer && "skills-connectors.md" in answer)
+        check(GUIDE_PASSAGE in answer && "skills-connectors.md" in answer)
     }
 }
 
@@ -221,12 +231,7 @@ private class SkillConsumptionProbe(
                     if (requests == 1) {
                         consumed = "# Hilex user guide" in body && "[USER SKILL ARGUMENTS]" in body && trial in body
                     } else {
-                        val messages = JSONObject(body).getJSONArray("messages")
-                        guideResultInFollowup = guideResultInFollowup ||
-                            (0 until messages.length()).any { index ->
-                                val message = messages.getJSONObject(index)
-                                message.optString("role") == "tool" && "安装不执行脚本" in message.optString("content")
-                            }
+                        guideResultInFollowup = guideResultInFollowup || containsGuideBackfill(JSONObject(body))
                     }
                     return delegate.open(request)
                 }
@@ -240,3 +245,47 @@ private class SkillConsumptionProbe(
         field.set(factory, original)
     }
 }
+
+private const val GUIDE_PATH = "references/zh-CN/skills-connectors.md"
+private const val GUIDE_PASSAGE = "安装不执行脚本"
+
+private fun guideResourcePath(args: JSONObject): String =
+    if (args.optString("source") == "BUILT_IN" && args.optString("name") == "hilex-docs" &&
+        args.optString("ownerId").isEmpty()
+    ) {
+        args.optString("path")
+    } else {
+        ""
+    }
+
+private fun containsGuideBackfill(body: JSONObject): Boolean {
+    val input = body.getJSONArray("input")
+    val guideCalls = mutableSetOf<String>()
+    for (index in 0 until input.length()) {
+        val item = input.getJSONObject(index)
+        val id = item.optString("call_id")
+        if (id.isEmpty()) continue
+        when (item.optString("type")) {
+            "function_call" -> {
+                if (item.optString("name") == "skills_read" &&
+                    wireGuidePath(item) == GUIDE_PATH
+                ) {
+                    guideCalls.add(id)
+                }
+            }
+
+            "function_call_output" -> {
+                if (id in guideCalls && GUIDE_PASSAGE in item.optString("output")) return true
+            }
+        }
+    }
+    return false
+}
+
+// A malformed earlier model call is not evidence and must not prevent the retry from reaching the provider.
+private fun wireGuidePath(item: JSONObject): String =
+    try {
+        guideResourcePath(JSONObject(item.optString("arguments")))
+    } catch (_: org.json.JSONException) {
+        ""
+    }

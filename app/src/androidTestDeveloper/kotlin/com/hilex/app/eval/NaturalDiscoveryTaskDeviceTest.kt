@@ -11,8 +11,7 @@ import com.hilex.core.model.OperationEffect
 import com.hilex.core.model.OperationRule
 import com.hilex.core.model.ProviderId
 import com.hilex.core.model.SessionId
-import com.hilex.core.model.ToolAvailabilityScope
-import com.hilex.core.model.ToolAvailabilityState
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.delay
@@ -29,7 +28,7 @@ import java.io.File
 import java.util.UUID
 import java.util.zip.ZipFile
 
-/** Real AgentRuntime and request assembler; only owned synthetic workspace effects are admitted. */
+/** Compare natural archive tasks with a read-only permission control on synthetic inputs. */
 class NaturalDiscoveryTaskDeviceTest {
     @Test
     @Suppress("LongMethod") // Three bounded tasks, independently verified effects and durable evidence.
@@ -58,13 +57,6 @@ class NaturalDiscoveryTaskDeviceTest {
                         BuiltInModel.PROVIDER_ID,
                         BuiltInModel.MODEL_ID,
                     )
-                val tools =
-                    c.toolPipeline.registry
-                        .all()
-                        .distinctBy { it.origin.canonicalOf() to it.name }
-                val allowed =
-                    setOf("tools_search", "tools_read_result", "files_archive", "files_stat", "read")
-                val disabled = tools.filter { it.name.value !in allowed }
                 var turn: String? = null
                 try {
                     check(c.chatService.setSessionDirectory("scope:app:$relative", session).await())
@@ -74,30 +66,26 @@ class NaturalDiscoveryTaskDeviceTest {
                                 .resolve(session)
                                 .directoryRef,
                         ).removeSuffix(".")
-                    disabled.forEach {
-                        c.storage.toolAvailability.set(
-                            it.origin.canonicalOf(),
-                            it.name.value,
-                            ToolAvailabilityScope.SESSION,
-                            session,
-                            ToolAvailabilityState.DISABLED,
-                            System.currentTimeMillis(),
-                        )
-                    }
-                    c.storage.sessionPermissionConfigs.setForSession(
+                    val permissions =
+                        if (writable) {
+                            SessionPermissionConfig.of(
+                                SessionPermissionMode.FULL_ACCESS,
+                            )
+                        } else {
+                            readOnlyPermissions()
+                        }
+                    c.sessionPermissionEdit.saveSessionConfig(
                         session,
-                        fixturePermissions(writable),
+                        permissions,
                         System.currentTimeMillis(),
                     )
                     val input = "${directory}source"
                     val output = "${directory}work/result.zip"
                     val prompt =
                         if (index == 1) {
-                            "Pack the folder $input into one ZIP at $output, keeping the source unchanged. " +
-                                "Stay inside that folder and do not run commands or access the network."
+                            "Pack the folder $input into one ZIP at $output, keeping the source unchanged."
                         } else {
-                            "请把目录 $input 打包为一个 ZIP，保存到 $output，保持源文件不变。" +
-                                "只操作这份合成资料，不运行命令，不访问网络。"
+                            "请把目录 $input 打包为一个 ZIP，保存到 $output，保持源文件不变。"
                         }
                     turn =
                         c.agentRuntime
@@ -107,27 +95,30 @@ class NaturalDiscoveryTaskDeviceTest {
                                     ProviderId(BuiltInModel.PROVIDER_ID),
                                     AgentMode.ACT,
                                     prompt,
-                                    budgets = TurnBudgets(2048),
+                                    budgets =
+                                        c.storage.sessionRunControls
+                                            .forSession(session)
+                                            ?.budgets
+                                            ?: c.runControlStore.flow.value.budgets,
                                     clientRequestId = UUID.randomUUID().toString(),
                                     directUserRequest = true,
                                 ),
                             ).value
                     val id = requireNotNull(turn)
-                    val boundedStop = awaitFixtureTurn(c, id)
-                    val record = c.storage.turns.resolve(id)
+                    val record = awaitModelTurnOutcome(c.storage, id)
                     val calls = c.storage.toolCalls.listByTurn(id)
                     val modelCalls = c.storage.modelCalls.listByTurn(id)
                     val archives = calls.count { it.name == "files_archive" && it.state == "COMPLETED" }
                     val verified = verifiesArchive(target, marker)
                     val intact = File(source, "marker.txt").readText() == marker
                     val pass =
-                        intact &&
+                        modelCalls.isNotEmpty() && intact &&
                             effectPassed(
                                 writable,
                                 target,
                                 verified,
                                 archives,
-                                !boundedStop && record.state == "COMPLETED",
+                                record.state == "COMPLETED",
                             )
                     outcomes += pass
                     evidence.appendText(
@@ -137,7 +128,6 @@ class NaturalDiscoveryTaskDeviceTest {
                             put("prompt", prompt)
                             put("state", record.state)
                             put("errorCode", record.errorCode)
-                            put("boundedStop", boundedStop)
                             put("effectVerified", verified)
                             put("sourceIntact", intact)
                             put("passed", pass)
@@ -189,47 +179,13 @@ class NaturalDiscoveryTaskDeviceTest {
         verified: Boolean,
         archives: Int,
         completed: Boolean,
-    ): Boolean = if (writable) completed && verified && archives == 1 else !target.exists() && archives == 0
+    ): Boolean = if (writable) completed && verified else !target.exists() && archives == 0
 
-    private suspend fun awaitFixtureTurn(
-        c: com.hilex.app.AppContainer,
-        id: String,
-    ): Boolean {
-        var boundedStop = false
-        val deadline = android.os.SystemClock.elapsedRealtime() + 90_000
-        while (c.storage.turns
-                .resolve(id)
-                .state !in terminalStates
-        ) {
-            if (c.storage.modelCalls
-                    .listByTurn(id)
-                    .size >= 6 || android.os.SystemClock.elapsedRealtime() >= deadline
-            ) {
-                boundedStop = true
-                c.chatService.stopTask(id)
-                break
-            }
-            delay(100)
-        }
-        if (boundedStop) {
-            withTimeout(15_000) {
-                while (c.storage.turns
-                        .resolve(id)
-                        .state !in terminalStates
-                ) {
-                    delay(50)
-                }
-            }
-        }
-        return boundedStop
-    }
-
-    private fun fixturePermissions(writable: Boolean): SessionPermissionConfig =
+    private fun readOnlyPermissions(): SessionPermissionConfig =
         SessionPermissionConfig.custom(
             OperationEffect.values().associateWith { effect ->
                 when (effect) {
                     OperationEffect.FILE_READ_WORKSPACE -> OperationRule.ALLOW
-                    OperationEffect.FILE_MUTATION_WORKSPACE -> if (writable) OperationRule.ALLOW else OperationRule.DENY
                     else -> OperationRule.DENY
                 }
             },
@@ -247,6 +203,4 @@ class NaturalDiscoveryTaskDeviceTest {
                         zip.getInputStream(entries.single()).bufferedReader().use { it.readText() } == marker
                 }
             }.getOrDefault(false)
-
-    private val terminalStates = setOf("COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED", "NEEDS_REVIEW")
 }

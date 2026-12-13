@@ -7,6 +7,7 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.audit.dispatchLog
+import com.hilex.app.eval.observedMessages
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
@@ -583,7 +584,7 @@ class NaturalFailureLogTaskDeviceTest {
                     .singleOrNull { it["localId"]?.jsonPrimitive?.content == localId } ?: return false
             val wireId = binding["id"]?.jsonPrimitive?.content
             check(!wireId.isNullOrEmpty()) { "Persisted assistant call has no wire identity" }
-            val messages = (request["messages"] as? JsonArray).orEmpty().map { it.jsonObject }
+            val messages = observedMessages(request).map { it.jsonObject }
             val assistantIndex =
                 messages.indexOfFirst { message ->
                     message["role"]?.jsonPrimitive?.content == "assistant" &&

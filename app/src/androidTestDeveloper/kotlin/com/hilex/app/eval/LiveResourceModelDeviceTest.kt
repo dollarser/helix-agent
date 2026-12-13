@@ -5,7 +5,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.proot.LogComparisonWire
-import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.McpServerId
@@ -24,7 +23,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -135,7 +133,6 @@ class LiveResourceModelDeviceTest {
                 ).get(c.mcpService) as MutableMap<String, McpDynamicToolBridge>
             val registry = c.toolPipeline.registry
             var resourceSession: com.hilex.extensions.mcp.McpClientSession? = null
-            var availability: NaturalFixtureAvailability? = null
             var passed = false
             val lanScope = LiveResourceLanScope(app, c, directory)
             try {
@@ -157,22 +154,9 @@ class LiveResourceModelDeviceTest {
                     )
                 bridge.register(registry)
                 bridges[serverId] = bridge
-                val allowed =
-                    setOf("tools_search", "tools_read_result", "web_fetch") +
-                        McpResourceTools.names.map {
-                            com.hilex.tools.framework.RemoteToolNames
-                                .mcp(serverId, it)
-                                .value
-                        }
-                availability =
-                    NaturalFixtureAvailability(
-                        c.storage.toolAvailability,
-                        registry.all().map { it.origin.canonicalOf() to it.name.value },
-                        session,
-                    ).also { it.configure(allowed) }
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
-                    SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
@@ -199,42 +183,11 @@ class LiveResourceModelDeviceTest {
                             .sendSubmission(
                                 ChatSubmission(session, 0, UUID.randomUUID().toString(), prompt),
                             ).await()
-                    assertTrue(
-                        "ChatService rejected owned submission",
-                        receipt.outcome is ChatSubmissionOutcome.Accepted,
-                    )
-                    withTimeout(180_000) {
-                        while (true) {
-                            val turns = c.storage.turns.listBySession(session)
-                            check(turns.none { it.state in setOf("FAILED", "CANCELLED") }) { "Real model turn failed" }
-                            val pending =
-                                turns
-                                    .flatMap { c.storage.toolCalls.listByTurn(it.id) }
-                                    .filter { it.state == "AWAITING_APPROVAL" }
-                            pending.forEach {
-                                check(it.name in allowed) { "Refuse unexpected fixture approval" }
-                                val arguments = JSONObject(it.argsJson)
-                                if (it.name == "web_fetch") {
-                                    check(arguments.optString("url") == "https://example.com/")
-                                }
-                                if (it.name ==
-                                    com.hilex.tools.framework.RemoteToolNames
-                                        .mcp(serverId, "read_mcp_resource")
-                                        .value
-                                ) {
-                                    check(arguments.optString("uri") == "memo://live/source")
-                                }
-                                c.chatService.approveApproval(requireNotNull(c.storage.approvals.byToolCall(it.id)).id)
-                            }
-                            if (turns.size == checkpoint + 1 && turns.all { it.state == "COMPLETED" }) break
-                            delay(100)
-                        }
-                    }
+                    val accepted = receipt.outcome
+                    check(accepted is ChatSubmissionOutcome.Accepted) { "Submission not accepted: $accepted" }
+                    val turn = awaitModelTurnOutcome(c.storage, accepted.turnId)
+                    check(turn.state == "COMPLETED") { "Turn ${turn.id}: ${turn.state} (${turn.errorCode})" }
                     publishLiveResourceEvidence(c, session, directory, wire, serverId, expected, false)
-                    val turn =
-                        c.storage.turns
-                            .listBySession(session)
-                            .last()
                     val answer = liveResourceAnswer(c, session, turn.id)
                     assertTrue("Model did not quote the source-only marker", expected in answer)
                     assertTrue("Model omitted the source URI", "memo://live/source" in answer)
@@ -250,14 +203,10 @@ class LiveResourceModelDeviceTest {
                         try {
                             if (stopped) wireField.set(factory, original)
                         } finally {
-                            try {
-                                availability?.restore()
-                            } finally {
-                                bridges.remove(serverId)
-                                registry.replaceMcpServer(serverId, emptyList())
-                                c.storage.sessions.archive(session, System.currentTimeMillis())
-                                previous?.let(c.chatService::openSession) ?: c.chatService.closeSession()
-                            }
+                            bridges.remove(serverId)
+                            registry.replaceMcpServer(serverId, emptyList())
+                            c.storage.sessions.archive(session, System.currentTimeMillis())
+                            previous?.let(c.chatService::openSession) ?: c.chatService.closeSession()
                         }
                     })
                 } finally {

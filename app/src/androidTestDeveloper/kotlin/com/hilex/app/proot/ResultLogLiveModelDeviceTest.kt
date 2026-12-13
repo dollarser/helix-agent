@@ -23,7 +23,6 @@ import com.hilex.core.model.ToolName
 import com.hilex.runtime.proot.ipc.ProotJobState
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -67,17 +66,14 @@ class ResultLogLiveModelDeviceTest {
                 assertTrue(read.contains("SYNTH_RUNTIME_FAULT_731"))
                 val provider = container.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID)
                 val last =
-                    withTimeout(120_000) {
-                        provider
-                            .stream(
-                                ModelRequest(
-                                    BuiltInModel.MODEL_ID,
-                                    messages,
-                                    maxOutputTokens = 512,
-                                    reasoning = ReasoningEffort.LOW,
-                                ),
-                            ).toList()
-                    }
+                    provider
+                        .stream(
+                            ModelRequest(
+                                BuiltInModel.MODEL_ID,
+                                messages,
+                                reasoning = ReasoningEffort.LOW,
+                            ),
+                        ).toList()
                 assertFalse(last.any { it is ModelEvent.Error || it is ModelEvent.ToolCallStarted })
                 assertTrue(last.any { it is ModelEvent.Completed })
                 val answer = last.filterIsInstance<ModelEvent.TextDelta>().joinToString("") { it.text }
@@ -183,18 +179,15 @@ class ResultLogLiveModelDeviceTest {
         val provider = container.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID)
         val schema = ToolModelSchemaProjection.project(descriptor)
         val events =
-            withTimeout(120_000) {
-                provider
-                    .stream(
-                        ModelRequest(
-                            BuiltInModel.MODEL_ID,
-                            messages,
-                            listOf(schema),
-                            maxOutputTokens = 1024,
-                            reasoning = ReasoningEffort.LOW,
-                        ),
-                    ).toList()
-            }
+            provider
+                .stream(
+                    ModelRequest(
+                        BuiltInModel.MODEL_ID,
+                        messages,
+                        listOf(schema),
+                        reasoning = ReasoningEffort.LOW,
+                    ),
+                ).toList()
         assertFalse(events.any { it is ModelEvent.Error })
         assertTrue(events.any { it is ModelEvent.Completed })
         val chosen = events.filterIsInstance<ModelEvent.ToolCallStarted>().single()

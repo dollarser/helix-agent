@@ -67,7 +67,7 @@ internal class AccountCoreSkillFixture(
             c.storage.turns
                 .listBySession(session)
                 .map { it.id }
-        val activation = InputSkillActivation(key.source.name, key.name, key.snapshotHash, "", key.ownerId)
+        val activation = InputSkillActivation(key.source.name, key.name, "", key.ownerId)
         val request =
             ChatSubmission(session, 0, UUID.randomUUID().toString(), followup, skillActivations = listOf(activation))
         val first =
@@ -119,7 +119,7 @@ internal class AccountCoreSkillFixture(
 
         fun matchesKey(value: JsonObject) =
             value["name"] == JsonPrimitive(key.name) &&
-                value["snapshotHash"] == JsonPrimitive(key.snapshotHash) &&
+                value["source"] == JsonPrimitive(key.source.name) &&
                 value["ownerId"] == JsonPrimitive(key.ownerId)
         if (id == "skill-001" || id == "skill-002") {
             facts["loadedExactSnapshot"] =

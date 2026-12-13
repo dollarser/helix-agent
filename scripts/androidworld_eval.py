@@ -3,12 +3,25 @@
 This module never drives a device or substitutes for the official oracle. A run
 must freeze its full expected case list before executing its first case.
 """
+import base64
 import hashlib
 import json
 import math
 import os
 import tempfile
 from pathlib import Path
+
+
+def pilot_arguments(avd, case):
+    extras = {
+        "class": "com.hilex.app.eval.AndroidWorldPilotDeviceTest#executeOfficialGoal",
+        "helix.androidWorld": "true", "helix.androidWorldFullAccess": "true", "avdName": avd,
+        "runId": case["runId"], "caseId": case["caseId"], "task": case["task"],
+        "attempt": str(case["attempt"]), "goalBase64": base64.b64encode(case["goal"].encode()).decode(),
+    }
+    return ["shell", "am", "instrument", "-w", "-r",
+            *[arg for key, value in extras.items() for arg in ("-e", key, value)],
+            "com.hilex.agent.pro.test/com.hilex.app.HelixAndroidJUnitRunner"]
 
 
 def digest(value):
@@ -70,6 +83,12 @@ def classify(expected, evidence, initial_oracle, final_oracle, instrumentation_o
         return dict(record, error="missing or invalid final fixture status")
     if instrumentation_ok is not True or evidence.get("failure"):
         return dict(record, error="instrumentation or fixture failure")
+    if expected.get("wholePhoneFullAccess") and (
+            evidence.get("allApplications") is not True or
+            evidence.get("effectiveSessionPermissionMode") != "FULL_ACCESS" or
+            evidence.get("uiAssistanceEnabled") is not False or
+            evidence.get("testOnlyExecutionGuard") is not False):
+        return dict(record, status="BLOCKED", error="fixture did not establish normal whole-phone Full Access")
     if not valid_score(initial_oracle) or not valid_score(final_oracle):
         return dict(record, error="missing or invalid oracle")
     if initial_oracle == 1.0 and not expected.get("allowsInitiallySatisfied", False):

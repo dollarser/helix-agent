@@ -273,7 +273,7 @@ if __name__ == "__main__":
     parser.add_argument("--reboot-after-setup", action="store_true")
     parser.add_argument("--runner", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--timeout", type=int, help="Explicit instrumentation and follow-up timeout in seconds")
     parser.add_argument("--memory-mb", type=int, choices=(2048, 4096, 8192), default=2048)
     parser.add_argument("--cores", type=int, choices=(2, 4), default=2)
     parser.add_argument("--gpu", choices=("auto", "host", "software", "swiftshader", "swiftshader_indirect"),
@@ -288,4 +288,7 @@ if __name__ == "__main__":
                         help="Cut the network (disable wifi + data) for the offline scenario")
     parser.add_argument("--instrument-arg", action="append", default=[])
     parser.add_argument("--after-script", help="Run a checked Python follow-up on this owned serial before teardown")
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.timeout is not None and args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    run(args)

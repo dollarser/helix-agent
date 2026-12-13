@@ -14,7 +14,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('serial')
 parser.add_argument('directory')
 parser.add_argument('--cases', nargs='+', metavar='ID', help='Run only these fixed cases (default: all 15)')
+parser.add_argument('--timeout', type=int, help='Explicit per-case wall-clock limit in seconds')
 args = parser.parse_args()
+if args.timeout is not None and args.timeout <= 0:
+    parser.error('--timeout must be positive')
 catalog = [line.split('\t', 1)[0] for line in (root / 'evals/m10/fixed-evals.tsv').read_text().splitlines()
            if line.startswith(('file-', 'js-', 'skill-', 'goal-'))]
 assert len(set(catalog)) == len(catalog) == 15
@@ -185,9 +188,7 @@ try:
         row = {'id': id, 'suite': suite, 'attempt': 1}
         shell('run-as', pkg, 'rm', '-f', 'files/hxa100/' + id + '.json', 'files/hxa100/' + id + '.session')
         try:
-            # Goal journeys span multiple real turns and host interactions.
-            timeout = 900 if suite == 'Goal' else 600 if suite == 'Skill' else 300
-            output = instrument('Fixed' + suite + 'EvaluationDeviceTest', ['-e', 'helix.eval', 'true', '-e', 'helix.eval.protocolOverride', pr['protocol'], '-e', 'helix.eval.caseId', id], timeout=timeout)
+            output = instrument('Fixed' + suite + 'EvaluationDeviceTest', ['-e', 'helix.eval', 'true', '-e', 'helix.eval.protocolOverride', pr['protocol'], '-e', 'helix.eval.caseId', id], timeout=args.timeout)
             row['admissionEvents'] = admission_events(output)
             row['junitPass'] = b'OK (1 test)' in output
             if not row['junitPass']:

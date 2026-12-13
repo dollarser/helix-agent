@@ -17,7 +17,6 @@ import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -97,7 +96,7 @@ class ScriptDiscoveryJourneyDeviceTest {
                 }
                 root.mkdirs()
                 val prompt = journeyPrompt(case, fixture, input, output)
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(16_384))
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 if (accountCoreEnabled()) {
                     c.chatService.sendFixedEvalInput(session, prompt)
                 } else {
@@ -109,17 +108,21 @@ class ScriptDiscoveryJourneyDeviceTest {
                             .outcome is ChatSubmissionOutcome.Accepted,
                     )
                 }
-                withTimeout(480_000) {
-                    while (c.storage.turns
-                            .listBySession(
-                                session,
-                            ).lastOrNull()
-                            ?.let { TurnState.valueOf(it.state).isTerminal } !=
-                        true
-                    ) {
-                        delay(500)
-                    }
+                while (c.storage.turns
+                        .listBySession(
+                            session,
+                        ).lastOrNull()
+                        ?.let { it.state == "NEEDS_REVIEW" || TurnState.valueOf(it.state).isTerminal } !=
+                    true
+                ) {
+                    delay(500)
                 }
+                check(
+                    c.storage.turns
+                        .listBySession(session)
+                        .last()
+                        .state == "COMPLETED",
+                )
                 if (case == "parts") {
                     val parts = (1..9).map { File(root, "part-$it.txt") }
                     check(parts.all { it.isFile && it.readLines().size == 1000 })

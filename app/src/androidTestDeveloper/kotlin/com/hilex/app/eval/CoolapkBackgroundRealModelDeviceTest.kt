@@ -13,6 +13,7 @@ import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
@@ -55,7 +56,6 @@ class CoolapkBackgroundRealModelDeviceTest {
             val oldScope = lines.lines(MobileUseGrantStore.CONFIG_KEY)
             val oldExecution = lines.lines(MobileUseGrantStore.EXECUTION_KEY)
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
-            val budgets = c.chatService.runControl.value.budgets
             val session = c.chatService.createSession("酷安后台虚拟屏实测 $trial", provider, BuiltInModel.MODEL_ID)
             val started = SystemClock.elapsedRealtime()
             var passed = false
@@ -69,17 +69,17 @@ class CoolapkBackgroundRealModelDeviceTest {
                         "Use the owner configured scope without broadening it"
                     }
                 } else {
-                    store.configureGlobal(setOf("com.coolapk.market"), false, shareScreens = true)
+                    store.configureGlobal(emptySet(), wholePhone = true, shareScreens = true)
                 }
                 store.configureExecution(background = true, allowMoveFromMain = true)
                 c.pluginService.setEnabled(plugin.id, true)
-                c.pluginService.catalog.select(session, plugin.id, true)
+                c.pluginService.selectFromUser(session, plugin.id, true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, budgets)
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 val launch = requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
                 app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 report("COOLAPK_REAL_SESSION=$session;TRIAL=$trial;MODEL=${BuiltInModel.MODEL_ID}")
@@ -92,12 +92,19 @@ class CoolapkBackgroundRealModelDeviceTest {
                         prompt
                     }
                 val submission = ChatSubmission(session, 0, "coolapk-$trial", selectedPrompt)
+                if (args.getString("helixCoolapkUseExistingScope") == "true") {
+                    val effective = requireNotNull(AutomationPermissionCenter(app).conversationGrant(session))
+                    check(effective.scope.permitsPackage("com.coolapk.market") && effective.shareScreens)
+                } else {
+                    requireWholePhoneForMobileModel(session)
+                }
                 val admission = c.chatService.sendSubmission(submission).await()
-                check(admission.outcome is ChatSubmissionOutcome.Accepted) {
+                val outcome = admission.outcome
+                check(outcome is ChatSubmissionOutcome.Accepted) {
                     "Input not accepted: ${admission.outcome}"
                 }
-                awaitActualTerminal(session)
-                passed = verifyMinimumExecution(session)
+                awaitActualTerminal(session, outcome.turnId)
+                passed = verifyMinimumExecution(outcome.turnId)
             } catch (error: Exception) {
                 failure = "${error.javaClass.simpleName}: ${error.message}"
                 throw error
@@ -121,7 +128,7 @@ class CoolapkBackgroundRealModelDeviceTest {
                     } finally {
                         lines.setLines(MobileUseGrantStore.CONFIG_KEY, oldScope)
                         lines.setLines(MobileUseGrantStore.EXECUTION_KEY, oldExecution)
-                        c.pluginService.catalog.select(session, plugin.id, false)
+                        c.pluginService.selectFromUser(session, plugin.id, false)
                         c.pluginService.setEnabled(plugin.id, plugin.enabled)
                     }
                 }
@@ -129,26 +136,24 @@ class CoolapkBackgroundRealModelDeviceTest {
             assertTrue("Inspect retained real-model trace and screenshots for $trial", passed)
         }
 
-    private suspend fun awaitActualTerminal(session: String) {
+    private suspend fun awaitActualTerminal(
+        session: String,
+        turnId: String,
+    ) {
         var last = ""
         while (true) {
             c.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 c.toolVisionConsent.respond(it.id, true)
             }
-            val turn =
-                c.storage.turns
-                    .listBySession(session)
-                    .lastOrNull()
-            if (turn != null) {
-                val status =
-                    "${turn.state};models=${c.storage.modelCalls.listByTurn(turn.id).size};" +
-                        "tools=${c.storage.toolCalls.listByTurn(turn.id).size}"
-                if (status != last) {
-                    report("COOLAPK_PROGRESS=$status")
-                    last = status
-                }
-                if (TurnState.valueOf(turn.state).isTerminal) return
+            val turn = c.storage.turns.resolve(turnId)
+            val status =
+                "${turn.state};models=${c.storage.modelCalls.listByTurn(turn.id).size};" +
+                    "tools=${c.storage.toolCalls.listByTurn(turn.id).size}"
+            if (status != last) {
+                report("COOLAPK_PROGRESS=$status")
+                last = status
             }
+            if (TurnState.valueOf(turn.state).isTerminal || turn.state == TurnState.NEEDS_REVIEW.name) return
             delay(250)
         }
     }
@@ -158,7 +163,7 @@ class CoolapkBackgroundRealModelDeviceTest {
             c.storage.turns
                 .listBySession(session)
                 .lastOrNull() ?: return
-        if (!TurnState.valueOf(turn.state).isTerminal) {
+        if (!TurnState.valueOf(turn.state).isTerminal && turn.state != TurnState.NEEDS_REVIEW.name) {
             c.chatService.stopTurn(turn.id)
             while (c.storage.turns
                     .resolve(turn.id)
@@ -169,11 +174,8 @@ class CoolapkBackgroundRealModelDeviceTest {
         }
     }
 
-    private fun verifyMinimumExecution(session: String): Boolean {
-        val turn =
-            c.storage.turns
-                .listBySession(session)
-                .last()
+    private fun verifyMinimumExecution(turnId: String): Boolean {
+        val turn = c.storage.turns.resolve(turnId)
         val calls = c.storage.toolCalls.listByTurn(turn.id)
         val results =
             calls

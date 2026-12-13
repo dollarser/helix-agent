@@ -3,6 +3,7 @@ package com.hilex.app.proot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
@@ -11,7 +12,6 @@ import com.hilex.core.model.ProviderId
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -132,6 +132,10 @@ class LiveJobAwaitDeviceTest {
                         "When executionComplete is true, use that original completed result and reply DONE. " +
                         "Never repeat the script or collect an already settled result."
                 val instruction = discovery + if (auto) autoInstruction else manualInstruction
+                val budgets =
+                    c.storage.sessionRunControls
+                        .forSession(session)
+                        ?.budgets ?: c.runControlStore.current.budgets
                 turn =
                     c.agentRuntime
                         .submit(
@@ -140,20 +144,11 @@ class LiveJobAwaitDeviceTest {
                                 providerId = ProviderId(provider),
                                 mode = AgentMode.ACT,
                                 text = instruction,
-                                budgets = TurnBudgets(maxOutputTokens = 2048),
+                                budgets = budgets,
                                 clientRequestId = UUID.randomUUID().toString(),
                             ),
                         ).value
-                withTimeout(240_000) {
-                    while (c.storage.turns
-                            .resolve(requireNotNull(turn))
-                            .state !in
-                        setOf("COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED", "NEEDS_REVIEW")
-                    ) {
-                        delay(200)
-                    }
-                }
-                val record = c.storage.turns.resolve(requireNotNull(turn))
+                val record = awaitModelTurnOutcome(c.storage, requireNotNull(turn))
                 assertEquals(record.errorCode, "COMPLETED", record.state)
                 val calls = c.storage.toolCalls.listByTurn(requireNotNull(turn))
                 assertTrue(calls.single { it.name == LinuxRunTool.NAME }.isDetachedBash())

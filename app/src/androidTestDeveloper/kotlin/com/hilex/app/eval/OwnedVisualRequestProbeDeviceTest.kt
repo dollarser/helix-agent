@@ -53,7 +53,7 @@ class OwnedVisualRequestProbeDeviceTest {
     @Test fun lookupRequiresCompleteUniqueBoundPayload() {
         val payload =
             """{"source":"BUILT_IN","ownerId":"mobile-use","name":"mobile-workflow-abc",""" +
-                """"snapshotHash":"digest","instructions":"# 步骤\na\/b","trust":"untrusted"}"""
+                """"instructions":"# 步骤\na\/b","trust":"untrusted"}"""
         val workflow = Json.parseToJsonElement(payload).jsonObject
         val trailer = """{"callRef":"turn/local","executorPayloadTruncated":false}"""
 
@@ -175,6 +175,14 @@ class OwnedVisualRequestProbeDeviceTest {
         }
         val encoded = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
         assertEquals(1, ownedVisualImageCount(messages("data:image/png;base64,$encoded")))
+        val output =
+            Json
+                .parseToJsonElement(
+                    """{"input":[{"type":"function_call_output","call_id":"screen","output":[
+                {"type":"input_text","text":"result"},
+                {"type":"input_image","image_url":"data:image/png;base64,$encoded"}]}]}""",
+                ).jsonObject
+        assertEquals(1, ownedVisualImageCount(observedMessages(output)))
         val text = buildJsonObject { put("content", "image tokens=512; pixelsAttached=true; PURPLE") }
         assertEquals(0, ownedVisualImageCount(JsonArray(listOf(text))))
     }
@@ -237,10 +245,11 @@ class OwnedVisualRequestProbeDeviceTest {
             buildJsonObject {
                 put("model", BuiltInModel.MODEL_ID)
                 put(
-                    "messages",
+                    "input",
                     JsonArray(
                         listOf(
                             buildJsonObject {
+                                put("type", "message")
                                 put("role", "user")
                                 put("content", "owned nonce-a")
                             },
@@ -251,7 +260,7 @@ class OwnedVisualRequestProbeDeviceTest {
         val request =
             WireRequest(
                 "POST",
-                BuiltInModel.GENERATION_URL,
+                BuiltInModel.RESPONSES_URL,
                 emptyMap(),
                 body,
             )
@@ -260,6 +269,8 @@ class OwnedVisualRequestProbeDeviceTest {
         assertTrue(ownedVisualRequestBody(request, "nonce-a", closed = false) != null)
         assertTrue(runCatching { ownedVisualRequestBody(request, "nonce-a", closed = true) }.isFailure)
         assertTrue(body.contentEquals(request.body))
+        val wrongRoute = WireRequest("POST", BuiltInModel.GENERATION_URL, emptyMap(), body)
+        assertEquals(null, ownedVisualRequestBody(wrongRoute, "nonce-a", closed = true))
         val malformed = WireRequest("POST", request.url, emptyMap(), "not-json".toByteArray())
         assertEquals(null, ownedVisualRequestBody(malformed, "nonce-a", closed = true))
         val catalog = WireRequest("GET", BuiltInModel.CATALOG_URL, emptyMap(), null)

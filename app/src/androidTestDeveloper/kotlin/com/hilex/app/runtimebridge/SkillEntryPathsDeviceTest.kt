@@ -67,14 +67,13 @@ class SkillEntryPathsDeviceTest {
                     "skills_install",
                     buildJsonObject {
                         put("path", source)
-                        put("expectedHash", preview.getValue("hash"))
+                        put("previewId", preview.getValue("previewId"))
                     },
                 )
             val key =
                 SkillKey(
                     com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
                     result.getValue("name").jsonPrimitive.content,
-                    result.getValue("snapshotHash").jsonPrimitive.content,
                 )
             keys += key
             assertFalse(
@@ -83,12 +82,11 @@ class SkillEntryPathsDeviceTest {
                     .single { it.key == key }
                     .enabled,
             )
-            assertTrue(call("skills_list", JsonObject(emptyMap())).toString().contains(key.snapshotHash))
+            assertTrue(call("skills_list", JsonObject(emptyMap())).toString().contains(key.name))
             val identity =
                 buildJsonObject {
                     put("source", key.source.name)
                     put("name", key.name)
-                    put("snapshotHash", key.snapshotHash)
                 }
             call(
                 "skills_enable",
@@ -97,7 +95,7 @@ class SkillEntryPathsDeviceTest {
             assertTrue(call("skills_read", identity).toString().contains("Synthetic instructions"))
             assertTrue(
                 call(
-                    "skills_read_resource",
+                    "skills_read",
                     JsonObject(
                         identity +
                             ("path" to kotlinx.serialization.json.JsonPrimitive("references/guide.md")),

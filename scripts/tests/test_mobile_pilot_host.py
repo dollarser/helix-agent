@@ -24,7 +24,7 @@ class Fixture:
 
     def __init__(self, case, *, prior='null', allow=True, crash=False, stale=False, preserve=False):
         self.args = SimpleNamespace(case=case, preserve_downloads=preserve, preserve_chrome=preserve,
-                                    prompt='word; $(literal)', timeout=60, chrome_target='chrome')
+                                    prompt='word; $(literal)', timeout=None, chrome_target='chrome')
         self.initial = {pilot.SERVICES: prior, pilot.ENABLED: '1' if prior != 'null' else '0'}
         self.settings = self.initial.copy()
         self.mode = 'ignore'
@@ -205,6 +205,16 @@ class MobilePilotHostTest(unittest.TestCase):
         self.assertNotIn(('pm', 'clear', pilot.CHROME), fixture.commands)
         self.assertFalse(any(cmd[0] == 'sh' for cmd in fixture.commands))
         self.assertTrue(any(cmd[:3] == ('am', 'start', '-W') for cmd in fixture.commands))
+
+    def test_explicit_deadline_stops_run_and_restores_settings(self):
+        fixture = Fixture('unknown-sources')
+        fixture.args.timeout = 1
+        with tempfile.TemporaryDirectory() as temp, patch.object(pilot.time, 'monotonic', side_effect=[0, 0, 2]):
+            with self.assertRaises(TimeoutError):
+                self.drive(fixture, Path(temp))
+        self.assertIn(('am', 'force-stop', pilot.APP), fixture.commands)
+        self.assertEqual(fixture.settings, fixture.initial)
+        self.assertEqual(fixture.mode, 'ignore')
 
     def test_failed_effect_stale_evidence_and_runner_crash_fail_and_restore(self):
         for options in [{'allow': False}, {'stale': True}, {'crash': True}]:

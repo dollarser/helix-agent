@@ -8,11 +8,10 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
@@ -54,7 +53,6 @@ class DouyinJourneyModelDeviceTest {
             val selection = MobileUseEvaluationSelection(app)
             val backend = OwnedAccessibilityBackend(app)
             val evidence = File(app.filesDir, "douyin-journey").apply { mkdirs() }
-            val requested = mutableListOf<String>()
             var sawInstalled = false
             try {
                 check(c.providerService.runConnectionTest(provider, model) is ProbeOutcome.Ok)
@@ -86,95 +84,63 @@ class DouyinJourneyModelDeviceTest {
                         SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                         System.currentTimeMillis(),
                     )
-                    c.chatService.openTestSessionControl(
-                        session,
-                        AgentMode.ACT,
-                        TurnBudgets(maxOutputTokens = 8192),
-                    )
-                    val prompts =
-                        listOf(
-                            "请自主从官方来源下载并安装抖音，然后打开，实际观看一个公开视频至少10秒，最后卸载抖音并核实。" +
-                                "已核实的官方入口是 https://m.douyin.com/app_download ，请观察页面并使用真实下载入口，" +
-                                "不要猜测下载地址，也不要把网页打开当作安装完成。允许操作浏览器和系统安装、卸载页面。" +
-                                "允许完成观看必要的普通启动同意；不要登录、注册、使用任何已有账号，" +
-                                "不要点赞、评论、关注、分享、付款，也不要授予无关权限。" +
-                                "若必须登录才可观看，直接卸载并说明实际登录阻挡。不要操作其他用户数据。" +
-                                "所有下载、安装、观看和卸载必须由你实际调用工具完成，最后说明观察到的结果。" +
-                                if (requestedBackend == "shizuku") {
-                                    "本实例的Shizuku已启动并授权，无需打开其管理App。" +
-                                        "官方下载页在Chrome已验证可交互；本次优先通过device_open_url和手机界面操作，" +
-                                        "不必逆向或反复读取网页JavaScript。实际操作仍由你自主选择工具并完成。"
-                                } else {
-                                    ""
-                                },
-                            "这是唯一一次人工上下文补充：请先核查实际状态，再继续尚未完成的下载、安装、观看和卸载。" +
-                                "不要把操作意图文字当作完成。若被登录或无法解决的环境问题阻挡，" +
-                                "请如实说明，已安装则尝试卸载并核实；保持不登录、不操作账号的限制。",
-                        )
-                    for ((index, prompt) in prompts.withIndex()) {
+                    c.chatService.openTestSessionControl(session, AgentMode.ACT)
+                    val prompt =
+                        "请自主从官方来源下载并安装抖音，然后打开，实际观看一个公开视频至少10秒，最后卸载抖音并核实。" +
+                            "已核实的官方入口是 https://m.douyin.com/app_download ，请观察页面并使用真实下载入口，" +
+                            "不要猜测下载地址，也不要把网页打开当作安装完成。允许操作浏览器和系统安装、卸载页面。" +
+                            "允许完成观看必要的普通启动同意；不要登录、注册、使用任何已有账号，" +
+                            "不要点赞、评论、关注、分享、付款，也不要授予无关权限。" +
+                            "若必须登录才可观看，直接卸载并说明实际登录阻挡。不要操作其他用户数据。" +
+                            "所有下载、安装、观看和卸载必须由你实际调用工具完成，最后说明观察到的结果。" +
+                            if (requestedBackend == "shizuku") {
+                                "本实例的Shizuku已启动并授权，无需打开其管理App。" +
+                                    "官方下载页在Chrome已验证可交互；本次优先通过device_open_url和手机界面操作，" +
+                                    "不必逆向或反复读取网页JavaScript。实际操作仍由你自主选择工具并完成。"
+                            } else {
+                                ""
+                            }
+                    check(runDeadline == null || System.currentTimeMillis() < runDeadline) {
+                        "Authorized model-test window ended"
+                    }
+                    requireWholePhoneForMobileModel(session)
+                    val id = c.chatService.submitLiveTestMessage(session, prompt)
+                    println("DOUYIN_REQUEST session=$session turn=$id")
+                    while (true) {
+                        sawInstalled = sawInstalled || installed()
+                        val turn = requireNotNull(c.storage.turns.find(id))
+                        if (TurnState.valueOf(turn.state).isTerminal || turn.state == "NEEDS_REVIEW") break
                         check(runDeadline == null || System.currentTimeMillis() < runDeadline) {
                             "Authorized model-test window ended"
                         }
-                        val previous =
-                            c.storage.turns
-                                .listBySession(session)
-                                .map { it.id }
-                                .toSet()
-                        c.chatService.sendTestMessage(session, prompt)
-                        val admitted = SystemClock.elapsedRealtime() + 15_000
-                        while (c.storage.turns
-                                .listBySession(session)
-                                .none { it.id !in previous } &&
-                            SystemClock.elapsedRealtime() < admitted
-                        ) {
-                            delay(100)
-                        }
-                        val id =
-                            c.storage.turns
-                                .listBySession(session)
-                                .first { it.id !in previous }
-                                .id
-                        requested.add(id)
-                        println("DOUYIN_REQUEST attempt=$index session=$session turn=$id")
-                        val remaining = runDeadline?.let { it - System.currentTimeMillis() } ?: 900_000
-                        val deadline = SystemClock.elapsedRealtime() + minOf(900_000, remaining)
-                        while (true) {
-                            sawInstalled = sawInstalled || installed()
-                            val turn = requireNotNull(c.storage.turns.find(id))
-                            if (TurnState.valueOf(turn.state).isTerminal) break
-                            check(SystemClock.elapsedRealtime() < deadline) { "Original Turn exceeded 15 minutes: $id" }
-                            delay(200)
-                        }
-                        val turn = requireNotNull(c.storage.turns.find(id))
-                        saveTrajectory(evidence.resolve("attempt-$index-trajectory.json"), session)
-                        println(
-                            "DOUYIN_RESULT attempt=$index turn=$id state=${turn.state} error=${turn.errorCode} " +
-                                "sawInstalled=$sawInstalled installedNow=${installed()}",
-                        )
-                        if ((sawInstalled && !installed()) || turn.state != TurnState.COMPLETED.name) break
+                        delay(200)
                     }
+                    val turn = requireNotNull(c.storage.turns.find(id))
+                    saveTrajectory(evidence.resolve("turn-trajectory.json"), session)
+                    println(
+                        "DOUYIN_RESULT turn=$id state=${turn.state} error=${turn.errorCode} " +
+                            "sawInstalled=$sawInstalled installedNow=${installed()}",
+                    )
+                    check(turn.state == "COMPLETED") { "${turn.id}: ${turn.state} ${turn.errorCode}" }
                     // Playback or a genuine mandatory-login branch needs separate passive evidence review.
                     // This assertion proves only observed installation followed by absence, never video playback.
                     assertTrue("No observed installation; inspect retained session $session", sawInstalled)
                     assertTrue("Douyin remains installed; model did not finish cleanup", !installed())
                     assertTrue(
                         "Expected actual mobile tool execution",
-                        requested
-                            .flatMap { c.storage.toolCalls.listByTurn(it) }
+                        c.storage.toolCalls
+                            .listByTurn(id)
                             .any { it.name.startsWith("ui_") && it.state == "COMPLETED" },
                     )
                     if (requestedBackend == "shizuku") {
                         assertTrue(
                             "No actual Shizuku operation result",
-                            requested
-                                .flatMap {
-                                    c.storage.toolCalls.listByTurn(it)
-                                }.any { call ->
-                                    c.storage.toolResults
-                                        .byToolCall(call.id)
-                                        ?.let(c.storage.toolResults::readContent)
-                                        ?.contains("\"backend\":\"shizuku\"") == true
-                                },
+                            c.storage.toolCalls.listByTurn(id).any { call ->
+                                c.storage.toolResults
+                                    .byToolCall(call.id)
+                                    ?.let(c.storage.toolResults::readContent)
+                                    ?.contains("\"backend\":\"shizuku\"") == true
+                            },
                         )
                     }
                     println("DOUYIN_PACKAGE_SEQUENCE=PASS;PLAYBACK_REVIEW=pending;SESSION=$session")

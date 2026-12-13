@@ -8,12 +8,10 @@ import android.graphics.pdf.PdfDocument
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
-import com.hilex.core.model.OperationEffect
-import com.hilex.core.model.OperationRule
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
@@ -31,7 +29,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
 /** Explicit opt-in: real production ChatService, Dispatcher, image disclosure and account model. */
@@ -83,12 +80,11 @@ class ScannedPdfAgentDeviceTest {
                 val root = c.storage.workspaces.managedDirectory(binding.workspaceId)
                 val file = root.resolve("synthetic-scanned-report.pdf").toFile()
                 rasterReport(file, code)
-                val rules =
-                    OperationEffect.entries.associateWith {
-                        if (it == OperationEffect.FILE_READ_WORKSPACE) OperationRule.ALLOW else OperationRule.DENY
-                    }
-                val permissionConfig = SessionPermissionConfig.custom(rules)
-                c.sessionPermissionEdit.saveSessionConfig(session, permissionConfig, System.currentTimeMillis())
+                c.sessionPermissionEdit.saveSessionConfig(
+                    session,
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    System.currentTimeMillis(),
+                )
                 val rows = c.pluginService.sessionRows(session)
                 val documents =
                     c.pluginService
@@ -99,7 +95,6 @@ class ScannedPdfAgentDeviceTest {
                 c.pluginService.applySessionSelection(session, expected, setOf(documents))
                 chat.setMode(AgentMode.CHAT)
                 chat.setChatToolsEnabled(true)
-                chat.setTurnBudgets(TurnBudgets(2048))
                 delay(300)
                 field.set(factory, observer)
                 val request =
@@ -122,19 +117,10 @@ class ScannedPdfAgentDeviceTest {
                     } else {
                         first as ChatSubmissionOutcome.Accepted
                     }
-                withTimeout(150_000) {
-                    while (!TurnState
-                            .valueOf(
-                                c.storage.turns
-                                    .resolve(accepted.turnId)
-                                    .state,
-                            ).isTerminal
-                    ) {
-                        c.toolVisionConsent.pending.value
-                            .filter { it.sessionId == session && it.turnId == accepted.turnId }
-                            .forEach { c.toolVisionConsent.respond(it.id, true) }
-                        delay(100)
-                    }
+                awaitModelTurnOutcome(c.storage, accepted.turnId) {
+                    c.toolVisionConsent.pending.value
+                        .filter { it.sessionId == session && it.turnId == accepted.turnId }
+                        .forEach { c.toolVisionConsent.respond(it.id, true) }
                 }
                 val calls = c.storage.toolCalls.listByTurn(accepted.turnId)
                 val answer =
@@ -240,9 +226,11 @@ private class RasterAgentWire(
         private set
 
     override suspend fun open(request: WireRequest): WireResponse {
-        if (request.method == "POST" && request.url == BuiltInModel.GENERATION_URL) {
-            if (++requests > 8) throw IOException("Synthetic PDF request budget exhausted")
+        if (request.method == "POST") {
+            require(request.url == BuiltInModel.RESPONSES_URL)
+            requests++
             val body = requireNotNull(request.body).toString(Charsets.UTF_8)
+            require(org.json.JSONObject(body).getString("model") == BuiltInModel.MODEL_ID)
             if (requests == 1) firstClean = code !in body && "data:image/" !in body
             imageSeen = imageSeen || "data:image/" in body
         }

@@ -5,11 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
@@ -44,8 +43,6 @@ class DouyinCurrentModelDeviceTest {
             try {
                 waitUntil(15_000) { center.serviceState() == AutomationServiceState.CONNECTED }
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
-                c.pluginService.catalog.select(session, plugin.id, true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -59,40 +56,17 @@ class DouyinCurrentModelDeviceTest {
                 c.chatService.setMode(AgentMode.ACT)
                 waitUntil(10_000) { c.chatService.screen.value.openSessionId == session }
                 println("INSTALL_TEST_SESSION=$session;APP=$appName;MODEL=$model")
-                var prompt =
+                val prompt =
                     args.getString("helixInstallPrompt") ?: (
                         "帮我从${appName}官方来源安装$appName。可以使用已授权的 Mobile Use 操作浏览器和系统安装界面。" +
                             "如果设备下载目录已有官方安装包，可以核查复用；否则自行找到官方下载。" +
                             "安装后核查应用是否存在，不登录账号、不接受应用内用户协议、不操作已有微信数据。"
                     )
-                // Owner requested continued attempts. These are explicit follow-up user messages,
-                // not a production Harness retry or a substitute for any UI action.
-                for (attempt in 1..4) {
-                    val previousTurn =
-                        c.storage.turns
-                            .listBySession(session)
-                            .lastOrNull()
-                            ?.id
-                    c.chatService.sendTestMessage(session, prompt)
-                    waitUntil(1_200_000) {
-                        c.storage.turns.listBySession(session).lastOrNull()?.let {
-                            it.id != previousTurn && TurnState.valueOf(it.state).isTerminal
-                        } == true
-                    }
-                    val turn =
-                        c.storage.turns
-                            .listBySession(session)
-                            .last()
-                    println("INSTALL_RESULT=$appName;ATTEMPT=$attempt;STATE=${turn.state};ERROR=${turn.errorCode}")
-                    if (runCatching { app.packageManager.getPackageInfo(packageName, 0) }.isSuccess ||
-                        turn.state != TurnState.COMPLETED.name
-                    ) {
-                        break
-                    }
-                    prompt = "安装尚未完成，请继续执行本次请求。先观察并核实当前状态，再进行所需操作；" +
-                        "若已安装则只核查。请实际调用下一步工具，不要只回复下一步计划。" +
-                        "保持本次权限和不登录、不接受应用内协议、不操作微信的限制。"
-                }
+                requireWholePhoneForMobileModel(session)
+                val turnId = c.chatService.submitLiveTestMessage(session, prompt)
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
+                check(turn.state == "COMPLETED") { "${turn.id}: ${turn.state} ${turn.errorCode}" }
+                println("INSTALL_RESULT=$appName;STATE=${turn.state};ERROR=${turn.errorCode}")
                 assertTrue(
                     "$appName not installed; inspect preserved session $session",
                     runCatching { app.packageManager.getPackageInfo(packageName, 0) }.isSuccess,

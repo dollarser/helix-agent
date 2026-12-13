@@ -2,6 +2,7 @@ package com.hilex.app.proot
 
 import com.hilex.core.model.ModelEvent
 import com.hilex.core.policy.DiagnosticRedaction
+import com.hilex.provider.api.StreamDecoder
 import com.hilex.provider.openai.chat.ChatCompletionsStreamDecoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -14,8 +15,8 @@ internal fun syntheticDecoderReplay(
     bytes: ByteArray,
     lengths: List<Int>,
     complete: Boolean,
+    decoder: StreamDecoder = ChatCompletionsStreamDecoder(),
 ): JsonObject {
-    val decoder = ChatCompletionsStreamDecoder()
     var offset = 0
     val events = mutableListOf<ModelEvent>()
     lengths.forEach { length ->

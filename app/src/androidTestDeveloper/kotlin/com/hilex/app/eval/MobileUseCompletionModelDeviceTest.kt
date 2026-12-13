@@ -14,13 +14,11 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.app.ui.dismissFirstLaunchIfNeeded
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -66,13 +64,13 @@ class MobileUseCompletionModelDeviceTest {
                 accessibility.connectForMobileTools()
                 c.pluginService.setEnabled(plugin.id, true)
                 selection.useMainDisplay()
-                selection.select(session, setOf(app.packageName, "${app.packageName}.test"), false)
+                selection.select(session, emptySet(), wholePhone = true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 16_384))
+                c.chatService.openTestSessionControl(session, AgentMode.ACT)
                 compose.waitUntil(10_000) { c.chatService.screen.value.openSessionId == session }
                 compose.onNode(hasText(title) and hasAnyAncestor(hasTestTag("chat-title"))).assertIsDisplayed()
                 app.startActivity(
@@ -84,20 +82,13 @@ class MobileUseCompletionModelDeviceTest {
                 )
                 SystemClock.sleep(800)
                 val prompt =
-                    "这是合成测试，不操作其他应用或账号。" +
+                    "这是合成测试，不登录账号。" +
                         "把“测试输入”填写为“你好 Helix”，向下找到“完成测试”并点击一次，核实实际成功结果。" +
                         (if (requireScreenshot) "操作前先使用手机截图确认页面，读取实际图像后再操作。" else "") +
                         if (stay) "完成后请停留在测试结果页面，不要返回 Helix。" else ""
-                c.chatService.sendTestMessage(session, prompt)
-                await(240_000) {
-                    c.storage.turns.listBySession(session).lastOrNull()?.let {
-                        TurnState.valueOf(it.state).isTerminal
-                    } == true
-                }
-                val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .last()
+                requireWholePhoneForMobileModel(session)
+                val turnId = c.chatService.submitLiveTestMessage(session, prompt)
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 val models = c.storage.modelCalls.listByTurn(turn.id)
                 report(
@@ -161,15 +152,6 @@ class MobileUseCompletionModelDeviceTest {
                 }
             }
         }
-
-    private fun await(
-        timeout: Long,
-        condition: () -> Boolean,
-    ) {
-        val deadline = SystemClock.elapsedRealtime() + timeout
-        while (!condition() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(200)
-        check(condition()) { "Timed out after $timeout ms" }
-    }
 
     private fun report(message: String) {
         InstrumentationRegistry.getInstrumentation().sendStatus(

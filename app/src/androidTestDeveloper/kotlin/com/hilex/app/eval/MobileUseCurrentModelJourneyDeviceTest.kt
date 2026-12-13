@@ -8,7 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
@@ -82,7 +82,6 @@ class MobileUseCurrentModelJourneyDeviceTest {
             val savedScope = lines.lines(MobileUseGrantStore.CONFIG_KEY)
             val savedRoute = lines.lines(MobileUseGrantStore.EXECUTION_KEY)
             val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
-            val fixture = "${app.packageName}.test"
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
             val started = SystemClock.elapsedRealtime()
             val evidence =
@@ -98,7 +97,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
             var fixtureArmed = false
             var passed = false
             try {
-                store.configureGlobal(if (installing) emptySet() else setOf(fixture), installing)
+                store.configureGlobal(emptySet(), wholePhone = true)
                 store.configureExecution(background = background, allowMoveFromMain = false)
                 check(c.profileStore.profile == SafetyProfile.ADVANCED)
                 c.pluginService.setEnabled(plugin.id, true)
@@ -108,16 +107,12 @@ class MobileUseCurrentModelJourneyDeviceTest {
                     assertTrue(center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name == "ADB")
                 }
                 if (root) assertTrue(center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name == "ROOT")
-                c.pluginService.catalog.select(session, plugin.id, true)
+                c.pluginService.selectFromUser(session, plugin.id, true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
-                    SessionPermissionConfig.of(
-                        if (installing) SessionPermissionMode.FULL_ACCESS else SessionPermissionMode.APPROVAL_REQUIRED,
-                    ),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
-                com.hilex.app.eval
-                    .selectMobileUseForTest(session, if (installing) emptySet() else setOf(fixture), installing)
                 c.chatService.openSession(session)
                 c.chatService.setMode(AgentMode.ACT)
                 await(10_000) { c.chatService.screen.value.openSessionId == session }
@@ -138,30 +133,21 @@ class MobileUseCurrentModelJourneyDeviceTest {
                 }
                 SystemClock.sleep(1000)
                 println("MOBILE_MODEL_SESSION=$session;MODEL=$model")
-                c.chatService.sendTestMessage(
-                    session,
-                    prompt(installing, background),
-                )
-                await(600_000) {
-                    if (!installing) approveOwnedFixtureCalls(app, session, fixture)
-                    c.storage.turns
-                        .listBySession(session)
-                        .lastOrNull()
-                        ?.let { TurnState.valueOf(it.state).isTerminal } ==
-                        true
-                }
-                val turn =
-                    c.storage.turns
-                        .listBySession(session)
-                        .last()
+                requireWholePhoneForMobileModel(session)
+                val turnId =
+                    c.chatService.submitLiveTestMessage(
+                        session,
+                        prompt(installing, background),
+                    )
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
                 println("MOBILE_MODEL_RESULT=${turn.state};ERROR=${turn.errorCode}")
+                assertTrue("Turn did not complete: ${turn.state}", turn.state == TurnState.COMPLETED.name)
                 if (evidence != null) {
                     evidence.put("after", backgroundSnapshot(app, session))
-                    verifyBackgroundTarget(app, session, evidence)
+                    verifyBackgroundTarget(app, session, turn.id, evidence)
                 } else {
                     verifyTarget(app, center, session, installing)
                 }
-                assertTrue("Turn did not complete: ${turn.state}", turn.state == TurnState.COMPLETED.name)
                 passed = true
             } catch (failure: Throwable) {
                 evidence?.put("failure", failure.toString())
@@ -185,8 +171,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
                 }, { stopped ->
                     if (stopped) {
                         await(15_000) { c.turnEngine?.liveExecution?.hasActive(session) != true }
-                        com.hilex.app.eval
-                            .deselectMobileUseForTest(session)
+                        c.pluginService.selectFromUser(session, plugin.id, false)
                         lines.setLines(MobileUseGrantStore.CONFIG_KEY, savedScope)
                         lines.setLines(MobileUseGrantStore.EXECUTION_KEY, savedRoute)
                         c.pluginService.setEnabled(plugin.id, plugin.enabled)
@@ -210,13 +195,13 @@ class MobileUseCurrentModelJourneyDeviceTest {
     ) = if (background) {
         "请使用 Mobile Use 在后台任务屏打开专用测试应用 com.hilex.agent.pro.test（Helix background fixture）。" +
             "把 Background text 输入框替换为“你好 Helix”，向下滚动页面内的 SCROLL_ROW 列表，点击 Increment 一次，" +
-            "再观察确认 BACKGROUND_COUNT:1 和输入文字。只操作该测试应用，不使用终端，不登录、不操作其他应用。报告实际结果。"
+            "再观察确认 BACKGROUND_COUNT:1 和输入文字。不登录账号。报告实际结果。"
     } else if (installing) {
         "请使用 Mobile Use 完成当前系统安装界面中的 Helix Install Fixture 安装。可以开启本次测试来源的安装许可并点" +
             "击系统安装确认，安装后用应用列表或完成界面核查成功。不安装其他应用、不登录、不使用终端。"
     } else {
         "请使用 Mobile Use 完成当前手机测试页：把标注“测试输入”的输入框替换为“你好 Helix”，向下滚动找到“完成测试”按钮并点击一" +
-            "次，再观察确认页面显示“TEST_DONE:你好 Helix”。只操作这个测试页面，不操作其他应用，不使用 bash 或终端，不登录账号。完" +
+            "次，再观察确认页面显示“TEST_DONE:你好 Helix”。不登录账号。完" +
             "成后停留在测试页面并报告实际结果，不返回 Helix。"
     }
 
@@ -280,11 +265,12 @@ class MobileUseCurrentModelJourneyDeviceTest {
     private fun verifyBackgroundTarget(
         app: HelixApplication,
         session: String,
+        turnId: String,
         evidence: JSONObject,
     ) {
         verifyFixtureActions(session, evidence)
         verifyIndependentTarget(app, evidence)
-        verifyFinalObservation(app, session, evidence)
+        verifyFinalObservation(app, turnId, evidence)
     }
 
     private fun verifyFixtureActions(
@@ -334,15 +320,11 @@ class MobileUseCurrentModelJourneyDeviceTest {
 
     private fun verifyFinalObservation(
         app: HelixApplication,
-        session: String,
+        turnId: String,
         evidence: JSONObject,
     ) {
         val c = app.appContainer
-        val turn =
-            c.storage.turns
-                .listBySession(session)
-                .last()
-        val calls = c.storage.toolCalls.listByTurn(turn.id)
+        val calls = c.storage.toolCalls.listByTurn(turnId)
         val inputs = setOf("ui_launch", "ui_set_text", "ui_scroll", "ui_click", "ui_gesture", "ui_click_match")
         val actedAt = calls.indexOfLast { it.name in inputs }
         check(actedAt >= 0)
@@ -369,32 +351,6 @@ class MobileUseCurrentModelJourneyDeviceTest {
         val observed = (0 until nodes.length()).map(nodes::getJSONObject)
         return observed.any { it.optString("text") == "BACKGROUND_COUNT:1" } &&
             observed.any { it.optBoolean("editable") && it.optString("text") == "你好 Helix" }
-    }
-
-    private fun approveOwnedFixtureCalls(
-        app: HelixApplication,
-        session: String,
-        fixture: String,
-    ) {
-        val c = app.appContainer
-        c.storage.turns.listBySession(session).flatMap { c.storage.toolCalls.listByTurn(it.id) }.forEach { call ->
-            val approval = c.storage.approvals.byToolCall(call.callId) ?: return@forEach
-            if (approval.decision != null) return@forEach
-            val args = JSONObject(call.argsJson)
-            val permitted =
-                when (call.name) {
-                    "ui_set_text" -> args.optString("text") == "你好 Helix" && !args.optBoolean("submit", false)
-
-                    "ui_launch" -> args.optString("packageName") == fixture
-
-                    "ui_click", "ui_click_match", "ui_scroll", "ui_gesture", "ui_snapshot", "ui_find", "ui_wait",
-                    "ui_device", "ui_screenshot", "ui_apps",
-                    -> true
-
-                    else -> false
-                }
-            if (permitted) c.chatService.approveApproval(approval.id) else c.chatService.denyApproval(approval.id)
-        }
     }
 
     private fun saveJourney(

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 class SkillInstallationDeviceTest {
     @Test
     @Suppress("LongMethod") // One production approval flow with cleanup on every exit.
-    fun planRejectsAndApprovedHashCannotInstallChangedBytes() {
+    fun planRejectsAndApprovedReviewCannotInstallChangedBytes() {
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val container = app.appContainer
         val author = requireNotNull(container.skillAuthoringService)
@@ -30,7 +30,7 @@ class SkillInstallationDeviceTest {
         chat.openSession(session)
 
         fun dispatch(
-            hash: String,
+            review: String,
             mode: AgentMode = AgentMode.ACT,
         ): Pair<String, CompletableFuture<ToolDispatchOutcome>> {
             val id = "installer-${System.nanoTime()}"
@@ -41,25 +41,26 @@ class SkillInstallationDeviceTest {
                         id,
                         id,
                         "skills_install",
-                        """{"path":"$path","expectedHash":"$hash"}""",
+                        """{"path":"$path","previewId":"$review"}""",
                         mode = mode,
                     )
                 }
         }
         try {
             chat.setMode(AgentMode.PLAN)
-            val oldHash = author.preview(path).snapshotHash
-            assertTrue(dispatch(oldHash, AgentMode.PLAN).second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Denied)
+            val oldReview = author.prepareInstall(path, session).previewId
+            val plan = dispatch(oldReview, AgentMode.PLAN).second.get(20, TimeUnit.SECONDS)
+            assertTrue(plan is ToolDispatchOutcome.Denied)
             assertFalse(container.skillRepository.list().any { it.key.name == name })
             chat.setMode(AgentMode.ACT)
-            val pending = dispatch(oldHash)
+            val pending = dispatch(oldReview)
             val approval = container.storage.approvalIdOf(pending.first)
             val draft = author.loadDraft(path)
-            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.contentHash)
+            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.manifest)
             chat.approveApproval(approval)
             assertFalse(pending.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             assertFalse(container.skillRepository.list().any { it.key.name == name })
-            val accepted = dispatch(author.preview(path).snapshotHash)
+            val accepted = dispatch(author.prepareInstall(path, session).previewId)
             chat.approveApproval(container.storage.approvalIdOf(accepted.first))
             assertTrue(accepted.second.get(20, TimeUnit.SECONDS) is ToolDispatchOutcome.Succeeded)
             val key =

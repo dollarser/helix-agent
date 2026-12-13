@@ -43,9 +43,9 @@ class SkillAuthoringDeviceTest {
             )
         try {
             val path = service().saveDraft("recovery", "Recovery test", "Read an input")
-            val hash = service().preview(path).snapshotHash
+            val files = service().preview(path).files
             org.junit.Assert.assertThrows(IllegalStateException::class.java) { service().preview(path) { true } }
-            assertEquals(hash, service().preview(path).snapshotHash)
+            assertEquals(files, service().preview(path).files)
             val file = root.resolve("workspace/work/skills/recovery/SKILL.md")
             Files.write(file, "---\nname: recovery\n---\nBody".toByteArray())
             org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { service().preview(path) }
@@ -78,6 +78,7 @@ class SkillAuthoringDeviceTest {
                         ExecutionTargetType.LOCAL_ANDROID,
                         Instant.parse("2030-01-01T00:00:00Z"),
                         NoCancellation,
+                        sessionId = "authoring-test",
                     ),
                 ) as ToolExecutorResult.Completed
             assertEquals(
@@ -90,11 +91,15 @@ class SkillAuthoringDeviceTest {
                     .getValue("name")
                     .jsonPrimitive.content,
             )
-            assertEquals(
-                service.preview(path).snapshotHash,
+            val review =
                 result.output.jsonObject
-                    .getValue("hash")
-                    .jsonPrimitive.content,
+                    .getValue("previewId")
+                    .jsonPrimitive.content
+            assertEquals(
+                review,
+                java.util.UUID
+                    .fromString(review)
+                    .toString(),
             )
             assertFalse(container.skillRepository.list().any { it.key.name == name })
         } finally {

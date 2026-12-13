@@ -7,13 +7,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
-import com.hilex.core.agent.TurnBudgetBounds
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import kotlinx.coroutines.runBlocking
@@ -46,6 +43,7 @@ class MobileUseWechatPilotDeviceTest {
 
             val host = MobilePilotHostFixture()
             var session: String? = null
+            var acceptedTurn: String? = null
             var failure: String? = null
             var exposed = kotlinx.serialization.json.JsonObject(emptyMap())
             val started = SystemClock.elapsedRealtime()
@@ -71,11 +69,6 @@ class MobileUseWechatPilotDeviceTest {
                     .selectMobileUseForTest(session, emptySet(), wholePhone = true)
                 container.chatService.openSession(session)
                 container.chatService.setMode(AgentMode.ACT)
-                container.chatService.setTurnBudgets(
-                    TurnBudgetBounds.validate(
-                        TurnBudgets(maxOutputTokens = TurnBudgetBounds.DEFAULT.maxOutputTokens),
-                    ),
-                )
                 awaitMobileUseProjection(session)
 
                 exposed = exposedEvaluationTools(container, AgentMode.ACT)
@@ -89,18 +82,15 @@ class MobileUseWechatPilotDeviceTest {
                     "ui_ime_enter missing from registered Mobile Use tools"
                 }
 
-                container.chatService.sendTestMessage(session, prompt)
-                awaitTerminal(session)
+                requireWholePhoneForMobileModel(session)
+                acceptedTurn = container.chatService.submitLiveTestMessage(session, prompt)
+                val turn = awaitModelTurnOutcome(container.storage, acceptedTurn)
+                check(turn.state == "COMPLETED") { "${turn.id}: ${turn.state} ${turn.errorCode}" }
             } catch (error: Exception) {
                 failure = "${error.javaClass.simpleName}: ${error.message}"
             } finally {
                 val currentSession = session
-                val turn =
-                    currentSession?.let {
-                        container.storage.turns
-                            .listBySession(it)
-                            .lastOrNull()
-                    }
+                val turn = acceptedTurn?.let(container.storage.turns::resolve)
                 val calls = turn?.let { container.storage.toolCalls.listByTurn(it.id) }.orEmpty()
                 val installed = isPackageInstalled(WECHAT_PACKAGE)
                 val finalSnapshot =
@@ -111,7 +101,7 @@ class MobileUseWechatPilotDeviceTest {
                     currentSession?.let { id ->
                         container.storage.messages
                             .listBySession(id)
-                            .filter { it.role == "ASSISTANT" && it.kind == "TEXT" }
+                            .filter { it.turnId == acceptedTurn && it.role == "ASSISTANT" && it.kind == "TEXT" }
                             .mapNotNull { container.storage.messages.readContent(it) }
                             .joinToString("\n")
                     }
@@ -174,7 +164,6 @@ class MobileUseWechatPilotDeviceTest {
                     container.chatService.stop()
                     container.chatService.closeSession()
                     container.chatService.setMode(previous.mode)
-                    container.chatService.setTurnBudgets(previous.budgets)
                     session?.let(::deselectMobileUseForTest)
                 }
 
@@ -193,19 +182,6 @@ class MobileUseWechatPilotDeviceTest {
             check(SystemClock.elapsedRealtime() < deadline) { "Mobile Use projection did not converge" }
             Thread.sleep(50)
         }
-    }
-
-    private fun awaitTerminal(session: String) {
-        val deadline = SystemClock.elapsedRealtime() + 420_000
-        while (SystemClock.elapsedRealtime() < deadline) {
-            val turn =
-                container.storage.turns
-                    .listBySession(session)
-                    .lastOrNull()
-            if (turn != null && TurnState.valueOf(turn.state).isTerminal) return
-            Thread.sleep(250)
-        }
-        error("Mobile Use WeChat pilot exceeded 420 seconds")
     }
 
     private fun isPackageInstalled(packageName: String): Boolean =

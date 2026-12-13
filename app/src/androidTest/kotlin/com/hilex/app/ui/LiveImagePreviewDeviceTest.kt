@@ -19,13 +19,13 @@ import androidx.compose.ui.test.swipeDown
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.TurnId
-import com.hilex.core.model.TurnState
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.feature.conversation.presentation.ChatImageRef
 import com.hilex.provider.api.ProbeOutcome
@@ -118,18 +118,22 @@ class LiveImagePreviewDeviceTest {
                     chat.confirmSend()
                     compose.waitUntil(10_000) { chat.screen.value.pendingDisclosure == null }
                 }
-                compose.waitUntil(180_000) {
-                    val latest =
-                        c.storage.turns
-                            .listBySession(id)
-                            .lastOrNull()
-                    check(chat.screen.value.pendingDisclosure == null) { "Unexpected second attachment confirmation" }
-                    latest != null && TurnState.valueOf(latest.state).isTerminal
+                compose.waitUntil(10_000) {
+                    c.storage.turns
+                        .listBySession(id)
+                        .isNotEmpty()
                 }
-                val turn =
+                val turnId =
                     c.storage.turns
                         .listBySession(id)
                         .single()
+                        .id
+                val turn =
+                    awaitModelTurnOutcome(c.storage, turnId) {
+                        check(
+                            chat.screen.value.pendingDisclosure == null,
+                        ) { "Unexpected second attachment confirmation" }
+                    }
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 val reply =
                     c.storage.messages

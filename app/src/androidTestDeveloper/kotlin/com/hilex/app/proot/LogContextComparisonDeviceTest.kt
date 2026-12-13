@@ -40,11 +40,11 @@ class LogContextComparisonDeviceTest {
         val body =
             Json
                 .parseToJsonElement(
-                    """{"messages":[{"role":"system","content":"old policy"},
+                    """{"input":[{"role":"system","content":"old policy"},
             {"role":"user","content":"old task"},{"role":"assistant","content":"old answer"},
             {"role":"user","content":"$LOG_COMPARISON_PROMPT"},
-            {"role":"assistant","tool_calls":[{"id":"a"}]},
-            {"role":"tool","tool_call_id":"a","content":"untrusted result"}],
+            {"type":"function_call","call_id":"a","name":"read","arguments":"{}"},
+            {"type":"function_call_output","call_id":"a","output":"untrusted result"}],
             "tools":[{"name":"same-schema"}],"model":"same-model","tool_choice":"auto"}""",
                 ).jsonObject
         val minimal = minimalLogContext(body, "same catalog")
@@ -52,8 +52,8 @@ class LogContextComparisonDeviceTest {
         assertEquals(body["model"], minimal["model"])
         assertEquals(body["tool_choice"], minimal["tool_choice"])
         assertEquals(
-            (body.getValue("messages") as JsonArray).takeLast(3),
-            (minimal.getValue("messages") as JsonArray).drop(1),
+            (body.getValue("input") as JsonArray).takeLast(3),
+            (minimal.getValue("input") as JsonArray).drop(1),
         )
     }
 

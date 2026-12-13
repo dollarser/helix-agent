@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
 import java.util.UUID
 
 /** Equal bytes do not merge installation identities or lifecycle. */
@@ -25,8 +26,8 @@ class SharedSkillOwnershipDeviceTest {
         fixture { session, name, identity ->
             val plugin = plugins.install(bundle(name, "same bytes"), identity)
             val pluginKey = plugin.skills.single()
-            val independentKey = installIndependent(pluginKey)
-            assertEquals(pluginKey.snapshotHash, independentKey.snapshotHash)
+            val independentKey = installIndependentCopy(app, pluginKey)
+            assertEquals(skills.inspect(pluginKey).rawContent, skills.inspect(independentKey).rawContent)
             assertNotEquals(pluginKey, independentKey)
             assertEquals(plugin.id, pluginKey.ownerId)
             assertEquals("", independentKey.ownerId)
@@ -49,7 +50,7 @@ class SharedSkillOwnershipDeviceTest {
         fixture { session, name, identity ->
             val plugin = plugins.install(bundle(name, "retained"), identity)
             val pluginKey = plugin.skills.single()
-            val independentKey = installIndependent(pluginKey)
+            val independentKey = installIndependentCopy(app, pluginKey)
             skills.setEnabled(independentKey, true, SkillEnablementScope.SESSION, session)
             plugins.catalog.select(session, plugin.id, true)
             skills.uninstall(independentKey)
@@ -57,7 +58,7 @@ class SharedSkillOwnershipDeviceTest {
             assertTrue(skills.hasSnapshot(pluginKey))
             assertEquals("retained", skills.read(pluginKey, session).body.trim())
             assertThrows(IllegalArgumentException::class.java) { skills.uninstall(pluginKey) }
-            assertEquals(independentKey, installIndependent(pluginKey))
+            assertEquals(independentKey, installIndependentCopy(app, pluginKey))
             assertFalse(skills.listSelectable(session).single { it.key == independentKey }.enabled)
             assertThrows(IllegalArgumentException::class.java) { skills.read(independentKey, session) }
         }
@@ -68,22 +69,22 @@ class SharedSkillOwnershipDeviceTest {
             val peer = plugins.install(bundle(name, "old snapshot"), "$identity:peer")
             val oldKey = original.skills.single()
             val peerKey = peer.skills.single()
-            val independentKey = installIndependent(oldKey)
+            val independentKey = installIndependentCopy(app, oldKey)
             skills.setEnabled(independentKey, true, SkillEnablementScope.SESSION, session)
             plugins.catalog.select(session, original.id, true)
             plugins.catalog.select(session, peer.id, true)
             val accepted = skills.prepareUserActivation(oldKey, session, "")
             val updated = plugins.install(bundle(name, "new snapshot"), identity, original.revision)
             val newKey = updated.skills.single()
-            assertEquals(oldKey.ownerId, newKey.ownerId)
-            assertNotEquals(oldKey.snapshotHash, newKey.snapshotHash)
+            assertEquals(oldKey, newKey)
             assertEquals(oldKey, accepted.key)
-            assertThrows(IllegalArgumentException::class.java) { skills.read(accepted.key, session) }
+            assertEquals("new snapshot", skills.read(accepted.key, session).body.trim())
             assertEquals("old snapshot", skills.read(independentKey, session).body.trim())
             assertEquals("old snapshot", skills.read(peerKey, session).body.trim())
             assertEquals("new snapshot", skills.read(newKey, session).body.trim())
             plugins.remove(updated)
             assertFalse(skills.hasSnapshot(newKey))
+            assertThrows(IllegalArgumentException::class.java) { skills.read(accepted.key, session) }
             assertTrue(skills.hasSnapshot(peerKey))
             assertTrue(skills.hasSnapshot(independentKey))
         }
@@ -92,7 +93,7 @@ class SharedSkillOwnershipDeviceTest {
         fixture { session, name, identity ->
             val plugin = plugins.install(bundle(name, "expert fixture"), identity)
             val pluginKey = plugin.skills.single()
-            val independentKey = installIndependent(pluginKey)
+            val independentKey = installIndependentCopy(app, pluginKey)
             bindExpert(session, skillIds = listOf(expertSkillReference(independentKey)))
             assertEquals("expert fixture", skills.read(independentKey, session).body.trim())
             assertThrows(IllegalArgumentException::class.java) { skills.read(pluginKey, session) }
@@ -104,17 +105,6 @@ class SharedSkillOwnershipDeviceTest {
             container.storage.sessionExperts.clearForSession(session, System.currentTimeMillis())
             assertThrows(IllegalArgumentException::class.java) { skills.read(pluginKey, session) }
         }
-
-    private fun installIndependent(key: SkillKey): SkillKey {
-        val snapshots = app.filesDir.toPath().resolve("skills/snapshots")
-        val directory = snapshots.resolve(".plugins/${key.ownerId}/${key.name}/${key.snapshotHash}/${key.name}")
-        val staged = container.skillImportService.stageDirectory(directory)
-        return try {
-            skills.registerSnapshot(container.skillImportService.commit(staged, snapshots))
-        } finally {
-            container.skillImportService.discard(staged)
-        }
-    }
 
     private fun bindExpert(
         session: String,
@@ -153,4 +143,33 @@ class SharedSkillOwnershipDeviceTest {
             "skills/$name/SKILL.md" to "---\nname: $name\ndescription: Ownership fixture\n---\n$body".toByteArray(),
         ),
     )
+}
+
+/** These fixtures contain a single manifest. Import the same bytes through the independent installer. */
+internal fun installIndependentCopy(
+    app: HelixApplication,
+    key: SkillKey,
+): SkillKey {
+    val container = app.appContainer
+    val root = Files.createTempDirectory(app.cacheDir.toPath(), "independent-skill")
+    try {
+        val directory = Files.createDirectory(root.resolve(key.name))
+        Files.write(
+            directory.resolve("SKILL.md"),
+            container.skillRepository
+                .inspect(key)
+                .rawContent
+                .toByteArray(),
+        )
+        val importer = container.skillImportService
+        val staged = importer.stageDirectory(directory)
+        return try {
+            val snapshots = app.filesDir.toPath().resolve("skills/snapshots")
+            container.skillRepository.registerSnapshot(importer.commit(staged, snapshots))
+        } finally {
+            importer.discard(staged)
+        }
+    } finally {
+        root.toFile().deleteRecursively()
+    }
 }

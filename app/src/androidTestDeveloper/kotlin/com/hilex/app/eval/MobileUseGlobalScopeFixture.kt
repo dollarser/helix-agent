@@ -11,6 +11,7 @@ internal class MobileUseGlobalScopeFixture(
     private val lines = PrefsLineStore(context, "helix-mobile-use", synchronous = true)
     private val key = MobileUseGrantStore.CONFIG_KEY
     private val original = lines.lines(key)
+    private val originalExecution = lines.lines(MobileUseGrantStore.EXECUTION_KEY)
 
     init {
         MobileUseGrantStore(lines::lines, lines::setLines, { null }).configureGlobal(emptySet(), true)
@@ -25,5 +26,6 @@ internal class MobileUseGlobalScopeFixture(
 
     override fun close() {
         lines.setLines(key, original)
+        lines.setLines(MobileUseGrantStore.EXECUTION_KEY, originalExecution)
     }
 }

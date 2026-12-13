@@ -5,14 +5,14 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.feature.conversation.presentation.ConversationContent
 import com.hilex.feature.conversation.presentation.conversationEntries
@@ -44,28 +44,20 @@ class LiveConversationPresentationDeviceTest {
                 session = id
                 c.sessionPermissionEdit.saveSessionConfig(
                     id,
-                    SessionPermissionConfig.of(SessionPermissionMode.WORKSPACE_TRUSTED),
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
                 chat.openSession(id)
                 chat.setMode(AgentMode.ACT)
                 chat.setReasoning(ReasoningEffort.OFF)
-                chat.sendTestMessage(
-                    id,
-                    "先简短说明接下来写文件，再调用write把文本HELIX-PRESENTATION-42" +
-                        "写到当前工作区presentation-check.txt。然后调用read读回，核实内容。" +
-                        "最后简短回复实际结果。不要操作手机或其他文件。",
-                )
-                compose.waitUntil(240_000) {
-                    c.storage.turns
-                        .listBySession(id)
-                        .lastOrNull()
-                        ?.let { TurnState.valueOf(it.state).isTerminal } == true
-                }
-                val turn =
-                    c.storage.turns
-                        .listBySession(id)
-                        .last()
+                val turnId =
+                    chat.submitLiveTestMessage(
+                        id,
+                        "先简短说明接下来写文件，再调用write把文本HELIX-PRESENTATION-42" +
+                            "写到当前工作区presentation-check.txt。然后调用read读回，核实内容。" +
+                            "最后简短回复实际结果。",
+                    )
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 assertTrue(

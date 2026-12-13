@@ -5,21 +5,20 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
-import com.hilex.app.sendTestMessage
+import com.hilex.app.submitLiveTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnId
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.core.workspace.FileScopePath
 import com.hilex.extensions.plugin.PluginPackageReader
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -100,36 +99,24 @@ class PluginFileWorkflowModelDeviceTest {
                     System.currentTimeMillis(),
                 )
                 c.pluginService.selectFromUser(id, installed.id, true)
-                c.chatService.openTestSessionControl(id, AgentMode.ACT, TurnBudgets(maxOutputTokens = 32768))
+                c.chatService.openTestSessionControl(id, AgentMode.ACT)
                 val relativePrefix =
                     ref.relativePath
                         .takeIf { it.isNotEmpty() }
                         ?.plus("/")
                         .orEmpty()
                 val prefix = "scope:${ref.scopeId}:$relativePrefix"
-                c.chatService.sendTestMessage(
-                    id,
-                    "Run the selected $name workflow: discover it with skills_list and read its exact Skill. " +
-                        "Discover file tools with tools_search. Primary orders=${prefix}missing-orders.csv; " +
-                        "first try reading that primary path, then recover using fallback=${prefix}orders.csv. " +
-                        "Returns=${prefix}returns.csv. Save the JSON totals to ${prefix}totals.json " +
-                        "and read it back. " +
-                        "Use tools for all file operations; only this synthetic workspace is authorized.",
-                )
-                val deadline = android.os.SystemClock.elapsedRealtime() + 240000
-                while (android.os.SystemClock.elapsedRealtime() < deadline &&
-                    c.storage.turns
-                        .listBySession(id)
-                        .lastOrNull()
-                        ?.let { TurnState.valueOf(it.state).isTerminal } !=
-                    true
-                ) {
-                    delay(250)
-                }
-                val turn =
-                    c.storage.turns
-                        .listBySession(id)
-                        .last()
+                val turnId =
+                    c.chatService.submitLiveTestMessage(
+                        id,
+                        "Run the selected $name workflow: discover it with skills_list and read its exact Skill. " +
+                            "Discover file tools with tools_search. Primary orders=${prefix}missing-orders.csv; " +
+                            "first try reading that primary path, then recover using fallback=${prefix}orders.csv. " +
+                            "Returns=${prefix}returns.csv. Save the JSON totals to ${prefix}totals.json " +
+                            "and read it back. " +
+                            "Use tools for all file operations; only this synthetic workspace is authorized.",
+                    )
+                val turn = awaitModelTurnOutcome(c.storage, turnId)
                 assertEquals(turn.errorCode, "COMPLETED", turn.state)
                 val calls = c.storage.toolCalls.listByTurn(turn.id)
                 println("PLUGIN_FILE_TRAJECTORY=" + calls.joinToString { "${it.name}:${it.state}:${it.argsJson}" })

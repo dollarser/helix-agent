@@ -29,7 +29,7 @@ class PluginSkillContributionDeviceTest {
                 assertEquals(owner.pluginId, entry.ownerId)
                 val key =
                     com.hilex.extensions.skills
-                        .SkillKey(entry.source, entry.name, entry.contentHash, entry.ownerId)
+                        .SkillKey(entry.source, entry.name, entry.ownerId)
                 assertFalse(key in choices)
                 assertFalse(expertSkillReference(key) in expertChoices)
                 val error =
@@ -72,7 +72,7 @@ class PluginSkillContributionDeviceTest {
             )
             assertThrows(IllegalArgumentException::class.java) {
                 c.skillRepository.readResource(
-                    key.copy(snapshotHash = "0".repeat(64)),
+                    key.copy(ownerId = "other-plugin"),
                     "references/browser-workflow.md",
                     session,
                 )

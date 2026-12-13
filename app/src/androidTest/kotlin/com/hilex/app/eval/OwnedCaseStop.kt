@@ -1,8 +1,11 @@
 package com.hilex.app.eval
 
+import com.hilex.core.model.TurnState
 import com.hilex.core.storage.HelixStorage
+import com.hilex.core.storage.entity.TurnEntity
 import com.hilex.feature.conversation.application.ChatService
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** A cancelled test coroutine must commit Stop before its process exits or recovery can inspect it. */
@@ -51,5 +54,20 @@ internal suspend fun finishOwnedCase(
                 restore(stopped)
             }
         }
+    }
+}
+
+/** Observe the admitted turn; only the product or external cancellation determines its lifetime. */
+internal suspend fun awaitModelTurnOutcome(
+    storage: HelixStorage,
+    turnId: String,
+    onActive: suspend () -> Unit = {},
+): TurnEntity {
+    while (true) {
+        val turn = storage.turns.resolve(turnId)
+        val state = TurnState.valueOf(turn.state)
+        if (state.isTerminal || state == TurnState.NEEDS_REVIEW) return turn
+        onActive()
+        delay(200)
     }
 }

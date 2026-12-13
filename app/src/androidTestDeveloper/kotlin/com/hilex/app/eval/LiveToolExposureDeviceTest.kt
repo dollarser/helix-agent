@@ -39,8 +39,6 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Opt-in real model; transient MCP-origin executors have no external side effects. */
 class LiveToolExposureDeviceTest {
-    private val terminalStates = setOf("COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED", "NEEDS_REVIEW")
-
     @Test
     @Suppress("LongMethod") // One real request path with owned provider/session/registration cleanup.
     fun modelCallsLastToolBeyondFormerGlobalLimit(): Unit =
@@ -115,18 +113,15 @@ class LiveToolExposureDeviceTest {
                                     "Call ${tools.last().name.value} exactly once with {}. " +
                                         "It is a synthetic no-effect fixture. " +
                                         "Do not use any other tools. Reply DONE afterwards.",
-                                budgets = TurnBudgets(maxOutputTokens = 2048),
+                                budgets =
+                                    c.storage.sessionRunControls
+                                        .forSession(ownedSession)
+                                        ?.budgets
+                                        ?: c.runControlStore.flow.value.budgets,
                                 clientRequestId = UUID.randomUUID().toString(),
                             ),
                         ).value
-                withTimeout(180000) {
-                    while (c.storage.turns
-                            .resolve(turn)
-                            .state !in terminalStates
-                    ) {
-                        delay(200)
-                    }
-                }
+                awaitModelTurnOutcome(c.storage, turn)
                 assertEquals(
                     "COMPLETED",
                     c.storage.turns

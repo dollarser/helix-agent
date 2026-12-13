@@ -6,8 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.chat.SessionInputProtocolStreams.responsesText
 import com.hilex.app.chat.sseResponse
-import com.hilex.app.chat.textAnswerStream
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.RunControlConfig
 import com.hilex.core.agent.TurnContextAssembler
@@ -100,13 +100,15 @@ class SkillAdmissionTimingDeviceTest {
                 factory,
                 object : WireClient {
                     override suspend fun open(request: WireRequest): WireResponse {
-                        if (request.method != "POST" || request.url != BuiltInModel.GENERATION_URL ||
-                            marker !in request.body?.toString(Charsets.UTF_8).orEmpty()
+                        val endpointMatches = request.method == "POST" && request.url == BuiltInModel.RESPONSES_URL
+                        val payload = request.body?.toString(Charsets.UTF_8).orEmpty()
+                        if (!endpointMatches || marker !in payload ||
+                            JSONObject(payload).optString("model") != BuiltInModel.MODEL_ID
                         ) {
                             throw IOException("OWNED_TIMING_FIXTURE_ONLY")
                         }
                         times["first_wire_at"] = now()
-                        return sseResponse(textAnswerStream("SYNTHETIC_TIMING_DONE"))
+                        return sseResponse(responsesText("SYNTHETIC_TIMING_DONE"))
                     }
                 },
             )

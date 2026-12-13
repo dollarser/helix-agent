@@ -4,7 +4,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.internal.PrefsLineStore
-import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -22,8 +21,6 @@ class AndroidWorldBenchmarkSetupDeviceTest {
                 java.io.FileInputStream(descriptor.fileDescriptor).use { String(it.readBytes()).trim() }
             }
         check(actualAvd == expectedAvd) { "Only the explicitly designated benchmark emulator is permitted" }
-        val packages = requireNotNull(args.getString("packages")).split(',').toSet()
-        require(packages.isNotEmpty() && packages.all { it.matches(Regex("[a-zA-Z0-9_]+(?:\\.[a-zA-Z0-9_]+)+")) })
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val container = app.appContainer
         check(
@@ -31,11 +28,8 @@ class AndroidWorldBenchmarkSetupDeviceTest {
                 .listActive()
                 .isEmpty(),
         ) { "Active turns must settle before setup" }
-        val catalog = container.pluginService.catalog
         val lines = PrefsLineStore(app, "helix-mobile-use", synchronous = true)
-        val grants = MobileUseGrantStore(lines::lines, lines::setLines, { catalog.selectionId(it, "mobile-use") })
-        grants.configureExecution(background = false, allowMoveFromMain = false)
-        grants.configureGlobal(packages, wholePhone = false, shareScreens = true)
-        check(grants.globalConfiguration()?.scope?.allowedPackages == packages)
+        val grants = androidWorldGrantStore(app, lines)
+        grants.prepareAndroidWorldScope()
     }
 }

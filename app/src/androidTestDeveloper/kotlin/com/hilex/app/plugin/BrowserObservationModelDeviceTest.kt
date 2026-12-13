@@ -16,7 +16,6 @@ import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.TurnBudgets
 import com.hilex.core.model.TurnState
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.workspace.ScopeRootResolver
@@ -77,7 +76,6 @@ class BrowserObservationModelDeviceTest {
                         c.chatService.openTestSessionControl(
                             session,
                             AgentMode.ACT,
-                            TurnBudgets(maxOutputTokens = 8192),
                         )
                         val page =
                             when (kind) {
