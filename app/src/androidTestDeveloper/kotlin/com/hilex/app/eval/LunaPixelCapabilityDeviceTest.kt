@@ -30,6 +30,7 @@ import java.util.UUID
 /** Gateway-only pixel probe. Does not alter model capabilities or prove app image-tool integration. */
 class LunaPixelCapabilityDeviceTest {
     private val app get() = ApplicationProvider.getApplicationContext<HelixApplication>()
+    private val model get() = InstrumentationRegistry.getArguments().getString("helixModel") ?: BuiltInModel.MODEL_ID
     private val rows = mutableListOf<JsonObject>()
     private val colors =
         linkedMapOf(
@@ -54,6 +55,7 @@ class LunaPixelCapabilityDeviceTest {
                     .listActive()
                     .isEmpty(),
             )
+            require(model in setOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID))
             val output = File(app.cacheDir, "luna-pixels/${UUID.randomUUID()}.json")
             check(output.parentFile!!.mkdirs() || output.parentFile!!.isDirectory)
             try {
@@ -83,27 +85,34 @@ class LunaPixelCapabilityDeviceTest {
             }
             return results.all { it }
         }
-        val a = probe(wire, "a", first)
-        val b = probe(wire, "b", first.drop(1) + first.first())
-        val control = probe(wire, "control", null)
+        val responses = model == BuiltInModel.SOL_MODEL_ID
+        val a = probe(wire, "a", first, responses)
+        val b = probe(wire, "b", first.drop(1) + first.first(), responses)
+        val control = probe(wire, "control", null, responses)
         return a && b && control
     }
 
     private suspend fun catalog(wire: BuiltInAccountWire) {
         val data = exchange(wire, "catalog", WireRequest("GET", BuiltInModel.CATALOG_URL, emptyMap(), null))
-        val model =
+        val entry =
             data
                 ?.get("data")
                 ?.jsonArray
                 ?.firstOrNull {
-                    it.jsonObject["id"]?.jsonPrimitive?.content == BuiltInModel.MODEL_ID
+                    it.jsonObject["id"]?.jsonPrimitive?.content == model
                 }?.jsonObject
         rows +=
             buildJsonObject {
                 put("stage", "catalog-model")
-                put("lunaPresent", model != null)
+                put("model", model)
+                put("present", entry != null)
+                entry
+                    ?.get("architecture")
+                    ?.jsonObject
+                    ?.get("input_modalities")
+                    ?.let { put("declaredInputs", it) }
                 for (key in listOf("input_modalities", "output_modalities", "supported_endpoints")) {
-                    model?.get(key)?.let { put(key, it) }
+                    entry?.get(key)?.let { put(key, it) }
                 }
             }
     }
@@ -197,12 +206,14 @@ class LunaPixelCapabilityDeviceTest {
                 }
         }
         return buildJsonObject {
-            put("model", BuiltInModel.MODEL_ID)
+            put("model", model)
             put(if (responses) "max_output_tokens" else "max_completion_tokens", 256)
-            if (responses) {
-                put("reasoning", buildJsonObject { put("effort", "none") })
-            } else {
-                put("reasoning_effort", "none")
+            if (model == BuiltInModel.MODEL_ID) {
+                if (responses) {
+                    put("reasoning", buildJsonObject { put("effort", "none") })
+                } else {
+                    put("reasoning_effort", "none")
+                }
             }
             put("stream", false)
             put(

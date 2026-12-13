@@ -190,21 +190,22 @@ internal fun ownedVisualRequestBody(
     nonce: String,
     closed: Boolean,
 ): JsonObject? {
-    val model =
+    val models =
         when (request.url) {
-            BuiltInModel.RESPONSES_URL -> BuiltInModel.MODEL_ID
-            BuiltInModel.GENERATION_URL -> BuiltInModel.QWEN_MODEL_ID
-            else -> null
+            BuiltInModel.RESPONSES_URL -> setOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID)
+            BuiltInModel.GENERATION_URL -> setOf(BuiltInModel.QWEN_MODEL_ID)
+            else -> emptySet()
         }
-    if (model == null || request.method != "POST") return null
+    if (models.isEmpty() || request.method != "POST") return null
     val body =
         runCatching {
             Json
                 .parseToJsonElement(requireNotNull(request.body).toString(Charsets.UTF_8))
                 .jsonObject
                 .takeIf {
-                    val field = if (model == BuiltInModel.MODEL_ID) "input" else "messages"
-                    it[field] is JsonArray && it["model"] == JsonPrimitive(model) && isOwnedVisualRequest(it, nonce)
+                    val field = if (request.url == BuiltInModel.RESPONSES_URL) "input" else "messages"
+                    it[field] is JsonArray && it["model"]?.jsonPrimitive?.content in models &&
+                        isOwnedVisualRequest(it, nonce)
                 }
         }.getOrNull()
     if (body != null) check(!closed) { "Owned visual request gate closed" }
@@ -215,7 +216,8 @@ internal fun isOwnedVisualRequest(
     body: JsonObject,
     nonce: String,
 ): Boolean =
-    body["model"]?.jsonPrimitive?.content in setOf(BuiltInModel.MODEL_ID, BuiltInModel.QWEN_MODEL_ID) &&
+    body["model"]?.jsonPrimitive?.content in
+        setOf(BuiltInModel.MODEL_ID, BuiltInModel.QWEN_MODEL_ID, BuiltInModel.SOL_MODEL_ID) &&
         observedMessages(body).any {
             it.jsonObject["role"]?.jsonPrimitive?.content == "user" && nonce in it.jsonObject["content"].toString()
         }

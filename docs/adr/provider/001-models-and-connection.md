@@ -70,7 +70,7 @@ Deciders: Project owner（当前有效决定；授权按需求合并重编，不
 
 历史会话保留所选 Provider/model 及消息、工具结果，用户可在原会话空闲时显式换模，对后续请求生效。目录变化和模型错误不自动换模、重放请求或修改在途 Turn/队列冻结目标。明确的 model_not_found 或指向 model 参数的权限拒绝只触发受单飞/防连点约束的一次刷新；普通 404、超时、认证失败或 5xx 不构成下架证据。
 
-内置 `gpt-6-luna` 与 `gpt-6.2-sol` 的普通对话、函数工具声明及结果回传统一使用 `/v1/responses`。Luna 的 OFF 显式映射为 `reasoning.effort: none`，Sol 的 OFF 省略 `reasoning`；显式强度按原值发送。图片仍须来自授权绑定的制品，Luna 接受已验证的 PNG/JPEG/WebP 内联图片。Provider 按本轮上下文原样发送文本、工具结果和图片，输出上限仅在调用方提供时编码。网关按服务端现行限制接收或拒绝请求；App 将错误归属到本次请求。
+内置 `gpt-6-luna` 与 `gpt-6.2-sol` 的普通对话、函数工具声明及结果回传统一使用 `/v1/responses`。Luna 的 OFF 显式映射为 `reasoning.effort: none`，Sol 的 OFF 省略 `reasoning`；显式强度按原值发送。图片仍须来自授权绑定的制品。Sol 按服务目录声明接受图片输入，Luna 接受已验证的 PNG/JPEG/WebP 内联图片。Provider 按本轮上下文原样发送文本、工具结果和图片，输出上限仅在调用方提供时编码。网关按服务端现行限制接收或拒绝请求；App 将错误归属到本次请求。
 
 官方嵌入调用保留独立资料外发同意与索引生命周期；精确 text-embedding-3-small 每批 1–32 项、各项非空白且不超过 8192 UTF-8 字节、整批不超过 32768 字节。这是当前网关预留限制，不外推到普通 OpenAI 服务或其他模型。目录存在不自动启动索引或证明嵌入请求成功。
 
@@ -550,3 +550,7 @@ Luna 已有的 OFF 映射只在协议选择处执行一次。Provider 不再按�
 ## Decision history — 2026-12-12：按内置模型部署选择生成协议
 
 Sol 的 Chat 部署拒绝带函数声明的请求。Sol 与 Luna 在请求发送前按精确模型 ID 选择 Responses，同一会话的普通消息、工具调用及其 `call_id` 对应的 `function_call_output` 使用同一协议。错误交由原调用处理，禁止换协议重发或降低推理强度。该决定替代 Luna 按强度或搜索状态切换协议的规则。Qwen 使用 Chat 和 `local` 路由，其余目录 ID 沿用既有 Chat 路径。自配服务遵循已保存的协议，Codex 订阅使用专用 Responses 传输。[OpenAI Responses 迁移指南](https://developers.openai.com/api/docs/guides/migrate-to-responses) · [函数调用指南](https://developers.openai.com/api/docs/guides/function-calling)
+
+## Decision history — 2026-12-14：Sol 的图片输入
+
+服务目录为 `gpt-6.2-sol` 明确声明 `architecture.input_modalities` 包含 `image`。内置适配器按该模型 ID 启用图片输入，沿用 Responses 路由和会话图片披露规则。目录声明、网关接受具体请求及模型读图结果分别核验。[服务模型目录](https://api.hilex.me/v1/models)

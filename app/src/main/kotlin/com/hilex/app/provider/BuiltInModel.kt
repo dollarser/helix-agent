@@ -45,7 +45,7 @@ object BuiltInModel {
         ) {
             capabilities.copy(streaming = true, toolCalls = true, vision = true, reasoning = true)
         } else if (model == SOL_MODEL_ID) {
-            capabilities.copy(toolCalls = true)
+            capabilities.copy(toolCalls = true, vision = true)
         } else if (model == MODEL_ID) {
             capabilities.copy(toolCalls = true, vision = true, reasoning = true)
         } else {

@@ -83,6 +83,7 @@ class ClosedLoopRealModelDeviceTest {
                             setOf(
                                 BuiltInModel.MODEL_ID,
                                 BuiltInModel.QWEN_MODEL_ID,
+                                BuiltInModel.SOL_MODEL_ID,
                             ),
                     )
                     visualWire = OwnedVisualRequestProbe(c, session, nonce)
@@ -180,7 +181,7 @@ class ClosedLoopRealModelDeviceTest {
             model == configuredModel ||
                 (
                     provider == BuiltInModel.PROVIDER_ID &&
-                        model == BuiltInModel.QWEN_MODEL_ID
+                        model in setOf(BuiltInModel.QWEN_MODEL_ID, BuiltInModel.SOL_MODEL_ID)
                 ),
         )
     }
