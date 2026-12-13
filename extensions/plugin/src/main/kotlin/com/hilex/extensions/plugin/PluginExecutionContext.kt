@@ -62,7 +62,7 @@ fun PluginRegistry.contentContributions(
     fun key(document: com.hilex.extensions.skills.SkillDocument) =
         document.catalogEntry.let {
             com.hilex.extensions.skills
-                .SkillKey(it.source, it.name, it.contentHash, it.ownerId)
+                .SkillKey(it.source, it.name, it.ownerId)
         }
     return buildList {
         owners.forEach { (owner, plugin) ->

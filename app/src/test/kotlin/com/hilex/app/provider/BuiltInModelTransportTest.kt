@@ -41,7 +41,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,7 +74,7 @@ class BuiltInModelTransportTest {
                 )
                 originalUrls += request.url
                 // Test-only route substitution after production origin/header checks, never shipped to the app.
-                val url = "http://127.0.0.1:${server.address.port}/v1/chat/completions"
+                val url = "http://127.0.0.1:${server.address.port}${java.net.URI(request.url).rawPath}"
                 return http.open(WireRequest(request.method, url, request.headers, request.body))
             }
         }
@@ -116,17 +118,27 @@ class BuiltInModelTransportTest {
         server.stop(0)
     }
 
-    @Test fun lunaOffIsExplicitNoneAndReasoningUsesResponsesWithoutFallback() =
+    @Test fun cloudDeploymentsSendOrdinaryMessagesAndExactEffortThroughResponses() =
         runBlocking {
-            provider.stream(request).toList()
-            assertTrue(requests.single().second.contains("\"reasoning_effort\":\"none\""))
-            reply = { respond(it, 400, "{\"error\":{\"message\":\"Responses unavailable\"}}") }
-            val events = provider.stream(request.copy(reasoning = com.hilex.core.model.ReasoningEffort.MEDIUM)).toList()
-            assertTrue(events.any { it is ModelEvent.Error })
-            assertEquals(2, requests.size)
-            assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls)
-            assertTrue(requests.last().second.contains("\"reasoning\":{\"effort\":\"medium\"}"))
-            assertFalse(requests.last().second.contains("reasoning_effort"))
+            reply = { respond(it, 200, RESPONSE_TEXT_STREAM) }
+            for (model in listOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID)) {
+                for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
+                    val events = provider.stream(request.copy(model = model, reasoning = effort)).toList()
+                    assertEquals("OK", events.filterIsInstance<ModelEvent.TextDelta>().single().text)
+                    assertTrue(events.last() is ModelEvent.Completed)
+                    val body = Json.parseToJsonElement(requests.last().second).jsonObject
+                    assertEquals(model, body.getValue("model").jsonPrimitive.content)
+                    assertFalse("reasoning_effort" in body)
+                    if (effort == ReasoningEffort.OFF && model == BuiltInModel.SOL_MODEL_ID) {
+                        assertFalse("reasoning" in body)
+                    } else {
+                        val expected = if (effort == ReasoningEffort.OFF) "none" else "medium"
+                        val reasoning = body.getValue("reasoning").jsonObject
+                        assertEquals(expected, reasoning.getValue("effort").jsonPrimitive.content)
+                    }
+                }
+            }
+            assertEquals(List(4) { BuiltInModel.RESPONSES_URL }, originalUrls)
         }
 
     @Test fun lunaSearchWithReasoningOffUsesResponsesEvenOnQuotaRejection() =
@@ -138,76 +150,80 @@ class BuiltInModelTransportTest {
             assertTrue(requests.single().second.contains("\"type\":\"web_search\""))
         }
 
-    @Test fun lunaResponsesStreamsToolsAndBackfillsResultsWithAccountAuthentication() =
+    @Test fun bothCloudDeploymentsBackfillTheStreamedCallWithAccountAuthentication() =
         runBlocking {
-            val schema = ModelToolSchema(ToolName("echo"), "Echo fixture", """{"type":"object","properties":{}}""")
-            reply = { respond(it, 200, LUNA_RESPONSE_TOOL_STREAM) }
-            val input = request.copy(reasoning = com.hilex.core.model.ReasoningEffort.MEDIUM, tools = listOf(schema))
-            val events = provider.stream(input).toList()
-            assertTrue(events.any { it is ModelEvent.ToolCallStarted })
-            assertTrue(events.any { it is ModelEvent.ToolCallFinished })
-            assertTrue(events.any { it is ModelEvent.Completed })
-            val result =
-                ModelMessage(
-                    ModelRole.TOOL,
-                    "fixture-result",
-                    toolCallId =
-                        com.hilex.core.model
-                            .ToolCallId("c1"),
-                    toolName = ToolName("echo"),
-                )
-            val assistant =
-                ModelMessage(
-                    ModelRole.ASSISTANT,
-                    "",
-                    toolCalls =
-                        listOf(
-                            com.hilex.core.model
-                                .AssistantToolCall(
-                                    com.hilex.core.model
-                                        .ToolCallId("c1"),
-                                    ToolName("echo"),
-                                    "{}",
-                                ),
-                        ),
-                )
-            provider.stream(input.copy(messages = input.messages + assistant + result)).toList()
-            assertTrue(originalUrls.all { it == BuiltInModel.RESPONSES_URL })
-            assertMatchingResponseToolHistory()
-            assertTrue(requests.last().second.contains("function_call_output"))
-            assertTrue(requests.last().second.contains("fixture-result"))
+            val tool = ModelToolSchema(ToolName("echo"), "Echo fixture", """{"type":"object","properties":{}}""")
+            for (model in listOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID)) {
+                reply = { respond(it, 200, RESPONSE_TOOL_STREAM) }
+                val input = request.copy(model = model, tools = listOf(tool))
+                val events = provider.stream(input).toList()
+                val started = events.filterIsInstance<ModelEvent.ToolCallStarted>().single()
+                assertEquals(tool.name.value, started.name)
+                assertEquals(started.index, events.filterIsInstance<ModelEvent.ToolCallFinished>().single().index)
+                assertTrue(events.last() is ModelEvent.Completed)
+                val body = Json.parseToJsonElement(requests.last().second).jsonObject
+                val function =
+                    body
+                        .getValue("tools")
+                        .jsonArray
+                        .single()
+                        .jsonObject
+                assertEquals("function", function.getValue("type").jsonPrimitive.content)
+                assertEquals(started.name, function.getValue("name").jsonPrimitive.content)
+                assertEquals(model, body.getValue("model").jsonPrimitive.content)
+                val args = events.filterIsInstance<ModelEvent.ToolArgumentsDelta>().joinToString("") { it.jsonFragment }
+                val call = AssistantToolCall(started.id, tool.name, args)
+                val assistant = ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(call))
+                val result = ModelMessage(ModelRole.TOOL, "fixture-result", toolCallId = call.id, toolName = call.name)
+                reply = { respond(it, 200, RESPONSE_TEXT_STREAM) }
+                val final = provider.stream(input.copy(messages = input.messages + assistant + result)).toList()
+                assertTrue(final.last() is ModelEvent.Completed)
+                assertMatchingResponseToolHistory(model, call)
+            }
+            assertEquals(List(4) { BuiltInModel.RESPONSES_URL }, originalUrls)
             assertTrue(requests.all { it.first.keys.any { key -> key.equals("X-Client-ID", true) } })
             assertTrue(requests.all { it.first.keys.none { key -> key.equals("X-Inference-Provider", true) } })
         }
 
-    private fun assertMatchingResponseToolHistory() {
-        val encoded =
-            kotlinx.serialization.json.Json.parseToJsonElement(
-                requests.last().second,
-            ) as kotlinx.serialization.json.JsonObject
-        val items = encoded["input"] as kotlinx.serialization.json.JsonArray
-        val calls =
-            items.filterIsInstance<kotlinx.serialization.json.JsonObject>().filter {
-                it["call_id"] ==
-                    kotlinx.serialization.json.JsonPrimitive("c1")
-            }
-        assertEquals(2, calls.size)
+    private fun assertMatchingResponseToolHistory(
+        model: String,
+        call: AssistantToolCall,
+    ) {
+        val body = Json.parseToJsonElement(requests.last().second).jsonObject
+        assertEquals(model, body.getValue("model").jsonPrimitive.content)
+        val history = body.getValue("input").jsonArray.map { it.jsonObject }
+        val calls = history.filter { it["call_id"]?.jsonPrimitive?.content == call.id.value }
+        val types = calls.map { it.getValue("type").jsonPrimitive.content }
+        assertEquals(listOf("function_call", "function_call_output"), types)
         assertEquals(
-            setOf(
-                kotlinx.serialization.json.JsonPrimitive("function_call"),
-                kotlinx.serialization.json.JsonPrimitive("function_call_output"),
-            ),
+            call.name.value,
             calls
-                .map {
-                    it["type"]
-                }.toSet(),
+                .first()
+                .getValue("name")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "{}",
+            calls
+                .first()
+                .getValue("arguments")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "fixture-result",
+            calls
+                .last()
+                .getValue("output")
+                .jsonPrimitive.content,
         )
     }
 
     @Test fun selfHostedHeaderFollowsExactInvocationAndNeverLeaksIntoCloudDiscovery() =
         runBlocking {
-            provider.stream(request.copy(model = BuiltInModel.QWEN_MODEL_ID)).toList()
-            provider.stream(request).toList()
+            val qwen = provider.stream(request.copy(model = BuiltInModel.QWEN_MODEL_ID)).toList()
+            assertTrue(qwen.none { it is ModelEvent.Error } && qwen.any { it is ModelEvent.Completed })
+            reply = { respond(it, 200, RESPONSE_TEXT_STREAM) }
+            assertTrue(provider.stream(request).toList().last() is ModelEvent.Completed)
             assertEquals(
                 listOf("local"),
                 requests[0]
@@ -303,8 +319,7 @@ class BuiltInModelTransportTest {
             fixturePixels = LoadedImage("image/png", "A".repeat(3_000_000))
             val messages = List(3) { ModelMessage(ModelRole.USER, "inspect", listOf(image)) }
             for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MEDIUM)) {
-                val chat = effort == ReasoningEffort.OFF
-                reply = { respond(it, 200, if (chat) TEXT_STREAM else RESPONSE_COMPLETED) }
+                reply = { respond(it, 200, RESPONSE_COMPLETED) }
                 val events = provider.stream(request.copy(messages = messages, reasoning = effort)).toList()
                 assertTrue(events.any { it is ModelEvent.Completed })
                 assertFalse(events.any { it is ModelEvent.Error })
@@ -312,13 +327,13 @@ class BuiltInModelTransportTest {
                 assertEquals(3, "data:image/png;base64,".toRegex().findAll(body).count())
                 assertTrue(body.length > 8 * 1024 * 1024)
             }
-            assertEquals(listOf(BuiltInModel.GENERATION_URL, BuiltInModel.RESPONSES_URL), originalUrls.toList())
+            assertEquals(List(2) { BuiltInModel.RESPONSES_URL }, originalUrls.toList())
         }
 
     @Test fun gatewayCanAcceptALongInputWithoutClientSizeRejection() =
         runBlocking {
             val text = "文".repeat(180_000)
-            reply = { respond(it, 200, TEXT_STREAM) }
+            reply = { respond(it, 200, RESPONSE_TEXT_STREAM) }
             val events =
                 provider
                     .stream(
@@ -326,7 +341,7 @@ class BuiltInModelTransportTest {
                     ).toList()
             assertTrue(events.any { it is ModelEvent.Completed })
             val body = Json.parseToJsonElement(requests.single().second).jsonObject
-            val messages = body.getValue("messages") as kotlinx.serialization.json.JsonArray
+            val messages = body.getValue("input") as kotlinx.serialization.json.JsonArray
             assertEquals(2, messages.size)
             assertTrue(messages.all { text in it.toString() })
         }
@@ -498,6 +513,7 @@ class BuiltInModelTransportTest {
             assertTrue(requests.isEmpty())
             assertTrue(runCatching { provider.validateConfiguration() }.exceptionOrNull() is IllegalArgumentException)
             assertTrue(requests.isEmpty())
+            reply = { respond(it, 200, RESPONSE_TEXT_STREAM) }
             val events = provider.stream(request).toList()
             val answer = events.filterIsInstance<ModelEvent.TextDelta>().joinToString("") { it.text }
             assertEquals("OK", answer)
@@ -525,12 +541,13 @@ class BuiltInModelTransportTest {
             val dynamic = factory.create(builtInConfig().copy(model = "future-model"))
             assertTrue(dynamic.stream(request.copy(model = "future-model")).toList().any { it is ModelEvent.Completed })
             assertTrue(requests.single().second.contains("\"model\":\"future-model\""))
+            assertEquals(listOf(BuiltInModel.GENERATION_URL), originalUrls)
         }
 
     @Test fun toolResultBackfillRetainsCallIdentityAndUsesSameModel() =
         runBlocking {
             reply = { respond(it, 200, TOOL_STREAM) }
-            val input = toolRequest()
+            val input = toolRequest().copy(model = BuiltInModel.QWEN_MODEL_ID)
             val events = provider.stream(input).toList()
             val started = events.filterIsInstance<ModelEvent.ToolCallStarted>().single()
             assertEquals("read", started.name)
@@ -553,27 +570,27 @@ class BuiltInModelTransportTest {
             assertEquals(2, requests.size)
         }
 
-    @Test fun lunaChatToolCompletionRequiresBothUsageAndDone() =
+    @Test fun responsesToolCompletionRequiresTheTerminalEvent() =
         runBlocking {
-            val withoutUsage = TOOL_STREAM.lineSequence().filterNot { "\"usage\"" in it }.joinToString("\n")
-            val withoutDone = TOOL_STREAM.substringBefore("data: [DONE]")
-            for (body in listOf(TOOL_STREAM, withoutUsage, withoutDone)) {
+            val partial = RESPONSE_TOOL_STREAM.substringBefore("event: response.completed")
+            for (body in listOf(RESPONSE_TOOL_STREAM, partial)) {
                 reply = { respond(it, 200, body) }
-                val events = provider.stream(toolRequest()).toList()
-                val complete = body == TOOL_STREAM
+                val events = provider.stream(responseToolRequest()).toList()
+                val complete = body == RESPONSE_TOOL_STREAM
                 assertEquals(complete, events.any { it is ModelEvent.Completed })
                 // The tool arguments finish before the gateway's stream trailer arrives.
                 assertEquals(1, events.filterIsInstance<ModelEvent.ToolCallFinished>().size)
                 val expectedErrors = if (complete) emptyList() else listOf(ModelErrorCode.PROTOCOL)
                 assertEquals(expectedErrors, events.filterIsInstance<ModelEvent.Error>().map { it.code })
             }
-            assertEquals(3, requests.size)
+            assertEquals(2, requests.size)
         }
 
     @Test fun incompleteToolStreamIsNotCompletedOrReplayed() =
         runBlocking {
-            reply = { respond(it, 200, TOOL_STREAM.substringBefore("\"finish_reason\"")) }
-            val events = provider.stream(toolRequest()).toList()
+            val partial = RESPONSE_TOOL_STREAM.substringBefore("event: response.function_call_arguments.done")
+            reply = { respond(it, 200, partial) }
+            val events = provider.stream(responseToolRequest()).toList()
             assertTrue(events.any { it is ModelEvent.ToolCallStarted })
             assertFalse(events.any { it is ModelEvent.Completed })
             assertFalse(events.any { it is ModelEvent.ToolCallFinished })
@@ -593,7 +610,7 @@ class BuiltInModelTransportTest {
 
     @Test fun undeclaredLegalToolNameFailsWithoutCallCompletionOrReplay() =
         runBlocking {
-            reply = { respond(it, 200, TOOL_STREAM) }
+            reply = { respond(it, 200, RESPONSE_TOOL_STREAM) }
             val events = provider.stream(request).toList()
             assertEquals(ModelErrorCode.PROTOCOL, events.filterIsInstance<ModelEvent.Error>().single().code)
             assertFalse(events.any { it is ModelEvent.ToolCallStarted })
@@ -601,6 +618,9 @@ class BuiltInModelTransportTest {
             assertFalse(events.any { it is ModelEvent.Completed })
             assertEquals(1, requests.size)
         }
+
+    private fun responseToolRequest() =
+        request.copy(tools = listOf(ModelToolSchema(ToolName("echo"), "Echo fixture", """{"type":"object"}""")))
 
     private fun toolRequest(): ModelRequest =
         request.copy(
@@ -620,7 +640,7 @@ class BuiltInModelTransportTest {
             reply = {
                 it.responseHeaders.add("Content-Type", "text/event-stream")
                 it.sendResponseHeaders(200, 0)
-                val chunk = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"partial\"}}]}\n\n"
+                val chunk = RESPONSE_TEXT_DELTA
                 it.responseBody.write(chunk.toByteArray())
                 it.responseBody.flush()
                 release.await(10, TimeUnit.SECONDS)
@@ -642,6 +662,56 @@ class BuiltInModelTransportTest {
             assertTrue(job.isCancelled)
             assertFalse(events.any { it is ModelEvent.Completed })
             assertEquals(1, requests.size)
+        }
+
+    @Test fun matchingCloudModelIdsDoNotOverrideUserConfiguredProtocolsOrEffort() =
+        runBlocking {
+            val custom = ProviderFactory({ "custom-key" }, http, { error("No image") }, builtInWire = forbidden)
+            val base = loopbackConfig()
+            val paths = CopyOnWriteArrayList<String>()
+            for (model in listOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID)) {
+                for (protocol in listOf(ProviderProtocol.OPENAI_CHAT_COMPLETIONS, ProviderProtocol.OPENAI_RESPONSES)) {
+                    val chat = protocol == ProviderProtocol.OPENAI_CHAT_COMPLETIONS
+                    reply = {
+                        paths += it.requestURI.path
+                        respond(it, 200, if (chat) TEXT_STREAM else RESPONSE_TEXT_STREAM)
+                    }
+                    val connection = base.connection.copy(transport = base.network.copy(protocol = protocol))
+                    val config = base.copy(model = model, connection = connection)
+                    val events = custom.create(config).stream(request.copy(model = model)).toList()
+                    assertTrue("$model/$protocol: $events", events.any { it is ModelEvent.Completed })
+                    assertFalse(events.any { it is ModelEvent.Error })
+                    assertEquals(if (chat) "/original/chat/completions" else "/original/responses", paths.last())
+                    val (headers, payload) = requests.last()
+                    val body = Json.parseToJsonElement(payload).jsonObject
+                    assertFalse("reasoning_effort" in body || "reasoning" in body)
+                    assertTrue(headers.keys.none { it.equals("X-Client-ID", true) })
+                    val auth = headers.entries.single { it.key.equals("Authorization", true) }.value
+                    assertEquals(listOf("Bearer custom-key"), auth)
+                }
+            }
+            assertEquals(4, paths.size)
+        }
+
+    @Test fun cloudToolRejectionNeverReplaysWithChatOrLowerEffort() =
+        runBlocking {
+            reply = { respond(it, 400, """{"error":{"message":"Unsupported effort"}}""") }
+            for (model in listOf(BuiltInModel.MODEL_ID, BuiltInModel.SOL_MODEL_ID)) {
+                val input = responseToolRequest().copy(model = model, reasoning = ReasoningEffort.HIGH)
+                val error = provider.stream(input).toList().single() as ModelEvent.Error
+                assertEquals(400, error.diagnostic?.httpStatus)
+                val body = Json.parseToJsonElement(requests.last().second).jsonObject
+                assertEquals(model, body.getValue("model").jsonPrimitive.content)
+                assertEquals(
+                    "high",
+                    body
+                        .getValue("reasoning")
+                        .jsonObject
+                        .getValue("effort")
+                        .jsonPrimitive.content,
+                )
+            }
+            assertEquals(List(2) { BuiltInModel.RESPONSES_URL }, originalUrls)
         }
 
     private fun loopbackConfig(): ProviderConfig =
@@ -753,7 +823,8 @@ class BuiltInModelTransportTest {
                 for (limit in listOf(null, 20000L)) {
                     requests.clear()
                     originalUrls.clear()
-                    val input = historicalAction(250_000, effort).copy(maxOutputTokens = limit)
+                    val model = if (chat) BuiltInModel.QWEN_MODEL_ID else BuiltInModel.MODEL_ID
+                    val input = historicalAction(250_000, effort).copy(model = model, maxOutputTokens = limit)
                     reply = {
                         it.responseHeaders.add("X-Request-Id", "size-check")
                         respond(it, 413, "too large")
@@ -795,7 +866,10 @@ class BuiltInModelTransportTest {
             "event: response.completed\n" +
                 "data: {\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\n"
 
-        const val LUNA_RESPONSE_TOOL_STREAM =
+        const val RESPONSE_TEXT_DELTA = "event: response.output_text.delta\ndata: {\"delta\":\"OK\"}\n\n"
+        const val RESPONSE_TEXT_STREAM = RESPONSE_TEXT_DELTA + RESPONSE_COMPLETED
+
+        const val RESPONSE_TOOL_STREAM =
             """event: response.output_item.added
 data: {"output_index":0,"item":{"type":"function_call","call_id":"c1","name":"echo"}}
 

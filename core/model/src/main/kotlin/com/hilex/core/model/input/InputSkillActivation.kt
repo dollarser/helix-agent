@@ -11,14 +11,14 @@ import kotlinx.serialization.json.put
 data class InputSkillActivation(
     val source: String,
     val name: String,
-    val snapshotHash: String,
     val arguments: String,
     val ownerId: String = "",
 ) {
+    val identity: String get() = "$source:$name:$ownerId"
+
     init {
         require(source in setOf("BUILT_IN", "USER_IMPORTED", "PROJECT"))
         require(name.isNotBlank() && name.length <= 64 && '\u0000' !in name)
-        require(snapshotHash.length == 64 && snapshotHash.all { it in "0123456789abcdef" })
         require(
             ownerId.isEmpty() ||
                 when (source) {
@@ -59,7 +59,7 @@ object InputSkillActivations {
     fun encode(items: List<InputSkillActivation>): String {
         require(
             items.size <= 4 &&
-                items.map { listOf(it.source, it.name, it.snapshotHash, it.ownerId) }.distinct().size == items.size,
+                items.distinctBy { it.identity }.size == items.size,
         )
         val raw =
             JsonArray(
@@ -67,7 +67,6 @@ object InputSkillActivations {
                     buildJsonObject {
                         put("source", item.source)
                         put("name", item.name)
-                        put("snapshotHash", item.snapshotHash)
                         put("arguments", item.arguments)
                         put("ownerId", item.ownerId)
                     }
@@ -84,7 +83,7 @@ object InputSkillActivations {
         val items =
             array.map { element ->
                 val item = requireNotNull(element as? JsonObject) { "SKILL_ACTIVATION_INVALID" }
-                require(item.keys == setOf("source", "name", "snapshotHash", "arguments", "ownerId"))
+                require(item.keys == setOf("source", "name", "arguments", "ownerId"))
 
                 fun string(key: String): String =
                     item
@@ -95,7 +94,6 @@ object InputSkillActivations {
                 InputSkillActivation(
                     string("source"),
                     string("name"),
-                    string("snapshotHash"),
                     string("arguments"),
                     string("ownerId"),
                 )

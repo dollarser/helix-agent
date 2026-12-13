@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "f4d0299b547cbeec92f4cf0ebff0c803",
+    "identityHash": "3e80fe096b1001d9d4dd4c5909d4eb8e",
     "entities": [
       {
         "tableName": "projects",
@@ -3131,7 +3131,7 @@
       },
       {
         "tableName": "skills",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `source` TEXT NOT NULL, `version` TEXT NOT NULL, `rootRef` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `enabled` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `source` TEXT NOT NULL, `rootRef` TEXT NOT NULL, `enabled` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -3152,20 +3152,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "version",
-            "columnName": "version",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
             "fieldPath": "rootRef",
             "columnName": "rootRef",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "contentHash",
-            "columnName": "contentHash",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -3185,7 +3173,7 @@
       },
       {
         "tableName": "skill_snapshots",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`runId` TEXT NOT NULL, `skillId` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `catalogEntry` TEXT NOT NULL, PRIMARY KEY(`runId`, `skillId`), FOREIGN KEY(`skillId`) REFERENCES `skills`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`runId` TEXT NOT NULL, `skillId` TEXT NOT NULL, `catalogEntry` TEXT NOT NULL, PRIMARY KEY(`runId`, `skillId`), FOREIGN KEY(`skillId`) REFERENCES `skills`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "runId",
@@ -3196,12 +3184,6 @@
           {
             "fieldPath": "skillId",
             "columnName": "skillId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "contentHash",
-            "columnName": "contentHash",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -4889,7 +4871,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f4d0299b547cbeec92f4cf0ebff0c803')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3e80fe096b1001d9d4dd4c5909d4eb8e')"
     ]
   }
 }

@@ -28,20 +28,18 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
     var description by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
     var manifest by rememberSaveable { mutableStateOf<String?>(null) }
-    var expectedHash by rememberSaveable { mutableStateOf<String?>(null) }
     var path by rememberSaveable { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     var diagnostic by remember { mutableStateOf<String?>(null) }
     val actions = rememberImportActionState()
-    var savedFields by rememberSaveable { mutableStateOf(listOf<String?>("", "", "", null, "", null)) }
-    val fields = listOf(name, description, body, manifest, path, expectedHash)
+    var savedFields by rememberSaveable { mutableStateOf(listOf<String?>("", "", "", null, "")) }
+    val fields = listOf(name, description, body, manifest, path)
     com.hilex.app.ui.UnsavedNavigationGuard(fields != savedFields, actions.busy) {
         name = savedFields[0].orEmpty()
         description = savedFields[1].orEmpty()
         body = savedFields[2].orEmpty()
         manifest = savedFields[3]
         path = savedFields[4].orEmpty()
-        expectedHash = savedFields[5]
     }
 
     fun action(block: suspend () -> Unit) {
@@ -62,10 +60,7 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
             if (manifest == null) {
                 OutlinedTextField(
                     name,
-                    {
-                        name = it
-                        expectedHash = null
-                    },
+                    { name = it },
                     label = { Text(stringResource(R.string.skill_creator_name)) },
                     modifier = Modifier.testTag("skill-creator-name"),
                     enabled = !actions.busy,
@@ -103,13 +98,12 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
                             if (current == null) {
                                 service.saveDraft(name, description, body)
                             } else {
-                                service.saveEditedDraft(path, current, requireNotNull(expectedHash))
+                                service.saveEditedDraft(path, current, requireNotNull(savedFields[3]))
                             }
                         }
                     val saved = withContext(Dispatchers.IO) { service.loadDraft(path) }
-                    expectedHash = saved.contentHash
                     manifest = saved.manifest
-                    savedFields = listOf(name, description, body, manifest, path, expectedHash)
+                    savedFields = listOf(name, description, body, manifest, path)
                     result = path
                 }
             }) { Text(stringResource(R.string.skill_creator_save)) }
@@ -118,7 +112,6 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
                 {
                     path = it
                     manifest = null
-                    expectedHash = null
                 },
                 label = { Text(stringResource(R.string.skill_creator_path)) },
                 enabled = !actions.busy,
@@ -129,9 +122,8 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
                     name = draft.name
                     description = draft.description
                     body = draft.body
-                    expectedHash = draft.contentHash
                     manifest = draft.manifest
-                    savedFields = listOf(name, description, body, manifest, path, expectedHash)
+                    savedFields = listOf(name, description, body, manifest, path)
                 }
             }) { Text(stringResource(R.string.skill_creator_load)) }
             OutlinedButton(
@@ -139,7 +131,7 @@ fun SkillAuthoringSection(service: SkillAuthoringService) {
                 onClick = {
                     action {
                         val preview = withContext(Dispatchers.IO) { service.preview(path) }
-                        result = "${preview.name}\n${preview.description}\n${preview.snapshotHash}\n" +
+                        result = "${preview.name}\n${preview.description}\n" +
                             listOfNotNull(
                                 preview.compatibility,
                                 preview.declaredAllowedTools,

@@ -172,7 +172,7 @@ class OfficialGatewayContractTest {
             val events =
                 provider
                     .stream(
-                        ModelRequest(BuiltInModel.MODEL_ID, listOf(ModelMessage(ModelRole.USER, "synthetic"))),
+                        ModelRequest(BuiltInModel.QWEN_MODEL_ID, listOf(ModelMessage(ModelRole.USER, "synthetic"))),
                     ).toList()
             assertTrue(events.any { it is ModelEvent.Completed })
             assertEquals(

@@ -17,7 +17,7 @@ import org.junit.Test
 
 class PromptContentContributionsTest {
     private val owner = NativePluginState("plugin-a", "runtime-a", "1", "a".repeat(64), true, 7)
-    private val key = SkillKey(SkillSource.BUILT_IN, "fixture", "b".repeat(64))
+    private val key = SkillKey(SkillSource.BUILT_IN, "fixture")
 
     @Test
     fun activationKeepsBodyAndAcceptedArgumentsAtomicAndUntrusted() {
@@ -81,38 +81,37 @@ class PromptContentContributionsTest {
         val section = resolve(items, setOf("skills_read")).single()
         assertEquals(listOf("plugin-a", "plugin-b"), section.identity!!.owners.map { it.id })
         assertEquals(listOf(7L, 8L), section.identity!!.owners.map { it.revision })
-        assertEquals(key.snapshotHash, section.identity!!.revision)
+        assertEquals("unversioned", section.identity!!.revision)
         assertEquals("""{"skill":"fixture"}""", section.readReference!!.argumentsJson)
         assertEquals(TrustLevel.UNTRUSTED, section.trust)
         assertEquals(PromptContentRetention.OPTIONAL, section.retention)
         assertEquals(2, resolve(items + items.first().copy(description = "different facts"), emptySet()).size)
         assertEquals(
-            1,
-            resolve(items + items.first().copy(key = key.copy(snapshotHash = "c".repeat(64))), emptySet()).size,
+            2,
+            resolve(items + items.first().copy(key = key.copy(ownerId = "another")), emptySet()).size,
         )
         val revoked = resolve(listOf(items.first(), items.last()), emptySet()).single()
         assertEquals(listOf("plugin-b"), revoked.identity!!.owners.map { it.id })
         assertNull(revoked.readReference)
     }
 
-    @Test fun onlyEffectiveCatalogIsShownWithoutInternalIdentity() {
-        val first = SkillKey(SkillSource.USER_IMPORTED, "guide", "b".repeat(64), "conn-first")
+    @Test fun conflictingOwnersAdvertiseTheirCallableNames() {
+        val first = SkillKey(SkillSource.USER_IMPORTED, "guide", "conn-first")
         val second = first.copy(ownerId = "conn-second")
         val sections =
             resolve(
                 listOf(
                     PluginContentContribution.SkillCatalog(first, "Same instructions"),
-                    PluginContentContribution.SkillCatalog(second, "Shadowed instructions"),
+                    PluginContentContribution.SkillCatalog(second, "Other instructions"),
                 ),
                 setOf("skills_read"),
             )
-        val chosen = sections.single()
-        assertEquals("""{"skill":"guide"}""", chosen.readReference!!.argumentsJson)
-        assertEquals(
-            "[SKILL CATALOG]\n{\"name\":\"guide\",\"description\":\"Same instructions\"}\n[/SKILL CATALOG]",
-            chosen.content,
-        )
-        assertTrue(chosen.identity!!.toString().contains(first.ownerId))
+        assertEquals(2, sections.size)
+        for (copy in listOf(first, second)) {
+            val selector = "USER_IMPORTED:${copy.ownerId}:guide"
+            val section = sections.single { it.readReference!!.argumentsJson == """{"skill":"$selector"}""" }
+            assertTrue(section.content.contains("\"name\":\"$selector\""))
+        }
     }
 
     @Test fun onlyAcceptedActivationOverridesIndependentImportNotPluginSelection() {
@@ -124,13 +123,14 @@ class PromptContentContributionsTest {
                 PluginContentContribution.SkillCatalog(plugin, "Plugin", owner),
             )
         val tools = setOf("skills_read")
-        assertTrue(resolve(items, tools).single().content.contains("Independent"))
+        assertEquals(2, resolve(items, tools).size)
         val active = PluginContentContribution.ActivatedSkill(plugin, "Accepted body", "", listOf(owner))
         val sections = resolve(items + active, tools)
-        assertEquals(2, sections.size)
-        assertFalse(sections.any { it.content.contains("Independent") })
+        assertEquals(3, sections.size)
+        val independent = sections.single { it.content.contains("Independent") }
+        assertEquals("""{"skill":"USER_IMPORTED::fixture"}""", independent.readReference!!.argumentsJson)
         assertTrue(sections.any { it.content.contains("Accepted body") })
-        assertTrue(sections.all { it.readReference!!.argumentsJson == """{"skill":"fixture"}""" })
+        assertTrue((sections - independent).all { it.readReference!!.argumentsJson == """{"skill":"fixture"}""" })
     }
 
     @Test fun discoveryGuidanceIsNotRepeatedForEveryToolSource() {

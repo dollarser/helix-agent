@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
 object BuiltInModel {
     const val PROVIDER_ID = "builtin-helix-qwen"
     const val MODEL_ID = "gpt-6-luna"
+    const val SOL_MODEL_ID = "gpt-6.2-sol"
     const val QWEN_MODEL_ID = "Qwen3.8-27B"
     const val CLIENT_ID = com.hilex.app.account.AccountSession.CLIENT_ID
     const val API_ROOT = com.hilex.app.account.OfficialServices.INFERENCE_BASE_URL
@@ -43,6 +44,8 @@ object BuiltInModel {
             QWEN_MODEL_ID
         ) {
             capabilities.copy(streaming = true, toolCalls = true, vision = true, reasoning = true)
+        } else if (model == SOL_MODEL_ID) {
+            capabilities.copy(toolCalls = true)
         } else if (model == MODEL_ID) {
             capabilities.copy(toolCalls = true, vision = true, reasoning = true)
         } else {

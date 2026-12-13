@@ -384,7 +384,6 @@ object LinuxRunTool {
         val workspaceWitness: String? = null,
         val toolBridge: com.hilex.tools.framework.HostToolBridge? = null,
         val scriptDirectory: String? = null,
-        val scriptSnapshotHash: String? = null,
         val originalToolName: String = NAME,
         val runInBackground: Boolean = false,
     )

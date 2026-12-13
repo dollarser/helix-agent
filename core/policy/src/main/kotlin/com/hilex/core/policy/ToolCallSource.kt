@@ -38,9 +38,8 @@ sealed interface ToolCallSource {
         val skillHash: String,
     ) : ToolCallSource
 
-    /** A Skill-backed tool; the snapshot hash binds the exact reviewed SKILL.md content. */
+    /** A Skill-backed tool. */
     data class Skill(
         val skillId: SkillId,
-        val snapshotHash: String,
     ) : ToolCallSource
 }

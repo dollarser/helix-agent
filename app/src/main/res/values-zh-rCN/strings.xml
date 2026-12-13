@@ -464,12 +464,12 @@
     <string name="skill_creator_failed">无法保存或校验。检查名称、必填内容、路径和大小；编辑已有草稿时请先加载，内容变化后重新加载。</string>
     <string name="skill_creator_load">读取草稿并编辑</string>
     <string name="skill_installer_title">Skill 安装器</string>
-    <string name="skill_installer_intro">预览工作区中的 Skill 目录或 ZIP。外部文件请先导入工作区。安装后新快照默认禁用。</string>
+    <string name="skill_installer_intro">预览工作区中的 Skill 目录或 ZIP。外部文件请先导入工作区。新安装的 Skill 默认禁用。</string>
     <string name="skill_installer_install">安装已预览内容</string>
     <string name="skill_installer_enable">启用此 Skill</string>
     <string name="skill_installer_disabled">已安装 · 未启用</string>
     <string name="skill_installer_enabled">已安装 · 已启用</string>
-    <string name="skill_installer_failed">未确认安装完成。请按 hash 检查 Skill 列表，并刷新预览后重试。</string>
+    <string name="skill_installer_failed">未确认安装完成。请按来源和名称检查 Skill 列表，并刷新预览后重试。</string>
     <string name="connector_paste">粘贴 MCP JSON</string>
     <string name="connector_paste_hint">粘贴不含凭据的 MCP 配置。预览并安装后，在连接表单填写凭据，再测试连接并选择工具。</string>
     <string name="provider_reasoning_confirmed">推理 ✓</string>

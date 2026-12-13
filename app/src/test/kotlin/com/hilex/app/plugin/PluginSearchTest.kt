@@ -16,7 +16,7 @@ class PluginSearchTest {
                 "local",
                 "hash",
                 listOf(InstalledEndpoint("endpoint", PluginEndpoint("Calendar", "https://private.invalid", false))),
-                listOf(SkillKey(SkillSource.USER_IMPORTED, "Meeting notes", "hash", "fixture")),
+                listOf(SkillKey(SkillSource.USER_IMPORTED, "Meeting notes", "fixture")),
                 emptyList(),
                 "fixture",
                 1,

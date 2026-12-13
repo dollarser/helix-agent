@@ -18,6 +18,8 @@ class SkillAuthoringService(
 ) {
     private val source = WorkspaceImportSource(store, temporaryRoot)
 
+    private val reviews = SkillInstallReviews(temporaryRoot.resolve("reviews"))
+
     fun importArchive(
         input: java.io.InputStream,
         cancelled: () -> Boolean = { false },
@@ -47,7 +49,6 @@ class SkillAuthoringService(
                 document.catalogEntry.name,
                 document.catalogEntry.description,
                 document.body,
-                document.catalogEntry.contentHash,
                 document.rawContent,
             )
         }
@@ -55,33 +56,51 @@ class SkillAuthoringService(
     fun preview(
         path: String,
         cancelled: () -> Boolean = { false },
-    ): SkillImportPreview = withStaged(path, cancelled) { it.preview }
+    ): SkillImportPreview =
+        source.capture(path, cancelled) { captured ->
+            withStaged(captured, cancelled) { it.preview }
+        }
 
-    internal fun <T> withStaged(
+    internal fun prepareInstall(
         path: String,
+        sessionId: String? = null,
+        cancelled: () -> Boolean = { false },
+    ): PreparedSkill =
+        source.capture(path, cancelled) { captured ->
+            withStaged(captured, cancelled) { reviews.prepare(path, sessionId, captured, it.preview) }
+        }
+
+    internal fun <T> withReviewedSource(
+        path: String,
+        previewId: String,
+        sessionId: String?,
         cancelled: () -> Boolean,
         use: (com.hilex.extensions.skills.StagedSkillImport) -> T,
     ): T =
         source.capture(path, cancelled) { captured ->
-            val staged =
-                if (Files.isDirectory(captured)) {
-                    importer.stageDirectory(captured)
-                } else {
-                    importer.stageZip(captured)
-                }
-            try {
-                check(!cancelled()) { "IMPORT_CANCELLED" }
-                use(staged)
-            } finally {
-                importer.discard(staged)
-            }
+            reviews.verify(path, sessionId, previewId, captured)
+            withStaged(captured, cancelled, use)
         }
+
+    private fun <T> withStaged(
+        captured: Path,
+        cancelled: () -> Boolean,
+        use: (com.hilex.extensions.skills.StagedSkillImport) -> T,
+    ): T {
+        val staged = if (Files.isDirectory(captured)) importer.stageDirectory(captured) else importer.stageZip(captured)
+        try {
+            check(!cancelled()) { "IMPORT_CANCELLED" }
+            return use(staged)
+        } finally {
+            importer.discard(staged)
+        }
+    }
 
     @Synchronized
     fun saveEditedDraft(
         path: String,
         manifest: String,
-        expectedHash: String,
+        originalManifest: String,
     ): String {
         val reference = FileScopePath.fromModelReference(path)
         require(reference.scopeId == "app" && reference.relativePath.startsWith("work/skills/")) {
@@ -93,7 +112,14 @@ class SkillAuthoringService(
             Files.write(captured.resolve("SKILL.md"), bytes)
             SkillLoader().load(captured, SkillSource.USER_IMPORTED)
         }
-        store.writeArtifact(FileScopePath("app", "${reference.relativePath}/SKILL.md"), bytes, "work", expectedHash)
+        // The Workspace file write precondition protects other editors; it is not a Skill identity.
+        val precondition =
+            com.hilex.core.model.Hex.encode(
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(originalManifest.toByteArray()),
+            )
+        store.writeArtifact(FileScopePath("app", "${reference.relativePath}/SKILL.md"), bytes, "work", precondition)
         return path
     }
 
@@ -119,6 +145,5 @@ data class SkillDraft(
     val name: String,
     val description: String,
     val body: String,
-    val contentHash: String,
     val manifest: String,
 )

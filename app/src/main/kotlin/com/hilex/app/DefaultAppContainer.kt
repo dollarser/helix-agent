@@ -27,6 +27,7 @@ import com.hilex.app.language.AppLanguageStore
 import com.hilex.app.mcp.McpAppService
 import com.hilex.app.mcp.McpStorageBridge
 import com.hilex.app.plugin.mcpEndpointAliases
+import com.hilex.app.plugin.restoreSkillPackages
 import com.hilex.app.privacy.PrivacyDeletionService
 import com.hilex.app.profile.ChannelCapabilities
 import com.hilex.app.profile.ChannelSafetyProfileStore
@@ -355,7 +356,6 @@ internal class DefaultAppContainer(
                             com.hilex.extensions.skills.SkillSource
                                 .valueOf(activation.source),
                             activation.name,
-                            activation.snapshotHash,
                             activation.ownerId,
                         ),
                         activation.arguments,
@@ -365,7 +365,7 @@ internal class DefaultAppContainer(
             beforeRemove = { key ->
                 require(pluginCatalog.list().none { key in it.skills }) { "SKILL_REFERENCED_BY_CONNECTOR" }
             },
-        )
+        ).also { it.restoreSkillPackages(pluginCatalog) }
 
     /**
      * The app's own workspace scope (HXA-042): a fixed scope id whose root is the app-private
@@ -878,9 +878,20 @@ internal class DefaultAppContainer(
                 effectiveAvailability(states.global, states.workspace, states.session) !=
                     ToolAvailabilityState.DISABLED
             }
+            val skillRunCache = context.cacheDir.toPath()
+            com.hilex.app.skills.SkillRunPreparations
+                .initialize(skillRunCache)
             val dispatcher =
                 ToolDispatcher(
                     clock = appClock,
+                    prepareSynchronousInput = { request, descriptor ->
+                        com.hilex.app.skills.SkillRunPreparations.prepare(
+                            skillRunCache,
+                            skillRepository,
+                            request,
+                            descriptor,
+                        )
+                    },
                     registry = toolRegistry,
                     capabilityCenter = capabilityCenter,
                     policyEngine = PolicyEngine(appClock),

@@ -27,7 +27,7 @@ data class PolicyInput(
     val chatToolsEnabled: Boolean = false,
     /** The runtime safety profile of this installation (user state, never a call parameter). */
     val profile: SafetyProfile,
-    /** The registered source of the tool (built-in / MCP / Skill + binding hashes). */
+    /** The registered source of the tool (built-in / MCP / Skill). */
     val source: ToolCallSource,
     /** Where the call executes; PRoot/CLI runtimes are ADVANCED-only (ADR-0005). */
     val executionTarget: ExecutionTargetType,
@@ -39,7 +39,7 @@ data class PolicyInput(
     val overwritesExisting: Boolean = false,
     /** True when the generated code or command changed since the last approved version. */
     val codeOrCommandChanged: Boolean = false,
-    /** True when an MCP schema hash, Skill snapshot hash or other binding field changed. */
+    /** True when an MCP schema hash or other binding field changed. */
     val sourceBindingChanged: Boolean = false,
     /** Capabilities the Capability Center resolved as not currently usable for this call. */
     val missingCapabilities: Set<Capability> = emptySet(),

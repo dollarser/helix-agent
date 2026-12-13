@@ -24,7 +24,7 @@ class SkillComposerStateTest {
             assertNotNull(activation)
             assertEquals(key.source.name, activation!!.source)
             assertEquals(key.name, activation.name)
-            assertEquals(key.snapshotHash, activation.snapshotHash)
+            assertEquals(key.ownerId, activation.ownerId)
             assertEquals("", activation.arguments)
             assertEquals(true, repository.listSelectable("session").single().enabled)
             assertNull(state.prepare("skill:untrusted"))
@@ -56,7 +56,6 @@ class SkillComposerStateTest {
             com.hilex.extensions.skills.SkillKey(
                 com.hilex.extensions.skills.SkillSource.USER_IMPORTED,
                 "guide",
-                "a".repeat(64),
             )
         assertNotEquals(skillSuggestionId(key), skillSuggestionId(key.copy(ownerId = "conn-first")))
         assertNotEquals(

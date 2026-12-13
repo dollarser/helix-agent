@@ -45,10 +45,10 @@ class BuiltInSkillsTest {
             assertTrue(fact, fact in recovery)
         }
         val creator = skills.getValue("skill-creator")
-        for (fact in listOf("successful receipt", "ownerId", "snapshotHash", "skills_enable", "skills_read")) {
+        for (fact in listOf("previewId", "returned source", "ownerId", "skills_enable", "skills_read")) {
             assertTrue(fact, fact in creator)
         }
-        assertTrue("skills_list for an uncertain result" in creator)
+        assertTrue("edit a workspace draft and preview it again" in creator)
         val help = skills.getValue("hilex-docs")
         assertTrue("For ordinary help" in help && "When version or distribution affects the answer" in help)
         val research = skills.getValue("web-research")
@@ -139,7 +139,8 @@ class BuiltInSkillsTest {
             assertEquals(field, JsonNull, unknown.getValue(field))
         }
         val other = helpDocument(identity.copy(distribution = "consumer"))
-        assertFalse(help.catalogEntry.contentHash == other.catalogEntry.contentHash)
+        assertEquals(help.catalogEntry, other.catalogEntry)
+        assertFalse(manifest == manifest(other))
         assertEquals(manifest.getValue("revision"), manifest(other).getValue("revision"))
     }
 
@@ -163,7 +164,7 @@ class BuiltInSkillsTest {
         )
         assertTrue(documents.all { it.catalogEntry.source == SkillSource.BUILT_IN })
         assertTrue(documents.all { it.body.isNotBlank() })
-        assertTrue(documents.all { it.metadata["helix.built-in-version"] == "1" })
+        assertTrue(documents.all { "helix.built-in-version" !in it.metadata })
         assertTrue(documents.all { it.license == "Apache-2.0" })
         assertTrue(documents.all { it.allowedTools == null })
         assertFalse(documents.any { it.catalogEntry.name == "android-ui-task" })
@@ -209,7 +210,7 @@ class BuiltInSkillsTest {
     }
 
     @Test
-    fun `bundled help is readable only by enabled hash-pinned model skill`() {
+    fun `bundled help is readable only by enabled model skill`() {
         val repository = repository()
         val key = repository.list("session").single { it.key.name == "hilex-docs" }.key
 
@@ -217,10 +218,10 @@ class BuiltInSkillsTest {
         val manifest = repository.readResource(key, "references/manifest.json", "session")
         assertEquals("utf-8", manifest.encoding)
         assertEquals(helpDocument().resources.getValue("references/manifest.json"), manifest.content)
-        assertEquals(key.snapshotHash, repository.read(key, "session").catalogEntry.contentHash)
+        assertEquals(key.name, repository.read(key, "session").catalogEntry.name)
         assertTrue("references/manifest.json" in repository.read(key, "session").body)
         assertThrows(IllegalArgumentException::class.java) {
-            repository.readResource(key.copy(snapshotHash = "wrong"), "references/en-US/index.md", "session")
+            repository.readResource(key.copy(ownerId = "wrong"), "references/en-US/index.md", "session")
         }
         assertThrows(IllegalArgumentException::class.java) {
             repository.readResource(key, "../SKILL.md", "session")
@@ -235,7 +236,7 @@ class BuiltInSkillsTest {
     }
 
     @Test
-    fun `selected bundled library has matching inventory and cannot be read under a stale key`() {
+    fun `selected bundled library has matching inventory and cannot be read under another owner`() {
         val root = Files.createTempDirectory("bundled-js")
         try {
             val repository = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
@@ -244,10 +245,9 @@ class BuiltInSkillsTest {
             assertEquals("scripts/count-values.js", library.relativePath)
             val resource = repository.readResource(key, library.relativePath, "s")
             assertEquals("utf-8", resource.encoding)
-            assertEquals(library.sha256, resource.sha256)
             assertEquals(library.sizeBytes, resource.sizeBytes)
             assertThrows(IllegalArgumentException::class.java) {
-                repository.readResource(key.copy(snapshotHash = "stale"), library.relativePath, "s")
+                repository.readResource(key.copy(ownerId = "stale"), library.relativePath, "s")
             }
             repository.setEnabled(key, false, SkillEnablementScope.SESSION, "s")
             assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "s", null) }

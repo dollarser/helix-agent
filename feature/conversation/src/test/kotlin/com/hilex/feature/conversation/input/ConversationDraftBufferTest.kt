@@ -17,7 +17,7 @@ class ConversationDraftBufferTest {
     @Test fun conflictingRestoredDraftWaitsForExplicitChoiceAndKeepsItsExactBinding() =
         runBlocking {
             val buffer = ConversationDraftBuffer("session")
-            val first = InputSkillActivation("USER_IMPORTED", "workflow", "a".repeat(64), "args", "one")
+            val first = InputSkillActivation("USER_IMPORTED", "workflow", "args", "one")
             val second = first.copy(ownerId = "two", arguments = "keep")
             val other = first.copy(name = "other")
             buffer.initialize { buffer.value.copy(skillActivations = listOf(first, other, second)) }
@@ -106,7 +106,7 @@ class ConversationDraftBufferTest {
     @Test fun selectedSkillSurvivesRotationAndNewEditsAreNotClearedByOldReceipt() =
         runBlocking {
             val buffer = ConversationDraftBuffer("session")
-            val activation = InputSkillActivation("USER_IMPORTED", "workflow", "a".repeat(64), "参数")
+            val activation = InputSkillActivation("USER_IMPORTED", "workflow", "参数")
             buffer.skills(listOf(activation))
             val scope =
                 object : SaverScope {

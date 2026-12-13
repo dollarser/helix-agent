@@ -17,12 +17,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class SkillReadArgumentsTest {
-    private val first = SkillKey(SkillSource.USER_IMPORTED, "guide", "a".repeat(64), "owner")
-    private val second = first.copy(snapshotHash = "b".repeat(64))
+    private val first = SkillKey(SkillSource.USER_IMPORTED, "guide", "owner")
+    private val second = first.copy(ownerId = "other")
     private val readers = SkillTools.descriptors().filter(SkillReadArguments::handles)
 
-    @Test fun allThreeReadOnlyToolsUseTheOriginalRequestEvenAfterReplacement() {
-        assertEquals(3, readers.size)
+    @Test fun readOnlyToolsUseTheOriginalRequestEvenAfterOwnerSelectionChanges() {
+        assertEquals(2, readers.size)
         for (reader in readers) {
             val original = ToolModelSchemaProjection.project(reader, SkillReadArguments.selectors(listOf(first)))
             val replacement = ToolModelSchemaProjection.project(reader, SkillReadArguments.selectors(listOf(second)))
@@ -43,11 +43,11 @@ class SkillReadArgumentsTest {
             val args =
                 buildJsonObject {
                     put("skill", "guide")
-                    if (reader.name.value == SkillTools.READ_RESOURCE) put("path", "references/guide.md")
+                    if (reader.name.value == SkillTools.READ) put("path", "references/guide.md")
                 }
             for ((request, expected) in listOf(original to first, replacement to second)) {
                 val bound = Json.parseToJsonElement(SkillReadArguments.bind(request, args.toString())).jsonObject
-                assertEquals(expected.snapshotHash, bound.getValue("snapshotHash").jsonPrimitive.content)
+                assertEquals(expected.ownerId, bound.getValue("ownerId").jsonPrimitive.content)
                 assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(reader.inputSchema, bound))
             }
         }
@@ -68,7 +68,10 @@ class SkillReadArgumentsTest {
                 .jsonObject
                 .getValue("properties")
                 .jsonObject
-        assertEquals(listOf("alpha", "guide").map(::JsonPrimitive), fields.getValue("skill").jsonObject["enum"])
+        assertEquals(
+            listOf("USER_IMPORTED:other:guide", "USER_IMPORTED:owner:guide", "alpha").map(::JsonPrimitive),
+            fields.getValue("skill").jsonObject["enum"],
+        )
     }
 
     @Test fun emptyCatalogBindsNoIdentity() {
@@ -79,23 +82,41 @@ class SkillReadArgumentsTest {
         assertFalse(ToolSchemaValidator.validate(reader.inputSchema, args) == ToolSchemaValidation.Valid)
     }
 
-    @Test fun eligibleNamesPreferAcceptedCopyThenIndependentPluginAndHostWithStableTies() {
-        val independent = second.copy(ownerId = "")
-        val native = first.copy(source = SkillSource.BUILT_IN, ownerId = "a-plugin")
-        val host = native.copy(ownerId = "")
-        val project = host.copy(source = SkillSource.PROJECT, name = "project")
-        val keys = listOf(first, second, independent, native, host, project)
+    @Test fun resourceReaderReportsTheModelFacingSelectorProblemBeforeExecution() {
+        val reader = readers.single { it.name.value == SkillTools.READ }
+        val request = ToolModelSchemaProjection.project(reader, mapOf("guide" to first))
+        for ((raw, expected) in listOf(
+            """{"path":"guide.md"}""" to ToolArgumentPreparation.Rejected.SKILL_SELECTOR_REQUIRED,
+            """{"skill":42,"path":"guide.md"}""" to ToolArgumentPreparation.Rejected.SKILL_SELECTOR_REQUIRED,
+            """{"skill":"unknown","path":"guide.md"}""" to ToolArgumentPreparation.Rejected.SKILL_SELECTOR_UNBOUND,
+            """{"skill":"guide","name":"guide","path":"guide.md"}""" to
+                ToolArgumentPreparation.Rejected.SKILL_INTERNAL_IDENTITY,
+        )) {
+            val bound = SkillReadArguments.bind(request, raw)
+            assertEquals(
+                expected,
+                ToolArgumentPreparation.prepare(bound, reader) { error("Unexpected file scope lookup") },
+            )
+        }
+    }
+
+    @Test fun ambiguousNamesRequireQualificationUnlessOneEligibleCopyWasSelected() {
+        val host = first.copy(source = SkillSource.BUILT_IN, ownerId = "")
+        val project = first.copy(source = SkillSource.PROJECT)
+        val keys = listOf(first, second, first, host, project)
+        val qualified =
+            mapOf(
+                "USER_IMPORTED:owner:guide" to first,
+                "USER_IMPORTED:other:guide" to second,
+                "BUILT_IN::guide" to host,
+            )
         for (order in listOf(keys, keys.reversed())) {
-            fun choose(
-                eligible: List<SkillKey>,
-                vararg active: SkillKey,
-            ) = SkillReadArguments.selectors(eligible, active.toSet())
-            assertEquals(mapOf("guide" to independent), choose(order))
-            assertEquals(mapOf("guide" to native), choose(order - independent))
-            assertEquals(mapOf("guide" to first), choose(order - independent - native))
-            assertEquals(mapOf("guide" to host), choose(order, host))
-            assertEquals(mapOf("guide" to host), choose(order, independent, host))
-            assertEquals(mapOf("guide" to independent), choose(order - host, host))
+            fun choose(vararg active: SkillKey) = SkillReadArguments.selectors(order, active.toSet())
+            assertEquals(qualified, choose())
+            assertEquals(qualified - "USER_IMPORTED:owner:guide" + ("guide" to first), choose(first))
+            assertEquals(qualified, choose(first, second))
+            assertEquals(qualified + ("guide" to project), choose(project))
+            assertEquals(qualified, choose(first.copy(ownerId = "missing")))
         }
     }
 
@@ -107,13 +128,11 @@ class SkillReadArgumentsTest {
             val args = buildJsonObject { put("skill", selector) }
             val bound = Json.parseToJsonElement(SkillReadArguments.bind(request, args.toString())).jsonObject
             assertEquals(key.ownerId, bound.getValue("ownerId").jsonPrimitive.content)
-            assertEquals(key.snapshotHash, bound.getValue("snapshotHash").jsonPrimitive.content)
         }
         val validKey =
             buildJsonObject {
                 put("source", first.source.name)
                 put("name", first.name)
-                put("snapshotHash", first.snapshotHash)
                 put("ownerId", first.ownerId)
             }
         for (args in listOf(
@@ -121,7 +140,7 @@ class SkillReadArgumentsTest {
             buildJsonObject { put("skill", "unknown") },
             buildJsonObject {
                 put("skill", selectors.keys.first())
-                put("snapshotHash", first.snapshotHash)
+                put("ownerId", second.ownerId)
             },
         )) {
             val bound = Json.parseToJsonElement(SkillReadArguments.bind(request, args.toString())).jsonObject

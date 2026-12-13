@@ -18,11 +18,11 @@ class SkillAuthoringServiceTest {
             val path = service.saveDraft("example", "Use for examples", "Read the input and report the result.")
             val first = service.preview(path)
             assertEquals("example", first.name)
-            assertEquals(first.snapshotHash, service.preview(path).snapshotHash)
+            assertEquals(first.files, service.preview(path).files)
             val reference = root.resolve("workspace/work/skills/example/references/example.txt")
             Files.createDirectories(reference.parent)
             Files.write(reference, "changed".toByteArray())
-            assertNotEquals(first.snapshotHash, service.preview(path).snapshotHash)
+            assertNotEquals(first.files, service.preview(path).files)
             assertFalse(Files.exists(root.resolve("snapshots")))
         }
 
@@ -30,12 +30,44 @@ class SkillAuthoringServiceTest {
     fun duplicateDraftAndInvalidSourcesDoNotOverwrite() =
         fixture { _, service ->
             val path = service.saveDraft("example", "Example", "Body")
-            val hash = service.preview(path).snapshotHash
+            val files = service.preview(path).files
             assertThrows(IllegalArgumentException::class.java) { service.saveDraft("example", "Other", "Changed") }
-            assertEquals(hash, service.preview(path).snapshotHash)
+            assertEquals(files, service.preview(path).files)
             for (invalid in listOf("scope:app:.helix", "scope:other:work/skill", "scope:app:work/../.helix")) {
                 assertThrows(IllegalArgumentException::class.java) { service.preview(invalid) }
             }
+        }
+
+    @Test
+    fun preparedReviewBindsSessionPathAndExactResourceBytesAcrossRestart() =
+        fixture { root, service ->
+            val path = service.saveDraft("example", "Example", "Body")
+            val reference = root.resolve("workspace/work/skills/example/references/guide.txt")
+            Files.createDirectories(reference.parent)
+            Files.writeString(reference, "before")
+            val first = service.prepareInstall(path, "session-a")
+            Files.writeString(reference, "after!")
+            val second = service.prepareInstall(path, "session-a")
+            assertNotEquals(first.previewId, second.previewId)
+            val restarted =
+                SkillAuthoringService(
+                    WorkspaceArtifactStore(ScopeRootResolver { root.resolve("workspace") }),
+                    SkillImportService(root.resolve("staging")),
+                    root.resolve("temporary"),
+                )
+
+            fun review(
+                source: String,
+                id: String,
+                session: String,
+            ) = restarted.withReviewedSource(source, id, session, { false }) { it.preview }
+            assertThrows(IllegalArgumentException::class.java) { review(path, first.previewId, "session-a") }
+            assertThrows(IllegalArgumentException::class.java) { review(path, second.previewId, "session-b") }
+            val other = service.saveDraft("other", "Other", "Body")
+            assertThrows(IllegalArgumentException::class.java) { review(other, second.previewId, "session-a") }
+            assertEquals(second.preview, review(path, second.previewId, "session-a"))
+            Files.writeString(reference, "before")
+            assertEquals(first.preview, review(path, first.previewId, "session-a"))
         }
 
     @Test
@@ -72,6 +104,7 @@ class SkillAuthoringServiceTest {
                             object : com.hilex.core.model.CancelSignal {
                                 override fun isCancelled() = cancelled
                             },
+                            sessionId = "preview-test",
                         ),
                     )
             Files.writeString(root.resolve("workspace/work/skills/example/SKILL.md"), "# Missing frontmatter")
@@ -105,10 +138,10 @@ class SkillAuthoringServiceTest {
                 ).replace("description:", "license: MIT\nmetadata:\n  version: '1'\ndescription:")
             Files.write(file, original.toByteArray())
             val draft = service.loadDraft(path)
-            service.saveEditedDraft(path, draft.manifest.replace("Body", "New body"), draft.contentHash)
+            service.saveEditedDraft(path, draft.manifest.replace("Body", "New body"), draft.manifest)
             assertEquals(original.replace("Body", "New body"), service.loadDraft(path).manifest)
             assertThrows(com.hilex.core.workspace.PreconditionHashMismatch::class.java) {
-                service.saveEditedDraft(path, draft.manifest, draft.contentHash)
+                service.saveEditedDraft(path, draft.manifest, draft.manifest)
             }
             assertEquals(original.replace("Body", "New body"), service.loadDraft(path).manifest)
         }

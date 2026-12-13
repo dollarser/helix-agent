@@ -1,5 +1,7 @@
 package com.hilex.extensions.skills
 
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 
 data class SkillImportLimits(
@@ -23,14 +25,12 @@ enum class SkillFileKind {
 data class SkillFileInfo(
     val relativePath: String,
     val sizeBytes: Long,
-    val sha256: String,
     val kind: SkillFileKind,
 )
 
 data class SkillImportPreview(
     val name: String,
     val description: String,
-    val snapshotHash: String,
     val source: SkillSource,
     val compatibility: String?,
     val declaredAllowedTools: String?,
@@ -49,7 +49,6 @@ class StagedSkillImport internal constructor(
 
 data class SkillSnapshotRef(
     val name: String,
-    val snapshotHash: String,
     val directory: Path,
     val source: SkillSource,
     val ownerId: String = "",
@@ -57,15 +56,55 @@ data class SkillSnapshotRef(
 
 internal val SKILL_OWNER_ID = Regex("[A-Za-z0-9_-]{1,128}")
 
-internal fun skillOwnerRoot(
+/** Resolve a host-published package locator without following links or accepting path components as identities. */
+internal fun pluginSkillPackage(
     root: Path,
     ownerId: String,
+    publicationId: String,
+    create: Boolean,
 ): Path {
-    require(ownerId.isEmpty() || SKILL_OWNER_ID.matches(ownerId)) { "Invalid skill owner" }
-    return if (ownerId.isEmpty()) root else root.resolve(".plugins").resolve(ownerId)
+    require(SKILL_OWNER_ID.matches(ownerId)) { "Invalid plugin owner" }
+    require(
+        java.util.UUID
+            .fromString(publicationId)
+            .toString() == publicationId,
+    ) { "Invalid publication ID" }
+    var directory = root.toAbsolutePath().normalize()
+    require(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS))
+    for (part in listOf(".packages", ownerId, publicationId)) {
+        directory = directory.resolve(part)
+        if (create) Files.createDirectories(directory)
+        require(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) { "Unsafe plugin publication directory" }
+    }
+    return directory
 }
 
 class InvalidSkillImportException(
     message: String,
     cause: Throwable? = null,
 ) : IllegalArgumentException(message, cause)
+
+internal const val CURRENT_SKILL = ".current"
+
+/** Only the atomically published pointer is authoritative, never an orphaned work directory. */
+internal fun currentSkillDirectory(nameRoot: Path): Path? {
+    require(Files.isDirectory(nameRoot, LinkOption.NOFOLLOW_LINKS))
+    val pointer = nameRoot.resolve(CURRENT_SKILL)
+    if (!Files.exists(pointer, LinkOption.NOFOLLOW_LINKS)) return null
+    require(Files.isRegularFile(pointer, LinkOption.NOFOLLOW_LINKS) && Files.size(pointer) == 36L)
+    val token =
+        Files.newInputStream(pointer, LinkOption.NOFOLLOW_LINKS).use { input ->
+            val bytes = ByteArray(36)
+            java.io.DataInputStream(input).readFully(bytes)
+            require(input.read() == -1)
+            bytes.toString(Charsets.US_ASCII)
+        }
+    require(
+        java.util.UUID
+            .fromString(token)
+            .toString() == token,
+    )
+    val container = nameRoot.resolve(token)
+    require(Files.isDirectory(container, LinkOption.NOFOLLOW_LINKS))
+    return container.resolve(nameRoot.fileName).also { require(Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS)) }
+}

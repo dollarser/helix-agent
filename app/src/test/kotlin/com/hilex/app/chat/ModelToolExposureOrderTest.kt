@@ -241,7 +241,7 @@ class ModelToolExposureOrderTest {
     }
 
     @Test fun directSkillContractsDoNotEnableManagementOrDisplaceNormalTools() {
-        val skillReads = setOf("skills_read", "skills_read_resource")
+        val skillReads = setOf("skills_read")
         val base = ModelToolExposureOrder.defaultNames(emptySet())
         val withSkills = ModelToolExposureOrder.defaultNames(emptySet(), skillNames = skillReads)
         assertEquals(base + skillReads, withSkills)

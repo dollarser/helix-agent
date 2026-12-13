@@ -22,6 +22,11 @@ internal object ToolArgumentPreparation {
     ) : Result {
         INVALID_JSON_OBJECT("Tool arguments must be a valid JSON object."),
         JSON_LIMIT("Tool arguments exceed the nesting or node limits. Reduce their structure or split the request."),
+        SKILL_SELECTOR_REQUIRED("Provide a non-empty string in 'skill' using a selector from the current request."),
+        SKILL_SELECTOR_UNBOUND(
+            "This Skill selector has no binding in the current request. Check the available Skill names.",
+        ),
+        SKILL_INTERNAL_IDENTITY("Use 'skill' to select the Skill. Omit source, ownerId and name."),
         UNAVAILABLE_SEARCH_ENGINE(
             "The saved browser search engine is unavailable. Select an engine in browser settings.",
         ),
@@ -76,6 +81,10 @@ internal object ToolArgumentPreparation {
             descriptor?.name?.value == "code_javascript_run" &&
                 descriptor.origin == com.hilex.tools.framework.ToolOrigin.BuiltInOrigin
         return when {
+            SkillReadArguments.handles(descriptor) && "skill" in shape.args -> {
+                SkillReadArguments.unboundSelectorError(shape.args)
+            }
+
             // Freeze the process identity before persistence, effect classification and approval.
             javascript && "access" !in shape.args -> {
                 val access = if (defaultNativeJavascript()) "native" else "isolated"

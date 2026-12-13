@@ -35,7 +35,7 @@ class ProotJobSpecTest {
         assertThrows(IllegalArgumentException::class.java) { base.copy(bindSharedVolumes = true) }
         val shell = base.copy(workspacePath = "/test", workspaceWitness = "source", bindSharedVolumes = true)
         assertThrows(IllegalArgumentException::class.java) {
-            shell.copy(scriptDirectory = "/skill", scriptSnapshotHash = "a".repeat(64))
+            shell.copy(scriptDirectory = "/skill")
         }
     }
 

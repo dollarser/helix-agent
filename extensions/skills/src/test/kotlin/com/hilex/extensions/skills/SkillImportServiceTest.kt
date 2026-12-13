@@ -6,7 +6,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -32,7 +31,7 @@ class SkillImportServiceTest {
                 service.stageZip(zip(roots.source.resolve("revision.zip"), files.mapKeys { "repo-abc123/${it.key}" })),
             )
         assertTrue(staged.all { it.preview.name == "incoming" })
-        assertEquals(1, staged.map { it.preview.snapshotHash }.distinct().size)
+        assertEquals(1, staged.map { it.preview }.distinct().size)
         staged.forEach { service.commit(it, roots.installed) }
         assertTrue(Files.exists(source.resolve("SKILL.md")))
     }
@@ -48,7 +47,7 @@ class SkillImportServiceTest {
                 zip(roots.source.resolve("revision.zip"), files.mapKeys { "repository-abc123/${it.key}" }),
             )
         assertEquals("source-skill", wrapped.preview.name)
-        assertEquals(flat.preview.snapshotHash, wrapped.preview.snapshotHash)
+        assertEquals(flat.preview, wrapped.preview)
         assertEquals(flat.preview.files, wrapped.preview.files)
         service.discard(flat)
         service.discard(wrapped)
@@ -91,7 +90,7 @@ class SkillImportServiceTest {
     }
 
     @Test
-    fun `directory import previews inventory and commits immutable content-addressed snapshot`() {
+    fun `directory import previews inventory and publishes the staged package`() {
         val roots = roots()
         val source = skillDirectory(roots.source, "review-skill", body = "first body")
         write(source, "scripts/run.sh", "echo safe")
@@ -105,43 +104,26 @@ class SkillImportServiceTest {
         assertEquals(1, staged.preview.scripts.size)
         assertEquals(2, staged.preview.resources.size)
         assertEquals(4, staged.preview.files.size)
-        assertEquals("a5e8d015881cec7b188a44925aaba0708e0dc90996caca23b3acca55db86f46b", staged.preview.snapshotHash)
         assertEquals(
-            "83ca68be6227af2feb15f227485ed18aff8ecae99416a4bd6df3be1b5e8059b4",
+            5L,
             staged.preview.files
                 .single { it.relativePath == "references/guide.md" }
-                .sha256,
+                .sizeBytes,
         )
-        val bundled =
-            SkillLoader().loadBuiltIn(
-                Files.readString(source.resolve("SKILL.md")),
-                "review-skill",
-                mapOf(
-                    "scripts/run.sh" to "echo safe",
-                    "references/guide.md" to "guide",
-                    "assets/template.txt" to "template",
-                ),
-            )
-        assertEquals(staged.preview.snapshotHash, bundled.catalogEntry.contentHash)
+        Files.writeString(source.resolve("references/guide.md"), "later")
         assertTrue(Files.exists(source.resolve("SKILL.md")))
 
         val snapshot = service.commit(staged, roots.installed)
 
-        assertEquals(staged.preview.snapshotHash, snapshot.snapshotHash)
-        assertEquals(
-            roots.installed
-                .resolve("review-skill")
-                .resolve(snapshot.snapshotHash)
-                .resolve("review-skill"),
-            snapshot.directory,
-        )
+        assertEquals("guide", Files.readString(snapshot.directory.resolve("references/guide.md")))
         assertTrue(Files.exists(snapshot.directory.resolve("scripts/run.sh")))
         assertTrue(Files.exists(source.resolve("SKILL.md")))
         assertFalse(Files.exists(staged.stagingDirectory))
+        service.discard(staged)
     }
 
     @Test
-    fun `resource-only update creates a new snapshot without replacing the pinned version`() {
+    fun `resource-only update atomically replaces the current installation`() {
         val roots = roots()
         val source = skillDirectory(roots.source, "versioned-skill", body = "body")
         write(source, "references/data.txt", "version one")
@@ -151,10 +133,9 @@ class SkillImportServiceTest {
 
         val second = service.commit(service.stageDirectory(source), roots.installed)
 
-        assertNotEquals(first.snapshotHash, second.snapshotHash)
-        assertTrue(Files.exists(first.directory))
+        assertEquals(first.name, second.name)
+        assertFalse(Files.exists(first.directory))
         assertTrue(Files.exists(second.directory))
-        assertEquals("version one", Files.readString(first.directory.resolve("references/data.txt")))
         assertEquals("version two", Files.readString(second.directory.resolve("references/data.txt")))
     }
 
@@ -390,7 +371,8 @@ class SkillImportServiceTest {
         val source = skillDirectory(roots.source, "tamper-skill", body = "body")
         val service = SkillImportService(roots.staging)
         val staged = service.stageDirectory(source)
-        Files.writeString(staged.skillDirectory.resolve("SKILL.md"), manifest("tamper-skill") + "changed")
+        val reviewed = Files.readString(staged.skillDirectory.resolve("SKILL.md"))
+        Files.writeString(staged.skillDirectory.resolve("SKILL.md"), reviewed.replace("body", "edit"))
         assertThrows(InvalidSkillImportException::class.java) { service.commit(staged, roots.installed) }
 
         val clean = service.stageDirectory(source)

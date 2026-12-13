@@ -2,9 +2,6 @@
 name: mcp-installer
 description: Install local MCP JSON or Connector ZIP, then configure connection and tools.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # MCP Installer
 Identify the service's documented HTTPS MCP endpoint and transport. Do not invent a server URL.

@@ -2,16 +2,13 @@
 name: data-transform
 description: Clean, convert or count records in text files; process large inputs and build a verified output file in batches.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # Data transform
 
 1. State the input schema, output schema, row or byte bounds, and treatment of missing values.
 2. Prefer a pure deterministic transform. Use `code_javascript_run` only
    through its normal ToolCall and approval path.
-For frequency counts of strings, read `scripts/count-values.js` with `skills_read_resource` on this
+For frequency counts of strings, read `scripts/count-values.js` with `skills_read` on this
 selected Skill. Inspect the complete UTF-8 content. Use that source as `code` followed on a new
 line by `return valueCounts.count(input);`; pass the string array as `input`. No imports or eval.
 3. Keep source data outside generated code when possible and never embed secrets.

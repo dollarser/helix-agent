@@ -42,7 +42,6 @@ class SkillLoaderTest {
         assertEquals("pdf-processing", document.catalogEntry.name)
         assertEquals("Extract text and tables from PDF files.", document.catalogEntry.description)
         assertEquals(SkillSource.USER_IMPORTED, document.catalogEntry.source)
-        assertEquals(64, document.catalogEntry.contentHash.length)
         assertEquals("Apache-2.0", document.license)
         assertEquals("Requires Java 17", document.compatibility)
         assertEquals("example-org", document.metadata["author"])
@@ -138,11 +137,12 @@ class SkillLoaderTest {
     }
 
     @Test
-    fun `content hash covers the complete exact document`() {
+    fun `body changes retain catalog identity`() {
         val first = loader.load(skill("hash-skill", validDocument("hash-skill") + "body one"), SkillSource.PROJECT)
         val second = loader.load(skill("hash-skill", validDocument("hash-skill") + "body two"), SkillSource.PROJECT)
 
-        assertNotEquals(first.catalogEntry.contentHash, second.catalogEntry.contentHash)
+        assertEquals(first.catalogEntry, second.catalogEntry)
+        assertNotEquals(first.rawContent, second.rawContent)
     }
 
     @Test

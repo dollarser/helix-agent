@@ -23,7 +23,7 @@ fun List<NativeContentSnapshot>.skillPresentation(): NativeSkillPresentation =
 
 internal fun SkillDocument.presentationKey() =
     catalogEntry.let {
-        SkillKey(it.source, it.name, it.contentHash, it.ownerId)
+        SkillKey(it.source, it.name, it.ownerId)
     }
 
 /** Called only for enabled model-readable identities; ambient host help is discovery, not selection. */

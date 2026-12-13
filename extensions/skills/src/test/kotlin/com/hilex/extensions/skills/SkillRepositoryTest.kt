@@ -8,6 +8,8 @@ import org.junit.Test
 import java.nio.file.Files
 import java.nio.file.Path
 
+private const val PUBLICATION = "f5eaa189-168f-42cf-921e-efefe73a5931"
+
 class SkillRepositoryTest {
     @Test fun pluginContentFollowsOwnerAndCannotBeSelectedIndependently() {
         val roots = roots()
@@ -62,15 +64,11 @@ class SkillRepositoryTest {
             )
         val standalone = repository.registerSnapshot(importer.commit(importer.stageDirectory(source), roots.snapshots))
         val plugin =
-            repository.registerSnapshot(
-                importer.commit(importer.stageDirectory(source), roots.snapshots, "plugin-a"),
-            )
+            publishPlugin(repository, importer, source, roots.snapshots, "plugin-a")
         val other =
-            repository.registerSnapshot(
-                importer.commit(importer.stageDirectory(source), roots.snapshots, "plugin-b"),
-            )
-        assertEquals(standalone.snapshotHash, plugin.snapshotHash)
-        assertEquals(plugin.snapshotHash, other.snapshotHash)
+            publishPlugin(repository, importer, source, roots.snapshots, "plugin-b")
+        assertEquals(standalone.name, plugin.name)
+        assertEquals(plugin.name, other.name)
         assertEquals(3, setOf(standalone, plugin, other).size)
         assertEquals(listOf(standalone), repository.listSelectable("a").map { it.key })
         assertFalse(repository.listSelectable("a").single().enabled)
@@ -89,10 +87,14 @@ class SkillRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) { repository.read(plugin, "a") }
         assertTrue(repository.read(standalone, "a").body.contains("Imported body"))
         val restarted = SkillRepository(roots.snapshots, roots.state, roots.trash, builtIns = emptyList())
+        assertTrue(restarted.pluginSnapshotKeys().isEmpty())
+        listOf(plugin, other).forEach { owner ->
+            restarted.replacePluginSkills(owner.ownerId, PUBLICATION, listOf(owner.name))
+        }
         assertEquals(setOf(plugin, other), restarted.pluginSnapshotKeys().toSet())
         assertEquals(listOf(standalone), restarted.listSelectable("a").map { it.key })
         assertTrue(restarted.read(standalone, "a").body.contains("Imported body"))
-        restarted.removePermanentlyForPrivacy(plugin)
+        restarted.replacePluginSkills(plugin.ownerId, PUBLICATION, emptyList())
         assertTrue(restarted.hasSnapshot(other))
         assertTrue(restarted.hasSnapshot(standalone))
         restarted.uninstall(standalone)
@@ -100,7 +102,7 @@ class SkillRepositoryTest {
         assertTrue(restarted.hasSnapshot(other))
     }
 
-    @Test fun changingOneOwnerFileDoesNotChangeOtherOwnerAndFailsHashValidation() {
+    @Test fun changingOneOwnerFileDoesNotChangeOtherOwner() {
         val roots = roots()
         val source = importedSource(roots.root)
         val importer = SkillImportService(roots.staging)
@@ -113,17 +115,44 @@ class SkillRepositoryTest {
                 pluginAvailable = { _, _ -> true },
             )
         val first =
-            repository.registerSnapshot(
-                importer.commit(importer.stageDirectory(source), roots.snapshots, "plugin-a"),
-            )
+            publishPlugin(repository, importer, source, roots.snapshots, "plugin-a")
         val second =
-            repository.registerSnapshot(
-                importer.commit(importer.stageDirectory(source), roots.snapshots, "plugin-b"),
-            )
+            publishPlugin(repository, importer, source, roots.snapshots, "plugin-b")
         val firstDirectory = repository.scriptSnapshot(first, null, null).directory
         Files.writeString(firstDirectory.resolve("references/guide.txt"), "changed")
-        assertThrows(IllegalArgumentException::class.java) { repository.scriptSnapshot(first, null, null) }
+        assertEquals("changed", repository.readResource(first, "references/guide.txt").content)
         assertEquals("guide", repository.readResource(second, "references/guide.txt").content)
+    }
+
+    @Test fun preparingAReplacementDoesNotPublishAndAdoptionIsAllOrNothing() {
+        val roots = roots()
+        val importer = SkillImportService(roots.staging)
+        val source = importedSource(roots.root)
+        val repo =
+            SkillRepository(roots.snapshots, roots.state, roots.trash, builtIns = emptyList(), pluginAvailable = {
+                _,
+                _,
+                ->
+                true
+            })
+        val key = publishPlugin(repo, importer, source, roots.snapshots, "plugin-a")
+        val candidate =
+            java.util.UUID
+                .randomUUID()
+                .toString()
+        Files.writeString(source.resolve("references/guide.txt"), "candidate")
+        val ref = importer.preparePlugin(importer.stageDirectory(source), roots.snapshots, key.ownerId, candidate)
+        val callInput = Files.createTempDirectory("script-call")
+        repo.stageScripts(key, "s", "t", callInput)
+        assertEquals("guide", repo.readResource(key, "references/guide.txt").content)
+        assertThrows(IllegalArgumentException::class.java) { repo.registerSnapshot(ref) }
+        assertThrows(IllegalArgumentException::class.java) {
+            repo.replacePluginSkills(key.ownerId, candidate, listOf(key.name, "missing"))
+        }
+        assertEquals("guide", repo.readResource(key, "references/guide.txt").content)
+        repo.replacePluginSkills(key.ownerId, candidate, listOf(key.name))
+        assertEquals("candidate", repo.readResource(key, "references/guide.txt").content)
+        assertEquals("guide", Files.readString(callInput.resolve("references/guide.txt")))
     }
 
     @Test fun expertEnablementIsSessionScopedAndCannotOverrideSourceOrExplicitSessionDisable() {
@@ -189,7 +218,7 @@ class SkillRepositoryTest {
         assertEquals("参考", repository.readResource(key, "references/guide.txt", "s").content)
         documents = listOf(loader.loadBuiltIn(manifest, "guide", mapOf("references/guide.txt" to "changed")))
         val changed = repository.list("s").single().key
-        assertTrue(changed.snapshotHash != key.snapshotHash)
+        assertEquals(key, changed)
         assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "references/guide.txt", "s") }
         assertThrows(
             IllegalArgumentException::class.java,
@@ -213,8 +242,8 @@ class SkillRepositoryTest {
         assertEquals(
             SkillSnapshotInspector(SkillImportLimits(), loader)
                 .inspect(directory, SkillSource.BUILT_IN)
-                .snapshotHash,
-            document.catalogEntry.contentHash,
+                .name,
+            document.catalogEntry.name,
         )
         listOf("/references/a", "references/../a", "references/a\\b", "scripts/../a", "references//a").forEach { path ->
             assertThrows(
@@ -223,12 +252,18 @@ class SkillRepositoryTest {
         }
     }
 
-    @Test fun changedHostContentInvalidatesOldKeyWithoutOverwritingSameNameContent() {
+    @Test fun changedHostContentUpdatesOwnerWithoutRetainingRemovedOwner() {
         val root = Files.createTempDirectory("host-skill-revisions")
         val loader = SkillLoader()
 
-        fun document(body: String) = loader.loadBuiltIn("---\nname: guide\ndescription: Guide\n---\n$body", "guide")
-        var documents = listOf(document("first"), document("other owner"))
+        fun document(
+            body: String,
+            owner: String = "a",
+        ): SkillDocument {
+            val doc = loader.loadBuiltIn("---\nname: guide\ndescription: Guide\n---\n$body", "guide")
+            return doc.copy(catalogEntry = doc.catalogEntry.copy(ownerId = owner))
+        }
+        var documents = listOf(document("first"), document("other owner", "b"))
         val repository =
             SkillRepository(
                 root.resolve("snapshots"),
@@ -239,9 +274,9 @@ class SkillRepositoryTest {
             )
         val old = repository.list("s").map { it.key }
         assertEquals(2, old.size)
-        assertEquals(2, old.map { it.snapshotHash }.distinct().size)
+        assertEquals(2, old.map { it.ownerId }.distinct().size)
         documents = listOf(document("replacement"))
-        assertThrows(IllegalArgumentException::class.java) { repository.read(old.first(), "s") }
+        assertThrows(IllegalArgumentException::class.java) { repository.read(old.single { it.ownerId == "b" }, "s") }
         assertEquals("replacement", repository.read(repository.list("s").single().key, "s").body.trim())
     }
 
@@ -335,21 +370,21 @@ class SkillRepositoryTest {
         val reference = repository.readResource(key, "references/guide.txt", "session")
         assertEquals("utf-8", reference.encoding)
         assertEquals("guide", reference.content)
-        assertEquals(64, reference.sha256.length)
+        assertEquals(5L, reference.sizeBytes)
         val asset = repository.readResource(key, "assets/blob.bin", "session")
         assertEquals("base64", asset.encoding)
 
         val script = repository.readResource(key, "scripts/run.js", "session")
         assertTrue(script.content.contains("must not auto-run"))
         assertEquals(listOf("scripts/run.js"), repository.scripts(key, "session", null).map { it.relativePath })
-        assertEquals(key.snapshotHash, repository.scriptSnapshot(key, "session", null).snapshotHash)
+        assertEquals(snapshot, repository.scriptSnapshot(key, "session", null))
         write(snapshot.directory, "references/guide.txt", "replacement".toByteArray())
-        assertThrows(IllegalArgumentException::class.java) {
-            repository.readResource(key, "references/guide.txt", "session")
-        }
-        write(snapshot.directory, "scripts/run.js", "changed".toByteArray())
-        assertThrows(IllegalArgumentException::class.java) { repository.scripts(key, "session", null) }
-        assertThrows(IllegalArgumentException::class.java) { repository.readResource(key, "scripts/run.js", "session") }
+        assertEquals("replacement", repository.readResource(key, "references/guide.txt", "session").content)
+        write(snapshot.directory, "scripts/unreviewed.js", "new".toByteArray())
+        assertThrows(IllegalArgumentException::class.java) { repository.scriptSnapshot(key, "session", null) }
+        assertThrows(
+            IllegalArgumentException::class.java,
+        ) { repository.readResource(key, "scripts/unreviewed.js", "session") }
         listOf("../outside", "/absolute", "scripts/../run.js", "references/link/escape")
             .forEach { path ->
                 assertThrows(IllegalArgumentException::class.java) {
@@ -374,6 +409,18 @@ class SkillRepositoryTest {
         assertFalse(repository.list().any { it.key == key })
         val builtIn = repository.list().first { it.key.source == SkillSource.BUILT_IN }.key
         assertThrows(IllegalArgumentException::class.java) { repository.remove(builtIn) }
+    }
+
+    private fun publishPlugin(
+        repo: SkillRepository,
+        importer: SkillImportService,
+        source: Path,
+        root: Path,
+        owner: String,
+    ): SkillKey {
+        val ref = importer.preparePlugin(importer.stageDirectory(source), root, owner, PUBLICATION)
+        repo.replacePluginSkills(owner, PUBLICATION, listOf(ref.name))
+        return SkillKey(ref.source, ref.name, owner)
     }
 
     private fun repository(roots: Roots): SkillRepository = SkillRepository(roots.snapshots, roots.state, roots.trash)

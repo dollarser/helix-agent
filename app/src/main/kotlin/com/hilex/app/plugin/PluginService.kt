@@ -556,7 +556,10 @@ class PluginService(
     fun remove(record: InstalledPlugin) =
         synchronized(catalog.mutationLock) {
             require(record.native == null) { "PLUGIN_BUNDLED_USE_DISABLE" }
-            catalog.remove(record)
+            skills.withSnapshotReferences {
+                catalog.remove(record)
+                skills.replacePluginSkills(record.id, "", emptyList())
+            }
             cleanupRetired()
         }
 
@@ -571,17 +574,15 @@ class PluginService(
         synchronized(catalog.mutationLock) {
             cleanupPending = false
             cleanupStaging()
-            skills.pluginSnapshotKeys().filter { key -> catalog.list().none { key in it.skills } }.forEach { key ->
-                try {
-                    skills.withSnapshotReferences {
-                        // Publication and cleanup share the gate; never remove a live package revision.
-                        if (catalog.list().none { key in it.skills } && skills.hasSnapshot(key)) {
-                            skills.removePermanentlyForPrivacy(key)
-                        }
-                    }
-                } catch (_: Exception) {
-                    cleanupPending = true
+            try {
+                val installed = catalog.list()
+                val owners = installed.filter { it.skills.isNotEmpty() }.map { it.id }.toSet()
+                skills.pluginSnapshotKeys().map { it.ownerId }.distinct().filterNot(owners::contains).forEach {
+                    skills.replacePluginSkills(it, "", emptyList())
                 }
+                cleanPluginPackages(snapshots, installed)
+            } catch (_: Exception) {
+                cleanupPending = true
             }
             catalog.retiredEndpoints().forEach { id ->
                 try {

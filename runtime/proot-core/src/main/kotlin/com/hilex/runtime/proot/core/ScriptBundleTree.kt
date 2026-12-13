@@ -1,21 +1,16 @@
 package com.hilex.runtime.proot.core
 
 import java.io.File
-import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.security.MessageDigest
 
 /** Immutable execution material only; the working directory remains the selected real workspace. */
 object ScriptBundleTree {
-    fun copyVerified(
+    fun copy(
         source: File,
         destination: File,
-        expectedHash: String,
     ) {
-        require(expectedHash.matches(Regex("[a-f0-9]{64}")))
         require(destination.mkdirs())
-        val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L
         val members =
             Files.walk(source.toPath()).use { paths ->
@@ -38,15 +33,9 @@ object ScriptBundleTree {
                 require(bytes.size <= 4 * 1024 * 1024)
                 total += bytes.size
                 require(total <= 16L * 1024 * 1024)
-                val name = relative.toString().replace(File.separatorChar, '/').toByteArray(Charsets.UTF_8)
-                digest.update(ByteBuffer.allocate(4).putInt(name.size).array())
-                digest.update(name)
-                digest.update(ByteBuffer.allocate(8).putLong(bytes.size.toLong()).array())
-                digest.update(bytes)
                 Files.write(target, bytes)
             }
         }
-        check(digest.digest().joinToString("") { "%02x".format(it) } == expectedHash) { "SKILL_SNAPSHOT_CHANGED" }
     }
 
     private fun readMember(path: java.nio.file.Path): ByteArray =

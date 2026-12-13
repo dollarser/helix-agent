@@ -41,20 +41,18 @@ data class McpCapabilityEntity(
     val enabled: Boolean,
 )
 
-/** architecture doc 9.1: `skills` — rootRef + contentHash. */
+/** architecture doc 9.1: `skills` — source and root reference. */
 @Entity(tableName = "skills")
 data class SkillEntity(
     @PrimaryKey val id: String,
     val name: String,
     val source: String,
-    val version: String,
     val rootRef: String,
-    val contentHash: String,
     val enabled: Boolean,
 )
 
 /**
- * architecture doc 9.1: `skill_snapshots` — runId, skillId, contentHash, catalogEntry. A run
+ * architecture doc 9.1: `skill_snapshots` — runId, skillId, catalogEntry. A run
  * snapshots many skills, so the key is the (runId, skillId) pair.
  */
 @Entity(
@@ -74,6 +72,5 @@ data class SkillEntity(
 data class SkillSnapshotEntity(
     val runId: String,
     val skillId: String,
-    val contentHash: String,
     val catalogEntry: String,
 )

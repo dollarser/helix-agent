@@ -7,6 +7,7 @@ import com.hilex.app.APP_SCOPE_ID
 import com.hilex.app.application.runtime.ProotInstallationStatus
 import com.hilex.app.approval.SessionPermissionService
 import com.hilex.app.readiness.RuntimeReadiness
+import com.hilex.app.skills.SkillRunPreparations
 import com.hilex.app.tool.SessionToolEffectClassifier
 import com.hilex.core.model.IdGenerator
 import com.hilex.core.model.RandomIdGenerator
@@ -120,6 +121,35 @@ internal object ProotToolModule {
                 resolveWorkspacePath,
                 allowedWorkspaceRoots,
             )
+        val executor = jobExecutor(context, storage, ownership, liveWorkspace)
+        val runner = foregroundRunner(executor, liveWorkspace, storage)
+        skills?.let { repository ->
+            SkillScriptRunTool.register(registry, repository, runner, bridgeDecorator) { call, key ->
+                SkillRunPreparations.requireDirectory(context.cacheDir.toPath(), call, key)
+            }
+        }
+        ProotLogTool.register(context, storage, registry, secretValues)
+        userJobActions =
+            DetachedJobRegistration.register(
+                context,
+                storage,
+                registry,
+                ownership,
+                chat,
+                { availabilityGate() },
+                secretValues,
+                liveWorkspace::prepareResult,
+                LinuxRunTool.executor(runner),
+                bridgeDecorator,
+            )
+    }
+
+    private fun jobExecutor(
+        context: Context,
+        storage: HelixStorage,
+        ownership: com.hilex.tools.framework.ExecutionOwnership,
+        liveWorkspace: LinuxLiveWorkspace,
+    ): LinuxJobExecution {
         // HXA-209 C5: the session authorization for background jobs — the SAME service,
         // classifier and resolver as the dispatcher's start gate. A new prohibition
         // (a disable, or a rule now DENYing the operation) refuses the launch BEFORE
@@ -140,37 +170,20 @@ internal object ProotToolModule {
             ProotJobBindingStore(storage, sessionPermissions::configFor) {
                 DetachedJobBootProof.current(appContext)
             }
-        val executor =
-            LinuxJobExecution(
-                client = jobClient,
-                gate = { availabilityGate() },
-                scratchRoot = File(context.filesDir, "proot-jobs"),
-                jobIdProvider = { nextJobId() },
-                knownSecretValues = secretValues,
-                recheckBeforeSubmit = recheck::check,
-                beforeSubmit = bindingStore::record,
-                ownership = ownership,
-                registeredArtifacts = { call -> foregroundArtifacts(storage, call) },
-                persistVerifiedResult = { call, record, archive ->
-                    persistForegroundResult(storage, call, record, archive)
-                },
-            )
-        val runner = foregroundRunner(executor, liveWorkspace, storage)
-        skills?.let { SkillScriptRunTool.register(registry, it, runner, bridgeDecorator) }
-        ProotLogTool.register(context, storage, registry, secretValues)
-        userJobActions =
-            DetachedJobRegistration.register(
-                context,
-                storage,
-                registry,
-                ownership,
-                chat,
-                { availabilityGate() },
-                secretValues,
-                liveWorkspace::prepareResult,
-                LinuxRunTool.executor(runner),
-                bridgeDecorator,
-            )
+        return LinuxJobExecution(
+            client = jobClient,
+            gate = { availabilityGate() },
+            scratchRoot = File(context.filesDir, "proot-jobs"),
+            jobIdProvider = { nextJobId() },
+            knownSecretValues = secretValues,
+            recheckBeforeSubmit = recheck::check,
+            beforeSubmit = bindingStore::record,
+            ownership = ownership,
+            registeredArtifacts = { call -> foregroundArtifacts(storage, call) },
+            persistVerifiedResult = { call, record, archive ->
+                persistForegroundResult(storage, call, record, archive)
+            },
+        )
     }
 
     fun hasSavedLogs(

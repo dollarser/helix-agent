@@ -3,12 +3,12 @@ package com.hilex.extensions.skills
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import java.io.IOException
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.UUID
 import java.util.stream.Collectors
 
 @Suppress("TooManyFunctions")
@@ -52,24 +52,12 @@ class SkillImportService(
     fun commit(
         staged: StagedSkillImport,
         installedRoot: Path,
-        ownerId: String = "",
     ): SkillSnapshotRef {
-        requireOwnedStaging(staged)
-        val currentPreview = inspector.inspect(staged.skillDirectory, SkillSource.USER_IMPORTED)
-        if (currentPreview != staged.preview) invalid("Staged skill changed after review")
+        val sealedDirectory = reviewedDirectory(staged)
+        val currentPreview = staged.preview
         Files.createDirectories(installedRoot)
-        require(Files.isDirectory(installedRoot, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(installedRoot)) {
-            "Installed skill root must be a regular, non-symlink directory"
-        }
-        val ownerRoot = skillOwnerRoot(installedRoot, ownerId)
-        if (ownerId.isNotEmpty()) {
-            val plugins = installedRoot.resolve(".plugins")
-            Files.createDirectories(plugins)
-            require(Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(plugins))
-            Files.createDirectories(ownerRoot)
-            require(Files.isDirectory(ownerRoot, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(ownerRoot))
-        }
-        val nameRoot = ownerRoot.resolve(currentPreview.name)
+        require(Files.isDirectory(installedRoot, LinkOption.NOFOLLOW_LINKS)) { "Unsafe installed root" }
+        val nameRoot = installedRoot.resolve(currentPreview.name)
         if (Files.exists(nameRoot, LinkOption.NOFOLLOW_LINKS)) {
             require(Files.isDirectory(nameRoot, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(nameRoot)) {
                 "Installed skill name path must be a regular, non-symlink directory"
@@ -77,31 +65,60 @@ class SkillImportService(
         } else {
             Files.createDirectory(nameRoot)
         }
-        val snapshotContainer = nameRoot.resolve(currentPreview.snapshotHash)
-        val target = snapshotContainer.resolve(currentPreview.name)
-        removeEmptyContainer(snapshotContainer, target)
-        if (Files.exists(snapshotContainer, LinkOption.NOFOLLOW_LINKS)) {
-            if (Files.isSymbolicLink(snapshotContainer)) invalid("Existing snapshot path must not be a symlink")
-            val installed = inspector.inspect(target, SkillSource.USER_IMPORTED)
-            if (installed.snapshotHash != currentPreview.snapshotHash) {
-                invalid("Existing snapshot path does not match its content hash")
-            }
-            deleteTree(staged.stagingDirectory)
-            return snapshot(currentPreview, target).copy(ownerId = ownerId)
-        }
-        Files.createDirectory(snapshotContainer)
+        val previous = currentSkillDirectory(nameRoot)
+        val container = Files.createDirectory(nameRoot.resolve(UUID.randomUUID().toString()))
+        val target = container.resolve(currentPreview.name)
+        val pointer = Files.createTempFile(nameRoot, ".publish-", ".tmp")
         try {
-            try {
-                Files.move(staged.skillDirectory, target, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(staged.skillDirectory, target)
-            }
-        } catch (failure: IOException) {
-            if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(snapshotContainer)
-            throw failure
+            Files.move(sealedDirectory, target, StandardCopyOption.ATOMIC_MOVE)
+            Files.write(pointer, container.fileName.toString().toByteArray(Charsets.US_ASCII))
+            Files.move(
+                pointer,
+                nameRoot.resolve(CURRENT_SKILL),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } finally {
+            if (Files.deleteIfExists(pointer)) deleteTree(container)
         }
+        previous?.let { deleteTree(it.parent) }
         deleteTree(staged.stagingDirectory)
-        return snapshot(currentPreview, target).copy(ownerId = ownerId)
+        return SkillSnapshotRef(currentPreview.name, target, currentPreview.source)
+    }
+
+    /** Prepare a private member. Only the host's durable package publication makes it current. */
+    fun preparePlugin(
+        staged: StagedSkillImport,
+        installedRoot: Path,
+        ownerId: String,
+        publicationId: String,
+    ): SkillSnapshotRef {
+        val sealed = reviewedDirectory(staged)
+        Files.createDirectories(installedRoot)
+        val directory =
+            pluginSkillPackage(
+                installedRoot,
+                ownerId,
+                publicationId,
+                create = true,
+            ).resolve(staged.preview.name)
+        require(!Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) { "Duplicate plugin Skill" }
+        Files.move(sealed, directory, StandardCopyOption.ATOMIC_MOVE)
+        deleteTree(staged.stagingDirectory)
+        return SkillSnapshotRef(staged.preview.name, directory, staged.preview.source, ownerId)
+    }
+
+    private fun reviewedDirectory(staged: StagedSkillImport): Path {
+        requireOwnedStaging(staged)
+        val currentPreview = inspector.inspect(staged.skillDirectory, SkillSource.USER_IMPORTED)
+        val sealedDirectory = staged.stagingDirectory.resolve(SEALED_DIRECTORY).resolve(currentPreview.name)
+        if (currentPreview != staged.preview ||
+            inspector.inspect(sealedDirectory, currentPreview.source) != currentPreview ||
+            currentPreview.files.any { !sameFile(staged.skillDirectory, sealedDirectory, it) }
+        ) {
+            invalid("Staged skill changed after review")
+        }
+        return sealedDirectory
     }
 
     fun discard(staged: StagedSkillImport) {
@@ -129,6 +146,9 @@ class SkillImportService(
             if (manifest != namedDirectory) Files.move(manifest, namedDirectory)
             removeEmptyWrapper(provisional, namedDirectory)
             val preview = inspector.inspect(namedDirectory, SkillSource.USER_IMPORTED)
+            // Publish only the private copy captured during review; a caller's original source is never reopened.
+            val sealed = Files.createDirectory(stagingDirectory.resolve(SEALED_DIRECTORY)).resolve(preview.name)
+            inspector.copyDirectory(namedDirectory, sealed)
             StagedSkillImport(stagingDirectory, namedDirectory, preview)
         } catch (failure: InvalidSkillImportException) {
             stageFailure(stagingDirectory, failure)
@@ -137,6 +157,37 @@ class SkillImportService(
         } catch (failure: IOException) {
             stageFailure(stagingDirectory, failure)
         }
+    }
+
+    private fun fileInput(path: Path) = java.io.DataInputStream(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))
+
+    private fun sameFile(
+        first: Path,
+        second: Path,
+        info: SkillFileInfo,
+    ): Boolean =
+        fileInput(first.resolve(info.relativePath)).use { left ->
+            fileInput(second.resolve(info.relativePath)).use { right ->
+                equalBytes(left, right, info.sizeBytes)
+            }
+        }
+
+    private fun equalBytes(
+        left: java.io.DataInputStream,
+        right: java.io.DataInputStream,
+        sizeBytes: Long,
+    ): Boolean {
+        val a = ByteArray(COPY_BUFFER_SIZE)
+        val b = ByteArray(COPY_BUFFER_SIZE)
+        var remaining = sizeBytes
+        while (remaining > 0) {
+            val size = minOf(remaining, COPY_BUFFER_SIZE.toLong()).toInt()
+            left.readFully(a, 0, size)
+            right.readFully(b, 0, size)
+            if (!a.contentEquals(b)) return false
+            remaining -= size
+        }
+        return left.read() < 0 && right.read() < 0
     }
 
     private fun extractZip(
@@ -328,13 +379,11 @@ class SkillImportService(
         ) {
             "Staged import is not owned by this service"
         }
+        if (Files.exists(normalizedStage, LinkOption.NOFOLLOW_LINKS)) {
+            require(Files.isDirectory(normalizedStage, LinkOption.NOFOLLOW_LINKS)) { "Invalid staged directory" }
+        }
         require(staged.skillDirectory.parent == staged.stagingDirectory) { "Invalid staged skill path" }
     }
-
-    private fun snapshot(
-        preview: SkillImportPreview,
-        target: Path,
-    ): SkillSnapshotRef = SkillSnapshotRef(preview.name, preview.snapshotHash, target, preview.source)
 
     private fun deleteTree(root: Path) {
         if (!Files.exists(root)) return
@@ -378,6 +427,7 @@ class SkillImportService(
     )
 
     companion object {
+        private const val SEALED_DIRECTORY = ".sealed"
         private const val STAGING_PREFIX = ".skill-stage-"
 
         // A dot-prefixed staging name cannot collide with a valid Skill name.
@@ -388,17 +438,5 @@ class SkillImportService(
         private const val UNIX_DIRECTORY = 0x4000
         private const val BACKSLASH_BYTE: Byte = 92
         private val DRIVE_PATH = Regex("^[A-Za-z]:.*")
-    }
-
-    private fun removeEmptyContainer(
-        snapshotContainer: Path,
-        target: Path,
-    ) {
-        if (Files.isDirectory(snapshotContainer, LinkOption.NOFOLLOW_LINKS) &&
-            !Files.exists(target, LinkOption.NOFOLLOW_LINKS) &&
-            Files.list(snapshotContainer).use { !it.findAny().isPresent }
-        ) {
-            Files.delete(snapshotContainer)
-        }
     }
 }

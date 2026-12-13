@@ -302,16 +302,13 @@ internal object PortableTables {
                     "id",
                     "name",
                     "source",
-                    "version",
                     "rootRef",
-                    "contentHash",
                     "enabled",
                 ),
             "skill_snapshots" to
                 listOf(
                     "runId",
                     "skillId",
-                    "contentHash",
                     "catalogEntry",
                 ),
             "a2a_agents" to

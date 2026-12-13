@@ -231,7 +231,7 @@ class RoomGuardAndConfigTablesTest {
             val hash = "b".repeat(64)
             roundTripRuntimeAndGrantTables(storage, hash)
             roundTripMcpTables(storage, hash)
-            roundTripSkillTables(storage, hash)
+            roundTripSkillTables(storage)
         }
     }
 
@@ -543,18 +543,13 @@ class RoomGuardAndConfigTablesTest {
         )
     }
 
-    private fun roundTripSkillTables(
-        storage: HelixStorage,
-        hash: String,
-    ) {
+    private fun roundTripSkillTables(storage: HelixStorage) {
         val skill =
             storage.skills.register(
                 id = "skill-crud-1",
                 name = "demo-skill",
                 source = "user",
-                version = "1.0.0",
                 rootRef = "skills/demo-skill",
-                contentHash = hash,
             )
         assertEquals(true, storage.skills.resolve(skill.id).enabled)
         storage.skills.setEnabled(skill.id, false)
@@ -563,8 +558,7 @@ class RoomGuardAndConfigTablesTest {
             storage.skillSnapshots.record(
                 runId = "goalrun-crud-snap",
                 skillId = skill.id,
-                contentHash = hash,
-                catalogEntry = "skills/demo-skill/1.0.0",
+                catalogEntry = "skills/demo-skill",
             )
         assertEquals("skill-crud-1", snapshot.skillId)
     }

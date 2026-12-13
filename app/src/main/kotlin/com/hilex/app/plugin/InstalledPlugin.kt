@@ -38,6 +38,7 @@ data class InstalledPlugin(
     val releaseNotes: String? = null,
     val enabled: Boolean = true,
     val native: NativePluginComponent? = null,
+    val skillPublication: String? = null,
 ) {
     init {
         require(skills.all { it.source == SkillSource.USER_IMPORTED && it.ownerId == id && id.isNotEmpty() }) {
@@ -72,6 +73,7 @@ internal fun encode(record: InstalledPlugin): String =
                 },
             )
         }
+        record.skillPublication?.let { put("skillPublication", it) }
         record.versionLabel?.let { put("versionLabel", it) }
         record.releaseNotes?.let { put("releaseNotes", it) }
         put("id", record.id)
@@ -98,7 +100,6 @@ internal fun encode(record: InstalledPlugin): String =
                 record.skills.map { skill ->
                     buildJsonObject {
                         put("name", skill.name)
-                        put("hash", skill.snapshotHash)
                         put("ownerId", skill.ownerId)
                     }
                 },
@@ -134,7 +135,6 @@ internal fun decode(text: String): InstalledPlugin {
             SkillKey(
                 SkillSource.USER_IMPORTED,
                 s.getValue("name").jsonPrimitive.content,
-                s.getValue("hash").jsonPrimitive.content,
                 s.getValue("ownerId").jsonPrimitive.content,
             )
         },
@@ -152,5 +152,6 @@ internal fun decode(text: String): InstalledPlugin {
                 it.getValue("runtimeId").jsonPrimitive.content,
             )
         },
+        obj["skillPublication"]?.jsonPrimitive?.content,
     )
 }

@@ -4,7 +4,7 @@ package com.hilex.core.model
  * A SHA-256 digest as exactly 64 lowercase hexadecimal characters.
  *
  * Used for content hashes (`artifacts.sha256`, context item `contentHash`), canonical argument
- * hashes (`tool_calls.argsHash`), tool schema hashes and MCP/Skill snapshot hashes. The
+ * hashes (`tool_calls.argsHash`), tool schema hashes and MCP snapshot hashes. The
  * lowercase-only invariant keeps persisted and compared hashes canonical.
  */
 @JvmInline

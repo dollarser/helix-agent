@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SkillInputTextTest {
-    private val skill = InputSkillActivation("BUILT_IN", "review", "a".repeat(64), "")
+    private val skill = InputSkillActivation("BUILT_IN", "review", "")
 
     @Test fun explicitSkillsSupplyModelTextWithoutMutatingTheInput() {
         val original = ""

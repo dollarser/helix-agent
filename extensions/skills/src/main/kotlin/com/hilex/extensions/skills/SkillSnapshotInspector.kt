@@ -9,7 +9,6 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
-import java.security.MessageDigest
 import kotlin.io.path.invariantSeparatorsPathString
 
 @Suppress("TooManyFunctions")
@@ -22,12 +21,10 @@ internal class SkillSnapshotInspector(
         source: SkillSource,
     ): SkillImportPreview {
         val document = skillLoader.load(skillDirectory, source)
-        val treeDigest = MessageDigest.getInstance("SHA-256")
-        val files = inventory(skillDirectory, treeDigest)
+        val files = inventory(skillDirectory)
         return SkillImportPreview(
             name = document.catalogEntry.name,
             description = document.catalogEntry.description,
-            snapshotHash = treeDigest.digest().toHex(),
             source = source,
             compatibility = document.compatibility,
             declaredAllowedTools = document.allowedTools,
@@ -38,6 +35,7 @@ internal class SkillSnapshotInspector(
     fun copyDirectory(
         source: Path,
         destination: Path,
+        approvedPaths: Set<String>? = null,
     ) {
         if (!Files.isDirectory(
                 source,
@@ -67,6 +65,9 @@ internal class SkillSnapshotInspector(
                 ): FileVisitResult {
                     rejectSymlinkOrSpecial(file, attributes, directory = false)
                     val relative = safeRelative(source, file)
+                    if (approvedPaths != null && relative.invariantSeparatorsPathString !in approvedPaths) {
+                        invalid("Unknown Skill package member")
+                    }
                     fileCount += 1
                     totalBytes = checkedSizes(fileCount, totalBytes, attributes.size(), relative)
                     openNoFollow(file).use { input ->
@@ -75,18 +76,27 @@ internal class SkillSnapshotInspector(
                                 destination.resolve(relative),
                                 StandardOpenOption.CREATE_NEW,
                                 StandardOpenOption.WRITE,
-                            ).use { output -> input.copyTo(output) }
+                            ).use { output ->
+                                val buffer = ByteArray(COPY_BUFFER_SIZE)
+                                var copied = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    copied += count
+                                    if (copied > attributes.size()) invalid("Skill file grew during staging")
+                                    output.write(buffer, 0, count)
+                                }
+                                if (copied != attributes.size()) invalid("Skill file changed during staging")
+                            }
                     }
                     return FileVisitResult.CONTINUE
                 }
             },
         )
+        if (approvedPaths != null && fileCount != approvedPaths.size) invalid("Missing Skill package member")
     }
 
-    private fun inventory(
-        root: Path,
-        treeDigest: MessageDigest,
-    ): List<SkillFileInfo> {
+    private fun inventory(root: Path): List<SkillFileInfo> {
         val paths = mutableListOf<Path>()
         Files.walkFileTree(
             root,
@@ -104,6 +114,7 @@ internal class SkillSnapshotInspector(
                     attributes: BasicFileAttributes,
                 ): FileVisitResult {
                     rejectSymlinkOrSpecial(file, attributes, directory = false)
+                    if (paths.size >= limits.maxFiles) invalid("Skill contains too many files")
                     paths.add(file)
                     return FileVisitResult.CONTINUE
                 }
@@ -117,31 +128,12 @@ internal class SkillSnapshotInspector(
                 val relative = safeRelative(root, file)
                 val size = Files.size(file)
                 totalBytes = checkedSizes(paths.size, totalBytes, size, relative)
-                treeDigest.skillFileHeader(relative.invariantSeparatorsPathString, size)
                 SkillFileInfo(
                     relativePath = relative.invariantSeparatorsPathString,
                     sizeBytes = size,
-                    sha256 = hashFile(file, treeDigest),
                     kind = kind(relative),
                 )
             }
-    }
-
-    private fun hashFile(
-        file: Path,
-        treeDigest: MessageDigest,
-    ): String {
-        val fileDigest = MessageDigest.getInstance("SHA-256")
-        openNoFollow(file).use { input ->
-            val buffer = ByteArray(COPY_BUFFER_SIZE)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                fileDigest.update(buffer, 0, count)
-                treeDigest.update(buffer, 0, count)
-            }
-        }
-        return fileDigest.digest().toHex()
     }
 
     private fun checkedSizes(
@@ -210,8 +202,6 @@ internal class SkillSnapshotInspector(
                 SkillFileKind.OTHER
             }
         }
-
-    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
     private fun invalid(message: String): Nothing = throw InvalidSkillImportException(message)
 

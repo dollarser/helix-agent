@@ -12,7 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Discovery is read-only. Selection rechecks the independent source and the exact snapshot. */
+/** Discovery is read-only. Selection rechecks the independent source and its current availability. */
 @Suppress("TooGenericExceptionCaught")
 internal class SkillComposerState(
     private val repository: SkillRepository,
@@ -43,13 +43,12 @@ internal class SkillComposerState(
             val support = plugins?.skillSupport?.inspect(key, session)
             check(support?.web?.provided != false && support?.unsupported.orEmpty().isEmpty())
             val activation = repository.prepareUserActivation(key, session, "")
-            InputSkillActivation(key.source.name, key.name, key.snapshotHash, activation.arguments, key.ownerId)
+            InputSkillActivation(key.source.name, key.name, activation.arguments, key.ownerId)
         }
     }
 }
 
-internal fun skillSuggestionId(key: SkillKey): String =
-    "skill:${key.source.name}:${key.name}:${key.snapshotHash}:${key.ownerId}"
+internal fun skillSuggestionId(key: SkillKey): String = "skill:${key.source.name}:${key.name}:${key.ownerId}"
 
 internal fun SkillKey.copyLabel(): String =
-    listOf(source.name.lowercase(), ownerId, snapshotHash.take(8)).filter(String::isNotEmpty).joinToString(" · ")
+    listOf(source.name.lowercase(), ownerId).filter(String::isNotEmpty).joinToString(" · ")

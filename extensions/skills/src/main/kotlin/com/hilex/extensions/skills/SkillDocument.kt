@@ -10,7 +10,6 @@ data class SkillCatalogEntry(
     val name: String,
     val description: String,
     val source: SkillSource,
-    val contentHash: String,
     val ownerId: String = "",
 )
 
@@ -28,7 +27,7 @@ data class SkillDocument(
     val allowedTools: String?,
     val additionalFields: Map<String, Any?>,
     val invocation: SkillInvocationPolicy = SkillInvocationPolicy(),
-    /** Immutable UTF-8 data supplied by a native package, covered by the catalog content hash. */
+    /** Immutable UTF-8 data supplied by a native package. */
     val resources: Map<String, String> = emptyMap(),
     /** Host-owned discovery metadata; never parsed from imported frontmatter. */
     val hostCatalogued: Boolean = false,

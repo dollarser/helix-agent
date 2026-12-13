@@ -24,7 +24,7 @@ class PromptDisclosureLoopTest {
     fun tenCatalogAndActivationCasesReachTheMainLoopWithoutLosingFacts() =
         runBlocking {
             repeat(10) { index ->
-                val key = SkillKey(SkillSource.BUILT_IN, "synthetic-$index", "a".repeat(64))
+                val key = SkillKey(SkillSource.BUILT_IN, "synthetic-$index")
                 val owners =
                     (0 until index % 3).map { owner ->
                         NativePluginState("plugin-$owner", "runtime-$owner", "1", "b".repeat(64), true, owner.toLong())
@@ -65,7 +65,7 @@ class PromptDisclosureLoopTest {
                         val request = loop.requests.last()
                         val content = request.messages.filter { it.role == ModelRole.SYSTEM }.joinToString { it.text }
                         assertTrue(content.contains("Synthetic description $index"))
-                        assertEquals(index % 2 == 0, content.contains(key.snapshotHash))
+                        assertEquals(index % 2 == 0, content.contains("[SKILL ${key.name}]"))
                         catalog.entries.forEach { entry -> assertTrue(content.contains(entry.source)) }
                         if (index % 2 == 0) {
                             assertTrue(content.contains("Synthetic procedure $index"))

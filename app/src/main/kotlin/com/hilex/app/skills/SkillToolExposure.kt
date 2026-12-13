@@ -10,7 +10,7 @@ internal fun directSkillToolNames(contributions: List<PluginContentContribution>
                 (it is PluginContentContribution.SkillCatalog && it.selected)
         }
     ) {
-        setOf(SkillTools.READ, SkillTools.READ_RESOURCE)
+        setOf(SkillTools.READ)
     } else {
         emptySet()
     }

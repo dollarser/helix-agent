@@ -7,6 +7,8 @@ import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.bindingOwner
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import java.security.MessageDigest
 
 /** Host-native component of an Agent Plugin. It contributes capabilities, never another AgentLoop. */
@@ -247,7 +249,7 @@ class PluginRegistry(
         key: com.hilex.extensions.skills.SkillKey,
     ): Boolean =
         document.catalogEntry.let { entry ->
-            entry.source == key.source && entry.name == key.name && entry.contentHash == key.snapshotHash &&
+            entry.source == key.source && entry.name == key.name &&
                 entry.ownerId == key.ownerId
         }
 
@@ -424,7 +426,14 @@ class PluginRegistry(
                                 .scopedSkills()
                                 .sortedBy {
                                     it.catalogEntry.name
-                                }.map { "${it.catalogEntry}:${it.rawContent}" }
+                                }.map { document ->
+                                    JsonArray(
+                                        (
+                                            listOf(document.catalogEntry.toString(), document.rawContent) +
+                                                document.resources.toSortedMap().flatMap { listOf(it.key, it.value) }
+                                        ).map(::JsonPrimitive),
+                                    ).toString()
+                                }
                     ).joinToString("\n")
                         .toByteArray(Charsets.UTF_8),
                 ).joinToString("") { "%02x".format(it) }

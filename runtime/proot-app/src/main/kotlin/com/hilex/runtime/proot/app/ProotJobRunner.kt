@@ -424,10 +424,9 @@ class ProotJobRunner private constructor(
             val installDir = File(ProotRuntimeInstaller.runtimeRoot(context), installId)
             val jobTmp = File(jobDir, "tmp").apply { mkdirs() }
             spec.scriptDirectory?.let { source ->
-                com.hilex.runtime.proot.core.ScriptBundleTree.copyVerified(
+                com.hilex.runtime.proot.core.ScriptBundleTree.copy(
                     File(source),
                     File(jobTmp, "skill"),
-                    requireNotNull(spec.scriptSnapshotHash),
                 )
             }
             val media = ProotGuestMedia.prepare(context, jobTmp)

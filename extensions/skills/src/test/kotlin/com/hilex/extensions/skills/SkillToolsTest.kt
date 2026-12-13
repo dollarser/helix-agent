@@ -33,7 +33,6 @@ class SkillToolsTest {
                 SkillTools.SCRIPTS,
                 SkillTools.LIST,
                 SkillTools.READ,
-                SkillTools.READ_RESOURCE,
                 SkillTools.ENABLE,
                 SkillTools.DISABLE,
                 SkillTools.REMOVE,
@@ -42,7 +41,6 @@ class SkillToolsTest {
         )
         assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.LIST).operationClass)
         assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ).operationClass)
-        assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ_RESOURCE).operationClass)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, byName.getValue(SkillTools.ENABLE).operationClass)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, byName.getValue(SkillTools.REMOVE).operationClass)
         assertEquals(ToolOperationClass.READ_ONLY, byName.getValue(SkillTools.READ).operationClass)
@@ -72,27 +70,44 @@ class SkillToolsTest {
         val selected = entries.first().jsonObject
         val source = selected.getValue("source").jsonPrimitive.content
         val name = selected.getValue("name").jsonPrimitive.content
-        val hash = selected.getValue("snapshotHash").jsonPrimitive.content
 
-        val disableArgs = keyArgs(source, name, hash, extra = "\"scope\":\"SESSION\"")
+        val disableArgs = keyArgs(source, name, extra = "\"scope\":\"SESSION\"")
         execute(registry, SkillTools.DISABLE, disableArgs, "s1")
         val failedRead =
             executeRaw(
                 registry,
                 SkillTools.READ,
-                keyArgs(source, name, hash),
+                keyArgs(source, name),
                 "s1",
             )
         assertTrue(failedRead is ToolExecutorResult.Failed)
 
-        val read = execute(registry, SkillTools.READ, keyArgs(source, name, hash))
+        val read = execute(registry, SkillTools.READ, keyArgs(source, name))
         assertEquals("built-in", read.getValue("trust").jsonPrimitive.content)
         val instructions = read.getValue("instructions").jsonPrimitive.content
         assertTrue(instructions.startsWith("---\n"))
         assertTrue(instructions.contains("name: $name"))
 
+        val helpPath = keyArgs("BUILT_IN", "hilex-docs", "\"path\":\"references/manifest.json\"")
+        val resource = execute(registry, SkillTools.READ, helpPath)
+        assertEquals("references/manifest.json", resource.getValue("path").jsonPrimitive.content)
+        assertEquals("utf-8", resource.getValue("encoding").jsonPrimitive.content)
+        assertTrue(
+            resource
+                .getValue("content")
+                .jsonPrimitive.content
+                .contains("sections"),
+        )
+        assertTrue(
+            executeRaw(
+                registry,
+                SkillTools.READ,
+                keyArgs("BUILT_IN", "hilex-docs", "\"path\":\"../outside\""),
+            ) is ToolExecutorResult.Failed,
+        )
+
         // Skill content and allowed-tools never register an executor or expand the tool table.
-        assertEquals(7, registry.all().size)
+        assertEquals(6, registry.all().size)
         assertFalse(registry.all().any { it.name.value == "bash" || it.name.value == "root" })
     }
 
@@ -139,14 +154,13 @@ class SkillToolsTest {
 
     @Test
     fun `skill schemas reject caller-supplied session identity`() {
-        val key = keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64))
+        val key = keyArgs("BUILT_IN", "android-ui-task")
         val arguments =
             mapOf(
                 SkillTools.LIST to "{}",
-                SkillTools.READ to key,
                 SkillTools.SCRIPTS to key,
-                SkillTools.READ_RESOURCE to
-                    keyArgs("BUILT_IN", "android-ui-task", "0".repeat(64), "\"path\":\"references/context.md\""),
+                SkillTools.READ to
+                    keyArgs("BUILT_IN", "android-ui-task", "\"path\":\"references/context.md\""),
             )
         arguments.forEach { (name, raw) ->
             val descriptor = SkillTools.descriptors().single { it.name.value == name }
@@ -172,18 +186,23 @@ class SkillToolsTest {
             )
         val independent = installSnapshot(root, repository)
         val importer = SkillImportService(root.resolve("staging"))
-        val plugin =
-            repository.registerSnapshot(
-                importer.commit(
-                    importer.stageDirectory(root.resolve("source/fixture")),
-                    root.resolve("snapshots"),
-                    "plugin-a",
-                ),
+        val publication =
+            java.util.UUID
+                .randomUUID()
+                .toString()
+        val member =
+            importer.preparePlugin(
+                importer.stageDirectory(root.resolve("source/fixture")),
+                root.resolve("snapshots"),
+                "plugin-a",
+                publication,
             )
+        repository.replacePluginSkills(member.ownerId, publication, listOf(member.name))
+        val plugin = SkillKey(member.source, member.name, member.ownerId)
         val registry = ToolRegistry()
         SkillTools.registerAll(registry, repository)
         assertOwnerEntries(registry, plugin)
-        val args = keyArgs(plugin.source.name, plugin.name, plugin.snapshotHash, "\"ownerId\":\"plugin-a\"")
+        val args = keyArgs(plugin.source.name, plugin.name, "\"ownerId\":\"plugin-a\"")
         assertTrue(
             execute(
                 registry,
@@ -196,7 +215,7 @@ class SkillToolsTest {
             executeRaw(
                 registry,
                 SkillTools.READ,
-                keyArgs(independent.source.name, independent.name, independent.snapshotHash),
+                keyArgs(independent.source.name, independent.name),
                 "owner",
             ) is ToolExecutorResult.Failed,
         )
@@ -219,7 +238,7 @@ class SkillToolsTest {
     }
 
     @Test
-    fun `old listing never marks a replacement version callable and new request can bind it`() {
+    fun `binding remains callable after replacement only while enabled`() {
         val root = Files.createTempDirectory("skill-tools-replacement")
         val repository =
             SkillRepository(
@@ -243,7 +262,7 @@ class SkillToolsTest {
         assertEquals("false", callable(old))
         repository.setEnabled(old, true, SkillEnablementScope.SESSION, "s")
         assertEquals("true", callable(old))
-        repository.uninstall(old)
+        // Replacement retains the existing selection.
         val importer = SkillImportService(root.resolve("staging"))
         Files.writeString(
             root.resolve("source/fixture/SKILL.md"),
@@ -253,8 +272,8 @@ class SkillToolsTest {
             repository.registerSnapshot(
                 importer.commit(importer.stageDirectory(root.resolve("source/fixture")), root.resolve("snapshots")),
             )
-        repository.setEnabled(updated, true, SkillEnablementScope.SESSION, "s")
-        assertEquals("false", callable(old))
+        assertEquals(old, updated)
+        assertEquals("true", callable(old))
         assertEquals("true", callable(updated))
     }
 
@@ -279,7 +298,7 @@ class SkillToolsTest {
         val registry = ToolRegistry()
         SkillTools.registerAll(registry, repository)
 
-        fun args() = keyArgs("BUILT_IN", "open-list", doc.catalogEntry.contentHash, "\"ownerId\":\"mobile-use\"")
+        fun args() = keyArgs("BUILT_IN", "open-list", "\"ownerId\":\"mobile-use\"")
         val original = args()
         val listing =
             execute(registry, SkillTools.LIST, "{}", "s")
@@ -304,7 +323,6 @@ class SkillToolsTest {
                 .jsonObject
         assertEquals("true", entry.getValue("callableByName").jsonPrimitive.content)
         val updated = execute(registry, SkillTools.READ, original, "s")
-        assertEquals(doc.catalogEntry.contentHash, updated.getValue("snapshotHash").jsonPrimitive.content)
         assertEquals(doc.rawContent, updated.getValue("instructions").jsonPrimitive.content)
         doc = doc.copy(catalogEntry = doc.catalogEntry.copy(ownerId = "other"))
         assertTrue(executeRaw(registry, SkillTools.READ, original, "s") is ToolExecutorResult.Failed)
@@ -323,7 +341,7 @@ class SkillToolsTest {
         val key = installSnapshot(root, repository)
         val registry = ToolRegistry()
         SkillTools.registerAll(registry, repository)
-        val args = keyArgs(key.source.name, key.name, key.snapshotHash)
+        val args = keyArgs(key.source.name, key.name)
         val output = execute(registry, SkillTools.REMOVE, args)
         assertEquals("true", output.getValue("removed").jsonPrimitive.content)
         assertEquals("true", output.getValue("recoverable").jsonPrimitive.content)
@@ -355,6 +373,8 @@ class SkillToolsTest {
                     .isEmpty()
             }
         assertEquals("true", own.getValue("callableByName").jsonPrimitive.content)
+        assertEquals("USER_IMPORTED:plugin-a:fixture", own.getValue("selector").jsonPrimitive.content)
+        assertFalse("selector" in standalone)
         assertEquals("false", standalone.getValue("callableByName").jsonPrimitive.content)
         assertEquals("true", own.getValue("enabled").jsonPrimitive.content)
         assertEquals("false", own.getValue("independentlySelectable").jsonPrimitive.content)
@@ -411,12 +431,11 @@ class SkillToolsTest {
                     bound
                         ?.let {
                             mapOf(
-                                it.name to
+                                (if (it.ownerId.isEmpty()) it.name else "${it.source}:${it.ownerId}:${it.name}") to
                                     mapOf(
                                         "source" to it.source.name,
                                         "ownerId" to it.ownerId,
                                         "name" to it.name,
-                                        "snapshotHash" to it.snapshotHash,
                                     ),
                             )
                         }.orEmpty(),
@@ -427,13 +446,12 @@ class SkillToolsTest {
     private fun keyArgs(
         source: String,
         name: String,
-        hash: String,
         extra: String? = null,
     ): String =
         buildString {
             append("{\"source\":\"").append(source)
             append("\",\"name\":\"").append(name)
-            append("\",\"snapshotHash\":\"").append(hash).append('"')
+            append('"')
             if (extra?.contains("\"ownerId\"") != true) append(",\"ownerId\":\"\"")
             if (extra != null) append(',').append(extra)
             append('}')

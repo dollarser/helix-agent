@@ -4,7 +4,7 @@ import com.hilex.app.tool.ToolPipeline
 import com.hilex.core.model.input.InputSkillActivation
 import com.hilex.feature.conversation.application.ConversationTools
 
-/** Reads actual registered/disabled bindings and revalidates skill snapshots at admission. */
+/** Reads actual registered/disabled bindings and revalidates Skill selections at admission. */
 internal class AppConversationTools(
     private val toolPipeline: ToolPipeline,
     private val gateway: ApplicationToolGateway,
@@ -40,7 +40,6 @@ internal class AppConversationTools(
                         com.hilex.extensions.skills.SkillSource
                             .valueOf(activation.source),
                         activation.name,
-                        activation.snapshotHash,
                         activation.ownerId,
                     ),
                     sessionId,

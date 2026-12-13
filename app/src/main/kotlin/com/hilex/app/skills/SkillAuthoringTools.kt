@@ -15,7 +15,6 @@ import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -33,7 +32,7 @@ internal object SkillAuthoringTools {
                 version = ToolVersion(1),
                 description =
                     "Validate an authored or imported Workspace Skill directory/ZIP. " +
-                        "Return its hash and file manifest for skills_install; does not install or enable.",
+                        "Return its previewId and file manifest for skills_install; does not install or enable.",
                 inputSchema = Json.parseToJsonElement(INPUT).jsonObject,
                 outputSchema = Json.parseToJsonElement(OUTPUT).jsonObject,
                 operationClass = ToolOperationClass.READ_ONLY,
@@ -55,14 +54,19 @@ internal object SkillAuthoringTools {
                             call.args
                                 .getValue("path")
                                 .jsonPrimitive.content
-                        val preview = service.preview(path) { call.cancel.isCancelled() }
+                        val prepared =
+                            service.prepareInstall(
+                                path,
+                                requireNotNull(call.sessionId),
+                            ) { call.cancel.isCancelled() }
+                        val preview = prepared.preview
                         ToolExecutorResult.Completed(
                             buildJsonObject {
                                 put("name", JsonPrimitive(preview.name))
                                 put("description", JsonPrimitive(preview.description))
                                 put("compatibility", JsonPrimitive(preview.compatibility.orEmpty()))
                                 put("declaredAllowedTools", JsonPrimitive(preview.declaredAllowedTools.orEmpty()))
-                                put("hash", JsonPrimitive(preview.snapshotHash))
+                                put("previewId", JsonPrimitive(prepared.previewId))
                                 put("path", JsonPrimitive(path))
                                 put(
                                     "files",
@@ -70,7 +74,6 @@ internal object SkillAuthoringTools {
                                         preview.files.map { file ->
                                             buildJsonObject {
                                                 put("path", JsonPrimitive(file.relativePath))
-                                                put("sha256", JsonPrimitive(file.sha256))
                                                 put("sizeBytes", JsonPrimitive(file.sizeBytes))
                                                 put("kind", JsonPrimitive(file.kind.name))
                                             }
@@ -113,11 +116,11 @@ internal object SkillAuthoringTools {
     }"""
     private const val OUTPUT = """{
       "type":"object","properties":{
-        "name":{"type":"string"},"hash":{"type":"string"},"path":{"type":"string"},
+        "name":{"type":"string"},"previewId":{"type":"string"},"path":{"type":"string"},
         "description":{"type":"string"},"compatibility":{"type":"string"},"declaredAllowedTools":{"type":"string"},
         "files":{"type":"array","items":{"type":"object","properties":{
-          "path":{"type":"string"},"sha256":{"type":"string"},"sizeBytes":{"type":"integer"},
-          "kind":{"type":"string"}},"required":["path","sha256","sizeBytes","kind"]}}
-      },"required":["name","hash","path","files"],"additionalProperties":false
+          "path":{"type":"string"},"sizeBytes":{"type":"integer"},
+          "kind":{"type":"string"}},"required":["path","sizeBytes","kind"]}}
+      },"required":["name","previewId","path","files"],"additionalProperties":false
     }"""
 }

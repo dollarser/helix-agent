@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 object BuiltInSkills {
@@ -50,7 +51,10 @@ object BuiltInSkills {
         val digest = MessageDigest.getInstance("SHA-256")
         helpPages.toSortedMap().forEach { (path, content) ->
             val bytes = content.toByteArray(Charsets.UTF_8)
-            digest.skillFileHeader(path, bytes.size.toLong())
+            val pathBytes = path.toByteArray(Charsets.UTF_8)
+            digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(pathBytes.size).array())
+            digest.update(pathBytes)
+            digest.update(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(bytes.size.toLong()).array())
             digest.update(bytes)
         }
         digest.digest().joinToString("") { "%02x".format(it) }

@@ -41,7 +41,7 @@ class SkillToolExposureTest {
             val activations = repository.presentationActivations(session, turn)
             return presentationContributions(emptyList(), repository.presentationSnapshot(session, activations, native))
         }
-        val reads = setOf(SkillTools.READ, SkillTools.READ_RESOURCE)
+        val reads = setOf(SkillTools.READ)
 
         fun names(
             session: String,

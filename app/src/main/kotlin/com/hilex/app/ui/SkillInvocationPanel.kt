@@ -37,8 +37,8 @@ import com.hilex.feature.conversation.R as ConversationR
 
 private val invocationSelectionSaver =
     listSaver<List<SkillKey>, String>(
-        save = { keys -> keys.flatMap { listOf(it.source.name, it.name, it.snapshotHash, it.ownerId) } },
-        restore = { values -> values.chunked(4).map { SkillKey(SkillSource.valueOf(it[0]), it[1], it[2], it[3]) } },
+        save = { keys -> keys.flatMap { listOf(it.source.name, it.name, it.ownerId) } },
+        restore = { values -> values.chunked(3).map { SkillKey(SkillSource.valueOf(it[0]), it[1], it[2]) } },
     )
 
 /** The composer selection is staged locally; only confirmation changes the current message. */

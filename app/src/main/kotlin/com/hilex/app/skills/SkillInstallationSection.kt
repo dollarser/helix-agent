@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.hilex.app.R
 import com.hilex.app.ui.rememberImportActionState
-import com.hilex.extensions.skills.SkillImportPreview
 import com.hilex.extensions.skills.SkillKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +33,7 @@ fun SkillInstallationSection(
 ) {
     var path by androidx.compose.runtime.saveable
         .rememberSaveable { mutableStateOf("") }
-    var preview by remember { mutableStateOf<SkillImportPreview?>(null) }
+    var preview by remember { mutableStateOf<PreparedSkill?>(null) }
     var installed by remember { mutableStateOf<SkillKey?>(null) }
     var enabled by remember { mutableStateOf(false) }
     val action = rememberImportActionState()
@@ -54,7 +53,7 @@ fun SkillInstallationSection(
                         authoring.importArchive(java.io.ByteArrayInputStream(bytes)) { job?.isCancelled == true }
                     }
                 path = imported
-                preview = withContext(Dispatchers.IO) { authoring.preview(imported) }
+                preview = withContext(Dispatchers.IO) { authoring.prepareInstall(imported) }
             }
         }, { browsing = false })
     }
@@ -72,7 +71,7 @@ fun SkillInstallationSection(
                             }
                         }
                     path = imported
-                    preview = withContext(Dispatchers.IO) { authoring.preview(imported) }
+                    preview = withContext(Dispatchers.IO) { authoring.prepareInstall(imported) }
                     installed = null
                 }
             }
@@ -108,19 +107,20 @@ fun SkillInstallationSection(
                 action.launch {
                     preview = null
                     installed = null
-                    preview = withContext(Dispatchers.IO) { authoring.preview(path) }
+                    preview = withContext(Dispatchers.IO) { authoring.prepareInstall(path) }
                 }
             },
         ) {
             Text(stringResource(R.string.skill_creator_preview))
         }
-        preview?.let { reviewed ->
-            Text("${reviewed.name}\n${reviewed.description}\n${reviewed.snapshotHash}")
+        preview?.let { prepared ->
+            val reviewed = prepared.preview
+            Text("${reviewed.name}\n${reviewed.description}")
             Text(listOfNotNull(reviewed.compatibility, reviewed.declaredAllowedTools).joinToString("\n"))
             Text(reviewed.files.joinToString("\n") { "${it.relativePath} · ${it.sizeBytes} B" })
             OutlinedButton(enabled = !action.busy, modifier = Modifier.testTag("skill-installer-install"), onClick = {
                 action.launch {
-                    val key = withContext(Dispatchers.IO) { service.install(path, reviewed.snapshotHash) }
+                    val key = withContext(Dispatchers.IO) { service.install(path, prepared.previewId) }
                     installed = key
                     onInstalled()
                     enabled = withContext(Dispatchers.IO) { service.isEnabled(key) }
@@ -130,7 +130,7 @@ fun SkillInstallationSection(
         }
         installed?.let { key ->
             Text(
-                "${key.source} · ${key.name}\n${key.snapshotHash}",
+                "${key.source} · ${key.name}",
                 modifier = Modifier.testTag("skill-installer-result"),
             )
             Text(stringResource(if (enabled) R.string.skill_installer_enabled else R.string.skill_installer_disabled))

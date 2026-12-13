@@ -2,9 +2,6 @@
 name: web-research
 description: Research a web question with bounded browsing, source capture, and claim-level citations.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # Web research
 

@@ -28,11 +28,11 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
     @get:Rule val compose = createComposeRule()
 
     @Test fun shortReadableDetailsHaveNoInternalMetadataRepeatedHeadingOrSecondInspector() {
-        val text = "Instructions explain snapshotHash and callId as business text."
+        val text = "Instructions explain ownerId and callId as business text."
         val result =
             """
             {
-                "name":"notes", "snapshotHash":"private-hash", "ownerId":"private-owner", "instructions":"$text"
+                "name":"notes", "ownerId":"private-owner", "instructions":"$text"
             }
             """.trimIndent()
         render(result)
@@ -43,7 +43,6 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
         compose.onNodeWithTag("tool-row-call-id-detail-call").assertDoesNotExist()
         compose.onNodeWithTag("tool-inspector-call").assertDoesNotExist()
         compose.onNodeWithTag("tool-content-full-call").assertDoesNotExist()
-        compose.onAllNodesWithText("private-hash", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("private-owner", substring = true).assertCountEquals(0)
     }
 
@@ -89,21 +88,21 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
 
     @Test fun failedFullReadCanRetryWithoutShowingRawTruncatedMetadata() {
         var attempts = 0
-        render("""{"snapshotHash":"private-hash","instructions":"…""") { _, _ ->
+        render("""{"ownerId":"private-owner","instructions":"…""") { _, _ ->
             attempts++
             if (attempts == 1) throw java.io.IOException("fixture unavailable")
             ToolInspectionContent(arguments, "Unable to load the requested document; check its path.")
         }
         compose.onNodeWithTag("tool-details-call").performClick()
         compose.onNodeWithTag("tool-content-load-call").assertExists()
-        compose.onAllNodesWithText("private-hash", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("private-owner", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("tool-content-retry-call").performClick()
         compose.onNodeWithTag("tool-row-result-call").assertTextContains("check its path", substring = true)
         compose.onNodeWithTag("tool-content-retry-call").assertDoesNotExist()
     }
 
     @Test fun concreteFailureIsNotRemovedByMetadataWords() {
-        val failure = "Unable to read snapshotHash from the requested file. No action was executed."
+        val failure = "Unable to read ownerId from the requested file. No action was executed."
         render(failure, state = ToolCallState.FAILED)
         compose.onNodeWithTag("tool-details-call").performClick()
         compose.onNodeWithTag("tool-row-result-call").assertTextContains(failure, substring = true)
@@ -111,7 +110,7 @@ class ToolPayloadDetailsDeviceTest : ConversationDeviceTestFixture(usesClipboard
         compose.onNodeWithTag("tool-content-full-call").assertDoesNotExist()
     }
 
-    private val arguments = """{"name":"notes","snapshotHash":"private-hash","ownerId":"private-owner"}"""
+    private val arguments = """{"name":"notes","ownerId":"private-owner"}"""
 
     private fun render(
         result: String,

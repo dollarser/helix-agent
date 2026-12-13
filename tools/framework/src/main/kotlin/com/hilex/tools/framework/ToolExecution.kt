@@ -212,3 +212,24 @@ sealed interface ToolExecutorResult {
         }
     }
 }
+
+/** Settlement owns the preparation until the physical worker takes it (and only then releases it at exit). */
+internal class AttemptInput(
+    input: AutoCloseable,
+) : AutoCloseable {
+    private val pending =
+        java.util.concurrent.atomic
+            .AtomicReference<AutoCloseable?>(input)
+
+    override fun close() {
+        pending.getAndSet(null)?.close()
+    }
+
+    fun guard(executor: ToolExecutor): ToolExecutor =
+        object : ToolExecutor by executor {
+            override fun execute(call: ExecutableToolCall): ToolExecutorResult {
+                val input = pending.getAndSet(null) ?: return ToolExecutorResult.Cancelled
+                return input.use { executor.execute(call) }
+            }
+        }
+}

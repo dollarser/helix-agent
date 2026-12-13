@@ -9,4 +9,4 @@ description: Read and interact with authorized webpages in the Helix browser
 3. Act on a unique current target. Use bounded PRESENT/ABSENT waits on settled pages. Re-observe after navigation and inspect unknown outcomes before any further action.
 4. Verify the requested result and saved artifacts. For screenshots, check pixelsAttached and inspect the actual image.
 
-For forms, file transfers, visual evidence or recovery, consult references/browser-workflow.md with skills_read_resource using the current browser Skill selector.
+For forms, file transfers, visual evidence or recovery, consult references/browser-workflow.md with skills_read using the current browser Skill selector.

@@ -41,7 +41,8 @@ internal class PluginInstaller(
         ) { MCP_NAMESPACE_CONFLICT }
         val staging = Files.createTempDirectory(cache, "connector-skills-")
         try {
-            val keys = prepareSkills(bundle, staging, id, cancelled)
+            val publication = UUID.randomUUID().toString()
+            val keys = prepareSkills(bundle, staging, id, publication, cancelled)
             val endpoints =
                 PluginEndpointBindings
                     .reconcile(previous?.endpoints.orEmpty(), bundle.endpoints) {
@@ -62,10 +63,12 @@ internal class PluginInstaller(
                     bundle.versionLabel,
                     bundle.releaseNotes,
                     enabled = previous?.enabled ?: true,
+                    skillPublication = publication.takeIf { keys.isNotEmpty() },
                 )
             boundary("before-commit")
             check(!cancelled()) { "IMPORT_CANCELLED" }
             catalog.publish(record, expectedRevision)
+            skills.projectPackage(record)
             boundary("after-commit")
             return record
         } finally {
@@ -81,6 +84,7 @@ internal class PluginInstaller(
         bundle: PluginPackage,
         staging: Path,
         ownerId: String,
+        publication: String,
         cancelled: () -> Boolean,
     ): List<SkillKey> {
         val scopedImporter = importer.withStagingRoot(staging.resolve("imports"))
@@ -95,7 +99,8 @@ internal class PluginInstaller(
             val staged = scopedImporter.stageDirectory(directory)
             try {
                 boundary("preparing")
-                skills.registerSnapshot(scopedImporter.commit(staged, snapshots, ownerId))
+                val ref = scopedImporter.preparePlugin(staged, snapshots, ownerId, publication)
+                SkillKey(ref.source, ref.name, ref.ownerId)
             } finally {
                 runCatching { scopedImporter.discard(staged) }.onFailure { cleanupFailed() }
             }

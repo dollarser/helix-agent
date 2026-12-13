@@ -62,9 +62,9 @@ class BoundModelProviderTest {
             ),
         )
         assertTrue(!BoundModelProvider(Fixture(), "b") { null }.allowsInferenceRetry)
-        assertTrue(
-            BuiltInModelProvider(bound, catalog = { bound.listModels() }, window = { null }).allowsInferenceRetry,
-        )
+        val builtIn =
+            BuiltInModelProvider(bound, responses = bound, catalog = { bound.listModels() }, window = { null })
+        assertTrue(builtIn.allowsInferenceRetry)
     }
 
     @Test fun ordinaryBackfillCompactionAndContinuationKeepTheExactTarget() =

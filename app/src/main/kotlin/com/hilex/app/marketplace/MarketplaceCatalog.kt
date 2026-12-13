@@ -122,8 +122,6 @@ object MarketplaceCatalog {
                     name: code-review
                     description: Structured code quality, security, and architecture review.
                     license: Apache-2.0
-                    metadata:
-                      helix.built-in-version: "1"
                     ---
                     # Code review assistant
 
@@ -151,8 +149,6 @@ object MarketplaceCatalog {
                     name: sql-assistant
                     description: Safe read-only SQL queries and schema investigation.
                     license: Apache-2.0
-                    metadata:
-                      helix.built-in-version: "1"
                     ---
                     # SQL & database assistant
 
@@ -206,8 +202,6 @@ object MarketplaceCatalog {
                     name: system-assistant
                     description: Safe read-only Android environment and device diagnostics guide.
                     license: Apache-2.0
-                    metadata:
-                      helix.built-in-version: "1"
                     ---
                     # System & device diagnostics assistant
 
@@ -235,8 +229,6 @@ object MarketplaceCatalog {
                     name: workspace-organizer
                     description: Guide structured file tree layout and markdown document organization.
                     license: Apache-2.0
-                    metadata:
-                      helix.built-in-version: "1"
                     ---
                     # Workspace & documentation organizer
 

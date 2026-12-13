@@ -89,7 +89,7 @@ private fun SkillSessionList(
                         row.enabled,
                         { state.enable(row.key, it) },
                         enabled = !state.busy,
-                        modifier = Modifier.testTag("session-skill-${row.key.name}-${row.key.snapshotHash.take(8)}"),
+                        modifier = Modifier.testTag("session-${skillSuggestionId(row.key)}"),
                     )
                 }
                 Column(Modifier.weight(1f)) {

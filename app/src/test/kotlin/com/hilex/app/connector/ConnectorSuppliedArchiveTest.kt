@@ -44,7 +44,7 @@ class ConnectorSuppliedArchiveTest {
                     val snapshot = importer.commit(staged, root.resolve("snapshots"))
                     outcomes[skill.directory] = "accepted"
                     println(
-                        "${skill.directory}: accepted, snapshot=${snapshot.snapshotHash}, files=${skill.files.size}",
+                        "${skill.directory}: accepted, skill=${snapshot.name}, files=${skill.files.size}",
                     )
                 } catch (failure: IllegalArgumentException) {
                     outcomes[skill.directory] = requireNotNull(failure.message)

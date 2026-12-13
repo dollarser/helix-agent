@@ -88,7 +88,7 @@ class DocumentsPluginContentTest {
         )
         val key =
             registry.contents("documents").skills.single().catalogEntry.let {
-                SkillKey(it.source, it.name, it.contentHash, it.ownerId)
+                SkillKey(it.source, it.name, it.ownerId)
             }
         val descriptor = DocumentTools.descriptor("read")
         assertNull(registry.executionContext(descriptor, "s"))

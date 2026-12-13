@@ -59,7 +59,7 @@ class PromptSnapshotRecordTest {
                         readReference =
                             com.hilex.core.agent.PromptContentReadReference(
                                 "skills_read",
-                                "{\"name\":\"fixture\",\"snapshotHash\":\"revision\"}",
+                                "{\"skill\":\"fixture\"}",
                             ),
                     ) { "PRIVATE-BODY PRIVATE-ACCEPTED-ARGUMENTS" },
                 ).resolveAndAssemble()

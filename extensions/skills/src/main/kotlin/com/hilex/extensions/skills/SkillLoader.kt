@@ -4,14 +4,15 @@ import org.snakeyaml.engine.v2.api.Load
 import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException
 import org.snakeyaml.engine.v2.schema.JsonSchema
+import java.io.DataInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.security.MessageDigest
 import java.text.Normalizer
 
 @Suppress("TooManyFunctions")
@@ -75,16 +76,12 @@ class SkillLoader {
         return parse(bytes, name, SkillSource.BUILT_IN, true, referenceOnly = true)
     }
 
-    private fun packageHash(
+    private fun validateResources(
         manifest: ByteArray,
         sortedResources: Map<String, String>,
-    ): String {
+    ) {
         val limits = SkillImportLimits()
         var total = manifest.size.toLong()
-        val digest = MessageDigest.getInstance("SHA-256")
-        // SKILL.md sorts before all allowed resource roots (assets, references, scripts).
-        digest.skillFileHeader(SKILL_FILE_NAME, total)
-        digest.update(manifest)
         sortedResources.forEach { (path, text) ->
             skillResourceParts(path)
             val member = text.toByteArray(Charsets.UTF_8)
@@ -92,10 +89,7 @@ class SkillLoader {
             require(size <= limits.maxSingleFileBytes) { "Skill resource exceeds the single-file limit" }
             total += size
             require(total <= limits.maxTotalBytes) { "Skill exceeds the total size limit" }
-            digest.skillFileHeader(path, size)
-            digest.update(member)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Validate an already bounded package member with exactly the ordinary Skill contract. */
@@ -145,13 +139,13 @@ class SkillLoader {
                 require(resources.size < SkillImportLimits().maxFiles) { "Skill contains too many resources" }
                 java.util.Collections.unmodifiableMap(resources.toSortedMap())
             }
+        validateResources(bytes, frozen)
         return SkillDocument(
             catalogEntry =
                 SkillCatalogEntry(
                     name = name,
                     description = description,
                     source = source,
-                    contentHash = if (frozen.isEmpty()) sha256(bytes) else packageHash(bytes, frozen),
                 ),
             rawContent = content,
             body = sections.body,
@@ -177,7 +171,12 @@ class SkillLoader {
         if (size > MAX_SKILL_BYTES) {
             invalid("SKILL.md exceeds the $MAX_SKILL_BYTES byte limit")
         }
-        return Files.readAllBytes(skillFile)
+        return DataInputStream(Files.newInputStream(skillFile, LinkOption.NOFOLLOW_LINKS)).use { input ->
+            val bytes = ByteArray(size.toInt())
+            input.readFully(bytes)
+            if (input.read() >= 0) invalid("SKILL.md changed during read")
+            bytes
+        }
     }
 
     private fun decodeUtf8(bytes: ByteArray): String =
@@ -357,9 +356,6 @@ class SkillLoader {
         message: String,
         cause: Throwable? = null,
     ): Nothing = throw InvalidSkillException(message, cause)
-
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private data class Sections(
         val frontmatter: String,

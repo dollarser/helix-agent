@@ -137,7 +137,6 @@ internal class DetachedJobStore(
             field(spec.workspaceWitness.orEmpty())
             field((spec.toolBridge != null).toString())
             field(spec.scriptDirectory.orEmpty())
-            field(spec.scriptSnapshotHash.orEmpty())
             field(spec.environment.size.toString())
             spec.environment.toSortedMap().forEach { (key, value) ->
                 field(key)

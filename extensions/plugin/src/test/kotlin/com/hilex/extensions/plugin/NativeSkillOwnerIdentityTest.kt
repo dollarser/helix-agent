@@ -36,7 +36,7 @@ class NativeSkillOwnerIdentityTest {
         val first = repository.list().single { it.key.ownerId == "first" }.key
         val second = repository.list().single { it.key.ownerId == "second" }.key
         assertNotEquals(first, second)
-        assertEquals(first.snapshotHash, second.snapshotHash)
+        assertEquals(first.name, second.name)
         Files.list(root.resolve("snapshots")).use { assertEquals(0L, it.count()) }
         assertEquals(document.body, repository.read(first, "session").body)
         assertThrows(IllegalArgumentException::class.java) { repository.read(second, "session") }

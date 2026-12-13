@@ -79,6 +79,65 @@ class ToolDispatcherTest {
         dispatcher = ToolDispatcher(clock, registry, center, PolicyEngine(clock), broker, sink)
     }
 
+    @Test fun preparationPrecedesTheCardAndIsReleasedOnDenialOrExecutorExit() {
+        val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val preparing =
+            ToolDispatcher(
+                clock,
+                registry,
+                CapabilityCenter(RecordingResolver(usableCaps, clock)),
+                PolicyEngine(clock),
+                broker,
+                sink,
+                prepareSynchronousInput = { _, _ ->
+                    events.add("stage")
+                    AutoCloseable { events.add("release") }
+                },
+            )
+        val d = descriptor()
+        registerTool(
+            d,
+            CaptureExecutor {
+                events.add("execute")
+                ToolExecutorResult.Completed(emptyObject())
+            },
+        )
+        broker.acquireHook = { events.add("approval") }
+        broker.script(ApprovalAcquisition.Denied, ApprovalAcquisition.Approved(proofFor("call-2")))
+        assertTrue(preparing.dispatch(request(d.name, d.version, emptyArgs())) is ToolDispatchOutcome.Denied)
+        val next = request(d.name, d.version, emptyArgs(), turnId = "next", toolCallId = "call-2")
+        assertTrue(preparing.dispatch(next) is ToolDispatchOutcome.Succeeded)
+        assertEquals(listOf("stage", "approval", "release", "stage", "approval", "execute", "release"), events)
+    }
+
+    @Test fun settledDispatchCannotReleaseInputHeldByAnExecutorOrStartALateWorker() {
+        var releases = 0
+        val input = AttemptInput(AutoCloseable { ++releases })
+        val executor =
+            input.guard(
+                CaptureExecutor {
+                    // Simulate a timeout settling the dispatch before the executor has exited.
+                    input.close()
+                    assertEquals(0, releases)
+                    ToolExecutorResult.Completed(emptyObject())
+                },
+            )
+        val call =
+            ExecutableToolCall(
+                "call",
+                "fake",
+                "1",
+                emptyArgs(),
+                ExecutionTargetType.LOCAL_ANDROID,
+                clock.instant,
+                NoCancellation,
+            )
+        assertTrue(executor.execute(call) is ToolExecutorResult.Completed)
+        assertEquals(1, releases)
+        assertSame(ToolExecutorResult.Cancelled, executor.execute(call))
+        assertEquals(1, releases)
+    }
+
     @Test fun receivedFailureKeepsBoundedOutputAndDoesNotClaimUnknownOrReplay() {
         val d = descriptor(operationClass = ToolOperationClass.READ_ONLY, maxOutputBytes = 20L)
         val payload = json("""{"data":"01234567890123456789"}""")

@@ -34,7 +34,7 @@ class SkillManagementInspectionTest {
         assertThrows(IllegalArgumentException::class.java) { repo.prepareUserActivation(key, "s", "") }
     }
 
-    @Test fun changedImportedFilesFailInspectionInsteadOfShowingOldSnapshot() {
+    @Test fun replacementRefreshesTheManagementInventory() {
         val root = Files.createTempDirectory("skill-inspection-change")
         val source = Files.createDirectories(root.resolve("sample"))
         Files.writeString(source.resolve("SKILL.md"), "---\nname: sample\ndescription: Sample\n---\nGuide")
@@ -45,7 +45,9 @@ class SkillManagementInspectionTest {
         val repo = SkillRepository(root.resolve("installed"), root.resolve("state"), root.resolve("trash"), emptyList())
         val key = repo.registerSnapshot(ref)
         assertEquals(1, repo.inspectFiles(key).count { it.kind == SkillFileKind.SCRIPT })
-        Files.writeString(ref.directory.resolve("scripts/example.py"), "print(2)")
-        assertThrows(IllegalArgumentException::class.java) { repo.inspectFiles(key) }
+        Files.writeString(scripts.resolve("second.py"), "print(2)")
+        val replaced = importer.commit(importer.stageDirectory(source), root.resolve("installed"))
+        assertEquals(key, repo.registerSnapshot(replaced))
+        assertEquals(2, repo.inspectFiles(key).count { it.kind == SkillFileKind.SCRIPT })
     }
 }

@@ -107,7 +107,7 @@ class SystemPromptPrefixTest {
             listOf(
                 PluginContentContribution.RequiredInstructions(owner, "plugin guidance $step", "revision-$step"),
                 PluginContentContribution.SkillCatalog(
-                    SkillKey(SkillSource.BUILT_IN, "fixture", "b".repeat(64)),
+                    SkillKey(SkillSource.BUILT_IN, "fixture"),
                     "skill description $step",
                     owner,
                 ),

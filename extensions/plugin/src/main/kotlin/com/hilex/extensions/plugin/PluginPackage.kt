@@ -17,10 +17,14 @@ data class PluginEndpoint(
     val authBindingHash: String? = null,
 )
 
-data class PluginSkill(
+/** Retain the reviewed bytes; neither the import source nor a preview reader owns this copy. */
+class PluginSkill(
     val directory: String,
-    val files: Map<String, ByteArray>,
-)
+    files: Map<String, ByteArray>,
+) {
+    private val prepared = files.mapValues { it.value.copyOf() }
+    val files: Map<String, ByteArray> get() = prepared.mapValues { it.value.copyOf() }
+}
 
 data class PluginPackage(
     val name: String,

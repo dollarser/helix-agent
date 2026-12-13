@@ -70,13 +70,18 @@ class FileToolArgumentsTest {
         assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("other", "later"), tool))
     }
 
-    @Test fun skillImportSourceIsFrozenBeforeApprovalWithoutChangingExpectedHash() {
+    @Test fun skillImportSourceIsFrozenBeforeApprovalWithoutChangingReviewBinding() {
         for (tool in listOf("skills_preview", "skills_install")) {
-            val input = """{"path":".agents/skills/demo","expectedHash":"pinned"}"""
+            val input =
+                if (tool == "skills_install") {
+                    """{"path":".agents/skills/demo","previewId":"reviewed"}"""
+                } else {
+                    """{"path":".agents/skills/demo"}"""
+                }
             val bound = FileToolArguments.bindRequest(input, FileScopePath("first", "project"), tool)
             val body = Json.parseToJsonElement(bound).jsonObject
             assertEquals("scope:first:project/.agents/skills/demo", body.getValue("path").jsonPrimitive.content)
-            assertEquals("pinned", body.getValue("expectedHash").jsonPrimitive.content)
+            assertEquals(Json.parseToJsonElement(input).jsonObject["previewId"], body["previewId"])
             assertEquals(bound, FileToolArguments.bindRequest(bound, FileScopePath("other", "later"), tool))
         }
     }

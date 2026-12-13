@@ -17,35 +17,24 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 internal object SkillReadArguments {
-    private val pinnedTools = setOf(SkillTools.READ, SkillTools.READ_RESOURCE, SkillTools.SCRIPTS, "skills_run")
-    private val identityFields = setOf("source", "ownerId", "name", "snapshotHash")
+    private val boundTools = setOf(SkillTools.READ, SkillTools.SCRIPTS, "skills_run")
+    private val identityFields = setOf("source", "ownerId", "name")
 
     fun handles(descriptor: ToolDescriptor?): Boolean =
-        descriptor?.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value in pinnedTools
+        descriptor?.origin == ToolOrigin.BuiltInOrigin && descriptor.name.value in boundTools
 
     fun selectors(
         keys: List<SkillKey>,
         activated: Set<SkillKey> = emptySet(),
-    ): Map<String, SkillKey> {
-        val precedence =
-            compareBy<SkillKey>(
-                { if (it in activated) -1 else sourcePriority(it) },
-                { it.ownerId },
-                { it.snapshotHash },
-                { it.source.name },
-            )
-        return keys
-            .filter { it.source != SkillSource.PROJECT || it in activated }
-            .groupBy { it.name }
-            .toSortedMap()
-            .mapValues { (_, copies) -> copies.minWith(precedence) }
-    }
-
-    private fun sourcePriority(key: SkillKey): Int =
-        when {
-            key.ownerId.isNotEmpty() -> 1
-            key.source == SkillSource.USER_IMPORTED -> 0
-            else -> 2
+    ): Map<String, SkillKey> =
+        buildMap {
+            val eligible = keys.distinct().filter { it.source != SkillSource.PROJECT || it in activated }
+            for ((name, copies) in eligible.groupBy { it.name }.toSortedMap()) {
+                val bare = copies.singleOrNull() ?: copies.filter { it in activated }.singleOrNull()
+                for (key in copies.sortedWith(compareBy({ it.source.name }, { it.ownerId }))) {
+                    put(if (key == bare) name else key.qualifiedSelector(), key)
+                }
+            }
         }
 
     fun project(
@@ -61,7 +50,7 @@ internal object SkillReadArguments {
                     "skill",
                     buildJsonObject {
                         put("type", "string")
-                        put("description", "Skill name.")
+                        put("description", "Use the exact Skill name shown in this request.")
                         if (schema.name.value == SkillTools.READ && skills.isNotEmpty()) {
                             put("enum", JsonArray(skills.keys.sorted().map(::JsonPrimitive)))
                         }
@@ -88,9 +77,26 @@ internal object SkillReadArguments {
                 "source" to key.source.name,
                 "ownerId" to key.ownerId,
                 "name" to key.name,
-                "snapshotHash" to key.snapshotHash,
             )
         }
+
+    /** A remaining selector after binding means the arguments were rejected by bind. */
+    fun unboundSelectorError(args: JsonObject): ToolArgumentPreparation.Rejected {
+        val selector = args["skill"] as? JsonPrimitive
+        return when {
+            args.keys.any { it in identityFields } -> {
+                ToolArgumentPreparation.Rejected.SKILL_INTERNAL_IDENTITY
+            }
+
+            selector == null || !selector.isString || selector.content.isBlank() -> {
+                ToolArgumentPreparation.Rejected.SKILL_SELECTOR_REQUIRED
+            }
+
+            else -> {
+                ToolArgumentPreparation.Rejected.SKILL_SELECTOR_UNBOUND
+            }
+        }
+    }
 
     fun bind(
         schema: ModelToolSchema,
@@ -99,10 +105,12 @@ internal object SkillReadArguments {
         val args = Json.parseToJsonElement(arguments).jsonObject
         val selector = (args["skill"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         val key = schema.skillReadBindings[selector]
-        // Keep an invalid selector in the arguments so the dispatcher's exact-key schema rejects the call.
+        // Preserve an unbound selector for pre-dispatch diagnostics, including identity-only input.
         if (key == null || args.keys.any { it in identityFields }) {
             return JsonObject(args + ("skill" to (args["skill"] ?: JsonPrimitive("")))).toString()
         }
         return JsonObject(args - "skill" + key.mapValues { JsonPrimitive(it.value) }).toString()
     }
 }
+
+internal fun SkillKey.qualifiedSelector() = "${source.name}:$ownerId:$name"

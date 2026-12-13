@@ -76,7 +76,7 @@ class PluginPresentationSnapshotTest {
         )
     }
 
-    @Test fun changedNativeContentCannotReusePriorReadinessOrSkillKey() {
+    @Test fun changedNativeContentRequiresRepairButKeepsSkillKey() {
         val fixture = Fixture()
         val original = fixture.capture()
         val firstKey =
@@ -84,6 +84,10 @@ class PluginPresentationSnapshotTest {
                 .filterIsInstance<PluginContentContribution.SkillCatalog>()
                 .single { it.key.ownerId == "first" }
                 .key
+        fixture.first.resource = "Edited reference"
+        assertFalse(fixture.registry.ready("first"))
+        fixture.registry.repair("first")
+        assertTrue(fixture.registry.ready("first"))
         fixture.first.body = "Edited body"
         assertFalse(fixture.registry.ready("first"))
         assertFalse(
@@ -99,8 +103,7 @@ class PluginPresentationSnapshotTest {
                 .filterIsInstance<PluginContentContribution.SkillCatalog>()
                 .single { it.key.ownerId == "first" }
                 .key
-        assertTrue(firstKey != nextKey)
-        assertThrows(IllegalArgumentException::class.java) { fixture.skills.read(firstKey, "s", "t") }
+        assertEquals(firstKey, nextKey)
         assertEquals(
             "Edited body",
             fixture.skills
@@ -161,6 +164,7 @@ class PluginPresentationSnapshotTest {
         id: String,
     ) : HelixPlugin {
         var body = "Same body"
+        var resource = "Reference"
         override val manifest =
             PluginManifestReader.parse(
                 """{"${'$'}schema":"${PluginManifest.AGENT_PLUGINS_V1_SCHEMA}","name":"$id","version":"1",
@@ -168,7 +172,11 @@ class PluginPresentationSnapshotTest {
             )
         override val skills get() =
             listOf(
-                SkillLoader().loadBuiltIn("---\nname: guide\ndescription: Guide\n---\n$body", "guide"),
+                SkillLoader().loadBuiltIn(
+                    "---\nname: guide\ndescription: Guide\n---\n$body",
+                    "guide",
+                    mapOf("references/help.md" to resource),
+                ),
             )
 
         override fun tools() = emptyList<com.hilex.tools.framework.ToolBinding>()

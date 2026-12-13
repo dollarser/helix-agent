@@ -37,7 +37,7 @@ class WorkBuddySuppliedArchiveTest {
                             }
                             val staged = importer.stageDirectory(directory)
                             val snapshot = importer.commit(staged, root.resolve("snapshots"))
-                            assertTrue(snapshot.snapshotHash.isNotBlank())
+                            assertEquals(staged.preview.name, snapshot.name)
                             skill.files.forEach { (relative, bytes) ->
                                 val saved = Files.readAllBytes(snapshot.directory.resolve(relative))
                                 assertTrue(bytes.contentEquals(saved))

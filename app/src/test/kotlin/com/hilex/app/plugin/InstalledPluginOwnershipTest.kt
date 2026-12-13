@@ -7,7 +7,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class InstalledPluginOwnershipTest {
-    private val key = SkillKey(SkillSource.USER_IMPORTED, "guide", "a".repeat(64), "conn-owner")
+    private val key = SkillKey(SkillSource.USER_IMPORTED, "guide", "conn-owner")
     private val record =
         InstalledPlugin(
             "conn-owner",

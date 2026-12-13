@@ -30,7 +30,7 @@ internal fun NativeSkillPresentation.projectItems(
                 key in available -> nativeItem(key, document, true)
                 else -> null
             }
-        }.sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.snapshotHash }))
+        }.sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.ownerId }))
 }
 
 internal fun nativeItem(

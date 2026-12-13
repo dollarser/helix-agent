@@ -141,7 +141,6 @@ class McpToolDiscoveryTest {
             SkillKey(
                 SkillSource.BUILT_IN,
                 "guide",
-                "1".repeat(64),
             )
         val small = mapOf(key.name to key)
         val large =
@@ -169,11 +168,10 @@ class McpToolDiscoveryTest {
             SkillKey(
                 SkillSource.BUILT_IN,
                 "guide",
-                "1".repeat(64),
             )
         val selectors = mapOf(key.name to key)
         assertEquals(listOf(search), discovery.visible("s", all, skillSelectors = selectors))
-        for (name in listOf("skills_list", "skills_enable", "skills_read", "skills_read_resource")) {
+        for (name in listOf("skills_list", "skills_enable", "skills_read")) {
             assertEquals(listOf(name), discovery.search("s", name, 1).map { it.name.value })
             assertTrue(discovery.visible("s", all, skillSelectors = selectors).any { it.name.value == name })
         }
@@ -181,7 +179,7 @@ class McpToolDiscoveryTest {
         assertTrue(discovery.search("other", "skills_read", 1).isEmpty())
         val revised = discovery.visible("s", all, all.map { it.name.value }.toSet()).map { it.name.value }
         assertTrue("skills_list" in revised && "skills_enable" in revised)
-        for (name in listOf("skills_read", "skills_read_resource", "skills_scripts")) {
+        for (name in listOf("skills_read", "skills_scripts")) {
             assertFalse(name in revised)
             assertTrue(discovery.search("s", name, 1).isEmpty())
         }

@@ -175,6 +175,7 @@ class ToolDispatcher(
     private val effectClassifier: ToolEffectClassifier? = null,
     /** Application-wide execution ownership; independent of capability and authorization. */
     private val executionOwnership: ExecutionOwnership? = null,
+    private val prepareSynchronousInput: (ToolDispatchRequest, ToolDescriptor) -> AutoCloseable? = { _, _ -> null },
     observations: com.hilex.core.model.RunObservationSink = com.hilex.core.model.RunObservationSink.NONE,
     private val imageRecipient: (
         ToolDispatchRequest,
@@ -224,7 +225,7 @@ class ToolDispatcher(
     fun dispatch(unboundRequest: ToolDispatchRequest): ToolDispatchOutcome {
         val request = pinBinding(unboundRequest)
         val startedAt = clock.now()
-        val ctx = DispatchContext()
+        val ctx = DispatchContext(synchronous = true)
         return try {
             runAttempt(request, startedAt, ctx)
         } catch (failure: Throwable) {
@@ -235,6 +236,8 @@ class ToolDispatcher(
                 )
             auditFailurePreservingCause(failure) { finishStop(request, startedAt, ctx) }
             throw failure
+        } finally {
+            ctx.preparedInput?.close()
         }
     }
 
@@ -445,6 +448,20 @@ class ToolDispatcher(
         // precise reasons into the SAME per-call card; all-ALLOW proceeds card-free.
         val permission = sessionPermissionResolution(request, descriptor, ctx)
         if (ctx.stopped != null) return null
+        if (ctx.synchronous && ctx.preparedInput == null) {
+            try {
+                ctx.preparedInput = prepareSynchronousInput(request, descriptor)?.let(::AttemptInput)
+            } catch (_: IllegalArgumentException) {
+                return stopped(
+                    ctx,
+                    ToolDispatchOutcome.Denied(
+                        DispatchOutcomeCode.INVALID_ARGUMENTS,
+                        "Tool input is unavailable for this call.",
+                    ),
+                    DecisionSource.FRAMEWORK,
+                )
+            }
+        }
         if (permission is SessionPermissionResolution.RequiresApproval) {
             // The historical risk/egress approval is not re-prompted on its own, but when
             // this call's egress is per-call gated the card still shows the data
@@ -793,7 +810,7 @@ class ToolDispatcher(
         val guardedExecutor = executionOwnership?.guard(executor) ?: executor
         val result =
             executionRunner(executor).executeWithinDeadline(
-                guardedExecutor,
+                ctx.preparedInput?.guard(guardedExecutor) ?: guardedExecutor,
                 call,
                 onWorkerStart = { recordExecutorEntry(request, ctx) },
             ) { source ->
@@ -1347,7 +1364,11 @@ class ToolDispatcher(
     }
 
     /** Per-dispatch mutable state shared by the stage methods (one instance per dispatch). */
-    private class DispatchContext {
+    private class DispatchContext(
+        val synchronous: Boolean = false,
+    ) {
+        var preparedInput: AttemptInput? = null
+
         /** HXA-209 B3: the session-permission decision facts (evaluation and at-start recheck). */
         var sessionPermissionEvaluated: SessionPermissionDecisionAudit? = null
         var sessionPermissionAtStart: SessionPermissionDecisionAudit? = null

@@ -10,26 +10,24 @@ class ToolPayloadPresentationTest {
         val raw =
             """
             {"entries":[{"name":"notes",
-            "snapshotHash":"internal-hash",
             "ownerId":"internal-owner",
-            "description":"Explain snapshotHash and callId in a document"}],
+            "description":"Explain ownerId and callId in a document"}],
             "nextOffset":1,
             "eof":true}
             """.trimIndent()
         val shown = presentToolPayload("skills_list", raw).text
         assertTrue(shown.contains("notes"))
-        assertTrue(shown.contains("Explain snapshotHash and callId in a document"))
-        assertFalse(shown.contains("internal-hash"))
+        assertTrue(shown.contains("Explain ownerId and callId in a document"))
         assertFalse(shown.contains("internal-owner"))
-        assertTrue(raw.contains("internal-hash"))
+        assertTrue(raw.contains("internal-owner"))
     }
 
     @Test fun skillInstructionsAndBusinessFieldsAreNeverFilteredAsMetadata() {
-        val instructions = "The snapshotHash field and callId must be checked."
+        val instructions = "The ownerId field and callId must be checked."
         val raw =
             """
             {
-                "name":"notes", "snapshotHash":"hidden", "instructions":"$instructions",
+                "name":"notes", "ownerId":"hidden", "instructions":"$instructions",
                 "error":{"callId":"customer-order"}
             }
             """.trimIndent()
@@ -50,44 +48,44 @@ class ToolPayloadPresentationTest {
             "truncated":true,
             "nodes":[{"token":"private-node",
             "parentToken":"parent-node",
-            "text":"snapshotHash is a visible label",
+            "text":"ownerId is a visible label",
             "enabled":true}]}
             """.trimIndent()
         val shown = presentToolPayload("ui_snapshot", raw).text
         assertFalse(shown.contains("private-node"))
         assertFalse(shown.contains("parent-node"))
         assertFalse(shown.contains("88"))
-        assertTrue(shown.contains("snapshotHash is a visible label"))
+        assertTrue(shown.contains("ownerId is a visible label"))
         assertTrue(shown.contains("UNSETTLED"))
         assertTrue(shown.contains("truncated"))
     }
 
     @Test fun plainErrorsCodeAndMalformedBusinessTextStayIntact() {
         listOf(
-            "TARGET_NOT_FOUND: No click dispatched. snapshotHash must be checked.",
+            "TARGET_NOT_FOUND: No click dispatched. ownerId must be checked.",
             "const callId = 'business';\nconsole.log(callId)",
-            "{broken JSON containing snapshotHash",
+            "{broken JSON containing ownerId",
         ).forEach { assertEquals(it, presentToolPayload("skills_read", it).text) }
     }
 
     @Test fun truncatedJsonSummaryNeverFallsBackToRawInternalMetadata() {
-        val view = presentToolPayload("skills_list", "{\"snapshotHash\":\"internal-hash\",\"entries\":[…")
+        val view = presentToolPayload("skills_list", "{\"ownerId\":\"internal-owner\",\"entries\":[…")
         assertTrue(view.incomplete)
         assertEquals("", view.text)
         assertEquals("ordinary prose…", presentToolPayload("read", "ordinary prose…").text)
     }
 
     @Test fun diagnosticViewerKeepsOriginalFieldsWhileSearchUsesOnlyDisplayContent() {
-        val raw = """{"name":"notes","snapshotHash":"private-hash","instructions":"business content"}"""
-        assertTrue(formatToolPayload(raw).contains("private-hash"))
+        val raw = """{"name":"notes","ownerId":"private-owner","instructions":"business content"}"""
+        assertTrue(formatToolPayload(raw).contains("private-owner"))
         val row = ToolTimelineRow("turn", "call", "skills_read", raw, "COMPLETED", raw, null)
         val screen =
             ChatScreenState(emptyList(), "session", null, emptyList(), emptyList(), null, null, null, null)
                 .copy(toolTimeline = listOf(row))
-        assertTrue(findMatches("private-hash", conversationTimelineProjection(screen)).isEmpty())
+        assertTrue(findMatches("private-owner", conversationTimelineProjection(screen)).isEmpty())
         val matches = findMatches("business content", conversationTimelineProjection(screen))
         assertEquals(1, matches.size)
-        assertFalse(matches.single().snippet.contains("private-hash"))
+        assertFalse(matches.single().snippet.contains("private-owner"))
         assertEquals(raw, row.resultSummary)
         assertEquals(raw, row.requestSummary)
     }
@@ -137,6 +135,6 @@ class ToolPayloadPresentationTest {
 
     @Test fun emptyArgumentsDoNotGeneratePlaceholderContent() {
         assertEquals("", presentToolPayload("read", "{}").text)
-        assertEquals("", presentToolPayload("skills_read", """{"snapshotHash":"hidden","ownerId":"hidden"}""").text)
+        assertEquals("", presentToolPayload("skills_read", """{"ownerId":"hidden"}""").text)
     }
 }

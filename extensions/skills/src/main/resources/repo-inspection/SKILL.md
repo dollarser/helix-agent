@@ -2,9 +2,6 @@
 name: repo-inspection
 description: Inspect a repository read-only using bounded listing, search, and file reads.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # Repository inspection
 

@@ -30,7 +30,7 @@ data class UserSkillActivation(
     val arguments: String,
 )
 
-/** The accepted snapshot identity must not be reconstructed from the manifest-only content hash. */
+/** Current content for an accepted Skill identity. */
 data class ActivatedSkillContent(
     val key: SkillKey,
     val document: SkillDocument,

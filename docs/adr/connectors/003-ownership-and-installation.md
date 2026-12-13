@@ -21,7 +21,7 @@ Connector 安装同时涉及 Skill 快照、注册记录、端点配置和凭据
 
 区分稳定 Connector 身份、不可变内容 hash 和显示名称。市场条目身份包含可信来源及 packageId；本地导入保留独立安装身份。不得仅凭同名或相同内容认领另一个安装。相同目标身份、相同 hash 的重复安装返回已有结果；替换请求绑定预期旧版本，旧版本变化时重新计算目标，不能覆盖并发用户修改。
 
-清单引用准确 SkillKey（source/name/snapshotHash/ownerId），每个包和独立安装拥有各自的内容副本。移除包只删除自己的内容和启用意图；不得禁用或删除独立用户安装或其他包的内容。内容缺失或归属不一致时明确诊断，不按名称猜测所有者或批量清除资产。
+清单用来源、归属和名称引用具体 Skill。每个包及独立安装拥有各自的文件。卸载只删除所属内容与启用意图。内容缺失或归属不一致时报告诊断。
 
 插件 MCP 服务的完整公开命名空间（`plugin_<插件名>_<端点名>`）在安装目录中唯一。新装或更新若占用其他安装已声明的完整命名空间，拒绝整个操作，原安装不变，不自动重命名；停用不释放命名空间，卸载才释放。合法更新可保留自己的命名空间。不同完整命名空间可以声明相同动作。安装时不联网枚举工具，连接时拒绝同一服务返回的重复工具名。项目或组织等业务目标由工具参数或配置选择，不为不同公司复制同一命名空间。
 
@@ -41,7 +41,7 @@ Connector 安装同时涉及 Skill 快照、注册记录、端点配置和凭据
 
 会话开关控制该包提供的 Skill、MCP 与 native 工具。可用性按组件核对已提交引用、当前会话选择及各自规则；一个未配置 MCP 不使独立可用的 Skill 失效，纯 Skill 包不要求 published tools。内容读取与调用资格由 [ADR-SKILLS-001](../skills/001-authoring-and-installation.md)定义；工具显式禁用及现有授权规则仍生效。打开插件不强行启用被单独禁用的工具，不自动登录、提升授权预设或修改其他来源。面板区分“已选择”和“需配置/不可用”，并提供现有修复入口。
 
-关闭 Connector 撤销的是本会话的这一来源。同名或同 hash 的独立安装及其他已选 Connector 副本仍可按各自 owner 的准确 SkillKey 使用；它们不共享同一个 SkillKey 或借用被关闭来源的资格。单独全局启用一个包内 Skill 不得绕过该包的会话开关，必须有独立安装归属。不同端点身份不按 URL 自动合并。用户要完全禁用某个工具时使用既有工具禁用项，不创造新的权限优先级。
+关闭 Connector 撤销的是本会话的这一来源。同名或内容相同 的独立安装及其他已选 Connector 副本仍可按各自 owner 的准确 SkillKey 使用；它们不共享同一个 SkillKey 或借用被关闭来源的资格。单独全局启用一个包内 Skill 不得绕过该包的会话开关，必须有独立安装归属。不同端点身份不按 URL 自动合并。用户要完全禁用某个工具时使用既有工具禁用项，不创造新的权限优先级。
 
 选择变更在下一次上下文构建生效：不再注入关闭来源的 Skill 指令、目录和工具 schema；Skill list/read 与实际工具调用均按可信 sessionId 校验，不能只在 UI 隐藏。已经进入历史消息、摘要或正在发送的请求中的内容不会因此被擦除，也不能承诺模型忘记它；保留历史及审计，不靠删除历史实现启停。
 
@@ -507,3 +507,7 @@ Helix 的 Chrome 设置实测中，模型在第一次点击前读取了通用 Sk
 Claude Code 的个人 Skill 可供本机各项目发现，模型按需载入正文。Hermes 的复盘先检查本轮用过的 Skill，再到共享库中寻找适合修订的已有条目。两者分别支持跨项目发现和维护共享经验。以会话选择插件作为共享入口、以 Android 目标包授权控制实际动作，是 Helix 对本机权限的选择。[Claude Code Skill 作用域](https://code.claude.com/docs/en/skills#where-skills-live) · [Hermes 复盘实现](https://github.com/NousResearch/hermes-agent/blob/76d832d3857551a029c4b39c23945eb47c16fe5b/agent/background_review.py#L182-L253)
 
 设备用例分别检查经验文件访问、目标应用操作授权、取消选用插件后的脚本隔离，以及独立会话首次导航前的经验读取。 [设备边界用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/eval/WorkflowIsolationFixture.kt) [运行时桥接用例](../../../app/src/androidTestDeveloper/kotlin/com/hilex/app/runtimebridge/MobileUseScriptBridgeDeviceTest.kt)
+
+## Decision history — 2026-12-13：插件内 Skill 按归属和名称定位
+
+插件清单通过稳定的安装 owner 引用当前 Skill。整包制品校验继续使用插件自己的摘要。Skill 读取、更新和原调用暂存遵循 [ADR-SKILLS-001](../skills/001-authoring-and-installation.md)。

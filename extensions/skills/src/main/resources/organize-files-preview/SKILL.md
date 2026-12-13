@@ -2,9 +2,6 @@
 name: organize-files-preview
 description: Preview a bounded file-organization plan without changing or deleting files.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # Organize files preview
 

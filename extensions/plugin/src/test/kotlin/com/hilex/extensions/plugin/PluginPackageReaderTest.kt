@@ -20,6 +20,15 @@ import java.util.zip.ZipOutputStream
 class PluginPackageReaderTest {
     private val reader = PluginPackageReader()
 
+    @Test fun reviewedSkillBytesAreIndependentOfTheSourceAndPreviewReader() {
+        val original = skill("guide").toByteArray()
+        val pkg = reader.parse(mapOf("skills/guide/SKILL.md" to original))
+        val reviewed = pkg.skills.single()
+        original.fill(0)
+        reviewed.files.getValue("SKILL.md").fill(0)
+        assertEquals(skill("guide"), reviewed.files.getValue("SKILL.md").toString(Charsets.UTF_8))
+    }
+
     @Test
     fun missingOptionalZipCodecsReturnAValidationFailure() {
         for (method in listOf(20, 93, 95)) {

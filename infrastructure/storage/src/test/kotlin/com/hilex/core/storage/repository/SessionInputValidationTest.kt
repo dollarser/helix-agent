@@ -20,7 +20,7 @@ class SessionInputValidationTest {
             InputConfiguration("provider", "model", "ACT", "fingerprint"),
             0,
         )
-    private val skill = InputSkillActivation("BUILT_IN", "review", "a".repeat(64), "")
+    private val skill = InputSkillActivation("BUILT_IN", "review", "")
 
     @Test fun delegationNeverCarriesSkillAttachmentReferenceOrSelfAuthority() {
         val origin =

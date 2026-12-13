@@ -6,7 +6,7 @@ import com.hilex.extensions.skills.SkillKey
 import com.hilex.extensions.skills.SkillRepository
 import java.nio.file.Path
 
-/** Commits only the freshly captured content matching the user's reviewed hash. */
+/** Commits only the freshly captured content matching the original private review copy. */
 class SkillInstallationService(
     private val authoring: SkillAuthoringService,
     private val importer: SkillImportService,
@@ -16,18 +16,16 @@ class SkillInstallationService(
     @Synchronized
     fun install(
         path: String,
-        expectedHash: String,
+        previewId: String,
+        sessionId: String? = null,
         cancelled: () -> Boolean = { false },
-    ): SkillKey {
-        require(Regex("[a-f0-9]{64}").matches(expectedHash)) { "SKILL_INVALID_HASH" }
-        return authoring.withStaged(path, cancelled) { staged ->
-            require(staged.preview.snapshotHash == expectedHash) { "SKILL_CONTENT_CHANGED: preview again" }
-            check(!cancelled()) { "IMPORT_CANCELLED" }
-            // After this boundary return the committed identity even if cancellation arrives.
-            // A lost response is reconciled by the same hash in the repository, never a new version.
-            repository.registerSnapshot(importer.commit(staged, snapshots))
+    ): SkillKey =
+        authoring.withReviewedSource(path, previewId, sessionId, cancelled) { staged ->
+            repository.withSnapshotReferences {
+                check(!cancelled()) { "IMPORT_CANCELLED" }
+                repository.registerSnapshot(importer.commit(staged, snapshots))
+            }
         }
-    }
 
     fun isEnabled(key: SkillKey): Boolean = repository.list().single { it.key == key }.enabled
 

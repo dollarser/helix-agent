@@ -143,10 +143,10 @@ fun ConversationComposer(
             ),
         )
     }
-    val skillIdentities = skillActivations.map { "${it.source}:${it.name}:${it.snapshotHash}:${it.ownerId}" }
+    val skillIdentities = skillActivations.map { it.identity }
     val tokenLabels =
         skillActivations.map {
-            skillLabels["${it.source}:${it.name}:${it.snapshotHash}:${it.ownerId}"]
+            skillLabels[it.identity]
                 ?: it.name
         }
     var tokenPositions by rememberSaveable(editorKey) { mutableStateOf(skillActivations.indices.toList()) }

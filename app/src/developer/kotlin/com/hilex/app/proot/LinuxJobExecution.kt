@@ -186,7 +186,6 @@ internal class LinuxJobExecution(
                 workspaceWitness = call.workspaceWitness,
                 artifactPaths = call.artifactPaths,
                 scriptDirectory = call.scriptDirectory,
-                scriptSnapshotHash = call.scriptSnapshotHash,
                 toolBridge =
                     call.toolBridge?.endpoint?.let {
                         com.hilex.runtime.proot.ipc

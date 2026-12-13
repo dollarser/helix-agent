@@ -2,9 +2,6 @@
 name: notification-digest
 description: Summarize notifications from user-selected apps and a bounded time window.
 license: Apache-2.0
-metadata:
-  helix.built-in-version: "1"
-
 ---
 # Notification digest
 

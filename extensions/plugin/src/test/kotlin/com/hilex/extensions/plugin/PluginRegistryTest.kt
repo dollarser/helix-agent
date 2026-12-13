@@ -127,7 +127,6 @@ class PluginRegistryTest {
             com.hilex.extensions.skills.SkillKey(
                 guide.catalogEntry.source,
                 guide.catalogEntry.name,
-                guide.catalogEntry.contentHash,
                 "skill-owner",
             )
         val registry = PluginRegistry(ToolRegistry(), catalog)
@@ -216,7 +215,7 @@ class PluginRegistryTest {
         activations = emptyList()
         assertTrue(registry.contentContributions(repository, "s", "next").isEmpty())
         assertThrows(IllegalArgumentException::class.java) { repository.read(key, "s") }
-        activations = listOf(activation.copy(key = key.copy(snapshotHash = "missing")))
+        activations = listOf(activation.copy(key = key.copy(name = "missing")))
         assertThrows(IllegalArgumentException::class.java) { registry.contentContributions(repository, "s", "next") }
     }
 
@@ -635,7 +634,6 @@ class PluginRegistryTest {
                     "hilex-docs"
             }
         assertEquals(com.hilex.extensions.skills.SkillSource.BUILT_IN, help.key.source)
-        assertTrue(help.key.snapshotHash.isNotBlank())
         val key = repository.list("session").single { it.key.name == "guide" }.key
         assertTrue(contributions.filterIsInstance<PluginContentContribution.SkillCatalog>().any { it.key == key })
         assertTrue(repository.listSelectable("session").none { it.key == key })

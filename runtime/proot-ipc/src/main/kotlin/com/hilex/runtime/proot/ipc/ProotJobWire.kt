@@ -50,7 +50,6 @@ data class ProotJobSpec(
     /** Ephemeral host capability; never journaled or exposed in argument rendering. */
     val toolBridge: ProotToolBridgeEndpoint? = null,
     val scriptDirectory: String? = null,
-    val scriptSnapshotHash: String? = null,
     /** Only host-dispatched bash and Job starts opt in; private/snapshot consumers never inherit it. */
     val bindSharedVolumes: Boolean = false,
 ) {
@@ -63,9 +62,7 @@ data class ProotJobSpec(
         ProotJobRecordCodec.checkJobId(jobId)
         require((workspacePath == null) == (workspaceWitness == null)) { "workspace identity incomplete" }
         require(!bindSharedVolumes || (workspacePath != null && scriptDirectory == null))
-        require((scriptDirectory == null) == (scriptSnapshotHash == null))
         scriptDirectory?.let { require(it.startsWith('/') && it.length <= 4096 && it.none(Char::isISOControl)) }
-        scriptSnapshotHash?.let { require(it.matches(Regex("[a-f0-9]{64}"))) }
         workspacePath?.let { path ->
             require(path.startsWith('/') && path.length <= 4096 && ':' !in path && path.none(Char::isISOControl))
             require(!workspaceWitness.isNullOrBlank() && workspaceWitness.length <= 1024)
@@ -175,7 +172,6 @@ object ProotJobWire {
         parcel.writeString(spec.toolBridge?.socketName)
         parcel.writeString(spec.toolBridge?.proof)
         parcel.writeString(spec.scriptDirectory)
-        parcel.writeString(spec.scriptSnapshotHash)
         parcel.writeInt(if (spec.bindSharedVolumes) 1 else 0)
         parcel.writeInt(spec.environment.size)
         spec.environment.toSortedMap().forEach { (name, value) ->
@@ -225,7 +221,7 @@ object ProotJobWire {
         val workspaceWitness = parcel.readString()
         val artifactPaths = parcel.createStringArrayList() ?: throw ProotIpcException("artifact paths missing")
         val toolBridge = readToolBridge(parcel)
-        val (scriptDirectory, scriptSnapshotHash) = parcel.readString() to parcel.readString()
+        val scriptDirectory = parcel.readString()
         val bindSharedVolumes = parcel.readInt().also { require(it in 0..1) } == 1
         val environment = readEnvironment(parcel)
         val command =
@@ -263,7 +259,6 @@ object ProotJobWire {
                 artifactPaths,
                 toolBridge,
                 scriptDirectory,
-                scriptSnapshotHash,
                 bindSharedVolumes,
             )
         // The constructor re-validates every bound; a violation is INVALID_SPEC.

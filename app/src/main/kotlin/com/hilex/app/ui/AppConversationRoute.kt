@@ -254,12 +254,13 @@ internal fun AppConversationRoute(
             }
     val skillLabels =
         buffer.value.skillActivations.associate { activation ->
-            "${activation.source}:${activation.name}:${activation.snapshotHash}:${activation.ownerId}" to
+            activation.identity to
                 (
                     skillCatalogName(activation.source, activation.name) +
                         if (buffer.value.skillActivations.count { it.name == activation.name } > 1) {
-                            " · ${activation.ownerId.ifEmpty { activation.source.lowercase() }}" +
-                                " · ${activation.snapshotHash.take(8)}"
+                            listOf(activation.source.lowercase(), activation.ownerId)
+                                .filter(String::isNotEmpty)
+                                .joinToString(" · ", prefix = " · ")
                         } else {
                             ""
                         }
@@ -275,7 +276,6 @@ internal fun AppConversationRoute(
                         com.hilex.extensions.skills.SkillSource
                             .valueOf(it.source),
                         it.name,
-                        it.snapshotHash,
                         it.ownerId,
                     )
                 },
@@ -293,11 +293,10 @@ internal fun AppConversationRoute(
                         val key = activation.key
                         buffer.value.skillActivations.firstOrNull {
                             it.source == key.source.name && it.name == key.name &&
-                                it.snapshotHash == key.snapshotHash && it.ownerId == key.ownerId
+                                it.ownerId == key.ownerId
                         } ?: InputSkillActivation(
                             key.source.name,
                             key.name,
-                            key.snapshotHash,
                             activation.arguments,
                             key.ownerId,
                         )

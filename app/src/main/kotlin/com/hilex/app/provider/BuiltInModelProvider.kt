@@ -1,38 +1,41 @@
 package com.hilex.app.provider
 
+import com.hilex.core.model.ModelEvent
+import com.hilex.core.model.ModelRequest
+import com.hilex.core.model.ReasoningEffort
 import com.hilex.provider.api.ModelCatalogResult
 import com.hilex.provider.api.ModelProvider
 import com.hilex.provider.api.ProviderCheckResult
+import kotlinx.coroutines.flow.Flow
 
 /** Reuses the protocol adapter; a catalog reply alone never proves generation authorization. */
 internal class BuiltInModelProvider(
     private val delegate: ModelProvider,
-    private val responses: ModelProvider? = null,
+    private val responses: ModelProvider,
     private val catalog: suspend () -> ModelCatalogResult,
     private val window: suspend (String) -> Long?,
 ) : ModelProvider by delegate {
-    override fun stream(
-        request: com.hilex.core.model.ModelRequest,
-    ): kotlinx.coroutines.flow.Flow<com.hilex.core.model.ModelEvent> {
-        if (request.model != BuiltInModel.MODEL_ID) return delegate.stream(request)
-        // OFF must be explicit: Luna defaults to medium when the parameter is omitted.
-        val normalized =
-            request.copy(
-                reasoning =
-                    if (request.reasoning == com.hilex.core.model.ReasoningEffort.OFF) {
-                        com.hilex.core.model.ReasoningEffort
-                            .fromWire("none")
+    override fun stream(request: ModelRequest): Flow<ModelEvent> =
+        when (request.model) {
+            BuiltInModel.MODEL_ID -> {
+                // Luna defaults to medium upstream when effort is omitted.
+                val normalized =
+                    if (request.reasoning == ReasoningEffort.OFF) {
+                        request.copy(reasoning = ReasoningEffort.fromWire("none"))
                     } else {
-                        request.reasoning
-                    },
-            )
-        // Select before dispatch, never retry a failed request through another protocol.
-        return if (normalized.nativeWebSearch || normalized.reasoning.name != "NONE") {
-            requireNotNull(responses).stream(normalized)
-        } else {
-            delegate.stream(normalized)
+                        request
+                    }
+                responses.stream(normalized)
+            }
+
+            BuiltInModel.SOL_MODEL_ID -> {
+                responses.stream(request)
+            }
+
+            else -> {
+                delegate.stream(request)
+            }
         }
-    }
 
     override suspend fun listModels(): ModelCatalogResult = catalog()
 

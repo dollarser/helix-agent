@@ -10,16 +10,12 @@ class SkillRepository(
         id: String,
         name: String,
         source: String,
-        version: String,
         rootRef: String,
-        contentHash: String,
     ): SkillEntity {
         require(name.isNotBlank()) { "name must not be blank" }
         require(source.isNotBlank()) { "source must not be blank" }
-        require(version.isNotBlank()) { "version must not be blank" }
         require(rootRef.isNotBlank()) { "rootRef must not be blank" }
-        require(contentHash.length == 64) { "contentHash must be a sha256 hex string" }
-        val entity = SkillEntity(id, name, source, version, rootRef, contentHash, true)
+        val entity = SkillEntity(id, name, source, rootRef, true)
         dao.insert(entity)
         return entity
     }

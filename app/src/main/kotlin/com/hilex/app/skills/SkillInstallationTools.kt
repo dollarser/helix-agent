@@ -29,7 +29,7 @@ internal object SkillInstallationTools {
             ToolDescriptor(
                 name = ToolName("skills_install"),
                 version = ToolVersion(1),
-                description = "Install a reviewed Workspace Skill using its preview hash. New snapshots stay disabled.",
+                description = "Install a reviewed Workspace Skill using its previewId. New Skills stay disabled.",
                 inputSchema = Json.parseToJsonElement(INPUT).jsonObject,
                 outputSchema = Json.parseToJsonElement(OUTPUT).jsonObject,
                 operationClass = ToolOperationClass.LOCAL_MUTATION,
@@ -55,8 +55,9 @@ internal object SkillInstallationTools {
                             service.install(
                                 path,
                                 call.args
-                                    .getValue("expectedHash")
+                                    .getValue("previewId")
                                     .jsonPrimitive.content,
+                                requireNotNull(call.sessionId),
                             ) {
                                 call.cancel.isCancelled()
                             }
@@ -64,7 +65,6 @@ internal object SkillInstallationTools {
                             buildJsonObject {
                                 put("source", JsonPrimitive(key.source.name))
                                 put("name", JsonPrimitive(key.name))
-                                put("snapshotHash", JsonPrimitive(key.snapshotHash))
                                 put("ownerId", JsonPrimitive(key.ownerId))
                                 put("installed", JsonPrimitive(true))
                                 put("enabled", JsonPrimitive(service.isEnabled(key)))
@@ -72,7 +72,7 @@ internal object SkillInstallationTools {
                         )
                     } catch (_: Exception) {
                         ToolExecutorResult.Failed(
-                            "SKILL_INSTALL_NOT_CONFIRMED: query skills_list by hash; refresh preview before retry",
+                            "SKILL_INSTALL_NOT_CONFIRMED: check skills_list and preview again before retrying",
                         )
                     }
             },
@@ -82,13 +82,13 @@ internal object SkillInstallationTools {
     private const val INPUT = """{
       "type":"object","properties":{
         "path":{"type":"string","minLength":1,"maxLength":512},
-        "expectedHash":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
-      "required":["path","expectedHash"],"additionalProperties":false
+        "previewId":{"type":"string","minLength":36,"maxLength":36}},
+      "required":["path","previewId"],"additionalProperties":false
     }"""
     private const val OUTPUT = """{
       "type":"object","properties":{
-        "source":{"type":"string"},"name":{"type":"string"},"snapshotHash":{"type":"string"},"ownerId":{"type":"string"},
+        "source":{"type":"string"},"name":{"type":"string"},"ownerId":{"type":"string"},
         "installed":{"type":"boolean"},"enabled":{"type":"boolean"}
-      },"required":["source","name","snapshotHash","ownerId","installed","enabled"],"additionalProperties":false
+      },"required":["source","name","ownerId","installed","enabled"],"additionalProperties":false
     }"""
 }

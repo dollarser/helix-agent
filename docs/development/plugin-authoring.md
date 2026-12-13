@@ -4,7 +4,7 @@
 
 ## 格式与执行边界
 
-以 Browser 为例，[required.md](../../extensions/browser/src/main/assets/plugins/browser/required.md) 提供会话选用后所需的短规则，[SKILL.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/SKILL.md) 是按需读取或由用户显式激活的入口。长流程放在该 Skill 的 [references/browser-workflow.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/references/browser-workflow.md)，模型调用 `skills_read_resource(skill,path)`，传本次请求中的准确名称和包根相对路径。宿主按原请求绑定读取。见 [Skill 调用契约](../adr/skills/001-authoring-and-installation.md#name-activation-proposal)。内容 hash 覆盖参考资料的字节，同名新文件不能替代已接受的快照。
+以 Browser 为例，[required.md](../../extensions/browser/src/main/assets/plugins/browser/required.md) 提供会话选用后所需的短规则，[SKILL.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/SKILL.md) 是按需读取或由用户显式激活的入口。长流程放在该 Skill 的 [references/browser-workflow.md](../../extensions/browser/src/main/assets/plugins/browser/skills/browser/references/browser-workflow.md)，模型调用 `skills_read(skill,path)`，传本次请求中的准确名称和包根相对路径。宿主按原请求绑定读取。见 [Skill 调用契约](../adr/skills/001-authoring-and-installation.md#name-activation-proposal)。后续读取使用该安装的当前文件；撤销所属插件会阻止读取。
 
 随包的模型专用指引、`SKILL.md` 和模型专用参考资料只维护英文。`hilex-docs` 的用户指南按提问语言读取中英文章节；两种语言的 FFmpeg 章节都指向 Pro 终端的英文技术手册。见[用户指南清单](../../extensions/skills/src/main/resources/hilex-docs/references/manifest.json)和[终端手册](../../runtime/proot-app/src/main/assets/runtime/media/README.md)。
 

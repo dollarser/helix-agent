@@ -82,7 +82,7 @@ class ConversationDraftBuffer(
 
     fun selectSkill(activation: InputSkillActivation): Boolean {
         val current = value.skillActivations
-        val chosen = current.firstOrNull { it.copy(arguments = activation.arguments) == activation } ?: activation
+        val chosen = current.firstOrNull { it.identity == activation.identity } ?: activation
         val updated = InputSkillActivations.select(current, chosen) { it.name } ?: return false
         skills(updated)
         return true

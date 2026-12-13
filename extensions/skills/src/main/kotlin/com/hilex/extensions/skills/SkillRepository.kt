@@ -4,20 +4,16 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 
 data class SkillKey(
     val source: SkillSource,
     val name: String,
-    val snapshotHash: String,
     val ownerId: String = "",
 )
 
@@ -36,7 +32,6 @@ data class SkillListItem(
 data class SkillResource(
     val relativePath: String,
     val sizeBytes: Long,
-    val sha256: String,
     val encoding: String,
     val content: String,
 )
@@ -49,7 +44,7 @@ enum class SkillEnablementScope {
 @Suppress("TooManyFunctions", "LongParameterList") // Narrow content/source/accepted-input ports; no execution owner.
 class SkillRepository(
     private val snapshotsRoot: Path,
-    private val stateFile: Path,
+    stateFile: Path,
     private val trashRoot: Path,
     builtIns: List<SkillDocument> = BuiltInSkills.documents(),
     private val resourceLimitBytes: Long = 512 * 1024,
@@ -68,8 +63,7 @@ class SkillRepository(
     private val lock = metadataLock
     private val inspector = SkillSnapshotInspector(SkillImportLimits(), SkillLoader())
     private val records = linkedMapOf<SkillKey, SkillRecord>()
-    private val globalOverrides = linkedMapOf<SkillKey, Boolean>()
-    private val sessionOverrides = linkedMapOf<String, MutableMap<SkillKey, Boolean>>()
+    private val enablement = SkillEnablementStore(stateFile, records::containsKey)
     private var contributionKeys = emptySet<SkillKey>()
 
     init {
@@ -82,7 +76,7 @@ class SkillRepository(
             records[key] = SkillRecord(document, null)
         }
         scanSnapshots()
-        loadState()
+        enablement.load()
     }
 
     fun list(sessionId: String? = null): List<SkillListItem> =
@@ -96,7 +90,7 @@ class SkillRepository(
                     } else {
                         selectionItem(key, record.document, sessionId)
                     }
-                }.sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.snapshotHash }))
+                }.sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.ownerId }))
         }
 
     /** Capture accepted inputs BEFORE the shared metadata lock; Room transactions must not invert its order. */
@@ -154,13 +148,12 @@ class SkillRepository(
         synchronized(lock) {
             refreshContributions()
             val record = requireNotNull(records[key]) { "Unknown skill snapshot" }
-            val directory =
-                record.directory ?: return@synchronized record.document.resources.map { (path, text) ->
+            if (record.directory == null) {
+                return@synchronized record.document.resources.map { (path, text) ->
                     val bytes = text.toByteArray(Charsets.UTF_8)
                     SkillFileInfo(
                         path,
                         bytes.size.toLong(),
-                        sha256(bytes),
                         when (path.substringBefore('/')) {
                             "scripts" -> SkillFileKind.SCRIPT
                             "references" -> SkillFileKind.REFERENCE
@@ -169,9 +162,8 @@ class SkillRepository(
                         },
                     )
                 }
-            val preview = inspector.inspect(directory, key.source)
-            require(preview.snapshotHash == key.snapshotHash) { "SKILL_SNAPSHOT_CHANGED" }
-            preview.files
+            }
+            record.files.values.toList()
         }
 
     fun read(
@@ -212,11 +204,6 @@ class SkillRepository(
             require(isEnabled(key, sessionId)) { "Skill is disabled: ${key.name}" }
             requireModelEligibility(record.document, key, activations)
             skillResourceParts(relativePath)
-            if (relativePath.startsWith("scripts/") && record.directory != null) {
-                require(inspector.inspect(record.directory, key.source).snapshotHash == key.snapshotHash) {
-                    "SKILL_SNAPSHOT_CHANGED"
-                }
-            }
             val bytes =
                 if (record.directory == null) {
                     val text = requireNotNull(record.document.resources[relativePath]) { "Unknown skill resource" }
@@ -224,18 +211,13 @@ class SkillRepository(
                         require(it.size <= resourceLimitBytes) { "Skill resource exceeds the read limit" }
                     }
                 } else {
-                    require(relativePath in record.fileHashes) { "Unknown skill resource" }
+                    require(relativePath in record.files) { "Unknown skill resource" }
                     readBounded(resourcePath(record.directory, relativePath))
                 }
-            val digest = sha256(bytes)
-            if (record.directory != null) {
-                require(digest == record.fileHashes[relativePath]) { "SKILL_SNAPSHOT_CHANGED" }
-            }
             val text = decodeUtf8OrNull(bytes)
             SkillResource(
                 relativePath = relativePath,
                 sizeBytes = bytes.size.toLong(),
-                sha256 = digest,
                 encoding = if (text == null) "base64" else "utf-8",
                 content = text ?: Base64.getEncoder().encodeToString(bytes),
             )
@@ -264,20 +246,53 @@ class SkillRepository(
         }
     }
 
-    /** Host locator with current enablement/activation and whole-tree content identity rechecked. */
+    /** Host locator with current enablement/activation and approved file inventory rechecked. */
     fun scriptSnapshot(
         key: SkillKey,
         sessionId: String?,
         turnId: String?,
     ): SkillSnapshotRef {
-        read(key, sessionId, turnId)
+        val activations = acceptedActivations(sessionId, turnId)
         return synchronized(lock) {
-            require(isEnabled(key, sessionId)) { "Skill is disabled" }
-            val directory = requireNotNull(records.getValue(key).directory) { "SKILL_HAS_NO_FILESYSTEM_SCRIPTS" }
-            val preview = inspector.inspect(directory, key.source)
-            require(preview.snapshotHash == key.snapshotHash) { "SKILL_SNAPSHOT_CHANGED" }
-            SkillSnapshotRef(key.name, key.snapshotHash, directory, key.source, key.ownerId)
+            val record = eligibleFileRecord(key, sessionId, activations)
+            SkillSnapshotRef(key.name, requireNotNull(record.directory), key.source, key.ownerId)
         }
+    }
+
+    /** Bind this call's execution input while the host still owns the selected publication. */
+    fun stageScripts(
+        key: SkillKey,
+        sessionId: String,
+        turnId: String,
+        destination: Path,
+    ) {
+        val activations = acceptedActivations(sessionId, turnId)
+        synchronized(lock) {
+            val record = eligibleFileRecord(key, sessionId, activations)
+            require(Files.isDirectory(destination, LinkOption.NOFOLLOW_LINKS)) { "Invalid staging destination" }
+            require(Files.list(destination).use { !it.findAny().isPresent }) { "Staging destination must be empty" }
+            val source = requireNotNull(record.directory)
+            require(!destination.toRealPath().startsWith(source.toRealPath())) { "Destination is inside the Skill" }
+            inspector.copyDirectory(source, destination, record.files.keys)
+        }
+    }
+
+    private fun eligibleFileRecord(
+        key: SkillKey,
+        sessionId: String?,
+        activations: List<UserSkillActivation>,
+    ): SkillRecord {
+        refreshContributions()
+        val record = requireNotNull(records[key]) { "Unknown skill: ${key.name}" }
+        require(isEnabled(key, sessionId)) { "Skill is disabled" }
+        requireModelEligibility(record.document, key, activations)
+        val directory = requireNotNull(record.directory) { "SKILL_HAS_NO_FILESYSTEM_SCRIPTS" }
+        requireSafeInstallation(directory)
+        val preview = inspector.inspect(directory, key.source)
+        require(
+            preview.files.map { it.relativePath }.toSet() == record.files.keys,
+        ) { "Skill file inventory changed" }
+        return record
     }
 
     fun scripts(
@@ -285,9 +300,12 @@ class SkillRepository(
         sessionId: String?,
         turnId: String?,
     ): List<SkillFileInfo> {
-        read(key, sessionId, turnId)
+        val activations = acceptedActivations(sessionId, turnId)
         return synchronized(lock) {
+            refreshContributions()
+            val record = requireNotNull(records[key]) { "Unknown skill: ${key.name}" }
             require(isEnabled(key, sessionId)) { "Skill is disabled" }
+            requireModelEligibility(record.document, key, activations)
             inspectFiles(key).filter { it.kind == SkillFileKind.SCRIPT }
         }
     }
@@ -341,50 +359,62 @@ class SkillRepository(
             require(
                 key.ownerId.isEmpty() && key !in contributionKeys && independentlySelectable(key),
             ) { "PLUGIN_OWNED_SKILL" }
-            when (scope) {
-                SkillEnablementScope.GLOBAL -> {
-                    globalOverrides[key] = enabled
-                    persistState()
-                }
-
-                SkillEnablementScope.SESSION -> {
-                    require(!sessionId.isNullOrBlank()) { "sessionId is required for session enablement" }
-                    require(sessionId.none { it == '|' || it == '\n' || it == '\r' }) { "Invalid sessionId" }
-                    sessionOverrides.getOrPut(sessionId) { linkedMapOf() }[key] = enabled
-                    persistState()
-                }
-            }
+            enablement.set(key, enabled, scope, sessionId)
         }
     }
 
     fun registerSnapshot(snapshot: SkillSnapshotRef): SkillKey =
         synchronized(lock) {
-            val normalizedRoot = skillOwnerRoot(snapshotsRoot, snapshot.ownerId).toAbsolutePath().normalize()
-            requireSafeRoot(snapshotsRoot, "snapshots")
-            if (snapshot.ownerId.isNotEmpty()) {
-                requireSafeRoot(snapshotsRoot.resolve(".plugins"), "plugin namespace")
-                requireSafeRoot(normalizedRoot, "plugin owner")
-            }
+            require(snapshot.ownerId.isEmpty()) { "Plugin Skills require host publication" }
+            val normalizedRoot = snapshotsRoot.toAbsolutePath().normalize()
+            requireSafeRoot(normalizedRoot, "snapshots")
             val normalizedDirectory = snapshot.directory.toAbsolutePath().normalize()
             require(normalizedDirectory.startsWith(normalizedRoot)) { "Snapshot is outside the installed root" }
+            require(snapshot.source == SkillSource.USER_IMPORTED)
+            require(normalizedDirectory.fileName.toString() == snapshot.name)
             require(
-                normalizedDirectory.fileName.toString() == snapshot.name &&
-                    normalizedDirectory.parent.fileName.toString() == snapshot.snapshotHash &&
-                    normalizedDirectory.parent.parent.fileName
-                        .toString() == snapshot.name &&
-                    normalizedDirectory.parent.parent.parent == normalizedRoot,
-            ) { "Snapshot does not use the installed name/hash/name layout" }
-            val preview = inspector.inspect(snapshot.directory, SkillSource.USER_IMPORTED)
-            require(preview.name == snapshot.name && preview.snapshotHash == snapshot.snapshotHash) {
-                "Snapshot identity does not match its content"
+                currentSkillDirectory(normalizedRoot.resolve(normalizedDirectory.fileName)) == normalizedDirectory,
+            ) {
+                "Skill is not the current installation for this owner and name"
             }
-            val loaded = SkillLoader().load(snapshot.directory, SkillSource.USER_IMPORTED)
-            val document = loaded.copy(catalogEntry = loaded.catalogEntry.copy(ownerId = snapshot.ownerId))
-            val key = document.catalogEntry.toKey(snapshot.snapshotHash)
-            records[key] =
-                SkillRecord(document, snapshot.directory, preview.files.associate { it.relativePath to it.sha256 })
-            key
+            val record = loadRecord(normalizedDirectory, snapshot.name, "")
+            record.document.catalogEntry
+                .toKey()
+                .also { records[it] = record }
         }
+
+    /** Project all and only the owner's committed package. A failed load never partially replaces the owner. */
+    fun replacePluginSkills(
+        ownerId: String,
+        publicationId: String,
+        names: List<String>,
+    ) {
+        synchronized(lock) {
+            require(SKILL_OWNER_ID.matches(ownerId))
+            require(names.distinct().size == names.size) { "Duplicate plugin Skill name" }
+            val next =
+                names.associate { name ->
+                    require(name.isNotEmpty() && name !in setOf(".", "..") && '/' !in name && '\\' !in name)
+                    val root = pluginSkillPackage(snapshotsRoot, ownerId, publicationId, create = false)
+                    val record = loadRecord(root.resolve(name), name, ownerId)
+                    record.document.catalogEntry.toKey() to record
+                }
+            records.keys.removeAll { it.ownerId == ownerId && it.source == SkillSource.USER_IMPORTED }
+            records.putAll(next)
+        }
+    }
+
+    private fun loadRecord(
+        directory: Path,
+        name: String,
+        ownerId: String,
+    ): SkillRecord {
+        val preview = inspector.inspect(directory, SkillSource.USER_IMPORTED)
+        require(preview.name == name)
+        val loaded = SkillLoader().load(directory, SkillSource.USER_IMPORTED)
+        val document = loaded.copy(catalogEntry = loaded.catalogEntry.copy(ownerId = ownerId))
+        return SkillRecord(document, directory, preview.files.associateBy { it.relativePath })
+    }
 
     fun hasSnapshot(key: SkillKey): Boolean = synchronized(lock) { key in records }
 
@@ -411,6 +441,7 @@ class SkillRepository(
     fun remove(key: SkillKey): Path =
         synchronized(lock) {
             require(key.source == SkillSource.USER_IMPORTED) { "Built-in and project skills cannot be removed" }
+            require(key.ownerId.isEmpty()) { "PLUGIN_OWNED_SKILL" }
             beforeRemove(key)
             val record = records[key] ?: throw IllegalArgumentException("Unknown skill snapshot: ${key.name}")
             val source = requireNotNull(record.directory)
@@ -418,65 +449,33 @@ class SkillRepository(
             require(
                 source.toAbsolutePath().normalize().startsWith(normalizedRoot),
             ) { "Snapshot is outside installed root" }
-            val trashed = trashRoot.resolve("${key.name}-${key.snapshotHash}-${UUID.randomUUID()}")
-            move(source, trashed)
+            val trashed = trashRoot.resolve("${key.name}-${UUID.randomUUID()}")
+            val nameRoot = source.parent.parent
+            require(currentSkillDirectory(nameRoot) == source)
+            moveSkillFile(nameRoot, trashed)
             records.remove(key)
-            globalOverrides.remove(key)
-            sessionOverrides.values.forEach { it.remove(key) }
-            persistState()
-            trashed
+            enablement.forget(key)
+            trashed.resolve(nameRoot.relativize(source))
         }
 
     /** Removes the imported snapshot and immediately purges its private trash copy. */
     fun removePermanentlyForPrivacy(key: SkillKey) {
         val trashed = remove(key)
-        Files.walk(trashed).use { paths ->
+        Files.walk(trashed.parent.parent).use { paths ->
             paths.sorted(Comparator.reverseOrder()).forEach(Files::delete)
         }
     }
 
     private fun scanSnapshots() {
-        scanOwner(snapshotsRoot, "")
-        val plugins = snapshotsRoot.resolve(".plugins")
-        if (!Files.isDirectory(plugins, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(plugins)) return
-        Files.list(plugins).use { owners ->
-            owners
-                .filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(it) }
-                .filter { SKILL_OWNER_ID.matches(it.fileName.toString()) }
-                .forEach { scanOwner(it, it.fileName.toString()) }
-        }
-    }
-
-    private fun scanOwner(
-        root: Path,
-        ownerId: String,
-    ) {
-        Files.list(root).use { names ->
+        Files.list(snapshotsRoot).use { names ->
             names
-                .filter {
-                    it.fileName.toString() != ".plugins" &&
-                        Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(it)
-                }.forEach { nameDirectory -> scanNameDirectory(nameDirectory, ownerId) }
-        }
-    }
-
-    private fun scanNameDirectory(
-        nameDirectory: Path,
-        ownerId: String,
-    ) {
-        Files.list(nameDirectory).use { snapshots ->
-            snapshots
-                .filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(it) }
-                .forEach { container ->
+                .filter { !it.fileName.toString().startsWith(".") && Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) }
+                .forEach { root ->
                     runCatching {
-                        val directory = container.resolve(nameDirectory.fileName.toString())
-                        val preview = inspector.inspect(directory, SkillSource.USER_IMPORTED)
-                        require(preview.name == nameDirectory.fileName.toString())
-                        require(preview.snapshotHash == container.fileName.toString())
-                        val loaded = SkillLoader().load(directory, SkillSource.USER_IMPORTED)
-                        val document = loaded.copy(catalogEntry = loaded.catalogEntry.copy(ownerId = ownerId))
-                        records[document.catalogEntry.toKey(preview.snapshotHash)] =
-                            SkillRecord(document, directory, preview.files.associate { it.relativePath to it.sha256 })
+                        val directory = currentSkillDirectory(root) ?: return@forEach
+                        registerSnapshot(
+                            SkillSnapshotRef(root.fileName.toString(), directory, SkillSource.USER_IMPORTED),
+                        )
                     }
                 }
         }
@@ -523,11 +522,11 @@ class SkillRepository(
         selectable: Boolean = key.ownerId.isEmpty() && independentlySelectable(key),
     ): Boolean? {
         if (!selectable) return false
-        return sessionId?.let { sessionOverrides[it]?.get(key) }
-            ?: if (expertEnablement(key, sessionId)) true else globalOverrides[key]
+        return sessionId?.let { enablement.session(it, key) }
+            ?: if (expertEnablement(key, sessionId)) true else enablement.global(key)
     }
 
-    /** Replace host content facts; stale revisions cannot remain readable through an old key. */
+    /** Refresh current host content and remove identities the host no longer supplies. */
     private fun refreshContributions() {
         val current = contributedDocuments(null).associateBy { it.catalogEntry.toKey() }
         require(current.keys.all { it.source == SkillSource.BUILT_IN }) { "Host content must use built-in source" }
@@ -536,11 +535,17 @@ class SkillRepository(
         contributionKeys = current.keys
     }
 
+    private fun requireSafeInstallation(directory: Path) {
+        val relative = snapshotsRoot.toAbsolutePath().normalize().relativize(directory)
+        require(directory.toRealPath() == snapshotsRoot.toRealPath().resolve(relative)) { "Unsafe Skill root" }
+    }
+
     private fun resourcePath(
         root: Path,
         relativePath: String,
     ): Path {
         val parts = skillResourceParts(relativePath)
+        requireSafeInstallation(root)
         var current = root
         parts.forEach { part ->
             current = current.resolve(part)
@@ -551,100 +556,6 @@ class SkillRepository(
         require(Files.isRegularFile(normalized, LinkOption.NOFOLLOW_LINKS)) { "Skill resource is not a regular file" }
         require(Files.size(normalized) <= resourceLimitBytes) { "Skill resource exceeds the read limit" }
         return normalized
-    }
-
-    private fun loadState() {
-        if (!Files.isRegularFile(stateFile, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(stateFile)) return
-        Files.readAllLines(stateFile, StandardCharsets.UTF_8).forEach { line ->
-            val fields = line.split('|')
-            when (fields.firstOrNull()) {
-                GLOBAL_SCOPE_MARKER -> loadGlobalState(fields)
-                SESSION_SCOPE_MARKER -> loadSessionState(fields)
-            }
-        }
-    }
-
-    private fun loadGlobalState(fields: List<String>) {
-        if (fields.size == GLOBAL_STATE_FIELD_COUNT) {
-            val enabled = fields[1].toEnabledOrNull()
-            val source = runCatching { SkillSource.valueOf(fields[2]) }.getOrNull()
-            if (enabled != null && source != null) {
-                val key = SkillKey(source, fields[3], fields[4])
-                if (records.containsKey(key)) globalOverrides[key] = enabled
-            }
-        }
-    }
-
-    private fun loadSessionState(fields: List<String>) {
-        if (fields.size == SESSION_STATE_FIELD_COUNT) {
-            val sessionId = fields[1].takeIf { it.isNotBlank() }
-            val enabled = fields[2].toEnabledOrNull()
-            val source = runCatching { SkillSource.valueOf(fields[3]) }.getOrNull()
-            if (sessionId != null && enabled != null && source != null) {
-                val key = SkillKey(source, fields[4], fields[5])
-                if (records.containsKey(key)) {
-                    sessionOverrides.getOrPut(sessionId) { linkedMapOf() }[key] = enabled
-                }
-            }
-        }
-    }
-
-    private fun persistState() {
-        Files.createDirectories(stateFile.parent)
-        val temporary = Files.createTempFile(stateFile.parent, ".skill-state-", ".tmp")
-        val globalLines =
-            globalOverrides.entries
-                .sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.snapshotHash }))
-                .map { (key, enabled) ->
-                    listOf(
-                        GLOBAL_SCOPE_MARKER,
-                        if (enabled) ENABLED_MARKER else DISABLED_MARKER,
-                        key.source.name,
-                        key.name,
-                        key.snapshotHash,
-                    ).joinToString("|")
-                }
-        val sessionLines =
-            sessionOverrides.entries
-                .sortedBy { it.key }
-                .flatMap { (sessionId, overrides) ->
-                    overrides.entries
-                        .sortedWith(compareBy({ it.key.name }, { it.key.source.name }, { it.key.snapshotHash }))
-                        .map { (key, enabled) ->
-                            listOf(
-                                SESSION_SCOPE_MARKER,
-                                sessionId,
-                                if (enabled) ENABLED_MARKER else DISABLED_MARKER,
-                                key.source.name,
-                                key.name,
-                                key.snapshotHash,
-                            ).joinToString("|")
-                        }
-                }
-        val lines = globalLines + sessionLines
-        val content = lines.joinToString("\n", postfix = if (lines.isEmpty()) "" else "\n")
-        Files.write(
-            temporary,
-            content.toByteArray(StandardCharsets.UTF_8),
-            StandardOpenOption.TRUNCATE_EXISTING,
-        )
-        move(temporary, stateFile, replace = true)
-    }
-
-    private fun move(
-        source: Path,
-        target: Path,
-        replace: Boolean = false,
-    ) {
-        try {
-            if (replace) {
-                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } else {
-                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE)
-            }
-        } catch (_: AtomicMoveNotSupportedException) {
-            if (replace) Files.move(source, target, StandardCopyOption.REPLACE_EXISTING) else Files.move(source, target)
-        }
     }
 
     private fun requireSafeRoot(
@@ -667,7 +578,7 @@ class SkillRepository(
         }.getOrNull()
 
     private fun readBounded(path: Path): ByteArray =
-        Files.newInputStream(path, StandardOpenOption.READ).use { input ->
+        Files.newInputStream(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(RESOURCE_BUFFER_SIZE)
             while (true) {
@@ -681,33 +592,15 @@ class SkillRepository(
             output.toByteArray()
         }
 
-    private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-            "%02x".format(it)
-        }
-
-    private fun String.toEnabledOrNull(): Boolean? =
-        when (this) {
-            ENABLED_MARKER -> true
-            DISABLED_MARKER -> false
-            else -> null
-        }
-
-    private fun SkillCatalogEntry.toKey(hash: String = contentHash): SkillKey = SkillKey(source, name, hash, ownerId)
+    private fun SkillCatalogEntry.toKey(): SkillKey = SkillKey(source, name, ownerId)
 
     private data class SkillRecord(
         val document: SkillDocument,
         val directory: Path?,
-        val fileHashes: Map<String, String> = emptyMap(),
+        val files: Map<String, SkillFileInfo> = emptyMap(),
     )
 
     companion object {
-        private const val GLOBAL_STATE_FIELD_COUNT = 5
-        private const val SESSION_STATE_FIELD_COUNT = 6
-        private const val GLOBAL_SCOPE_MARKER = "G"
-        private const val SESSION_SCOPE_MARKER = "S"
-        private const val ENABLED_MARKER = "+"
-        private const val DISABLED_MARKER = "-"
         private const val RESOURCE_BUFFER_SIZE = 8192
     }
 }

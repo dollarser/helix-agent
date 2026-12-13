@@ -2,6 +2,7 @@ package com.hilex.extensions.plugin
 
 import com.hilex.extensions.skills.SkillEnablementScope
 import com.hilex.extensions.skills.SkillImportService
+import com.hilex.extensions.skills.SkillKey
 import com.hilex.extensions.skills.SkillRepository
 import com.hilex.extensions.skills.UserSkillActivation
 import com.hilex.tools.framework.ToolRegistry
@@ -17,8 +18,6 @@ class ImportedSkillActivationIdentityTest {
         Files.writeString(source.resolve("SKILL.md"), "---\nname: guide\ndescription: Guide\n---\nExact body")
         val importer = SkillImportService(root.resolve("staging"))
         val snapshots = root.resolve("snapshots")
-        val first = importer.commit(importer.stageDirectory(source), snapshots, "conn-first")
-        val second = importer.commit(importer.stageDirectory(source), snapshots, "conn-second")
         var accepted = emptyList<UserSkillActivation>()
         var selected = "conn-first"
         val repository =
@@ -30,10 +29,20 @@ class ImportedSkillActivationIdentityTest {
                 userActivations = { _, _ -> accepted },
                 pluginAvailable = { key, _ -> key.ownerId == selected },
             )
-        val firstKey = repository.registerSnapshot(first)
-        val secondKey = repository.registerSnapshot(second)
+
+        fun publish(ownerId: String): SkillKey {
+            val publicationId =
+                java.util.UUID
+                    .randomUUID()
+                    .toString()
+            val ref = importer.preparePlugin(importer.stageDirectory(source), snapshots, ownerId, publicationId)
+            repository.replacePluginSkills(ownerId, publicationId, listOf(ref.name))
+            return SkillKey(ref.source, ref.name, ownerId)
+        }
+        val firstKey = publish("conn-first")
+        val secondKey = publish("conn-second")
         assertNotEquals(firstKey, secondKey)
-        assertEquals(firstKey.snapshotHash, secondKey.snapshotHash)
+        assertEquals(firstKey.name, secondKey.name)
         accepted = listOf(repository.prepareUserActivation(firstKey, "session", "argument"))
         val registry = PluginRegistry(ToolRegistry(), MemoryNativePluginCatalog())
         val contribution =
@@ -66,7 +75,7 @@ class ImportedSkillActivationIdentityTest {
         }
     }
 
-    @Test fun importedBodyKeepsAcceptedTreeHashInsteadOfManifestHash() {
+    @Test fun importedBodyKeepsAcceptedOwnerAndArguments() {
         val root = Files.createTempDirectory("imported-activation-identity")
         val source = Files.createDirectory(root.resolve("guide"))
         Files.writeString(source.resolve("SKILL.md"), "---\nname: guide\ndescription: Guide\n---\nExact body")
@@ -86,7 +95,6 @@ class ImportedSkillActivationIdentityTest {
         val key = repository.registerSnapshot(snapshot)
         repository.setEnabled(key, true, SkillEnablementScope.SESSION, "session")
         accepted = listOf(repository.prepareUserActivation(key, "session", "argument"))
-        assertNotEquals(key.snapshotHash, repository.inspect(key).catalogEntry.contentHash)
         val registry = PluginRegistry(ToolRegistry(), MemoryNativePluginCatalog())
         val contribution =
             registry

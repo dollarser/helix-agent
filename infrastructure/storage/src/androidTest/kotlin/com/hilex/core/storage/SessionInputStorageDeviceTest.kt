@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
 class SessionInputStorageDeviceTest {
     @Test fun sameNameCopiesAreRejectedForNewInputAndPreservedForRedelivery() =
         withStorage { storage ->
-            val first = InputSkillActivation("USER_IMPORTED", "workflow", "a".repeat(64), "one", "first")
+            val first = InputSkillActivation("USER_IMPORTED", "workflow", "one", "first")
             val copies = listOf(first, first.copy(ownerId = "second", arguments = "two"))
             val request = spec("copies").copy(skillActivations = copies)
             assertEquals(
@@ -64,7 +64,6 @@ class SessionInputStorageDeviceTest {
                 com.hilex.core.model.input.InputSkillActivation(
                     "USER_IMPORTED",
                     "workflow",
-                    "a".repeat(64),
                     "goal parameter",
                 )
             val goal =
@@ -110,7 +109,6 @@ class SessionInputStorageDeviceTest {
                 com.hilex.core.model.input.InputSkillActivation(
                     "USER_IMPORTED",
                     "workflow",
-                    "a".repeat(64),
                     "参数",
                 )
             accepted(storage, spec("activated").copy(skillActivations = listOf(activation)))
@@ -348,7 +346,6 @@ class SessionInputStorageDeviceTest {
                 com.hilex.core.model.input.InputSkillActivation(
                     "USER_IMPORTED",
                     "workflow",
-                    "a".repeat(64),
                     "persisted parameter",
                 )
             accepted(storage, spec("already-appended").copy(skillActivations = listOf(activation)))

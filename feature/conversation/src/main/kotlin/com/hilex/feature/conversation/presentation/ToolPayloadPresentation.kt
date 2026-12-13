@@ -77,22 +77,9 @@ private fun skillMetadata(
     path: List<String>,
 ): Set<String> =
     when {
-        path.isEmpty() -> {
-            setOf("snapshotHash", "ownerId", "sessionId") +
-                if (name == "skills_read_resource") setOf("sha256") else emptySet()
-        }
-
-        name == "skills_list" && path == listOf("entries", "*") -> {
-            setOf("snapshotHash", "ownerId")
-        }
-
-        name == "skills_scripts" && path == listOf("scripts", "*") -> {
-            setOf("sha256")
-        }
-
-        else -> {
-            emptySet()
-        }
+        path.isEmpty() -> setOf("ownerId", "sessionId")
+        name == "skills_list" && path == listOf("entries", "*") -> setOf("ownerId")
+        else -> emptySet()
     }
 
 private fun uiMetadata(path: List<String>): Set<String> =
@@ -151,7 +138,6 @@ private val SKILL_TOOLS =
     setOf(
         "skills_list",
         "skills_read",
-        "skills_read_resource",
         "skills_scripts",
         "skills_enable",
         "skills_disable",

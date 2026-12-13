@@ -11,7 +11,7 @@ import org.junit.Test
 
 class ExpertDependenciesTest {
     @Test fun uniqueNamesStayConciseWithoutChangingInvocationPolicy() {
-        val skill = skill("notes", SkillSource.USER_IMPORTED, "a".repeat(64))
+        val skill = skill("notes", SkillSource.USER_IMPORTED, "alpha")
         val choice = expertSkillChoices(listOf(skill)).single()
         assertEquals("notes", choice.name)
         assertNull(choice.pluginName)
@@ -19,20 +19,20 @@ class ExpertDependenciesTest {
         assertFalse(choice.available)
     }
 
-    @Test fun duplicateNamesShowSourceAndSnapshotButKeepFullIdentity() {
+    @Test fun duplicateNamesShowSourceAndOwnerButKeepFullIdentity() {
         val skills =
             listOf(
-                skill("notes", SkillSource.USER_IMPORTED, "a".repeat(64)),
-                skill("notes", SkillSource.USER_IMPORTED, "b".repeat(64)),
-                skill("notes", SkillSource.PROJECT, "a".repeat(64)),
-                skill("other", SkillSource.BUILT_IN, "c".repeat(64)),
+                skill("notes", SkillSource.USER_IMPORTED, "alpha"),
+                skill("notes", SkillSource.USER_IMPORTED, "beta"),
+                skill("notes", SkillSource.PROJECT, "alpha"),
+                skill("other", SkillSource.BUILT_IN, ""),
             )
         val choices = expertSkillChoices(skills)
         assertEquals(
             listOf(
-                "notes (USER_IMPORTED · aaaaaaaa)",
-                "notes (USER_IMPORTED · bbbbbbbb)",
-                "notes (PROJECT · aaaaaaaa)",
+                "notes (USER_IMPORTED · alpha)",
+                "notes (USER_IMPORTED · beta)",
+                "notes (PROJECT · alpha)",
                 "other",
             ),
             choices.map { it.name },
@@ -44,9 +44,9 @@ class ExpertDependenciesTest {
     private fun skill(
         name: String,
         source: SkillSource,
-        hash: String,
+        ownerId: String,
     ) = SkillListItem(
-        SkillKey(source, name, hash),
+        SkillKey(source, name, ownerId),
         "Untrusted description mentioning Browser",
         enabled = false,
         invocation = SkillInvocationPolicy(modelInvocable = false),

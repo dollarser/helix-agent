@@ -19,6 +19,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.nio.file.Files
+import java.nio.file.Path
 
 /** Same PRoot executor, workspace and permission path; imported metadata never grants execution. */
 internal object SkillScriptRunTool {
@@ -29,6 +31,7 @@ internal object SkillScriptRunTool {
         repository: SkillRepository,
         runner: LinuxRunTool.LinuxExecutor,
         decorate: (ToolExecutor) -> ToolExecutor,
+        preparedDirectory: (ExecutableToolCall, SkillKey) -> Path,
     ) {
         val base = LinuxRunTool.foregroundDescriptor()
         val properties =
@@ -43,7 +46,6 @@ internal object SkillScriptRunTool {
                             """.trimIndent(),
                         ),
                     "name" to stringSchema(),
-                    "snapshotHash" to stringSchema(),
                     "ownerId" to buildJsonObject { put("type", "string") },
                     "path" to stringSchema(),
                     "args" to
@@ -59,7 +61,7 @@ internal object SkillScriptRunTool {
                     name = ToolName(NAME),
                     discovery = ToolDiscoveryHints(category = "skills"),
                     description =
-                        "Run an enabled, hash-pinned Skill script in Linux (.py/.js/.mjs/.sh). " +
+                        "Run an enabled Skill script in Linux (.py/.js/.mjs/.sh). " +
                             "args is an argument array, never shell interpolation. Keeps selected real workspace. " +
                             "Resources stage at /tmp/skill (HELIX_SKILL_ROOT); no source writeback. " +
                             "scripts/manifest.json declares commands/python/node needs; probes precede execution. " +
@@ -71,23 +73,24 @@ internal object SkillScriptRunTool {
                             put("properties", JsonObject(properties))
                             put(
                                 "required",
-                                JsonArray(listOf("source", "name", "snapshotHash", "path").map(::JsonPrimitive)),
+                                JsonArray(listOf("source", "name", "path").map(::JsonPrimitive)),
                             )
                             put("additionalProperties", false)
                         },
                 ).withModelInputShape(fieldDescriptions = true)
-        registry.register(descriptor, decorate(executor(repository, runner)))
+        registry.register(descriptor, decorate(executor(repository, runner, preparedDirectory)))
     }
 
     private fun executor(
         repository: SkillRepository,
         runner: LinuxRunTool.LinuxExecutor,
+        preparedDirectory: (ExecutableToolCall, SkillKey) -> Path,
     ): ToolExecutor =
         object : ToolExecutor {
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 val prepared =
                     try {
-                        prepare(repository, call)
+                        prepare(repository, call, preparedDirectory)
                     } catch (_: IllegalArgumentException) {
                         return LinuxRunTool.failed(
                             "Skill script unavailable or changed.",
@@ -101,6 +104,7 @@ internal object SkillScriptRunTool {
     private fun prepare(
         repository: SkillRepository,
         call: ExecutableToolCall,
+        preparedDirectory: (ExecutableToolCall, SkillKey) -> Path,
     ): LinuxRunTool.ParsedLinuxCall {
         fun text(name: String) =
             call.args
@@ -110,15 +114,18 @@ internal object SkillScriptRunTool {
             SkillKey(
                 SkillSource.valueOf(text("source")),
                 text("name"),
-                text("snapshotHash"),
                 call.args["ownerId"]
                     ?.jsonPrimitive
                     ?.content
                     .orEmpty(),
             )
         val path = text("path")
-        val scripts = repository.scripts(key, call.sessionId, call.turnId)
-        require(scripts.any { it.relativePath == path })
+        // Authority is live; the bytes for this call are not. Never fall back to the installed directory.
+        repository.read(key, call.sessionId, call.turnId)
+        val directory = preparedDirectory(call, key)
+        val parts = path.split('/')
+        require(parts.size >= 2 && parts.first() == "scripts" && parts.none { it.isEmpty() || it == "." || it == ".." })
+        require(Files.isRegularFile(directory.resolve(path)))
         val interpreter =
             when (path.substringAfterLast('.')) {
                 "py" -> "python3"
@@ -127,16 +134,16 @@ internal object SkillScriptRunTool {
                 else -> throw IllegalArgumentException("SKILL_SCRIPT_TYPE_UNSUPPORTED")
             }
         val manifest =
-            if (scripts.any { it.relativePath == "scripts/manifest.json" }) {
-                val resource = repository.readResource(key, "scripts/manifest.json", call.sessionId, call.turnId)
-                Json.parseToJsonElement(resource.content).jsonObject
+            if (Files.exists(directory.resolve("scripts/manifest.json"))) {
+                val file = directory.resolve("scripts/manifest.json")
+                require(Files.size(file) <= 512 * 1024L)
+                Json.parseToJsonElement(file.toFile().readText()).jsonObject
             } else {
                 JsonObject(emptyMap())
             }
         require(manifest.keys.all { it == "scripts" })
         val declaration = manifest["scripts"]?.jsonObject?.get(path)?.jsonObject ?: JsonObject(emptyMap())
         validateNeeds(declaration)
-        val snapshot = repository.scriptSnapshot(key, call.sessionId, call.turnId)
         val args =
             (call.args["args"] as? JsonArray).orEmpty().map { element ->
                 require(element is JsonPrimitive && element.isString)
@@ -146,7 +153,7 @@ internal object SkillScriptRunTool {
         require(launch.none { '\u0000' in it })
         val parsed = LinuxRunTool.parseExecutionOptions(call, ProotJobCommand.Argv(launch))
         require(parsed is LinuxRunTool.ParsedResult.Ok)
-        return parsed.call.copy(scriptDirectory = snapshot.directory.toString(), scriptSnapshotHash = key.snapshotHash)
+        return parsed.call.copy(scriptDirectory = directory.toString())
     }
 
     private fun validateNeeds(declaration: JsonObject) {

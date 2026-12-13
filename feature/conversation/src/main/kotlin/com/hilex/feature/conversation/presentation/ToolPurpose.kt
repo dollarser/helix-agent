@@ -97,7 +97,6 @@ object ToolPurpose {
             "memory_read",
             "session_read",
             "skills_read",
-            "skills_read_resource",
             "knowledge_read",
             "root_file_read",
             "root_log_read",
@@ -183,8 +182,8 @@ object ToolPurpose {
             when (tool) {
                 "documents_html_to_pdf" -> listOf("filename")
                 "documents_edit" -> listOfNotNull(officeEditTargetField(fields))
-                "skills_read_resource", "skills_run" -> listOf("path", "name", "skill")
-                "skills_read", "skills_scripts" -> listOf("name", "skill")
+                "skills_read", "skills_run" -> listOf("path", "name", "skill")
+                "skills_scripts" -> listOf("name", "skill")
                 "skills_enable", "skills_disable", "skills_remove" -> listOf("name")
                 else -> listOf("destination", "path", "source", "packageName", "url", "query", "name")
             }

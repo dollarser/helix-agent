@@ -7,8 +7,7 @@ import com.hilex.extensions.skills.SkillListItem
 internal fun expertPluginReference(plugin: InstalledPlugin): String =
     plugin.native?.let { "native:${it.pluginId}" } ?: "package:${plugin.hash}"
 
-internal fun expertSkillReference(key: SkillKey): String =
-    "${key.source.name}/${key.ownerId}/${key.name}/${key.snapshotHash}"
+internal fun expertSkillReference(key: SkillKey): String = "${key.source.name}/${key.ownerId}/${key.name}"
 
 data class ExpertAbilityChoice(
     val reference: String,
@@ -36,7 +35,7 @@ internal fun expertSkillChoices(skills: List<SkillListItem>): List<ExpertAbility
         val key = skill.key
         val name =
             if (counts.getValue(key.name) > 1) {
-                "${key.name} (${key.source.name} · ${key.snapshotHash.take(8)})"
+                "${key.name} (${listOf(key.source.name, key.ownerId).filter(String::isNotEmpty).joinToString(" · ")})"
             } else {
                 key.name
             }

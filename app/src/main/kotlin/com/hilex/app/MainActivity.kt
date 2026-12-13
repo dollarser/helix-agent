@@ -1000,7 +1000,6 @@ private fun DestinationScreen(
                                         com.hilex.core.model.input.InputSkillActivation(
                                             activation.key.source.name,
                                             activation.key.name,
-                                            activation.key.snapshotHash,
                                             activation.arguments,
                                             activation.key.ownerId,
                                         ),

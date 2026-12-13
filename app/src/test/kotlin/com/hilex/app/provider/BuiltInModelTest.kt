@@ -79,6 +79,10 @@ class BuiltInModelTest {
         assertTrue(capabilities.streaming)
         assertTrue(capabilities.toolCalls && capabilities.reasoning)
         assertTrue(capabilities.vision)
+        assertEquals("gpt-6.2-sol", BuiltInModel.SOL_MODEL_ID)
+        val sol = BuiltInModel.capabilitiesFor(BuiltInModel.SOL_MODEL_ID)
+        assertTrue(sol.streaming && sol.toolCalls)
+        assertFalse(sol.vision || sol.reasoning)
         assertFalse(BuiltInModel.capabilitiesFor("future-model").streaming)
         assertTrue(BuiltInModel.capabilitiesFor(BuiltInModel.QWEN_MODEL_ID).toolCalls)
         assertEquals(

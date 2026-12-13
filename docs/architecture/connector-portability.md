@@ -4,13 +4,13 @@
 
 ## 1. 设计结论
 
-Connector 是用户管理外部能力的产品单元，包中组合多个 MCP endpoint 与多个 Skill；执行仍归既有 MCP/Tool Dispatcher，知识仍归已有 Skill snapshot。Provider 是模型后端，不需要为每个 connector 新建 Provider。Connector 也不是远程 Worker 或 child Agent。
+Connector 是用户管理外部能力的产品单元，包中组合多个 MCP endpoint 与多个 Skill；执行仍归既有 MCP/Tool Dispatcher，技能文件由 SkillRepository 管理。Provider 是模型后端，不需要为每个 connector 新建 Provider。Connector 也不是远程 Worker 或 child Agent。
 
 ```mermaid
 flowchart TD
     ZIP[插件 ZIP / MCP JSON] --> Preview[本地解析与迁移预览]
     Preview --> Package[连接器记录与内容 hash]
-    Package --> Skills[固定 Skill snapshots]
+    Package --> Skills[所属 Skill]
     Package --> MCP[禁用的 MCP 端点]
     Skills --> Read[skills_list / read / read_resource]
     MCP --> Test[用户测试连接与选择工具]
@@ -52,9 +52,9 @@ flowchart TD
 
 设置页提供 ZIP/JSON picker，内容只进本地导入流程，不作为聊天附件发给模型。ZIP 可直接装插件目录内容，也可有单一外层目录。解析不落地任意外来路径；拒绝 traversal、symlink/special Unix entry、重名路径、过深/过大配置与解压炸弹。上限：压缩输入与总内容 16 MiB、单文件 4 MiB、配置 256 KiB、1024 entries、64 Skills、32 MCP endpoints。完整包 hash 包括未执行的文件；安装身份、更新替换与会话归属按 [ADR-CONNECTORS-003](../adr/connectors/003-ownership-and-installation.md) 的当前契约处理。
 
-MCP 原始 headers/环境变量不进入持久记录。首版仅迁移无 userinfo/query/fragment/变量占位的 HTTPS URL；不符合的端点给出需配置诊断，用户可修正导出内容后重导。query 经常混有 token，后续可在类型化编辑器明确区分参数与凭据后支持。Connector 内部 Skill 目录按原文声明名归一，文件字节保留；拒绝非单层路径及同包重名，普通 Skill 名称和内容校验不变。源 `enabled/disabled` 不授予 Helix 能力；Skill 按安装 owner 隔离副本和身份；同 hash 不跨安装去重或继承另一来源的选择。安装、启用与会话选择遵循当前归属 ADR。
+MCP 原始 headers/环境变量不进入持久记录。首版仅迁移无 userinfo/query/fragment/变量占位的 HTTPS URL；不符合的端点给出需配置诊断，用户可修正导出内容后重导。query 经常混有 token，后续可在类型化编辑器明确区分参数与凭据后支持。Connector 内部 Skill 目录按原文声明名归一，文件字节保留；拒绝非单层路径及同包重名，普通 Skill 名称和内容校验不变。源 `enabled/disabled` 不授予 Helix 能力；Skill 按安装 owner 隔离副本和身份；相同内容不跨安装去重或继承另一来源的选择。安装、启用与会话选择遵循当前归属 ADR。
 
-安装只产生 package 记录与 Skill snapshot；测试连接时才懒注册 MCP，因此导入不联网、不激活任何服务。相同 package hash 的重复安装返回既有记录。MCP 用每次安装专属 UUID 命名空间，避免与用户已有 server 冲突。模型工具名在注册边界生成来源限定的可移植名称，远端原名保留供派发，具体规则见[工具契约 ADR](../adr/tools/001-descriptor-contract.md#可移植工具名与来源边界2026-11-16)。不静默改写 Skill 中的源平台工具名；模型通过当前工具目录发现可调用名称，必要时修改源 Skill 并重导。
+安装只产生 package 记录与所属 Skill；测试连接时才懒注册 MCP，因此导入不联网、不激活任何服务。相同 package hash 的重复安装返回既有记录。MCP 用每次安装专属 UUID 命名空间，避免与用户已有 server 冲突。模型工具名在注册边界生成来源限定的可移植名称，远端原名保留供派发，具体规则见[工具契约 ADR](../adr/tools/001-descriptor-contract.md#可移植工具名与来源边界2026-11-16)。不静默改写 Skill 中的源平台工具名；模型通过当前工具目录发现可调用名称，必要时修改源 Skill 并重导。
 
 用户在密码输入框提供自己的 bearer，只写 SecretStore；Room 仅有 alias。认证配置替换使 MCP disabled，再次测试与选择；空输入复用已存凭据。匿名连接同样可后续补配置 bearer。连接测试使用现有 endpoint gate，不绕过 DNS/TLS/egress 检查。开关不是 Tool Approval：所有调用仍进入原有管线。
 

@@ -32,7 +32,7 @@ class SkillInstallationServiceTest {
             val repo = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
             val installer = SkillInstallationService(author, importer, repo, root.resolve("snapshots"))
             val path = "scope:project:.agents/skills/direct-created"
-            val key = installer.install(path, author.preview(path).snapshotHash)
+            val key = installer.install(path, author.prepareInstall(path).previewId)
             assertTrue(repo.list().any { it.key == key })
             assertFalse(installer.isEnabled(key))
             installer.enable(key)
@@ -64,9 +64,9 @@ class SkillInstallationServiceTest {
             val path = author.importArchive(bytes.toByteArray().inputStream())
             val repo = SkillRepository(root.resolve("snapshots"), root.resolve("state"), root.resolve("trash"))
             val installer = SkillInstallationService(author, importer, repo, root.resolve("snapshots"))
-            val hash = author.preview(path).snapshotHash
-            val key = installer.install(path, hash)
-            assertEquals(hash, key.snapshotHash)
+            val review = author.prepareInstall(path).previewId
+            val key = installer.install(path, review)
+            assertEquals("example", key.name)
             assertFalse(installer.isEnabled(key))
         } finally {
             Files.walk(root).use { paths ->
@@ -76,7 +76,7 @@ class SkillInstallationServiceTest {
     }
 
     @Test
-    fun hashBindingDefaultDisabledRetryAndRestart() {
+    fun reviewBindingDefaultDisabledRetryAndRestart() {
         val root = Files.createTempDirectory("install-test-")
         try {
             val store = WorkspaceArtifactStore(ScopeRootResolver { root.resolve("workspace") })
@@ -88,19 +88,22 @@ class SkillInstallationServiceTest {
             val repo = repository()
             val installer = SkillInstallationService(author, importer, repo, root.resolve("snapshots"))
             val path = author.saveDraft("example", "Example", "Body")
-            val hash = author.preview(path).snapshotHash
-            assertThrows(IllegalStateException::class.java) { installer.install(path, hash) { true } }
+            val review = author.prepareInstall(path).previewId
+            assertThrows(IllegalStateException::class.java) { installer.install(path, review) { true } }
             assertFalse(repo.list().any { it.key.name == "example" })
-            val key = installer.install(path, hash)
+            assertThrows(IllegalArgumentException::class.java) { installer.install(path, review, "other-session") }
+            val key = installer.install(path, review)
             assertFalse(installer.isEnabled(key))
-            assertEquals(key, installer.install(path, hash))
+            assertEquals(key, installer.install(path, review))
             installer.enable(key)
-            assertEquals(key, installer.install(path, hash))
+            assertEquals(key, installer.install(path, review))
             assertTrue(installer.isEnabled(key))
             assertTrue(repository().list().single { it.key == key }.enabled)
             val draft = author.loadDraft(path)
-            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.contentHash)
-            assertThrows(IllegalArgumentException::class.java) { installer.install(path, hash) }
+            author.saveEditedDraft(path, draft.manifest.replace("Body", "Changed"), draft.manifest)
+            val later = author.prepareInstall(path)
+            assertTrue(later.previewId != review)
+            assertThrows(IllegalArgumentException::class.java) { installer.install(path, review) }
             assertEquals(1, repo.list().count { it.key.name == "example" })
             assertTrue(repo.read(key).body.contains("Body"))
         } finally {

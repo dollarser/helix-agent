@@ -45,7 +45,7 @@ internal class PluginReadinessProjection(
                 else -> PluginComponentState.AVAILABLE
             }
         return PluginComponentFact(
-            "${key.source}:${key.name}:${key.snapshotHash}:${key.ownerId}",
+            "${key.source}:${key.ownerId}:${key.name}",
             PluginComponentKind.SKILL,
             state,
             item != null,

@@ -31,11 +31,16 @@ class ToolPurposeTest {
     }
 
     @Test fun skillTitlesUseNamesAndResourceFilenames() {
-        val bound = """{"source":"PROJECT","ownerId":"owner-1","snapshotHash":"abc","name":"guide"}"""
+        val bound = """{"source":"PROJECT","ownerId":"owner-1","name":"guide"}"""
         assertEquals("guide", ToolPurpose.target(bound, "skills_read"))
         assertEquals("guide", ToolPurpose.target("""{"skill":"guide"}""", "skills_scripts"))
+        assertEquals("guide", ToolPurpose.target("""{"skill":"guide"}""", "skills_read"))
         val resource = """{"name":"guide","path":"references/intro.md"}"""
-        assertEquals("intro.md", ToolPurpose.target(resource, "skills_read_resource"))
+        assertEquals("intro.md", ToolPurpose.target(resource, "skills_read"))
+        assertEquals(
+            "intro.md",
+            ToolPurpose.target("""{"skill":"guide","path":"references/intro.md"}""", "skills_read"),
+        )
         assertNull(ToolPurpose.target("""{"source":"PROJECT","ownerId":"owner-1"}""", "skills_remove"))
     }
 
