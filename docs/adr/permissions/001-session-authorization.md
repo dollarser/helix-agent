@@ -81,7 +81,7 @@ CUSTOM 使用封闭、版本化的数据配置，不提供可执行策略 DSL。
 
 ### 3. 目录与命令必须依据实际副作用
 
-Standard 与 Developer 的 `device_permission_status` 可只读查询共享存储授权，`device_request_permission` 在前台发起对应系统流程。API 29 分别处理读、写权限；API 30 及以上查询或申请所有文件访问。系统返回后复核真实 grant。原生文件工具按已解析的卷和路径、实际读写操作与会话授权逐调用判定；移动须分别检查源与目标。
+Standard 与 Developer 的 `hilex_permission_status` 可只读查询共享存储授权，`hilex_request_permission` 在前台发起对应系统流程。API 29 分别处理读、写权限；API 30 及以上查询或申请所有文件访问。系统返回后复核真实 grant。原生文件工具按已解析的卷和路径、实际读写操作与会话授权逐调用判定；移动须分别检查源与目标。
 
 Workspace 绑定使用稳定 ID、规范根及版本；路径包含性必须处理符号链接、重命名、SAF URI、跨根移动和执行前变化。没有有效工作目录时不能以全盘替代。工作目录修改后旧排队调用重新判定，不继承旧根授权。
 
@@ -748,13 +748,13 @@ Owner 取消所有文件访问后的逐目录勾选。固定 `af-<key>` 目录�
 
 ### Decision history — 2026-11-23：Agent 发起指定系统权限请求
 
-`device_request_permission(permission)` 是受普通 Dispatcher／会话策略和审批约束的外部动作，不是授予权限或创建 Agent 范围。仅在 Helix 前台恢复时启动指定权限的 Android 流程，不在后台排队、不在恢复后自动重放。模型不能指定 Intent、组件、设置键、授权对象或点击按钮。系统选择由用户本人完成；`request-launched` 仅表示已发起流程，不证明用户选择、持久授权、服务连接或后续操作成功。
+`hilex_request_permission(permission)` 是受普通 Dispatcher／会话策略和审批约束的外部动作，不是授予权限或创建 Agent 范围。仅在 Helix 前台恢复时启动指定权限的 Android 流程，不在后台排队、不在恢复后自动重放。模型不能指定 Intent、组件、设置键、授权对象或点击按钮。系统选择由用户本人完成；`request-launched` 仅表示已发起流程，不证明用户选择、持久授权、服务连接或后续操作成功。
 
 入口按安装清单、API 和原渠道设备授权模块解析运行时权限、通知／通知读取、日历、浮层、所有文件、后台电池优化、精确闹钟及可用渠道的无障碍／Shizuku。无障碍复用服务清单与系统设置入口，已授权但未连接可打开设置修复；Shizuku 仅复用现有授权 Activity。Root、ADB、应用可见性、SAF 位置和非危险清单项不由此请求。不能请求、缺前台、已有流程或处理入口不可用分别返回明确状态；每次实际能力使用仍需重新检查系统事实和原会话授权。
 
 ### Decision history — 2026-11-23：指定权限的只读复核与拒绝恢复
 
-`device_permission_status(permission)` 读取当前系统状态，可在后台执行，不启动 Activity，也不改写先前请求的回执。运行时权限回调结束当前申请；随后只在用户再次要求开启时重新申请。若同一权限上次申请结束后仍未获准，且 Android 当前不建议显示申请理由，改为打开 Helix 的应用详情，由用户选择权限。这个恢复线索只用于选择入口，授权事实每次从系统重读。
+`hilex_permission_status(permission)` 读取当前系统状态，可在后台执行，不启动 Activity，也不改写先前请求的回执。运行时权限回调结束当前申请；随后只在用户再次要求开启时重新申请。若同一权限上次申请结束后仍未获准，且 Android 当前不建议显示申请理由，改为打开 Helix 的应用详情，由用户选择权限。这个恢复线索只用于选择入口，授权事实每次从系统重读。
 
 ### Decision history — 2026-11-24：运行时权限按当前授权状态申请
 
@@ -766,7 +766,7 @@ Helix 不保存运行时权限的拒绝历史。用户明确要求申请时，�
 
 ### Decision history — 2026-11-24：具体权限的失败原因与用户恢复动作
 
-显式申请 Shizuku 或无障碍使用 `device_request_permission`，不探测或启用手机操作后端。查询和申请 Shizuku 时，未收到 Binder、服务 API 过旧、读取期间 Binder 更换、读取失败分别以 `unavailable` 和可核实的 `reason`、仅供用户执行的 `userAction` 返回。未收到 Binder 不能证明管理器未安装或服务已停止；提示用户在 Helix 系统权限页手动打开 Shizuku 检查服务，工具不自动打开管理器或重试。只有服务明确拒绝才进入授权申请页。
+显式申请 Shizuku 或无障碍使用 `hilex_request_permission`，不探测或启用手机操作后端。查询和申请 Shizuku 时，未收到 Binder、服务 API 过旧、读取期间 Binder 更换、读取失败分别以 `unavailable` 和可核实的 `reason`、仅供用户执行的 `userAction` 返回。未收到 Binder 不能证明管理器未安装或服务已停止；提示用户在 Helix 系统权限页手动打开 Shizuku 检查服务，工具不自动打开管理器或重试。只有服务明确拒绝才进入授权申请页。
 
 无障碍状态查询仍以系统启用事实为准，不把未连接说成撤权。显式申请需打开设置时，回执区分未开启（用户启用）与已开启但未连接（用户修复连接）；打开设置本身不代表授权或连接成功。不支持此能力的渠道仍返回 `unsupported`，不提示用户启用不可用的能力。
 
@@ -930,7 +930,7 @@ Callstack agent-device 的有界选择器等待支持按应用限定匹配；And
 
 ## Decision history — 2026-12-11：外部导航跟随原会话的操作屏
 
-`device_open_settings` 和 `device_open_url` 属于代理发起的外部导航。Mobile Use 选择后台屏时，导航应使用原会话当前获准的屏幕，返回启动派发和可核验的显示位置。系统改在主屏显示时提示用户接管；无法确认位置时保留未知。一次启动不会自动切换操作屏、建立主屏浮窗或重放。设置页由系统设置承载，被配置应用的包名只标识设置对象。网页处理器可见也不能单独证明 URL 已加载。`device_open_file`、`device_share_files` 和 `device_share_text` 依其契约向用户展示系统选择器；系统授权请求和 Hilex 内部页面采用各自的用户交互入口。
+`device_open_settings` 和 `device_open_url` 属于代理发起的外部导航。Mobile Use 选择后台屏时，导航应使用原会话当前获准的屏幕，返回启动派发和可核验的显示位置。系统改在主屏显示时提示用户接管；无法确认位置时保留未知。一次启动不会自动切换操作屏、建立主屏浮窗或重放。设置页由系统设置承载，被配置应用的包名只标识设置对象。网页处理器可见也不能单独证明 URL 已加载。`device_open_file`、`device_share` 依其契约向用户展示系统选择器；系统授权请求和 Hilex 内部页面采用各自的用户交互入口。
 
 scrcpy 在虚拟显示上启动应用，包括 Settings；Appium UiAutomator2 的 `currentDisplayId` 指定截图、查找元素等操作的显示。Helix 将现有会话选屏用于启动和后续观察，并保留 Android 对具体 Activity 的落屏决定。[scrcpy 虚拟显示](https://github.com/Genymobile/scrcpy/blob/master/doc/virtual-display.md#flex-display) · [Appium UiAutomator2 屏幕设置](https://github.com/appium/appium-uiautomator2-driver/blob/master/docs/reference/settings.md#currentdisplayid) · [Android ActivityOptions](https://developer.android.com/reference/android/app/ActivityOptions#setLaunchDisplayId(int))
 
@@ -973,3 +973,9 @@ Android 节点引用对应一次观察。宿主拒绝旧引用时保留仍有效
 模型按任务选择独立工具。`mobile_type` 向当前焦点输入；`mobile_set_text` 替换目标字段；提交由独立的 `mobile_ime_action` 或按钮点击完成。`mobile_swipe` 执行一次坐标滑动，`mobile_scroll` 可对语义容器翻页或按 `until` 有界查找。`mobile_wait` 等待可观察的出现或消失。坐标映射和节点引用均由宿主绑定原授权及显示。多步操作逐步核验范围、取消与目标身份，保留已完成步骤。
 
 动作回执分别记录 `dispatch`（`none`、`sent`、`unknown`）和 `effect`（`unverified`、`observed`、`partial`、`unknown`）。`after="snapshot"` 的读取问题保留原动作回执。应用窗口出现只能确认窗口；保存、发送等结果须核实对应记录。原调用效果未知时不得自动重发。[完整工具、参数和同层依据](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md#16-个-ui-工具) · [能力与权限分类](../../architecture/android-platform-capabilities.md#52-工具与操作类型)
+
+## Decision history — 2026-12-14 应用与系统工具分工
+
+[OpenClaw message](https://docs.openclaw.ai/tools) 用同一发送入口承载文字和附件。Hilex 的 `device_share` 按现有两类外发授权只接受文字或文件，`device_open_file` 只接收单个 `path`。文件仍按各自范围读取快照。由持有 URI 权限的应用向用户展示系统选择器，不切换 Mobile Use 授权屏。按 [Android Sharesheet](https://developer.android.com/training/sharing/send) 和 [ChooserResult](https://developer.android.com/reference/android/service/chooser/ChooserResult)，一次性回调仅证明选择或面板动作。没有回调时保留派发不确定性，不重放。
+
+`hilex_open_page` 等待原会话目标页面恢复到前台。`hilex_permission_status` 查询实际状态，`hilex_request_permission` 在匹配的系统回调后复查。按 [Activity Result](https://developer.android.com/training/basics/intents/result) 隔离重建前后的请求。[Shizuku](https://github.com/RikkaApps/Shizuku-API) 以 SDK 回调和实际服务状态为准，中转页退出不证明授权。

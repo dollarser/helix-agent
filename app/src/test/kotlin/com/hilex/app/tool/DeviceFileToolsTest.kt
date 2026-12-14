@@ -15,7 +15,7 @@ import java.time.Instant
 class DeviceFileToolsTest {
     private var launches = 0
     private val handoff =
-        DeviceFileTools.Handoff { _, _, _ ->
+        DeviceFileTools.Handoff { _, _ ->
             launches++
             ToolExecutorResult.Cancelled
         }
@@ -28,7 +28,7 @@ class DeviceFileToolsTest {
         DeviceFileTools.executor(open, handoff).execute(
             ExecutableToolCall(
                 "call",
-                DeviceFileTools.SHARE,
+                if (open) DeviceFileTools.OPEN else DeviceFileTools.SHARE,
                 "1",
                 Json.parseToJsonElement(args) as JsonObject,
                 ExecutionTargetType.LOCAL_ANDROID,
@@ -73,18 +73,41 @@ class DeviceFileToolsTest {
         assertEquals(0, launches)
     }
 
-    @Test fun copiedDeviceDescriptorsPublishTheirOwnFields() {
-        val handoffs = listOf(DeviceFileTools.descriptor(true), DeviceFileTools.descriptor(false))
-        for (tool in handoffs) {
-            val model = tool.modelInputSchema
-            assertEquals(setOf("type", "properties", "required"), model.keys)
-            val fields = model.getValue("properties").jsonObject
-            assertEquals(setOf("paths"), fields.keys)
-            val paths = fields.getValue("paths").jsonObject
-            assertEquals(setOf("type", "items"), paths.keys)
-            assertEquals(setOf("type"), paths.getValue("items").jsonObject.keys)
-            assertEquals(tool.inputSchema["required"], model["required"])
+    @Test fun acceptsTextOrFilesAndRejectsMixedPayloads() {
+        for (args in listOf(
+            "{}",
+            """{"title":"title"}""",
+            """{"text":" "}""",
+            """{"text":1}""",
+            """{"text":"body","paths":["scope:app:a"]}""",
+            """{"paths":["scope:app:a"],"title":"title"}""",
+            """{"text":"${"x".repeat(10001)}"}""",
+            """{"text":"body","title":"${"x".repeat(513)}"}""",
+        )) {
+            assertTrue(run(args) is ToolExecutorResult.Failed)
         }
+        assertEquals(0, launches)
+        run("""{"text":"body","title":"subject"}""")
+        run("""{"path":"scope:app:a"}""", open = true)
+        assertEquals(2, launches)
+    }
+
+    @Test fun deviceDescriptorsPublishTheirOwnFields() {
+        val open = DeviceFileTools.descriptor(true)
+        assertEquals(open.inputSchema["required"], open.modelInputSchema["required"])
+        assertEquals(
+            setOf("path"),
+            open.modelInputSchema
+                .getValue("properties")
+                .jsonObject.keys,
+        )
+        val model = DeviceFileTools.descriptor(false).modelInputSchema
+        assertEquals(setOf("type", "properties"), model.keys)
+        val fields = model.getValue("properties").jsonObject
+        assertEquals(setOf("paths", "text", "title"), fields.keys)
+        val paths = fields.getValue("paths").jsonObject
+        assertEquals(setOf("type", "items"), paths.keys)
+        assertEquals(setOf("type"), paths.getValue("items").jsonObject.keys)
         val page =
             DevicePageTool
                 .descriptor()

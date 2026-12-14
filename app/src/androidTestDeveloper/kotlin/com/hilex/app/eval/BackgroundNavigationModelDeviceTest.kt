@@ -71,6 +71,7 @@ class BackgroundNavigationModelDeviceTest {
                 val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
                 store.configureExecution(true, store.executionSettings().second)
                 c.pluginService.setEnabled(plugin.id, true)
+                awaitShizuku(center)
                 selection.select(session, emptySet(), wholePhone = true)
                 evidence.put("scope", "wholePhone")
                 val permission = SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS)
@@ -122,16 +123,22 @@ class BackgroundNavigationModelDeviceTest {
         check(Build.VERSION.SDK_INT == 36 && shell("getprop ro.boot.qemu.avd_name").trim() == "Helix_API_36")
     }
 
-    private suspend fun originalChromeDisplay(
-        center: AutomationPermissionCenter,
-        session: String,
-    ): Int {
+    private fun awaitShizuku(center: AutomationPermissionCenter) {
         val ready = SystemClock.elapsedRealtime() + 20_000
         while (center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name != "SHIZUKU" &&
             SystemClock.elapsedRealtime() < ready
         ) {
             SystemClock.sleep(100)
         }
+        check(center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name == "SHIZUKU") {
+            "Shizuku is not ready before plugin selection"
+        }
+    }
+
+    private suspend fun originalChromeDisplay(
+        center: AutomationPermissionCenter,
+        session: String,
+    ): Int {
         check(center.conversationGrant(session)?.scope?.allApplications == true)
         val backend = center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name
         evidence.put("backgroundBackendAtBinding", backend)
@@ -139,7 +146,7 @@ class BackgroundNavigationModelDeviceTest {
         val initial =
             turn(
                 session,
-                "用 mobile_launch 打开 Chrome（com.android.chrome），然后调用 mobile_screen 的 summary 和 tree 视图。",
+                "在后台屏打开 Chrome（com.android.chrome），核实当前显示编号、点击后端和页面节点。",
             )
         val device = initial.last { it.name == "mobile_screen" && it.args.optString("view") == "summary" }.result
         check(device.getString("clickMatchBackend") == "shizuku" && device.getBoolean("allApplications"))
@@ -161,7 +168,7 @@ class BackgroundNavigationModelDeviceTest {
     ) {
         var served = false
         val calls =
-            turn(session, "仅调用一次 device_open_url 打开 ${page.url}。随后调用 mobile_screen 的 summary 和 tree 视图，读取页面正文。") {
+            turn(session, "用 device_open_url 打开 ${page.url}，核实落点的显示编号和页面节点中的正文。") {
                 if (!served) served = page.serveNext()
             }
         val call = calls.single { it.name == "device_open_url" }
@@ -187,17 +194,24 @@ class BackgroundNavigationModelDeviceTest {
         mode: String,
     ) {
         val prompt =
-            "仅调用一次 device_open_settings，action=unknown_app_sources，packageName=com.android.chrome。" +
-                "随后调用 mobile_screen 的 summary 和 tree 视图，读取 Chrome 的开关状态。如果设置在主屏，只报告后台屏实际内容。"
-        val calls = turn(session, prompt)
+            "用 device_open_settings 打开 Chrome 的安装未知应用权限页，保留开关原值。" +
+                "核实后台屏的显示编号和页面节点中的开关状态。若系统转到主屏，说明后台屏实际内容。"
+        // The model may leave Settings after checking the switch. Capture the task while it is visible.
+        var observed: Task? = null
+        val calls =
+            turn(session, prompt) { turnId ->
+                if (observed == null &&
+                    c.storage.toolCalls.listByTurn(turnId).any {
+                        it.name == "device_open_settings" && it.state == "COMPLETED"
+                    }
+                ) {
+                    observed = settingsTask()
+                }
+            }
         val call = calls.single { it.name == "device_open_settings" }
         check(call.args.getString("action") == "unknown_app_sources" && call.args.getString("packageName") == CHROME)
-        val snapshot = afterNavigation(calls, call, display)
-        val target =
-            tasks("settings").single {
-                it.pkg == SETTINGS && "MANAGE_UNKNOWN_APP_SOURCES" in it.intent &&
-                    "package:$CHROME" in it.intent
-            }
+        val target = requireNotNull(observed ?: settingsTask())
+        val snapshot = afterNavigation(calls, call, display, SETTINGS.takeIf { target.display == display })
         verifyReceipt(call, display, target)
         check(call.result.getString("packageName") == CHROME)
         val settingsVisible = snapshot.getString("package") == SETTINGS
@@ -242,12 +256,22 @@ class BackgroundNavigationModelDeviceTest {
         val result: JSONObject,
     )
 
+    private fun settingsTask(): Task? =
+        tasks("settings")
+            .filter {
+                it.pkg == SETTINGS && "MANAGE_UNKNOWN_APP_SOURCES" in it.intent && "package:$CHROME" in it.intent
+            }.let { matches -> if (matches.isEmpty()) null else matches.single() }
+
     private fun afterNavigation(
         calls: List<Call>,
         call: Call,
         display: Int,
+        expectedPackage: String? = null,
     ): JSONObject {
-        val following = calls.drop(calls.indexOf(call) + 1)
+        val following =
+            calls.drop(calls.indexOf(call) + 1).filter {
+                expectedPackage == null || it.result.optString("package") == expectedPackage
+            }
         check(
             following
                 .last {
@@ -266,7 +290,7 @@ class BackgroundNavigationModelDeviceTest {
                 ) == "tree"
             }.result
             .also {
-                check(it.getString("backend") == "task_display")
+                check(it.getString("backend") == "task_display" && it.getInt("display") == display)
             }
     }
 
@@ -278,16 +302,16 @@ class BackgroundNavigationModelDeviceTest {
     private suspend fun turn(
         session: String,
         prompt: String,
-        poll: () -> Unit = {},
+        poll: suspend (String) -> Unit = {},
     ): List<Call> {
         requireWholePhoneForMobileModel(session)
         val turnId =
             c.chatService.submitLiveTestMessage(
                 session,
-                "$prompt 全程保持原后台屏，不点击、不修改开关、不重试、不用其他方式打开；完成后停留原处。",
+                "$prompt 请提供原后台屏的概览（summary）和节点树（tree）作为核验依据。",
             )
         while (true) {
-            poll()
+            poll(turnId)
             val turn = c.storage.turns.resolve(turnId)
             if (TurnState.valueOf(turn.state).isTerminal || turn.state == "NEEDS_REVIEW") {
                 val trace = JSONArray()
@@ -297,7 +321,7 @@ class BackgroundNavigationModelDeviceTest {
                         val result =
                             c.storage.toolResults
                                 .byToolCall(
-                                    call.callId,
+                                    call.id,
                                 )?.let { c.storage.toolResults.readContent(it) }
                                 .orEmpty()
                         trace.put(

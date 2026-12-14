@@ -7,60 +7,102 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import com.hilex.app.files.ShareCancelled
 import com.hilex.app.files.ShareSnapshotCache
-import com.hilex.core.model.CancelSignal
-import com.hilex.core.workspace.FileScopePath
 import com.hilex.core.workspace.WorkspaceArtifactStore
+import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 
 /** Copies through the normal scoped store; never grants another app access to a mutable source. */
 internal class DeviceFileHandoff(
     private val context: Context,
     private val store: WorkspaceArtifactStore,
 ) : DeviceFileTools.Handoff {
-    @Suppress("ReturnCount", "TooGenericExceptionCaught") // Fail closed; no exception is reported as delivery.
-    override fun launch(paths: List<FileScopePath>, open: Boolean, cancel: CancelSignal): ToolExecutorResult {
+    @Suppress("TooGenericExceptionCaught") // Unknown binder failures cannot prove absence of effects.
+    override fun launch(content: DeviceFileTools.Content, call: ExecutableToolCall): ToolExecutorResult {
         var directory: File? = null
-        var launched = false
-        try {
-            val snapshot =
-                ShareSnapshotCache(File(context.cacheDir, "device-share")).stage(
-                    paths.map { path -> ShareSnapshotCache.Source(path.name) { store.openRead(path) } },
-                    MAX_BYTES,
-                    cancel::isCancelled,
-                )
-            directory = snapshot.directory
-            val intent = handoffIntent(snapshot.files, paths.map { it.name }, open)
-            if (cancel.isCancelled()) return ToolExecutorResult.Cancelled
-            context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            launched = true
-            return ToolExecutorResult.Completed(
-                buildJsonObject {
-                    put("status", JsonPrimitive("chooser-opened"))
-                    put("reason", JsonPrimitive(""))
-                },
-            )
+        var dispatched = false
+        return try {
+            val target =
+                when (content) {
+                    is DeviceFileTools.Content.Text -> {
+                        textIntent(content)
+                    }
+
+                    is DeviceFileTools.Content.Files -> {
+                        val sources =
+                            content.paths.map { path ->
+                                ShareSnapshotCache.Source(path.name) { store.openRead(path) }
+                            }
+                        val snapshot =
+                            ShareSnapshotCache(File(context.cacheDir, "device-share")).stage(
+                                sources,
+                                MAX_BYTES,
+                                call.cancel::isCancelled,
+                            )
+                        directory = snapshot.directory
+                        handoffIntent(snapshot.files, content.paths.map { it.name }, content.open)
+                    }
+                }
+            ChooserCallback.open(context).use { callback ->
+                val chooser = Intent.createChooser(target, null, callback.sender)
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                beforeDispatch(call)?.let { return it }
+                dispatched = true
+                context.startActivity(chooser)
+                callback.await(call)
+            }
         } catch (_: ShareCancelled) {
-            return ToolExecutorResult.Cancelled
+            ToolExecutorResult.Cancelled
         } catch (_: ActivityNotFoundException) {
-            return ToolExecutorResult.Completed(
+            dispatched = false
+            ToolExecutorResult.Completed(
                 buildJsonObject {
                     put("status", JsonPrimitive("no-handler"))
-                    put("reason", JsonPrimitive("No application can handle these files"))
+                    put("dispatch", JsonPrimitive("none"))
                 },
             )
         } catch (_: IOException) {
-            return ToolExecutorResult.Failed("Unable to read or stage the authorized files")
+            ToolExecutorResult.Failed("Unable to read or stage the authorized files", sideEffectFree = true)
         } catch (_: Exception) {
-            return ToolExecutorResult.Failed("File handoff refused or unavailable")
+            ToolExecutorResult.Failed(
+                if (dispatched) "Chooser dispatch uncertain. Check before retrying." else "Unable to prepare chooser",
+                sideEffectFree = !dispatched,
+                requiresReview = dispatched,
+            )
         } finally {
-            // Once handed off, Android owns the temporary read grant; cache survives until OS eviction.
-            if (!launched) directory?.deleteRecursively()
+            if (!dispatched) directory?.deleteRecursively()
         }
     }
+
+    private fun beforeDispatch(call: ExecutableToolCall): ToolExecutorResult? =
+        when {
+            call.cancel.isCancelled() -> {
+                ToolExecutorResult.Cancelled
+            }
+
+            !Instant.now().isBefore(call.deadline) -> {
+                ToolExecutorResult.TimedOutWithEffectTruth(
+                    "Chooser not dispatched",
+                    true,
+                    false,
+                )
+            }
+
+            else -> {
+                call.beginDeadlineEffect?.invoke()
+            }
+        }
+
+    private fun textIntent(content: DeviceFileTools.Content.Text) =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, content.text)
+            content.title?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_SUBJECT, it) }
+        }
 
     private fun handoffIntent(
         files: List<File>,

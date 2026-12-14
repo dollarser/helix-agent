@@ -166,9 +166,7 @@
     <string name="chat_search_history_navigation">Search history</string>
     <string name="tool_purpose_clipboard_read">Read clipboard</string>
     <string name="tool_purpose_clipboard_write">Write clipboard</string>
-    <string name="tool_purpose_share_text">Share text</string>
-    <string name="tool_purpose_share_files">Share files</string>
-    <string name="tool_purpose_create_note">Save through a notes app</string>
+    <string name="tool_purpose_share">Share text or files</string>
     <string name="tool_purpose_open_file">Open file with an app</string>
     <string name="tool_purpose_open_page">Open Hilex page</string>
     <string name="tool_purpose_open_settings">Open system settings</string>

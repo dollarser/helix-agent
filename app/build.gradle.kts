@@ -143,7 +143,7 @@ dependencies {
     // App composition injects the existing host bridge through :extensions:browser. A distinct
     // :tools:browser group (root build.gradle.kts) keeps it from colliding with :feature:browser.
     implementation(project(":tools:browser"))
-    // HXA-064: the android.open_uri / clipboard.read / clipboard.write / android.share tools.
+    // HXA-064: the device_open_url / device_clipboard_read / device_clipboard_write tools.
     // Their Context-backed port impl (AndroidSystemBridgeImpl) lives in this same module, so the
     // app registers them against an instance built from the application Context.
     implementation(project(":tools:android"))

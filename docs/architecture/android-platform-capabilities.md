@@ -287,8 +287,8 @@ P1 浏览器：browser_open/navigate/history/reload/snapshot/find,
 
 P1 系统：device_open_url/open_settings, device_clipboard_read/clipboard_write,
          device_notifications_query, device_prepare_calendar_event/create_calendar_event,
-         device_share_text/share_files/open_file/create_note/open_page,
-         device_create_reminder/list_reminders/cancel_reminder
+         device_share/open_file, hilex_open_page/permission_status/request_permission,
+         hilex_create_reminder/list_reminders/cancel_reminder
 
 P1 网络：http_fetch
 

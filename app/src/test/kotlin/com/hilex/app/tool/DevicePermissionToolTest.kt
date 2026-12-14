@@ -19,6 +19,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class DevicePermissionToolTest {
     private val call =
@@ -38,7 +41,7 @@ class DevicePermissionToolTest {
 
     @Test fun foregroundHandoffNeverQueuesOrReplaysAfterResume() {
         val host = PermissionRequestHost()
-        val failed = host.dispatch(runtime, call) as ToolExecutorResult.FailedWithOutput
+        val failed = host.dispatch(runtime, call) { permissionGranted } as ToolExecutorResult.FailedWithOutput
         assertEquals(
             "foreground-required",
             failed.output.jsonObject
@@ -46,37 +49,118 @@ class DevicePermissionToolTest {
                 .jsonPrimitive.content,
         )
         var launches = 0
-        val stale = host.attach { error("detached host") }
+        val stale = host.attach { _, _ -> error("detached host") }
         val detach =
-            host.attach {
+            host.attach { _, key ->
                 launches++
+                host.complete(key)
                 PermissionRequestStatus.REQUESTED
             }
         stale()
         assertEquals(0, launches)
-        val sent = host.dispatch(runtime, call) as ToolExecutorResult.Completed
+        val sent = host.dispatch(runtime, call) { permissionGranted } as ToolExecutorResult.Completed
         assertEquals(
-            "request-launched",
+            "granted",
             sent.output.jsonObject
                 .getValue("status")
                 .jsonPrimitive.content,
         )
         detach()
-        assertTrue(host.dispatch(runtime, call) is ToolExecutorResult.FailedWithOutput)
+        assertTrue(host.dispatch(runtime, call) { permissionGranted } is ToolExecutorResult.FailedWithOutput)
         assertEquals(1, launches)
+    }
+
+    @Test fun lateResultCannotFinishANewAttemptEvenForTheSamePermission() {
+        val host = PermissionRequestHost()
+        val cancelled = AtomicBoolean()
+        val signal =
+            object : CancelSignal {
+                override fun isCancelled() = cancelled.get()
+            }
+        lateinit var old: String
+        val detach =
+            host.attach { _, key ->
+                old = key
+                cancelled.set(true)
+                PermissionRequestStatus.REQUESTED
+            }
+        val stopped = host.dispatch(runtime, call.copy(cancel = signal)) { error("cancelled") }
+        assertTrue(stopped is ToolExecutorResult.CancelledWithEffectTruth && stopped.requiresReview)
+        assertTrue((stopped as ToolExecutorResult.CancelledWithEffectTruth).detail.contains("request-launched"))
+        detach()
+        val current = CompletableFuture<String>()
+        val rotate =
+            host.attach { _, key ->
+                current.complete(key)
+                PermissionRequestStatus.REQUESTED
+            }
+        val waiting =
+            CompletableFuture.supplyAsync {
+                val retry = call.copy(toolCallId = "retry", deadline = Instant.now().plusSeconds(5))
+                host.dispatch(runtime, retry) { runtime }
+            }
+        val key = current.get(2, TimeUnit.SECONDS)
+        rotate()
+        host.attach { _, _ -> error("rotation must not launch") }
+        assertTrue(host.dispatch(runtime, call) { error("busy") } is ToolExecutorResult.FailedWithOutput)
+        host.complete(old)
+        assertFalse(waiting.isDone)
+        assertFalse(PermissionRequestHost().owns(key))
+        host.complete(key)
+        val result = waiting.get(2, TimeUnit.SECONDS) as ToolExecutorResult.Completed
+        assertEquals(
+            "not-granted",
+            result.output.jsonObject
+                .getValue("status")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "request-launched",
+            result.output.jsonObject
+                .getValue("dispatch")
+                .jsonPrimitive.content,
+        )
+        assertFalse(host.owns(key))
+    }
+
+    @Test fun noCallbackTimesOutWithoutReplayAndReadFailureDoesNotInventADenial() {
+        val host = PermissionRequestHost()
+        var launches = 0
+        host.attach { _, key ->
+            if (++launches == 2) host.complete(key)
+            PermissionRequestStatus.REQUESTED
+        }
+        val short = call.copy(deadline = Instant.now().plusMillis(250))
+        val expired = host.dispatch(runtime, short) { error("no callback") }
+        assertTrue(expired is ToolExecutorResult.TimedOutWithEffectTruth && expired.requiresReview)
+        val failed = host.dispatch(runtime, call) { throw SecurityException() } as ToolExecutorResult.FailedWithOutput
+        assertEquals(
+            "unavailable",
+            failed.output.jsonObject
+                .getValue("status")
+                .jsonPrimitive.content,
+        )
+        assertEquals(
+            "request-launched",
+            failed.output.jsonObject
+                .getValue("dispatch")
+                .jsonPrimitive.content,
+        )
+        assertEquals(2, launches)
     }
 
     @Test fun unsupportedOrAlreadyGrantedNeverOpensAnything() {
         val host = PermissionRequestHost()
-        host.attach { error("must not launch") }
-        val unsupported = host.dispatch(unsupportedPermission, call) as ToolExecutorResult.FailedWithOutput
+        host.attach { _, _ -> error("must not launch") }
+        val unsupported =
+            host.dispatch(unsupportedPermission, call) { error("no callback") } as ToolExecutorResult.FailedWithOutput
         assertEquals(
             "unsupported",
             unsupported.output.jsonObject
                 .getValue("status")
                 .jsonPrimitive.content,
         )
-        val granted = host.dispatch(permissionGranted, call) as ToolExecutorResult.Completed
+        val granted = host.dispatch(permissionGranted, call) { error("no callback") } as ToolExecutorResult.Completed
         assertEquals(
             "already-granted",
             granted.output.jsonObject
@@ -87,7 +171,7 @@ class DevicePermissionToolTest {
 
     @Test fun cancellationAndDeadlineAreRecheckedAtTheLaunchBoundary() {
         val host = PermissionRequestHost()
-        host.attach { error("must not launch") }
+        host.attach { _, _ -> error("must not launch") }
         val cancelled =
             call.copy(
                 cancel =
@@ -95,8 +179,9 @@ class DevicePermissionToolTest {
                         override fun isCancelled() = true
                     },
             )
-        assertEquals(ToolExecutorResult.Cancelled, host.dispatch(runtime, cancelled))
-        assertEquals(ToolExecutorResult.TimedOut, host.dispatch(runtime, call.copy(deadline = Instant.EPOCH)))
+        assertEquals(ToolExecutorResult.Cancelled, host.dispatch(runtime, cancelled) { error("no callback") })
+        val expired = call.copy(deadline = Instant.EPOCH)
+        assertEquals(ToolExecutorResult.TimedOut, host.dispatch(runtime, expired) { error("no callback") })
         val tool = DevicePermissionTool.executor { _, _ -> error("must not resolve") }
         assertEquals(ToolExecutorResult.Cancelled, tool.execute(cancelled))
     }

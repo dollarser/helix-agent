@@ -196,9 +196,9 @@ class BuiltInSkillsTest {
         assertTrue("cannot grant permission" in help.body)
         val actions =
             listOf(
-                "device_request_permission",
+                "hilex_request_permission",
                 "permission=accessibility",
-                "device_permission_status",
+                "hilex_permission_status",
                 "systemPermissions",
             )
         for (path in listOf("references/en-US/permissions.md", "references/zh-CN/permissions.md")) {

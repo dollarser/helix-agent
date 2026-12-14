@@ -209,6 +209,40 @@ class AndroidSystemToolsMappingTest {
         assertEquals("main_display", output.getValue("placement").jsonPrimitive.content)
         assertEquals("user_handoff", output.getValue("continuation").jsonPrimitive.content)
         assertEquals("com.android.settings", output.getValue("handlerPackage").jsonPrimitive.content)
+        assertEquals("16", output.getValue("requestedDisplayId").jsonPrimitive.content)
+        assertEquals("0", output.getValue("observedDisplayId").jsonPrimitive.content)
+        assertEquals(1, bridge.settingsCalls)
+    }
+
+    @Test
+    fun backgroundSettingsWithoutHandlerEvidenceRequiresObservation() {
+        bridge.settingsResult =
+            OpenSettingsOutcome(
+                OpenSettingsStatus.OPENED,
+                AndroidSettingsTarget.UNKNOWN_APP_SOURCES,
+                "com.android.chrome",
+                "",
+                NavigationReceipt(16, null, "com.android.settings"),
+            )
+        val output =
+            json(
+                run(
+                    AndroidOpenSettingsTool.NAME,
+                    AndroidOpenSettingsTool.executor(bridge),
+                    buildJsonObject {
+                        put("action", JsonPrimitive("unknown_app_sources"))
+                        put("packageName", JsonPrimitive("com.android.chrome"))
+                    },
+                ),
+            )
+        assertEquals("opened", output.getValue("status").jsonPrimitive.content)
+        assertEquals("unknown", output.getValue("placement").jsonPrimitive.content)
+        assertEquals("observe_before_continuing", output.getValue("continuation").jsonPrimitive.content)
+        assertEquals("16", output.getValue("requestedDisplayId").jsonPrimitive.content)
+        assertFalse(output.containsKey("observedDisplayId"))
+        assertEquals("com.android.settings", output.getValue("handlerPackage").jsonPrimitive.content)
+        assertEquals("com.android.chrome", output.getValue("packageName").jsonPrimitive.content)
+        assertEquals(1, bridge.settingsCalls)
     }
 
     @Test
@@ -402,64 +436,6 @@ class AndroidSystemToolsMappingTest {
         assertTrue(f.detail.contains("text"))
     }
 
-    // ── device_share_text ──────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun shareSharedEmitsSharedWithEmptyReason() {
-        bridge.shareResult = ShareOutcome(ShareStatus.CHOOSER_OPENED, "")
-        val out =
-            json(
-                run(
-                    AndroidShareTool.NAME,
-                    AndroidShareTool.executor(bridge),
-                    buildJsonObject {
-                        put("text", JsonPrimitive("hello"))
-                        put("title", JsonPrimitive("greeting"))
-                    },
-                ),
-            )
-        assertEquals("chooser-opened", out.getValue("status").jsonPrimitive.content)
-        assertEquals("", out.getValue("reason").jsonPrimitive.content)
-    }
-
-    @Test
-    fun shareNoHandlerEmitsNoHandler() {
-        bridge.shareResult = ShareOutcome(ShareStatus.NO_HANDLER, "no app to share to")
-        val out =
-            json(
-                run(
-                    AndroidShareTool.NAME,
-                    AndroidShareTool.executor(bridge),
-                    buildJsonObject { put("text", JsonPrimitive("hello")) },
-                ),
-            )
-        assertEquals("no-handler", out.getValue("status").jsonPrimitive.content)
-        assertEquals("no app to share to", out.getValue("reason").jsonPrimitive.content)
-    }
-
-    @Test
-    fun shareErrorIsAFailClosedFailure() {
-        bridge.shareResult = ShareOutcome(ShareStatus.ERROR, "share failed")
-        val f =
-            failed(
-                run(
-                    AndroidShareTool.NAME,
-                    AndroidShareTool.executor(bridge),
-                    buildJsonObject { put("text", JsonPrimitive("hello")) },
-                ),
-            )
-        assertEquals("share failed", f.detail)
-    }
-
-    @Test
-    fun shareMissingTextIsAFailed() {
-        val f =
-            failed(
-                run(AndroidShareTool.NAME, AndroidShareTool.executor(bridge), buildJsonObject {}),
-            )
-        assertTrue(f.detail.contains("text"))
-    }
-
     // ── output has no JSON nulls ───────────────────────────────────────────────────────────
 
     @Test
@@ -469,7 +445,6 @@ class AndroidSystemToolsMappingTest {
             OpenSettingsOutcome(OpenSettingsStatus.OPENED, AndroidSettingsTarget.APP_DETAILS, "com.example.app", "")
         bridge.clipReadResult = ClipboardReadOutcome(ClipboardReadStatus.READ, "abc", 3, false, "")
         bridge.clipWriteResult = ClipboardWriteOutcome(ClipboardWriteStatus.WRITTEN, 3, "")
-        bridge.shareResult = ShareOutcome(ShareStatus.CHOOSER_OPENED, "")
 
         assertNoNulls(
             run(
@@ -495,15 +470,6 @@ class AndroidSystemToolsMappingTest {
             run(
                 ClipboardWriteTool.NAME,
                 ClipboardWriteTool.executor(bridge),
-                buildJsonObject {
-                    put("text", JsonPrimitive("abc"))
-                },
-            ),
-        )
-        assertNoNulls(
-            run(
-                AndroidShareTool.NAME,
-                AndroidShareTool.executor(bridge),
                 buildJsonObject {
                     put("text", JsonPrimitive("abc"))
                 },
@@ -604,16 +570,14 @@ class AndroidSystemToolsMappingTest {
         checkDescriptor(AndroidOpenSettingsTool.descriptor(), "device_open_settings")
         checkDescriptor(ClipboardReadTool.descriptor(), "device_clipboard_read")
         checkDescriptor(ClipboardWriteTool.descriptor(), "device_clipboard_write")
-        checkDescriptor(AndroidShareTool.descriptor(), "device_share_text")
     }
 
     @Test
-    fun clipboardReadIsIdempotentAndTheRestAreNot() {
+    fun clipboardOperationsAreIdempotentAndOpeningUrlsOrSettingsIsNot() {
         assertEquals(Idempotency.IDEMPOTENT, ClipboardReadTool.descriptor().idempotency)
         assertEquals(Idempotency.IDEMPOTENT, ClipboardWriteTool.descriptor().idempotency)
         assertEquals(Idempotency.NON_IDEMPOTENT, AndroidOpenUriTool.descriptor().idempotency)
         assertEquals(Idempotency.NON_IDEMPOTENT, AndroidOpenSettingsTool.descriptor().idempotency)
-        assertEquals(Idempotency.NON_IDEMPOTENT, AndroidShareTool.descriptor().idempotency)
     }
 }
 
@@ -625,7 +589,6 @@ private class FakeBridge : AndroidSystemBridge {
     var settingsCalls: Int = 0
     var clipReadResult: ClipboardReadOutcome = ClipboardReadOutcome(ClipboardReadStatus.ERROR, "", 0, false, "unset")
     var clipWriteResult: ClipboardWriteOutcome = ClipboardWriteOutcome(ClipboardWriteStatus.ERROR, 0, "unset")
-    var shareResult: ShareOutcome = ShareOutcome(ShareStatus.ERROR, "unset")
 
     override fun openUri(url: String): OpenUriOutcome = openResult
 
@@ -640,9 +603,4 @@ private class FakeBridge : AndroidSystemBridge {
     override fun clipboardRead(): ClipboardReadOutcome = clipReadResult
 
     override fun clipboardWrite(text: String): ClipboardWriteOutcome = clipWriteResult
-
-    override fun share(
-        text: String,
-        subject: String,
-    ): ShareOutcome = shareResult
 }

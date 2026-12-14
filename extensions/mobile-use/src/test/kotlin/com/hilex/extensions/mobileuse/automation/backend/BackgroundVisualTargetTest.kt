@@ -13,6 +13,19 @@ class BackgroundVisualTargetTest {
     private val window = VisualWindow(10, true, AutomationNodeBounds(0, 0, 720, 1280))
     private val task = VisualTask(42, 7, "com.example.app")
 
+    @Test fun placementIgnoresExistingAndUnrelatedTasksAndRequiresOneNewDisplay() {
+        val main = task.copy(displayId = 0)
+        val unrelated = main.copy(id = 90, packageName = "other.app")
+
+        fun placement(vararg current: VisualTask) =
+            observedLaunchDisplay(setOf(task), current.toSet()) { it.packageName == task.packageName }
+        assertNull(placement(task, unrelated))
+        assertEquals(0, placement(main))
+        val newTask = task.copy(id = 43)
+        assertEquals(7, placement(newTask, unrelated))
+        assertNull(placement(newTask, main))
+    }
+
     @Test fun treeBlindWindowRetainsVisualIdentityWithoutClaimingSemanticSupport() {
         val target = requireNotNull(visualTarget(display, true, listOf(window), listOf(task)))
         assertFalse(target.semanticAvailable)

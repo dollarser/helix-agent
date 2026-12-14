@@ -104,8 +104,8 @@ class AllFilesPermissionFlowDeviceTest {
                 NoCancellation,
             )
         val host = PermissionRequestHost()
-        host.attach { error("An existing grant must not open settings") }
-        val existing = host.dispatch(granted, call) as ToolExecutorResult.Completed
+        host.attach { _, _ -> error("An existing grant must not open settings") }
+        val existing = host.dispatch(granted, call) { error("no callback") } as ToolExecutorResult.Completed
         assertEquals(buildJsonObject { put("status", "already-granted") }, existing.output)
         val denied = allFilesPermissionFlow(packageName, false)
         for ((flow, expected) in listOf(denied to "not-granted", granted to "granted")) {

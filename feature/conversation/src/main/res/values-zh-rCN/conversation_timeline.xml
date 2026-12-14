@@ -166,9 +166,7 @@
     <string name="chat_search_history_navigation">查找历史</string>
     <string name="tool_purpose_clipboard_read">读取剪贴板</string>
     <string name="tool_purpose_clipboard_write">写入剪贴板</string>
-    <string name="tool_purpose_share_text">分享文本</string>
-    <string name="tool_purpose_share_files">分享文件</string>
-    <string name="tool_purpose_create_note">交给备忘录应用保存</string>
+    <string name="tool_purpose_share">分享文本或文件</string>
     <string name="tool_purpose_open_file">选择应用打开文件</string>
     <string name="tool_purpose_open_page">打开 Hilex 页面</string>
     <string name="tool_purpose_open_settings">打开系统设置</string>

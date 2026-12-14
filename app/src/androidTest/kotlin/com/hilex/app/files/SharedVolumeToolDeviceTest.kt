@@ -25,7 +25,9 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 class SharedVolumeToolDeviceTest {
     private val chat = ResourceReferenceConsumptionDeviceTest()
@@ -201,6 +203,12 @@ class SharedVolumeToolDeviceTest {
                     val temporary = File(signal.parentFile, "${signal.name}.tmp")
                     temporary.writeText(ready.toString())
                     check(temporary.renameTo(signal))
+                    // Revocation can become visible before Android kills the process. In the recovery
+                    // scenario the original approval must stay undecided throughout that interval.
+                    if (args.getString("pendingProcessDeath") == "true") {
+                        android.os.SystemClock.sleep(60_000)
+                        error("Host did not terminate the process during pending approval")
+                    }
                     compose.waitUntil(60_000) { !access.isGranted() }
                     app.chatService.approveApproval(approval.id)
                     decided = true
@@ -261,16 +269,20 @@ class SharedVolumeToolDeviceTest {
         withTurn("revoked") {
             compose.resetDeterministicUiState()
             val permission = JSONObject().put("permission", "allFiles")
-            assertEquals("not-granted", success("device_permission_status", permission).getString("status"))
-            assertEquals("request-launched", success("device_request_permission", permission).getString("status"))
+            assertEquals("not-granted", success("hilex_permission_status", permission).getString("status"))
+            val request = CompletableFuture.supplyAsync { success("hilex_request_permission", permission) }
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val settings = android.content.Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
             val systemPackage = requireNotNull(settings.resolveActivity(compose.activity.packageManager)).packageName
             compose.waitUntil(15_000) { instrumentation.uiAutomation.rootInActiveWindow?.packageName == systemPackage }
+            assertFalse(request.isDone)
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
             val appPackage = compose.activity.packageName
             compose.waitUntil(15_000) { instrumentation.uiAutomation.rootInActiveWindow?.packageName == appPackage }
-            assertEquals("not-granted", success("device_permission_status", permission).getString("status"))
+            val result = request.get(10, TimeUnit.SECONDS)
+            assertEquals("settings-launched", result.getString("dispatch"))
+            assertEquals("not-granted", result.getString("status"))
+            assertEquals("not-granted", success("hilex_permission_status", permission).getString("status"))
         }
 
     private fun withTurn(

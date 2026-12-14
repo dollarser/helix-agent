@@ -39,7 +39,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 
 /** The two Android prompt journeys are re-armed by scripts/test-runtime-permission-tools.py. */
 @SdkSuppress(minSdkVersion = 30)
@@ -85,14 +87,15 @@ class RuntimePermissionToolsDeviceTest {
         val permission = Manifest.permission.RECORD_AUDIO
         prepareFixture(permission)
         assertQuery(permission, "not-granted")
-        assertEquals("request-launched", tool("device_request_permission", permission))
+        val request = CompletableFuture.supplyAsync { tool("hilex_request_permission", permission) }
         clickPermissionButton("permission_allow_foreground_only_button")
         awaitHelix()
+        assertEquals("granted", request.get(10, TimeUnit.SECONDS))
         compose.onNodeWithTag("permissionRecoveryOpenSettings").assertDoesNotExist()
         assertTrue(granted(permission))
         assertQuery(permission, "granted")
         val previous = launches.size
-        assertEquals("already-granted", tool("device_request_permission", permission))
+        assertEquals("already-granted", tool("hilex_request_permission", permission))
         instrumentation.waitForIdleSync()
         assertEquals(previous, launches.size)
     }
@@ -102,7 +105,7 @@ class RuntimePermissionToolsDeviceTest {
         repeat(2) { attempt ->
             assertQuery("calendar", "not-granted")
             val previous = launches.size
-            assertEquals("request-launched", tool("device_request_permission", "calendar"))
+            val request = CompletableFuture.supplyAsync { tool("hilex_request_permission", "calendar") }
             if (attempt == 0) {
                 clickPermissionButton("permission_deny_button")
             } else {
@@ -113,6 +116,7 @@ class RuntimePermissionToolsDeviceTest {
                 )
             }
             awaitHelix()
+            assertEquals("not-granted", request.get(10, TimeUnit.SECONDS))
             assertRuntimeRequestOnly(previous)
             awaitRecoveryAction()
             if (attempt == 0) compose.onNodeWithTag("permissionRecoveryDismiss").performClick()
@@ -120,7 +124,8 @@ class RuntimePermissionToolsDeviceTest {
         }
         assertQuery("calendar", "not-granted")
         val previous = launches.size
-        assertEquals("request-launched", tool("device_request_permission", "calendar"))
+        val request = CompletableFuture.supplyAsync { tool("hilex_request_permission", "calendar") }
+        assertEquals("not-granted", request.get(10, TimeUnit.SECONDS))
         awaitHelix()
         awaitRecoveryAction()
         assertRuntimeRequestOnly(previous)
@@ -168,7 +173,7 @@ class RuntimePermissionToolsDeviceTest {
         foreground: String = app.packageName,
     ) {
         val previous = launches.size
-        assertEquals(expected, tool("device_permission_status", permission))
+        assertEquals(expected, tool("hilex_permission_status", permission))
         instrumentation.waitForIdleSync()
         assertEquals("Status query launched an Activity for $permission", previous, launches.size)
         awaitPackage(foreground)
@@ -199,9 +204,19 @@ class RuntimePermissionToolsDeviceTest {
                 is ToolExecutorResult.FailedWithOutput -> result.output
                 else -> error("$name($permission) returned $result")
             }
-        return output.jsonObject
-            .getValue("status")
-            .jsonPrimitive.content
+        val status =
+            output.jsonObject
+                .getValue("status")
+                .jsonPrimitive.content
+        if (name == "hilex_request_permission" && status != "already-granted") {
+            assertEquals(
+                "request-launched",
+                output.jsonObject
+                    .getValue("dispatch")
+                    .jsonPrimitive.content,
+            )
+        }
+        return status
     }
 
     private fun clickPermissionButton(vararg ids: String) {

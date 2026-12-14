@@ -133,6 +133,31 @@ class SessionToolEffectClassifier(
             }
         }
 
+    private fun handoffEffects(
+        request: ToolDispatchRequest,
+        name: String,
+    ): CallEffectClassification {
+        val references =
+            request.args["path"]?.let { listOf(it) } ?: (request.args["paths"] as? JsonArray).orEmpty()
+        val reads =
+            references.map { reference ->
+                fileFootprint(
+                    name,
+                    JsonObject(mapOf("path" to reference)),
+                    request.sessionId,
+                    readTool = true,
+                ).footprint
+            }
+        return CallEffectClassification(
+            OperationFootprint(
+                effects = reads.flatMap { it.effects }.toSet(),
+                undeterminedEffects =
+                    reads.flatMap { it.undeterminedEffects }.toSet() +
+                        OperationEffect.DEVICE_SYSTEM_MUTATION,
+            ),
+        )
+    }
+
     private fun classifyOther(
         request: ToolDispatchRequest,
         descriptor: ToolDescriptor,
@@ -140,24 +165,7 @@ class SessionToolEffectClassifier(
         val name = descriptor.name.value
         return when {
             descriptor.isDeviceFileHandoff() -> {
-                val references = (request.args["paths"] as? JsonArray).orEmpty()
-                val reads =
-                    references.map { reference ->
-                        fileFootprint(
-                            name,
-                            JsonObject(mapOf("path" to reference)),
-                            request.sessionId,
-                            readTool = true,
-                        ).footprint
-                    }
-                CallEffectClassification(
-                    OperationFootprint(
-                        effects = reads.flatMap { it.effects }.toSet(),
-                        undeterminedEffects =
-                            reads.flatMap { it.undeterminedEffects }.toSet() +
-                                OperationEffect.DEVICE_SYSTEM_MUTATION,
-                    ),
-                )
+                handoffEffects(request, name)
             }
 
             descriptor.origin is ToolOrigin.McpOrigin || descriptor.origin is ToolOrigin.A2aOrigin -> {
@@ -272,9 +280,6 @@ class SessionToolEffectClassifier(
         return CallEffectClassification(OperationFootprint(effects))
     }
 
-    private fun undetermined(effect: OperationEffect) =
-        CallEffectClassification(OperationFootprint(undeterminedEffects = setOf(effect)))
-
     /** The Shell lane: a command runs with the app's full reach; only the rm floor is determined. */
     private fun linuxClassification(
         args: JsonObject,
@@ -387,7 +392,7 @@ class SessionToolEffectClassifier(
                     "session_restore" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                     "settings_apply" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                     "device_open_settings" to OperationEffect.DEVICE_SYSTEM_MUTATION,
-                    "device_request_permission" to OperationEffect.DEVICE_SYSTEM_MUTATION,
+                    "hilex_request_permission" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                     "provider_setup" to OperationEffect.DEVICE_SYSTEM_MUTATION,
                 )
 
@@ -425,6 +430,9 @@ class SessionToolEffectClassifier(
         private val TARGET_KEYS: Set<String> = setOf("path", "destination")
     }
 }
+
+private fun undetermined(effect: OperationEffect) =
+    CallEffectClassification(OperationFootprint(undeterminedEffects = setOf(effect)))
 
 private fun fileReadEffect(inWorkspace: Boolean): OperationEffect =
     if (inWorkspace) OperationEffect.FILE_READ_WORKSPACE else OperationEffect.FILE_READ_EXTERNAL

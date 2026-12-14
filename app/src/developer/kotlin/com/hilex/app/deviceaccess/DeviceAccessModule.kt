@@ -67,12 +67,32 @@ internal object DeviceAccessModule {
         requestIntent: () -> Intent,
     ): PermissionFlow =
         when (grant) {
-            ShizukuGrant.NO_BINDER -> unavailable(PermissionRecovery.NO_BINDER)
-            ShizukuGrant.OLD_SERVICE -> unavailable(PermissionRecovery.OLD_SERVICE)
-            ShizukuGrant.BINDER_CHANGED -> unavailable(PermissionRecovery.BINDER_CHANGED)
-            ShizukuGrant.UNREADABLE -> unavailable(PermissionRecovery.UNREADABLE)
-            ShizukuGrant.GRANTED -> permissionGranted
-            ShizukuGrant.DENIED -> PermissionFlow.SettingsPage(requestIntent())
+            ShizukuGrant.NO_BINDER -> {
+                unavailable(PermissionRecovery.NO_BINDER)
+            }
+
+            ShizukuGrant.OLD_SERVICE -> {
+                unavailable(PermissionRecovery.OLD_SERVICE)
+            }
+
+            ShizukuGrant.BINDER_CHANGED -> {
+                unavailable(PermissionRecovery.BINDER_CHANGED)
+            }
+
+            ShizukuGrant.UNREADABLE -> {
+                unavailable(PermissionRecovery.UNREADABLE)
+            }
+
+            ShizukuGrant.GRANTED -> {
+                permissionGranted
+            }
+
+            ShizukuGrant.DENIED -> {
+                PermissionFlow.SettingsPage(
+                    requestIntent(),
+                    observePermission = ShizukuPermissionActivity.Companion::observe,
+                )
+            }
         }
 
     private fun unavailable(recovery: PermissionRecovery) =

@@ -111,11 +111,11 @@ class RegisteredToolModelSchemaDeviceTest {
             browser_tabs browser_open browser_search browser_navigate browser_history browser_reload
             browser_snapshot browser_find browser_wait browser_click browser_type browser_select browser_press
             browser_submit browser_scroll browser_screenshot browser_upload browser_download web_search
-            web_fetch http_fetch device_info device_open_url device_open_settings device_open_page
-            device_permission_status device_request_permission device_clipboard_read device_clipboard_write
-            device_share_text device_create_note device_share_files device_open_file device_notifications_query
-            device_prepare_calendar_event device_create_calendar_event device_create_reminder
-            device_list_reminders device_cancel_reminder documents_inspect documents_read documents_view
+            web_fetch http_fetch device_info device_open_url device_open_settings hilex_open_page
+            hilex_permission_status hilex_request_permission device_clipboard_read device_clipboard_write
+            device_share device_open_file device_notifications_query
+            device_prepare_calendar_event device_create_calendar_event hilex_create_reminder
+            hilex_list_reminders hilex_cancel_reminder documents_inspect documents_read documents_view
             documents_html_to_pdf documents_edit
             """,
         )

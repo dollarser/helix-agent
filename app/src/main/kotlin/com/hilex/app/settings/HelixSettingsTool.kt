@@ -34,7 +34,7 @@ internal object HelixSettingsTool {
             description =
                 "Inspect this session's saved mode/model/reasoning, up to 40 selectable chat models " +
                     "and device capability availability. Takes no arguments and changes nothing. " +
-                    "Use settings_apply for authorized future-input changes, or device_open_page for navigation. " +
+                    "Use settings_apply for authorized future-input changes, or hilex_open_page for navigation. " +
                     "Capability availability is not tool authorization. " +
                     "Missing permission requires user action.",
             inputSchema =
@@ -74,7 +74,7 @@ internal object HelixSettingsTool {
                 }
                 if (call.args.isNotEmpty()) {
                     return ToolExecutorResult.Failed(
-                        "settings_inspect takes no arguments; use settings_apply or device_open_page.",
+                        "settings_inspect takes no arguments; use settings_apply or hilex_open_page.",
                         sideEffectFree = true,
                     )
                 }
@@ -105,7 +105,7 @@ internal object HelixSettingsTool {
                     "Pro includes Linux and terminal tools, without granting permissions. " +
                     "Use tools_search for optional tools. Missing tools may not need Pro. " +
                     "DENIED/LOST requires user permission action; UNAVAILABLE means platform/build unavailable. " +
-                    "Use device_request_permission for a specific Android grant. " +
+                    "Use hilex_request_permission for a specific Android grant. " +
                     "Use provider_setup for a custom provider form or subscription sign-in. " +
                     "Have the user confirm in the system UI and check the resulting state. " +
                     "GRANTED is platform availability, not per-call scope authorization.",

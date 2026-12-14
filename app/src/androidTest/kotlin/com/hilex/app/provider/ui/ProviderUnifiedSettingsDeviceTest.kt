@@ -93,7 +93,10 @@ class ProviderUnifiedSettingsDeviceTest {
         compose.setContent {
             MaterialTheme {
                 val nav = rememberNavController()
-                DevicePageNavigation(nav, remember { NavigationDeparture() })
+                val app =
+                    androidx.test.core.app.ApplicationProvider
+                        .getApplicationContext<com.hilex.app.HelixApplication>()
+                DevicePageNavigation(nav, remember { NavigationDeparture() }, app.appContainer.chatService)
                 NavHost(nav, startDestination = "start") {
                     composable("start") { }
                     composable(

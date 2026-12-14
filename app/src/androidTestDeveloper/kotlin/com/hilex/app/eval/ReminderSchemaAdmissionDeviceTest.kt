@@ -34,7 +34,7 @@ class ReminderSchemaAdmissionDeviceTest {
                     .snapshot()
                     .single {
                         it.descriptor.name.value ==
-                            "device_cancel_reminder"
+                            "hilex_cancel_reminder"
                     }.descriptor
             val schema = ToolModelSchemaProjection.project(descriptor)
             val properties =

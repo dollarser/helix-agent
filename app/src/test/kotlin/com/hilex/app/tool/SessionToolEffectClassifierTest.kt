@@ -109,6 +109,15 @@ class SessionToolEffectClassifierTest {
         assertFalse(DeviceFileTools.descriptor(false).operationClass.isReviewModeAdmitted)
     }
 
+    @Test fun openReadsOneFileAndTextShareReadsNone() {
+        val classifier = SessionToolEffectClassifier { "scope:ws:project" }
+        val open = classifier.classify(request("""{"path":"scope:ws:project/a"}"""), DeviceFileTools.descriptor(true))
+        assertEquals(setOf(OperationEffect.FILE_READ_WORKSPACE), open.footprint.effects)
+        val text = classifier.classify(request("""{"text":"body"}"""), DeviceFileTools.descriptor(false))
+        assertTrue(text.footprint.effects.isEmpty())
+        assertEquals(setOf(OperationEffect.DEVICE_SYSTEM_MUTATION), text.footprint.undeterminedEffects)
+    }
+
     @Test fun sessionCreationAndDeliveryRemainNormalMutations() {
         val registry =
             com.hilex.tools.framework

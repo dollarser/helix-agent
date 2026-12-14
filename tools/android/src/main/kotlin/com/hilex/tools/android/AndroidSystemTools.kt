@@ -10,8 +10,6 @@ import kotlinx.serialization.json.buildJsonObject
 
 // Model-facing input bounds (defensive re-reads; the input schema already enforces these).
 internal const val MAX_URL: Int = 2048
-internal const val MAX_SHARE_TEXT: Int = 10_000
-internal const val MAX_SHARE_SUBJECT: Int = 512
 internal const val MAX_CLIPBOARD_WRITE: Int = 4_000
 
 // Model-visible error detail is bounded well below any port message length.
@@ -24,7 +22,6 @@ internal const val ANDROID_SYSTEM_REFUSED: String = "refused"
 internal const val ST_NO_HANDLER: String = "no-handler"
 internal const val ST_READ: String = "read"
 internal const val ST_WRITTEN: String = "written"
-internal const val ST_CHOOSER_OPENED: String = "chooser-opened"
 
 // ---------------------------------------------------------------------------
 // Small schema + argument helpers (internal, shared with the notifications/calendar tools),
@@ -107,10 +104,6 @@ internal fun bounded(detail: String): String {
 // ===========================================================================
 
 // ===========================================================================
-// device_share_text — share text via the system chooser (分享输入先预览)
-// ===========================================================================
-
-// ===========================================================================
 // Registration
 // ===========================================================================
 object AndroidSystemTools {
@@ -129,7 +122,5 @@ object AndroidSystemTools {
         AndroidOpenSettingsTool.register(registry, bridge)
         ClipboardReadTool.register(registry, bridge)
         ClipboardWriteTool.register(registry, bridge)
-        AndroidShareTool.register(registry, bridge)
-        DeviceCreateNoteTool.register(registry, bridge)
     }
 }

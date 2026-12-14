@@ -15,7 +15,7 @@ Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩�
 
 允许闭合代码白名单中的内置 METADATA 操作维护当前会话/Turn 的计划、Todo 或运行元数据；以可信来源、操作类别和当前绑定判定，不允许任意工具宣称 METADATA。用户文件、外部网络业务写入、安装和执行不借此豁免。
 
-内置 `settings_inspect` 只查询当前会话配置、可选模型与平台能力，归 READ_ONLY；不接受 action/page/配置写入参数。`settings_apply` 是正常授权的 LOCAL_MUTATION，仅改变后续输入默认值，不能改变当前 Turn、授予权限或切换安全 profile。页面导航统一由 `device_open_page` 请求，不借设置工具创建临时提案/确认弹窗。独立短工具名不因形式统一而强制增加命名空间。
+内置 `settings_inspect` 只查询当前会话配置、可选模型与平台能力，归 READ_ONLY；不接受 action/page/配置写入参数。`settings_apply` 是正常授权的 LOCAL_MUTATION，仅改变后续输入默认值，不能改变当前 Turn、授予权限或切换安全 profile。页面导航统一由 `hilex_open_page` 请求，不借设置工具创建临时提案/确认弹窗。独立短工具名不因形式统一而强制增加命名空间。
 
 `plan_submit` 成功时仅向模型返回 `planId`、`hash` 和 `state=READY`，模型结束本轮并等待用户审阅。提交审计保留计划 ID、版本和哈希。计划审阅固定计划版本与执行绑定，不一次性批准计划中所有工具。Act/Goal 执行仍由当前会话授权和精确审批决定。普通研究可以直接文本结束，不强制创建计划表单。
 
@@ -54,12 +54,16 @@ Chat/Plan 以只读研究和计划审阅为职责，不因会话审批预设扩�
 
 ## Decision history — 2026-10-21：设置职责拆分
 
-Owner 授权整理工具命名、参数和描述，并明确离散工具可以保留短名。移除旧设置提案与重复弹窗，查看、修改、页面导航分别使用 `settings_inspect`、`settings_apply`、`device_open_page`；修改继续正常授权，不增加 Plan/Chat 的写入能力。详见 [工具契约整理](../../development/tool-contracts.md)。
+Owner 授权整理工具命名、参数和描述，并明确离散工具可以保留短名。移除旧设置提案与重复弹窗，查看、修改、页面导航分别使用 `settings_inspect`、`settings_apply`、`hilex_open_page`；修改继续正常授权，不增加 Plan/Chat 的写入能力。详见 [工具契约整理](../../development/tool-contracts.md)。
 
 ## Decision history — 2026-11-22：区分系统授权与 Agent 规则导航
 
-`device_open_page` 用 `systemPermissions` 打开「授权管理」，用 `permissions` 打开「权限与安全」。前者引导用户完成 Android 或管理器的前台授权，后者显示 Agent 操作规则。导航回执只记录请求入队；授予状态以权限来源的实际回读为准。
+`hilex_open_page` 用 `systemPermissions` 打开「授权管理」，用 `permissions` 打开「权限与安全」。前者引导用户完成 Android 或管理器的前台授权，后者显示 Agent 操作规则。导航回执只记录请求入队；授予状态以权限来源的实际回读为准。
 
 ## Decision history — 2026-12-03：计划提交回执
 
 Gemini CLI 在计划获批后向模型返回执行提示及计划路径，取消时说明仍处于 Plan 模式，拒绝时返回审阅反馈。Codex 的 `update_plan` 用于进度更新，成功时只回复 `Plan updated`。两者的模型回执均省略版本。Helix 提交成功发生在用户审阅之前，用 `READY` 告知模型应等待；审批服务从持久化计划生成绑定，执行时复核批准版本与哈希，模型无需传回版本。[Gemini CLI `exit-plan-mode`](https://github.com/google-gemini/gemini-cli/blob/d2d10b90a3213704c77c31b58cbb5669cfdadecd/packages/core/src/tools/exit-plan-mode.ts#L192-L251) · [Codex `update_plan`](https://github.com/openai/codex/blob/3837981e8fa0e5d47553deaad61ae3b1711ea36b/codex-rs/core/src/tools/handlers/plan.rs#L21-L96)
+
+## Decision history — 2026-12-14 应用与系统工具分工
+
+应用导航与权限查询、请求使用 `hilex_*` 名称。分享文字和文件均保留设备外发审查，文件另核对每个读取范围。

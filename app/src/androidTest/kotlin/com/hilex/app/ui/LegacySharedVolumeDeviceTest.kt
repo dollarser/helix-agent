@@ -25,6 +25,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /** Fresh instrumentation process per host-supplied Android 10 grant or mount state. */
 class LegacySharedVolumeDeviceTest {
@@ -36,8 +38,8 @@ class LegacySharedVolumeDeviceTest {
         val phase = args.getString("legacyStoragePhase")
         assumeTrue(Build.VERSION.SDK_INT == 29 && phase in setOf("allow", "deny"))
         compose.resetDeterministicUiState()
-        assertEquals("not-granted", receipt("device_permission_status"))
-        assertEquals("request-launched", receipt("device_request_permission"))
+        assertEquals("not-granted", receipt("hilex_permission_status"))
+        val request = CompletableFuture.supplyAsync { receipt("hilex_request_permission") }
         val button = if (phase == "allow") "permission_allow_button" else "permission_deny_button"
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         compose.waitUntil(10_000) {
@@ -49,7 +51,9 @@ class LegacySharedVolumeDeviceTest {
             }
         }
         compose.waitUntil(10_000) { automation.rootInActiveWindow?.packageName == compose.activity.packageName }
-        assertEquals(if (phase == "allow") "granted" else "not-granted", receipt("device_permission_status"))
+        val expected = if (phase == "allow") "granted" else "not-granted"
+        assertEquals(expected, request.get(10, TimeUnit.SECONDS))
+        assertEquals(expected, receipt("hilex_permission_status"))
     }
 
     @RequiresStorageHostPhase
@@ -63,7 +67,7 @@ class LegacySharedVolumeDeviceTest {
         val marker = requireNotNull(args.getString("fixtureMarker"))
         assertEquals(phase != "revoked", access.isGranted())
         assertEquals(phase == "write", access.isWritable())
-        assertEquals(if (phase == "write") "granted" else "not-granted", receipt("device_permission_status"))
+        assertEquals(if (phase == "write") "granted" else "not-granted", receipt("hilex_permission_status"))
         if (phase == "revoked") {
             assertTrue(access.directories().isEmpty())
             assertFalse(manager.sources().any { it.scopeId == scope })

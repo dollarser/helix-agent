@@ -206,7 +206,7 @@ class ChatToolDeliveryFactsTest {
                 sideEffectFree = false,
                 requiresReview = true,
             )
-        val message = encoder.toolResultDraft(SettledCall("wire-call", "device_share_text", failure, "turn/local-call"))
+        val message = encoder.toolResultDraft(SettledCall("wire-call", "device_share", failure, "turn/local-call"))
         val content = Json.parseToJsonElement(message.content).jsonObject
         assertEquals("TIMEOUT", content.getValue("status").jsonPrimitive.content)
         assertEquals("false", content.getValue("sideEffectFree").jsonPrimitive.content)

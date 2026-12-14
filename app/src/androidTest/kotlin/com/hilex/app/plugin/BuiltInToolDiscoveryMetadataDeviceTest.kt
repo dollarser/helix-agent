@@ -27,8 +27,22 @@ class BuiltInToolDiscoveryMetadataDeviceTest {
         val categories = local.associate { it.name.value to it.discovery.category }
         assertEquals("files", categories["read"])
         assertEquals("knowledge", categories["knowledge_read"])
-        assertEquals("device", categories["device_create_reminder"])
+        assertEquals("device", categories["hilex_create_reminder"])
         assertEquals("goals", categories["goal_report"])
         assertEquals("tools", categories["tools_search"])
+        val info = local.single { it.name.value == "device_info" }
+        val share = local.single { it.name.value == "device_share" }
+        assertTrue(
+            com.hilex.app.mcp.ToolDiscoveryMetadata
+                .of(info)
+                .searchText
+                .contains("设备 信息"),
+        )
+        assertTrue(
+            com.hilex.app.mcp.ToolDiscoveryMetadata
+                .of(share)
+                .searchText
+                .contains("备忘录"),
+        )
     }
 }

@@ -199,7 +199,13 @@ internal class MobileScroll(
             }
         return if (action.status == AutomationActionStatus.SUCCEEDED) {
             steps++
-            if (until == null) receipt("step_completed") else null
+            if (until ==
+                null
+            ) {
+                receipt("step_completed")
+            } else {
+                awaitViewport(minOf(end, call.deadline, Instant.now().plusMillis(300)), steps) { fence(false) }
+            }
         } else {
             val outcome = action.toToolOutcome() as ToolExecutorResult.Failed
             if (outcome.requiresReview ||
@@ -326,6 +332,34 @@ internal class MobileScroll(
             }
     }
 }
+
+// ScrollView acknowledges before its animated viewport and accessibility tree change.
+// Only defer the next read. The observed tree still decides whether another step is allowed.
+private fun awaitViewport(
+    budget: Instant,
+    steps: Int,
+    stop: () -> ToolExecutorResult?,
+): ToolExecutorResult? =
+    try {
+        var stopped = stop()
+        while (stopped == null) {
+            val remaining =
+                java.time.Duration
+                    .between(Instant.now(), budget)
+                    .toMillis()
+            if (remaining <= 0) break
+            Thread.sleep(minOf(remaining, 25L))
+            stopped = stop()
+        }
+        stopped
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        ToolExecutorResult.CancelledWithEffectTruth(
+            "CANCELLED; steps=$steps; dispatch=sent; effect=partial",
+            false,
+            false,
+        )
+    }
 
 // Tokens rotate across reads. Pin the selected window and container ancestry, not the first list on each page.
 private fun ancestors(

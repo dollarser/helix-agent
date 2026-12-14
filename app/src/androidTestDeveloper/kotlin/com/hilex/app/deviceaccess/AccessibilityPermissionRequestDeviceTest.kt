@@ -26,13 +26,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 class AccessibilityPermissionRequestDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun resumedExecutorOpensAndroidSettingsWithoutChangingTheGrant() {
         compose.resetDeterministicUiState()
-        val app = compose.activity.applicationContext
+        val original = compose.activity
+        val app = original.applicationContext
         val ui =
             InstrumentationRegistry.getInstrumentation().getUiAutomation(
                 UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
@@ -65,20 +68,31 @@ class AccessibilityPermissionRequestDeviceTest {
                     override fun isCancelled() = false
                 },
             )
-        val result = executor.execute(call) as ToolExecutorResult.Completed
-        val receipt = result.output.jsonObject
-        val recovery = requireNotNull(route.recovery)
-        assertEquals("request-launched", receipt.getValue("status").jsonPrimitive.content)
-        assertEquals(recovery.reason, receipt.getValue("reason").jsonPrimitive.content)
-        assertEquals(recovery.userAction, receipt.getValue("userAction").jsonPrimitive.content)
+        val request = CompletableFuture.supplyAsync { executor.execute(call) }
         try {
             awaitPackage(ui, settings)
+            assertTrue(!request.isDone)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { original.recreate() }
+            compose.waitUntil(10_000) { original.isDestroyed }
+            awaitPackage(ui, settings)
+            assertTrue(!request.isDone)
         } finally {
             if (foregroundPackage(ui) == settings) {
                 assertTrue(ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
             }
         }
         awaitPackage(ui, app.packageName)
+        // Advance Compose frames while the recreated Activity restores its result launcher.
+        compose.waitUntil(10_000) { request.isDone }
+        val result = request.get(0, TimeUnit.SECONDS) as ToolExecutorResult.Completed
+        assertTrue(original !== compose.activity)
+        val receipt = result.output.jsonObject
+        val recovery = requireNotNull(route.recovery)
+        val expected = if (recovery.reason == "accessibility-enabled-not-connected") "granted" else "not-granted"
+        assertEquals(expected, receipt.getValue("status").jsonPrimitive.content)
+        assertEquals("settings-launched", receipt.getValue("dispatch").jsonPrimitive.content)
+        assertEquals(recovery.reason, receipt.getValue("reason").jsonPrimitive.content)
+        assertEquals(recovery.userAction, receipt.getValue("userAction").jsonPrimitive.content)
         assertEquals(before, grantState())
         assertTrue(SystemPermissionRequest(app).resolve("accessibility") is PermissionFlow.SettingsPage)
     }

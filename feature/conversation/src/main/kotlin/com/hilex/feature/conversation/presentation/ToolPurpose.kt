@@ -97,18 +97,16 @@ object ToolPurpose {
             "device_open_url" to R.string.tool_purpose_open_link,
             "device_clipboard_read" to R.string.tool_purpose_clipboard_read,
             "device_clipboard_write" to R.string.tool_purpose_clipboard_write,
-            "device_share_text" to R.string.tool_purpose_share_text,
-            "device_share_files" to R.string.tool_purpose_share_files,
-            "device_create_note" to R.string.tool_purpose_create_note,
+            "device_share" to R.string.tool_purpose_share,
             "device_open_file" to R.string.tool_purpose_open_file,
-            "device_open_page" to R.string.tool_purpose_open_page,
+            "hilex_open_page" to R.string.tool_purpose_open_page,
             "device_open_settings" to R.string.tool_purpose_open_settings,
             "device_prepare_calendar_event" to R.string.tool_purpose_prepare_calendar_event,
             "device_create_calendar_event" to R.string.tool_purpose_create_calendar_event,
-            "device_create_reminder" to R.string.tool_purpose_create_reminder,
-            "device_cancel_reminder" to R.string.tool_purpose_cancel_reminder,
+            "hilex_create_reminder" to R.string.tool_purpose_create_reminder,
+            "hilex_cancel_reminder" to R.string.tool_purpose_cancel_reminder,
             "device_notifications_query" to R.string.tool_purpose_inspect,
-            "device_list_reminders" to R.string.tool_purpose_inspect,
+            "hilex_list_reminders" to R.string.tool_purpose_inspect,
         )
 
     // Explicit product presentation identities; remote names never imply an operation.

@@ -387,7 +387,7 @@ internal fun HelixApp(container: AppContainer, floating: Boolean = false) {
     val direction = drawerDirection(androidx.compose.ui.platform.LocalLayoutDirection.current)
     ActiveConversationHost(floating) {
         com.hilex.app.ui
-            .DevicePageNavigation(navController, departure)
+            .DevicePageNavigation(navController, departure, container.chatService)
         com.hilex.app.ui
             .ForegroundPermissionRequests()
         com.hilex.app.reminder.ReminderNavigation(

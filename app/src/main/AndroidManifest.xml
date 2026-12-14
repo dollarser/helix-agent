@@ -79,6 +79,7 @@
             </intent-filter>
         </activity>
         <!-- Knowledge collection materializes temporary grants locally, never sends to a model. -->
+        <receiver android:name=".tool.ChooserReceiver" android:exported="false" />
         <receiver android:name=".reminder.ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -85,7 +85,23 @@ class LunaPixelCapabilityDeviceTest {
             }
             return results.all { it }
         }
+        return probeResponses(wire, first)
+    }
+
+    private suspend fun probeResponses(
+        wire: BuiltInAccountWire,
+        first: List<String>,
+    ): Boolean {
         val responses = model == BuiltInModel.SOL_MODEL_ID
+        if (InstrumentationRegistry.getArguments().getString("toolPixels") == "true") {
+            require(responses)
+            val direct = probe(wire, "direct", first, responses)
+            val text = probe(wire, "tool-text", null, responses)
+            val textArray = probe(wire, "tool-text-array", null, responses)
+            val image = probe(wire, "tool-image", first, responses)
+            val automatic = probe(wire, "tool-auto", first, responses)
+            return direct && text && textArray && image && automatic
+        }
         val a = probe(wire, "a", first, responses)
         val b = probe(wire, "b", first.drop(1) + first.first(), responses)
         val control = probe(wire, "control", null, responses)
@@ -132,7 +148,7 @@ class LunaPixelCapabilityDeviceTest {
                     "POST",
                     if (responses) BuiltInModel.RESPONSES_URL else BuiltInModel.GENERATION_URL,
                     mapOf("Content-Type" to "application/json"),
-                    requestBody(expected, responses, format).toString().toByteArray(),
+                    probeBody(label, expected, responses, format).toString().toByteArray(),
                 ),
             )
         val text = responseText(data, responses)?.trim()
@@ -184,6 +200,56 @@ class LunaPixelCapabilityDeviceTest {
                 ?.jsonPrimitive
                 ?.content
         }
+
+    private fun probeBody(
+        label: String,
+        expected: List<String>?,
+        responses: Boolean,
+        format: String,
+    ): JsonObject {
+        val body = requestBody(expected, responses, format)
+        if (!label.startsWith("tool-")) return body
+        val input = requestBody(null, true, format).getValue("input").jsonArray
+        val call =
+            buildJsonObject {
+                put("type", "function_call")
+                put("name", "read_grid")
+                put("call_id", "call_grid")
+                put("arguments", "{}")
+            }
+        val result =
+            buildJsonObject {
+                put("type", "function_call_output")
+                put("call_id", "call_grid")
+                if (label == "tool-text") {
+                    put("output", "Grid result")
+                } else {
+                    val text =
+                        buildJsonObject {
+                            put("type", "input_text")
+                            put("text", "Grid result")
+                        }
+                    val image =
+                        expected?.let {
+                            val message =
+                                body
+                                    .getValue("input")
+                                    .jsonArray
+                                    .single()
+                                    .jsonObject
+                            val part =
+                                message
+                                    .getValue("content")
+                                    .jsonArray
+                                    .last()
+                                    .jsonObject
+                            if (label == "tool-auto") JsonObject(part + ("detail" to JsonPrimitive("auto"))) else part
+                        }
+                    put("output", JsonArray(listOfNotNull(text, image)))
+                }
+            }
+        return JsonObject(body + ("input" to JsonArray(input + call + result)))
+    }
 
     private fun requestBody(
         expected: List<String>?,

@@ -8,6 +8,17 @@ import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
 import com.hilex.extensions.mobileuse.automation.ExternalNavigation
 import com.hilex.extensions.mobileuse.automation.ExternalNavigationReceipt
 
+internal fun observedLaunchDisplay(
+    before: Set<VisualTask>,
+    current: Set<VisualTask>,
+    matchesHandler: (VisualTask) -> Boolean,
+): Int? =
+    (current - before)
+        .filter(matchesHandler)
+        .map { it.displayId }
+        .distinct()
+        .singleOrNull()
+
 internal class PrivilegedDeviceLaunch(
     private val screen: ShizukuHierarchy,
     private val packageManager: PackageManager,
@@ -32,7 +43,7 @@ internal class PrivilegedDeviceLaunch(
         if (!request.background.allowMoveFromMain && screen.visibleOnMain(external.handler.packageName)) {
             return AutomationActionStatus.MAIN_DISPLAY_IN_USE to null
         }
-        val before = handlerTasks(display, external.handler)
+        val before = displayTasks(display)
         val stillAllowed = { allowed() && screen.backgroundValid() }
         val result =
             if (screen.backgroundValid()) {
@@ -60,17 +71,17 @@ internal class PrivilegedDeviceLaunch(
         val until = SystemClock.uptimeMillis() + 1200
         var observed: Int? = null
         while (observed == null && stillAllowed() && SystemClock.uptimeMillis() < until) {
-            val current = handlerTasks(display, handler) ?: break
-            observed = (current - before).map { it.displayId }.distinct().singleOrNull()
+            val current = displayTasks(display) ?: break
+            observed = observedLaunchDisplay(before, current) { it.component == handler }
             if (observed == null) SystemClock.sleep(80)
         }
         return observed
     }
 
     @Suppress("TooGenericExceptionCaught") // An unavailable readback leaves placement unknown.
-    private fun handlerTasks(display: Int, handler: ComponentName): Set<VisualTask>? =
+    private fun displayTasks(display: Int): Set<VisualTask>? =
         try {
-            (visibleDisplayTasks(display) + visibleDisplayTasks(0)).filter { it.component == handler }.toSet()
+            (visibleDisplayTasks(display) + visibleDisplayTasks(0)).toSet()
         } catch (_: Exception) {
             null
         }
@@ -82,7 +93,7 @@ internal class PrivilegedDeviceLaunch(
         if (request.background == null) return launchPackage(request)
         val display = screen.displayId
         val handler = packageManager.getLaunchIntentForPackage(requireNotNull(request.launchPackage))?.component
-        val before = handler?.let { handlerTasks(display, it) }
+        val before = handler?.let { displayTasks(display) }
         val status = launchPackage(request)
         if (status == AutomationActionStatus.SUCCEEDED.name) {
             val stillAllowed = { allowed() && screen.backgroundValid() }

@@ -23,9 +23,7 @@ import org.junit.runner.RunWith
  *   with no visible Activity, and API 29+ redacts `getPrimaryClip` for a non-foreground app, so an
  *   on-device read-back would be flaky by construction.)
  * - `device_open_url` builds the REAL `ACTION_VIEW` intent (correct data + `CATEGORY_BROWSABLE`)
- *   and launches it, but REFUSES every non-http(s) scheme WITHOUT building/launching any intent;
- * - `device_share_text` builds the REAL `ACTION_CHOOSER` wrapping an `ACTION_SEND` carrying the share
- *   text (and subject), never picking a target app.
+ *   and launches it, but REFUSES every non-http(s) scheme WITHOUT building/launching any intent.
  *
  * The [ForegroundProbe] and [IntentLauncher] are injected so the test asserts the real intent
  * content and the real clipboard behaviour WITHOUT actually launching another app or depending on
@@ -131,34 +129,6 @@ class AndroidSystemBridgeDeviceTest {
         assertTrue("the launcher must receive an app-details intent", intent != null)
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent!!.action)
         assertEquals("package:com.example.app", intent.dataString)
-    }
-
-    // ── device_share_text: real ACTION_CHOOSER wrapping ACTION_SEND ────────────────────────────
-
-    @Test
-    fun shareBuildsAChooserWrappingActionSendWithTheTextAndSubject() {
-        val out = bridge.share("hello world", "greeting")
-        assertEquals(ShareStatus.CHOOSER_OPENED, out.status)
-        val chooser = launcher.lastIntent
-        assertTrue("the launcher must be invoked for a share", chooser != null)
-        assertEquals(Intent.ACTION_CHOOSER, chooser!!.action)
-
-        @Suppress("DEPRECATION") // single-arg getParcelableExtra is the API-29-compatible read
-        val inner = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        assertTrue("the chooser must wrap a send intent", inner != null)
-        assertEquals(Intent.ACTION_SEND, inner!!.action)
-        assertEquals("text/plain", inner.type)
-        assertEquals("hello world", inner.getStringExtra(Intent.EXTRA_TEXT))
-        assertEquals("greeting", inner.getStringExtra(Intent.EXTRA_SUBJECT))
-    }
-
-    @Test
-    fun shareOmitsTheSubjectExtraWhenBlank() {
-        bridge.share("hello world", "")
-        @Suppress("DEPRECATION")
-        val inner = launcher.lastIntent!!.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
-        assertEquals("hello world", inner.getStringExtra(Intent.EXTRA_TEXT))
-        assertNull("a blank subject must not be sent as an extra", inner.getStringExtra(Intent.EXTRA_SUBJECT))
     }
 
     // ── the real production foreground probe runs on-device without throwing ──────────────

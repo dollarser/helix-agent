@@ -10,11 +10,8 @@ package com.hilex.tools.android
  *
  * The security controls live in the impl, not the port (roadmap HXA-064, doc 09): `device_open_url`
  * only opens (http/https → the OS picks the handler, never an auto-follow into a new app — §5.3);
- * `device_clipboard_read` / `device_clipboard_write` are refused unless the app is visible-foreground; and
- * `device_share_text` only builds + launches the ACTION_SEND chooser — the "preview first" of the share
- * input is the L2 approval card, which renders the full canonical arguments (the share text) before
- * the user approves (doc 02 §5.4). The port never throws for a page or system condition (only for a
- * genuine programming error).
+ * `device_clipboard_read` / `device_clipboard_write` are refused unless the app is visible-foreground.
+ * The port reports system conditions as outcomes and throws only for programming errors.
  */
 interface AndroidSystemBridge {
     /** Opens [url] in the device's system handler (doc 09: `device_open_url` 只打开; http/https only). */
@@ -42,15 +39,6 @@ interface AndroidSystemBridge {
 
     /** Writes [text] to the system clipboard (roadmap HXA-064: gated by visible-foreground). */
     fun clipboardWrite(text: String): ClipboardWriteOutcome
-
-    /**
-     * Shares [text] (optional [subject]) through the system chooser (doc 09: `device_share_text`). The
-     * share input is previewed by the L2 approval card before the user approves.
-     */
-    fun share(
-        text: String,
-        subject: String,
-    ): ShareOutcome
 }
 
 /**
@@ -110,16 +98,5 @@ enum class ClipboardWriteStatus { WRITTEN, REFUSED, ERROR }
 data class ClipboardWriteOutcome(
     val status: ClipboardWriteStatus,
     val length: Int,
-    val reason: String,
-)
-
-enum class ShareStatus { CHOOSER_OPENED, NO_HANDLER, ERROR }
-
-/**
- * Outcome of [AndroidSystemBridge.share]. [reason] is a stable note (`no app to share to`) or an
- * error note; "" for a launched share.
- */
-data class ShareOutcome(
-    val status: ShareStatus,
     val reason: String,
 )

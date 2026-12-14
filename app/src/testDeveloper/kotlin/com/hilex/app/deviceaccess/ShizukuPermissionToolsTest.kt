@@ -21,7 +21,7 @@ import org.junit.Test
 import java.time.Instant
 
 class ShizukuPermissionToolsTest {
-    @Test fun confirmedDenialIsRequestable() = checkTools(ShizukuGrant.DENIED, "not-granted", "request-launched")
+    @Test fun confirmedDenialIsRequestable() = checkTools(ShizukuGrant.DENIED, "not-granted", "not-granted")
 
     @Test fun grantedSkipsRequest() = checkTools(ShizukuGrant.GRANTED, "granted", "already-granted")
 
@@ -42,22 +42,37 @@ class ShizukuPermissionToolsTest {
         requestStatus: String,
         reason: String? = null,
     ) {
+        var callback: (() -> Unit)? = null
+
         fun resolve(name: String): PermissionFlow {
             assertEquals("shizuku", name)
-            return DeviceAccessModule.shizukuPermissionFlow(grant) { Intent() }
+            val flow = DeviceAccessModule.shizukuPermissionFlow(grant) { Intent() }
+            return if (flow is PermissionFlow.SettingsPage) {
+                flow.copy(observePermission = { _, complete ->
+                    callback = complete
+                    val remove = { callback = null }
+                    remove
+                })
+            } else {
+                flow
+            }
         }
         val host = PermissionRequestHost()
         var launches = 0
-        host.attach {
-            assertTrue(it is PermissionFlow.SettingsPage)
+        host.attach { flow, _ ->
+            assertTrue(flow is PermissionFlow.SettingsPage)
+            requireNotNull(callback).invoke()
             launches++
             PermissionRequestStatus.REQUESTED
         }
         val query = DevicePermissionStatusTool.executor(::resolve)
-        val request = DevicePermissionTool.executor { name, call -> host.dispatch(resolve(name), call) }
+        val request =
+            DevicePermissionTool.executor { name, call -> host.dispatch(resolve(name), call) { resolve(name) } }
         assertOutcome(reason, queryStatus, query.execute(call(DevicePermissionStatusTool.NAME)))
         assertEquals(0, launches)
-        assertOutcome(reason, requestStatus, request.execute(call(DevicePermissionTool.NAME)))
+        val result = request.execute(call(DevicePermissionTool.NAME))
+        assertOutcome(reason, requestStatus, result, grant == ShizukuGrant.DENIED)
+        assertEquals(null, callback)
         assertEquals(if (grant == ShizukuGrant.DENIED) 1 else 0, launches)
     }
 
@@ -65,8 +80,13 @@ class ShizukuPermissionToolsTest {
         reason: String?,
         status: String,
         result: ToolExecutorResult,
+        launched: Boolean = false,
     ) {
-        val output = buildJsonObject { put("status", status) }
+        val output =
+            buildJsonObject {
+                put("status", status)
+                if (launched) put("dispatch", "request-launched")
+            }
         if (reason != null) {
             val failure = (result as ToolExecutorResult.FailedWithOutput).output.jsonObject
             assertEquals(status, failure.getValue("status").jsonPrimitive.content)

@@ -13,7 +13,7 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
 
 internal object DevicePermissionStatusTool {
-    const val NAME = "device_permission_status"
+    const val NAME = "hilex_permission_status"
 
     private enum class Status(
         val wire: String,
@@ -58,38 +58,46 @@ internal object DevicePermissionStatusTool {
     )
 
     fun executor(resolve: (String) -> PermissionFlow) =
-        DevicePermissionTool.executor { name, _ ->
-            val flow =
-                try {
-                    resolve(name)
-                } catch (_: SecurityException) {
-                    null
-                } catch (_: PackageManager.NameNotFoundException) {
-                    null
-                }
-            val status =
-                when (flow) {
-                    null -> {
-                        Status.UNAVAILABLE
-                    }
-
-                    is PermissionFlow.Runtime, is PermissionFlow.SettingsPage -> {
-                        Status.NOT_GRANTED
-                    }
-
-                    is PermissionFlow.NoLaunch -> {
-                        when (flow.status) {
-                            PermissionRequestStatus.GRANTED -> Status.GRANTED
-                            PermissionRequestStatus.UNSUPPORTED -> Status.UNSUPPORTED
-                            else -> Status.UNAVAILABLE
-                        }
-                    }
-                }
-            val output = DevicePermissionTool.receipt(status.wire, flow?.recovery)
-            if (status == Status.UNAVAILABLE) {
-                ToolExecutorResult.FailedWithOutput(output)
-            } else {
-                ToolExecutorResult.Completed(output)
-            }
+        DevicePermissionTool.executor(readOnly = true) { name, _ ->
+            observed(resolveSafely { resolve(name) })
         }
+
+    fun resolveSafely(resolve: () -> PermissionFlow): PermissionFlow =
+        try {
+            resolve()
+        } catch (_: SecurityException) {
+            PermissionFlow.NoLaunch(PermissionRequestStatus.UNAVAILABLE)
+        } catch (_: PackageManager.NameNotFoundException) {
+            PermissionFlow.NoLaunch(PermissionRequestStatus.UNAVAILABLE)
+        }
+
+    fun observed(
+        flow: PermissionFlow,
+        dispatch: String? = null,
+    ): ToolExecutorResult {
+        val status =
+            when (flow) {
+                is PermissionFlow.Runtime -> {
+                    Status.NOT_GRANTED
+                }
+
+                is PermissionFlow.SettingsPage -> {
+                    if (flow.recovery == PermissionRecovery.DISCONNECTED) Status.GRANTED else Status.NOT_GRANTED
+                }
+
+                is PermissionFlow.NoLaunch -> {
+                    when (flow.status) {
+                        PermissionRequestStatus.GRANTED -> Status.GRANTED
+                        PermissionRequestStatus.UNSUPPORTED -> Status.UNSUPPORTED
+                        else -> Status.UNAVAILABLE
+                    }
+                }
+            }
+        val output = DevicePermissionTool.receipt(status.wire, flow.recovery, dispatch)
+        return if (status == Status.UNAVAILABLE) {
+            ToolExecutorResult.FailedWithOutput(output)
+        } else {
+            ToolExecutorResult.Completed(output)
+        }
+    }
 }

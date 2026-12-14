@@ -2,12 +2,18 @@ package com.hilex.app.tool
 
 import android.content.Context
 import com.hilex.app.ui.requestSystemPermission
+import com.hilex.core.model.ExecutionTargetType
 import com.hilex.core.model.ToolName
-import com.hilex.tools.android.AndroidShareTool
+import com.hilex.core.model.ToolOperationClass
+import com.hilex.core.model.ToolVersion
 import com.hilex.tools.framework.ExecutableToolCall
+import com.hilex.tools.framework.Idempotency
+import com.hilex.tools.framework.ToolDeadlineEffects
+import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolDiscoveryHints
 import com.hilex.tools.framework.ToolExecutor
 import com.hilex.tools.framework.ToolExecutorResult
+import com.hilex.tools.framework.ToolOrigin
 import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.withModelInputShape
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +22,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 internal enum class PermissionRequestStatus(
     val wire: String,
@@ -41,51 +48,62 @@ internal enum class PermissionRecovery(
 }
 
 internal object DevicePermissionTool {
-    const val NAME = "device_request_permission"
+    const val NAME = "hilex_request_permission"
 
     fun descriptor() =
-        AndroidShareTool
-            .descriptor()
-            .copy(
-                name = ToolName(NAME),
-                description =
-                    "Request one Android permission for Helix: accessibility, shizuku, overlay, allFiles, " +
-                        "notifications, notificationListener, calendar, batteryOptimization, " +
-                        "exactAlarm, or an installed " +
-                        "android.permission.* dangerous permission. allFiles requests " +
-                        "shared-storage read/write access. " +
-                        "Requires visible Helix. Only the user can grant; " +
-                        "request-launched means submitted, not that a prompt appeared or access " +
-                        "was granted. Never click " +
-                        "grant or change settings. Stop after submission; check later with " +
-                        "device_permission_status. " +
-                        "Retry only on a new explicit user request. Root, ADB, app visibility and file-location " +
-                        "scopes are not Android permission prompts. Use this tool directly for an " +
-                        "explicit Shizuku or " +
-                        "accessibility permission request; no mobile automation backend is required.",
-                inputSchema =
-                    singleField(
-                        "permission",
-                        buildJsonObject {
-                            put("type", "string")
-                            put(
-                                "description",
-                                "Use notifications to post Helix's own notifications or reminders. " +
-                                    "Use notificationListener to read notifications from other apps. " +
-                                    "These grants are independent. Select both only if both " +
-                                    "capabilities are requested.",
-                            )
-                            put("minLength", 1)
-                            put("maxLength", 160)
-                        },
-                    ),
-                outputSchema = receiptSchema(PermissionRequestStatus.entries.map { it.wire }),
-                discovery =
-                    ToolDiscoveryHints(
-                        category = "device",
-                        keywords = setOf("permission", "accessibility", "settings"),
-                    ),
-            ).withModelInputShape(fieldDescriptions = true)
+        ToolDescriptor(
+            version = ToolVersion(1),
+            operationClass = ToolOperationClass.EXTERNAL_ACTION,
+            timeout = 30.seconds,
+            maxOutputBytes = 4096,
+            requiredCapabilities = emptySet(),
+            idempotency = Idempotency.NON_IDEMPOTENT,
+            executionTarget = ExecutionTargetType.LOCAL_ANDROID,
+            origin = ToolOrigin.BuiltInOrigin,
+            name = ToolName(NAME),
+            description =
+                "Request one Android permission for Helix: accessibility, shizuku, overlay, allFiles, " +
+                    "notifications, notificationListener, calendar, batteryOptimization, " +
+                    "exactAlarm, or an installed " +
+                    "android.permission.* dangerous permission. allFiles requests " +
+                    "shared-storage read/write access. " +
+                    "An existing grant returns immediately. Otherwise visible Helix is required. Waits for " +
+                    "the user's return or permission callback and rechecks the grant. Dispatch alone is not " +
+                    "a grant. Never click grant or change settings. If interrupted, check hilex_permission_status. " +
+                    "Retry only on a new explicit user request. Root, ADB, app visibility and file-location " +
+                    "scopes are not Android permission prompts. Use this tool directly for an " +
+                    "explicit Shizuku or " +
+                    "accessibility permission request; no mobile automation backend is required.",
+            inputSchema =
+                singleField(
+                    "permission",
+                    buildJsonObject {
+                        put("type", "string")
+                        put(
+                            "description",
+                            "Use notifications to post Helix's own notifications or reminders. " +
+                                "Use notificationListener to read notifications from other apps. " +
+                                "These grants are independent. Select both only if both " +
+                                "capabilities are requested.",
+                        )
+                        put("minLength", 1)
+                        put("maxLength", 160)
+                    },
+                ),
+            outputSchema =
+                receiptSchema(
+                    PermissionRequestStatus.entries
+                        .filterNot { it == PermissionRequestStatus.REQUESTED }
+                        .map { it.wire } +
+                        listOf("granted", "not-granted"),
+                    includeDispatch = true,
+                ),
+            discovery =
+                ToolDiscoveryHints(
+                    category = "device",
+                    keywords = setOf("permission", "accessibility", "settings"),
+                ),
+        ).withModelInputShape(fieldDescriptions = true)
 
     fun singleField(
         name: String,
@@ -97,30 +115,44 @@ internal object DevicePermissionTool {
         put("additionalProperties", false)
     }
 
-    fun receiptSchema(statuses: List<String>) =
-        buildJsonObject {
-            put("type", "object")
-            put(
-                "properties",
-                buildJsonObject {
+    fun receiptSchema(
+        statuses: List<String>,
+        includeDispatch: Boolean = false,
+    ) = buildJsonObject {
+        put("type", "object")
+        put(
+            "properties",
+            buildJsonObject {
+                put(
+                    "status",
+                    buildJsonObject {
+                        put("type", "string")
+                        put("enum", JsonArray(statuses.map { JsonPrimitive(it) }))
+                    },
+                )
+                if (includeDispatch) {
                     put(
-                        "status",
+                        "dispatch",
                         buildJsonObject {
                             put("type", "string")
-                            put("enum", JsonArray(statuses.map { JsonPrimitive(it) }))
+                            val modes = listOf("request-launched", "settings-launched")
+                            put("enum", JsonArray(modes.map { JsonPrimitive(it) }))
                         },
                     )
-                    for (field in listOf("reason", "userAction")) put(field, buildJsonObject { put("type", "string") })
-                },
-            )
-            put("required", JsonArray(listOf(JsonPrimitive("status"))))
-            put("additionalProperties", false)
-        }
+                }
+                for (field in listOf("reason", "userAction")) put(field, buildJsonObject { put("type", "string") })
+            },
+        )
+        put("required", JsonArray(listOf(JsonPrimitive("status"))))
+        put("additionalProperties", false)
+    }
 
     fun receipt(
         status: String,
         recovery: PermissionRecovery?,
+        dispatch: String? = null,
     ) = buildJsonObject {
+        if (dispatch != null) put("dispatch", dispatch)
         put("status", status)
         if (recovery != null) {
             put("reason", recovery.reason)
@@ -128,8 +160,18 @@ internal object DevicePermissionTool {
         }
     }
 
-    fun executor(request: (String, ExecutableToolCall) -> ToolExecutorResult): ToolExecutor =
+    fun executor(
+        readOnly: Boolean = false,
+        request: (String, ExecutableToolCall) -> ToolExecutorResult,
+    ): ToolExecutor =
         object : ToolExecutor {
+            override val supportsCooperativeCancellation = true
+            override val deadlineEffects =
+                ToolDeadlineEffects(
+                    "Permission operation timed out before any prompt was launched.",
+                    if (readOnly) null else "Dispatch possible. Check hilex_permission_status; do not replay.",
+                )
+
             override fun execute(call: ExecutableToolCall): ToolExecutorResult {
                 stopBeforeLaunch(call)?.let { return it }
                 val name = (call.args["permission"] as? JsonPrimitive)?.takeIf { it.isString }?.content
@@ -167,7 +209,8 @@ internal object DevicePermissionTool {
     ): ToolExecutorResult {
         val output = receipt(status.wire, recovery)
         return when (status) {
-            PermissionRequestStatus.REQUESTED, PermissionRequestStatus.GRANTED -> ToolExecutorResult.Completed(output)
+            PermissionRequestStatus.GRANTED -> ToolExecutorResult.Completed(output)
+            PermissionRequestStatus.REQUESTED -> error("Dispatch is not a terminal permission result")
             else -> ToolExecutorResult.FailedWithOutput(output)
         }
     }

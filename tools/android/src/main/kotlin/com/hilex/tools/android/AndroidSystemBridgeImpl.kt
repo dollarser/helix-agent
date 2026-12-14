@@ -23,8 +23,6 @@ import java.net.URISyntaxException
  *   a fake success.
  * - [clipboardRead] / [clipboardWrite] refuse unless [foregroundProbe] reports this app is the
  *   visible-foreground app (doc 09: clipboard read/write 按可见前台限制).
- * - [share] only builds + launches an `ACTION_SEND` chooser — Helix never picks a target app; the
- *   user always chooses. The share text is previewed by the L2 approval card before the user approves.
  *
  * The port never throws for a page/system condition; a genuine failure is a stable ERROR outcome.
  *
@@ -159,26 +157,6 @@ class AndroidSystemBridgeImpl(
             ClipboardWriteOutcome(ClipboardWriteStatus.WRITTEN, text.length, "")
         } catch (e: Exception) {
             ClipboardWriteOutcome(ClipboardWriteStatus.ERROR, 0, "clipboard write failed")
-        }
-    }
-
-    override fun share(
-        text: String,
-        subject: String,
-    ): ShareOutcome {
-        val send =
-            Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-                if (subject.isNotBlank()) {
-                    putExtra(Intent.EXTRA_SUBJECT, subject)
-                }
-            }
-        val chooser = Intent.createChooser(send, null)
-        return when (launcher.launch(chooser)) {
-            LaunchResult.LAUNCHED -> ShareOutcome(ShareStatus.CHOOSER_OPENED, "")
-            LaunchResult.NO_HANDLER -> ShareOutcome(ShareStatus.NO_HANDLER, "no app to share to")
-            LaunchResult.ERROR -> ShareOutcome(ShareStatus.ERROR, "share failed")
         }
     }
 }

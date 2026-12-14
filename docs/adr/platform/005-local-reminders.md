@@ -11,7 +11,7 @@ Deciders: Project owner（知识库后继续备忘/任务提醒）；实现 Agen
 
 ## Decision
 
-- 本机 Agent 工具统一使用 `device.*`。Owner 授权参考 WorkBuddy 迁移且不兼容旧工具；个人通知提醒提供 `device_create_reminder/list_reminders/cancel_reminder`，不是系统 Clock 的响铃闹钟。创建只接受明确未来时间及 UTC offset，一次性近似通知，不从工具描述、外部文本或 ASR partial 获得授权；进入普通 Dispatcher/Policy/Approval 链路后复用本服务。当前工具不替换原有手动编辑与重复提醒能力。
+- 本机 Agent 工具统一使用 `device.*`。Owner 授权参考 WorkBuddy 迁移且不兼容旧工具；个人通知提醒提供 `hilex_create_reminder/list_reminders/cancel_reminder`，不是系统 Clock 的响铃闹钟。创建只接受明确未来时间及 UTC offset，一次性近似通知，不从工具描述、外部文本或 ASR partial 获得授权；进入普通 Dispatcher/Policy/Approval 链路后复用本服务。当前工具不替换原有手动编辑与重复提醒能力。
 - 查询最多返回 50 个活动定时条目及实际 scheduling 状态，返回 `hasMore`，更多条目通过现有提醒页查看。取消必须在同一会话先查询准确 ID；服务在同一 mutation 边界重检活动状态后，先保存 CANCELLED 再撤销投影。进程恢复后必须重新查询；查询快照不是持久授权，不改写旧审计或重放调用。创建身份绑定原会话、Turn、调用 ID，重复执行不会分配第二条身份；失败后需核对实际持久状态，不能把异常视为回滚或自动重试。
 - 独立备忘/提醒页面与 `reminders.db` Room 持久领域，不把个人条目伪装成已有 Turn/Goal。纯备忘无需时间；定时条目保存原始本地日期、IANA 固定时区、一次/每日/每周/每月规则及下一发生时间。指定时区不跟随设备旅行变化；月末按原始锚点截到短月份月末，后续恢复原日；DST 缺口向后平移，重叠用较早偏移。界面展示实际偏移及重复含义，明确保存才创建。可选自然语言起草同样必须经用户核对与保存，知识库文本或模型提案不能授权创建任务。
 - 自然语言入口只处理用户本次描述，用户选择既有 API/设备内模型并确认内容去向，发送描述、固定参照时间和时区；不读取/上传提醒库、聊天或知识库，不使用订阅 CLI。确认绑定 Provider 配置与目标，执行前变更使请求失效。模型无工具能力，只能返回严格有界的提案或澄清问题；缺少准确时间、含糊时段、不支持的重复不能静默补成可执行安排。提案仅有现有规则字段；拒绝未知字段、错误类型、过去时间、无效时区以及 NLP 阶段含糊的 DST 缺口/重叠。用户仍可在原有编辑页手动选择并核对现有日历解析规则。
@@ -68,3 +68,7 @@ Owner 要求超出当前确认式自然语言提案的解析、复杂重复、TT
 
 - 2026-12-03：提醒工具按同会话查询得到的 ID 取消当前活动条目，包括查询后已编辑的条目。工具输入、输出均不暴露修订号。该交互参考 [Claude Code 定时任务](https://code.claude.com/docs/en/scheduled-tasks) 的 `CronList` / `CronDelete`（按 ID 取消）；Android 通知调度和编辑冲突检测继续使用内部修订。
 - 2026-12-03：编辑页取消也按已打开的 ID 停止当前活动提醒；其他入口编辑后无需重新打开即可停止。Claude Code 的 `CronDelete` 按任务 ID 取消，Android WorkManager 也提供按工作 ID 取消的接口。Helix 保留自己的 Room 终态回执、投影恢复和保存/完成版本检查。[Claude Code 定时任务](https://code.claude.com/docs/en/scheduled-tasks) · [Android 管理工作](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/manage-work)
+
+## Decision history — 2026-12-14 应用与系统工具分工
+
+应用内提醒统一为 `hilex_create_reminder`、`hilex_list_reminders` 和 `hilex_cancel_reminder`。分别报告持久化与系统调度或清理结果，调度不证明送达。

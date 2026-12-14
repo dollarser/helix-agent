@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
+        <activity android:name="com.hilex.app.eval.SearchAndFilesActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity android:name="com.hilex.app.eval.EditableHintFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <activity android:name="com.hilex.app.eval.RecordIdentityFixtureActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <provider android:name="com.hilex.app.eval.RecordIdentityFixtureActivity$StateProvider" android:authorities="${applicationId}.record-identity" android:exported="true" />

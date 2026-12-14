@@ -28,6 +28,7 @@ internal sealed interface PermissionFlow {
     data class SettingsPage(
         val intent: Intent,
         val fallback: Intent? = null,
+        val observePermission: ((Intent, () -> Unit) -> (() -> Unit))? = null,
         override val recovery: PermissionRecovery? = null,
     ) : PermissionFlow {
         fun launch(start: (Intent) -> Unit): PermissionRequestStatus {
