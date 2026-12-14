@@ -15,6 +15,19 @@ class SnapshotBinderTest {
 
     private fun strOrNull(v: String?): String = if (v == null) "null" else "\"$v\""
 
+    @Test
+    fun routingChangesFingerprintAndRequiresBoolean() {
+        val raw = payload(node(0, href = "/page"))
+        val routed = raw.replace("\"routeInTab\":false", "\"routeInTab\":true")
+
+        fun fingerprint(value: String) = (bind(value) as SnapshotResult.Success).snapshot.fingerprint
+        assertTrue(fingerprint(raw) != fingerprint(routed))
+        assertEquals(
+            SnapshotResult.Failed(SnapshotFailure.MALFORMED_RESULT),
+            bind(raw.replace("\"routeInTab\":false", "\"routeInTab\":1")),
+        )
+    }
+
     private fun node(
         i: Int,
         tag: String = "a",
@@ -27,7 +40,8 @@ class SnapshotBinderTest {
         val v = strOrNull(value)
         val h = strOrNull(href)
         val n = strOrNull(name)
-        return """{"i":$i,"tag":"$tag","role":"$role","text":"$text","value":$v,"href":$h,"name":$n}"""
+        return """{"i":$i,"tag":"$tag","role":"$role","text":"$text","value":$v,"href":$h,"name":$n,""" +
+            """"routeInTab":false}"""
     }
 
     private fun payload(
@@ -226,7 +240,7 @@ class SnapshotBinderTest {
 
     @Test
     fun aNonStringTextFieldFailsMalformed() {
-        val nodeJson = """{"i":0,"tag":"a","role":"link","text":42,"value":null,"href":null,"name":null}"""
+        val nodeJson = """{"i":0,"tag":"a","role":"link","routeInTab":false,"text":42}"""
         val raw = """{"v":${BrowserSnapshotScript.SCRIPT_VERSION},"truncated":false,
             "text":"","textTruncated":false,"nodes":[$nodeJson]}"""
         assertEquals(SnapshotResult.Failed(SnapshotFailure.MALFORMED_RESULT), bind(raw))

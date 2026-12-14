@@ -19,7 +19,6 @@ import com.hilex.tools.browser.BrowserTabView
 import com.hilex.tools.browser.BrowserTabsOutcome
 import com.hilex.tools.browser.BrowserToolBridge
 import com.hilex.tools.browser.BrowserUploadOutcome
-import com.hilex.tools.browser.BrowserWaitCondition
 import com.hilex.tools.browser.BrowserWaitOutcome
 import com.hilex.tools.browser.BrowserWaitRequest
 import com.hilex.tools.browser.BrowserWaitStatus
@@ -357,13 +356,8 @@ class BrowserToolBridgeImpl(
             val invalid = onMain(timer.remaining(SYNC_TIMEOUT_MS)) { controller.observationState(binding) }
             if (invalid != null) return BrowserWaitOutcome(invalid)
             if (result is SnapshotResult.Failed) return BrowserWaitOutcome(BrowserWaitStatus.NO_PAGE)
-            val found = BrowserObservationFacts.find((result as SnapshotResult.Success).snapshot, request.query, false)
-            val satisfied =
-                when (request.condition) {
-                    BrowserWaitCondition.PRESENT -> found.matchCount > 0
-                    BrowserWaitCondition.ABSENT -> found.matchCount == 0 && !found.truncated
-                }
-            if (satisfied) return BrowserWaitOutcome(BrowserWaitStatus.SATISFIED, found)
+            val snapshot = (result as SnapshotResult.Success).snapshot
+            BrowserObservationFacts.satisfiedWait(snapshot, request.query, request.condition)?.let { return it }
             if (timer.active()) Thread.sleep(timer.remaining(150))
         }
         return timer.terminal()
@@ -372,7 +366,7 @@ class BrowserToolBridgeImpl(
     override fun click(
         tabId: String,
         token: String,
-    ): ActionOutcome = runAction(tabId, token, scriptFor = BrowserActionScript::click)
+    ): ActionOutcome = runAction(tabId, token, click = true, scriptFor = BrowserActionScript::click)
 
     override fun type(
         tabId: String,
@@ -399,6 +393,7 @@ class BrowserToolBridgeImpl(
         tabId: String,
         token: String,
         isActive: () -> Boolean = { true },
+        click: Boolean = false,
         scriptFor: (Int) -> String,
     ): ActionOutcome {
         val verdict = onMain(SYNC_TIMEOUT_MS) { controller.verifyNodeToken(tabId, token) }
@@ -415,7 +410,7 @@ class BrowserToolBridgeImpl(
                     completer(EvalFixedOutcome.NoPage)
                 } else {
                     val script = BrowserActionTargetGuard.bind(scriptFor(nodeIndex), verdict.node)
-                    controller.evaluateFixed(tabId, script) { completer(it) }
+                    controller.evaluateFixed(tabId, script, if (click) verdict.node else null) { completer(it) }
                 }
             }
         return when (outcome) {

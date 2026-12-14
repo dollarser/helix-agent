@@ -20,7 +20,10 @@ object WebPageTools {
         if (width <= 0 || height <= 0) return null
         val bitmap = createBitmap(width, height)
         try {
-            view.draw(Canvas(bitmap))
+            // A direct draw lacks the scroll translation normally applied by the parent ViewGroup.
+            val canvas = Canvas(bitmap)
+            canvas.translate(-view.scrollX.toFloat(), -view.scrollY.toFloat())
+            view.draw(canvas)
             val buffer = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, buffer)
             return buffer.toByteArray()

@@ -11,7 +11,8 @@ class SnapshotTokenTest {
     private val now = 1_000_000L
     private val raw =
         """{"v":1,"truncated":false,"text":"","textTruncated":false,"nodes":[
-        {"i":0,"tag":"button","role":"button","text":"A"},{"i":1,"tag":"button","role":"button","text":"B"}]}"""
+        {"i":0,"routeInTab":false,"tag":"button","role":"button","text":"A"},
+        {"i":1,"routeInTab":false,"tag":"button","role":"button","text":"B"}]}"""
     private val snapshot = (SnapshotBinder.bind(raw, tab, now) as SnapshotResult.Success).snapshot
     private val node = snapshot.nodes.last()
 

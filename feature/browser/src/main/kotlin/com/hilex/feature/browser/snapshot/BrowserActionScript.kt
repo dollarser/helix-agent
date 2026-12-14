@@ -115,7 +115,20 @@ object BrowserActionScript {
           if (refuse === "") {
             try {
               if (target.focus) target.focus();
-              target.click();
+              // Focus handlers may have detached or changed the link. Never retry a dispatched click.
+              if (!target.isConnected || !matchesObservedTarget(observedTarget)) {
+                return {v:1,status:"stale-target",nodeIndex:__NODE_INDEX__,reason:"stale-target"};
+              }
+              var previous = target.getAttribute("target");
+              if (observedTarget.routeInTab) target.setAttribute("target", "_self");
+              try {
+                target.click();
+              } finally {
+                if (observedTarget.routeInTab && target.getAttribute("target") === "_self") {
+                  if (previous === null) target.removeAttribute("target");
+                  else target.setAttribute("target", previous);
+                }
+              }
               performed = true;
             } catch (e) {
               performed = false;

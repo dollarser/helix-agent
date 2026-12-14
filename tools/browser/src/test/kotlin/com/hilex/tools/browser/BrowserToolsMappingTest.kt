@@ -68,6 +68,12 @@ class BrowserToolsMappingTest {
         val click = descriptors.single { it.name.value == "browser_click" }
         assertEquals(setOf("browser_snapshot", "browser_find"), click.discoveryCompanions.map { it.value }.toSet())
         assertTrue(descriptors.all { it.origin == origin })
+        val wait = descriptors.single { it.name.value == BrowserWaitTool.NAME }
+        assertTrue("Text alone provides no action token" in wait.description)
+        for (name in listOf(BrowserFindTool.NAME, BrowserWaitTool.NAME)) {
+            val guidance = descriptors.single { it.name.value == name }.description
+            assertTrue(name, "paragraph" in guidance && "browser_snapshot" in guidance && "view=text" in guidance)
+        }
     }
 
     @Test
@@ -587,6 +593,10 @@ class BrowserToolsMappingTest {
         val origin =
             com.hilex.tools.framework.ToolOrigin
                 .PluginOrigin("browser", "1", "browser")
+        assertEquals(
+            BrowserTypeTool.descriptor(origin),
+            BrowserNodeActionTool.descriptor(origin, BrowserNodeAction.APPEND),
+        )
         for (action in BrowserNodeAction.entries) {
             assertEquals(
                 com.hilex.tools.framework.Idempotency.NON_IDEMPOTENT,

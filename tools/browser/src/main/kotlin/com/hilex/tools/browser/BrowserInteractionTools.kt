@@ -28,7 +28,9 @@ object BrowserClickTool {
             description =
                 "Click the node named by a short-lived token from the most recent browser_snapshot of " +
                     "a tab. Password, payment and one-time-code fields are refused; the token must " +
-                    "still be valid (a navigation, refresh, DOM change or expiry makes it stale).",
+                    "still be valid (a navigation, refresh, DOM change or expiry makes it stale). " +
+                    "Ordinary _blank web links use the current tab. " +
+                    "Performed confirms click dispatch only. Observe the resulting page before claiming success.",
             inputSchema =
                 objectSchema(
                     properties =

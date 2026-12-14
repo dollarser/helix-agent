@@ -248,6 +248,8 @@ enum class BrowserWaitStatus { SATISFIED, TIMED_OUT, CANCELLED, NO_PAGE, OUT_OF_
 data class BrowserWaitOutcome(
     val status: BrowserWaitStatus,
     val observation: FindOutcome? = null,
+    val textMatched: Boolean = false,
+    val textTruncated: Boolean = false,
 )
 
 enum class ActionStatus { PERFORMED, REFUSED, STALE_TOKEN, NO_TAB, TIMED_OUT, ERROR, UNKNOWN }

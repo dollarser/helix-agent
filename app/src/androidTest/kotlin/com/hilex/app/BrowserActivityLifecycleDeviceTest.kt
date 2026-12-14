@@ -53,6 +53,44 @@ class BrowserActivityLifecycleDeviceTest {
         }
     }
 
+    @Test fun taskCaptureFollowsScrolledViewport() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val controller = readyController(scenario)
+            lateinit var task: String
+            scenario.onActivity {
+                val page =
+                    "data:text/html,<meta name=viewport content='width=device-width'>" +
+                        "<body style='margin:0;background:white'><div style='height:150vh'></div>" +
+                        "<div style='height:100vh;background:rgb(19,168,156)'></div></body>"
+                task = controller.openTab(page, "synthetic-scrolled-page").tabId
+            }
+            try {
+                scrollToSecondPanel(scenario, controller, task)
+                awaitTaskPixels(controller, task)
+            } finally {
+                scenario.onActivity { controller.closeTab(task) }
+            }
+        }
+    }
+
+    private fun scrollToSecondPanel(
+        scenario: ActivityScenario<MainActivity>,
+        controller: BrowserController,
+        task: String,
+    ) {
+        val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+        var scrolled = false
+        while (!scrolled && android.os.SystemClock.elapsedRealtime() < deadline) {
+            scenario.onActivity {
+                val view = requireNotNull(controller.hostView(task))
+                if (view.canScrollVertically(1)) view.scrollTo(0, Int.MAX_VALUE)
+                scrolled = view.height > 0 && view.scrollY >= view.height
+            }
+            if (!scrolled) Thread.sleep(100)
+        }
+        assertTrue("Fixture did not reach the second panel", scrolled)
+    }
+
     @Test fun pageCallbacksRemainBoundAcrossHomeAndScreenOff() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         var id: String? = null

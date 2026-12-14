@@ -6,6 +6,8 @@ import com.hilex.feature.browser.snapshot.SnapshotFailure
 import com.hilex.feature.browser.webview.WebViewTabHost
 import com.hilex.tools.browser.BrowserFindMatch
 import com.hilex.tools.browser.BrowserObservationContext
+import com.hilex.tools.browser.BrowserWaitCondition
+import com.hilex.tools.browser.BrowserWaitOutcome
 import com.hilex.tools.browser.BrowserWaitStatus
 import com.hilex.tools.browser.FindOutcome
 
@@ -40,6 +42,29 @@ internal object BrowserObservationFacts {
         } else {
             context.sessionId != null && tab.originSessionId == context.sessionId
         }
+
+    fun satisfiedWait(
+        snapshot: BrowserSnapshot,
+        query: String,
+        condition: BrowserWaitCondition,
+    ): BrowserWaitOutcome? {
+        val nodes = find(snapshot, query, false)
+        val textMatched =
+            snapshot.text.text
+                .lowercase()
+                .contains(query.lowercase())
+        val present = nodes.matchCount > 0 || textMatched
+        val satisfied =
+            when (condition) {
+                BrowserWaitCondition.PRESENT -> present
+                BrowserWaitCondition.ABSENT -> !present && !nodes.truncated && !snapshot.textTruncated
+            }
+        return if (satisfied) {
+            BrowserWaitOutcome(BrowserWaitStatus.SATISFIED, nodes, textMatched, snapshot.textTruncated)
+        } else {
+            null
+        }
+    }
 
     fun find(
         snapshot: BrowserSnapshot,

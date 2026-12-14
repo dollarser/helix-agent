@@ -153,7 +153,9 @@ object SnapshotBinder {
                 StringRead.Rejected -> return null
             }
 
+        val route = obj["routeInTab"]?.asPrimitive()?.takeUnless { it.isString }?.booleanOrNull ?: return null
         return SnapshotNode(
+            routeInTab = route,
             index = index,
             tag = tag,
             role = role,
@@ -240,6 +242,7 @@ object SnapshotBinder {
             writeStr(obj["role"]?.asPrimitive()?.takeIf { it.isString }?.content)
             writeStr(obj["text"]?.asPrimitive()?.takeIf { it.isString }?.content)
             writeStr(obj["value"]?.asPrimitive()?.takeIf { it.isString }?.content)
+            out.write(if (obj["routeInTab"]?.asPrimitive()?.booleanOrNull == true) 1 else 0)
             writeStr(obj["href"]?.asPrimitive()?.takeIf { it.isString }?.content)
             writeStr(obj["name"]?.asPrimitive()?.takeIf { it.isString }?.content)
         }

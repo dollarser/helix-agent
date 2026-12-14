@@ -11,22 +11,12 @@ import kotlinx.serialization.json.buildJsonObject
 
 /** Closed action vocabulary, not page-supplied executable code. */
 enum class BrowserNodeAction(
-    val toolName: String,
     val parameter: String?,
-    val help: String,
 ) {
-    APPEND("browser_type", "text", "Append text to an editable text input or textarea."),
-    SELECT(
-        "browser_select",
-        "value",
-        "Select one enabled single-select option by exact value or visible label; ambiguous matches are refused.",
-    ),
-    PRESS("browser_press", "key", "Dispatch synthetic keydown/keyup to the node. No native default action is implied."),
-    SUBMIT(
-        "browser_submit",
-        null,
-        "Request form submission using the named enabled submit button and native validation.",
-    ),
+    APPEND("text"),
+    SELECT("value"),
+    PRESS("key"),
+    SUBMIT(null),
 }
 
 object BrowserNodeActionTool {
@@ -36,17 +26,38 @@ object BrowserNodeActionTool {
     fun descriptor(
         origin: ToolOrigin.PluginOrigin,
         action: BrowserNodeAction,
-    ): ToolDescriptor =
-        BrowserClickTool
+    ): ToolDescriptor {
+        val (name, help) =
+            when (action) {
+                BrowserNodeAction.APPEND -> {
+                    return BrowserTypeTool.descriptor(origin)
+                }
+
+                BrowserNodeAction.SELECT -> {
+                    "browser_select" to
+                        "Select one enabled option by exact value or label. Ambiguous or multi-select input is refused."
+                }
+
+                BrowserNodeAction.PRESS -> {
+                    "browser_press" to
+                        "Dispatch synthetic keydown/keyup to the node. No native default action is implied."
+                }
+
+                BrowserNodeAction.SUBMIT -> {
+                    "browser_submit" to
+                        "Request form submission using the named enabled submit button and native validation."
+                }
+            }
+        return BrowserClickTool
             .descriptor(origin)
             .copy(
-                name = ToolName(action.toolName),
+                name = ToolName(name),
                 description =
-                    action.help +
+                    help +
                         " Requires a fresh snapshot token; sensitive fields are refused. " +
                         "Performed reports DOM dispatch. Observe the page to verify the result before proceeding; " +
                         "never automatically replay an uncertain action. " +
-                        "Use browser_submit for form submission, not press Enter.",
+                        "Use browser_submit for form submission. Pressing Enter only dispatches key events.",
                 inputSchema =
                     objectSchema(
                         buildJsonObject {
@@ -61,7 +72,7 @@ object BrowserNodeActionTool {
                                             "Synthetic key (${keys.joinToString()}). No native default behavior.",
                                         )
                                     } else {
-                                        stringSchema(MAX_TYPE_TEXT, "Literal text or exact option value.")
+                                        stringSchema(MAX_TYPE_TEXT, "Exact option value or visible label.")
                                     },
                                 )
                             }
@@ -75,6 +86,7 @@ object BrowserNodeActionTool {
                     descriptor.withModelInputShape("additionalProperties", fieldDescriptions = true)
                 }
             }
+    }
 
     fun executor(
         bridge: BrowserToolBridge,

@@ -42,5 +42,6 @@ data class SnapshotNode(
     val value: UntrustedWebContent?,
     val href: UntrustedWebContent?,
     val name: UntrustedWebContent?,
+    val routeInTab: Boolean,
     val token: String,
 )

@@ -62,6 +62,12 @@ object BrowserSnapshotScript {
           return s;
         }
         $KIND_OF
+        function routeInTab(el) {
+          if (!(el instanceof HTMLAnchorElement) || !el.hasAttribute("href") || el.hasAttribute("download")) return false;
+          var base = el.hasAttribute("target") ? el : document.querySelector("base[target]");
+          return !!base && base.getAttribute("target").toLowerCase() === "_blank" &&
+            (el.protocol === "https:" || el.protocol === "http:" || el.href === "about:blank");
+        }
         function nameOf(el) {
           return cleanText(el.getAttribute("aria-label") || el.getAttribute("name") ||
             el.getAttribute("placeholder") || el.getAttribute("title") || el.id || "");
@@ -127,6 +133,7 @@ object BrowserSnapshotScript {
                   text: textOf(el),
                   value: valueOf(el),
                   href: href,
+                  routeInTab: routeInTab(el),
                   name: nameOf(el)
                 });
               }

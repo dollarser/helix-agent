@@ -1,5 +1,6 @@
 package com.hilex.feature.browser
 
+import com.hilex.feature.browser.snapshot.SnapshotNode
 import com.hilex.tools.browser.ActionOutcome
 import com.hilex.tools.browser.ActionStatus
 import com.hilex.tools.browser.BrowserNodeView
@@ -10,11 +11,51 @@ import com.hilex.tools.browser.SnapshotOutcome
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 internal object BrowserToolResultMapper {
     private val actionJson = Json { ignoreUnknownKeys = true }
+
+    // A click can start loading before its own callback. Only the dispatch receipt survives,
+    // never a claim about the destination. A retired owner/host supplies no live tab.
+    fun fixedResult(
+        raw: String?,
+        original: BrowserTab,
+        live: BrowserTab?,
+        clickTarget: SnapshotNode?,
+    ): EvalFixedOutcome.Result {
+        val samePage = live?.id == original.id && live.navigationGeneration == original.navigationGeneration
+        val accepted =
+            when {
+                !samePage -> false
+                !live.isLoading -> true
+                clickTarget == null || raw == null || live.error != null || live.stopped -> false
+                else -> performedClick(raw, clickTarget)
+            }
+        return EvalFixedOutcome.Result(raw.takeIf { accepted })
+    }
+
+    private fun performedClick(
+        raw: String,
+        target: SnapshotNode,
+    ): Boolean {
+        val obj = parseActionRaw(raw) ?: return false
+        val expected =
+            mapOf(
+                "v" to JsonPrimitive(1),
+                "nodeIndex" to JsonPrimitive(target.index),
+                "tag" to JsonPrimitive(target.tag),
+                "role" to JsonPrimitive(target.role),
+                "status" to JsonPrimitive("performed"),
+                "reason" to JsonPrimitive(""),
+            )
+        val fields = listOf("type", "autocomplete", "nameId", "placeholder")
+        return expected.all { (key, value) -> obj[key] == value } &&
+            fields.all { (obj[it] as? JsonPrimitive)?.isString == true } &&
+            mapAction(raw, target.index).status == ActionStatus.PERFORMED
+    }
 
     fun successSnapshot(s: com.hilex.feature.browser.snapshot.BrowserSnapshot): SnapshotOutcome =
         SnapshotOutcome(

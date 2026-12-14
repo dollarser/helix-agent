@@ -168,12 +168,14 @@ object BrowserWaitTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Observe text PRESENT or ABSENT in the bounded semantic tree of a settled current document, " +
-                    "For at most 10 seconds, within this session or exact trusted target scope. " +
+                "Wait for PRESENT or ABSENT in a settled page's bounded text (including paragraphs) " +
+                    "or node text, name, role or href. Use browser_snapshot with view=text to read the page. " +
+                    "Text alone provides no action token. matchCount and ambiguity refer only to nodes. " +
+                    "Waits up to 10 seconds within this session or exact trusted target scope. " +
                     "Navigation or host replacement invalidates " +
                     "the wait. Loading pages require a new observation after settling. " +
                     "Never clicks, replays actions, or evaluates model scripts. " +
-                    "ABSENT cannot be confirmed on a truncated tree. Multiple matches are ambiguous.",
+                    "ABSENT requires both page text and nodes to be complete and free of matches.",
             inputSchema =
                 objectSchema(
                     buildJsonObject {
@@ -225,9 +227,11 @@ object BrowserWaitTool {
                 put("backend", enumSchema(listOf("WEBVIEW_DOM"), "Actual observation backend."))
                 put(
                     "matchCount",
-                    integerSchema("Observed match count when satisfied; omitted otherwise.", 0, MAX_NODES),
+                    integerSchema("Matching nodes only. A text-only match has zero nodes.", 0, MAX_NODES),
                 )
-                put("ambiguous", booleanSchema("More than one observed match when satisfied."))
+                put("textMatched", booleanSchema("The bounded page text contains the query."))
+                put("textTruncated", booleanSchema("The page text observation is incomplete."))
+                put("ambiguous", booleanSchema("More than one matching node when satisfied."))
                 put("truncated", booleanSchema("Semantic tree or returned matches truncated."))
                 put(
                     "token",
@@ -281,6 +285,8 @@ object BrowserWaitTool {
                         put("status", JsonPrimitive(out.status.name))
                         put("backend", JsonPrimitive("WEBVIEW_DOM"))
                         out.observation?.let { found ->
+                            put("textMatched", JsonPrimitive(out.textMatched))
+                            put("textTruncated", JsonPrimitive(out.textTruncated))
                             put("matchCount", JsonPrimitive(found.matchCount))
                             put("ambiguous", JsonPrimitive(found.matchCount > 1))
                             put("truncated", JsonPrimitive(found.truncated))

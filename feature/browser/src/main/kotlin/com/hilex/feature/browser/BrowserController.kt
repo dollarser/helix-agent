@@ -12,6 +12,7 @@ import com.hilex.feature.browser.snapshot.BrowserSnapshot
 import com.hilex.feature.browser.snapshot.BrowserSnapshotScript
 import com.hilex.feature.browser.snapshot.SnapshotBinder
 import com.hilex.feature.browser.snapshot.SnapshotFailure
+import com.hilex.feature.browser.snapshot.SnapshotNode
 import com.hilex.feature.browser.snapshot.SnapshotResult
 import com.hilex.feature.browser.snapshot.SnapshotToken
 import com.hilex.feature.browser.snapshot.TokenVerdict
@@ -494,6 +495,7 @@ class BrowserController(
     fun evaluateFixed(
         id: String,
         script: String,
+        clickTarget: SnapshotNode? = null,
         onResult: (EvalFixedOutcome) -> Unit,
     ) {
         val tab = tabs.state().tabs.firstOrNull { it.id == id }
@@ -504,12 +506,8 @@ class BrowserController(
         }
         val owner = viewBinding.current
         host.evaluateFixed(script) { raw ->
-            val liveTab = tab(id)
-            val current =
-                viewBinding.current === owner && hosts[id] === host &&
-                    liveTab?.navigationGeneration == tab.navigationGeneration && !liveTab.isLoading
-            // Dispatch already occurred. A lost page cannot prove the action had no effect.
-            onResult(EvalFixedOutcome.Result(if (current) raw else null))
+            val live = if (viewBinding.current === owner && hosts[id] === host) tab(id) else null
+            onResult(BrowserToolResultMapper.fixedResult(raw, tab, live, clickTarget))
         }
     }
 

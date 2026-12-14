@@ -197,8 +197,10 @@ object BrowserFindTool {
     const val VERSION: Int = 1
 
     private const val DESCRIPTION =
-        "Search the most recent browser_snapshot of a tab for a case-insensitive substring " +
-            "and return bounded matches, total observed match count, ambiguity, truncation and expiry. " +
+        "Search nodes in the tab's most recent browser_snapshot by case-insensitive substring " +
+            "in text, name, role or href. Headings, controls, links and images are indexed. " +
+            "For ordinary paragraph text, read browser_snapshot with view=text. " +
+            "Returns bounded matches, total observed match count, ambiguity, truncation and expiry. " +
             "This only searches the cached observation; repeating find does not refresh stale tokens. " +
             "After stale-token, take one fresh snapshot and select the target again. " +
             "Truncated results do not prove uniqueness."

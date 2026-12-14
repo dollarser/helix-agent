@@ -143,6 +143,84 @@ class BrowserActionsDeviceTest {
     // ── token invalidation on the action path ────────────────────────────────────────────
 
     @Test
+    fun blankLinkNavigatesOnceInItsOriginalTab() {
+        val tab = onMain { controller.newTab() }
+        navigateToLoadedPage(tab, "data:text/html,<a target='_BLANK' href='about:blank'>Continue</a>")
+        val before = requireNotNull(controller.tab(tab)).navigationGeneration
+        val link = bridge.snapshot(tab).nodes.single { it.role == "link" }
+        assertEquals(ActionStatus.PERFORMED, bridge.click(tab, link.token).status)
+        awaitState("blank destination committed") {
+            controller.tab(tab)?.takeIf {
+                it.url == "about:blank" && !it.isLoading && it.error == null && it.navigationGeneration == before + 1
+            }
+        }
+        assertEquals(ActionStatus.STALE_TOKEN, bridge.click(tab, link.token).status)
+    }
+
+    @Test
+    fun onlyOrdinaryBlankWebLinksAreRoutedAndFocusCannotRetargetTheClick() {
+        val tab = onMain { controller.newTab() }
+        navigateToLoadedPage(
+            tab,
+            "data:text/html,<base target='_blank'><a href='https://example.org/' " +
+                "onfocus='this.target=String(1)' onclick='window.clicked=true;event.preventDefault()'>Focus</a>" +
+                "<a href='https://example.org/' download>Download</a>" +
+                "<a href='https://example.org/' target='named'>Frame</a><a href='intent:example'>External</a>" +
+                "<a href='javascript:void(0)'>Script</a><a href='http://example.org/'>HTTP</a>",
+        )
+        val token =
+            bridge
+                .snapshot(tab)
+                .nodes
+                .single { it.text == "Focus" }
+                .token
+        // An unattached WebView need not deliver native focus events. Trigger the handler synchronously.
+        evaluateFixture(tab, "document.links[0].focus=function(){this.dispatchEvent(new FocusEvent('focus'))};true")
+        val links = onMain { requireNotNull(controller.latestSnapshot(tab)).nodes.filter { it.role == "link" } }
+        assertEquals(listOf(true, false, false, false, false, true), links.map { it.routeInTab })
+        assertEquals(ActionStatus.STALE_TOKEN, bridge.click(tab, token).status)
+        assertEquals("true", evaluateFixture(tab, "document.links[0].target==='1' && !window.clicked"))
+    }
+
+    @Test
+    fun cancelledBlankClickRestoresTargetAndCannotOpenPopup() {
+        val tab = onMain { controller.newTab() }
+        navigateToLoadedPage(
+            tab,
+            "data:text/html,<base target='_blank'><a href='about:blank' " +
+                "onclick='event.preventDefault();window.count=(window.count||0)+1;window.open(this.href)'>Go</a>",
+        )
+        val before = requireNotNull(controller.tab(tab)).navigationGeneration
+        val token =
+            bridge
+                .snapshot(tab)
+                .nodes
+                .single { it.role == "link" }
+                .token
+        assertEquals(ActionStatus.PERFORMED, bridge.click(tab, token).status)
+        assertEquals("true", evaluateFixture(tab, "window.count===1 && !document.links[0].hasAttribute('target')"))
+        assertEquals(before, requireNotNull(controller.tab(tab)).navigationGeneration)
+        evaluateFixture(tab, "document.links[0].target='_self'")
+        assertEquals(ActionStatus.STALE_TOKEN, bridge.click(tab, token).status)
+        assertEquals("1", evaluateFixture(tab, "window.count"))
+    }
+
+    @Test
+    fun clickDispatchAndDestinationCommitAreVerifiedSeparately() {
+        val tab = onMain { controller.newTab() }
+        navigateToLoadedPage(tab, "data:text/html,<a href='about:blank'>Continue</a>")
+        val before = requireNotNull(controller.tab(tab)).navigationGeneration
+        val link = bridge.snapshot(tab).nodes.single { it.role == "link" }
+        assertEquals(ActionStatus.PERFORMED, bridge.click(tab, link.token).status)
+        awaitState("link destination committed") {
+            controller.tab(tab)?.takeIf {
+                it.url == "about:blank" && !it.isLoading && it.error == null && it.navigationGeneration > before
+            }
+        }
+        assertEquals(ActionStatus.STALE_TOKEN, bridge.click(tab, link.token).status)
+    }
+
+    @Test
     fun anOldTokenIsStaleOnTheActionPathAfterNavigation() {
         val tabId = onMain { controller.newTab() }
         navigateToLoadedPage(tabId, "data:text/html,<button id=\"a\">A</button>")

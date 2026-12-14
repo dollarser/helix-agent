@@ -6,6 +6,7 @@ import com.hilex.feature.browser.snapshot.SnapshotFailure
 import com.hilex.feature.browser.snapshot.SnapshotNode
 import com.hilex.feature.browser.snapshot.UntrustedWebContent
 import com.hilex.tools.browser.BrowserObservationContext
+import com.hilex.tools.browser.BrowserWaitCondition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,6 +68,35 @@ class BrowserObservationFactsTest {
         assertFalse(BrowserObservationFacts.allowed(tab, BrowserObservationContext("original", "unrecognized-scope")))
     }
 
+    @Test fun paragraphWaitDoesNotCreateNodesOrProveAbsenceFromPartialText() {
+        val page =
+            BrowserSnapshot(
+                "tab",
+                UntrustedWebContent("data:"),
+                UntrustedWebContent("Title"),
+                "data:opaque",
+                1,
+                "fp",
+                1000,
+                false,
+                0,
+                emptyList(),
+                UntrustedWebContent("Status Ready"),
+            )
+        val present = BrowserWaitCondition.PRESENT
+        val absent = BrowserWaitCondition.ABSENT
+        val hit = requireNotNull(BrowserObservationFacts.satisfiedWait(page, "ready", present))
+        assertTrue(hit.textMatched)
+        assertTrue(requireNotNull(hit.observation).matches.isEmpty())
+        assertEquals(null, BrowserObservationFacts.satisfiedWait(page, "Ready", absent))
+        assertEquals(null, BrowserObservationFacts.satisfiedWait(page, "Missing", present))
+        assertFalse(requireNotNull(BrowserObservationFacts.satisfiedWait(page, "Missing", absent)).textMatched)
+        for (partial in listOf(page.copy(textTruncated = true), page.copy(truncated = true))) {
+            assertEquals(null, BrowserObservationFacts.satisfiedWait(partial, "Missing", absent))
+            assertTrue(requireNotNull(BrowserObservationFacts.satisfiedWait(partial, "Ready", present)).textMatched)
+        }
+    }
+
     @Test fun matchCountIsNotTheReturnedHitLimitAndTruncationCannotProveUniqueness() {
         val nodes =
             (0..79).map {
@@ -78,6 +108,7 @@ class BrowserObservationFactsTest {
                     null,
                     null,
                     null,
+                    false,
                     "t$it",
                 )
             }

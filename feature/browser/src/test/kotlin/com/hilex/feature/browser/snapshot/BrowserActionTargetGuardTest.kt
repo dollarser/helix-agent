@@ -21,6 +21,7 @@ class BrowserActionTargetGuardTest {
                 null,
                 null,
                 UntrustedWebContent("go"),
+                false,
                 "token",
             )
         val scripts =
@@ -46,7 +47,7 @@ class BrowserActionTargetGuardTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun scriptsWithoutAnExplicitNodeGuardBoundaryAreRejected() {
-        val node = SnapshotNode(0, "button", "button", UntrustedWebContent("Go"), null, null, null, "token")
+        val node = SnapshotNode(0, "button", "button", UntrustedWebContent("Go"), null, null, null, false, "token")
         BrowserActionTargetGuard.bind(BrowserActionScript.scroll(0, 1), node)
     }
 }

@@ -56,7 +56,7 @@ Activity 持有 BrowserViewOwner，使用真实 Activity Context 惰性创建宿
 - **标签发现**：在原会话/目标 scope 和输出上限内返回准确 tab ID、允许披露的标题/URL、选中状态与页面/host 状态。只读列表不加载页面、不获取额外权限；别的上下文内容不能因共享 BrowserController 自动披露。无可操作页面与空列表按实际原因区分。
 - **条件等待**：在已有只读页面观察上等待首版明确支持的页面/目标条件，绑定准确 tab、owner、页面身份及原调用 deadline；参数校验限定条件集合、等待上限与输出大小，不接受任意页面 JS。达到条件、超时、取消、页面/host 失效分别结算，页面变化不把旧 token 指向新页面；需要继续时重新观察并发起新调用。等待引用使用上节生命周期，不建第二个调度器。
 
-首版`browser_tabs`只披露原会话调用创建的逻辑标签，或原准确BrowserTabScope；未识别scope不回退。来源标记只保存在现有不持久化逻辑标签，不是授权，也不回填手动标签或旧来源。未明确目标scope的手动/其他会话标签不进入列表。`browser_wait`只支持已settled文档的语义子串PRESENT/ABSENT，最多10秒并受原deadline及单调时间约束；加载中NO_PAGE，导航/host变化明确失效。截断树不能证明ABSENT，多匹配不提供唯一token。
+首版`browser_tabs`只披露原会话调用创建的逻辑标签，或原准确BrowserTabScope；未识别scope不回退。来源标记只保存在现有不持久化逻辑标签，不是授权，也不回填手动标签或旧来源。未明确目标scope的手动/其他会话标签不进入列表。`browser_wait`在已稳定文档的有界正文与语义节点中判断子串 PRESENT/ABSENT，最多10秒并受原deadline及单调时间约束；加载中NO_PAGE，导航/host变化明确失效。正文或节点截断时不能证明 ABSENT，多匹配不提供唯一token。
 
 标签列表只提供元数据，URL含HTML也不能作为当前页面正文的证据；读取正文使用真实snapshot。列表和快照的URL/标题按声明上限返回完整Unicode前缀并明确各自截断，不扩大schema；完整页面URL、origin、fingerprint和token身份不变，前缀不能当作完整导航目标。
 
@@ -161,7 +161,7 @@ Append 只追加可编辑文本 input/textarea；select 只接受唯一、启用
 
 真实搜索回归中，只有交互节点的快照不能提供 IANA 普通段落证据。`browser_snapshot` 增加独立 `text` / `textTruncated`：读取当前可见 light DOM 文本，不读取表单值、可编辑内容、隐藏子树或脚本/样式；不跨 iframe/shadow root。字符上限 12000、独立遍历上限 20000，任一预算提前结束明确标记正文不完整。正文仍为不可信外部数据，不授予后续执行权限。
 
-工具结果构造时正文位于 nodes 前，但持久结果规范化会重排 JSON 字段，大快照仍可能需要分页读取正文。普通段落更新由重新 snapshot 观察；`browser_find` / `browser_wait` 仍匹配语义动作节点，不充当全文搜索。正文遍历不改变动作节点顺序或索引，正文内容不进入动作树 fingerprint，不扩大动作令牌权限。主机重新校验正文类型/长度与截断字段。独立正文预算不代表节点预算截断，两个标记分别保留。
+工具结果构造时正文位于 nodes 前，但持久结果规范化会重排 JSON 字段，大快照仍可能需要分页读取正文。`browser_find` 在最近快照中定位节点。`browser_wait` 也检查同次观察的正文，普通段落命中不会生成节点引用。正文遍历不改变动作节点顺序或索引，正文内容不进入动作树 fingerprint，不扩大动作令牌权限。主机重新校验正文类型/长度与截断字段。独立正文预算不代表节点预算截断，两个标记分别保留。
 
 正文可见性按 light DOM / CSS 布局判断，不等同像素可见：`visibility:hidden` 不剪断可由子节点恢复 `visibility:visible` 的遍历；文本节点依据其父元素的计算 visibility 判断。正文不保证排除视口外、被遮挡、overflow 或 clip-path 完全裁切的文本。`textTruncated=false` 只表示未触及正文提取预算，不证明完整像素可见范围、frame 或 shadow 内容覆盖。
 
@@ -215,3 +215,21 @@ Chrome DevTools MCP 的 `new_page` 和 `navigate_page` URL 字符串 schema 未�
 首页搜索框和顶栏地址栏各自保留未提交的文字。在两框间切换焦点、输入或清空一框时，另一框保留原文。书签和历史建议使用当前焦点框的草稿。两个入口均提交各自的文字到既有搜索和导航流程，打开网页后顶栏显示该页地址。Chrome Android 的新标签页会将首页搜索交给地址栏；Helix 支持直接在首页输入，因此分别保存两处可见输入框的草稿。[Chromium 新标签页](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java)
 
 [浏览器输入设备回归](../../../app/src/androidTest/kotlin/com/hilex/app/ui/BrowserSearchInputUiDeviceTest.kt)覆盖两框保留不同草稿、焦点切换时重新匹配书签建议，以及提交首页草稿后实际导航到对应搜索地址。
+
+## Decision history — 2026-12-14：等待页面正文与节点
+
+普通段落状态可从快照正文读到，仅在节点中等待会漏掉它，也会过早确认它已消失。[Playwright 的查找](https://github.com/microsoft/playwright/blob/8124fc39233c4c349b9dbebd4abc4103738eae81/packages/playwright-core/src/tools/backend/find.ts)检索可访问性快照，[等待](https://github.com/microsoft/playwright/blob/8124fc39233c4c349b9dbebd4abc4103738eae81/packages/playwright-core/src/tools/backend/wait.ts)使用页面文本定位器。[Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/df9c2410fd016eb67514afb07f5b2d8c548b6cc7/src/tools/snapshot.ts#L62-L97)也支持等待可访问名称或 DOM 文本，默认可匹配隐藏文本。
+
+Hilex 复用 WebView 每次快照已有的正文可见性规则、预算和节点范围。`PRESENT` 任一部分命中即可，`ABSENT` 要求两部分均完整且均未命中。保持大小写不敏感的字面子串、原标签身份、导航失效、取消和等待期限。满足时 `textMatched`、`textTruncated` 表达正文事实，`matchCount`、`ambiguous`、`truncated` 只描述节点。仅正文命中时节点数为零，只有唯一且未截断的有效匹配节点才可提供动作引用。正文观察不证明像素可见，也不授予后续动作权限。
+
+## Decision history — 2026-12-14：点击派发与导航结果
+
+[Playwright](https://playwright.dev/docs/api/class-locator#locator-click) 默认等待点击引发的导航成功或失败。[Puppeteer](https://pptr.dev/api/puppeteer.page.click) 在元素被点击后返回，建议并行等待导航以免错过事件。[Android WebView](https://developer.android.com/reference/android/webkit/WebView#evaluateJavascript(java.lang.String,%20android.webkit.ValueCallback)) 异步返回脚本执行结果，加载状态可能先于点击回调变化。Hilex 沿用动作派发与后续页面观察分开的契约，避免正常跳转丢失有效回执，也避免把加载开始当作目的页已到达。
+
+`browser_click` 派发前仍要求页面就绪、原节点令牌与实时目标一致。回调仍归属原视图、宿主、标签和导航代次，且页面正在加载时，仅接受原点击脚本版本、节点索引、标签、角色及字段完整且通过敏感字段复核的 `performed` 回执。它只能证明点击已派发。模型须重新观察页面才能判断导航及业务结果。回调丢失、归属变化、页面代次已更换或加载期间回执无法核实时保留未知结果，禁止自动重放。输入、提交、上传及其他脚本不使用此例外。
+
+## Decision history — 2026-12-14：单窗口链接路由
+
+[Browser Use 的点击实现](https://github.com/browser-use/browser-use/blob/a102128317f8051c49d2a55ced556a95700176c3/browser_use/browser/watchdogs/default_action_watchdog.py#L740) 在点击可能创建窗口后恢复原页面上下文。[agent-browser](https://github.com/vercel-labs/agent-browser/blob/d0f06133e8e30f699c6ac7d435e4dd04c899beea/cli/src/native/actions.rs) 将显式新标签打开作为单独的链接操作。Hilex 保持点击绑定原页面，需要独立标签时仍由模型调用 `browser_open`。
+
+在原标签内处理普通 `_blank` 链接是对 [Android 单窗口模式](https://developer.android.com/reference/android/webkit/WebSettings#setSupportMultipleWindows(boolean)) 的本地适配。程序化点击没有用户激活，WebView 可能忽略新窗口请求。保持[自动弹窗限制和原导航策略](https://developer.android.com/develop/ui/views/layout/webapps/webview#ManageWindows)，仅对已选 HTML 锚点的 HTTP(S) 和 `about:blank` 目标，在一次点击期间将显式或继承的 `_blank` 临时定位至当前窗口。下载、命名窗口和脚本自行开窗不做此转换。路由选择参与节点指纹和动作复核，焦点变化后再次检查。点击后恢复临时属性，保留事件处理器另行选择的目标。由浏览器处理取消、相对地址、重定向和历史，不从快照的有限长度地址补发导航。`performed` 仍只证明派发。
