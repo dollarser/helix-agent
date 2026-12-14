@@ -406,7 +406,8 @@ class ApprovalFlowDeviceTest {
             container.chatService.screen.value.toolTimeline
                 .first { it.callId == "flow-call-b-$run" }
         assertNull("the reprompted action must not carry a card", rowB.card)
-        assertEquals("本回合已拒绝该动作", rowB.stateLabel)
+        val app = ApplicationProvider.getApplicationContext<HelixApplication>()
+        assertEquals(app.getString(R.string.approval_code_same_turn_denied), rowB.stateLabel)
 
         val second = dispatchLog("flow-call-b-$run")
         assertEquals("SAME_TURN_DENIED", second.single { it.terminal }.code)
