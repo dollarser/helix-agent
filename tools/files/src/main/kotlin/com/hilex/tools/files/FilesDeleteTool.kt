@@ -37,8 +37,8 @@ object FilesDeleteTool {
             name = ToolName(NAME),
             version = ToolVersion(VERSION),
             description =
-                "Delete a file. The file is never erased: it is moved to the scope's " +
-                    "trash, where a separate restore (or a separate purge) can act on it.",
+                "Move one regular file to trash and return its trashRef. Directories are refused. " +
+                    "Restoring or permanently removing the entry is a separate action.",
             inputSchema = inputSchema(),
             outputSchema = outputSchema(),
             operationClass = ToolOperationClass.LOCAL_MUTATION,
@@ -113,7 +113,7 @@ object FilesDeleteTool {
                 val region = filesMutateToolsUserRegionOf(path)
                 if (region == null) {
                     return ToolExecutorResult.Failed(
-                        "path must be a user file or directory, outside .helix/: ${path.toModelReference()}",
+                        "path must be a user file, outside .helix/: ${path.toModelReference()}",
                     )
                 }
                 return try {
@@ -124,12 +124,20 @@ object FilesDeleteTool {
                     }
                     val entry = store.moveToTrash(path)
                     val trashRef = FileScopePath(path.scopeId, WorkspaceLayout.TRASH + "/" + entry.trashName)
+                    val usage =
+                        try {
+                            store.usageBytes(path.scopeId)
+                        } catch (_: IOException) {
+                            return missingUsage(trashRef)
+                        } catch (_: ScopeNotAvailable) {
+                            return missingUsage(trashRef)
+                        }
                     fileMutationResult(
                         buildJsonObject {
                             put("path", JsonPrimitive(path.toModelReference()))
                             put("trashRef", JsonPrimitive(trashRef.toModelReference()))
                             put("sizeBytes", JsonPrimitive(entry.sizeBytes))
-                            put("usageBytesAfter", JsonPrimitive(store.usageBytes(path.scopeId)))
+                            put("usageBytesAfter", JsonPrimitive(usage))
                         },
                     )
                 } catch (e: FileNotFoundException) {
@@ -150,6 +158,12 @@ object FilesDeleteTool {
                 }
             }
         }
+
+    private fun missingUsage(trashRef: FileScopePath) =
+        ToolExecutorResult.Failed(
+            "File moved to trash (${trashRef.toModelReference()}). Usage unavailable. Check the entry before retrying.",
+            requiresReview = true,
+        )
 
     fun register(
         registry: ToolRegistry,

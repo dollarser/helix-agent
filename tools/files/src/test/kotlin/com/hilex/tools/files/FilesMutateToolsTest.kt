@@ -388,6 +388,28 @@ class FilesMutateToolsTest {
     // ── files_delete ────────────────────────────────────────────────────────────────────
 
     @Test
+    fun usageFailureAfterDeletePreservesTheObservedMove() {
+        val root = freshScope("post-delete")
+        write(root, "work/a.txt", "payload")
+        val store =
+            WorkspaceArtifactStore(
+                ScopeRootResolver {
+                    if (!Files.exists(root.resolve("work/a.txt"))) {
+                        throw java.io.IOException("private-path-must-not-leak")
+                    }
+                    root
+                },
+            )
+        val result = deleteExec(store, deleteArgs(srcRef)) as ToolExecutorResult.Failed
+        assertTrue(result.requiresReview)
+        assertFalse(result.sideEffectFree)
+        assertFalse(result.detail.contains("private-path"))
+        assertTrue(result.detail.contains("File moved to trash"))
+        val entry = root.resolve(result.detail.substringAfter("scope:ws:").substringBefore(")"))
+        assertEquals("payload", String(Files.readAllBytes(entry)))
+    }
+
+    @Test
     fun deleteMovesTheFileToTrashAndReturnsItsReference() {
         val root = freshScope("d1")
         write(root, "work/a.txt", "payload")
