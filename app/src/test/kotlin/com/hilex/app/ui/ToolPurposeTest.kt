@@ -12,6 +12,10 @@ class ToolPurposeTest {
     }
 
     @Test fun mobileActionsDescribeTheActualStepWithoutShowingInputPayloads() {
+        assertEquals(ConversationR.string.tool_purpose_session_steer, ToolPurpose.actionRes("session_steer"))
+        assertEquals(ConversationR.string.tool_purpose_session_queue, ToolPurpose.actionRes("session_queue"))
+        assertEquals(ConversationR.string.tool_purpose_browser_submit, ToolPurpose.actionRes("browser_submit"))
+        assertEquals(ConversationR.string.tool_purpose_browser_press, ToolPurpose.actionRes("browser_press"))
         assertEquals(ConversationR.string.tool_purpose_launch, ToolPurpose.actionRes("mobile_launch"))
         assertEquals(ConversationR.string.tool_purpose_snapshot, ToolPurpose.actionRes("mobile_screen"))
         assertEquals(ConversationR.string.tool_purpose_click, ToolPurpose.actionRes("mobile_click"))

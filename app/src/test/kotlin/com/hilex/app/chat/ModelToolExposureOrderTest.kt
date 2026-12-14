@@ -62,7 +62,7 @@ class ModelToolExposureOrderTest {
                 descriptor("files_mkdir"),
                 descriptor("glob"),
                 descriptor("tools_search"),
-                descriptor("goal_report"),
+                descriptor("goal_update"),
             )
         val exposed = ModelToolExposureOrder.prioritize(optional + essential)
         val names = exposed.map { it.name.value }
@@ -83,7 +83,7 @@ class ModelToolExposureOrderTest {
             listOf(
                 "mcp_fixture_z",
                 "read",
-                "goal_report",
+                "goal_update",
                 "mcp_fixture_a",
                 "ask_user",
                 "mobile_screen",
@@ -232,7 +232,7 @@ class ModelToolExposureOrderTest {
         assertEquals(setOf("goal_get", "goal_create"), names(false, false, true))
         assertEquals(setOf("goal_get", "goal_update"), names(false, true, false))
         assertEquals(setOf("goal_get", "goal_update"), names(false, true, true))
-        assertEquals(setOf("goal_get", "goal_update", "goal_report"), names(true, true, false))
+        assertEquals(setOf("goal_get", "goal_update"), names(true, true, false))
     }
 
     @Test fun directSkillContractsDoNotEnableManagementOrDisplaceNormalTools() {

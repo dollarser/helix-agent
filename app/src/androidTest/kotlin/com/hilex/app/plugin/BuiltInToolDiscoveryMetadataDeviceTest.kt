@@ -28,7 +28,7 @@ class BuiltInToolDiscoveryMetadataDeviceTest {
         assertEquals("files", categories["read"])
         assertEquals("knowledge", categories["knowledge_read"])
         assertEquals("device", categories["hilex_create_reminder"])
-        assertEquals("goals", categories["goal_report"])
+        assertEquals("goals", categories["goal_update"])
         assertEquals("tools", categories["tools_search"])
         val info = local.single { it.name.value == "device_info" }
         val share = local.single { it.name.value == "device_share" }

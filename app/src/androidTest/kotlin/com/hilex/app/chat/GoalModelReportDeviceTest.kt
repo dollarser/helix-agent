@@ -6,7 +6,6 @@ import com.hilex.app.agent.TurnStartSpec
 import com.hilex.app.application.tools.ToolModelSchemaProjection
 import com.hilex.app.goal.GoalLifecycleService
 import com.hilex.app.goal.GoalLifecycleTools
-import com.hilex.app.goal.GoalReportTool
 import com.hilex.app.goal.goalModelReport
 import com.hilex.app.infrastructure.agent.GoalTurnStart
 import com.hilex.app.infrastructure.agent.RoomGoalBlockerResolution
@@ -32,6 +31,8 @@ import com.hilex.tools.framework.ToolExecutorResult
 import com.hilex.tools.framework.ToolRegistry
 import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -141,11 +142,12 @@ class GoalModelReportDeviceTest {
         fixture { s, _, _ ->
 
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, s)
-            val descriptor = registry.resolve(ToolName("goal_report"), ToolVersion(1))
+            val service = lifecycle(s)
+            GoalLifecycleTools.register(registry, execute = service::execute)
+            val descriptor = registry.resolve(ToolName("goal_update"), ToolVersion(1))
             ToolModelSchemaProjection.project(descriptor)
-            val executor = registry.executor(ToolName("goal_report"), ToolVersion(1))
-            val call = executableReport()
+            val executor = registry.executor(ToolName("goal_update"), ToolVersion(1))
+            val call = updateFromGoalRead(service, executableReport())
             assertTrue(executor.execute(call) is ToolExecutorResult.Completed)
             assertTrue(executor.execute(call.copy(sessionId = "foreign")) is ToolExecutorResult.Failed)
             assertTrue(executor.execute(call.copy(turnId = null)) is ToolExecutorResult.Failed)
@@ -156,22 +158,24 @@ class GoalModelReportDeviceTest {
         fixture { s, _, start ->
 
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, s)
-            val executor = registry.executor(ToolName("goal_report"), ToolVersion(1))
+            val service = lifecycle(s)
+            GoalLifecycleTools.register(registry, execute = service::execute)
+            val executor = registry.executor(ToolName("goal_update"), ToolVersion(1))
+            val call = updateFromGoalRead(service, executableReport())
             val cancelled =
                 object : CancelSignal {
                     override fun isCancelled(): Boolean = true
                 }
-            assertEquals(ToolExecutorResult.Cancelled, executor.execute(executableReport().copy(cancel = cancelled)))
+            assertEquals(ToolExecutorResult.Cancelled, executor.execute(call.copy(cancel = cancelled)))
             kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
             start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
-            assertTrue(executor.execute(executableReport()) is ToolExecutorResult.Failed)
+            assertTrue(executor.execute(call) is ToolExecutorResult.Failed)
         }
 
     @Test fun unverifiedReportCannotCompleteGoal() =
         fixture { s, g, start ->
-            val args = executableReport().args.toString()
-            s.toolCalls.append("unverified", "t", "report", "goal_report", "1", args, "COMPLETED")
+            val args = updateFromGoalRead(lifecycle(s), executableReport()).args.toString()
+            s.toolCalls.append("unverified", "t", "report", "goal_update", "1", args, "COMPLETED")
             s.toolResults.append("result", "unverified", "SUCCEEDED", "unchecked", args)
             assertNull(s.goalModelReport("t"))
             kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
@@ -186,29 +190,37 @@ class GoalModelReportDeviceTest {
             assertEquals("FAILED", s.goals.resolve(g).state)
         }
 
-    @Test fun reportSchemaRejectsExtraGoalIdAndInvalidStatusOrSummary() =
+    @Test fun reportRequiresExactReferenceActionAndSummary() =
         fixture { s, _, _ ->
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, s)
-            val schema = registry.resolve(ToolName("goal_report"), ToolVersion(1)).inputSchema
-            val invalid =
-                listOf(
-                    buildJsonObject {
-                        put("status", "complete")
-                        put("summary", "done")
-                        put("goalId", "foreign")
-                    },
-                    buildJsonObject {
-                        put("status", "anything")
-                        put("summary", "done")
-                    },
-                    buildJsonObject {
-                        put("status", "complete")
-                        put("summary", "")
-                    },
-                )
-            invalid.forEach { assertTrue(ToolSchemaValidator.validate(schema, it) is ToolSchemaValidation.Invalid) }
+            val service = lifecycle(s)
+            GoalLifecycleTools.register(registry, execute = service::execute)
+            val schema = registry.resolve(ToolName("goal_update"), ToolVersion(1)).inputSchema
+            val call = updateFromGoalRead(service, executableReport())
+            val args = call.args
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, args))
+            for (bad in listOf(
+                args - "goal_id",
+                args - "revision",
+                args + ("goalId" to JsonPrimitive("foreign")),
+                args + ("action" to JsonPrimitive("anything")),
+                args + ("summary" to JsonPrimitive("")),
+                args + ("summary" to JsonPrimitive("a".repeat(4097))),
+            )) {
+                assertTrue(ToolSchemaValidator.validate(schema, JsonObject(bad)) is ToolSchemaValidation.Invalid)
+            }
+            for (bad in listOf(
+                args - "summary",
+                args + ("summary" to JsonPrimitive("  ")),
+                args + ("revision" to JsonPrimitive(Long.MAX_VALUE)),
+                args + ("goal_id" to JsonPrimitive("foreign")),
+                args + ("objective" to JsonPrimitive("change")),
+            )) {
+                assertTrue(service.execute(call.copy(args = JsonObject(bad))) is ToolExecutorResult.Failed)
+            }
         }
+
+    private fun lifecycle(s: HelixStorage) = GoalLifecycleService(s, clock, ::id, { _ -> null }, { _, _, _, _ -> })
 
     @Test fun previousTurnReportCannotCompleteAResumedGoal() =
         fixture { s, g, start ->
@@ -260,10 +272,10 @@ class GoalModelReportDeviceTest {
     private fun executableReport(): ExecutableToolCall =
         ExecutableToolCall(
             "call",
-            "goal_report",
+            "goal_update",
             "1",
             buildJsonObject {
-                put("status", "complete")
+                put("action", "complete")
                 put("summary", "Checked")
             },
             ExecutionTargetType.LOCAL_ANDROID,
@@ -278,8 +290,10 @@ class GoalModelReportDeviceTest {
             val owner = metadataOwner()
 
             val registry = ToolRegistry()
-            GoalReportTool.register(registry, s, owner::metadataExecutor)
-            val executor = owner.guard(registry.executor(ToolName("goal_report"), ToolVersion(1)))
+            val service = lifecycle(s)
+            GoalLifecycleTools.register(registry, owner::metadataExecutor, service::execute)
+            val executor = owner.guard(registry.executor(ToolName("goal_update"), ToolVersion(1)))
+            val call = updateFromGoalRead(service, executableReport())
             val reservations = GoalUsageReservations(s)
             assertTrue(
                 reservations.reserve(
@@ -291,20 +305,24 @@ class GoalModelReportDeviceTest {
                     ),
                 ),
             )
-            assertTrue(executor.execute(executableReport()) is ToolExecutorResult.Failed)
+            assertTrue(executor.execute(call) is ToolExecutorResult.Failed)
             val progress =
                 executableReport().copy(
                     args =
                         buildJsonObject {
-                            put("status", "in_progress")
+                            put("action", "in_progress")
                             put("summary", "Waiting for original Job")
                         },
                 )
-            assertTrue(executor.execute(progress) is ToolExecutorResult.Completed)
-            assertTrue(executor.execute(progress.copy(sessionId = "foreign")) is ToolExecutorResult.Failed)
+            assertTrue(executor.execute(updateFromGoalRead(service, progress)) is ToolExecutorResult.Completed)
+            assertTrue(
+                executor.execute(
+                    updateFromGoalRead(service, progress).copy(sessionId = "foreign"),
+                ) is ToolExecutorResult.Failed,
+            )
             requireNotNull(owner.acquire("file-write")).close()
             reservations.checkpointLease("lease", 100, 2000, terminal = true)
-            assertTrue(executor.execute(executableReport()) is ToolExecutorResult.Completed)
+            assertTrue(executor.execute(call) is ToolExecutorResult.Completed)
             report(s, "t", "complete")
             kotlinx.coroutines.runBlocking { start.coordinator.beginModelStream() }
             start.coordinator.settleFixtureTerminal(ModelStreamTerminal(TurnState.COMPLETED, null))
@@ -373,12 +391,16 @@ class GoalModelReportDeviceTest {
         status: String,
     ) {
         val call = id()
+        val binding = requireNotNull(s.goalTurnBindings.byTurn(turn))
+        val goal = s.goalRuns.resolve(binding.runId).goalId
         val args =
             buildJsonObject {
-                put("status", status)
+                put("goal_id", goal)
+                put("revision", requireNotNull(s.goalControls.find(goal)).revision)
+                put("action", status)
                 put("summary", "Checked the work")
             }.toString()
-        s.toolCalls.append(call, turn, call, "goal_report", "1", args, "COMPLETED")
+        s.toolCalls.append(call, turn, call, "goal_update", "1", args, "COMPLETED")
         val result = s.toolResults.append(id(), call, "SUCCEEDED", "Report accepted", args)
         s.toolResults.markVerified(result)
     }
@@ -408,6 +430,7 @@ class GoalModelReportDeviceTest {
                         ),
                     ),
                 )
+            lifecycle(s).bind(goal, "s")
             block(s, goal, start)
         } finally {
             s.close()

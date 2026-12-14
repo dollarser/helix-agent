@@ -82,6 +82,12 @@ private suspend fun runGoalReportFlow(
         if (port != null) check(container.providerService.runConnectionTest(provider) is ProbeOutcome.Ok)
         afterProbe()
         session = chat.createSession("Goal report fixture", provider, model)
+        container.sessionPermissionEdit.saveSessionConfig(
+            session,
+            com.hilex.core.policy.SessionPermissionConfig
+                .of(com.hilex.core.model.SessionPermissionMode.FULL_ACCESS),
+            System.currentTimeMillis(),
+        )
         chat.openSession(session)
         compose.waitUntil(10000) { chat.screen.value.openSessionId == session }
         val goal =
@@ -99,7 +105,7 @@ private suspend fun runGoalReportFlow(
                     com.hilex.core.model
                         .ProviderId(provider),
                 mode = com.hilex.core.model.AgentMode.GOAL,
-                text = "Answer 2 + 2. Report your Goal status using goal_report, then answer briefly.",
+                text = "Answer 2 + 2. Report your Goal status, then answer briefly.",
                 budgets =
                     com.hilex.core.model
                         .TurnBudgets(maxOutputTokens = 4096),
@@ -132,7 +138,7 @@ private suspend fun runGoalReportFlow(
         assertEquals(1, turns.size)
         assertTrue(
             storage.toolCalls.listByTurn(turns.single().id).any {
-                it.name == "goal_report" && it.state == "COMPLETED"
+                it.name == "goal_update" && it.state == "COMPLETED"
             },
         )
     } finally {

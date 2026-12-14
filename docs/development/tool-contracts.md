@@ -10,7 +10,7 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 
 | 能力 | 当前公开名称 | 本轮处理 |
 | --- | --- | --- |
-| Goal 生命周期 | `goal_create`、`goal_get`、`goal_update`、`goal_report` | `goal_update` 提交目标 ID、读取时的修订和 `action`。例如只改轮数时使用 `edit` 和顶层 `max_goal_rounds`。宿主校验当前目标与修订，并在创建、编辑、暂停、恢复时核实直接用户输入的来源。[Goal ADR](../adr/goal/001-lifecycle-and-completion.md) |
+| Goal 生命周期 | `goal_create`、`goal_get`、`goal_update` | `goal_update` 提交目标 ID、读取时的修订和 `action`。例如只改轮数时使用 `edit` 和顶层 `max_goal_rounds`。绑定目标的执行轮用 `in_progress`、`complete` 或 `blocked` 和 `summary` 提交最后一次工具调用。宿主校验当前目标与修订，并在创建、编辑、暂停、恢复时核实直接用户输入的来源。[Goal ADR](../adr/goal/001-lifecycle-and-completion.md) |
 | 设置查询 | `settings_inspect` | 无参数，只返回当前设置、可选模型及能力可用性 |
 | 设置修改 | `settings_apply` | 走普通授权，调整后续输入默认值；运行中的会话只接受原 Provider/model |
 | 供应商配置 | `provider_setup` | 预填自定义服务表单或进入指定订阅账号界面。用户在原生流程填写 Key、保存或登录 |
@@ -41,7 +41,7 @@ Owner 授权优化工具命名、参数与描述，并明确独立工具可以�
 - 设置查询/修改与 ask_user 也声明实际输出结构。用户澄清返回 AWAITING_ANSWER，不是已收到答案；超时或推荐选项不表示同意。
 - 保留不同资源的 ID、内容版本和控件 token 的语义，不为了外观统一改成同一种模糊引用。
 
-工具发现补充设置、用户澄清、设备和结果读取的中文检索词。这些词仅供发现，不能影响来源、分类、授权或执行绑定。
+固定工具按完整注册名提供中文操作词，支持“归档会话”“压缩文件”等连续短语，也可用空格分开动作和对象。Skill 调用按公开的 `skill` 选择器检索，管理操作仍使用各自的安装身份。这些词仅供发现，不能影响来源、分类、授权或执行绑定。
 
 ## 验证范围
 

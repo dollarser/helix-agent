@@ -59,7 +59,7 @@ HXA-314 首版采用单独 `scheduled-agents.db` 规则/发生/attempt 账本与
 
 ### 模型工具与完成
 
-提供 goal_create/goal_get/goal_update 及当前轮结构化 goal_report。创建/编辑绑定可信 session/Goal 身份与 revision，冲突不覆盖，不能借编辑重置累计用量、恢复激活或绕过用户设定的限制。创建不扩展工具授权，活动目标不重复创建。用户目标与验收文字可保留，模型对自然语言是否完成作判断。
+提供 `goal_create`、`goal_get`、`goal_update`。已有未结束目标或绑定执行轮时直接提供后两项。`goal_update` 统一处理用户要求的 `edit`、`pause`、`resume` 和绑定执行轮的 `in_progress`、`complete`、`blocked`。创建/编辑绑定可信 session/Goal 身份与 revision，冲突不覆盖，不能借编辑重置累计用量、恢复激活或绕过用户设定的限制。创建不扩展工具授权，活动目标不重复创建。用户目标与验收文字可保留，模型对自然语言是否完成作判断。
 
 `goal_get` 返回 `goal.id`、`goal.revision`、待结算修改和累计用量。每次 `goal_update`（含报告）必须把同一快照的两项值分别传入 `goal_id` 和 `revision`。执行事务用原参数核对会话、原 Turn 对应目标、当前修订及待结算状态；修订推进或目标被替换后须重读。暂存编辑仍使用原修订作 CAS 条件。创建、编辑、暂停及恢复需要宿主确认当前直接用户输入的来源。模型通过 `action` 指定更新操作，编辑时仅提交用户要求变更的 `objective` 或顶层 `max_goal_rounds`，可同时修改两者。创建时也可指定顶层 `max_goal_rounds`。自动轮和重试不继承直接用户来源。Steer 的新增直接用户来源绑定独立 input/message ID，只有该输入真正进入当前模型请求后才可用于本请求；不把会话历史或原目标原文冒充新指令。模型解释用户意图、字段和数值。宿主检查来源与参数合法性，无法独立判定自然语言是否要求该数值。Plan 模式不开放 Goal 创建或激活，已绑定批准 Plan 的目标不能绕过 Plan 审阅修改。
 
@@ -192,3 +192,9 @@ DSH 的 `update_goal` 要求模型提交 ID 和修订，服务在任一不匹配
 ## Decision history — 2026-12-10 纯推理恢复耗尽
 
 DeepSeek Harness 依据终止原因解除自动续跑，后继轮重新检查激活与剩余轮数。Helix 在 Room 终局事务中先保存最终模型调用状态，再读取同一 Turn 最后一次调用的故障、适用请求类型和耗尽决定。用户可以在服务恢复后显式继续，已结算的调用仍保留原结果。参见[驱动证据及实施边界](../../research/topics/agent-turn-stop-behavior-2026-12-10.md#四项实施边界与反例)。
+
+## Decision history — 2026-12-14：统一目标更新与执行报告
+
+[Codex](https://github.com/openai/codex/blob/af71942309704997f4bdc86c020717646423c080/codex-rs/ext/goal/src/spec.rs#L60-L90) 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/index.ts#L235-L297) 都通过创建、读取、更新三个工具管理目标，完成和阻塞由更新入口提交。沿用 DSH 的显式 ID、修订和动作，以及[直接请求和自动轮的授权区分](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/goal/tool-goal/src/authority.ts)。移除独立报告入口，使发现、执行提示与修订检查一致。保留原有工具禁用选择，不改写历史调用和批准。更新仍属非幂等元数据操作，只读恢复核查不得调用。
+
+每次更新从同一 `goal_get` 读取 `goal.id` 和 `goal.revision`，冲突后重新读取。编辑至少提供正文或总轮数之一，暂停和恢复不带业务字段。报告只附非空 `summary`，限同会话、当前轮绑定且尚未结束的运行中目标，不允许存在待结算修改。保留 Hilex 原有进度和结构化摘要，供目标详情显示最近一轮的判断，避免从自由文本推断状态。未收取后台任务时仍可描述进展，不能提前完成。只有最后一项成功且已验证的工具调用可作为报告，实际状态由轮次结算决定。继续使用现有阻塞和恢复规则。

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.MainActivity
 import com.hilex.app.eval.builtInEvaluationProvider
+import com.hilex.app.goal.goalModelReport
 import com.hilex.app.infrastructure.agent.RoomGoalRoundAllowance
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.TurnBudgetBounds
@@ -55,6 +57,13 @@ class GoalRealModelUiDeviceTest {
                 compose.resetDeterministicUiState()
                 val model = BuiltInModel.MODEL_ID
                 sessionId = service.createSession("Goal real UI fixture", builtInEvaluationProvider(), model)
+                container.sessionPermissionEdit.saveSessionConfig(
+                    requireNotNull(sessionId),
+                    com.hilex.core.policy.SessionPermissionConfig.of(
+                        com.hilex.core.model.SessionPermissionMode.FULL_ACCESS,
+                    ),
+                    System.currentTimeMillis(),
+                )
                 service.openSession(requireNotNull(sessionId))
                 service.setTurnBudgets(TurnBudgetBounds.DEFAULT)
                 service.setReasoning(ReasoningEffort.OFF)
@@ -64,8 +73,8 @@ class GoalRealModelUiDeviceTest {
                 compose.onNodeWithTag("chat-send").performClick()
                 createGoalThroughUi()
                 continueAndVerify(1, "GOAL_UI_FIRST", "BLOCKED", start = false)
-                compose.onNodeWithTag("chat-composer-options").performClick()
-                compose.onNodeWithTag("goal-manage").performClick()
+                compose.onNodeWithTag("chat-conversation-details").performClick()
+                compose.onNodeWithTag("goal-manage").assertIsDisplayed().performClick()
                 compose.onNodeWithTag("goal-continue-$goalId").performScrollTo().assertIsNotEnabled()
                 compose.onNodeWithTag("goal-settings").performClick()
                 compose.onNodeWithTag("goal-edit-budgets-$goalId").performScrollTo().performClick()
@@ -79,8 +88,8 @@ class GoalRealModelUiDeviceTest {
                 assertRunCount(1)
                 compose.navigateTo("sessions")
                 compose.onNodeWithTag("chat-input").performTextInput(reportObjective("complete", "GOAL_UI_SECOND"))
-                compose.onNodeWithTag("chat-composer-options").performClick()
-                compose.onNodeWithTag("goal-manage").performClick()
+                compose.onNodeWithTag("chat-conversation-details").performClick()
+                compose.onNodeWithTag("goal-manage").assertIsDisplayed().performClick()
                 recheckAndEditObjective()
                 continueAndVerify(2, "GOAL_UI_SECOND", "COMPLETED")
                 saveEvidence(model)
@@ -92,7 +101,6 @@ class GoalRealModelUiDeviceTest {
                 service.setMode(previous.mode)
                 service.setTurnBudgets(previous.budgets)
                 service.setReasoning(previous.reasoning)
-                goalId?.let(storage.goals::delete)
                 sessionId?.let { storage.sessions.archive(it, System.currentTimeMillis()) }
             }
         }
@@ -169,8 +177,9 @@ class GoalRealModelUiDeviceTest {
         assertTrue(goal.totalTokens > 0)
         val turn = storage.turns.listBySession(requireNotNull(sessionId)).last()
         assertEquals(turn.errorCode, "COMPLETED", turn.state)
-        val calls = storage.toolCalls.listByTurn(turn.id)
-        assertTrue(calls.any { it.name in setOf("goal_update", "goal_report") && it.state == "COMPLETED" })
+        val report = requireNotNull(storage.goalModelReport(turn.id))
+        assertEquals(if (expectedState == "BLOCKED") "blocked" else "complete", report.status)
+        assertTrue(marker in report.summary)
         val binding = requireNotNull(storage.goalTurnBindings.byTurn(turn.id))
         val run = storage.goalRuns.resolve(binding.runId)
         assertEquals(goalId, run.goalId)
@@ -187,15 +196,16 @@ class GoalRealModelUiDeviceTest {
     }
 
     private fun assertLatestReplyFullyVisible(marker: String) {
-        compose.waitForIdle()
-        val viewport = compose.onNodeWithTag("chat-timeline").getUnclippedBoundsInRoot()
         val reply =
             compose.onNode(hasTestTag("chat-message-assistant") and hasAnyDescendant(hasText(marker, substring = true)))
+        val end = compose.onNodeWithTag("chat-timeline-end")
+        // Room settlement can precede both the reply projection and the following layout pass.
+        compose.waitUntil(5_000) { reply.isDisplayed() && end.isDisplayed() }
+        val viewport = compose.onNodeWithTag("chat-timeline").getUnclippedBoundsInRoot()
         reply.assertIsDisplayed()
         val bounds = reply.getUnclippedBoundsInRoot()
         assertTrue("Latest short reply must be fully visible without test scrolling", bounds.top >= viewport.top)
         assertTrue("Latest reply must not be clipped below the viewport", bounds.bottom <= viewport.bottom)
-        val end = compose.onNodeWithTag("chat-timeline-end")
         end.assertIsDisplayed()
         assertTrue(end.getUnclippedBoundsInRoot().bottom <= viewport.bottom)
         compose.onNodeWithTag("chat-scroll-latest").assertDoesNotExist()
@@ -234,8 +244,8 @@ class GoalRealModelUiDeviceTest {
             }
         val directory = File(compose.activity.filesDir, "hxa102-goal-ui").apply { mkdirs() }
         captureUi("conversation.png")
-        compose.onNodeWithTag("chat-composer-options").performClick()
-        compose.onNodeWithTag("goal-manage").performClick()
+        compose.onNodeWithTag("chat-conversation-details").performClick()
+        compose.onNodeWithTag("goal-manage").assertIsDisplayed().performClick()
         compose.onNodeWithTag("goal-continue-$goalId").performScrollTo().assertIsNotEnabled()
         captureUi("completed.png")
         compose.onNodeWithTag("goal-close").performClick()

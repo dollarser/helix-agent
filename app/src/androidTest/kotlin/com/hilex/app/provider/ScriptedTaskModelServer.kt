@@ -45,7 +45,7 @@ internal class ScriptedTaskModelServer(
      */
     class Step(
         val toolName: String,
-        val args: () -> String,
+        val args: (String) -> String,
     )
 
     private val serverSocket: ServerSocket =
@@ -230,7 +230,7 @@ internal class ScriptedTaskModelServer(
                     JSONObject().put("query", step.toolName).put("limit", 1).toString(),
                 )
             } else {
-                toolCallStream("call_ev04_" + callCounter.incrementAndGet(), wireName, step.args())
+                toolCallStream("call_ev04_" + callCounter.incrementAndGet(), wireName, step.args(requestBody))
             }
         } else {
             finalToolContent =

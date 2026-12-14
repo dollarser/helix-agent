@@ -95,9 +95,15 @@ internal class DetachedGoalFixture(
                         put("leaseSeconds", 20)
                     }.toString()
                 },
-                ScriptedTaskModelServer.Step("goal_report") { report },
+                ScriptedTaskModelServer.Step("goal_update") { request ->
+                    com.hilex.app.provider
+                        .goalFixtureReport(request, "complete", "Original result verified")
+                },
                 ScriptedTaskModelServer.Step(DetachedJobTools.COLLECT) { originalResult() },
-                ScriptedTaskModelServer.Step("goal_report") { report },
+                ScriptedTaskModelServer.Step("goal_update") { request ->
+                    com.hilex.app.provider
+                        .goalFixtureReport(request, "complete", "Original result verified")
+                },
             ).let { if (collectInModel) it else it.take(2) }.withDiscovery(),
         )
         turn =
@@ -192,12 +198,10 @@ internal class DetachedGoalFixture(
                 ).value
     }
 
-    private val report = """{"status":"complete","summary":"Original result verified"}"""
-
     private fun List<ScriptedTaskModelServer.Step>.withDiscovery(): List<ScriptedTaskModelServer.Step> =
         flatMap { step ->
-            if (step.toolName == "goal_report") {
-                listOf(step)
+            if (step.toolName == "goal_update") {
+                listOf(ScriptedTaskModelServer.Step("goal_get") { "{}" }, step)
             } else {
                 listOf(
                     ScriptedTaskModelServer.Step("tools_search") {

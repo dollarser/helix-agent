@@ -632,8 +632,6 @@ internal class DefaultAppContainer(
                 toolRegistry,
                 executionOwnership::metadataExecutor,
             ) { conversation.goalRuntime.executeGoalTool(it) }
-        com.hilex.app.goal.GoalReportTool
-            .register(toolRegistry, storage, executionOwnership::metadataExecutor)
         // HX2-05: `plan_submit` — Plan mode's structured termination tool; persists the
         // versioned PlanArtifact REVIEW_REQUIRED through the same repository the review
         // loop (ChatService.planReview) drives.
@@ -642,7 +640,7 @@ internal class DefaultAppContainer(
                 idGenerator.next()
             }, executionOwnership::metadataExecutor)
         // HX2-07: `todo_write` — the model's working-memory ledger; read-only L0 echo whose
-        // durable record is the dispatcher's own tool-call row (like `goal_report`).
+        // durable record is the dispatcher's own tool-call row.
         com.hilex.app.todo.TodoWriteTool
             .register(toolRegistry, executionOwnership::metadataExecutor)
         // HXA-095: developer registers only the five high-level Root reads; consumer is a

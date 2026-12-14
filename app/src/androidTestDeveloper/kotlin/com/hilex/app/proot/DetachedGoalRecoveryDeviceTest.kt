@@ -145,7 +145,7 @@ class DetachedGoalRecoveryDeviceTest {
         assertEquals(run.id, requireNotNull(storage.goalTurnBindings.byTurn(turn.id)).runId)
         val calls = storage.toolCalls.listByTurn(turn.id)
         assertEquals(
-            listOf("tools_search", LinuxRunTool.NAME, "goal_report").sorted(),
+            listOf("tools_search", LinuxRunTool.NAME, "goal_get", "goal_update").sorted(),
             calls.map { it.name }.sorted(),
         )
         val call = calls.single { it.name == LinuxRunTool.NAME }
@@ -190,7 +190,7 @@ class DetachedGoalRecoveryDeviceTest {
         assertEquals(run, storage.goalRuns.resolve(run.id))
         assertEquals(lease, storage.goalUsageReservations.byId(lease.id))
         assertEquals(1, storage.turns.listBySession(session).size)
-        assertEquals(3, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
+        assertEquals(4, storage.toolCalls.listByTurn(facts.getProperty("turn")).size)
         val output = File(app.filesDir, facts.getProperty("output"))
         assertEquals("goal-result", output.readText())
         assertFalse(DetachedJobDashboard.read(storage).single { it.callId == job.callId }.settlementPending)

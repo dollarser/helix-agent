@@ -22,7 +22,7 @@ if mode not in ("act", "goal"):
 goal = mode == "goal"
 output = Path(destination)
 adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb")
-package = "com.helix.agent.developer"
+package = "com.hilex.agent.pro"
 
 
 def device(*args):
@@ -64,8 +64,16 @@ class Model(http.server.BaseHTTPRequestHandler):
                     "artifacts": ["result.txt"], "leaseSeconds": 40 if goal else 20,
                 })}}]}
         if goal and complete and not any(m.get("tool_call_id") == "host-goal-report" for m in results):
-            delta = {"tool_calls": [{"index": 0, "id": "host-goal-report", "type": "function", "function": {
-                "name": "goal_report", "arguments": json.dumps({"status": "complete", "summary": "Original result verified"})}}]}
+            read = next((m for m in results if m.get("tool_call_id") == "host-goal-read"), None)
+            if read is None:
+                delta = {"tool_calls": [{"index": 0, "id": "host-goal-read", "type": "function", "function": {
+                    "name": "goal_get", "arguments": "{}"}}]}
+            else:
+                snapshot = json.loads(read["content"].removeprefix("[SUCCEEDED] ").split("\nDelivery facts:")[0])["goal"]
+                arguments = {"goal_id": snapshot["id"], "revision": snapshot["revision"],
+                             "action": "complete", "summary": "Original result verified"}
+                delta = {"tool_calls": [{"index": 0, "id": "host-goal-report", "type": "function", "function": {
+                    "name": "goal_update", "arguments": json.dumps(arguments)}}]}
         if not results:
             delta = {"tool_calls": [{"index": 0, "id": "host-job-discovery", "type": "function", "function": {
                 "name": "tools_search", "arguments": json.dumps({"query": "bash", "limit": 1})}}]}
@@ -104,7 +112,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Model)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     device("reverse", "tcp:" + facts["port"], "tcp:" + str(server.server_port))
-    device("shell", "am", "start", "-W", "-n", package + "/com.helix.app.MainActivity")
+    device("shell", "am", "start", "-W", "-n", package + "/com.hilex.app.MainActivity")
     if goal:
         for labels in (("Conversation actions", "会话管理"), ("Goals", "目标"), ("Continue", "继续")):
             click(lambda a: any(a.get(k) in labels for k in ("text", "content-desc")))
@@ -126,7 +134,7 @@ try:
         if record is not None and Model.calls >= 3 and (not goal or completed_goal_turn()):
             break
         time.sleep(.2)
-    if record is None or (Model.calls not in (3, 4) if goal else Model.calls != 3) or (goal and not completed_goal_turn()):
+    if record is None or (Model.calls not in (4, 5) if goal else Model.calls != 3) or (goal and not completed_goal_turn()):
         snapshot()
         raise RuntimeError("No single accepted background Job through UI")
     job = record["jobId"]
@@ -142,7 +150,7 @@ try:
     deadline = time.monotonic() + 15
     launches = []
     while time.monotonic() < deadline:
-        launches.append(device("shell", "am", "start", "-W", "-n", package + "/com.helix.app.MainActivity"))
+        launches.append(device("shell", "am", "start", "-W", "-n", package + "/com.hilex.app.MainActivity"))
         process = subprocess.run([adb, "-s", serial, "shell", "pidof", package], capture_output=True, text=True, timeout=10)
         new_pid = process.stdout.strip()
         if process.returncode == 0 and new_pid.isdigit() and new_pid != main_pid:
@@ -179,13 +187,13 @@ try:
             "oldMainPid": main_pid, "newMainPid": new_pid, "runtimePid": runtime_pid,
             "bootId": boot, "states": states, "started": marker, "modelCalls": requests_before_kill,
         }, indent=2))
-    verify = (["com.helix.app.proot.DetachedGoalRecoveryDeviceTest", "-e", "recoveryPhase", "verify-running",
+    verify = (["com.hilex.app.proot.DetachedGoalRecoveryDeviceTest", "-e", "recoveryPhase", "verify-running",
                "-e", "originalJobId", job, "-e", "terminalCommit", commit, "-e", "originalMainPid", main_pid,
                "-e", "survivingRuntimePid", runtime_pid] if goal else
-              ["com.helix.app.proot.DetachedJobHostJourneyDeviceTest", "-e", "hostJobPhase", "verify"])
+              ["com.hilex.app.proot.DetachedJobHostJourneyDeviceTest", "-e", "hostJobPhase", "verify"])
     result = device("shell", "am", "instrument", "-w", "-r", "-e", "class",
                     *verify,
-                    package + ".test/com.helix.app.HelixAndroidJUnitRunner")
+                    package + ".test/com.hilex.app.HelixAndroidJUnitRunner")
     (output / "host-job-verify.txt").write_text(result)
     if "OK (1 test)" not in result or "FAILURES" in result:
         raise RuntimeError("Final collection verification failed")

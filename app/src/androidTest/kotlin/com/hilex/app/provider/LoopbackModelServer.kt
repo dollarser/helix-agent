@@ -233,23 +233,18 @@ internal class LoopbackModelServer(
         val tools = request["tools"] as? kotlinx.serialization.json.JsonArray
         val report = goalReportStatus
         if (report != null && !tools.isNullOrEmpty()) {
-            if (requestBody.contains("\"role\":\"tool\"")) return OPENAI_TEXT_STREAM
-            val arguments =
-                kotlinx.serialization.json
-                    .buildJsonObject {
-                        put("status", kotlinx.serialization.json.JsonPrimitive(report))
-                        put(
-                            "summary",
-                            kotlinx.serialization.json.JsonPrimitive("Checked the requested answer; no work remains."),
-                        )
-                    }.toString()
+            if (requestBody.contains("\"tool_call_id\":\"report-call\"")) return OPENAI_TEXT_STREAM
+            val read = requestBody.contains("\"tool_call_id\":\"goal-read\"")
+            val callId = if (read) "report-call" else "goal-read"
+            val name = if (read) "goal_update" else "goal_get"
+            val arguments = if (read) goalFixtureReport(requestBody, report, "Checked the requested answer.") else "{}"
             val function =
                 kotlinx.serialization.json.buildJsonObject {
-                    put("name", kotlinx.serialization.json.JsonPrimitive("goal_report"))
+                    put("name", kotlinx.serialization.json.JsonPrimitive(name))
                     put("arguments", kotlinx.serialization.json.JsonPrimitive(arguments))
                 }
             return "data: {\"id\":\"goal-fixture\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[" +
-                "{\"id\":\"report-call\",\"index\":0,\"type\":\"function\",\"function\":$function}]}," +
+                "{\"id\":\"$callId\",\"index\":0,\"type\":\"function\",\"function\":$function}]}," +
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"
         }
         return if (!forceTextResponses && !tools.isNullOrEmpty()) OPENAI_TOOL_STREAM else OPENAI_TEXT_STREAM

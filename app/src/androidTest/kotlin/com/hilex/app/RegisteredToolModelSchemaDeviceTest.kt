@@ -3,21 +3,25 @@ package com.hilex.app
 import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.application.tools.SkillReadArguments
 import com.hilex.app.application.tools.ToolModelSchemaProjection
+import com.hilex.app.mcp.ToolDiscoveryMetadata
 import com.hilex.app.mcp.ToolDiscoveryWorkset
 import com.hilex.core.agent.ModelInputEstimate
 import com.hilex.extensions.skills.SkillKey
 import com.hilex.extensions.skills.SkillSource
+import com.hilex.feature.conversation.presentation.ToolPurpose
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
+import com.hilex.feature.conversation.R as ConversationR
 
 class RegisteredToolModelSchemaDeviceTest {
     @Test fun fixedRegistrationsMatchTheReviewedModelContractsForThisEdition() {
@@ -38,6 +42,7 @@ class RegisteredToolModelSchemaDeviceTest {
             val expected = if (developer) common + developerOnly else common
             assertEquals(expected, fixed.map { it.name.value }.toSet())
             assertEquals(expected.size, fixed.size)
+            assertDiscoveryAndPresentation(fixed)
             assertPublicSchemas(fixed)
             val documents = bundled.single { it.native?.pluginId == "documents" }
             val discover = pipeline.mcpDiscovery
@@ -58,6 +63,22 @@ class RegisteredToolModelSchemaDeviceTest {
         }
     }
 
+    private fun assertDiscoveryAndPresentation(fixed: List<ToolDescriptor>) {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/tool-discovery-aliases.json"))
+        val resource = stream.bufferedReader().use { Json.parseToJsonElement(it.readText()).jsonObject }
+        val aliases = resource.getValue("operations").jsonObject
+        assertEquals(common + developerOnly, aliases.keys)
+        for (descriptor in fixed) {
+            val name = descriptor.name.value
+            assertTrue("$name purpose", ToolPurpose.actionRes(name) != ConversationR.string.tool_purpose_execute)
+            val terms = aliases.getValue(name).jsonPrimitive.content
+            assertTrue(
+                "$name operation",
+                terms.isNotBlank() && terms.lowercase() in ToolDiscoveryMetadata.of(descriptor).searchText,
+            )
+        }
+    }
+
     private fun assertPublicSchemas(fixed: List<ToolDescriptor>) {
         val skill = SkillKey(SkillSource.USER_IMPORTED, "guide", "fixture")
         val selectors = SkillReadArguments.selectors(listOf(skill, skill.copy(ownerId = "other")))
@@ -65,6 +86,13 @@ class RegisteredToolModelSchemaDeviceTest {
             val name = descriptor.name.value
             val projected = ToolModelSchemaProjection.project(descriptor, selectors)
             val root = Json.parseToJsonElement(projected.inputSchemaJson).jsonObject
+            assertEquals("$name description", descriptor.description, projected.description)
+            val fields = root["properties"]?.jsonObject?.keys.orEmpty()
+            if (fields.isEmpty()) {
+                assertTrue("$name missing arguments", descriptor.inputSchema["properties"]?.jsonObject.isNullOrEmpty())
+            }
+            val required = root["required"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }
+            assertTrue("$name required", fields.containsAll(required))
             assertEquals("$name root", JsonPrimitive("object"), root["type"])
             if (name in setOf("skills_read", "skills_scripts", "skills_run")) {
                 val input =
@@ -103,7 +131,7 @@ class RegisteredToolModelSchemaDeviceTest {
             read write edit glob grep view_image files_stat files_mkdir files_copy files_move files_delete
             files_archive files_extract code_javascript_run time_now session_list session_status session_history
             session_search session_read session_rename session_archive session_restore session_create
-            session_queue session_steer goal_get goal_create goal_update goal_report ask_user plan_submit
+            session_queue session_steer goal_get goal_create goal_update ask_user plan_submit
             todo_write memory_list memory_search memory_read memory_write memory_edit memory_delete
             knowledge_search knowledge_read skills_list skills_read skills_scripts
             skills_preview skills_install skills_enable skills_disable skills_remove plugins_preview

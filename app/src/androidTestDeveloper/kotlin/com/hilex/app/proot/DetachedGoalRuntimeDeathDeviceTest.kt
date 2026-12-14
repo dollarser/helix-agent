@@ -91,7 +91,7 @@ class DetachedGoalRuntimeDeathDeviceTest {
                 .size,
         )
         assertEquals(
-            3,
+            4,
             f.storage.toolCalls
                 .listByTurn(f.turn)
                 .size,

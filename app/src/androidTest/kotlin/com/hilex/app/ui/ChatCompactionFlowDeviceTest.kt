@@ -287,7 +287,7 @@ class ChatCompactionFlowDeviceTest {
                 }
                 if (goalId != null) {
                     compose.waitUntil(10_000) { storage.goals.resolve(goalId).state == "COMPLETED" }
-                    assertEquals(3, storage.goals.resolve(goalId).modelCalls)
+                    assertEquals(4, storage.goals.resolve(goalId).modelCalls)
                     assertTrue(
                         "Goal calls=${storage.goals.resolve(goalId).modelCalls}, error=${turn.errorCode}",
                         storage.goals.resolve(goalId).modelCalls > 2,
@@ -332,7 +332,9 @@ class ChatCompactionFlowDeviceTest {
                     assertEquals(
                         if (manual) {
                             1
-                        } else if (failSummary || goal) {
+                        } else if (goal) {
+                            4
+                        } else if (failSummary) {
                             3
                         } else {
                             2

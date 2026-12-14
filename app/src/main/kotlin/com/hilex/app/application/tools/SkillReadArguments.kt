@@ -42,6 +42,17 @@ internal object SkillReadArguments {
         skills: Map<String, SkillKey>,
     ): ModelToolSchema {
         val original = Json.parseToJsonElement(schema.inputSchemaJson).jsonObject
+        val selectors = if (schema.name.value == SkillTools.READ) skills.keys else emptySet()
+        return schema.copy(
+            inputSchemaJson = publicSchema(original, selectors).toString(),
+            skillReadBindings = bindings(skills),
+        )
+    }
+
+    fun publicSchema(
+        original: JsonObject,
+        selectors: Set<String> = emptySet(),
+    ): JsonObject {
         val parameters = original.getValue("properties").jsonObject - identityFields
         val required = original.getValue("required").jsonArray.filter { it.jsonPrimitive.content in parameters }
         val properties =
@@ -51,23 +62,19 @@ internal object SkillReadArguments {
                     buildJsonObject {
                         put("type", "string")
                         put("description", "Use the exact Skill name shown in this request.")
-                        if (schema.name.value == SkillTools.READ && skills.isNotEmpty()) {
-                            put("enum", JsonArray(skills.keys.sorted().map(::JsonPrimitive)))
+                        if (selectors.isNotEmpty()) {
+                            put("enum", JsonArray(selectors.sorted().map(::JsonPrimitive)))
                         }
                     },
                 )
                 parameters.forEach { (name, schema) -> put(name, schema) }
             }
-        return schema.copy(
-            inputSchemaJson =
-                JsonObject(
-                    original +
-                        mapOf(
-                            "properties" to properties,
-                            "required" to JsonArray(listOf(JsonPrimitive("skill")) + required),
-                        ),
-                ).toString(),
-            skillReadBindings = bindings(skills),
+        return JsonObject(
+            original +
+                mapOf(
+                    "properties" to properties,
+                    "required" to JsonArray(listOf(JsonPrimitive("skill")) + required),
+                ),
         )
     }
 

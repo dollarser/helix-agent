@@ -32,7 +32,8 @@ object ToolPurpose {
         name: String,
         arguments: String = "{}",
     ): Int =
-        CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: contextualAction(name, arguments)
+        CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: actions[name]
+            ?: contextualAction(name, arguments)
 
     private fun contextualAction(
         name: String,
@@ -41,6 +42,10 @@ object ToolPurpose {
         when {
             name == "mobile_system" && parseArguments(arguments)?.get("action") == JsonPrimitive("back") -> {
                 R.string.tool_purpose_back
+            }
+
+            name == "mobile_system" -> {
+                R.string.tool_purpose_mobile_system
             }
 
             name == "documents_edit" -> {
@@ -65,10 +70,6 @@ object ToolPurpose {
 
             name in searchActions -> {
                 R.string.tool_purpose_search
-            }
-
-            name in interactionActions -> {
-                R.string.tool_purpose_interact
             }
 
             name == "code_javascript_run" -> {
@@ -128,6 +129,7 @@ object ToolPurpose {
         setOf(
             "read",
             "memory_read",
+            "session_history",
             "session_read",
             "skills_read",
             "knowledge_read",
@@ -137,12 +139,16 @@ object ToolPurpose {
         )
     private val inspectActions =
         setOf(
+            "browser_tabs",
+            "skills_scripts",
+            "hilex_permission_status",
+            "goal_get",
+            "time_now",
             "memory_list",
             "session_status",
             "session_list",
             "skills_list",
             "files_stat",
-            "code_linux_job_status",
             "settings_inspect",
             "root_status",
             "root_package_info",
@@ -157,47 +163,59 @@ object ToolPurpose {
             "tools_search",
             "browser_search",
             "browser_find",
-            "mobile_find",
             "glob",
             "grep",
             "web_search",
         )
-    private val interactionActions =
-        setOf(
-            "browser_tabs",
-            "browser_wait",
-            "browser_open",
-            "browser_search",
-            "browser_navigate",
-            "browser_history",
-            "browser_reload",
-            "browser_snapshot",
-            "browser_find",
-            "browser_click",
-            "browser_type",
-            "browser_upload",
-            "browser_scroll",
-            "browser_screenshot",
-            "browser_download",
-            "browser_select",
-            "browser_press",
-            "browser_submit",
-            "mobile_screen",
-            "mobile_find",
-            "mobile_click",
-            "mobile_long_press",
-            "mobile_set_text",
-            "mobile_ime_action",
-            "mobile_set_value",
-            "mobile_scroll",
-            "mobile_type",
-            "mobile_swipe",
-            "mobile_wait",
-            "mobile_apps",
-            "mobile_launch",
-            "mobile_system",
-            "mobile_gesture",
-            "mobile_capture_series",
+    private val actions =
+        mapOf(
+            "session_rename" to R.string.tool_purpose_session_rename,
+            "session_archive" to R.string.tool_purpose_session_archive,
+            "session_restore" to R.string.tool_purpose_session_restore,
+            "session_create" to R.string.tool_purpose_session_create,
+            "session_queue" to R.string.tool_purpose_session_queue,
+            "session_steer" to R.string.tool_purpose_session_steer,
+            "goal_create" to R.string.tool_purpose_goal_create,
+            "goal_update" to R.string.tool_purpose_goal_update,
+            "ask_user" to R.string.tool_purpose_ask_user,
+            "plan_submit" to R.string.tool_purpose_plan_submit,
+            "todo_write" to R.string.tool_purpose_todo_write,
+            "memory_write" to R.string.tool_purpose_memory_write,
+            "memory_edit" to R.string.tool_purpose_memory_edit,
+            "memory_delete" to R.string.tool_purpose_memory_delete,
+            "skills_preview" to R.string.tool_purpose_skills_preview,
+            "skills_install" to R.string.tool_purpose_skills_install,
+            "skills_enable" to R.string.tool_purpose_skills_enable,
+            "skills_disable" to R.string.tool_purpose_skills_disable,
+            "skills_remove" to R.string.tool_purpose_skills_remove,
+            "skills_run" to R.string.tool_purpose_skills_run,
+            "plugins_preview" to R.string.tool_purpose_plugins_preview,
+            "plugins_install" to R.string.tool_purpose_plugins_install,
+            "settings_apply" to R.string.tool_purpose_settings_apply,
+            "provider_setup" to R.string.tool_purpose_provider_setup,
+            "tools_read_result" to R.string.tool_purpose_tools_read_result,
+            "browser_open" to R.string.tool_purpose_browser_open,
+            "browser_navigate" to R.string.tool_purpose_browser_navigate,
+            "browser_history" to R.string.tool_purpose_browser_history,
+            "browser_reload" to R.string.tool_purpose_browser_reload,
+            "browser_snapshot" to R.string.tool_purpose_browser_snapshot,
+            "browser_upload" to R.string.tool_purpose_browser_upload,
+            "browser_screenshot" to R.string.tool_purpose_browser_screenshot,
+            "browser_download" to R.string.tool_purpose_browser_download,
+            "browser_select" to R.string.tool_purpose_browser_select,
+            "browser_press" to R.string.tool_purpose_browser_press,
+            "browser_submit" to R.string.tool_purpose_browser_submit,
+            "web_fetch" to R.string.tool_purpose_web_fetch,
+            "http_fetch" to R.string.tool_purpose_http_fetch,
+            "mobile_long_press" to R.string.tool_purpose_mobile_long_press,
+            "mobile_set_value" to R.string.tool_purpose_mobile_set_value,
+            "mobile_ime_action" to R.string.tool_purpose_mobile_ime_action,
+            "hilex_request_permission" to R.string.tool_purpose_hilex_request_permission,
+            "browser_click" to R.string.tool_purpose_click,
+            "browser_type" to R.string.tool_purpose_input,
+            "browser_scroll" to R.string.tool_purpose_scroll,
+            "browser_wait" to R.string.tool_purpose_wait,
+            "device_info" to R.string.tool_purpose_device,
         )
 
     fun target(

@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Closed, session-bound metadata operations; never file writes or tool authorization. */
 internal object GoalLifecycleTools {
-    val names = setOf("goal_create", "goal_get", "goal_update", GoalReportTool.NAME)
+    val names = setOf("goal_create", "goal_get", "goal_update")
 
     fun directNames(
         boundRun: Boolean,
@@ -27,8 +27,7 @@ internal object GoalLifecycleTools {
         goalMode: Boolean,
     ): Set<String> =
         when {
-            boundRun -> setOf("goal_get", "goal_update", GoalReportTool.NAME)
-            unfinished -> setOf("goal_get", "goal_update")
+            boundRun || unfinished -> setOf("goal_get", "goal_update")
             goalMode -> setOf("goal_get", "goal_create")
             else -> emptySet()
         }
@@ -65,12 +64,13 @@ internal object GoalLifecycleTools {
                 "goal_get" to "Read this session's current goal, revision, pending changes, " +
                     "automatic round allowance and observed usage. " +
                     "Call before goal_update; never use an old revision or another session's goal.",
-                "goal_update" to "Pass goal.id as goal_id and goal.revision as revision from the same goal_get. " +
-                    "If it changed, read it again. " +
-                    "Report complete, in_progress or blocked with a concrete summary after all other tools. " +
+                "goal_update" to "Use goal.id and goal.revision from one goal_get. Reread on conflict. " +
                     "Only a direct current human request permits edit, pause or resume. " +
-                    "Edits take effect after settlement. Automatic rounds may only report. " +
-                    "A failed test is not blocked if you can repair it. No change grants tool permissions.",
+                    "Verify staged changes in goal.pending_change. While pending, make no further Goal updates " +
+                    "this turn. Current values change after successful settlement. " +
+                    "Only when this turn is bound to an active persistent Goal, report complete, in_progress " +
+                    "or blocked with a summary after all other tools. Automatic rounds may only report. " +
+                    "For ordinary tasks give a normal reply. No change grants tool permissions.",
             )
         descriptions.forEach { (name, description) ->
             val schema =

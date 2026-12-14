@@ -87,7 +87,7 @@ class LiveGoalConflictDeviceTest {
                         }
                     }
                     chat.closeSession()
-                    storage.deleteSessionPermanently(session)
+                    storage.sessions.archive(session, System.currentTimeMillis())
                 }
             } finally {
                 if (ready.exists()) check(ready.delete()) { "Could not remove proxy marker" }

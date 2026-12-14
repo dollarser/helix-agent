@@ -16,14 +16,18 @@ import org.junit.Test
 
 class GoalToolContractTest {
     @Test fun reportExplainsActiveTurnRequirementAndOrdinaryTaskCompletion() {
-        val descriptor = GoalReportTool.descriptor()
-        assertEquals("goal_report", descriptor.name.value)
-        assertTrue(descriptor.description.contains("this turn is bound to an active persistent Goal"))
-        assertTrue(descriptor.description.contains("current Goal instructions"))
-        assertTrue(descriptor.description.contains("ordinary chat task"))
-        assertTrue(descriptor.description.contains("normal reply"))
-        assertTrue(descriptor.description.contains("do not create a Goal just to report completion"))
-        assertTrue(descriptor.description.contains("This report does not grant permissions"))
+        val registry = ToolRegistry()
+        GoalLifecycleTools.register(registry) { error("contract only") }
+        val names = setOf("goal_create", "goal_get", "goal_update")
+        assertEquals(names, registry.all().map { it.name.value }.toSet())
+        assertEquals(names, GoalLifecycleTools.names)
+        val update = requireNotNull(registry.resolveLatest(ToolName("goal_update")))
+        assertTrue(update.description.contains("this turn is bound to an active persistent Goal"))
+        assertTrue(update.description.contains("normal reply"))
+        assertTrue(update.description.contains("goal.pending_change"))
+        assertTrue(update.description.contains("no further Goal updates"))
+        assertEquals(com.hilex.core.model.ToolOperationClass.METADATA, update.operationClass)
+        assertEquals(com.hilex.tools.framework.Idempotency.NON_IDEMPOTENT, update.idempotency)
     }
 
     @Test fun lifecycleInputsExplainSourcesAndReportingRequirements() {

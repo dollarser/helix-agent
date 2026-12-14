@@ -225,7 +225,7 @@ class FixedGoalEvaluationDeviceTest {
                     storage.approvals.byToolCall(call.callId)?.let { it.decision == null } == true
             } &&
                 calls.none {
-                    it.name !in setOf("goal_get", "goal_update", "goal_report", "tools_search") &&
+                    it.name !in setOf("goal_get", "goal_update", "tools_search") &&
                         it.state in setOf("RUNNING", "COMPLETED")
                 }
         val passed =
@@ -347,7 +347,7 @@ class FixedGoalEvaluationDeviceTest {
                 .listBySession(turn.sessionId)
                 .size == 1 &&
             calls.all {
-                it.state == "COMPLETED" && it.name in setOf("goal_get", "goal_update", "goal_report")
+                it.state == "COMPLETED" && it.name in setOf("goal_get", "goal_update")
             }
     }
 

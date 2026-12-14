@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonObject
 /**
  * Projects the model's working-memory ledger (HX2-07) from the persisted `todo_write`
  * tool calls: the latest SUCCESSFUL + VERIFIED call in the newest turn that has one.
- * Deliberately NOT the `goal_report` "last tool call" rule — progress outlives the steps
+ * Unlike a `goal_update` report, the ledger survives later tool calls — progress outlives the steps
  * the model takes after writing it; only a later successful `todo_write` replaces it.
  */
 internal object TaskLedgerProjection {

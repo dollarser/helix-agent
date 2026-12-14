@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
  * The `todo_write` built-in tool (research doc sections 13/16; HX2-07): the model's
  * working-memory ledger. Each call REPLACES the whole ledger with the full current list of
  * items and their states (todo / in_progress / done / blocked). The durable record is the
- * tool-call row the dispatcher persists around this executor — exactly like `goal_report`,
+ * tool-call row the dispatcher persists around this executor — exactly like a `goal_update` report,
  * this tool only validates and echoes; [TaskLedgerProjection] reads the latest successful
  * call back into the conversation's Progress section.
  *
@@ -37,7 +37,7 @@ import kotlin.time.Duration.Companion.seconds
  * state (the persisted call row), no user-visible local mutation, no egress, no file path or
  * foreign Goal ID in its input. IDEMPOTENT: the call declares state, the latest call wins,
  * and a replay with the same args leaves the same ledger. It is valid in every mode (ACT or
- * GOAL, bound or unbound, and a plain chat task) — unlike `goal_report` there is no goal
+ * GOAL, bound or unbound, and a plain chat task) — unlike a `goal_update` report there is no goal
  * gate: a chat task keeps its progress too.
  */
 internal object TodoWriteTool {

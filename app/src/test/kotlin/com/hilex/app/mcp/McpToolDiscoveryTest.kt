@@ -38,6 +38,33 @@ import org.junit.Test
 import java.time.Instant
 
 class McpToolDiscoveryTest {
+    @Test fun localOperationsMatchTheirFullNamesAndRemoteNamesStayQualified() {
+        val files = search.copy(name = ToolName("files_archive"), description = "Create ZIP")
+        val session = search.copy(name = ToolName("session_archive"), description = "Archive conversation")
+        val remote =
+            search.copy(
+                name = RemoteToolNames.mcp("catalog", "files_archive"),
+                description = "Remote archive",
+                origin = ToolOrigin.McpOrigin("catalog", "2025-03-26", "a".repeat(64)),
+                operationClass = ToolOperationClass.NETWORK,
+            )
+        listOf(files, session, remote).forEach(::registerFixture)
+        assertEquals(listOf(files), discovery.search("s", "压缩", 8))
+        assertEquals(listOf(session), discovery.search("s", "归档会话", 8))
+        assertEquals(listOf(remote), discovery.search("s", remote.name.value, 1, source = "mcp:catalog"))
+        assertTrue(discovery.search("s", "压缩", 8, source = "mcp:catalog").isEmpty())
+    }
+
+    @Test fun skillSearchUsesPublicSelectorsAndLogHintsUseReturnedNames() {
+        val reader = SkillTools.descriptors().single { it.name.value == "skills_read" }
+        val fields = ToolDiscoveryMetadata.of(reader).fieldNames
+        assertTrue(fields.containsAll(listOf("skill", "path")))
+        assertTrue(fields.intersect(setOf("ownerid", "source", "name")).isEmpty())
+        val schema = ToolModelSchemaProjection.project(search).inputSchemaJson
+        assertTrue("logReadTool" in schema)
+        assertFalse("use read_log" in schema)
+    }
+
     @Test fun groupedSettingsAndDeviceToolsRemainDiscoverableInChinese() {
         registerFixture(
             com.hilex.app.settings.HelixSettingsTool
@@ -196,6 +223,14 @@ class McpToolDiscoveryTest {
             val exposed = discovery.visible(session, all).map { it.name.value }.toSet()
             assertEquals(setOf("tools_search", name, "goal_get"), exposed)
         }
+        discovery.visible("progress", all)
+        assertEquals(
+            "goal_update",
+            discovery
+                .search("progress", "汇报进度", 1)
+                .single()
+                .name.value,
+        )
         val admitted = all.filterNot { it.name.value == "goal_get" }
         discovery.visible("restricted", admitted)
         discovery.search("restricted", "goal_update", 4)

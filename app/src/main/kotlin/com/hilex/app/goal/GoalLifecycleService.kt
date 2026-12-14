@@ -155,7 +155,10 @@ internal class GoalLifecycleService(
         require(goal != null && goal.id == id) { "Goal changed; read goal_get again" }
         require(goal.state !in TERMINAL) { "Goal is terminal; create a new Goal" }
         val action = validatedAction(call.args)
-        if (action in REPORT_ACTIONS) return report(call, id, action)
+        if (action in REPORT_ACTIONS) {
+            require(goal.state == "RUNNING") { "Reports require a running Goal" }
+            return report(call, id, action)
+        }
         requireUser(call)
         require(goal.planId == null || "objective" !in call.args) { "Edit and review the bound plan first" }
         call.args["objective"]?.jsonPrimitive?.content?.let {
@@ -258,8 +261,6 @@ internal class GoalLifecycleService(
         )
 
     companion object {
-        private val REPORT_ACTIONS = setOf("complete", "in_progress", "blocked")
-
         val TERMINAL =
             com.hilex.core.model.GoalState.TERMINAL
                 .map { it.name }

@@ -48,7 +48,7 @@ import java.util.concurrent.TimeUnit
  * Contract (mirrored line-for-line by scripts/tests/soak/test-run-ev04-mainapp-soak-fixture-logic.py):
  *  - `blockTaskGrid(block, flavor)` covers each expected class exactly once per block; the four
  *    base non-goal classes rotate by block; developer adds `proot`+`cli`; `goal` is ALWAYS last.
- *  - Goal parity: odd blocks COMPLETED (model goal_report), even blocks PAUSED (explicit user pause) -> 6/6 over 12.
+ *  - Goal parity: odd blocks COMPLETED (model goal_update), even blocks PAUSED (explicit user pause) -> 6/6 over 12.
  *  - Writes `progress.json` (runId/phase/seq/block/updatedMonotonicMs), `cycles.jsonl`,
  *    `heartbeat.jsonl`, and the terminal `soak-done.json` (runId/flavor/blocks/goalSuccess/
  *    goalStop/taskClasses/singlePid/pid/durationMs int/resourceStart/resourceEnd) to the app
@@ -527,7 +527,7 @@ class MainAppCombinedSoakDeviceTest {
         return "ok"
     }
 
-    // -- goal: odd blocks COMPLETED via goal_report; even blocks Stop -> PAUSED (6/6 over 12) ---
+    // -- goal: odd blocks COMPLETED via goal_update; even blocks Stop -> PAUSED (6/6 over 12) ---
     @Suppress("LongMethod", "UseCheckOrError") // goal drive is one fixture path; throws mark the soak abort
     private suspend fun driveGoal(
         block: Int,
@@ -549,11 +549,13 @@ class MainAppCombinedSoakDeviceTest {
                             JSONObject().put("path", path).put("content", "EV04 goal $block").toString()
                         },
                         ScriptedTaskModelServer.Step("read") { JSONObject().put("path", path).toString() },
-                        ScriptedTaskModelServer.Step("goal_report") {
-                            JSONObject()
-                                .put("status", "complete")
-                                .put("summary", "EV04 goal $block: synthetic write/read completed")
-                                .toString()
+                        ScriptedTaskModelServer.Step("goal_get") { "{}" },
+                        ScriptedTaskModelServer.Step("goal_update") { request ->
+                            com.hilex.app.provider.goalFixtureReport(
+                                request,
+                                "complete",
+                                "EV04 goal $block: synthetic write/read completed",
+                            )
                         },
                     ),
                     "EV04 goal done $block",
@@ -591,9 +593,9 @@ class MainAppCombinedSoakDeviceTest {
                 check(settled?.state == "COMPLETED") { "report Turn did not complete" }
                 check(
                     container.storage.toolCalls.listByTurn(requireNotNull(settled).id).any {
-                        it.name == "goal_report" && it.state == "COMPLETED"
+                        it.name == "goal_update" && it.state == "COMPLETED"
                     },
-                ) { "no settled goal_report ToolCall" }
+                ) { "no settled goal_update ToolCall" }
             } else {
                 check(settled?.state == "CANCELLED") { "user Stop did not cancel the Turn: ${settled?.state}" }
                 check(settled?.pauseRequestedAt != null) { "missing durable user pause request" }

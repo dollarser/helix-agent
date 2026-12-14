@@ -368,3 +368,9 @@ Codex App Server 也将查找和读取分开。`thread/list.searchTerm` 对提�
 [文件与运行时对照](../../research/topics/tool-schema-file-runtime-comparison.md)记录了从指定位置读取有限窗口的模型接口；[工具发现契约](../mcp/001-client-and-discovery.md)区分请求量与宿主实际返回量。各工具的字节、码点、节点或行数预算是本地资源约束，不是竞品或外部协议规定的通用上限。不对动态 MCP 描述符或同名但选择目标、执行次数、时限的字段作全局改写。
 
 模型如何解读满页取决于操作，而不是 `count == limit`：[Gemini CLI 的文件读取](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/tools/read-file.ts)仅在已观察到内容截断时向模型说明范围和续读方式；[Anthropic Tool Search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#response-format)返回有限的匹配引用，公开成功回执不承诺总数或续页；[OpenAI File Search](https://developers.openai.com/api/docs/guides/tools-file-search)也将匹配数作为相关性检索的成本和质量取舍，而非完整目录。Hilex 沿用分页工具的现有游标，工具发现描述说明可细化查询。Root 进程和日志仅将 `count` 解释为本次返回量；前者跳过读取时已消失或无法读取的条目，后者的 logcat 请求本身只取近期记录。没有证据时不增加 `truncated`、全量计数或下一页字段。
+
+### Decision history — 2026-12-14：按完整操作区分检索与展示
+
+沿用[工具发现调研](../../research/topics/tool-exposure-and-discovery-2026-09-29.md)中 Codex 的名称、说明和参数检索，以及 [OpenAI Tool Search](https://developers.openai.com/api/docs/guides/tools-tool-search) 的按需暴露。中文词表是本地检索数据。固定工具按完整名称取词，避免会话归档继承文件压缩含义。MCP 与 A2A 保留来源限定名、原有关键词和可用性检查。Skill 调用检索与模型共用公开选择器结构，不索引绑定身份或枚举值。审批和时间线按实际操作命名，区分排队与追加指令、网页按键与请求提交。浏览器追加输入只使用 `browser_type` 的参数声明。
+
+`files_delete` 仅处理普通文件。移入回收站后若空间统计失败，保留已移动事实与回收站引用并要求复核，避免把统计失败解释为文件仍在原处。

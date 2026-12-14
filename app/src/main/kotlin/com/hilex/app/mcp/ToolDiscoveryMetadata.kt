@@ -1,5 +1,6 @@
 package com.hilex.app.mcp
 
+import com.hilex.app.application.tools.SkillReadArguments
 import com.hilex.app.plugin.nativePluginName
 import com.hilex.tools.framework.ToolDescriptor
 import com.hilex.tools.framework.ToolOrigin
@@ -68,8 +69,19 @@ internal data class ToolDiscoveryMetadata(
             val name = tool.name.value
             val category = tool.discovery.category ?: "other"
             val aliases = categoryAliases[category].orEmpty()
-            val operation = operationAliases.filterKeys { name == it || name.endsWith("_$it") }.values.joinToString(" ")
-            val parameters = parameterText(tool.inputSchema)
+            val operation =
+                when (tool.origin) {
+                    ToolOrigin.BuiltInOrigin, is ToolOrigin.PluginOrigin -> operationAliases[name].orEmpty()
+                    is ToolOrigin.McpOrigin, is ToolOrigin.A2aOrigin -> ""
+                }
+            // Bound Skill identities are host inputs. Only the public selector is searchable.
+            val schema =
+                if (SkillReadArguments.handles(tool)) {
+                    SkillReadArguments.publicSchema(tool.modelInputSchema)
+                } else {
+                    tool.inputSchema
+                }
+            val parameters = parameterText(schema)
             return ToolDiscoveryMetadata(
                 source,
                 category,
