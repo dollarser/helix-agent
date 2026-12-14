@@ -18,6 +18,7 @@ import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.eval.requireWholePhoneForMobileModel
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.selectBrowserForTest
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
@@ -173,6 +174,7 @@ class ProgressiveSkillModelDeviceTest {
                                     }
 
                                     "browser" -> {
+                                        c.selectBrowserForTest(session)
                                         instrumentation.runOnMainSync {
                                             tab =
                                                 c.browser

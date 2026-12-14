@@ -55,6 +55,39 @@ class ConnectorCatalogDeviceTest {
         }
     }
 
+    @Test fun browserPublicationStartsUnselectedAndPreservesUserChoiceOnRepair() {
+        withStorage { _, _, _, storage ->
+            val catalog = PluginCatalog(storage)
+            val native =
+                com.hilex.app.plugin
+                    .RoomNativePluginCatalog(catalog)
+            val state =
+                com.hilex.extensions.plugin.NativePluginState(
+                    "browser",
+                    "browser",
+                    "1",
+                    "a".repeat(64),
+                    true,
+                    1,
+                )
+            native.publish(state, null)
+            val id = catalog.list().single().id
+            assertFalse(catalog.defaultSelected(id))
+            storage.sessions.create("first", "First", null, null, 0)
+            assertTrue(catalog.selected("first").isEmpty())
+            catalog.selectFromUser("first", id, true)
+            storage.sessions.create("second", "Second", null, null, 1)
+            assertTrue(catalog.selected("second").isEmpty())
+            catalog.setDefault(id, true)
+            native.publish(state.copy(revision = 2), 1)
+            assertTrue(catalog.defaultSelected(id))
+            assertEquals(setOf(id), catalog.selected("first"))
+            assertTrue(catalog.selected("second").isEmpty())
+            storage.sessions.create("third", "Third", null, null, 2)
+            assertEquals(setOf(id), catalog.selected("third"))
+        }
+    }
+
     @Test fun nativeDefaultsRequireSetupAndOnlyAffectNewSessions() {
         withStorage { _, _, _, storage ->
             var ready = false
@@ -75,7 +108,7 @@ class ConnectorCatalogDeviceTest {
                         com.hilex.app.plugin
                             .NativePluginComponent("fixture", "runtime"),
                 )
-            catalog.publishNative(record, null)
+            catalog.publish(record, null)
             assertThrows(IllegalStateException::class.java) { catalog.setDefault(record.id, true) }
             assertFalse(catalog.defaultSelected(record.id))
             storage.sessions.create("before", "Before", null, null, 0)
@@ -110,7 +143,7 @@ class ConnectorCatalogDeviceTest {
                         com.hilex.app.plugin
                             .NativePluginComponent("mobile-use", "runtime"),
                 )
-            catalog.publishNative(record, null)
+            catalog.publish(record, null)
             storage.sessions.create("current", "Current", null, null, 0)
             storage.sessions.create("other", "Other", null, null, 0)
             assertThrows(IllegalStateException::class.java) {

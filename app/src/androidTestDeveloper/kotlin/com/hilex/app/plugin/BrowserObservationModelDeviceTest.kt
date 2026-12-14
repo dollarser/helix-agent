@@ -12,6 +12,7 @@ import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.selectBrowserForTest
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SafetyProfile
@@ -56,6 +57,7 @@ class BrowserObservationModelDeviceTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 for (kind in journeys) {
                     val session = c.chatService.createSession("Observation $kind", provider, model)
+                    c.selectBrowserForTest(session)
                     var tab: String? = null
                     var oldToken = ""
                     try {

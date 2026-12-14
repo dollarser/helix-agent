@@ -12,6 +12,7 @@ import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.plugin.PluginComponentState
 import com.hilex.extensions.plugin.executionContext
+import com.hilex.extensions.plugin.preferredTools
 import com.hilex.tools.framework.ToolOrigin
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ class BrowserPluginContributionDeviceTest {
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                 System.currentTimeMillis(),
             )
+            c.pluginService.selectFromUser(session, plugin.id, true)
             c.storage.turns.start(turn, session, 0)
             c.chatService.openSession(session)
             var tab: String? = null
@@ -116,13 +118,13 @@ class BrowserPluginContributionDeviceTest {
                 }
                 c.toolPipeline.endTurn(turn)
                 c.chatService.closeSession()
-                c.storage.deleteSessionPermanently(session)
+                c.storage.sessions.archive(session, System.currentTimeMillis())
             }
         }
 
     @Test
     @Suppress("LongMethod") // One owned Activity journey keeps selection/default and manual-tab assertions together.
-    fun defaultSelectionRevocationKeepsManualTabsAndUserDefaults() {
+    fun sessionSelectionRevocationKeepsManualTabsAndUserDefaults() {
         val c = ApplicationProvider.getApplicationContext<HelixApplication>().appContainer
         val plugin = c.pluginService.list().single { it.native?.pluginId == "browser" }
         val bindings =
@@ -137,8 +139,11 @@ class BrowserPluginContributionDeviceTest {
         assertFalse(bindings.any { it.descriptor.name.value == "browser_extract_text" })
         assertTrue(bindings.any { it.descriptor.name.value == "browser_search" })
         assertTrue(bindings.all { it.descriptor.origin == ToolOrigin.PluginOrigin("browser", "1", "browser") })
+        val previous = c.pluginService.catalog.defaultSelected(plugin.id)
         val first = UUID.randomUUID().toString()
         c.storage.sessions.create(first, "Browser contribution fixture", null, null, 0)
+        assertEquals(previous, plugin.id in c.pluginService.catalog.selected(first))
+        c.pluginService.selectFromUser(first, plugin.id, false)
         c.sessionPermissionEdit.saveSessionConfig(
             first,
             SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -147,7 +152,8 @@ class BrowserPluginContributionDeviceTest {
         var next: String? = null
         var tabId: String? = null
         try {
-            assertNotNull(c.pluginRegistry.executionContext(bindings.first().descriptor, first))
+            assertNull(c.pluginRegistry.executionContext(bindings.first().descriptor, first))
+            assertTrue(c.pluginRegistry.preferredTools(first).none { it.startsWith("browser_") })
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     tabId = c.browser.openTab("data:text/html,<html><body>Manual fixture</body></html>").tabId
@@ -156,6 +162,10 @@ class BrowserPluginContributionDeviceTest {
                 var originalView: android.webkit.WebView? = null
                 scenario.onActivity { originalView = c.browser.hostView(id) }
                 awaitLoaded(scenario, c, id)
+                dispatchSnapshot(c, first, id, selected = false)
+                c.pluginService.selectFromUser(first, plugin.id, true)
+                assertTrue("browser_search" in c.pluginRegistry.preferredTools(first))
+                assertEquals(previous, c.pluginService.catalog.defaultSelected(plugin.id))
                 dispatchSnapshot(c, first, id, selected = true)
                 c.pluginService.selectFromUser(first, plugin.id, false)
                 assertNull(c.pluginRegistry.executionContext(bindings.first().descriptor, first))
@@ -186,9 +196,9 @@ class BrowserPluginContributionDeviceTest {
             c.pluginService.selectFromUser(first, plugin.id, true)
             assertFalse(c.browser.hostAvailable())
         } finally {
-            c.pluginService.setDefaultFromUser(plugin.id, true)
-            next?.let(c.storage::deleteSessionPermanently)
-            c.storage.deleteSessionPermanently(first)
+            c.pluginService.setDefaultFromUser(plugin.id, previous)
+            next?.let { c.storage.sessions.archive(it, System.currentTimeMillis()) }
+            c.storage.sessions.archive(first, System.currentTimeMillis())
             tabId?.let { id ->
                 androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
                     c.browser.closeTab(id)

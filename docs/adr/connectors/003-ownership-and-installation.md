@@ -37,7 +37,7 @@ Connector 安装同时涉及 Skill 快照、注册记录、端点配置和凭据
 
 设备安装回答“有哪些包”，会话选择回答“本会话使用哪些包”。每个会话持久保存按稳定 connectorId 标识的启用集合；用户可在会话能力面板独立开关，不影响其他会话。复用已有会话设置和组件启用基础，不另建通用 scope 框架。
 
-新会话创建时复制用户默认集合，随后独立保存；更改默认集合不追溯修改已有会话。外部包不因安装自动加入会话；产品捆绑默认集合显式包含 Browser，用户可在现有入口取消，不能用产品默认覆盖用户已保存的选择。删除会话只清除它的选择，不卸载包或删除凭据。复制/fork 复制选择值，不共享可变设置或活跃调用身份；目标包不存在时显示不可用，不自动安装。本轮不转换旧版会话选择或批准。
+新会话创建时复制用户默认集合，随后独立保存；更改默认集合不追溯修改已有会话。所有插件（含 Browser）安装时均不自动加入会话。用户可在当前会话选择插件，也可自行设置新会话默认集合。删除会话只清除它的选择，不卸载包或删除凭据。复制/fork 复制选择值，不共享可变设置或活跃调用身份；目标包不存在时显示不可用，不自动安装。本轮不转换旧版会话选择或批准。
 
 会话开关控制该包提供的 Skill、MCP 与 native 工具。可用性按组件核对已提交引用、当前会话选择及各自规则；一个未配置 MCP 不使独立可用的 Skill 失效，纯 Skill 包不要求 published tools。内容读取与调用资格由 [ADR-SKILLS-001](../skills/001-authoring-and-installation.md)定义；工具显式禁用及现有授权规则仍生效。打开插件不强行启用被单独禁用的工具，不自动登录、提升授权预设或修改其他来源。面板区分“已选择”和“需配置/不可用”，并提供现有修复入口。
 
@@ -117,7 +117,7 @@ Mobile Use 保持 native，不为对齐参考产品增加 MCP 回环。宿主保
 
 内置插件在 `plugin.json` 的 `extensions` 对象中使用 `com.hilex.agent` 键声明 `runtime`。宿主只从这个键读取原生绑定；外部导入包里的声明仅生成组件诊断。
 
-Browser 由 APK 已知的 `:extensions:browser` 贡献 manifest、当前已注册的浏览器工具及网页任务 Skill（最初 HXA-276 为 12 项，后续增量见浏览器 ADR），App 注入已有 bridge/视觉服务。工具仅以该插件的 PluginOrigin 原子发布，直接删除旧 built-in 注册，不做来源或批准转换。Browser 在两个渠道的产品新会话默认集合中提供，用户选择仍按 第 2 节 独立保存；会话选择不拉起 WebView 或批准网站访问。Activity/WebView 与手动浏览的具体边界见 [ADR-PLATFORM-002](../platform/002-browser-lifecycle.md)。
+Browser 由 APK 已知的 `:extensions:browser` 贡献 manifest、当前已注册的浏览器工具及网页任务 Skill（最初 HXA-276 为 12 项，后续增量见浏览器 ADR），App 注入已有 bridge/视觉服务。工具仅以该插件的 PluginOrigin 原子发布，直接删除旧 built-in 注册，不做来源或批准转换。两个渠道初始均不选中 Browser，用户选择按第 2 节独立保存。会话选择不拉起 WebView 或批准网站访问。Activity/WebView 与手动浏览的具体边界见 [ADR-PLATFORM-002](../platform/002-browser-lifecycle.md)。
 
 ### 11. 原生实例、共享资源与释放（HXA-277）
 
@@ -511,3 +511,9 @@ Claude Code 的个人 Skill 可供本机各项目发现，模型按需载入正�
 ## Decision history — 2026-12-13：插件内 Skill 按归属和名称定位
 
 插件清单通过稳定的安装 owner 引用当前 Skill。整包制品校验继续使用插件自己的摘要。Skill 读取、更新和原调用暂存遵循 [ADR-SKILLS-001](../skills/001-authoring-and-installation.md)。
+
+## Decision history — 2026-12-15：浏览器插件按需选择
+
+按产品负责人决定，Standard 和 Developer 都取消 Browser 首次安装自动选中的特例。[Claude Code 的 Chrome 集成](https://code.claude.com/docs/en/chrome#enable-chrome-by-default) 支持仅在当前会话启用或由用户设置未来默认值，并说明常驻浏览器工具及说明会增加上下文。Hilex 沿用插件选择器和已有的默认设置。网页检索仍可使用单独配置的搜索服务或获准的供应商托管搜索，不需要因此加载浏览器交互工具。
+
+未选择时不贡献 Browser 优先工具、网页 Skill 或执行权限。选择和撤销只作用于该会话，手动浏览独立。首次发布使用通用未选中值，修复、重启和覆盖安装保留已保存的默认集合和已有会话选择。旧安装只保存布尔值，无法区分旧产品初值和用户主动选择，因此不批量改写。

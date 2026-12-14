@@ -2,6 +2,10 @@
 
 Skill 提供任务指导和按需资源；读取或选中 Skill 不授予工具权限。插件可提供工具与界面，在会话中只选用任务需要的能力。MCP 的安装、连接配置、账号授权和会话工具选择分别完成，帮助不能判断远端账号是否仍有效。
 
+新安装时，浏览器插件默认不选中。需要让助手操作网页时，在会话中选择浏览器插件，也可以自行设为新会话默认。手动浏览、已配置的搜索服务和模型内置搜索可独立使用。
+
+找不到工具时，可以指定完整工具名，或说明动作和对象，例如“归档会话”或“压缩文件”。搜索只会找到当前会话可用的工具。批准前请核对来源和具体操作。
+
 在工作区编写含有 name 和 description 的 `SKILL.md`，按需添加 references、assets 或 scripts。用 `skills_preview` 检查目录或 ZIP，核对文件后，把同一路径和返回的 `previewId` 传给 `skills_install`。首次安装后可用 `skills_enable` 启用；更新同一来源和归属的同名技能会保留启用状态。`skills_list` 可查看安装及当前可调用名称。安装不执行脚本。
 
 纯 JavaScript 不需要 Linux。以 `data-transform` 的字符串计数为例：用 `skills_read` 读取所选技能的 `scripts/count-values.js`，检查完整 UTF-8 源码，再把源码和另起一行的 `return valueCounts.count(input);` 作为 `code_javascript_run` 的 `code`，字符串数组单独作为 `input`。这两次工具调用各自检查权限。作者也可随 Skill 附上已打包成单文件的纯 JS 库；隔离运行器不按路径加载模块，不提供 Node `require`、npm 安装或动态 `eval`。读不到完整源码时不要执行残片。

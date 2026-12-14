@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.AppContainer
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.selectBrowserForTest
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolDispatchOutcome
@@ -27,6 +28,7 @@ class BrowserSearchPreferenceDeviceTest {
             val saved = c.browser.storage.loadPreferences()
             c.storage.sessions.create(session, "Browser search preference", null, null, 0)
             try {
+                c.selectBrowserForTest(session)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -41,7 +43,7 @@ class BrowserSearchPreferenceDeviceTest {
                 c.browser.storage.savePreferences(saved)
                 c.toolPipeline.endTurn(turn)
                 c.chatService.closeSession()
-                c.storage.deleteSessionPermanently(session)
+                c.storage.sessions.archive(session, System.currentTimeMillis())
             }
         }
 

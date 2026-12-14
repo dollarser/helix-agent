@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
+import com.hilex.app.selectBrowserForTest
 import com.hilex.app.test.requireSessionApproval
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.TurnBudgets
@@ -79,6 +80,7 @@ class FixedBrowserEvaluationDeviceTest {
             loadPage("<title>New document</title><h1>New page</h1><a href='#new'>New link</a>")
         }
         val session = container.chatService.createSession("fixed-${cells[0]}", provider, model)
+        container.selectBrowserForTest(session)
         container.storage.requireSessionApproval(session)
         val context =
             "The selected Helix browser tab ID is $tabId. " +

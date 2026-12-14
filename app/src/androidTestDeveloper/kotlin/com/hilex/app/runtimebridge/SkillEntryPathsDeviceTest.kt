@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.proot.ensureInstalledRuntime
+import com.hilex.app.selectBrowserForTest
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolDispatchOutcome
@@ -40,6 +41,7 @@ class SkillEntryPathsDeviceTest {
 
         val now = System.currentTimeMillis()
         c.storage.sessions.create(id, "Synthetic Skill entry paths", null, null, now)
+        c.selectBrowserForTest(id)
         c.storage.turns.start(id, id, now)
         advanceBridgeTestTurn(app, id)
         c.storage.sessionPermissionConfigs.setForSession(

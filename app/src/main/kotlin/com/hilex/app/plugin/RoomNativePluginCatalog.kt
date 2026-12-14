@@ -6,7 +6,6 @@ import com.hilex.extensions.plugin.NativePluginState
 /** The same installation manifest, version and session selection used by imported packages. */
 class RoomNativePluginCatalog(
     private val catalog: PluginCatalog,
-    private val newInstallationDefaults: Set<String> = emptySet(),
 ) : NativePluginCatalog {
     override fun selectionId(
         sessionId: String,
@@ -47,7 +46,7 @@ class RoomNativePluginCatalog(
                 enabled = state.enabled,
                 native = NativePluginComponent(state.pluginId, state.runtimeId),
             )
-        catalog.publishNative(record, expectedRevision, state.pluginId in newInstallationDefaults)
+        catalog.publish(record, expectedRevision)
     }
 
     private fun InstalledPlugin.nativeState(): NativePluginState {

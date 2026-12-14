@@ -329,7 +329,7 @@ internal class DefaultAppContainer(
         com.hilex.extensions.plugin.PluginRegistry(
             toolRegistry,
             com.hilex.app.plugin
-                .RoomNativePluginCatalog(pluginCatalog, setOf(com.hilex.extensions.browser.BrowserPlugin.PLUGIN_ID)),
+                .RoomNativePluginCatalog(pluginCatalog),
         )
 
     override val skillRepository: SkillRepository =

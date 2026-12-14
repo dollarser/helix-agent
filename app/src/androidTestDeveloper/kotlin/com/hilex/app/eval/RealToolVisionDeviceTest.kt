@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
 import com.hilex.app.provider.BuiltInModel
+import com.hilex.app.selectBrowserForTest
 import com.hilex.app.sendTestMessage
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.AttachmentPurpose
@@ -97,6 +98,7 @@ class RealToolVisionDeviceTest {
         val reference = FileScopePath(binding.workspaceId, relative).toModelReference()
         container.chatService.openSession(session)
         container.chatService.setMode(AgentMode.ACT)
+        if (browserCase) container.selectBrowserForTest(session)
         if (browserCase) prepareBrowser(app)
         container.chatService.sendTestMessage(
             session,

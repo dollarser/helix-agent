@@ -173,22 +173,6 @@ class PluginCatalog(
     fun defaultSelected(connectorId: String): Boolean =
         dao.installations().single { it.id == connectorId }.defaultSelected
 
-    /** A host product default applies once, without selecting existing conversations or granting scope. */
-    @Synchronized
-    fun publishNative(
-        record: InstalledPlugin,
-        expectedRevision: Long?,
-        defaultForNewSessions: Boolean = false,
-    ) {
-        require(record.source == "BUNDLED_PLUGIN" && record.native != null)
-        storage.withTransaction {
-            publish(record, expectedRevision)
-            if (expectedRevision == null) {
-                check(dao.setDefault(record.id, defaultForNewSessions) == 1)
-            }
-        }
-    }
-
     @Synchronized
     fun publish(
         record: InstalledPlugin,

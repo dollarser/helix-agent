@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.provider.ProviderDraft
+import com.hilex.app.selectBrowserForTest
 import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.app.test.discoverFixtureTool
 import com.hilex.core.model.AgentMode
@@ -74,6 +75,7 @@ class BrowserGoalProcessKillDeviceTest {
         preparePage(port, facts)
         val chat = container.chatService
         val session = chat.createSession("Browser kill fixture", facts.getProperty("provider"), "fixture-model-a")
+        container.selectBrowserForTest(session)
         facts.setProperty("session", session)
         val goal =
             chat.createGoal(

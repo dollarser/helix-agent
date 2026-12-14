@@ -431,6 +431,7 @@ class MainAppCombinedSoakDeviceTest {
         block: Int,
         session: String,
     ): String {
+        container.selectBrowserForTest(session)
         val tabId = main { browser.newTab() }
         try {
             val html =

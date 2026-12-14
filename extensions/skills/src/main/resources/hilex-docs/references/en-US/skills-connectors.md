@@ -2,6 +2,10 @@
 
 Skills provide task instructions and optional resources. Reading or selecting one grants no tool permission. Plugins may provide tools and UI. Select what the conversation needs. Installing an MCP connector, configuring its connection, authorizing an account and selecting its tools are separate steps.
 
+The Browser plugin starts unselected on a new installation. Select it in a conversation for browser automation, or add it to your defaults for new conversations. Manual browsing, configured search services and model-hosted search work independently.
+
+When a tool is missing, try its exact name or describe the action and object, such as “archive conversation” or “compress files”. Search only finds tools available to the conversation. Check the source and requested action before approving.
+
 Create a workspace draft with `name` and `description` in the `SKILL.md` frontmatter. Add references, assets or scripts as needed. Review the directory or ZIP with `skills_preview`, then pass the same path and returned `previewId` to `skills_install`. Enable a first installation with `skills_enable`. Updating the same Skill from the same owner preserves its enabled state. Use `skills_list` to see installations and their callable names. Installation does not execute scripts.
 
 Pure JavaScript can run without Linux. For string counts, use `skills_read` on the enabled `data-transform` Skill to read `scripts/count-values.js`. Review the complete UTF-8 source. Send it to `code_javascript_run` as `code` with `return valueCounts.count(input);` on a new line. Supply the string array separately as `input`. Each call checks permission. Authors can bundle a library as one file. Isolated QuickJS has no module-path loader, Node `require`, npm installation or dynamic `eval`. Run only complete source.
