@@ -168,6 +168,13 @@ class RootToolsTest {
         val output = completed(execute(RootTools.STATUS, buildJsonObject {}))
         assertEquals("granted", output["grant"]?.jsonPrimitive?.content)
         assertEquals("inactive", output["session"]?.jsonPrimitive?.content)
+        assertTrue(output.getValue("scopeIds").jsonArray.isEmpty())
+        sessions.start(mapOf("config" to "/system/etc"))
+        val active = completed(execute(RootTools.STATUS, buildJsonObject {}))
+        assertEquals(listOf(JsonPrimitive("config")), active.getValue("scopeIds").jsonArray.toList())
+        assertFalse(active.toString().contains("/system/etc"))
+        sessions.close()
+        assertTrue(completed(execute(RootTools.STATUS, buildJsonObject {})).getValue("scopeIds").jsonArray.isEmpty())
         assertTrue(port.requests.isEmpty())
     }
 

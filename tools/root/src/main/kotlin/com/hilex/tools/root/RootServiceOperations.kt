@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 internal class RootServiceOperations(
     // Nullable so the pure-JVM process-scan path can be exercised without an Android
@@ -104,24 +106,44 @@ internal class RootServiceOperations(
     private fun logRead(request: RootOperationRequest.LogRead): RootOperationResult {
         require(request.maxLines in 1..RootTools.MAX_LOG_LINES)
         require(request.minPriority in PRIORITIES)
+        // logcat -t limits raw records before the severity filter. Drain the filtered
+        // snapshot while logcat runs so a full pipe cannot stall the child.
         val process =
-            ProcessBuilder(
-                "/system/bin/logcat",
-                "-d",
-                "-t",
-                request.maxLines.toString(),
-                "*:" + request.minPriority,
-            ).redirectErrorStream(true)
+            ProcessBuilder("/system/bin/logcat", "-d", "*:${request.minPriority}")
+                .redirectError(ProcessBuilder.Redirect.to(File("/dev/null")))
                 .start()
-        if (!process.waitFor(LOGCAT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            return RootOperationResult.Failed("ROOT_LOG_TIMEOUT")
-        }
-        val lines =
-            process.inputStream.bufferedReader().useLines { sequence ->
-                sequence.take(request.maxLines).map { it.take(RootTools.MAX_LOG_LINE_LENGTH) }.toList()
+        val output = FutureTask { recentLines(process, request.maxLines) }
+        try {
+            thread(name = "root-logcat", isDaemon = true) { output.run() }
+            return when {
+                !process.waitFor(
+                    LOGCAT_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS,
+                ) -> RootOperationResult.Failed("ROOT_LOG_TIMEOUT")
+
+                process.exitValue() != 0 -> RootOperationResult.Failed("ROOT_LOG_FAILED")
+
+                else -> RootOperationResult.Logs(output.get())
             }
-        return RootOperationResult.Logs(lines)
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+            process.inputStream.close()
+            process.outputStream.close()
+        }
+    }
+
+    private fun recentLines(
+        process: Process,
+        limit: Int,
+    ): List<String> {
+        val recent = ArrayDeque<String>(limit)
+        process.inputStream.bufferedReader().forEachLine { line ->
+            if (!line.startsWith("--------- beginning of ") && !line.startsWith("--------- switch to ")) {
+                if (recent.size == limit) recent.removeFirst()
+                recent.addLast(line.take(RootTools.MAX_LOG_LINE_LENGTH))
+            }
+        }
+        return recent.toList()
     }
 
     private companion object {

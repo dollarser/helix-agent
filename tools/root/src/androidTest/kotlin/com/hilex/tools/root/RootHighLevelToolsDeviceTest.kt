@@ -85,6 +85,7 @@ class RootHighLevelToolsDeviceTest : RootDeviceTestHost() {
             )
         assertTrue(logs.getValue("lines").jsonArray.size <= 20)
         assertRealLogcatRedaction(logs)
+        assertLatestMatchingLog()
 
         val escaped =
             execute(
@@ -135,6 +136,21 @@ class RootHighLevelToolsDeviceTest : RootDeviceTestHost() {
             )
         assertEquals("ROOT_SESSION_INACTIVE", (afterUserClose as ToolExecutorResult.Failed).detail)
         assertSame(sharedShell, Shell.getCachedShell())
+    }
+
+    private fun assertLatestMatchingLog() {
+        val marker = "fixture-${SystemClock.elapsedRealtimeNanos()}"
+        android.util.Log.println(android.util.Log.ASSERT, "RootFixture", marker)
+        android.util.Log.i("RootFixture", "Newer low-priority entry")
+        val result = completed(RootTools.LOG_READ, "maxLines" to JsonPrimitive(1), "minPriority" to JsonPrimitive("F"))
+        assertTrue(
+            marker in
+                result
+                    .getValue("lines")
+                    .jsonArray
+                    .single()
+                    .jsonPrimitive.content,
+        )
     }
 
     /** HXA-095: redaction applies to real device logcat, not only fixtures. */

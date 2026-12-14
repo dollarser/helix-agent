@@ -64,3 +64,9 @@ Root 授权属于 Helix UID。宿主按 consumer 管理连接，自动化专属�
 宿主显式 Root 授权操作仅取得应用授权，不绑定诊断或自动化服务。使用方的连接操作通过 DeviceAccess 复用已有且仍存在的授权 shell，缺少该条件时返回 ROOT_AUTHORIZATION_REQUIRED，不从连接入口调用 su 请求授权。重复授权请求不能改变正在进行请求的连接意图。
 
 Root 诊断和 Mobile Use 均使用宿主管理的 consumer 连接；保留不同服务及既有生命周期，不增加全局执行锁或任意 Root 命令。被动缓存仍不能证明管理器实时授权；实际连接、Binder 状态及调用结果必须继续检查，不能将连接请求视为已就绪。设备/OEM 撤权行为仍需要单独设备验证。
+
+## Decision history — 2026-12-15：只读诊断范围与日志窗口
+
+[Codex 的权限提示](https://github.com/openai/codex/blob/35f04c93ba166c201de625c4125c17805088de67/codex-rs/prompts/src/permissions_instructions/writable_roots.rs) 向模型列出可写目录，[MCP 文件服务](https://github.com/modelcontextprotocol/servers/blob/172e0d52ae4add9ce7bbade3bfa842fce34157ce/src/filesystem/README.md#L64) 通过 `list_allowed_directories` 提供授权目录查询并在访问时检查路径。Hilex 的 Root 诊断仅允许受限读取。为避免模型猜测范围或把范围名拼进相对路径，`root_status` 从同一会话快照返回 `scopeIds`，只公开已授权的标识，隐藏系统路径。无有效范围时返回空数组。查询不申请授权、不延长会话。`root_file_read` 仍在执行时重新校验范围和相对路径。
+
+Android `logcat -t N` 在级别过滤前限制原始记录，可能漏掉最近的匹配日志。`root_log_read` 从按级别过滤的快照保留最后 `maxLines` 行，忽略缓冲区标题，保留超时、行长、数量和脱敏限制。

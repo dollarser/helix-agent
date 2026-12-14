@@ -37,7 +37,17 @@ internal class RootDispatchProbe(
     }
 
     fun verifyFiveToolsAndDisable() {
-        assertEquals("active", success("root_status", "{}").getValue("session").jsonPrimitive.content)
+        val status = success("root_status", "{}")
+        assertEquals("active", status.getValue("session").jsonPrimitive.content)
+        assertEquals(
+            "system-etc",
+            status
+                .getValue("scopeIds")
+                .jsonArray
+                .single()
+                .jsonPrimitive.content,
+        )
+        assertFalse(status.toString().contains("/system/etc"))
         val file = success("root_file_read", """{"scopeId":"system-etc","relativePath":"hosts","maxBytes":64}""")
         assertTrue(
             file

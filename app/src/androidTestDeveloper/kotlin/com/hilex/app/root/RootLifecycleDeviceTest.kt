@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -111,11 +112,11 @@ class RootLifecycleDeviceTest {
     fun realAppDispatcherHonorsRootScopeAndToolDisable() {
         assumeGrantedMode()
         requestRootThroughTheUi()
-        composeRule.onNodeWithTag("root-scope-system-etc").performClick()
-        composeRule.onNodeWithTag("root-session-start").performClick()
+        composeRule.onNodeWithTag("root-scope-system-etc").performScrollTo().performClick()
+        composeRule.onNodeWithTag("root-session-start").performScrollTo().performClick()
         val probe = RootDispatchProbe(composeRule.container())
         probe.verifyFiveToolsAndDisable()
-        composeRule.onNodeWithTag("root-stop").performClick()
+        composeRule.onNodeWithTag("root-stop").performScrollTo().performClick()
         probe.verifyDisconnectedScopeCannotRead()
         assertNotEquals(GrantState.GRANTED, RootModule.capabilityState())
     }
@@ -173,10 +174,12 @@ class RootLifecycleDeviceTest {
     private fun requestRootThroughTheUi() {
         composeRule.resetDeterministicUiState()
         composeRule.navigateTo("settings/system-permissions")
-        composeRule.onNodeWithTag("settings-root-section").assertIsDisplayed()
+        composeRule.onNodeWithTag("permission-root-authorize").performScrollTo().performClick()
+        composeRule.onNodeWithTag("permissions-root-details").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings-root-section").performScrollTo().assertIsDisplayed()
         // The owner can pre-approve the package or approve a manager prompt. Retry within
         // a bounded deadline; a pending su process alone is not evidence of a visible prompt.
-        composeRule.onNodeWithTag("root-request").performClick()
+        composeRule.onNodeWithTag("root-request").performScrollTo().performClick()
         val grantDeadline = SystemClock.elapsedRealtime() + GRANT_TIMEOUT_MS
         var lastRequestAt = SystemClock.elapsedRealtime()
         var state = ""
@@ -184,7 +187,7 @@ class RootLifecycleDeviceTest {
             state = rootStateText()
             if (state.contains("GRANTED") && state.contains("CONNECTED")) break
             if (SystemClock.elapsedRealtime() - lastRequestAt >= PROMPT_CYCLE_MS) {
-                composeRule.onNodeWithTag("root-request").performClick()
+                composeRule.onNodeWithTag("root-request").performScrollTo().performClick()
                 composeRule.waitForIdle()
                 lastRequestAt = SystemClock.elapsedRealtime()
             }

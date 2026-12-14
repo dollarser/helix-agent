@@ -142,6 +142,7 @@ class RootTools(
             put("grant", JsonPrimitive(access.grant.name.lowercase()))
             put("service", JsonPrimitive(access.service.name.lowercase()))
             put("session", JsonPrimitive(session.state.name.lowercase()))
+            put("scopeIds", JsonArray(session.rootScopeIds.map(::JsonPrimitive)))
             put("expiresAtEpochSeconds", JsonPrimitive(session.scope?.expiresAt?.epochSecond ?: 0L))
             put("highLevelToolsOnly", JsonPrimitive(session.scope?.highLevelToolsOnly ?: true))
         }
@@ -237,12 +238,13 @@ class RootTools(
     private fun toolDescription(name: String): String =
         when (name) {
             STATUS -> {
-                "Inspect Root grant, service and session availability without activating a Root session."
+                "Inspect Root grant, service, session and granted file scopeIds without activating a Root session."
             }
 
             FILE_READ -> {
                 "Read a byte window of a file within an already granted Root scope. " +
-                    "Prefer read for ordinary files. Supply the granted scopeId and relativePath. " +
+                    "Prefer read for ordinary files. Use a scopeId from root_status.scopeIds and " +
+                    "only the path inside it as relativePath. Never leave scopeId empty or prefix the path with it. " +
                     "Offset defaults to 0. " +
                     "maxBytes defaults to 65536; at most 262144 bytes are returned. " +
                     "Returns UTF-8 or base64 content; continue at offset + windowLength until eof."
@@ -283,10 +285,11 @@ class RootTools(
                 "grant" to stringSchema(16),
                 "service" to stringSchema(16),
                 "session" to stringSchema(16),
+                "scopeIds" to arraySchema(stringSchema(64)),
                 "expiresAtEpochSeconds" to integerSchema(0),
                 "highLevelToolsOnly" to booleanSchema(),
             ),
-            listOf("grant", "service", "session", "expiresAtEpochSeconds", "highLevelToolsOnly"),
+            listOf("grant", "service", "session", "scopeIds", "expiresAtEpochSeconds", "highLevelToolsOnly"),
         )
 
     private fun fileReadInputSchema() =
@@ -429,11 +432,11 @@ class RootTools(
 
     private fun arraySchema(
         items: JsonObject,
-        maxItems: Int,
+        maxItems: Int? = null,
     ) = buildJsonObject {
         put("type", JsonPrimitive("array"))
         put("items", items)
-        put("maxItems", JsonPrimitive(maxItems))
+        if (maxItems != null) put("maxItems", JsonPrimitive(maxItems))
     }
 
     private fun requiredString(
