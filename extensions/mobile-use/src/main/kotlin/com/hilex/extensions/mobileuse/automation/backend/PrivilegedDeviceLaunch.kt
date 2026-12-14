@@ -17,7 +17,7 @@ internal class PrivilegedDeviceLaunch(
         request: AutomationDeviceRequest,
         received: (ExternalNavigationReceipt) -> Unit,
     ): String {
-        val external = request.navigation ?: return launchPackage(request)
+        val external = request.navigation ?: return launchPackageWithReceipt(request, received)
         val (status, receipt) = openExternal(request, external)
         receipt?.let(received)
         return status.name
@@ -74,6 +74,23 @@ internal class PrivilegedDeviceLaunch(
         } catch (_: Exception) {
             null
         }
+
+    private fun launchPackageWithReceipt(
+        request: AutomationDeviceRequest,
+        received: (ExternalNavigationReceipt) -> Unit,
+    ): String {
+        if (request.background == null) return launchPackage(request)
+        val display = screen.displayId
+        val handler = packageManager.getLaunchIntentForPackage(requireNotNull(request.launchPackage))?.component
+        val before = handler?.let { handlerTasks(display, it) }
+        val status = launchPackage(request)
+        if (status == AutomationActionStatus.SUCCEEDED.name) {
+            val stillAllowed = { allowed() && screen.backgroundValid() }
+            val observed = handler?.let { observePlacement(display, it, before, stillAllowed) }
+            received(ExternalNavigationReceipt(display, observed.takeIf { stillAllowed() }))
+        }
+        return status
+    }
 
     private fun launchPackage(request: AutomationDeviceRequest): String {
         val name = requireNotNull(request.launchPackage)

@@ -1,5 +1,7 @@
 package com.hilex.extensions.mobileuse.automation
 
+import android.text.InputType
+
 enum class AutomationTextMatch {
     EXACT,
     CONTAINS,
@@ -98,7 +100,6 @@ data class AutomationNodeActionRequest(
     val token: String,
     val text: String? = null,
     val progress: Double? = null,
-    val submit: Boolean = false,
 )
 
 enum class AutomationActionStatus {
@@ -120,11 +121,13 @@ enum class AutomationActionStatus {
     SENSITIVE_UI,
     UNSUPPORTED_UI,
     ACTION_NOT_SUPPORTED,
-    IME_ENTER_UNAVAILABLE,
-    IME_ENTER_REJECTED,
-    TEXT_SET_IME_NOT_DISPATCHED,
-    TEXT_SET_IME_REJECTED,
-    TEXT_SET_IME_UNKNOWN,
+    APP_NOT_FOUND,
+    TEXT_INPUT_UNAVAILABLE,
+    NOT_EDITABLE,
+    NOT_ADJUSTABLE,
+    VALUE_OUT_OF_RANGE,
+    IME_ACTION_UNAVAILABLE,
+    PLATFORM_REJECTED,
     INVALID_ARGUMENT,
     ACTION_FAILED,
     ACTION_OUTCOME_UNKNOWN,
@@ -193,6 +196,9 @@ data class AutomationActionResult(
     val status: AutomationActionStatus,
     val privilegedClickReason: PrivilegedClickReason? = null,
     val privilegedGestureReason: PrivilegedGestureReason? = null,
+    val navigation: ExternalNavigationReceipt? = null,
+    val valueMatches: Boolean? = null,
+    val observedRange: AutomationNodeRange? = null,
 )
 
 enum class AutomationResumeStatus {
@@ -260,3 +266,17 @@ enum class WaitCancelSource {
 
 /** UTF-16 text plus Bundle overhead must fit the shared Binder budget. */
 const val AUTOMATION_MAX_SET_TEXT = 65_536
+
+internal fun sensitiveEditorType(type: Int): Boolean {
+    val kind = type and InputType.TYPE_MASK_CLASS
+    val variation = type and InputType.TYPE_MASK_VARIATION
+    return (kind == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) ||
+        (
+            kind == InputType.TYPE_CLASS_TEXT && variation in
+                setOf(
+                    InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                    InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                    InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                )
+        )
+}

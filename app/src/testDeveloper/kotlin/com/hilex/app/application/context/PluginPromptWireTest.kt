@@ -154,7 +154,7 @@ class PluginPromptWireTest {
             assertTrue(document.body.contains("Leave backend selection automatic"))
             assertTrue(document.body.contains("references/workflow-memory.md"))
             val details = requireNotNull(skills.readResource(key, reference, "s", "t").content)
-            assertTrue(details.contains("Use mobile_screen and current tool results"))
+            assertTrue(details.contains("Use a supported `mobile_screen` view"))
             val workflow = skills.readResource(key, "references/workflow-memory.md", "s", "t").content.orEmpty()
             for (name in listOf("read", "write", "edit", "files_delete")) {
                 assertTrue(name, workflow.contains(name))
@@ -186,15 +186,29 @@ class PluginPromptWireTest {
                 .getValue(name)
                 .getValue("description")
                 .jsonPrimitive.content
+
+        fun parameters(name: String) =
+            functions
+                .getValue(name)
+                .getValue("parameters")
+                .jsonObject
+                .getValue("properties")
+                .jsonObject.keys
+
+        assertEquals(setOf("text"), parameters("mobile_type"))
+        assertEquals(setOf("target", "value", "after"), parameters("mobile_set_text"))
+        assertEquals(setOf("target", "after"), parameters("mobile_ime_action"))
+        assertEquals(setOf("condition", "selector", "package", "timeoutMs"), parameters("mobile_wait"))
         assertTrue(description("mobile_screen").contains("visual-only"))
-        assertTrue(description("ui_set_text").contains("canImeEnter=true"))
+        assertTrue(description("mobile_set_text").contains("Does not submit"))
+        assertTrue(description("mobile_ime_action").contains("advertised keyboard action"))
         assertTrue(description("mobile_click").contains("Dispatch is not proof"))
         assertTrue(description("mobile_find").contains("captureComplete"))
         assertTrue(description("mobile_find").contains("hasMoreResults"))
-        assertTrue(description("ui_wait").contains("With packageName alone, present waits for its window"))
-        assertTrue(description("ui_wait").contains("status and waitStatus are PACKAGE_MISMATCH"))
-        assertTrue(system.contains("that screenshot's returned frame"))
-        assertTrue(system.contains("never automatic replay"))
+        assertTrue(description("mobile_wait").contains("confirms only the visible window"))
+        assertTrue(description("mobile_wait").contains("absent requires complete observation"))
+        assertTrue(system.contains("a point identified in a single attached screenshot"))
+        assertTrue(system.contains("Never automatically replay an uncertain action"))
     }
 
     @Test fun fileWireExplainsDirectAndScriptGuardsAndBoundsDigestVerification() =

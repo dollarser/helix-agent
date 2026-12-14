@@ -82,7 +82,7 @@ internal class AutomationPostActionObservation(
         val nodes =
             observation["nodes"]?.jsonArray
                 ?: return observation["status"]?.let { " Snapshot status ${it.jsonPrimitive.content}." }.orEmpty()
-        val requestedText = call.args["text"]
+        val requestedText = call.args["value"]
         return when {
             call.toolName == AutomationTools.SET_TEXT && requestedText != null &&
                 nodes.any { it.jsonObject["editableValue"] == requestedText } -> {
@@ -229,8 +229,14 @@ internal fun shouldObserveAfter(
     name: String,
     args: JsonObject,
 ): Boolean =
-    name in setOf(AutomationTools.SET_TEXT, AutomationTools.SCROLL) ||
-        (
-            name in setOf(AutomationTools.CLICK, AutomationTools.LONG_PRESS) &&
-                args["after"]?.jsonPrimitive?.content == "snapshot"
-        )
+    (
+        name in
+            setOf(
+                AutomationTools.CLICK,
+                AutomationTools.LONG_PRESS,
+                AutomationTools.SET_TEXT,
+                AutomationTools.SET_VALUE,
+                AutomationTools.IME_ACTION,
+            ) &&
+            args["after"]?.jsonPrimitive?.content == "snapshot"
+    )

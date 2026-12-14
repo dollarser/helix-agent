@@ -258,7 +258,7 @@ class FixedAccessibilityEvaluationDeviceTest {
         val saved = snapshots.lastOrNull()?.let { container.storage.toolResults.byToolCall(it.callId) } ?: return false
         val raw = container.storage.toolResults.readContent(saved) ?: return false
         val snapshot = Json.parseToJsonElement(raw).jsonObject
-        if (snapshot["packageName"]?.jsonPrimitive?.content != fixturePackage) return false
+        if (snapshot["package"]?.jsonPrimitive?.content != fixturePackage) return false
         val nodes = snapshot["nodes"] as? JsonArray ?: return false
         return nodes.any {
             val node = it.jsonObject

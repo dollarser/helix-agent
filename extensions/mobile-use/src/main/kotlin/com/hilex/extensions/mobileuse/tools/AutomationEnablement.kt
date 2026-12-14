@@ -54,10 +54,24 @@ object AutomationEnablement {
                 }
             }
 
+            AutomationTools.SET_TEXT, AutomationTools.SET_VALUE, AutomationTools.IME_ACTION -> {
+                fieldAdmitted(args, supports)
+            }
+
             else -> {
                 capabilityFor(tool)?.let(supports) == true
             }
         }
+
+    private fun fieldAdmitted(
+        args: JsonObject,
+        supports: (AutomationCapability) -> Boolean,
+    ): Boolean {
+        val fields = (args["target"] as? JsonObject)?.keys
+        val read = fields == setOf("selector") || args["after"] == JsonPrimitive("snapshot")
+        return fields in setOf(setOf("ref"), setOf("selector")) && supports(NODE_ACTION) &&
+            (!read || supports(SNAPSHOT))
+    }
 
     private fun capabilityFor(tool: String?): AutomationCapability? =
         when (tool) {
@@ -65,17 +79,19 @@ object AutomationEnablement {
 
             AutomationDeviceTools.LAUNCH -> AutomationCapability.LAUNCH
 
-            AutomationDeviceTools.SYSTEM, AutomationTools.BACK, AutomationTools.HOME -> AutomationCapability.GLOBAL
+            AutomationDeviceTools.SYSTEM -> AutomationCapability.GLOBAL
 
             AutomationTools.FIND, AutomationTools.WAIT -> AutomationCapability.SNAPSHOT
 
+            AutomationTools.TYPE -> AutomationCapability.TEXT_INPUT
+
             AutomationTools.SET_TEXT,
-            AutomationTools.IME_ENTER, AutomationTools.SET_PROGRESS, AutomationTools.SCROLL,
+            AutomationTools.IME_ACTION, AutomationTools.SET_VALUE, AutomationTools.SCROLL,
             -> AutomationCapability.NODE_ACTION
 
             AutomationDeviceTools.CAPTURE_SERIES -> AutomationCapability.SCREENSHOT
 
-            AutomationDeviceTools.GESTURE -> AutomationCapability.GESTURE
+            AutomationDeviceTools.SWIPE, AutomationDeviceTools.GESTURE -> AutomationCapability.GESTURE
 
             else -> null
         }

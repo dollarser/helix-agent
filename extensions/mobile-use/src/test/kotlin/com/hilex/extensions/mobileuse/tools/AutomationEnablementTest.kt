@@ -13,14 +13,15 @@ class AutomationEnablementTest {
                 AutomationCapability.APPS to listOf(AutomationDeviceTools.APPS),
                 AutomationCapability.LAUNCH to listOf(AutomationDeviceTools.LAUNCH),
                 AutomationCapability.GLOBAL to
-                    listOf(AutomationDeviceTools.SYSTEM, AutomationTools.BACK, AutomationTools.HOME),
+                    listOf(AutomationDeviceTools.SYSTEM),
                 AutomationCapability.SNAPSHOT to
                     listOf(AutomationTools.FIND, AutomationTools.WAIT),
+                AutomationCapability.TEXT_INPUT to listOf(AutomationTools.TYPE),
                 AutomationCapability.NODE_ACTION to
                     listOf(
                         AutomationTools.SET_TEXT,
-                        AutomationTools.IME_ENTER,
-                        AutomationTools.SET_PROGRESS,
+                        AutomationTools.IME_ACTION,
+                        AutomationTools.SET_VALUE,
                         AutomationTools.SCROLL,
                     ),
                 AutomationCapability.SCREENSHOT to listOf(AutomationDeviceTools.CAPTURE_SERIES),
@@ -33,7 +34,7 @@ class AutomationEnablementTest {
                     assertEquals(
                         tool,
                         granted == capability,
-                        AutomationEnablement.admitted(tool, json("{}")) {
+                        AutomationEnablement.admitted(tool, json("""{"target":{"ref":"r1"}}""")) {
                             it ==
                                 granted
                         },

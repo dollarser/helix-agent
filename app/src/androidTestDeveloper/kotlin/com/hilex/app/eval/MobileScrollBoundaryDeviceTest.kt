@@ -39,35 +39,27 @@ class MobileScrollBoundaryDeviceTest {
     private fun verifyScroll(negativeAck: Boolean) {
         val report = JSONObject()
         try {
-            MobileInteractionSession(app, setOf(targetPackage)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 launch(negativeAck)
                 val before = awaitBottom(session)
                 report.put("before", JSONObject(before.toString()))
+                verifyAlreadyVisibleReceipt(session)
                 val initial = target(session)
                 assertEquals(listOf("backward", "up"), directions(initial).sorted())
                 if (!negativeAck) {
-                    val refused =
-                        session.dispatch(
-                            "ui_scroll",
-                            args(initial, "forward"),
-                        ) as ToolDispatchOutcome.ExecutionFailed
-                    assertTrue(refused.detail.startsWith("ACTION_NOT_SUPPORTED:"))
-                    assertTrue(refused.sideEffectFree)
-                    assertFalse(refused.requiresReview)
-                    report.put(
-                        "refused",
-                        JSONObject()
-                            .put("detail", refused.detail)
-                            .put("sideEffectFree", refused.sideEffectFree)
-                            .put("requiresReview", refused.requiresReview),
-                    )
-                    assertEquals("y=3500;calls=0", receipt(session.output("mobile_screen")))
+                    verifyForwardRefusal(session, initial, report)
                 }
-                val result = session.dispatch("ui_scroll", args(target(session), "backward"))
+                val result = session.dispatch("mobile_scroll", args(target(session), "backward"))
+                report.put("backward", result.toString())
+                SystemClock.sleep(500)
+                val after = session.output("mobile_screen")
+                report.put("after", JSONObject(after.toString()))
                 if (negativeAck) {
-                    val uncertain = result as ToolDispatchOutcome.ExecutionFailed
-                    assertTrue(uncertain.detail.startsWith("ACTION_FAILED: Android returned false"))
-                    assertTrue(uncertain.detail.contains("The effect is unknown."))
+                    val uncertain =
+                        result as? ToolDispatchOutcome.ExecutionFailed
+                            ?: throw AssertionError("Expected uncertain backward dispatch, got $result")
+                    assertTrue(uncertain.detail, "OUTCOME_UNKNOWN" in uncertain.detail)
+                    assertTrue(uncertain.detail, "effect=unknown" in uncertain.detail)
                     assertFalse(uncertain.sideEffectFree)
                     assertTrue(uncertain.requiresReview)
                     report.put(
@@ -77,11 +69,14 @@ class MobileScrollBoundaryDeviceTest {
                             .put("requiresReview", uncertain.requiresReview),
                     )
                 } else {
-                    assertTrue(result is ToolDispatchOutcome.Succeeded)
+                    val success =
+                        result as? ToolDispatchOutcome.Succeeded
+                            ?: throw AssertionError("Expected successful backward dispatch, got $result")
+                    val scroll = fixture.json(success.result.payload)
+                    assertEquals("sent", scroll.getValue("dispatch").jsonPrimitive.content)
+                    assertEquals("step_completed", scroll.getValue("stopReason").jsonPrimitive.content)
+                    assertEquals("1", scroll.getValue("steps").jsonPrimitive.content)
                 }
-                SystemClock.sleep(500)
-                val after = session.output("mobile_screen")
-                report.put("after", JSONObject(after.toString()))
                 val value = receipt(after)
                 assertTrue(value.endsWith(";calls=1"))
                 assertTrue(value.substringAfter("y=").substringBefore(';').toInt() < 3500)
@@ -91,6 +86,37 @@ class MobileScrollBoundaryDeviceTest {
             val directory = File(app.filesDir, "mobile-scroll-evidence").apply { mkdirs() }
             File(directory, if (negativeAck) "negative-ack.json" else "boundary.json").writeText(report.toString(2))
         }
+    }
+
+    private fun verifyForwardRefusal(
+        session: MobileInteractionSession,
+        initial: JsonObject,
+        report: JSONObject,
+    ) {
+        val refused =
+            session.dispatch(
+                "mobile_scroll",
+                args(initial, "forward"),
+            ) as ToolDispatchOutcome.ExecutionFailed
+        val denial = fixture.json(requireNotNull(refused.result) { refused.detail }.payload)
+        report.put("refused", JSONObject(denial.toString()))
+        assertEquals("DIRECTION_UNAVAILABLE", denial.getValue("status").jsonPrimitive.content)
+        assertEquals("none", denial.getValue("dispatch").jsonPrimitive.content)
+        assertEquals("0", denial.getValue("steps").jsonPrimitive.content)
+        assertFalse(refused.requiresReview)
+        assertEquals("y=3500;calls=0", receipt(session.output("mobile_screen")))
+    }
+
+    private fun verifyAlreadyVisibleReceipt(session: MobileInteractionSession) {
+        val found =
+            session.output(
+                "mobile_scroll",
+                fixture.json("""{"direction":"backward","until":{"description":"Scroll receipt"}}"""),
+            )
+        assertEquals("target_found", found.getValue("stopReason").jsonPrimitive.content)
+        assertEquals("0", found.getValue("steps").jsonPrimitive.content)
+        assertEquals("none", found.getValue("dispatch").jsonPrimitive.content)
+        assertEquals(1, found.getValue("candidates").jsonArray.size)
     }
 
     private fun awaitBottom(session: MobileInteractionSession): JsonObject {
@@ -134,7 +160,10 @@ class MobileScrollBoundaryDeviceTest {
     private fun args(
         node: JsonObject,
         direction: String,
-    ) = fixture.json("""{"token":"${node.getValue("token").jsonPrimitive.content}","direction":"$direction"}""")
+    ): JsonObject {
+        val ref = node.getValue("ref").jsonPrimitive.content
+        return fixture.json("""{"container":{"ref":"$ref"},"direction":"$direction"}""")
+    }
 
     private fun receipt(snapshot: JsonObject) =
         snapshot

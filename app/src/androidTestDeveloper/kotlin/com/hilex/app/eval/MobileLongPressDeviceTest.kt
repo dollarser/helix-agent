@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.core.model.ToolDispatchOutcome
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.serialization.json.JsonObject
@@ -35,7 +36,7 @@ class MobileLongPressDeviceTest {
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         val report = JSONArray()
         try {
-            MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
+            MobileInteractionSession(app).use { session ->
                 for (duration in listOf(700, 900, 1300, 1800)) {
                     report.put(holdDocument(session, duration))
                 }
@@ -50,8 +51,8 @@ class MobileLongPressDeviceTest {
         File(app.filesDir, "mobile-long-press-evidence/reference.json").writeText(reference.toString(2))
         for (index in 0 until report.length()) {
             val dispatch = report.getJSONObject(index).getJSONObject("dispatch")
-            assertEquals("DISPATCHED", dispatch.getString("status"))
-            assertEquals("UNVERIFIED", dispatch.getString("effectStatus"))
+            assertEquals("sent", dispatch.getString("dispatch"))
+            assertEquals("unverified", dispatch.getString("effect"))
         }
         verifySemanticSelection()
     }
@@ -104,15 +105,29 @@ class MobileLongPressDeviceTest {
         val y = (coordinate("top") + coordinate("bottom")) / 2
         val device = observeDevice(session)
         assertEquals("accessibility", device.getValue("clickMatchBackend").jsonPrimitive.content)
-        val frame = device.getValue("frame").jsonPrimitive.content
-        val gesture = """{"frame":"$frame","pattern":{"kind":"long_press",
-            "center":{"x":$x,"y":$y},"durationMillis":$duration}}"""
-        val result = session.output("ui_gesture", fixture.json(gesture))
-        val expectation = """{"condition":"present","text":"selected","match":"contains","timeoutMillis":1000}"""
-        val wait = session.output("ui_wait", fixture.json(expectation))
+        val result = holdPoint(session, """{"x":$x,"y":$y}""", duration)
+        val expectation =
+            """{"condition":"present","selector":{"text":"selected","match":"contains"},"timeoutMs":1000}"""
+        val outcome = session.dispatch("mobile_wait", fixture.json(expectation))
+        val wait =
+            when (outcome) {
+                is ToolDispatchOutcome.Succeeded -> {
+                    outcome.result.payload
+                }
+
+                is ToolDispatchOutcome.ExecutionFailed -> {
+                    requireNotNull(outcome.result).payload.also {
+                        check(JSONObject(it).getString("status") == "WAIT_TIMEOUT")
+                    }
+                }
+
+                else -> {
+                    error("Unexpected wait outcome: $outcome")
+                }
+            }
         val after = session.output("mobile_screen")
         return JSONObject()
-            .put("durationMillis", duration)
+            .put("durationMs", duration)
             .put("x", x)
             .put("y", y)
             .put("dispatch", JSONObject(result.toString()))
@@ -120,8 +135,20 @@ class MobileLongPressDeviceTest {
             .put("snapshot", JSONObject(after.toString()))
     }
 
+    private fun holdPoint(
+        session: MobileInteractionSession,
+        point: String,
+        duration: Int,
+    ): JsonObject =
+        session.output(
+            "mobile_gesture",
+            fixture.json(
+                """{"gesture":{"kind":"paths","strokes":[{"startMs":0,"durationMs":$duration,"points":[$point]}]}}""",
+            ),
+        )
+
     private fun verifySemanticSelection() {
-        MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
+        MobileInteractionSession(app).use { session ->
             observeDevice(session)
             SystemClock.sleep(1000)
             val snapshot = session.output("mobile_screen")
@@ -135,18 +162,19 @@ class MobileLongPressDeviceTest {
                 snapshot.getValue("nodes").jsonArray.map { it.jsonObject }.single {
                     it["resourceId"]?.jsonPrimitive?.content == "com.google.android.documentsui:id/item_root"
                 }
-            assertEquals("true", target["longClickable"]?.jsonPrimitive?.content)
+            assertTrue(target.getValue("actions").jsonArray.any { it.jsonPrimitive.content == "mobile_long_press" })
             val token = target.getValue("ref").jsonPrimitive.content
             val action = session.output("mobile_long_press", fixture.json("""{"target":{"ref":"$token"}}"""))
-            val expectation = """{"condition":"present","text":"1 selected","match":"exact","timeoutMillis":3000}"""
-            val wait = session.output("ui_wait", fixture.json(expectation))
+            val expectation =
+                """{"condition":"present","selector":{"text":"1 selected","match":"exact"},"timeoutMs":3000}"""
+            val wait = session.output("mobile_wait", fixture.json(expectation))
             val evidence =
                 JSONObject()
                     .put("before", JSONObject(snapshot.toString()))
                     .put("action", JSONObject(action.toString()))
                     .put("after", JSONObject(wait.toString()))
             File(app.filesDir, "mobile-long-press-evidence/semantic.json").writeText(evidence.toString(2))
-            assertEquals("DISPATCHED", action.getValue("status").jsonPrimitive.content)
+            assertEquals("sent", action.getValue("dispatch").jsonPrimitive.content)
             assertEquals("FOUND", wait.getValue("status").jsonPrimitive.content)
         }
     }
@@ -166,7 +194,7 @@ class MobileLongPressDeviceTest {
         var observed: JsonObject? = null
         fixture.await("read-only device target ready") {
             observed = session.output("mobile_screen", buildJsonObject { put("view", "summary") })
-            observed?.get("frame") != null
+            observed?.get("status")?.jsonPrimitive?.content == "READY"
         }
         return checkNotNull(observed)
     }
@@ -178,7 +206,7 @@ class MobileLongPressDeviceTest {
                 app.runtimeRecoveryReady.await()
                 backend.connectForMobileTools()
             }
-            MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 fixture.launch()
                 fixture.change("reset-touch")
                 fixture.await("touch counters cleared") {
@@ -203,7 +231,7 @@ class MobileLongPressDeviceTest {
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         val report = JSONArray()
         try {
-            MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 fixture.launch()
                 observeDevice(session)
                 SystemClock.sleep(1000)
@@ -212,22 +240,12 @@ class MobileLongPressDeviceTest {
                     fixture.await("cleared touch evidence") { fixture.read("touchEvents") == "[]" }
                     val device = observeDevice(session)
                     assertEquals("accessibility", device.getValue("clickMatchBackend").jsonPrimitive.content)
-                    val frame = device.getValue("frame").jsonPrimitive.content
-                    val result =
-                        session.output(
-                            "ui_gesture",
-                            fixture.json(
-                                """{"frame":"$frame","pattern":{"kind":"long_press","center":${fixture.point(
-                                    "bx",
-                                    "by",
-                                )},"durationMillis":$duration}}""",
-                            ),
-                        )
+                    val result = holdPoint(session, fixture.point("bx", "by"), duration)
                     SystemClock.sleep(100)
                     report.put(
                         JSONObject()
-                            .put("durationMillis", duration)
-                            .put("status", result.getValue("status").jsonPrimitive.content)
+                            .put("durationMs", duration)
+                            .put("dispatch", result.getValue("dispatch").jsonPrimitive.content)
                             .put("longPresses", fixture.number("longPresses"))
                             .put("clicks", fixture.number("semanticClicks"))
                             .put("events", JSONArray(fixture.read("touchEvents"))),
@@ -241,7 +259,7 @@ class MobileLongPressDeviceTest {
         assertEquals(4, report.length())
         for (index in 0 until report.length()) {
             val result = report.getJSONObject(index)
-            assertEquals("DISPATCHED", result.getString("status"))
+            assertEquals("sent", result.getString("dispatch"))
             assertTrue(result.toString(), result.getDouble("longPresses") == 1.0 && result.getDouble("clicks") == 0.0)
         }
     }

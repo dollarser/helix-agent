@@ -2,11 +2,24 @@ package com.hilex.extensions.mobileuse.automation
 
 import com.hilex.tools.framework.ExecutableToolCall
 
-interface AutomationToolPort {
+interface AutomationToolPort : AutomationPrivilegedClickPort {
     fun usesBackgroundDisplay(): Boolean = false
 
     fun accessibilityOnly(): AutomationToolPort = this
 
+    fun forCall(call: ExecutableToolCall): AutomationToolPort = this
+
+    fun snapshot(): AutomationSnapshotResult
+
+    fun nodeAction(request: AutomationNodeActionRequest): AutomationActionResult
+
+    fun typeText(text: String): AutomationActionResult =
+        AutomationActionResult(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+
+    fun globalAction(action: AutomationGlobalAction): AutomationActionResult
+}
+
+interface AutomationPrivilegedClickPort {
     fun preferredClickBackend(): AutomationClickBackend = AutomationClickBackend.ACCESSIBILITY
 
     fun rootClick(selector: AutomationPrivilegedSelector): AutomationActionResult =
@@ -17,14 +30,6 @@ interface AutomationToolPort {
 
     fun adbClick(selector: AutomationPrivilegedSelector): AutomationActionResult =
         AutomationActionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
-
-    fun forCall(call: ExecutableToolCall): AutomationToolPort = this
-
-    fun snapshot(): AutomationSnapshotResult
-
-    fun nodeAction(request: AutomationNodeActionRequest): AutomationActionResult
-
-    fun globalAction(action: AutomationGlobalAction): AutomationActionResult
 }
 
 @Suppress("TooManyFunctions") // One original-call adapter implements the closed automation port.
@@ -70,6 +75,19 @@ class PermissionCenterAutomationToolPort(
     override fun nodeAction(request: AutomationNodeActionRequest) =
         originalCall?.let { center.semanticAction(it, request) }
             ?: AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+
+    override fun typeText(text: String): AutomationActionResult {
+        val call = originalCall ?: return AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        return if (center.backgroundSelected()) {
+            AutomationActionResult(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+        } else {
+            bound {
+                AutomationServiceController.typeText(text) { session ->
+                    center.accessibilityActionCurrent(call, session)
+                }
+            } ?: AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        }
+    }
 
     override fun globalAction(action: AutomationGlobalAction) =
         originalCall?.let { center.globalAction(it, action) }

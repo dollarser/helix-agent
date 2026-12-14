@@ -2,7 +2,6 @@ package com.hilex.app.eval
 
 import android.app.Activity
 import android.os.Bundle
-import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -68,7 +67,8 @@ class ScrollBoundaryFixtureActivity : Activity() {
                 addView(scroll, LinearLayout.LayoutParams(-1, 500))
             },
         )
-        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        // ScrollView clamps this to the measured bottom without animating or moving input focus.
+        scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
     private fun addDensePreview(parent: LinearLayout) {

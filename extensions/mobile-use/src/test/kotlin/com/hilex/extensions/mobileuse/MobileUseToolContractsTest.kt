@@ -43,13 +43,13 @@ class MobileUseToolContractsTest {
         assertTrue(entry.contains("Observe the authorized target"))
         assertTrue(entry.contains("launch once unless already dispatched"))
         assertTrue(entry.contains("references/android-ui-reference.md"))
-        assertTrue(entry.contains("target.selector"))
-        assertTrue(entry.contains("target.ref"))
+        assertTrue(entry.contains("latest observed `ref`"))
+        assertTrue(entry.contains("exact `selector`"))
         assertTrue(entry.contains("after=\"snapshot\""))
         val text = entry + root.resolve("references/android-ui-reference.md").readText()
         assertTrue(text.contains("name: android-ui-task"))
-        assertTrue(text.contains("ui_wait"))
-        assertTrue(text.contains("ACTION_OUTCOME_UNKNOWN"))
+        assertTrue(text.contains("mobile_wait"))
+        assertTrue(text.contains("effect=\"unknown\""))
         assertTrue(text.contains("does not grant permission"))
     }
 
@@ -65,17 +65,23 @@ class MobileUseToolContractsTest {
         val semantic = resources.getValue("references/android-ui-reference.md")
         val vision = resources.getValue("references/vision-and-gestures.md")
         val display = resources.getValue("references/completion-and-display.md")
-        listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "mobile_long_press", "NOT_INSTALLED").forEach {
+        listOf("saved name/path", "canImeEnter=true", "OUTPUT_LIMIT", "mobile_long_press", "not_installed").forEach {
             assertTrue("Missing semantic edge case: $it", semantic.contains(it))
         }
-        listOf("pixelsAttached", "ui_gesture", "Point at the target you see", "contact sheet", "no audio").forEach {
+        listOf(
+            "pixelsAttached",
+            "mobile_gesture",
+            "host binds the original single image",
+            "contact sheet",
+            "no audio",
+        ).forEach {
             assertTrue("Missing vision detail: $it", (entry + vision + semantic).contains(it))
         }
         listOf("MAIN_DISPLAY_IN_USE", "original conversation", "main screen", "external effects").forEach {
             assertTrue("Missing display boundary: $it", (entry + display).contains(it))
         }
         for (surface in listOf(entry, semantic, display)) {
-            assertTrue(surface.contains("leave the current screen in place"))
+            assertTrue(surface.contains("leave the current screen in place", ignoreCase = true))
         }
         val changed = resources + ("references/vision-and-gestures.md" to vision + "\nExtra fact.")
         val updated =
@@ -126,20 +132,20 @@ class MobileUseToolContractsTest {
             "first app action",
             "skills_read",
             "unchanged",
-            "ACTION_OUTCOME_UNKNOWN",
-            "actual attached pixels",
+            "Never automatically replay an uncertain action",
+            "inspected pixels",
             "both main and background displays",
             "leave the current screen in place",
-            "bounded read",
+            "bounded mobile_wait",
         ).forEach { assertTrue("Missing immediate boundary: $it", required.contains(it)) }
         listOf(
-            "submit=true",
+            "mobile_ime_action",
             "canImeEnter=true",
             "scrollDirections",
             "text and editableValue as empty",
-            "ACTION_OUTCOME_UNKNOWN",
+            "effect=\"unknown\"",
             "mobile_click",
-            "pollMillis",
+            "mobile_wait",
         ).forEach { assertTrue("Missing workflow detail: $it", reference.contains(it)) }
         assertFalse(required.contains("expectedRevision"))
         assertFalse(required.contains("snapshotHash"))
@@ -150,7 +156,7 @@ class MobileUseToolContractsTest {
     @Test fun onlyTheOwnedContractReceivesMobileUseRouting() {
         assertTrue(contracts.owns(descriptor.copy()))
         assertFalse(contracts.owns(null))
-        assertFalse(contracts.owns(descriptor.copy(name = ToolName("ui_unregistered"))))
+        assertFalse(contracts.owns(descriptor.copy(name = ToolName("mobile_unregistered"))))
         assertFalse(contracts.owns(descriptor.copy(origin = ToolOrigin.BuiltInOrigin)))
         assertFalse(contracts.owns(descriptor.copy(origin = ToolOrigin.PluginOrigin("other", "1", "mobile-use"))))
         assertFalse(contracts.owns(descriptor.copy(version = ToolVersion(2))))
@@ -159,7 +165,7 @@ class MobileUseToolContractsTest {
 
     @Test fun readinessNamesMustBelongToThePublishedContractSet() {
         assertTrue(contracts.containsName("mobile_screen"))
-        assertFalse(contracts.containsName("ui_unregistered"))
+        assertFalse(contracts.containsName("mobile_unregistered"))
         assertFalse(contracts.containsName(null))
     }
 }

@@ -23,7 +23,7 @@ class AutomationTargetHintTest {
         }
         for (status in backgroundPreflightStatuses) {
             val hint = requireNotNull(missingTargetHint(status, true))
-            assertFalse(hint.contains("ui_launch"))
+            assertFalse(hint.contains("mobile_launch"))
             assertTrue(hint.contains("cannot fix"))
         }
     }
@@ -31,8 +31,8 @@ class AutomationTargetHintTest {
     @Test fun emptyTaskScreenReportsAMissingObjectWithAnActionableNextStep() {
         val hint = requireNotNull(missingTargetHint("TARGET_UNAVAILABLE"))
         assertTrue(hint.contains("No actionable app or window"))
-        assertTrue(hint.contains("ui_launch"))
-        assertTrue(hint.contains("bounded ui_wait"))
+        assertTrue(hint.contains("mobile_launch"))
+        assertTrue(hint.contains("bounded mobile_wait"))
         assertTrue(hint.contains("authorized app"))
         assertTrue(hint.contains("close/status-only"))
         assertNull(missingTargetHint("UNSUPPORTED_UI"))

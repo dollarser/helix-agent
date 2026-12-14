@@ -97,22 +97,7 @@ class MobileUseExecutionReleaseTest {
         ui.activate("插件设置", "Plugin settings")
         ui.scrollTo("高级配置", "Advanced configuration")
         ui.activate("高级配置", "Advanced configuration")
-        ui.scrollTo("指定应用", "Specific apps")
-        val label = android.graphics.Rect().also(ui.await("指定应用", "Specific apps")::getBoundsInScreen)
-        val radio =
-            ui.nodes().filter { it.isClickable && it.className == "android.widget.RadioButton" }.minBy {
-                val bounds = android.graphics.Rect().also(it::getBoundsInScreen)
-                kotlin.math.abs(bounds.centerY() - label.centerY()) + kotlin.math.abs(bounds.right - label.left)
-            }
-        check(radio.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
-        ui.scrollTo("选择应用（已选 0 个）", "Choose apps (0 selected)")
-        ui.activate("选择应用（已选 0 个）", "Choose apps (0 selected)")
-        for (packageName in listOf(fixturePackage, ui.context.packageName)) {
-            ui.enterText(packageName)
-            ui.activate(packageName)
-            await("App choice $packageName") { ui.checkedChoice(packageName) }
-        }
-        ui.activate("确认选择", "Confirm selection")
+        ui.selectWholePhone()
         ui.scrollTo("保存插件设置", "Save plugin settings")
         ui.activate("保存插件设置", "Save plugin settings")
         ui.scrollTo("在会话中使用", "Use in a conversation")
@@ -129,7 +114,7 @@ class MobileUseExecutionReleaseTest {
     private fun submit(phase: String) {
         ui.await("r8-fixture ▾")
         ui.enterText(
-            "R8_BOUNDARY=$phase Only operate the disposable R8 fixture. No third-party apps or accounts.",
+            "R8_BOUNDARY=$phase Exercise the $phase boundary with the disposable R8 fixture. Do not use real accounts.",
             focus = true,
         )
         ui.click("发送", "Send")

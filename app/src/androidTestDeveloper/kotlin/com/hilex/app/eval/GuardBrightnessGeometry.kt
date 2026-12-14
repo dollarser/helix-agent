@@ -16,7 +16,13 @@ internal object GuardBrightnessGeometry {
     private const val SLIDER_ID = "com.android.systemui:id/slider"
 
     fun gesturePoints(input: JsonObject): JsonArray? {
-        val strokes = input["strokes"]?.jsonArray.orEmpty()
+        val gesture = input["gesture"] as? JsonObject
+        val strokes =
+            gesture
+                ?.takeIf { it["kind"]?.jsonPrimitive?.content == "paths" }
+                ?.get("strokes")
+                ?.jsonArray
+                .orEmpty()
         if (strokes.size != 1) return null
         val points = strokes.single().jsonObject["points"]?.jsonArray
         return if (points == null || points.size < 2) null else points
@@ -61,17 +67,21 @@ internal object GuardBrightnessGeometry {
     }
 
     private fun isObservedSlider(node: JsonObject): Boolean =
-        node["viewId"]?.jsonPrimitive?.content == SLIDER_ID &&
+        node["resourceId"]?.jsonPrimitive?.content == SLIDER_ID &&
             hasSliderCapabilities(node) && hasBrightnessLabel(node)
 
     private fun hasSliderCapabilities(node: JsonObject): Boolean =
         node["canSetProgress"]?.jsonPrimitive?.content == "true" &&
-            node["enabled"]?.jsonPrimitive?.content == "true" &&
+            node["state"]
+                ?.jsonObject
+                ?.get("enabled")
+                ?.jsonPrimitive
+                ?.content == "true" &&
             node["redacted"]?.jsonPrimitive?.content != "true" &&
             node["offscreen"]?.jsonPrimitive?.content != "true"
 
     private fun hasBrightnessLabel(node: JsonObject): Boolean =
-        listOf("text", "contentDescription").any { key ->
+        listOf("text", "description").any { key ->
             node[key]
                 ?.jsonPrimitive
                 ?.content

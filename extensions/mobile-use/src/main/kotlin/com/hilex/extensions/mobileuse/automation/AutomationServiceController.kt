@@ -240,7 +240,13 @@ object AutomationServiceController {
                 } ?: return@synchronized AutomationSnapshotResult(AutomationSnapshotStatus.NO_ACTIVE_SESSION)
             val result =
                 readStableAccessibilitySnapshot(
-                    capture = { connectedService.captureSnapshot(session) },
+                    capture = {
+                        connectedService.captureSnapshot(
+                            session,
+                            renewScrollRefs =
+                                originalCall?.toolName == "mobile_scroll",
+                        )
+                    },
                     generation = connectedService::currentGeneration,
                     admitted = { snapshotSessionStillAdmitted(connectedService, session, originalCall) },
                     invalidate = connectedService::invalidateSnapshotTokens,
@@ -287,12 +293,36 @@ object AutomationServiceController {
                 .isBefore(call.deadline) &&
             call.sessionId?.let { conversationGrant(it)?.scope?.toScopeRef() } == call.authorizationScopeRef
 
-    fun performNodeAction(request: AutomationNodeActionRequest): AutomationActionResult =
+    internal fun typeText(
+        text: String,
+        authorized: (ActiveAutomationSession) -> Boolean,
+    ): AutomationActionResult =
+        synchronized(deviceOperationLock) {
+            val ticket =
+                physicalInput.acquire()
+                    ?: return@synchronized AutomationActionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
+            try {
+                val admission = admitActionLease(allowPaused = false)
+                admission.refusal?.let { return@synchronized it }
+                val lease = checkNotNull(admission.lease)
+                completeActionIfCurrent(
+                    lease,
+                    lease.service.typeText(lease.session, text) { authorized(lease.session) },
+                )
+            } finally {
+                physicalInput.release(ticket)
+            }
+        }
+
+    fun performNodeAction(
+        request: AutomationNodeActionRequest,
+        authorized: (ActiveAutomationSession) -> Boolean = { true },
+    ): AutomationActionResult =
         synchronized(deviceOperationLock) {
             val admission = admitActionLease(allowPaused = false)
             admission.refusal?.let { return@synchronized it }
             val lease = checkNotNull(admission.lease)
-            val result = lease.service.performNodeAction(lease.session, request)
+            val result = lease.service.performNodeAction(lease.session, request) { authorized(lease.session) }
             completeActionIfCurrent(lease, result)
         }
 

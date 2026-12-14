@@ -211,15 +211,9 @@ class AutomationToolOutcomeTest {
             setOf(
                 AutomationActionStatus.ACTION_FAILED,
                 AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
-                AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
+                AutomationActionStatus.PLATFORM_REJECTED,
             )
-        val dispatched =
-            uncertain +
-                setOf(
-                    AutomationActionStatus.IME_ENTER_REJECTED,
-                    AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED,
-                    AutomationActionStatus.TEXT_SET_IME_REJECTED,
-                )
+        val dispatched = uncertain
         AutomationActionStatus.entries.filter { it != AutomationActionStatus.SUCCEEDED }.forEach { status ->
             val result = AutomationActionResult(status).toToolOutcome()
             assertTrue("$status", result is ToolExecutorResult.Failed)

@@ -93,13 +93,14 @@ class StaleTokenTurnDeviceTest {
         c.pluginService.setEnabled(plugin.id, true)
         try {
             MobileUseEvaluationSelection(app).use { selection ->
-                selection.select(session, setOf(fixture.packageName), wholePhone = false)
+                selection.select(session, emptySet(), wholePhone = true)
                 selection.useMainDisplay()
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
+                requireWholePhoneForMobileModel(session)
                 configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
                 fixture.launch()
                 awaitLabel("Apply fixture")
@@ -196,7 +197,7 @@ class StaleTokenTurnDeviceTest {
         val content = wireResult(session, request, snapshot)
         check(content.startsWith("[SUCCEEDED] ")) { "Snapshot failed: $content" }
         val observation = JSONObject(content.removePrefix("[SUCCEEDED] ").substringBefore("\nDelivery facts:"))
-        check(observation.getString("packageName") == fixture.packageName)
+        check(observation.getString("package") == fixture.packageName)
         return observation.getJSONArray("nodes").objects().single {
             it.optString("text").equals(label, ignoreCase = true)
         }

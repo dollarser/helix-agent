@@ -32,7 +32,6 @@ import java.util.concurrent.TimeUnit
 /** Isolated-emulator test session; every effect still enters the production Dispatcher and original scope. */
 internal class MobileInteractionSession(
     private val app: HelixApplication,
-    packages: Set<String> = emptySet(),
 ) : AutoCloseable {
     private val c = app.appContainer
     private val center = AutomationPermissionCenter(app)
@@ -57,7 +56,7 @@ internal class MobileInteractionSession(
         check(c.profileStore.profile == SafetyProfile.ADVANCED)
         val now = System.currentTimeMillis()
         val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
-        store.configureGlobal(packages, wholePhone = packages.isEmpty())
+        store.configureGlobal(emptySet(), wholePhone = true)
         store.configureExecution(background = false, allowMoveFromMain = false)
         c.pluginService.setEnabled(plugin.id, true)
         // Synthetic vision-recipient fixture only: no server, credentials, probe or model request.
@@ -91,6 +90,21 @@ internal class MobileInteractionSession(
             SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
             now,
         )
+        try {
+            requireWholePhoneForMobileModel(session)
+        } catch (error: IllegalStateException) {
+            close()
+            throw error
+        }
+    }
+
+    /** Only for testing Android window cropping under the selected-app authorization boundary. */
+    fun selectWindowCaptureScope(packageName: String) {
+        check(sequence == 0)
+        val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
+        store.configureGlobal(setOf(packageName), wholePhone = false)
+        val scope = requireNotNull(center.conversationGrant(session)).scope
+        check(!scope.allApplications && scope.allowedPackages == setOf(packageName))
     }
 
     fun dispatch(

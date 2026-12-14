@@ -20,38 +20,24 @@ internal object AutomationToolDescriptions {
                 "Long press once for selection or contextual actions. $PRESS_DESCRIPTION"
             }
 
+            AutomationTools.TYPE -> {
+                "Type text at the current cursor or replace the selection. Does not submit."
+            }
+
             AutomationTools.SET_TEXT -> {
-                "Replace text directly in a fresh editable node token; " +
-                    "no preliminary click or keyboard opening is needed. " +
-                    "Omit submit for ordinary filling (default false); text insertion does not need IME submission. " +
-                    "Set submit=true only when canImeEnter=true " +
-                    "and the task requests a keyboard action. Read the returned observation for fresh tokens; " +
-                    "editableValue is the exposed value. When isShowingHintText=true, text and editableValue " +
-                    "are empty; hintText is only the placeholder. An empty editableValue is not a failed clear. " +
-                    "The host briefly checks stability; UNSETTLED may include fresh state that is still changing. " +
-                    "Inspect it before deciding what to do."
+                "Replace an editable field's value (empty string clears it). Does not submit."
             }
 
-            AutomationTools.IME_ENTER -> {
-                "Submit the keyboard action for a fresh node token with canImeEnter=true; does not insert text."
+            AutomationTools.IME_ACTION -> {
+                "Invoke the target editor's advertised keyboard action. Verify the resulting page."
             }
 
-            AutomationTools.SET_PROGRESS -> {
-                "Set a fresh node token's numeric range value; use the observed range and canSetProgress capability."
+            AutomationTools.SET_VALUE -> {
+                "Set a numeric range control to a value within its observed min and max."
             }
 
             AutomationTools.SCROLL -> {
                 SCROLL_DESCRIPTION
-            }
-
-            AutomationTools.BACK -> {
-                "Navigate back once in the authorized phone session. " +
-                    "Observe where navigation ends."
-            }
-
-            AutomationTools.HOME -> {
-                "Go to Android Home in the authorized session. " +
-                    "This does not finish the user's task."
             }
 
             else -> {
@@ -76,26 +62,10 @@ private const val PRESS_DESCRIPTION =
         "No automatic coordinate fallback or replay. Dispatch is not proof of the requested effect."
 
 private const val SCROLL_DESCRIPTION =
-    "Scroll a fresh scrollable node token using its advertised scrollDirections. " +
-        "Copy one of that node's scrollDirections exactly; orientation alone does not make a direction available. " +
-        "Directions navigate the viewport through content, not the finger: a " +
-        "leftward swipe may require right or forward. " +
-        "At an edge the opposite direction may be absent. Forward/backward follow the widget's axis. " +
-        "read the returned observation for new controls/tokens. " +
-        "Use a token from the latest observation or mobile_find with selector.state.scrollable=true, " +
-        "not the offscreen button's " +
-        "token or clickTargetToken. A later observation invalidates the earlier container token. " +
-        "UNSETTLED may include fresh state that is still changing; query again if needed. " +
-        "For coordinate/canvas gestures use mobile_screen(view=image) and ui_gesture instead."
+    "Scroll one visible list in an advertised viewport direction. Specify container by " +
+        "ref or selector when ambiguous. " +
+        "With until, check visible matches before dispatch and after each bounded step; inspect steps and stopReason."
 
 private const val WAIT_DESCRIPTION =
-    "With packageName alone, present waits for its window. Timeout alone is invalid; use mobile_screen. " +
-        "FOUND does not prove task success. With a selector or other condition, a different package stops the wait: " +
-        "status and waitStatus are PACKAGE_MISMATCH; no screen content or actions. " +
-        "Use present/absent with an expected selector. changed/stable may use the whole screen; on dynamic pages " +
-        "scope stable to a selector. changed compares to this wait's first read, not the pre-action screen. " +
-        "Set timeoutMillis (max 60000); normally omit pollMillis (default 100, range 50..1000). " +
-        "Stability does not prove success; TIMED_OUT does not prove failure. Do not repeat unchanged waits. " +
-        "matchCount counts all captured matches. maxResults defaults to 20; at most 50 nodes are returned. " +
-        "captureTruncated means incomplete capture; queryTruncated means limited returned nodes. " +
-        "Narrow with mobile_find or inspect mobile_screen."
+    "Wait for a present or absent selector; absent requires complete observation. With package alone, present " +
+        "confirms only the visible window. Timeout is not evidence a previous action failed."

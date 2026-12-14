@@ -154,7 +154,7 @@ class ChatHistoryBuilderTest {
         val calls =
             """
             [
-                {"id":"c1","name":"ui_set_text","arguments":"{\"text\":\"你好\"}"},
+                {"id":"c1","name":"mobile_type","arguments":"{\"text\":\"你好\"}"},
                 {"id":"c2","name":"mobile_screen","arguments":"{}"}
             ]
             """.trimIndent()
@@ -168,7 +168,7 @@ class ChatHistoryBuilderTest {
                     "t1",
                     "TOOL",
                     ChatHistoryBuilder.KIND_TOOL_RESULT,
-                    """{"id":"c1","tool":"ui_set_text","status":"FAILED","summary":"not executed"}""",
+                    """{"id":"c1","tool":"mobile_type","status":"FAILED","summary":"not executed"}""",
                 ),
                 ChatHistoryBuilder.PersistedRow(
                     "t1",

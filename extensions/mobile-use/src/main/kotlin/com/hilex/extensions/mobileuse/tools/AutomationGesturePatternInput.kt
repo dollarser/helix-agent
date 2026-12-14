@@ -7,115 +7,126 @@ import com.hilex.tools.framework.ToolJsonNumbers
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 internal object AutomationGesturePatternInput {
-    private val kinds = listOf("tap", "double_tap", "long_press", "swipe", "pinch", "rotate")
+    private val required =
+        mapOf(
+            "double_tap" to setOf("center"),
+            "drag" to setOf("from", "to", "durationMs"),
+            "pinch" to setOf("center", "span", "scale", "durationMs"),
+            "rotate" to setOf("center", "span", "degrees", "durationMs"),
+            "paths" to setOf("strokes"),
+        )
+    val point =
+        AutomationToolSchemas.obj(
+            mapOf("x" to AutomationToolSchemas.number(), "y" to AutomationToolSchemas.number()),
+            listOf("x", "y"),
+        )
 
-    fun schema(): JsonObject {
-        val point =
-            AutomationToolSchemas.obj(
-                mapOf("x" to AutomationToolSchemas.number(), "y" to AutomationToolSchemas.number()),
-                listOf("x", "y"),
-            )
-        val fields =
-            mapOf(
-                "kind" to
-                    JsonObject(
-                        mapOf(
-                            "type" to JsonPrimitive("string"),
-                            "enum" to
-                                JsonArray(
-                                    kinds.map(::JsonPrimitive),
-                                ),
+    fun schema(): JsonObject =
+        with(AutomationToolSchemas) {
+            val stroke =
+                obj(
+                    mapOf("points" to array(point, 512), "startMs" to integer(0), "durationMs" to integer(1)),
+                    listOf("points", "startMs", "durationMs"),
+                )
+            obj(
+                mapOf(
+                    "kind" to
+                        JsonObject(
+                            mapOf(
+                                "type" to JsonPrimitive("string"),
+                                "enum" to JsonArray(required.keys.map(::JsonPrimitive)),
+                            ),
                         ),
-                    ),
-                "center" to point,
-                "to" to point,
-                "durationMillis" to AutomationToolSchemas.integer(1, 10_000),
-                "fingers" to AutomationToolSchemas.integer(1, 10),
-                "spacing" to AutomationToolSchemas.number(),
-                "span" to AutomationToolSchemas.number(),
-                "scale" to AutomationToolSchemas.number(),
-                "degrees" to AutomationToolSchemas.number(),
+                    "from" to point,
+                    "to" to point,
+                    "center" to point,
+                    "durationMs" to integer(1, 10_000),
+                    "holdMs" to integer(0, 9999),
+                    "span" to number(),
+                    "scale" to number(),
+                    "degrees" to number(),
+                    "strokes" to array(stroke, 20),
+                ),
+                listOf("kind"),
             )
-        return AutomationToolSchemas.obj(fields, listOf("kind", "center"))
-    }
+        }
 
-    fun strokes(pattern: JsonObject): List<AutomationStroke> {
-        val kind = pattern.getValue("kind").jsonPrimitive.content
-        val fields =
-            when (kind) {
-                "tap", "double_tap", "long_press" -> emptySet()
-                "swipe" -> setOf("to", "fingers", "spacing")
-                "pinch" -> setOf("span", "scale")
-                "rotate" -> setOf("span", "degrees")
-                else -> throw IllegalArgumentException("UNKNOWN_GESTURE_PATTERN")
-            }
-        require(pattern.keys.all { it in fields + setOf("kind", "center", "durationMillis") })
-        require(pattern.keys.containsAll(setOf("kind", "center") + (fields - setOf("fingers", "spacing"))))
-        val center = pattern.getValue("center").jsonObject.gesturePoint()
-        val duration = duration(pattern, kind)
+    fun parse(
+        name: String,
+        args: JsonObject,
+    ): List<AutomationStroke> =
+        if (name == AutomationDeviceTools.SWIPE) {
+            require((args.keys - "frame") == setOf("from", "to"))
+            AutomationGesturePatterns.drag(args.point("from"), args.point("to"), 300)
+        } else {
+            require((args.keys - "frame") == setOf("gesture"))
+            strokes(args.getValue("gesture").jsonObject)
+        }
+
+    private fun strokes(gesture: JsonObject): List<AutomationStroke> {
+        val kind = requireNotNull(gesture["kind"]).jsonPrimitive.content
+        val fields = requireNotNull(required[kind]) + "kind"
+        val optional = if (kind == "drag") setOf("holdMs") else emptySet()
+        require(gesture.keys.containsAll(fields) && (gesture.keys - fields - optional).isEmpty())
         return when (kind) {
-            "tap", "double_tap", "long_press" -> {
-                require(kind != "long_press" || duration >= 500)
-                AutomationGesturePatterns.tap(center, duration, kind == "double_tap")
+            "paths" -> {
+                paths(gesture.getValue("strokes").jsonArray)
             }
 
-            "swipe" -> {
-                AutomationGesturePatterns.swipe(
-                    center,
-                    pattern.getValue("to").jsonObject.gesturePoint(),
-                    duration,
-                    fingers(pattern),
-                    if ("spacing" in pattern) pattern.gestureNumber("spacing") else 48f,
+            "double_tap" -> {
+                AutomationGesturePatterns.doubleTap(gesture.point("center"))
+            }
+
+            "drag" -> {
+                AutomationGesturePatterns.drag(
+                    gesture.point("from"),
+                    gesture.point("to"),
+                    gesture.time("durationMs"),
+                    if ("holdMs" in gesture) gesture.time("holdMs") else 0L,
                 )
             }
 
             "pinch" -> {
                 AutomationGesturePatterns.pinch(
-                    center,
-                    pattern.gestureNumber("span"),
-                    pattern.gestureNumber("scale"),
-                    duration,
+                    gesture.point("center"),
+                    gesture.gestureNumber("span"),
+                    gesture.gestureNumber("scale"),
+                    gesture.time("durationMs"),
                 )
             }
 
             else -> {
                 AutomationGesturePatterns.rotate(
-                    center,
-                    pattern.gestureNumber("span"),
-                    pattern.gestureNumber("degrees"),
-                    duration,
+                    gesture.point("center"),
+                    gesture.gestureNumber("span"),
+                    gesture.gestureNumber("degrees"),
+                    gesture.time("durationMs"),
                 )
             }
         }
     }
 
-    private fun duration(
-        pattern: JsonObject,
-        kind: String,
-    ): Long {
-        val fallback =
-            when (kind) {
-                "long_press" -> 600L
-                "tap", "double_tap" -> 80L
-                else -> 300L
-            }
-        return if ("durationMillis" in pattern) {
-            requireNotNull(ToolJsonNumbers.longOrNull(pattern["durationMillis"]))
-        } else {
-            fallback
+    private fun paths(strokes: JsonArray): List<AutomationStroke> {
+        require(strokes.size in 1..20)
+        return strokes.map { value ->
+            val stroke = value.jsonObject
+            require(stroke.keys == setOf("points", "startMs", "durationMs"))
+            val points = stroke.getValue("points").jsonArray
+            val start = stroke.time("startMs")
+            val duration = stroke.time("durationMs")
+            require(points.size in 1..512 && start >= 0 && duration > 0 && start <= Long.MAX_VALUE - duration)
+            AutomationStroke(points.map { it.jsonObject.gesturePoint() }, start, duration)
         }
     }
 
-    private fun fingers(pattern: JsonObject): Int =
-        if ("fingers" in pattern) {
-            requireNotNull(ToolJsonNumbers.intOrNull(pattern["fingers"])).also { require(it in 1..10) }
-        } else {
-            1
-        }
+    private fun JsonObject.time(key: String) = requireNotNull(ToolJsonNumbers.longOrNull(this[key]))
+
+    private fun JsonObject.point(key: String) = requireNotNull(this[key]).jsonObject.gesturePoint()
 }
 
 internal fun JsonObject.gesturePoint(): AutomationPoint {

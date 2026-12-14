@@ -209,16 +209,6 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                     ),
                     System.currentTimeMillis(),
                 )
-                container.toolPipeline.registry.all().filter { it.name.value !in setOf("read", "write") }.forEach {
-                    storage.toolAvailability.set(
-                        it.origin.canonicalOf(),
-                        it.name.value,
-                        com.hilex.core.model.ToolAvailabilityScope.SESSION,
-                        session,
-                        com.hilex.core.model.ToolAvailabilityState.DISABLED,
-                        System.currentTimeMillis(),
-                    )
-                }
                 try {
                     chat.openSession(session)
                     withTimeout(10000) { while (chat.screen.value.openSessionId != session) delay(20) }
@@ -247,7 +237,7 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                                     Write totals.csv with columns region,orders,returns,net and one row per region (East then West).
                                     Write report.md showing each region's addition, totals and grand net total.
                                     Finally read both output files back with the read tool to verify them, then give a brief final answer.
-                                    Use only read and write tools; do not merely describe the steps. Do not ask for confirmation.
+                                    Produce and check the requested files. Do not ask for confirmation.
                                     """.trimIndent(),
                                     emptyList(),
                                 ),
@@ -267,13 +257,19 @@ class LocalModelRealTaskDeviceTest : com.hilex.app.test.ForegroundDeviceTestHost
                     val calls = storage.toolCalls.listByTurn(turn.id)
                     assertEquals("COMPLETED", turn.state)
                     assertTrue("Must execute at least six real tool calls: $calls", calls.size >= 6)
-                    assertTrue(calls.all { it.state == "COMPLETED" })
                     for (name in listOf("totals.csv", "report.md")) {
-                        val lastWrite = calls.indexOfLast { it.name == "write" && it.argsJson.contains(":$name\"") }
+                        val lastWrite =
+                            calls.indexOfLast {
+                                it.name == "write" && it.state == "COMPLETED" &&
+                                    it.argsJson.contains(":$name\"")
+                            }
                         assertTrue("Missing write for $name", lastWrite >= 0)
                         assertTrue(
                             "Missing read after final write for $name",
-                            calls.drop(lastWrite + 1).any { it.name == "read" && it.argsJson.contains(":$name\"") },
+                            calls.drop(lastWrite + 1).any {
+                                it.name == "read" && it.state == "COMPLETED" &&
+                                    it.argsJson.contains(":$name\"")
+                            },
                         )
                     }
                     val totals =

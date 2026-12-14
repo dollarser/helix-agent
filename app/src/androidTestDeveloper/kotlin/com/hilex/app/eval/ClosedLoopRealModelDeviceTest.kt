@@ -63,6 +63,7 @@ class ClosedLoopRealModelDeviceTest {
             val plugin = c.pluginService.list().single { it.native?.pluginId == "mobile-use" }
             val session = c.chatService.createSession("Synthetic closed loop $trial", provider, model)
             val nonce = "owned-${UUID.randomUUID().toString().take(8)}"
+            val originallySelected = plugin.id in c.pluginService.catalog.selected(session)
             val binding = requireNotNull(c.storage.workspaces.binding(session))
             val root =
                 c.storage.workspaces
@@ -74,6 +75,7 @@ class ClosedLoopRealModelDeviceTest {
             var failure: String? = null
             var passed = false
             var visualWire: OwnedVisualRequestProbe? = null
+
             val started = SystemClock.elapsedRealtime()
             try {
                 if (case == "visual") {
@@ -95,16 +97,16 @@ class ClosedLoopRealModelDeviceTest {
                     System.currentTimeMillis(),
                 )
                 val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
-                c.pluginService.setEnabled(plugin.id, true)
-                c.pluginService.catalog.select(session, plugin.id, case in mobileCases)
                 if (case in mobileCases) {
                     val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
                     store.configureGlobal(emptySet(), wholePhone = true, shareScreens = true)
                     store.configureExecution(background = case != "main-completion", allowMoveFromMain = false)
+                    c.pluginService.setEnabled(plugin.id, true)
+                    c.pluginService.catalog.select(session, plugin.id, true)
                     requireWholePhoneForMobileModel(session)
                 }
-                bridge.setEnabled(case == "scripts")
                 if (case == "scripts") {
+                    bridge.setEnabled(true)
                     ensureInstalledRuntime(app)
                     skill = prepareSkill(source, session)
                 }
@@ -124,8 +126,7 @@ class ClosedLoopRealModelDeviceTest {
                     )
                 }
                 awaitOutcome(session)
-                passed = verify(session, case, root, nonce) &&
-                    (case != "visual" || visualWire?.hasAcceptedImageRequest() == true)
+                passed = verify(session, case, root, nonce, visualWire)
             } catch (error: Exception) {
                 failure = "${error.javaClass.simpleName}: ${error.message}"
             } finally {
@@ -150,17 +151,16 @@ class ClosedLoopRealModelDeviceTest {
                             )
                         } finally {
                             if (driverExited) {
-                                lines.setLines(MobileUseGrantStore.CONFIG_KEY, scope)
-                                lines.setLines(MobileUseGrantStore.EXECUTION_KEY, execution)
-                                bridge.setEnabled(originalBridge)
-                                c.pluginService.setEnabled(plugin.id, plugin.enabled)
+                                if (case in mobileCases) {
+                                    if (!originallySelected) c.pluginService.catalog.select(session, plugin.id, false)
+                                    lines.setLines(MobileUseGrantStore.CONFIG_KEY, scope)
+                                    lines.setLines(MobileUseGrantStore.EXECUTION_KEY, execution)
+                                    c.pluginService.setEnabled(plugin.id, plugin.enabled)
+                                }
+                                if (case == "scripts") bridge.setEnabled(originalBridge)
                                 skill?.let(c.skillRepository::removePermanentlyForPrivacy)
                                 source.deleteRecursively()
-                                if (previous != null) {
-                                    c.chatService.openSession(previous)
-                                } else {
-                                    c.chatService.closeSession()
-                                }
+                                restoreSession(previous)
                             }
                         }
                     }
@@ -168,6 +168,14 @@ class ClosedLoopRealModelDeviceTest {
             }
             assertTrue("Synthetic $trial failed; inspect retained evidence: $failure", passed)
         }
+
+    private suspend fun restoreSession(previous: String?) {
+        if (previous != null) {
+            c.chatService.openSession(previous)
+        } else {
+            c.chatService.closeSession()
+        }
+    }
 
     private fun checkConfiguredModel(
         provider: String,
@@ -263,15 +271,13 @@ class ClosedLoopRealModelDeviceTest {
         nonce: String,
     ): String =
         "Owned synthetic test. Complete the task in $fixture on the selected BACKGROUND display. " +
-            "Launch that package. Observe the mobile_screen summary and tree views, then get " +
-            "the mobile_screen image view on that display. " +
+            "Inspect a screenshot of the app on that display. " +
             "Use the actual image to locate and tap the PURPLE circle exactly once; the " +
             "colored circles have no semantic node. " +
             "Fill Background text with $nonce. Click Increment exactly once. Reobserve the actual counts and input. " +
             "Write output/result.txt containing exactly $nonce only after verifying " +
             "VISUAL_COUNT:1 and BACKGROUND_COUNT:1. " +
-            "Do not open other apps, use OCR, inspect test source, run scripts, or " +
-            "access main display. Finish in this conversation."
+            "Keep the interaction on the background display and verify the result from the running app."
 
     private fun casePrompt(
         case: String,
@@ -315,8 +321,7 @@ class ClosedLoopRealModelDeviceTest {
             "and click Increment exactly once. " +
             "Reobserve and verify BACKGROUND_COUNT:1 and the exact input, " +
             "then write output/result.txt containing $nonce. " +
-            "Do not use screenshots, OCR, scripts, test source, other apps or the main display. " +
-            "Finish in this conversation."
+            "Keep the interaction on the background display and verify the result from the running app."
 
     private fun scriptsPrompt(
         key: SkillKey,
@@ -326,7 +331,7 @@ class ClosedLoopRealModelDeviceTest {
             "distinct script bridges by calling time_now " +
             "once via each: code_javascript_run (access=isolated, hilex.call), bash Python3 " +
             "(import hilex; hilex.call), and Node (import {call} from 'hilex'; " +
-            "await call). Do not use native JS. " +
+            "await call). " +
             "Then inspect and run the enabled owned Skill ${key.source}/${key.name}, " +
             "path=scripts/deliver.py via skills_run with args=[$nonce] and artifacts=[output/skill.txt]. " +
             "Do not replace the Skill with an ad-hoc write. Read the produced file, " +
@@ -338,6 +343,7 @@ class ClosedLoopRealModelDeviceTest {
         case: String,
         root: File,
         nonce: String,
+        visualWire: OwnedVisualRequestProbe?,
     ): Boolean {
         val turn =
             c.storage.turns
@@ -370,7 +376,7 @@ class ClosedLoopRealModelDeviceTest {
             }
 
             else -> {
-                verifyVisual(calls, root, nonce)
+                visualWire?.hasAcceptedImageRequest() == true && verifyVisual(calls, root, nonce)
             }
         }
     }
@@ -404,7 +410,7 @@ class ClosedLoopRealModelDeviceTest {
                 .filter {
                     it.name in setOf("mobile_screen", "mobile_click") && it.state == "COMPLETED"
                 }.any { call ->
-                    c.storage.toolResults.byToolCall(call.callId)?.let(c.storage.toolResults::readContent)?.let {
+                    c.storage.toolResults.byToolCall(call.id)?.let(c.storage.toolResults::readContent)?.let {
                         nonce in it && "BACKGROUND_COUNT:1" in it
                     } == true
                 }
@@ -423,11 +429,12 @@ class ClosedLoopRealModelDeviceTest {
             }
         return effect && File(root, "output/result.txt").readText() == nonce &&
             calls.any { call ->
-                call.name == "mobile_screen" && org.json.JSONObject(call.argsJson).optString("view") == "image" &&
-                    c.storage.toolResults.byToolCall(call.callId)?.let { row ->
-                        c.storage.toolResults
-                            .readContent(row)
-                            ?.contains("\"pixelsAttached\":true")
+                call.name in setOf("mobile_screen", "mobile_capture_series") && call.state == "COMPLETED" &&
+                    c.storage.toolResults.byToolCall(call.id)?.let { row ->
+                        row.verified && row.status == "SUCCEEDED" &&
+                            c.storage.toolResults.readContent(row)?.let { content ->
+                                org.json.JSONObject(content).optBoolean("pixelsAttached")
+                            } == true
                     } == true
             }
     }

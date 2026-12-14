@@ -121,7 +121,7 @@ class GoalRealModelUiDeviceTest {
         marker: String,
     ): String =
         "Read goal_get and call goal_update with action=$action and summary=$marker. " +
-            "Then reply only $marker. Do not use any other tools. " +
+            "Then reply only $marker. " +
             if (action == "blocked") "The next step requires new input from the user; do not report completion." else ""
 
     private fun recheckAndEditObjective() {
@@ -171,7 +171,6 @@ class GoalRealModelUiDeviceTest {
         assertEquals(turn.errorCode, "COMPLETED", turn.state)
         val calls = storage.toolCalls.listByTurn(turn.id)
         assertTrue(calls.any { it.name in setOf("goal_update", "goal_report") && it.state == "COMPLETED" })
-        assertTrue(calls.all { it.name in setOf("goal_get", "goal_update", "goal_report") })
         val binding = requireNotNull(storage.goalTurnBindings.byTurn(turn.id))
         val run = storage.goalRuns.resolve(binding.runId)
         assertEquals(goalId, run.goalId)

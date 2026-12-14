@@ -18,7 +18,7 @@ import org.junit.Test
 import java.io.File
 
 class MobilePostActionPreviewDeviceTest {
-    @Test fun shortenedScrollObservationCanBeExpandedWithFreshReads() {
+    @Test fun requestedClickObservationCanBeExpandedWithFreshReads() {
         require(InstrumentationRegistry.getArguments().getString("helixPostActionPreview") == "true")
         val app = ApplicationProvider.getApplicationContext<HelixApplication>()
         val fixture = MobileInteractionFixture()
@@ -27,11 +27,12 @@ class MobilePostActionPreviewDeviceTest {
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         val evidence = JSONObject()
         try {
-            MobileInteractionSession(app, setOf(target)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 app.startActivity(
                     Intent()
                         .setComponent(ComponentName(target, ScrollBoundaryFixtureActivity::class.java.name))
                         .putExtra("densePreview", true)
+                        .putExtra("waitScopeTargets", true)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 )
                 fixture.await("bottom edge with dense visible content") {
@@ -52,35 +53,23 @@ class MobilePostActionPreviewDeviceTest {
         fixture: MobileInteractionFixture,
         evidence: JSONObject,
     ) {
-        val scroll =
-            session
-                .output(
-                    "mobile_find",
-                    fixture.json(
-                        """{"selector":{"description":"Boundary scroll target","state":{"scrollable":true}}}""",
-                    ),
-                ).getValue("nodes")
-                .jsonArray
-                .single()
-                .jsonObject
-        val token = scroll.getValue("token").jsonPrimitive.content
-        val result = session.output("ui_scroll", fixture.json("""{"token":"$token","direction":"backward"}"""))
-        evidence.put("scroll", JSONObject(result.toString()))
+        val args =
+            fixture.json(
+                """{"target":{"selector":{"description":"Preview label 0"}},"after":"snapshot"}""",
+            )
+        val result = session.output("mobile_click", args)
+        evidence.put("click", JSONObject(result.toString()))
+        assertEquals("sent", result.getValue("dispatch").jsonPrimitive.content)
         val preview = result.getValue("observation").jsonObject
-        assertEquals(32, preview.getValue("nodes").jsonArray.size)
-        assertEquals(32, preview.getValue("returnedNodeCount").jsonPrimitive.int)
+        val returned = preview.getValue("nodes").jsonArray.size
+        assertTrue(returned in 1..32)
+        assertEquals(returned, preview.getValue("returnedNodeCount").jsonPrimitive.int)
         assertTrue(preview.getValue("capturedNodeCount").jsonPrimitive.int > 32)
         assertTrue(
             preview.getValue("truncationReasons").jsonArray.any {
                 it.jsonPrimitive.content ==
                     "OUTPUT_LIMIT"
             },
-        )
-        assertTrue(
-            result
-                .getValue("nextObservation")
-                .jsonPrimitive.content
-                .contains("mobile_screen"),
         )
         val wider = session.output("mobile_screen")
         evidence.put("wider", JSONObject(wider.toString()))

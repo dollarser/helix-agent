@@ -9,6 +9,7 @@ enum class AutomationCapability(
     GLOBAL(AutomationDeviceOperation.GLOBAL_ACTION),
     OBSERVE(AutomationDeviceOperation.OBSERVE),
     SNAPSHOT(AutomationDeviceOperation.SNAPSHOT),
+    TEXT_INPUT,
     NODE_ACTION(AutomationDeviceOperation.NODE_ACTION),
     SCREENSHOT(AutomationDeviceOperation.SCREENSHOT),
     GESTURE(AutomationDeviceOperation.GESTURE),

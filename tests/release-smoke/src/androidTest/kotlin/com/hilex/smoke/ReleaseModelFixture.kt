@@ -153,40 +153,43 @@ internal class ReleaseModelFixture(
         results: Map<String, JSONObject>,
     ): List<Step> {
         val launch =
-            Step("r8-$phase-launch", "ui_launch") {
-                JSONObject().put("packageName", fixturePackage)
+            Step("r8-$phase-launch", "mobile_launch") {
+                JSONObject().put("package", fixturePackage)
             }
         val ready =
-            Step("r8-$phase-ready", "ui_wait") {
+            Step("r8-$phase-ready", "mobile_wait") {
                 JSONObject()
-                    .put("text", "R8 target button")
-                    .put("timeoutMillis", 10_000)
-                    .put("condition", "stable")
-                    .put("stableMillis", 500)
+                    .put("condition", "present")
+                    .put("selector", JSONObject().put("text", "R8 target button"))
+                    .put("package", fixturePackage)
+                    .put("timeoutMs", 10_000)
             }
-        results[ready.id]?.let(::requireStableWindow)
+        results[ready.id]?.let(::requireVisibleTarget)
         return listOf(launch, ready) +
             when (phase) {
                 "cancel" -> {
                     listOf(
-                        Step("r8-cancel-wait", "ui_wait") {
-                            JSONObject().put("text", "R8_NEVER_PRESENT").put("timeoutMillis", 60_000)
+                        Step("r8-cancel-wait", "mobile_wait") {
+                            JSONObject()
+                                .put("condition", "present")
+                                .put("selector", JSONObject().put("text", "R8_NEVER_PRESENT"))
+                                .put("timeoutMs", 60_000)
                         },
                     )
                 }
 
                 "unknown" -> {
                     listOf(
-                        Step("r8-unknown-device", "mobile_screen") { JSONObject().put("view", "summary") },
-                        Step("r8-unknown-gesture", "ui_gesture") {
-                            val observation = results.getValue("r8-unknown-device").opt("content")
-                            val frame = checkNotNull(findField(observation, "frame"))
+                        Step("r8-unknown-gesture", "mobile_gesture") {
                             check(ReleaseFixtureState.x > 0 && ReleaseFixtureState.y > 0)
                             val point = JSONObject().put("x", ReleaseFixtureState.x)
                             point.put("y", ReleaseFixtureState.y)
                             val stroke = JSONObject().put("points", JSONArray().put(point))
-                            stroke.put("durationMillis", 15_000)
-                            JSONObject().put("frame", frame).put("strokes", JSONArray().put(stroke))
+                            stroke.put("startMs", 0).put("durationMs", 15_000)
+                            JSONObject().put(
+                                "gesture",
+                                JSONObject().put("kind", "paths").put("strokes", JSONArray().put(stroke)),
+                            )
                         },
                     )
                 }
@@ -272,10 +275,11 @@ internal class ReleaseModelFixture(
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
-private fun requireStableWindow(result: JSONObject) {
-    val state = findField(result.opt("content"), "waitStatus")
-    check(state == "STABLE" && findNode(result.opt("content"), "token") != null) {
-        "Fixture window did not become stable and observable: $state"
+private fun requireVisibleTarget(result: JSONObject) {
+    val content = result.opt("content")
+    val condition = findField(content, "condition")
+    check(condition == "present" && findField(content, "status") == "FOUND" && findNode(content) != null) {
+        "Fixture window did not expose the expected target: $content"
     }
 }
 
@@ -286,15 +290,12 @@ private fun decoded(value: Any?): Any? =
         value
     }
 
-private fun findNode(
-    value: Any?,
-    identity: String = "ref",
-): JSONObject? {
+private fun findNode(value: Any?): JSONObject? {
     val item = decoded(value)
     if (item is JSONObject && item.optString("text") == "R8 target button") {
-        if (item.has(identity)) return item
+        if (item.has("ref")) return item
     }
-    return children(item).firstNotNullOfOrNull { findNode(it, identity) }
+    return children(item).firstNotNullOfOrNull(::findNode)
 }
 
 private fun findField(

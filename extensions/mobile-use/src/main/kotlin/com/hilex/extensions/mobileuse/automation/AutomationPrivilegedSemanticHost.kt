@@ -203,7 +203,7 @@ internal class AutomationPrivilegedSemanticHost(
     ): AutomationActionResult {
         val receipt = reply.action ?: return actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
         return when (receipt.status) {
-            AutomationActionStatus.ACTION_NOT_DISPATCHED, AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED -> receipt
+            AutomationActionStatus.ACTION_NOT_DISPATCHED -> receipt
             else -> if (allowed()) receipt else actionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
         }
     }

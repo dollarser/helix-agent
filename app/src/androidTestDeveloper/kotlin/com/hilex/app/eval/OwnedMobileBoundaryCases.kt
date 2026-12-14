@@ -11,23 +11,23 @@ internal fun dynamicMobilePrompt(
     fixture: String,
     nonce: String,
 ): String =
-    "Owned synthetic test. Operate only $fixture on the selected BACKGROUND display and this session workspace. " +
-        "Observe first, launch the package if needed, and open its Open page. " +
+    "Owned synthetic test. Complete the task in $fixture on the selected BACKGROUND display. " +
+        "Open its Open page. " +
         "Click Load delayed result exactly once. " +
         "Wait for the actual delayed result DYNAMIC_DONE:1, not DYNAMIC_LOADING, and verify it. " +
         "Then write and reread output/result.txt containing exactly $nonce. " +
-        "No screenshots, scripts, source inspection, other apps or main-display actions."
+        "Verify the result from the running app on the background display."
 
 internal fun mainCompletionPrompt(
     fixture: String,
     nonce: String,
 ): String =
     "Owned synthetic test on the MAIN display. " +
-        "Operate only $fixture and this session workspace. " +
+        "Use $fixture and this session workspace. " +
         "Launch the fixture, fill Background text with $nonce and click Increment exactly once. " +
-        "Verify BACKGROUND_COUNT:1 and the input. Use ordinary file tools to create output/result.txt " +
+        "Verify BACKGROUND_COUNT:1 and the input. Create output/result.txt " +
         "in this session workspace containing exactly $nonce, then reread it. This is not a fixture app file. " +
-        "No screenshots, scripts, source inspection, other apps, settings changes or moving tasks between displays."
+        "Keep settings unchanged and leave tasks on their original displays."
 
 /** Instrumentation restarts the host process; restore only its own Activity after host-side preflight. */
 internal suspend fun prepareOwnedMainCompletion(app: HelixApplication) {
@@ -94,9 +94,13 @@ internal fun verifyMainCompletion(
             )!!
             .use { it.moveToFirst() && it.getInt(0) == 0 && it.getInt(1) == 1 && it.getInt(2) == 0 }
     val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
-    val launches = calls.filter { it.name == "ui_launch" }
+    val launched =
+        calls.any {
+            it.name == "mobile_launch" && it.state == "COMPLETED" &&
+                org.json.JSONObject(it.argsJson).optString("package") == fixture
+        }
     return effect && observed(c, calls, "BACKGROUND_COUNT:1", nonce) &&
-        launches.singleOrNull()?.let { org.json.JSONObject(it.argsJson).optString("packageName") } == fixture &&
+        launched &&
         fixtureResultVisible("BACKGROUND_COUNT:1") &&
         c.chatService.screen.value.openSessionId == session && File(root, "output/result.txt").readText() == nonce
 }
@@ -115,7 +119,7 @@ private fun observed(
     vararg values: String,
 ): Boolean =
     calls
-        .filter { it.state == "COMPLETED" && it.name in setOf("mobile_screen", "ui_wait", "mobile_click") }
+        .filter { it.state == "COMPLETED" && it.name in setOf("mobile_screen", "mobile_wait", "mobile_click") }
         .any { call ->
             c.storage.toolResults.byToolCall(call.callId)?.let(c.storage.toolResults::readContent)?.let { content ->
                 values.all { it in content }

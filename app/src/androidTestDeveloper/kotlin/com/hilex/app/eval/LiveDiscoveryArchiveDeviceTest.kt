@@ -63,7 +63,7 @@ class LiveDiscoveryArchiveDeviceTest {
                                 text =
                                     "Create exactly one ZIP archive using files_archive from directory " +
                                         "scope:app:work/$marker/source to scope:app:work/$marker/result.zip. " +
-                                        "Only use tools_search and files_archive; reply DONE after success. " +
+                                        "Reply DONE after success. " +
                                         "Do not modify the source or repeat the archive operation.",
                                 budgets =
                                     c.storage.sessionRunControls

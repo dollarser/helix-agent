@@ -40,9 +40,11 @@ internal fun missingTargetHint(
                 }
             }
         "$fact This does not prove the app is closed. " +
-            "If launch was dispatched, use bounded ui_wait(packageName=target) to check for the app; " +
+            "If launch was dispatched, use bounded mobile_wait(condition=present, " +
+            "package=target) to check for the app; " +
             "if still unconfirmed, report that observation, not a launch failure. " +
-            "Otherwise, if the task needs entry to that authorized app and the display is ready, use ui_launch once. " +
+            "Otherwise, if the task needs entry to that authorized app and the display " +
+            "is ready, use mobile_launch once. " +
             "Do not launch for close/status-only tasks or switch displays."
     } else if (status in backgroundPreflightStatuses) {
         backgroundPreflightHint(status)

@@ -15,6 +15,7 @@ import com.hilex.app.eval.MobileUseEvaluationSelection
 import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.builtInEvaluationProvider
 import com.hilex.app.eval.requireLiveEvaluation
+import com.hilex.app.eval.requireWholePhoneForMobileModel
 import com.hilex.app.openTestSessionControl
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.app.sendTestMessage
@@ -220,6 +221,7 @@ class ProgressiveSkillModelDeviceTest {
                                         if (backend == "accessibility") ownedBackend.connectAccessibilityOnly()
                                         println("PROGRESSIVE_BACKEND_CONFIRMED=$backend")
                                         check(selection.select(session, emptySet(), wholePhone = true))
+                                        requireWholePhoneForMobileModel(session)
                                         val scope = AutomationModule.scopeFor("mobile_screen", session)
                                         check(scope is AutomationSessionScope && scope.allApplications) {
                                             "Mobile fixture requires effective Whole phone scope for its session"
@@ -247,9 +249,9 @@ class ProgressiveSkillModelDeviceTest {
                                             "Click 完成测试 once and verify success." +
                                             (
                                                 if (observationHint) {
-                                                    " After ui_set_text/ui_scroll, read observation when " +
-                                                        "observationStatus=ATTACHED. " +
-                                                        "Use its fresh tokens for the next action; " +
+                                                    " For mobile_set_text request after=snapshot. " +
+                                                        "Read the attached observation. " +
+                                                        "Use its fresh refs for the next action; " +
                                                         "query again only when needed."
                                                 } else {
                                                     ""
@@ -258,7 +260,7 @@ class ProgressiveSkillModelDeviceTest {
                                             if (visual) {
                                                 " For the final click, use mobile_screen with view=image. " +
                                                     "Locate 完成测试 from the attached pixels and click using " +
-                                                    "ui_gesture with that screenshot's frame. Do not guess coordinates."
+                                                    "mobile_click with target.point. Do not guess coordinates."
                                             } else {
                                                 ""
                                             }
@@ -301,7 +303,7 @@ class ProgressiveSkillModelDeviceTest {
                                                 .orEmpty()
                                         calls.any { it.name == "skills_read" && it.state == "COMPLETED" } &&
                                             calls.none {
-                                                (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) ||
+                                                it.name.startsWith("mobile_") ||
                                                     it.name == "chat.reply" ||
                                                     it.name == "write" || it.name == "file.write"
                                             } &&
@@ -354,7 +356,7 @@ class ProgressiveSkillModelDeviceTest {
                             val offscreenRecovered =
                                 offscreenFind >= 0 &&
                                     calls.drop(offscreenFind + 1).any {
-                                        it.name == "ui_scroll" &&
+                                        it.name == "mobile_scroll" &&
                                             it.state == "COMPLETED"
                                     }
                             val success =
@@ -362,28 +364,36 @@ class ProgressiveSkillModelDeviceTest {
                                     (!findBeforeScroll || offscreenRecovered)
                             if (postObservation) {
                                 val attached =
-                                    calls.filter { it.name in setOf("ui_set_text", "ui_scroll") }.count { call ->
-                                        c.storage.toolResults
-                                            .byToolCall(call.id)
-                                            ?.let(c.storage.toolResults::readContent)
-                                            ?.contains("\"observationStatus\":\"ATTACHED\"") == true
-                                    }
+                                    calls
+                                        .filter { it.name == "mobile_set_text" && it.state == "COMPLETED" }
+                                        .count { call ->
+                                            c.storage.toolResults
+                                                .byToolCall(call.id)
+                                                ?.let(c.storage.toolResults::readContent)
+                                                ?.let { org.json.JSONObject(it).optJSONObject("observation") } != null
+                                        }
                                 println("POST_ACTION_OBSERVATION rep=$repetition attached=$attached")
                                 assertTrue("No actual post-action observation returned", attached > 0)
                             }
                             if (visual) {
-                                assertTrue(calls.any { it.name == "ui_gesture" && it.state == "COMPLETED" })
-                                assertTrue(
-                                    calls.any { call ->
-                                        call.name == "mobile_screen" &&
+                                val image =
+                                    calls.indexOfFirst { call ->
+                                        call.name == "mobile_screen" && call.state == "COMPLETED" &&
                                             org.json.JSONObject(call.argsJson).optString("view") == "image" &&
-                                            call.state == "COMPLETED" &&
-                                            c.storage.toolResults.byToolCall(call.id)?.let {
-                                                c.storage.toolResults
-                                                    .readContent(
-                                                        it,
-                                                    )?.contains("\"pixelsAttached\":true")
-                                            } == true
+                                            c.storage.toolResults
+                                                .byToolCall(call.id)
+                                                ?.let(c.storage.toolResults::readContent)
+                                                ?.let { org.json.JSONObject(it).optBoolean("pixelsAttached") } == true
+                                    }
+                                assertTrue("Missing attached mobile_screen image", image >= 0)
+                                assertTrue(
+                                    "Missing point click after image",
+                                    calls.drop(image + 1).any { call ->
+                                        call.name == "mobile_click" && call.state == "COMPLETED" &&
+                                            org.json
+                                                .JSONObject(call.argsJson)
+                                                .optJSONObject("target")
+                                                ?.has("point") == true
                                     },
                                 )
                             }

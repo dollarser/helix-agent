@@ -33,6 +33,30 @@ class PrivilegedGesturePlanTest {
         assertTrue(plan.zipWithNext().all { (a, b) -> a.time <= b.time })
     }
 
+    @Test fun heldDragStaysDownAtOriginBeforeMovingOnTheSamePointer() {
+        val plan = privilegedGesturePlan(listOf(stroke(0, 110).copy(holdMillis = 13)))
+        assertEquals(1, plan.count { it.action == 0 })
+        assertEquals(1, plan.count { it.action == 1 })
+        assertTrue(plan.any { it.time == 13L })
+        assertTrue(plan.filter { it.time <= 13 }.all { it.touches.single().point == AutomationPoint(1f, 2f) })
+        assertTrue(
+            plan
+                .first { it.time > 13 }
+                .touches
+                .single()
+                .point.x > 1f,
+        )
+        assertEquals(
+            AutomationPoint(9f, 8f),
+            plan
+                .last()
+                .touches
+                .single()
+                .point,
+        )
+        assertEquals(110L, plan.last().time)
+    }
+
     @Test fun staggeredMultiTouchKeepsPointerIdsThroughUpEvents() {
         val plan = privilegedGesturePlan(listOf(stroke(0, 100), stroke(20, 100)))
         val secondDown = plan.single { it.action and 255 == 5 }

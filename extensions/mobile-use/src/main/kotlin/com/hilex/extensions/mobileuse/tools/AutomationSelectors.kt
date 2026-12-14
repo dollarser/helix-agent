@@ -15,11 +15,6 @@ internal object AutomationSelectors {
 
     fun stateSchema() = with(AutomationToolSchemas) { nonempty(obj(states.associateWith { bool() }, emptyList())) }
 
-    private fun nonempty(schema: JsonObject) = JsonObject(schema + ("minProperties" to JsonPrimitive(1)))
-
-    private fun choice(fields: Map<String, JsonObject>) =
-        JsonObject(nonempty(AutomationToolSchemas.obj(fields, emptyList())) + ("maxProperties" to JsonPrimitive(1)))
-
     fun selectorSchema(allowWithin: Boolean = true): JsonObject =
         with(AutomationToolSchemas) {
             val fields =
@@ -34,6 +29,16 @@ internal object AutomationSelectors {
                 )
             if (allowWithin) fields["within"] = choice(mapOf("ref" to str(32), "selector" to selectorSchema(false)))
             nonempty(obj(fields, emptyList()))
+        }
+
+    fun nodeTargetSchema() = choice(mapOf("ref" to AutomationToolSchemas.str(32), "selector" to selectorSchema()))
+
+    fun nodeInput(value: JsonObject? = null): JsonObject =
+        with(AutomationToolSchemas) {
+            val after = JsonObject(str(8) + ("enum" to JsonArray(listOf("none", "snapshot").map(::JsonPrimitive))))
+            val fields = mutableMapOf("target" to nodeTargetSchema(), "after" to after)
+            if (value != null) fields["value"] = value
+            obj(fields, if (value == null) listOf("target") else listOf("target", "value"))
         }
 
     fun clickInput() =
@@ -176,3 +181,8 @@ internal object AutomationSelectors {
         return false
     }
 }
+
+private fun nonempty(schema: JsonObject) = JsonObject(schema + ("minProperties" to JsonPrimitive(1)))
+
+private fun choice(fields: Map<String, JsonObject>) =
+    JsonObject(nonempty(AutomationToolSchemas.obj(fields, emptyList())) + ("maxProperties" to JsonPrimitive(1)))

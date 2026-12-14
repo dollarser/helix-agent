@@ -94,7 +94,7 @@ class PromptEnvironmentSectionsTest {
                     listOf(
                         com.hilex.extensions.plugin.PluginContentContribution.RequiredInstructions(
                             owner,
-                            "Plugin guidance: ui_wait; ACTION_OUTCOME_UNKNOWN; does not grant permission",
+                            "Plugin guidance: mobile_wait; ACTION_OUTCOME_UNKNOWN; does not grant permission",
                             "b".repeat(64),
                         ),
                     ),
@@ -106,7 +106,7 @@ class PromptEnvironmentSectionsTest {
             assertEquals(PromptSource.EXTERNAL_CONTENT, mobile.source)
             assertEquals(PromptScope.SKILL, mobile.scope)
             assertTrue(mobile.content.contains("does not grant permission"))
-            assertTrue(mobile.content.contains("ui_wait"))
+            assertTrue(mobile.content.contains("mobile_wait"))
             assertTrue(mobile.content.contains("ACTION_OUTCOME_UNKNOWN"))
             assertEquals(
                 mode == AgentMode.PLAN,

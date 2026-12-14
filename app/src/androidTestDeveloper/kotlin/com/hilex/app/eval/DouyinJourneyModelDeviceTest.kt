@@ -131,7 +131,7 @@ class DouyinJourneyModelDeviceTest {
                         c.storage.toolCalls
                             .listByTurn(id)
                             .any {
-                                (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) &&
+                                it.name.startsWith("mobile_") &&
                                     it.state == "COMPLETED"
                             },
                     )

@@ -28,6 +28,40 @@ internal class AccessibilitySemanticLease(
         return matches
     }
 
+    fun scrollRefAliases(
+        fresh: AutomationSnapshot,
+        epoch: Long,
+        registry: NodeTokenRegistry,
+    ): Map<String, String> {
+        val sameWindow = epoch == windowEpoch && fresh.packageName == packageName && fresh.windowId == windowId
+        val before = original
+        val after = fresh.indexedSemantics()
+        if (!sameWindow || before == null || after == null) return emptyMap()
+        return buildMap {
+            for ((path, node) in before) {
+                val replacement = after[path] ?: continue
+                if (sameScrollBinding(node, replacement, registry, fresh.generation) &&
+                    before.context(path) == after.context(path)
+                ) {
+                    put(node.token, replacement.token)
+                }
+            }
+        }
+    }
+
+    private fun sameScrollBinding(
+        node: AutomationSnapshotNode,
+        replacement: AutomationSnapshotNode,
+        registry: NodeTokenRegistry,
+        freshGeneration: Long,
+    ): Boolean {
+        if (!node.scrollable || !PublishedNodeTokens.contains(node.token)) return false
+        val old = registry.lookup(node.token).binding
+        val current = registry.lookup(replacement.token).binding
+        return old?.generation == generation && current?.generation == freshGeneration &&
+            old == current.copy(generation = generation)
+    }
+
     private fun refused(reason: String): Boolean {
         diagnostic(reason)
         return false

@@ -154,17 +154,18 @@ class MobileUsePlugin(
     override val dataOrigin = com.hilex.core.policy.DataOrigin.ACCESSIBILITY
     override val preferredTools =
         setOf(
-            "ui_apps",
-            "ui_launch",
+            "mobile_apps",
+            "mobile_launch",
             "mobile_screen",
             "mobile_find",
             "mobile_click",
-            "ui_set_text",
-            "ui_scroll",
-            "ui_back",
-            "ui_wait",
+            "mobile_set_text",
+            "mobile_scroll",
+            "mobile_system",
+            "mobile_wait",
             "mobile_capture_series",
-            "ui_gesture",
+            "mobile_swipe",
+            "mobile_gesture",
             "device_open_url",
         )
 

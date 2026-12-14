@@ -53,7 +53,7 @@ class BackgroundAppLaunchDeviceTest {
         val store = MobileUseGrantStore(lines::lines, lines::setLines, { null })
         try {
             check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-            store.configureGlobal(setOf("com.coolapk.market"), false)
+            store.configureGlobal(emptySet(), wholePhone = true)
             store.configureExecution(background = true, allowMoveFromMain = true)
             c.pluginService.setEnabled(plugin.id, true)
             app.startActivity(
@@ -75,6 +75,7 @@ class BackgroundAppLaunchDeviceTest {
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     now,
                 )
+                requireWholePhoneForMobileModel(session)
                 var sequence = 0
 
                 fun output(
@@ -105,15 +106,15 @@ class BackgroundAppLaunchDeviceTest {
                 try {
                     report("ANR_CYCLE=$cycle;PHASE=launch;UPTIME=${SystemClock.uptimeMillis()}")
                     val start = SystemClock.elapsedRealtime()
-                    val launched = output("ui_launch", buildJsonObject { put("packageName", "com.coolapk.market") })
+                    val launched = output("mobile_launch", buildJsonObject { put("package", "com.coolapk.market") })
                     report("ANR_CYCLE=$cycle;LAUNCH_MS=${SystemClock.elapsedRealtime() - start};RESULT=$launched")
-                    assertEquals("DISPATCHED", launched.getValue("status").jsonPrimitive.content)
+                    assertEquals("sent", launched.getValue("dispatch").jsonPrimitive.content)
                     SystemClock.sleep(20_000)
                     val device = output("mobile_screen", buildJsonObject { put("view", "summary") })
                     report("ANR_CYCLE=$cycle;DEVICE=$device")
                     assertEquals("READY", device.getValue("status").jsonPrimitive.content)
-                    assertTrue(device.getValue("displayId").jsonPrimitive.int > 0)
-                    assertEquals("com.coolapk.market", device.getValue("packageName").jsonPrimitive.content)
+                    assertTrue(device.getValue("display").jsonPrimitive.int > 0)
+                    assertEquals("com.coolapk.market", device.getValue("package").jsonPrimitive.content)
                     val image = output("mobile_screen", buildJsonObject { put("view", "image") })
                     assertEquals("SAVED", image.getValue("status").jsonPrimitive.content)
                     report("ANR_CYCLE=$cycle;IMAGE=$image")

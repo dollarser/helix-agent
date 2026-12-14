@@ -43,6 +43,7 @@ internal class AutomationDeviceAccess(
                         )
                     }.toSet(),
             backgroundDisplay = false,
+            systemScopeAllowed = session.allowSystemSettings,
             allApplications = session.scope.allApplications,
             semanticSupported = true,
             backendReady = true,

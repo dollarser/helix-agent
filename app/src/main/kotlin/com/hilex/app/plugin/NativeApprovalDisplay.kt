@@ -61,7 +61,7 @@ internal object NativeApprovalDisplay {
     ): String? {
         val field =
             when (toolName) {
-                "ui_launch", "ui_apps" -> "packageName"
+                "mobile_launch", "mobile_apps" -> "package"
                 "read", "write", "edit", "view_image" -> "path"
                 "documents_edit" -> ToolPurpose.officeEditTargetField(args)
                 "documents_html_to_pdf" -> "filename"

@@ -1,5 +1,6 @@
 package com.hilex.extensions.mobileuse.automation
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,36 @@ class AccessibilitySemanticLeaseTest {
                     ),
             )
         assertTrue(AccessibilitySemanticLease(snapshot, 1).matches(fresh, 1, "child"))
+    }
+
+    @Test fun scrollRefSurvivesTokenRotationOnlyForTheSamePublishedContainerAndContext() {
+        val registry = NodeTokenRegistry()
+        val binding =
+            NodeTokenBinding(snapshot.packageName, snapshot.windowId, snapshot.generation, "list", emptyList())
+        val old = registry.issue(binding)
+        val container = parent.copy(token = old, scrollable = true)
+        val original = snapshot.copy(nodes = listOf(container, child.copy(parentToken = old)))
+        val lease = AccessibilitySemanticLease(original, 1)
+        PublishedNodeTokens.replace(setOf(old))
+        try {
+            registry.beginSnapshot()
+            val newGeneration = snapshot.generation + 1
+            val fresh = registry.issue(binding.copy(generation = newGeneration))
+            val row = child.copy(parentToken = fresh)
+            val next = original.copy(generation = newGeneration, nodes = listOf(container.copy(token = fresh), row))
+            assertTrue(registry.refAliases().isEmpty())
+            assertEquals(mapOf(old to fresh), lease.scrollRefAliases(next, 1, registry))
+            assertTrue(lease.scrollRefAliases(next, 2, registry).isEmpty())
+            val changed = next.copy(nodes = listOf(container.copy(token = fresh), row.copy(text = "File B")))
+            assertTrue(lease.scrollRefAliases(changed, 1, registry).isEmpty())
+            PublishedNodeTokens.replace(emptySet())
+            assertTrue(lease.scrollRefAliases(next, 1, registry).isEmpty())
+            PublishedNodeTokens.replace(setOf(old))
+            registry.invalidate()
+            assertTrue(lease.scrollRefAliases(next, 1, registry).isEmpty())
+        } finally {
+            PublishedNodeTokens.replace(emptySet())
+        }
     }
 
     @Test fun changedChildContextRejectsEvenWhenClickableParentIsIdentical() {

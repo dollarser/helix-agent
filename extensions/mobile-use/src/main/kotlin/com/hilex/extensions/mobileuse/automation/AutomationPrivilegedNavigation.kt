@@ -61,8 +61,11 @@ internal class AutomationPrivilegedNavigation(
                             navigation = navigation,
                         ),
                     ) { grantFor(call) == grant }
-                    .also { it.navigation?.let(received) }
-                    .action ?: result(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+                    .let { reply ->
+                        reply.navigation?.let(received)
+                        reply.action?.copy(navigation = reply.navigation)
+                            ?: result(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+                    }
             } finally {
                 invalidate()
                 AutomationServiceController.invalidateObservations()
@@ -100,3 +103,25 @@ internal class AutomationPrivilegedNavigation(
 
     private fun result(status: AutomationActionStatus) = AutomationActionResult(status)
 }
+
+/** Only route-specific refusals known to precede input can fall back to ordinary Android launch. */
+internal fun AutomationActionStatus.permitsDefaultLaunch(): Boolean =
+    this in
+        setOf(
+            AutomationActionStatus.BACKGROUND_DISPLAY_UNAVAILABLE,
+            AutomationActionStatus.BACKGROUND_BACKEND_UNAVAILABLE,
+            AutomationActionStatus.BACKGROUND_DISPLAY_STALE,
+            AutomationActionStatus.BACKGROUND_ANDROID_UNSUPPORTED,
+        )
+
+internal fun defaultLaunchAfterRouteRefusal(
+    routed: AutomationActionResult,
+    background: Boolean,
+    originalCallActive: () -> Boolean,
+    launch: (() -> Boolean) -> AutomationActionResult,
+): AutomationActionResult =
+    when {
+        !background || !routed.status.permitsDefaultLaunch() -> routed
+        !originalCallActive() -> AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        else -> launch(originalCallActive)
+    }

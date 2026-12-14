@@ -8,11 +8,13 @@ import com.hilex.app.HelixApplication
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 import com.hilex.extensions.mobileuse.automation.AutomationServiceState
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -29,27 +31,28 @@ class MobileEditableHintDeviceTest {
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         val evidence = JSONObject()
         try {
-            MobileInteractionSession(app, setOf(target)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 app.startActivity(
                     Intent()
                         .setComponent(ComponentName(target, EditableHintFixtureActivity::class.java.name))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
                 )
-                fixture.await("editable fixture after its entry animation") {
-                    field(session, fixture)
-                        ?.get("bounds")
-                        ?.jsonObject
-                        ?.get("left")
-                        ?.jsonPrimitive
-                        ?.content == "0"
-                }
-                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-                val before = requireNotNull(field(session, fixture))
+                val automation =
+                    InstrumentationRegistry.getInstrumentation().getUiAutomation(
+                        android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
+                    )
+                automation.waitForIdle(500, 5000)
+                val before = awaitFullWidthField(session, fixture, app.resources.displayMetrics.widthPixels)
                 evidence.put("before", JSONObject(before.toString()))
                 assertEquals(".md", before.getValue("editableValue").jsonPrimitive.content)
                 assertEquals("false", before.getValue("isShowingHintText").jsonPrimitive.content)
-                val token = before.getValue("token").jsonPrimitive.content
-                val action = session.output("ui_set_text", fixture.json("""{"token":"$token","text":""}"""))
+                val ref = before.getValue("ref").jsonPrimitive.content
+                val action =
+                    session.output(
+                        "mobile_set_text",
+                        fixture.json("""{"target":{"ref":"$ref"},"value":"","after":"snapshot"}"""),
+                    )
+                assertEquals("sent", action.getValue("dispatch").jsonPrimitive.content)
                 evidence.put("action", JSONObject(action.toString()))
                 val after = requireNotNull(field(session, fixture))
                 evidence.put("after", JSONObject(after.toString()))
@@ -74,8 +77,20 @@ class MobileEditableHintDeviceTest {
                             it["isShowingHintText"]?.jsonPrimitive?.content == "true"
                     },
                 )
-                val fresh = requireNotNull(field(session, fixture)).getValue("token").jsonPrimitive.content
-                session.output("ui_set_text", fixture.json("""{"token":"$fresh","text":".md"}"""))
+                automation.waitForIdle(500, 5000)
+                val fresh = requireNotNull(field(session, fixture)).getValue("ref").jsonPrimitive.content
+                val restore =
+                    session.output(
+                        "mobile_set_text",
+                        fixture.json("""{"target":{"ref":"$fresh"},"value":".md"}"""),
+                    )
+                assertEquals("sent", restore.getValue("dispatch").jsonPrimitive.content)
+                assertFalse(restore.containsKey("observation"))
+                fixture.await("native receipt for restored extension") {
+                    val readback =
+                        session.output("mobile_find", fixture.json("""{"selector":{"text":"length=3;value=.md"}}"""))
+                    readback.getValue("nodes").jsonArray.size == 1
+                }
                 val restored = requireNotNull(field(session, fixture))
                 evidence.put("restored", JSONObject(restored.toString()))
                 assertEquals(".md", restored.getValue("editableValue").jsonPrimitive.content)
@@ -85,6 +100,23 @@ class MobileEditableHintDeviceTest {
             val directory = File(app.filesDir, "mobile-hint-evidence").apply { mkdirs() }
             File(directory, "hint.json").writeText(evidence.toString(2))
         }
+    }
+
+    private fun awaitFullWidthField(
+        session: MobileInteractionSession,
+        fixture: MobileInteractionFixture,
+        width: Int,
+    ): JsonObject {
+        var ready: JsonObject? = null
+        fixture.await("full-width editable field after the activity transition") {
+            val node = field(session, fixture) ?: return@await false
+            val bounds = node["bounds"]?.jsonObject ?: return@await false
+            // A sliding window can be visible while its field still extends beyond the display.
+            val settled = bounds["left"] == JsonPrimitive(0) && bounds["right"] == JsonPrimitive(width)
+            ready = node.takeIf { settled && it["visibleToUser"] == JsonPrimitive(true) && "offscreen" !in it }
+            ready != null
+        }
+        return requireNotNull(ready)
     }
 
     private fun field(

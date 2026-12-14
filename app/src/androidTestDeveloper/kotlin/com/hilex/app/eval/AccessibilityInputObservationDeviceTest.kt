@@ -122,12 +122,13 @@ class AccessibilityInputObservationDeviceTest {
                     "fixture-model-a",
                     System.currentTimeMillis(),
                 )
-                check(selectMobileUseForTest(session, packages, false))
+                check(selectMobileUseForTest(session, emptySet(), wholePhone = true))
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                     System.currentTimeMillis(),
                 )
+                requireWholePhoneForMobileModel(session)
                 c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(maxOutputTokens = 8192))
                 server.forceTextResponses = true
                 server.holdChatStreams.set(true)
@@ -161,7 +162,7 @@ class AccessibilityInputObservationDeviceTest {
                         ExecutableToolCall(
                             "observe",
                             "mobile_screen",
-                            "5",
+                            requireNotNull(c.toolPipeline.resolveLatest("mobile_screen")).version.value.toString(),
                             buildJsonObject {},
                             ExecutionTargetType.LOCAL_ANDROID,
                             Instant.now().plusSeconds(60),
@@ -201,12 +202,23 @@ class AccessibilityInputObservationDeviceTest {
                                     toolCallId = "$turn-input",
                                     turnId = turn,
                                     sessionId = session,
-                                    toolName = ToolName("ui_set_text"),
-                                    toolVersion = requireNotNull(c.toolPipeline.resolveLatest("ui_set_text")).version,
+                                    toolName = ToolName("mobile_set_text"),
+                                    toolVersion =
+                                        requireNotNull(c.toolPipeline.resolveLatest("mobile_set_text")).version,
                                     args =
                                         buildJsonObject {
-                                            put("token", input.token)
-                                            put("text", "你好 Helix")
+                                            put(
+                                                "target",
+                                                buildJsonObject {
+                                                    put(
+                                                        "selector",
+                                                        buildJsonObject {
+                                                            put("state", buildJsonObject { put("editable", true) })
+                                                        },
+                                                    )
+                                                },
+                                            )
+                                            put("value", "你好 Helix")
                                         },
                                     mode = AgentMode.ACT,
                                     profile = SafetyProfile.ADVANCED,
@@ -215,7 +227,14 @@ class AccessibilityInputObservationDeviceTest {
                                     scope = requireNotNull(center.conversationGrant(session)).scope,
                                     uiToken = "chat:$turn",
                                 ),
-                            ).also { println("DISPATCHED_INPUT result=$it") } is ToolDispatchOutcome.Succeeded
+                            ).let { result ->
+                                result is ToolDispatchOutcome.Succeeded &&
+                                    Json
+                                        .parseToJsonElement(result.result.payload)
+                                        .jsonObject["dispatch"]
+                                        ?.jsonPrimitive
+                                        ?.content == "sent"
+                            }
                     } else {
                         port
                             .nodeAction(
@@ -254,7 +273,11 @@ class AccessibilityInputObservationDeviceTest {
                     "Fresh input must become observable: ${observations.map { it["status"] }}",
                     observations.all {
                         it["status"]?.jsonPrimitive?.content == "SUCCESS" && it["nodes"]?.jsonArray?.any { node ->
-                            node.jsonObject["editable"]?.jsonPrimitive?.content == "true" &&
+                            node.jsonObject["state"]
+                                ?.jsonObject
+                                ?.get("editable")
+                                ?.jsonPrimitive
+                                ?.content == "true" &&
                                 node.jsonObject["text"]?.jsonPrimitive?.content == "你好 Helix"
                         } == true
                     },

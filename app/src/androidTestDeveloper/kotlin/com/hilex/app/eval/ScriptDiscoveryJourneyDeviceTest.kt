@@ -14,7 +14,6 @@ import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
-import com.hilex.runtime.quickjs.JsNativeAccessSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -55,8 +54,6 @@ class ScriptDiscoveryJourneyDeviceTest {
                     .managedDirectory(binding.workspaceId)
                     .resolve(binding.relativePath)
                     .toFile()
-            val native = JsNativeAccessSettings(app)
-            val beforeNative = native.enabled
             val bridge = HostToolBridgeSettings(app)
             val beforeBridge = bridge.enabled
             val lines = PrefsLineStore(app, "helix-mobile-use", synchronous = true)
@@ -81,7 +78,6 @@ class ScriptDiscoveryJourneyDeviceTest {
                     ),
                 )
             try {
-                native.setEnabled(false)
                 bridge.setEnabled(true)
                 c.sessionPermissionEdit.saveSessionConfig(
                     session,
@@ -92,7 +88,8 @@ class ScriptDiscoveryJourneyDeviceTest {
                     backend.connectForMobileTools()
                     c.pluginService.setEnabled(plugin.id, true)
                     recipe.prepare(org.json.JSONObject())
-                    check(selectMobileUseForTest(session, setOf(fixture), false))
+                    check(selectMobileUseForTest(session, emptySet(), wholePhone = true))
+                    requireWholePhoneForMobileModel(session)
                 }
                 root.mkdirs()
                 val prompt = journeyPrompt(case, fixture, input, output)
@@ -143,7 +140,6 @@ class ScriptDiscoveryJourneyDeviceTest {
                     backend.close()
                 }
                 bridge.setEnabled(beforeBridge)
-                native.setEnabled(beforeNative)
                 if (previous == null) c.chatService.closeSession() else c.chatService.openSession(previous)
             }
         }

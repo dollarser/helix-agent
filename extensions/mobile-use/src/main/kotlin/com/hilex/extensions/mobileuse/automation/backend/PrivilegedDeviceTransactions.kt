@@ -51,7 +51,9 @@ internal object PrivilegedDeviceTransactions {
                 screenshot,
                 readAction(reply, request, status),
                 snapshot,
-                if (request.navigation != null && status == AutomationActionStatus.SUCCEEDED.name) {
+                if (request.operation == AutomationDeviceOperation.LAUNCH && request.background != null &&
+                    status == AutomationActionStatus.SUCCEEDED.name
+                ) {
                     readNavigationReceipt(reply)
                 } else {
                     null
@@ -100,7 +102,36 @@ internal object PrivilegedDeviceTransactions {
             else -> {
                 val click = request.nodeAction?.action == AutomationNodeAction.CLICK
                 val reason = if (click) PrivilegedClickReason.parse(reply.readString()) else null
-                AutomationActionResult(AutomationActionStatus.valueOf(status), reason)
+                val matches =
+                    if (status == AutomationActionStatus.SUCCEEDED.name &&
+                        request.nodeAction?.action == AutomationNodeAction.SET_TEXT
+                    ) {
+                        reply.readValueMatches()
+                    } else {
+                        null
+                    }
+                val range =
+                    if (status == AutomationActionStatus.SUCCEEDED.name &&
+                        request.nodeAction?.action == AutomationNodeAction.SET_PROGRESS &&
+                        reply.readInt() == 1
+                    ) {
+                        com.hilex.extensions.mobileuse.automation
+                            .AutomationNodeRange(
+                                reply.readFloat(),
+                                reply.readFloat(),
+                                reply.readFloat(),
+                            ).also {
+                                require(it.accepts(it.current.toDouble()))
+                            }
+                    } else {
+                        null
+                    }
+                AutomationActionResult(
+                    AutomationActionStatus.valueOf(status),
+                    reason,
+                    valueMatches = matches,
+                    observedRange = range,
+                )
             }
         }
 
@@ -129,3 +160,11 @@ internal object PrivilegedDeviceTransactions {
             )
         }
 }
+
+private fun Parcel.readValueMatches(): Boolean? =
+    when (readInt()) {
+        0 -> false
+        1 -> true
+        -1 -> null
+        else -> error("Invalid field receipt")
+    }

@@ -254,7 +254,7 @@ class AutomationPrivilegedSemanticHostTest {
 
     @Test fun revokedGrantRetainsBackendReceiptForDispatchRefusals() {
         val refusals =
-            listOf(AutomationActionStatus.ACTION_NOT_DISPATCHED, AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED)
+            listOf(AutomationActionStatus.ACTION_NOT_DISPATCHED)
         for (status in refusals) {
             revoked = false
             val token = requireNotNull(host.snapshot(call, backend).snapshot).nodes.single().token
@@ -262,7 +262,7 @@ class AutomationPrivilegedSemanticHostTest {
                 revoked = true
                 status
             }
-            val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "example", submit = true)
+            val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "example")
             assertEquals(status, host.action(call, request).status)
         }
     }

@@ -149,7 +149,10 @@ class ConversationHistoryRowsTest {
             } +
                 listOf(
                     first.copy(position = null),
-                    first.copy(toolName = "ui_scroll", resultSummary = """{"observationStatus":"UNSETTLED"}"""),
+                    first.copy(
+                        toolName = "mobile_click",
+                        resultSummary = """{"status":"DISPATCHED","observationStatus":"UNSETTLED"}""",
+                    ),
                     first.copy(prootRecoveryAvailable = true),
                 )
         for (call in unsafe) {

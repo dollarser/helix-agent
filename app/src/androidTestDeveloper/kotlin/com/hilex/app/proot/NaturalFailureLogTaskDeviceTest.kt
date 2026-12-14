@@ -7,15 +7,15 @@ import com.hilex.app.HelixApplication
 import com.hilex.app.account.BuiltInAccountWire
 import com.hilex.app.application.tools.ToolFailureContent
 import com.hilex.app.audit.dispatchLog
+import com.hilex.app.eval.awaitModelTurnOutcome
 import com.hilex.app.eval.observedMessages
 import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.agent.SubmitTurnCommand
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.DispatchOutcomeCode
-import com.hilex.core.model.OperationEffect
-import com.hilex.core.model.OperationRule
 import com.hilex.core.model.ProviderId
 import com.hilex.core.model.SessionId
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.ToolAvailabilityScope
 import com.hilex.core.model.ToolAvailabilityState
 import com.hilex.core.model.ToolDispatchOutcome
@@ -92,16 +92,6 @@ class NaturalFailureLogTaskDeviceTest {
                     .modelContext(tools)
             }
         val expected = "SYNTH_REPAIRED_${UUID.randomUUID().toString().replace("-", "") }"
-        val descriptors =
-            c.toolPipeline.registry
-                .all()
-                .distinctBy { it.origin.canonicalOf() to it.name }
-        val availability =
-            NaturalFixtureAvailability(
-                c.storage.toolAvailability,
-                descriptors.map { it.origin.canonicalOf() to it.name.value },
-                "session",
-            )
         val began = android.os.SystemClock.elapsedRealtime()
         var initializedFixture: InPlaceLogCloseoutDeviceTest.Fixture? = null
         var active: String? = null
@@ -121,16 +111,11 @@ class NaturalFailureLogTaskDeviceTest {
                 }
             prepareFailure(c, fixture, command, workspace)
             val originalBinding = ProotJobBindingStore(c.storage).resolve("call")
-            configureSession(c, repair)
-            val allowed = naturalFailureAllowedTools(repair)
-            check(
-                descriptors.map { it.name.value }.containsAll(allowed),
-            ) { "Required fixture tools are not registered" }
-            availability.configure(allowed)
-            val available = requireNotNull(c.toolPipeline.disabledToolFilter)
-            descriptors.filter { it.name.value in allowed }.forEach {
-                check(available("session", it)) { "Required fixture tool is unavailable: ${it.name.value}" }
-            }
+            c.sessionPermissionEdit.saveSessionConfig(
+                "session",
+                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                System.currentTimeMillis(),
+            )
             val prompt =
                 if (repair) {
                     val root =
@@ -160,23 +145,7 @@ class NaturalFailureLogTaskDeviceTest {
                         ),
                     ).value
             val id = requireNotNull(active)
-            // A harness hang guard, not a per-request quota or a retry-until-success loop.
-            var timedOut = false
-            val deadline = android.os.SystemClock.elapsedRealtime() + 180_000
-            while (!TurnState
-                    .valueOf(
-                        c.storage.turns
-                            .resolve(id)
-                            .state,
-                    ).isTerminal
-            ) {
-                if (android.os.SystemClock.elapsedRealtime() >= deadline) {
-                    timedOut = true
-                    stopAndAwait(c, id)
-                    break
-                }
-                delay(100)
-            }
+            awaitModelTurnOutcome(c.storage, id)
             evidence =
                 observation(
                     c,
@@ -195,10 +164,8 @@ class NaturalFailureLogTaskDeviceTest {
                                 put("humanInterventions", 0)
                                 put("fixtureApprovals", 0)
                                 put("prompt", prompt)
-                                put("timedOut", timedOut)
                                 put("wireRequests", wire.calls)
                                 put("httpStatuses", JsonArray(wire.statuses.map(::JsonPrimitive)))
-                                put("taskPassed", !timedOut && facts.getValue("taskPassed").jsonPrimitive.boolean)
                             },
                     )
                 }
@@ -211,7 +178,6 @@ class NaturalFailureLogTaskDeviceTest {
             withContext(NonCancellable) {
                 var settled = false
                 var closed = false
-                var availabilityRestored = false
                 try {
                     active?.let { stopAndAwait(c, it) }
                     settled = true
@@ -222,13 +188,8 @@ class NaturalFailureLogTaskDeviceTest {
                         try {
                             // A cancellation timeout must not delete a still-owned running task's state.
                             if (settled) {
-                                try {
-                                    initializedFixture?.let { closeFixture(c, it, previousSession) }
-                                    closed = initializedFixture != null
-                                } finally {
-                                    availability.restore()
-                                    availabilityRestored = true
-                                }
+                                initializedFixture?.let { closeFixture(c, it, previousSession) }
+                                closed = initializedFixture != null
                             }
                         } finally {
                             save(
@@ -238,7 +199,6 @@ class NaturalFailureLogTaskDeviceTest {
                                     put("transportRestored", wireField.get(factory) === originalWire)
                                     put("turnSettled", settled)
                                     put("fixtureClosed", closed)
-                                    put("toolAvailabilityRestored", availabilityRestored)
                                     put("loginPerformed", false)
                                 },
                             )
@@ -314,25 +274,6 @@ class NaturalFailureLogTaskDeviceTest {
         val building = c.storage.turns.updateState(original, TurnState.BUILDING_CONTEXT, 0, null, null)
         c.storage.turns.updateState(building, TurnState.FAILED, 0, System.currentTimeMillis(), "TOOL_FAILED")
         c.storage.sessions.bindProvider("session", BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)
-    }
-
-    private fun configureSession(
-        c: AppContainer,
-        repair: Boolean,
-    ) {
-        val rules =
-            OperationEffect.values().associateWith { effect ->
-                when (effect) {
-                    OperationEffect.FILE_READ_WORKSPACE -> OperationRule.ALLOW
-                    OperationEffect.FILE_MUTATION_WORKSPACE -> if (repair) OperationRule.ALLOW else OperationRule.DENY
-                    else -> OperationRule.DENY
-                }
-            }
-        c.storage.sessionPermissionConfigs.setForSession(
-            "session",
-            SessionPermissionConfig.custom(rules),
-            System.currentTimeMillis(),
-        )
     }
 
     // Keep every independent acceptance predicate beside the evidence persisted even when the task fails.

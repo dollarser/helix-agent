@@ -4,16 +4,20 @@ import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
+import com.hilex.app.internal.PrefsLineStore
 import com.hilex.app.provider.ProviderDraft
 import com.hilex.app.test.assertInterruptedTurnLog
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.GoalBudgets
 import com.hilex.core.model.NormalizedEndpoint
 import com.hilex.core.model.ProviderProtocol
-import com.hilex.core.model.SafetyProfile
+import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnBudgets
+import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.extensions.mobileuse.config.MobileUseGrantStore
 import com.hilex.provider.api.ProbeOutcome
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -37,6 +41,8 @@ class UiGoalProcessKillDeviceTest {
         instrumentation.getUiAutomation(
             android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES,
         )
+    private val lines = PrefsLineStore(app, "helix-mobile-use", synchronous = true)
+    private val mobileKeys = listOf(MobileUseGrantStore.CONFIG_KEY, MobileUseGrantStore.EXECUTION_KEY)
     private val marker get() = File(app.filesDir, "ui-goal-kill.properties")
 
     @Test fun completedUiClickIsNotReplayedAfterProcessDeath() =
@@ -51,8 +57,11 @@ class UiGoalProcessKillDeviceTest {
 
                 "recover", "recover-final", "abort" -> {
                     val facts = Properties().apply { marker.inputStream().use { load(it) } }
-                    if (phase != "abort") recover(facts)
-                    if (phase != "recover") cleanup(facts)
+                    try {
+                        if (phase != "abort") recover(facts)
+                    } finally {
+                        if (phase != "recover") cleanup(facts)
+                    }
                 }
 
                 else -> {
@@ -66,6 +75,7 @@ class UiGoalProcessKillDeviceTest {
         val previous = container.chatService.runControl.value
         val facts =
             Properties().apply {
+                mobileKeys.forEach { key -> setProperty(key, JSONArray(lines.lines(key)).toString()) }
                 setProperty("mode", previous.mode.name)
                 setProperty("budgets", previous.budgets.toStorageString())
                 setProperty("profile", container.profileStore.profile.name)
@@ -76,6 +86,11 @@ class UiGoalProcessKillDeviceTest {
         val session = chat.createSession("UI kill fixture", facts.getProperty("provider"), "fixture-model-a")
         facts.setProperty("session", session)
         save(facts)
+        container.sessionPermissionEdit.saveSessionConfig(
+            session,
+            SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+            System.currentTimeMillis(),
+        )
         prepareUi(facts)
         val goal =
             chat.createGoal(
@@ -109,6 +124,10 @@ class UiGoalProcessKillDeviceTest {
         facts.setProperty("tokens", (stored.totalTokens + pending.sumOf { it.reservedTokens }).toString())
         facts.setProperty("millis", (stored.runTimeMillis + pending.sumOf { it.reservedMillis }).toString())
         save(facts)
+        signalKillReady()
+    }
+
+    private fun signalKillReady() {
         InstrumentationRegistry.getInstrumentation().sendStatus(
             2,
             Bundle().apply {
@@ -172,8 +191,13 @@ class UiGoalProcessKillDeviceTest {
         await { center.serviceState() == com.hilex.extensions.mobileuse.automation.AutomationServiceState.CONNECTED }
         val session = facts.getProperty("session")
         val fixturePackage = instrumentation.context.packageName
-        com.hilex.app.eval
-            .selectMobileUseForTest(session, setOf(fixturePackage), wholePhone = false)
+        val plugin = container.pluginService.list().single { it.native?.pluginId == "mobile-use" }
+        facts.setProperty("selected", (plugin.id in container.pluginService.catalog.selected(session)).toString())
+        facts.setProperty("plugin", plugin.id)
+        save(facts)
+        MobileUseGrantStore(lines::lines, lines::setLines, { null }).configureGlobal(emptySet(), wholePhone = true)
+        container.pluginService.catalog.select(session, plugin.id, true)
+        requireWholePhoneForMobileModel(session)
         val grant = requireNotNull(center.conversationGrant(session))
         facts.setProperty("mobileUseScope", grant.scope.toScopeRef())
         save(facts)
@@ -265,8 +289,8 @@ class UiGoalProcessKillDeviceTest {
         val turn = storage.turns.resolve(facts.getProperty("turn"))
         val call = storage.toolCalls.listByTurn(turn.id).single { it.name == "mobile_click" }
         assertEquals(
-            listOf("tools_search", "mobile_screen", "tools_search", "mobile_click"),
-            storage.toolCalls.listByTurn(turn.id).map { it.name },
+            facts.getProperty("toolCallIds"),
+            JSONArray(storage.toolCalls.listByTurn(turn.id).map { it.callId }).toString(),
         )
         assertEquals(facts.getProperty("turn"), turn.id)
         assertEquals(facts.getProperty("call"), call.callId)
@@ -290,8 +314,7 @@ class UiGoalProcessKillDeviceTest {
 
     private suspend fun cleanup(facts: Properties) {
         val chat = container.chatService
-        chat.stop()
-        await { !chat.screen.value.isSending }
+        facts.getProperty("session")?.let { stopAndJoinOwnedVisualCase(container, it) }
         chat.closeSession()
         chat.setMode(AgentMode.valueOf(facts.getProperty("mode")))
         chat.setTurnBudgets(TurnBudgets.parse(facts.getProperty("budgets")))
@@ -302,6 +325,17 @@ class UiGoalProcessKillDeviceTest {
                     .all { it.endedAt != null }
             }
             if (container.storage.goals.find(id) != null) container.privacyDeletionService.deleteGoal(id)
+        }
+        facts.getProperty("plugin")?.let { plugin ->
+            if (!facts.getProperty("selected").toBoolean()) {
+                container.pluginService.catalog.select(facts.getProperty("session"), plugin, false)
+            }
+            mobileKeys.forEach { key ->
+                val saved = JSONArray(facts.getProperty(key))
+                val original = (0 until saved.length()).map(saved::getString)
+                lines.setLines(key, original)
+                check(lines.lines(key) == original)
+            }
         }
         facts.getProperty("session")?.let { id ->
             if (container.storage.sessions
@@ -319,7 +353,6 @@ class UiGoalProcessKillDeviceTest {
                 container.providerService.delete(id)
             }
         }
-        facts.getProperty("session")?.let(::deselectMobileUseForTest)
         check(marker.delete())
     }
 
@@ -343,6 +376,8 @@ private fun recordUiKillRequests(
     storage: com.hilex.core.storage.HelixStorage,
     facts: Properties,
 ) {
+    val calls = storage.toolCalls.listByTurn(facts.getProperty("turn"))
+    facts.setProperty("toolCallIds", JSONArray(calls.map { it.callId }).toString())
     facts.setProperty(
         "modelCalls",
         storage.modelCalls

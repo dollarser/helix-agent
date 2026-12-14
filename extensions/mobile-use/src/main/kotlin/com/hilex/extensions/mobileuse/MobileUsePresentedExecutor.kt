@@ -87,7 +87,7 @@ internal fun retainsMobileUseOverlay(
     if (toolName == "mobile_screen") {
         args["view"] in setOf(null, JsonPrimitive("tree"), JsonPrimitive("summary"))
     } else {
-        toolName in setOf("mobile_find", "ui_wait", "ui_apps")
+        toolName in setOf("mobile_find", "mobile_wait", "mobile_apps")
     }
 
 private fun interface PresentationCancelSignal : CancelSignal {

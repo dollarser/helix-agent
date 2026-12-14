@@ -11,7 +11,9 @@ import com.hilex.app.provider.BuiltInModel
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.model.TurnState
+import com.hilex.core.policy.AutomationSessionScope
 import com.hilex.core.policy.SessionPermissionConfig
+import com.hilex.core.storage.entity.ToolCallEntity
 import com.hilex.feature.conversation.input.ChatSubmission
 import com.hilex.feature.conversation.input.ChatSubmissionOutcome
 import com.hilex.provider.api.ProbeOutcome
@@ -47,40 +49,17 @@ class VisualInstallEvalService : Service() {
             runBlocking {
                 val app = application as HelixApplication
                 val container = app.appContainer
-                val selection = MobileUseEvaluationSelection(app)
                 val provider = BuiltInModel.PROVIDER_ID
-                var session: String? = null
-                try {
-                    check(!isInstalled()) { "fixture requires WeChat to be uninstalled" }
-                    app.account.restore()
-                    check(app.account.signedIn.value)
-                    val catalog = container.providerService.refreshModelCatalog(provider)
-                    check(catalog is com.hilex.provider.api.ModelCatalogResult.Listed && MODEL in catalog.models)
-                    val capability = container.providerService.runCapabilityTest(provider, MODEL)
-                    check(capability is ProbeOutcome.Ok && capability.capabilities.vision) {
-                        "vision capability was not proved: $capability"
-                    }
-
-                    session = container.chatService.createSession("Visual install eval", provider, MODEL)
-                    container.sessionPermissionEdit.saveSessionConfig(
-                        session,
-                        SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
-                        System.currentTimeMillis(),
-                    )
-                    selection.select(session, emptySet(), wholePhone = true)
-                    container.chatService.openSession(session)
-                    container.chatService.setMode(AgentMode.ACT)
-                    waitUntil(10_000) {
-                        com.hilex.app.automation.AutomationModule
-                            .scopeFor("mobile_screen", session) != null
-                    }
-                    submitAndAwait(app, session)
-                    writeEvidence(app, session, evidenceFile)
-                } finally {
-                    container.chatService.stop()
-                    container.chatService.closeSession()
-                    selection.close()
+                check(!isInstalled()) { "fixture requires WeChat to be uninstalled" }
+                app.account.restore()
+                check(app.account.signedIn.value)
+                val catalog = container.providerService.refreshModelCatalog(provider)
+                check(catalog is com.hilex.provider.api.ModelCatalogResult.Listed && MODEL in catalog.models)
+                val capability = container.providerService.runCapabilityTest(provider, MODEL)
+                check(capability is ProbeOutcome.Ok && capability.capabilities.vision) {
+                    "vision capability was not proved: $capability"
                 }
+                evaluateSession(app, provider, evidenceFile)
             }
         }.onFailure { failure ->
             evidenceFile.writeText(
@@ -92,6 +71,67 @@ class VisualInstallEvalService : Service() {
             )
         }
         stopSelf(startId)
+    }
+
+    private suspend fun evaluateSession(
+        app: HelixApplication,
+        provider: String,
+        evidenceFile: File,
+    ) {
+        val container = app.appContainer
+        val previousSession = container.chatService.screen.value.openSessionId
+        val session = container.chatService.createSession("Visual install eval", provider, MODEL)
+        val permissions = container.storage.sessionPermissionConfigs
+        val original = requireNotNull(permissions.forSession(session))
+        MobileUseEvaluationSelection(app).use { selection ->
+            try {
+                container.sessionPermissionEdit.saveSessionConfig(
+                    session,
+                    SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
+                    System.currentTimeMillis(),
+                )
+                selection.useMainDisplay()
+                selection.select(session, emptySet(), wholePhone = true)
+                container.chatService.openSession(session)
+                container.chatService.setMode(AgentMode.ACT)
+                waitUntil(10_000) {
+                    val scope =
+                        com.hilex.app.automation.AutomationModule
+                            .scopeFor("mobile_screen", session)
+                    container.chatService.screen.value.openSessionId == session &&
+                        (scope as? AutomationSessionScope)?.allApplications == true
+                }
+                check(permissions.forSession(session)?.mode == SessionPermissionMode.FULL_ACCESS)
+                submitAndAwait(app, session)
+                writeEvidence(app, session, evidenceFile)
+            } finally {
+                try {
+                    restoreChat(app, session, previousSession)
+                } finally {
+                    container.sessionPermissionEdit.saveSessionConfig(
+                        session,
+                        original,
+                        System.currentTimeMillis(),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun restoreChat(
+        app: HelixApplication,
+        session: String,
+        previousSession: String?,
+    ) {
+        val container = app.appContainer
+        if (container.chatService.screen.value.openSessionId == session) {
+            container.chatService.stop()
+            if (previousSession == null) {
+                container.chatService.closeSession()
+            } else {
+                container.chatService.openSession(previousSession)
+            }
+        }
     }
 
     private suspend fun submitAndAwait(
@@ -107,10 +147,7 @@ class VisualInstallEvalService : Service() {
                         0,
                         "visual-install-eval-${System.nanoTime()}",
                         "The current foreground screen is the Android installer for WeChat. " +
-                            "Use mobile_screen with view=image to inspect the current frame visually. " +
-                            "Click the visible Install button using ui_gesture on that SAME frame. " +
-                            "Do not use mobile_find, ui_wait, mobile_click, or mobile_long_press. " +
-                            "After the gesture, observe the result and finish only after installation completes.",
+                            "Visually inspect the installer, install WeChat, and report the observed outcome.",
                     ),
                 ).await()
         check(receipt.outcome is ChatSubmissionOutcome.Accepted || receipt.outcome is ChatSubmissionOutcome.Enqueued) {
@@ -122,7 +159,6 @@ class VisualInstallEvalService : Service() {
                 .lastOrNull()
                 ?.let { TurnState.valueOf(it.state).isTerminal } == true
         }
-        waitUntil(60_000) { isInstalled() }
     }
 
     private fun writeEvidence(
@@ -134,37 +170,50 @@ class VisualInstallEvalService : Service() {
         val turn = requireNotNull(storage.turns.listBySession(session).lastOrNull())
         val calls = storage.toolCalls.listByTurn(turn.id)
 
-        fun screenView(args: String) = (Json.parseToJsonElement(args) as? JsonObject)?.get("view")
-        val visualViews = setOf(JsonPrimitive("image"), JsonPrimitive("summary"))
-        val semanticCalls =
-            calls.count { call ->
-                call.name in SEMANTIC_TOOLS || (
-                    call.name == "mobile_screen" &&
-                        screenView(call.argsJson) !in visualViews
-                )
+        fun verifiedOutput(call: ToolCallEntity): JsonObject? =
+            storage.toolResults
+                .byToolCall(call.id)
+                ?.takeIf { it.verified && it.status == "SUCCEEDED" }
+                ?.let { storage.toolResults.readContent(it) }
+                ?.let { Json.parseToJsonElement(it) as? JsonObject }
+
+        val firstImage =
+            calls.firstOrNull { call ->
+                call.name in IMAGE_TOOLS &&
+                    verifiedOutput(call)?.get("pixelsAttached") == JsonPrimitive(true)
             }
-        val screenshots =
-            calls
-                .filter { it.name == "mobile_screen" && screenView(it.argsJson) == JsonPrimitive("image") }
-                .mapNotNull { call ->
-                    storage.toolResults.byToolCall(call.id)?.let(storage.toolResults::readContent)
-                }
-        check(turn.state == TurnState.COMPLETED.name) { "turn did not complete: ${turn.state}" }
-        check(calls.any { it.name == "ui_gesture" }) { "ui_gesture was not used" }
-        check(semanticCalls == 0) { "semantic tools participated: $calls" }
-        check(screenshots.any { it.contains("\"pixelsAttached\":true") }) { "screenshot pixels were not delivered" }
+        val dispatched =
+            calls.filter { call ->
+                if (call.name !in PRESS_TOOLS) return@filter false
+                val receipt = verifiedOutput(call) ?: return@filter false
+                receipt["dispatch"] == JsonPrimitive("sent") && receipt["effect"] == JsonPrimitive("unverified")
+            }
+        val completed = turn.state == TurnState.COMPLETED.name
+        val installed = observeInstallation(completed)
         evidenceFile.writeText(
             buildJsonObject {
-                put("status", "DIAGNOSTIC_ONLY")
+                put("status", if (completed && firstImage != null && installed) "DIAGNOSTIC_ONLY" else "FAIL")
                 put("vision", true)
-                put("installed", isInstalled())
+                put("installed", installed)
                 put("turnState", turn.state)
                 put("calls", JsonArray(calls.map { JsonPrimitive(it.name) }))
-                put("gestureCount", calls.count { it.name == "ui_gesture" })
-                put("semanticActionCount", semanticCalls)
-                put("pixelsAttached", true)
+                put("gestureCount", dispatched.count { it.name == "mobile_gesture" })
+                put("pressDispatchCount", dispatched.count { it.name != "mobile_gesture" })
+                put(
+                    "pressDispatchedAfterImage",
+                    firstImage != null && dispatched.any { it.ordinal > firstImage.ordinal },
+                )
+                put("pixelsAttached", firstImage != null)
             }.toString(),
         )
+    }
+
+    private fun observeInstallation(completed: Boolean): Boolean {
+        if (completed) {
+            val deadline = SystemClock.elapsedRealtime() + 60_000
+            while (!isInstalled() && SystemClock.elapsedRealtime() < deadline) Thread.sleep(100)
+        }
+        return isInstalled()
     }
 
     private fun isInstalled(): Boolean =
@@ -185,10 +234,11 @@ class VisualInstallEvalService : Service() {
     }
 
     private companion object {
+        val IMAGE_TOOLS = setOf("mobile_screen", "mobile_capture_series")
+        val PRESS_TOOLS = setOf("mobile_gesture", "mobile_click", "mobile_long_press")
         const val EVIDENCE_FILE = "visual-install-eval.json"
         const val ARG_ENABLED = "helixPackageInstallerVisualFallback"
         const val MODEL = BuiltInModel.MODEL_ID
         const val WECHAT_PACKAGE = "com.tencent.mm"
-        val SEMANTIC_TOOLS = setOf("mobile_find", "ui_wait", "mobile_click", "mobile_long_press")
     }
 }

@@ -50,7 +50,6 @@ class HelixAccessibilityService : AccessibilityService() {
     private val tokenRegistry = NodeTokenRegistry()
     private val snapshotEngine = AutomationSnapshotEngine(tokenRegistry)
     private var semanticLease: AccessibilitySemanticLease? = null
-    private val actionExecutor = AutomationNodeActionExecutor(tokenRegistry)
     private var screenReceiverRegistered = false
     private val screenOffReceiver =
         object : BroadcastReceiver() {
@@ -161,11 +160,20 @@ class HelixAccessibilityService : AccessibilityService() {
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
-    internal fun captureSnapshot(session: ActiveAutomationSession): AutomationSnapshotResult {
+    internal fun captureSnapshot(
+        session: ActiveAutomationSession,
+        renewScrollRefs: Boolean,
+    ): AutomationSnapshotResult {
         val epoch = generationTracker.currentWindowEpoch()
+        val previous = semanticLease.takeIf { renewScrollRefs }
         val result = snapshotEngine.capture(currentRoot(), session, generationTracker.current())
-        semanticLease = result.snapshot?.let { AccessibilitySemanticLease(it, epoch, ::traceSemanticLease) }
-        return result
+        val fresh = result.snapshot
+        semanticLease = fresh?.let { AccessibilitySemanticLease(it, epoch, ::traceSemanticLease) }
+        if (fresh == null || previous == null || previous.generation == fresh.generation) {
+            return result
+        }
+        val aliases = previous.scrollRefAliases(fresh, epoch, tokenRegistry)
+        return result.copy(snapshot = fresh.copy(refAliases = fresh.refAliases + aliases))
     }
 
     internal fun invalidateSnapshotTokens() {
@@ -190,12 +198,96 @@ class HelixAccessibilityService : AccessibilityService() {
 
     internal fun deviceLocked(): Boolean = getSystemService(KeyguardManager::class.java).isDeviceLocked
 
+    @Suppress("ReturnCount")
+    internal fun typeText(
+        session: ActiveAutomationSession,
+        text: String,
+        authorized: () -> Boolean,
+    ): AutomationActionResult {
+        fun result(status: AutomationActionStatus) = AutomationActionResult(status)
+        if (Build.VERSION.SDK_INT < 33) return result(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+        val ime = inputMethod ?: return result(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+        val editor = ime.currentInputEditorInfo ?: return result(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+        val connection = ime.currentInputConnection ?: return result(AutomationActionStatus.TEXT_INPUT_UNAVAILABLE)
+        val focusedWindow =
+            focusedApplicationWindow()
+                ?: return result(AutomationActionStatus.TARGET_CHANGED)
+        val target = observeActiveTarget() ?: return result(AutomationActionStatus.TARGET_CHANGED)
+        if (editor.packageName != target.packageName ||
+            focusedWindow != target.windowId
+        ) {
+            return result(AutomationActionStatus.TARGET_CHANGED)
+        }
+        editorRefusal(session, target, editor.inputType)?.let { return result(it) }
+        if (!authorized()) return result(AutomationActionStatus.ACTION_NOT_DISPATCHED)
+        if (!sameInputTarget(ime, editor, target)) return result(AutomationActionStatus.TARGET_CHANGED)
+        return try {
+            performPlatformAutomationAction {
+                connection.commitText(text, 1, null)
+                true // The InputConnection API acknowledges dispatch, not the resulting value.
+            }
+        } finally {
+            invalidateSnapshotTokens()
+        }
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private fun sameInputTarget(
+        ime: android.accessibilityservice.InputMethod,
+        editor: android.view.inputmethod.EditorInfo,
+        target: AccessibilityTarget,
+    ): Boolean {
+        val sameEditor = ime.currentInputStarted && ime.currentInputEditorInfo === editor
+        return sameEditor && focusedApplicationWindow() == target.windowId && observeActiveTarget() == target
+    }
+
+    private fun editorRefusal(
+        session: ActiveAutomationSession,
+        target: AccessibilityTarget,
+        inputType: Int,
+    ): AutomationActionStatus? {
+        if (!session.scope.permitsPackage(target.packageName)) return AutomationActionStatus.TARGET_NOT_ALLOWLISTED
+        val deniedPackage =
+            !session.scope.allApplications &&
+                SensitiveAutomationTargetPolicy.isDeniedPackage(target.packageName, session.allowSystemSettings)
+        return if (deniedPackage || sensitiveEditorType(inputType) || sensitiveInputFocus()) {
+            AutomationActionStatus.SENSITIVE_UI
+        } else {
+            null
+        }
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    @Suppress("DEPRECATION")
+    private fun focusedApplicationWindow(): Int? {
+        val current = windows
+        return try {
+            current
+                .singleOrNull {
+                    it.isFocused && it.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                        it.displayId == android.view.Display.DEFAULT_DISPLAY
+                }?.id
+        } finally {
+            current.forEach { it.recycle() }
+        }
+    }
+
+    private fun sensitiveInputFocus(): Boolean {
+        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        return try {
+            node.isPassword || (Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive)
+        } finally {
+            node.recycleSafely()
+        }
+    }
+
     internal fun performNodeAction(
         session: ActiveAutomationSession,
         request: AutomationNodeActionRequest,
+        authorized: () -> Boolean,
     ): AutomationActionResult {
         val generation = revalidatedNodeGeneration(session, request.token)
-        return actionExecutor.execute(
+        return AutomationNodeActionExecutor(tokenRegistry, dispatchAllowed = authorized).execute(
             root = currentRoot(),
             session = session,
             generation =

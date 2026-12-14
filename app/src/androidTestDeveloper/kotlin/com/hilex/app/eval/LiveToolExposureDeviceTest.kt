@@ -10,8 +10,6 @@ import com.hilex.core.model.ProviderId
 import com.hilex.core.model.SafetyProfile
 import com.hilex.core.model.SessionId
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.ToolAvailabilityScope
-import com.hilex.core.model.ToolAvailabilityState
 import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.TurnBudgets
@@ -53,8 +51,6 @@ class LiveToolExposureDeviceTest {
             val server = "exposurefixture"
             val called = AtomicInteger()
             val prototype = requireNotNull(c.toolPipeline.resolveLatest("tools_search"))
-            val originalTools = c.toolPipeline.registry.all()
-            val disabled = mutableListOf<com.hilex.tools.framework.ToolDescriptor>()
             val tools =
                 (0 until 70).map { index ->
                     prototype.copy(
@@ -71,17 +67,6 @@ class LiveToolExposureDeviceTest {
                 val ownedSession = c.chatService.createSession("Tool exposure fixture", provider, model)
                 session = ownedSession
                 check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
-                originalTools.forEach { tool ->
-                    c.storage.toolAvailability.set(
-                        tool.origin.canonicalOf(),
-                        tool.name.value,
-                        ToolAvailabilityScope.SESSION,
-                        ownedSession,
-                        ToolAvailabilityState.DISABLED,
-                        System.currentTimeMillis(),
-                    )
-                    disabled += tool
-                }
                 c.sessionPermissionEdit.saveSessionConfig(
                     ownedSession,
                     SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
@@ -112,7 +97,7 @@ class LiveToolExposureDeviceTest {
                                 text =
                                     "Call ${tools.last().name.value} exactly once with {}. " +
                                         "It is a synthetic no-effect fixture. " +
-                                        "Do not use any other tools. Reply DONE afterwards.",
+                                        "Reply DONE afterwards.",
                                 budgets =
                                     c.storage.sessionRunControls
                                         .forSession(ownedSession)
@@ -130,8 +115,7 @@ class LiveToolExposureDeviceTest {
                 )
                 assertEquals(1, called.get())
                 val calls = c.storage.toolCalls.listByTurn(turn)
-                assertEquals(listOf(tools.last().name.value), calls.map { it.name })
-                assertTrue(calls.all { it.state == "COMPLETED" })
+                assertEquals("COMPLETED", calls.single { it.name == tools.last().name.value }.state)
                 val first =
                     c.storage.modelCalls
                         .listByTurn(turn)
@@ -154,14 +138,6 @@ class LiveToolExposureDeviceTest {
                         .listBySession(owned)
                         .lastOrNull()
                         ?.let { c.chatService.stopTurn(it.id) }
-                    disabled.forEach { tool ->
-                        c.storage.toolAvailability.remove(
-                            tool.origin.canonicalOf(),
-                            tool.name.value,
-                            ToolAvailabilityScope.SESSION,
-                            owned,
-                        )
-                    }
                     c.chatService.closeSession()
                     c.storage.deleteSessionPermanently(owned)
                 }

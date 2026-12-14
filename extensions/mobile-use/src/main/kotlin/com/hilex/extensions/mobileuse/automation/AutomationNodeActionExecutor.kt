@@ -103,14 +103,8 @@ internal class AutomationNodeActionExecutor(
         if (sensitiveSemanticPolicy.isDenied(observed, request.action)) {
             return result(AutomationActionStatus.SENSITIVE_UI)
         }
-        val needsIme = request.requiresIme()
-        if (needsIme) {
-            if (!observed.enabled || !observed.editable) return result(AutomationActionStatus.ACTION_NOT_SUPPORTED)
-            if (!observed.canImeEnter) {
-                if (!stillCurrent()) return result(AutomationActionStatus.STALE_TOKEN)
-                return result(AutomationActionStatus.IME_ENTER_UNAVAILABLE)
-            }
-        }
+        val needsIme = request.action == AutomationNodeAction.IME_ENTER
+        observed.imeFailure(needsIme, stillCurrent)?.let { return result(it) }
         val actionAndArguments =
             if (request.action == AutomationNodeAction.IME_ENTER) {
                 null
@@ -120,12 +114,16 @@ internal class AutomationNodeActionExecutor(
             }
         if (!stillCurrent()) return result(AutomationActionStatus.STALE_TOKEN)
         return try {
-            if (needsIme) {
-                dispatchIme(node, request)
-            } else {
+            val receipt =
                 performPlatformAutomationAction(dispatchAllowed) {
-                    dispatchNodeAction(node, request, actionAndArguments)
+                    if (needsIme) node.imeEnter() else dispatchNodeAction(node, request, actionAndArguments)
                 }
+            if (receipt.status == AutomationActionStatus.ACTION_FAILED && request.action in fieldActions) {
+                result(AutomationActionStatus.PLATFORM_REJECTED)
+            } else if (receipt.status == AutomationActionStatus.SUCCEEDED && request.action in readbackActions) {
+                readback(receipt, node, observed, request, stillCurrent)
+            } else {
+                receipt
             }
         } finally {
             // Every attempted action requires a new observation, including lost acknowledgements.
@@ -133,56 +131,48 @@ internal class AutomationNodeActionExecutor(
         }
     }
 
-    private fun dispatchIme(
+    // Keep a known dispatch even if the target disappears or its value becomes unreadable.
+    private fun readback(
+        receipt: AutomationActionResult,
         node: SnapshotNode,
+        original: ObservedSnapshotNode,
         request: AutomationNodeActionRequest,
-    ): AutomationActionResult {
-        val setText = request.action == AutomationNodeAction.SET_TEXT
-        if (setText) {
-            val text = performPlatformAutomationAction(dispatchAllowed) { node.setText(requireNotNull(request.text)) }
-            if (text.status != AutomationActionStatus.SUCCEEDED) return text
+        stillCurrent: () -> Boolean,
+    ): AutomationActionResult =
+        try {
+            if (!stillCurrent() || !dispatchAllowed() || !node.canReadBack(original)) {
+                receipt
+            } else {
+                val read = node.fieldReceipt(request, receipt)
+                if (stillCurrent() && dispatchAllowed()) read else receipt
+            }
+        } catch (_: RuntimeException) {
+            receipt
         }
-        val ime = performPlatformAutomationAction(dispatchAllowed, node::imeEnter)
-        return when {
-            ime.status == AutomationActionStatus.ACTION_NOT_DISPATCHED && setText -> {
-                result(AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED)
-            }
-
-            ime.status == AutomationActionStatus.ACTION_FAILED && setText -> {
-                result(
-                    AutomationActionStatus.TEXT_SET_IME_REJECTED,
-                )
-            }
-
-            ime.status == AutomationActionStatus.ACTION_FAILED -> {
-                result(AutomationActionStatus.IME_ENTER_REJECTED)
-            }
-
-            ime.status == AutomationActionStatus.ACTION_OUTCOME_UNKNOWN && setText -> {
-                result(
-                    AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
-                )
-            }
-
-            else -> {
-                ime
-            }
-        }
-    }
 
     private fun argumentFailure(
         observed: ObservedSnapshotNode,
         request: AutomationNodeActionRequest,
     ): AutomationActionStatus? =
-        when {
-            request.action == AutomationNodeAction.SET_TEXT &&
-                (request.text == null || request.text.length > MAX_SET_TEXT) -> {
-                AutomationActionStatus.INVALID_ARGUMENT
+        when (request.action) {
+            AutomationNodeAction.SET_TEXT -> {
+                when {
+                    request.text == null || request.text.length > MAX_SET_TEXT -> {
+                        AutomationActionStatus.INVALID_ARGUMENT
+                    }
+
+                    !observed.enabled || !observed.editable -> {
+                        AutomationActionStatus.NOT_EDITABLE
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
             }
 
-            request.action == AutomationNodeAction.SET_PROGRESS &&
-                request.progress?.let { it.isFinite() && observed.range?.accepts(it) != false } != true -> {
-                AutomationActionStatus.INVALID_ARGUMENT
+            AutomationNodeAction.SET_PROGRESS -> {
+                observed.progressFailure(request.progress)
             }
 
             else -> {
@@ -297,5 +287,48 @@ internal class AutomationNodeActionExecutor(
     }
 }
 
-private fun AutomationNodeActionRequest.requiresIme() =
-    action == AutomationNodeAction.IME_ENTER || (action == AutomationNodeAction.SET_TEXT && submit)
+private val fieldActions =
+    setOf(AutomationNodeAction.SET_TEXT, AutomationNodeAction.SET_PROGRESS, AutomationNodeAction.IME_ENTER)
+
+private val readbackActions = setOf(AutomationNodeAction.SET_TEXT, AutomationNodeAction.SET_PROGRESS)
+
+private fun ObservedSnapshotNode.imeFailure(
+    needsIme: Boolean,
+    stillCurrent: () -> Boolean,
+): AutomationActionStatus? =
+    when {
+        !needsIme -> null
+        enabled && editable && canImeEnter -> null
+        stillCurrent() -> AutomationActionStatus.IME_ACTION_UNAVAILABLE
+        else -> AutomationActionStatus.STALE_TOKEN
+    }
+
+private fun SnapshotNode.canReadBack(original: ObservedSnapshotNode): Boolean {
+    val readable = refresh() && !password && !accessibilityDataSensitive
+    if (!readable || !visibleToUser) return false
+    val sameWindow = windowId == original.windowId && packageName == original.packageName
+    return sameWindow && className == original.className && viewId == original.viewId
+}
+
+private fun SnapshotNode.fieldReceipt(
+    request: AutomationNodeActionRequest,
+    receipt: AutomationActionResult,
+): AutomationActionResult =
+    when (request.action) {
+        AutomationNodeAction.SET_TEXT -> {
+            val currentText = if (isShowingHintText == true) "" else text
+            receipt.copy(valueMatches = currentText?.let { it == request.text })
+        }
+
+        else -> {
+            receipt.copy(observedRange = range?.takeIf { it.accepts(it.current.toDouble()) })
+        }
+    }
+
+private fun ObservedSnapshotNode.progressFailure(progress: Double?): AutomationActionStatus? =
+    when {
+        !enabled || !canSetProgress || range == null -> AutomationActionStatus.NOT_ADJUSTABLE
+        progress == null || !progress.isFinite() -> AutomationActionStatus.INVALID_ARGUMENT
+        !range.accepts(progress) -> AutomationActionStatus.VALUE_OUT_OF_RANGE
+        else -> null
+    }

@@ -26,7 +26,7 @@ fun toolObservationPresentation(row: ToolTimelineRow): ToolObservationPresentati
 }
 
 fun toolHasUnsettledObservation(row: ToolTimelineRow): Boolean {
-    if (row.toolName !in setOf("ui_set_text", "ui_scroll")) return false
+    if (!row.toolName.startsWith("mobile_")) return false
     return (observationBody(row)?.get("observationStatus") as? JsonPrimitive)?.contentOrNull == "UNSETTLED"
 }
 

@@ -237,6 +237,29 @@ internal class ReleaseUiTestSupport {
         SystemClock.sleep(400)
     }
 
+    fun selectWholePhone() {
+        val labels = arrayOf("全手机", "Whole phone")
+        scrollTo(*labels)
+
+        fun radio(): AccessibilityNodeInfo {
+            val label = Rect().also(await(*labels)::getBoundsInScreen)
+            return nodes().single { node ->
+                val bounds = Rect().also(node::getBoundsInScreen)
+                node.className == "android.widget.RadioButton" && bounds.right <= label.left &&
+                    bounds.top < label.bottom && bounds.bottom > label.top
+            }
+        }
+        val choice = radio()
+        if (!choice.isChecked && !choice.isSelected) {
+            check(choice.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        }
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        while (radio().let { !it.isChecked && !it.isSelected }) {
+            check(SystemClock.elapsedRealtime() < deadline) { "Whole phone scope was not selected" }
+            SystemClock.sleep(100)
+        }
+    }
+
     fun checkedChoice(vararg labels: String): Boolean {
         var targetNode = await(*labels)
         while (!targetNode.isCheckable) {

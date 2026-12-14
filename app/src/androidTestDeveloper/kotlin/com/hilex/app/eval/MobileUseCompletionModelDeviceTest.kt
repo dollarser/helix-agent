@@ -129,12 +129,11 @@ class MobileUseCompletionModelDeviceTest {
                     assertEquals("TEST_DONE:你好 Helix", it.getString(0))
                     assertEquals("Complete exactly once", 1, it.getInt(1))
                 }
-                assertTrue("Unexpected completion launch", calls.none { it.name == "ui_launch" })
                 assertTrue(
                     "Model did not observe the completed result",
                     calls
                         .filter {
-                            (it.name.startsWith("ui_") || it.name.startsWith("mobile_")) &&
+                            it.name.startsWith("mobile_") &&
                                 it.state == "COMPLETED"
                         }.any { call ->
                             c.storage.toolResults

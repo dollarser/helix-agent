@@ -21,13 +21,13 @@ class AutomationGesturePatternsTest {
         assertEquals(450f, rotated[1].points.last().y, 0.001f)
     }
 
-    @Test fun threeFingersMoveTogetherAndDoubleTapHasARealGap() {
-        val swipe = AutomationGesturePatterns.swipe(center, AutomationPoint(500f, 700f), 300, 3, 60f)
-        assertEquals(3, swipe.size)
-        assertTrue(swipe.all { it.startMillis == 0L && it.durationMillis == 300L })
-        assertEquals(listOf(560f, 500f, 440f), swipe.map { it.points.first().x })
-        assertTrue(swipe.all { it.points.last().y - it.points.first().y == 200f })
-        assertEquals(listOf(0L, 160L), AutomationGesturePatterns.tap(center, twice = true).map { it.startMillis })
+    @Test fun heldDragKeepsItsTwoEndpointsAndDoubleTapHasARealGap() {
+        val end = AutomationPoint(500f, 700f)
+        val drag = AutomationGesturePatterns.drag(center, end, 300, 75).single()
+        assertEquals(AutomationStroke(listOf(center, end), 0, 375, 75), drag)
+        val taps = AutomationGesturePatterns.doubleTap(center)
+        assertEquals(listOf(0L, 160L), taps.map { it.startMillis })
+        assertTrue(taps.all { it.points == listOf(center) && it.durationMillis == 80L })
     }
 
     @Test fun invalidGeometryAndOutOfScopeGeneratedPathsAreNotClamped() {
@@ -35,8 +35,10 @@ class AutomationGesturePatternsTest {
         assertThrows(
             IllegalArgumentException::class.java,
         ) { AutomationGesturePatterns.rotate(center, 100f, Float.NaN, 300) }
-        assertThrows(IllegalArgumentException::class.java) { AutomationGesturePatterns.swipe(center, center, 300) }
-        assertThrows(IllegalArgumentException::class.java) { AutomationGesturePatterns.tap(center, 600, true) }
+        assertThrows(IllegalArgumentException::class.java) { AutomationGesturePatterns.drag(center, center, 300) }
+        assertThrows(IllegalArgumentException::class.java) {
+            AutomationGesturePatterns.drag(center, AutomationPoint(1f, 1f), 600, Long.MAX_VALUE)
+        }
         val strokes = AutomationGesturePatterns.pinch(AutomationPoint(10f, 10f), 100f, 2f, 300)
         val target = AutomationDisplayTarget("fixture", 1, 0, 100, 100, 0, AutomationNodeBounds(0, 0, 100, 100))
         assertThrows(

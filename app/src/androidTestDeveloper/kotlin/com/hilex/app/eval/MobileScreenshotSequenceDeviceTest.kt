@@ -70,7 +70,7 @@ class MobileScreenshotSequenceDeviceTest {
             var device = JsonObject(emptyMap())
             fixture.await("new fixture window at its final full-screen bounds") {
                 device = session.output("mobile_screen", buildJsonObject { put("view", "summary") })
-                device["packageName"]?.jsonPrimitive?.content == target &&
+                device["package"]?.jsonPrimitive?.content == target &&
                     device["windowBounds"] == device["screenBounds"]
             }
             val before = Instant.now()
@@ -95,7 +95,7 @@ class MobileScreenshotSequenceDeviceTest {
             assertFalse(result.containsKey("frame"))
             assertFalse(result.containsKey("screenBounds"))
             val samples = result.getValue("samples").jsonArray.map { it.jsonObject }
-            assertEquals(4, samples.size)
+            assertEquals(listOf(0L, 1L, 2L, 3L), samples.map { it.getValue("index").jsonPrimitive.long })
             for (sample in samples) {
                 assertFalse(Instant.parse(sample.getValue("requestStartedAt").jsonPrimitive.content).isBefore(before))
                 assertFalse(Instant.parse(sample.getValue("requestFinishedAt").jsonPrimitive.content).isAfter(after))

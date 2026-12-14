@@ -12,6 +12,7 @@ import com.hilex.extensions.mobileuse.automation.AutomationNodeAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationPauseReason
+import com.hilex.extensions.mobileuse.automation.AutomationScrollDirection
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshot
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotNode
 import com.hilex.extensions.mobileuse.automation.AutomationSnapshotResult
@@ -37,12 +38,12 @@ import java.time.Instant
 class AutomationToolsTest {
     @Test fun semanticModelKeepsDirectionAndSubmitHelpAtTheirApprovedFields() {
         val models = descriptors().associate { it.name.value to it.modelInputSchema }
-        val scroll = models.getValue("ui_scroll").getValue("properties").jsonObject
-        assertEquals(setOf("type", "description", "enum"), scroll.getValue("direction").jsonObject.keys)
-        val text = models.getValue("ui_set_text").getValue("properties").jsonObject
-        assertEquals(setOf("type", "description"), text.getValue("submit").jsonObject.keys)
-        val wait = models.getValue("ui_wait").getValue("properties").jsonObject
-        for (field in wait.values) assertEquals(setOf("type"), field.jsonObject.keys)
+        val scroll = models.getValue("mobile_scroll").getValue("properties").jsonObject
+        assertEquals(setOf("type", "enum"), scroll.getValue("direction").jsonObject.keys)
+        val text = models.getValue("mobile_set_text").getValue("properties").jsonObject
+        assertEquals(setOf("target", "value", "after"), text.keys)
+        val wait = models.getValue("mobile_wait").getValue("properties").jsonObject
+        assertEquals(setOf("condition", "selector", "package", "timeoutMs"), wait.keys)
     }
 
     @Test fun descriptionsKeepCallConstraintsWithoutPrescribingBackendSelection() {
@@ -52,7 +53,7 @@ class AutomationToolsTest {
         assertTrue(descriptions.getValue(AutomationTools.FIND).contains("captureComplete"))
         assertTrue(!snapshot.contains("Observation chooses"))
         assertTrue(!snapshot.contains("Shizuku"))
-        assertTrue(descriptions.getValue(AutomationTools.SET_TEXT).contains("canImeEnter=true"))
+        assertTrue(descriptions.getValue(AutomationTools.SET_TEXT).contains("Does not submit"))
         assertTrue(descriptions.getValue(AutomationTools.CLICK).contains("not proof of the requested effect"))
         assertTrue(descriptions.getValue(AutomationTools.CLICK).contains("No automatic coordinate fallback or replay"))
     }
@@ -164,20 +165,13 @@ class AutomationToolsTest {
     @Test fun selectorSchemasRejectUnsupportedMatchModesInsteadOfSilentlyMatchingExactly() {
         for (name in listOf(AutomationTools.FIND, AutomationTools.CLICK, AutomationTools.WAIT)) {
             val schema = descriptors().single { it.name.value == name }.inputSchema
-            val selector =
-                if (name ==
-                    AutomationTools.WAIT
-                ) {
-                    args("condition" to "present", "text" to "Save")
-                } else {
-                    args("text" to "Save")
-                }
+            val selector = args("text" to "Save")
 
             fun shaped(fields: JsonObject) =
                 when (name) {
                     AutomationTools.CLICK -> target(fields)
                     AutomationTools.FIND -> selector(fields)
-                    else -> fields
+                    else -> waitArgs(fields)
                 }
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, shaped(selector)))
             for (mode in listOf("exact", "contains", "regex")) {
@@ -203,53 +197,33 @@ class AutomationToolsTest {
                     else -> limited
                 }
             val valid = ToolSchemaValidator.validate(schema, input) == ToolSchemaValidation.Valid
-            assertEquals(name, name != AutomationTools.CLICK, valid)
+            assertEquals(name, name == AutomationTools.FIND, valid)
         }
     }
 
-    @Test fun pollingIsOptionalDocumentedAndStrictlyBounded() {
-        for (name in listOf(AutomationTools.WAIT)) {
-            val descriptor = descriptors().single { it.name.value == name }
-            val properties = descriptor.inputSchema.getValue("properties").jsonObject
-            val poll = properties.getValue("pollMillis").jsonObject
-            assertEquals("100", poll.getValue("default").jsonPrimitive.content)
+    private fun waitArgs(
+        fields: JsonObject,
+        condition: String = "present",
+    ) = JsonObject(selector(fields) + ("condition" to JsonPrimitive(condition)))
+
+    private fun received(
+        name: String,
+        input: JsonObject,
+    ) = (execute(name, input) as ToolExecutorResult.Received).output.jsonObject
+
+    @Test fun waitOnlyExposesObservableConditions() {
+        val schema = descriptors().single { it.name.value == AutomationTools.WAIT }.inputSchema
+        for (condition in listOf("stable", "changed")) {
             assertTrue(
-                poll
-                    .getValue("description")
-                    .jsonPrimitive.content
-                    .contains("Normally omit"),
-            )
-            for (value in listOf(50, 1000)) {
-                assertEquals(
-                    ToolSchemaValidation.Valid,
-                    ToolSchemaValidator.validate(
-                        descriptor.inputSchema,
-                        buildJsonObject {
-                            put("text", JsonPrimitive("Continue"))
-                            put("pollMillis", JsonPrimitive(value))
-                        },
-                    ),
-                )
-            }
-            for (value in listOf(49, 1001, 2000)) {
-                assertTrue(
-                    ToolSchemaValidator.validate(
-                        descriptor.inputSchema,
-                        buildJsonObject {
-                            put("text", JsonPrimitive("Continue"))
-                            put("pollMillis", JsonPrimitive(value))
-                        },
-                    )
-                        is ToolSchemaValidation.Invalid,
-                )
-            }
-            assertEquals(
-                ToolSchemaValidation.Valid,
                 ToolSchemaValidator.validate(
-                    descriptor.inputSchema,
-                    args("text" to "Continue"),
-                ),
+                    schema,
+                    waitArgs(args("text" to "Save"), condition),
+                ) is ToolSchemaValidation.Invalid,
             )
+        }
+        for (timeout in listOf(0, 60001)) {
+            val input = JsonObject(waitArgs(args("text" to "Save")) + ("timeoutMs" to JsonPrimitive(timeout)))
+            assertTrue(ToolSchemaValidator.validate(schema, input) is ToolSchemaValidation.Invalid)
         }
     }
 
@@ -259,7 +233,7 @@ class AutomationToolsTest {
         val result =
             execute(
                 AutomationTools.WAIT,
-                args("text" to "not on screen"),
+                waitArgs(args("text" to "not on screen")),
                 object : CancelSignal {
                     override fun isCancelled() = port.snapshots > 0
                 },
@@ -276,24 +250,13 @@ class AutomationToolsTest {
     fun timedOutWaitPreservesUncertainEffectAndValidOutput() {
         port.snapshotResult = successfulSnapshot()
         val result =
-            completed(
-                execute(
-                    AutomationTools.WAIT,
-                    buildJsonObject {
-                        put("text", JsonPrimitive("not on screen"))
-                        put("timeoutMillis", JsonPrimitive(1))
-                    },
-                ),
+            received(
+                AutomationTools.WAIT,
+                JsonObject(waitArgs(args("text" to "not on screen")) + ("timeoutMs" to JsonPrimitive(20))),
             )
-        assertEquals("TIMED_OUT", result["waitStatus"]?.jsonPrimitive?.content)
-        assertFalse(result.containsKey("matchCount"))
-        assertFalse(result.containsKey("suggestedClickToken"))
-        assertTrue(
-            result
-                .getValue("recoveryHint")
-                .jsonPrimitive.content
-                .contains("does not prove"),
-        )
+        assertEquals("WAIT_TIMEOUT", result["status"]?.jsonPrimitive?.content)
+        assertTrue(result.containsKey("elapsedMs"))
+        assertTrue(result.containsKey("observation"))
         assertTrue(port.nodeRequests.isEmpty())
         val descriptor = descriptors().single { it.name.value == AutomationTools.WAIT }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, result))
@@ -348,13 +311,48 @@ class AutomationToolsTest {
 
     private fun actions(node: JsonObject) = node.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
 
+    @Test fun focusedInputPassesOnlyTextAndNeverResolvesANodeOrSubmits() {
+        completed(execute(AutomationTools.TYPE, args("text" to "你好 world")))
+        assertEquals(listOf("你好 world"), port.typed)
+        val refused =
+            execute(
+                AutomationTools.TYPE,
+                args("text" to "again", "submit" to "true"),
+            ) as ToolExecutorResult.Failed
+        assertTrue(refused.sideEffectFree)
+        assertEquals(1, port.typed.size)
+        assertEquals(0, port.snapshots)
+        assertTrue(port.nodeRequests.isEmpty())
+    }
+
+    @Test fun fieldSelectorMustBeUniqueAndCompleteBeforeDispatch() {
+        val first = successfulSnapshot()
+        val tree = requireNotNull(first.snapshot)
+        val text = requireNotNull(tree.nodes.single().text)
+        val input = JsonObject(target(args("text" to text)) + ("value" to JsonPrimitive("example")))
+        for ((nodes, truncated, code) in listOf(
+            Triple(tree.nodes + tree.nodes.single().copy(token = SECOND_TOKEN), false, "AMBIGUOUS_TARGET"),
+            Triple(tree.nodes, true, "INCOMPLETE_OBSERVATION"),
+            Triple(emptyList(), false, "NO_MATCH"),
+        )) {
+            port.snapshotResult = first.copy(snapshot = tree.copy(nodes = nodes, truncated = truncated))
+            val result = execute(AutomationTools.SET_TEXT, input) as ToolExecutorResult.Failed
+            assertTrue(result.detail.startsWith(code))
+            assertTrue(result.sideEffectFree)
+        }
+        assertTrue(port.nodeRequests.isEmpty())
+        port.snapshotResult = first
+        completed(execute(AutomationTools.SET_TEXT, input))
+        assertEquals(tree.nodes.single().token, port.nodeRequests.single().token)
+    }
+
     @Test
     fun progressContractRemainsAnApprovedExternalActionWithNumericValue() {
-        val descriptor = descriptors().single { it.name.value == AutomationTools.SET_PROGRESS }
+        val descriptor = descriptors().single { it.name.value == AutomationTools.SET_VALUE }
         assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor.operationClass)
         val input =
             buildJsonObject {
-                put("token", JsonPrimitive(TOKEN))
+                put("target", freshTarget().getValue("target"))
                 put("value", JsonPrimitive(25))
             }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, input))
@@ -364,22 +362,16 @@ class AutomationToolsTest {
                 args("token" to TOKEN, "value" to "25"),
             ) is ToolSchemaValidation.Invalid,
         )
-        completed(execute(AutomationTools.SET_PROGRESS, input))
+        completed(execute(AutomationTools.SET_VALUE, input))
         assertEquals(25.0, port.nodeRequests.single().progress)
         assertEquals(AutomationNodeAction.SET_PROGRESS, port.nodeRequests.single().action)
     }
 
     @Test
     fun waitWithoutTargetExplainsHowToObserveTheCurrentScreen() {
-        val input = buildJsonObject { put("timeoutMillis", JsonPrimitive(250)) }
-        val result = completed(execute(AutomationTools.WAIT, input))
-        assertEquals("INVALID_ARGUMENT", result["waitStatus"]?.jsonPrimitive?.content)
-        assertTrue(
-            result
-                .getValue("recoveryHint")
-                .jsonPrimitive.content
-                .contains("mobile_screen"),
-        )
+        val result = execute(AutomationTools.WAIT, args("condition" to "present")) as ToolExecutorResult.Failed
+        assertTrue(result.detail.startsWith("INVALID_CONDITION"))
+        assertEquals(0, port.snapshots)
     }
 
     @Test
@@ -390,11 +382,12 @@ class AutomationToolsTest {
                 pauseReason = AutomationPauseReason.TARGET_CHANGED,
                 targetPackage = "com.other.app",
             )
-        val result = completed(execute(AutomationTools.WAIT, args("text" to "Continue")))
+        val result = received(AutomationTools.WAIT, waitArgs(args("text" to "Continue")))
+        val observation = result.getValue("observation").jsonObject
         assertEquals(1, port.snapshots)
-        assertEquals("com.other.app", result["targetPackage"]?.jsonPrimitive?.content)
-        assertEquals("true", result["requiresAuthorization"]?.jsonPrimitive?.content)
-        assertEquals("TARGET_CHANGED", result["pauseReason"]?.jsonPrimitive?.content)
+        assertEquals("com.other.app", observation["targetPackage"]?.jsonPrimitive?.content)
+        assertEquals("true", observation["requiresAuthorization"]?.jsonPrimitive?.content)
+        assertEquals("TARGET_CHANGED", observation["pauseReason"]?.jsonPrimitive?.content)
         val descriptor = descriptors().single { it.name.value == AutomationTools.WAIT }
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, result))
     }
@@ -408,13 +401,12 @@ class AutomationToolsTest {
                 "mobile_find",
                 "mobile_click",
                 "mobile_long_press",
-                "ui_set_text",
-                "ui_ime_enter",
-                "ui_set_progress",
-                "ui_scroll",
-                "ui_back",
-                "ui_home",
-                "ui_wait",
+                "mobile_type",
+                "mobile_set_text",
+                "mobile_ime_action",
+                "mobile_set_value",
+                "mobile_scroll",
+                "mobile_wait",
             ),
             descriptors.map { it.name.value }.toSet(),
         )
@@ -503,7 +495,7 @@ class AutomationToolsTest {
                     ?.jsonPrimitive
                     ?.content
                     .orEmpty()
-                    .contains("ui_gesture"),
+                    .contains("mobile_click"),
             )
         }
     }
@@ -563,190 +555,43 @@ class AutomationToolsTest {
     }
 
     @Test
-    fun waitResultLimitDoesNotImplyUniqueClickableAncestor() {
-        val result = clickableAncestorSnapshot()
-        val snapshot = requireNotNull(result.snapshot)
-        val parent = snapshot.nodes.first { it.token == PARENT_TOKEN }
-        val child = snapshot.nodes.first { it.token == CHILD_TOKEN }
-        val otherParent = parent.copy(token = SECOND_TOKEN)
-        val otherChild = child.copy(token = TOKEN, parentToken = SECOND_TOKEN)
-        port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = snapshot.nodes + otherParent + otherChild))
-        val output =
-            completed(
-                execute(
-                    AutomationTools.WAIT,
-                    buildJsonObject {
-                        put("text", JsonPrimitive(child.text))
-                        put("maxResults", JsonPrimitive(1))
-                    },
-                ),
-            )
-        assertEquals("2", output.getValue("matchCount").jsonPrimitive.content)
-        assertEquals("true", output.getValue("ambiguous").jsonPrimitive.content)
-        assertEquals("true", output.getValue("queryTruncated").jsonPrimitive.content)
-        assertEquals("false", output.getValue("captureTruncated").jsonPrimitive.content)
-        assertEquals("true", output.getValue("truncated").jsonPrimitive.content)
-        assertEquals(1, output.getValue("nodes").jsonArray.size)
-        assertFalse(output.containsKey("suggestedClickToken"))
-        assertWaitSchema(output)
-        val full = completed(execute(AutomationTools.WAIT, args("text" to requireNotNull(child.text))))
-        assertEquals("false", full.getValue("truncated").jsonPrimitive.content)
-        assertEquals("2", full.getValue("matchCount").jsonPrimitive.content)
-        assertFalse(full.containsKey("suggestedClickToken"))
-        assertWaitSchema(full)
-        assertTrue(port.nodeRequests.isEmpty())
-    }
-
-    @Test
-    fun completeWaitReportsAllMatchesWithoutRecommendingAnAction() {
-        val result = clickableAncestorSnapshot()
-        val snapshot = requireNotNull(result.snapshot)
-        val child = snapshot.nodes.first { it.token == CHILD_TOKEN }
-        port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = snapshot.nodes + child.copy(token = TOKEN)))
-        val output = completed(execute(AutomationTools.WAIT, args("text" to requireNotNull(child.text))))
-        assertEquals("2", output.getValue("matchCount").jsonPrimitive.content)
-        assertEquals("true", output.getValue("ambiguous").jsonPrimitive.content)
-        assertEquals("false", output.getValue("truncated").jsonPrimitive.content)
-        assertFalse(output.containsKey("suggestedClickToken"))
-        assertWaitSchema(output)
-        val substring = args("text" to "weixin", "match" to "contains")
-        for (tool in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val candidates =
-                completed(
-                    execute(
-                        tool,
-                        if (tool ==
-                            AutomationTools.FIND
-                        ) {
-                            selector(substring)
-                        } else {
-                            substring
-                        },
-                    ),
-                )
-            assertEquals(
-                "2",
-                candidates
-                    .getValue(
-                        if (tool ==
-                            AutomationTools.FIND
-                        ) {
-                            "observedMatches"
-                        } else {
-                            "matchCount"
-                        },
-                    ).jsonPrimitive.content,
-            )
-            assertEquals(2, candidates.getValue("nodes").jsonArray.size)
-            assertFalse(candidates.containsKey("suggestedClickToken"))
-            if (tool == AutomationTools.WAIT) assertWaitSchema(candidates)
-        }
-    }
-
-    @Test
-    fun oversizedFindAndWaitCapReturnedNodesAndPreserveMatchCount() {
-        val result = successfulSnapshot()
-        val snapshot = requireNotNull(result.snapshot)
-        val node = snapshot.nodes.single()
-        port.snapshotResult =
-            result.copy(snapshot = snapshot.copy(nodes = (1..62).map { node.copy(token = "%032x".format(it)) }))
-        val input =
-            buildJsonObject {
-                put("text", JsonPrimitive(node.text))
-                put("maxResults", JsonPrimitive(2147483648L))
-            }
-        for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
-            val schema = descriptors().single { it.name.value == name }.inputSchema
-            if (name == AutomationTools.FIND) {
-                val selector = selector(args("text" to requireNotNull(node.text)))
-                val invalid = JsonObject(selector + ("limit" to JsonPrimitive(2147483648L)))
-                assertTrue(ToolSchemaValidator.validate(schema, invalid) is ToolSchemaValidation.Invalid)
-                val output = completed(execute(name, JsonObject(selector + ("limit" to JsonPrimitive(50)))))
-                assertEquals(50, output.getValue("nodes").jsonArray.size)
-                assertEquals("62", output.getValue("observedMatches").jsonPrimitive.content)
-                assertEquals("true", output.getValue("hasMoreResults").jsonPrimitive.content)
-                continue
-            }
-            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input))
-            val output = completed(execute(name, input))
-            assertEquals(50, output.getValue("nodes").jsonArray.size)
-            assertEquals("62", output.getValue("matchCount").jsonPrimitive.content)
-            assertEquals("true", output.getValue("truncated").jsonPrimitive.content)
-        }
-    }
-
-    @Test
-    fun stableWaitReportsDefaultTwentyOfSixtyTwoWithoutIncompleteCapture() {
-        val result = successfulSnapshot()
-        val snapshot = requireNotNull(result.snapshot)
-        port.snapshotResult =
-            result.copy(
-                snapshot =
-                    snapshot.copy(
-                        nodes = (1..62).map { snapshot.nodes.single().copy(token = "%032x".format(it)) },
-                    ),
-            )
-        val output =
-            completed(
-                execute(
-                    AutomationTools.WAIT,
-                    buildJsonObject {
-                        put("condition", JsonPrimitive("stable"))
-                        put("stableMillis", JsonPrimitive(50))
-                    },
-                ),
-            )
-        assertEquals("STABLE", output.getValue("waitStatus").jsonPrimitive.content)
-        assertEquals("62", output.getValue("capturedNodeCount").jsonPrimitive.content)
-        assertEquals("62", output.getValue("matchCount").jsonPrimitive.content)
-        assertEquals("20", output.getValue("returnedNodeCount").jsonPrimitive.content)
-        assertEquals("20", output.getValue("maxResults").jsonPrimitive.content)
-        assertEquals(20, output.getValue("nodes").jsonArray.size)
-        assertEquals("false", output.getValue("captureTruncated").jsonPrimitive.content)
-        assertEquals("true", output.getValue("queryTruncated").jsonPrimitive.content)
-        assertEquals("true", output.getValue("truncated").jsonPrimitive.content)
-        assertWaitSchema(output)
-    }
-
-    @Test
-    fun waitQueryScopeIsIndependentOfCapturedTreeSizeAndCaptureCompleteness() {
-        val result = successfulSnapshot()
-        val snapshot = requireNotNull(result.snapshot)
-        val target = snapshot.nodes.single()
-        for (captureTruncated in listOf(false, true)) {
+    fun waitCountsAllObservedMatchesIndependentlyOfBoundedProjection() {
+        val base = successfulSnapshot()
+        val shot = requireNotNull(base.snapshot)
+        for (truncated in listOf(true, false)) {
             port.snapshotResult =
-                result.copy(
+                base.copy(
                     snapshot =
-                        snapshot.copy(
+                        shot.copy(
                             nodes =
-                                listOf(target) +
-                                    (1..61).map {
-                                        target.copy(token = "%032x".format(it), text = "Other")
-                                    },
-                            truncated = captureTruncated,
+                                (1..62).map {
+                                    shot.nodes.single().copy(token = "%032x".format(it))
+                                },
+                            truncated = truncated,
                         ),
                 )
-            val output = completed(execute(AutomationTools.WAIT, args("text" to "Continue")))
-            assertEquals("FOUND", output.getValue("waitStatus").jsonPrimitive.content)
-            assertEquals("1", output.getValue("matchCount").jsonPrimitive.content)
-            assertEquals("false", output.getValue("queryTruncated").jsonPrimitive.content)
-            assertEquals(captureTruncated.toString(), output.getValue("captureTruncated").jsonPrimitive.content)
-            assertEquals(captureTruncated.toString(), output.getValue("truncated").jsonPrimitive.content)
-            assertFalse(output.containsKey("suggestedClickToken"))
-            assertWaitSchema(output)
+            val result =
+                completed(execute(AutomationTools.WAIT, waitArgs(args("text" to "Cont", "match" to "contains"))))
+            val facts = result.getValue("evidence").jsonObject
+            assertEquals(JsonPrimitive(62), facts["matches"])
+            assertEquals(JsonPrimitive(!truncated), facts["captureComplete"])
+            assertTrue(
+                result
+                    .getValue("observation")
+                    .jsonObject
+                    .getValue("nodes")
+                    .jsonArray.size < 62,
+            )
+            assertWaitSchema(result)
+            val find = selector(args("text" to "Continue"))
+            val found = completed(execute(AutomationTools.FIND, JsonObject(find + ("limit" to JsonPrimitive(50)))))
+            assertEquals(50, found.getValue("nodes").jsonArray.size)
+            assertEquals(JsonPrimitive(62), found["observedMatches"])
+            assertEquals(JsonPrimitive(true), found["hasMoreResults"])
+            val absent = received(AutomationTools.WAIT, waitArgs(args("text" to "Missing"), "absent"))
+            assertEquals(JsonPrimitive(if (truncated) "INCOMPLETE_OBSERVATION" else "ABSENT"), absent["status"])
+            assertWaitSchema(absent)
         }
-    }
-
-    @Test
-    fun absentWaitReportsZeroMatchesWithoutSuggestingAnAction() {
-        port.snapshotResult = successfulSnapshot()
-        val output = completed(execute(AutomationTools.WAIT, args("text" to "Missing", "condition" to "absent")))
-        assertEquals("ABSENT", output.getValue("waitStatus").jsonPrimitive.content)
-        assertEquals("0", output.getValue("matchCount").jsonPrimitive.content)
-        assertEquals("0", output.getValue("returnedNodeCount").jsonPrimitive.content)
-        assertEquals("false", output.getValue("truncated").jsonPrimitive.content)
-        assertFalse(output.containsKey("suggestedClickToken"))
-        assertWaitSchema(output)
     }
 
     private fun assertWaitSchema(output: JsonObject) {
@@ -794,7 +639,19 @@ class AutomationToolsTest {
         port.snapshotResult = successfulSnapshot()
         for (name in listOf(AutomationTools.FIND, AutomationTools.WAIT)) {
             val fields = args("text" to "Continue")
-            val output = completed(execute(name, if (name == AutomationTools.FIND) selector(fields) else fields))
+            val output =
+                completed(
+                    execute(
+                        name,
+                        if (name ==
+                            AutomationTools.FIND
+                        ) {
+                            selector(fields)
+                        } else {
+                            waitArgs(fields)
+                        },
+                    ),
+                )
             if (name ==
                 AutomationTools.FIND
             ) {
@@ -803,6 +660,8 @@ class AutomationToolsTest {
                 assertEquals(
                     TOKEN,
                     output
+                        .getValue("observation")
+                        .jsonObject
                         .singleNode()
                         .getValue("token")
                         .jsonPrimitive.content,
@@ -819,17 +678,19 @@ class AutomationToolsTest {
     fun findPackageGuardChecksTheCurrentObservationExactly() {
         port.snapshotResult = successfulSnapshot()
         val guard = args("package" to "com.example.fixture", "text" to "Continue")
-        val waitGuard = args("packageName" to "com.example.fixture", "text" to "Continue")
+        val waitGuard = waitArgs(guard)
         val descriptors = descriptors().associateBy { it.name.value }
         val findSchema = descriptors.getValue(AutomationTools.FIND).inputSchema
         val waitSchema = descriptors.getValue(AutomationTools.WAIT).inputSchema
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(findSchema, selector(guard)))
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(waitSchema, waitGuard))
         val waited = completed(execute(AutomationTools.WAIT, waitGuard))
-        assertEquals("FOUND", waited.getValue("waitStatus").jsonPrimitive.content)
+        assertEquals("FOUND", waited.getValue("status").jsonPrimitive.content)
         assertEquals(
             TOKEN,
             waited
+                .getValue("observation")
+                .jsonObject
                 .singleNode()
                 .getValue("token")
                 .jsonPrimitive.content,
@@ -864,12 +725,13 @@ class AutomationToolsTest {
                 ) {
                     selector(args("package" to "com.example.fixture", "text" to "Continue"))
                 } else {
-                    args("packageName" to "com.example.fixture", "text" to "Continue")
+                    waitArgs(args("package" to "com.example.fixture", "text" to "Continue"))
                 }
-            val denied = completed(execute(name, guard))
+            val result = received(name, guard)
+            val denied = if (name == AutomationTools.WAIT) result.getValue("observation").jsonObject else result
             assertEquals("TARGET_NOT_ALLOWLISTED", denied.getValue("status").jsonPrimitive.content)
             assertEquals("true", denied.getValue("requiresAuthorization").jsonPrimitive.content)
-            assertTrue(denied.getValue("nodes").jsonArray.isEmpty())
+            assertTrue(denied["nodes"]?.jsonArray.isNullOrEmpty())
             assertFalse(denied.toString().contains("com.example.other"))
         }
     }
@@ -1014,7 +876,7 @@ class AutomationToolsTest {
                 .toString()
                 .contains("observedMatches"),
         )
-        assertTrue(descriptors.getValue(AutomationTools.WAIT).description.contains("captureTruncated"))
+        assertTrue(descriptors.getValue(AutomationTools.WAIT).description.contains("complete observation"))
     }
 
     @Test
@@ -1266,7 +1128,7 @@ class AutomationToolsTest {
         port.snapshotResult = result.copy(snapshot = snapshot.copy(nodes = listOf(node)))
         val refused = execute(AutomationTools.CLICK, target(args("text" to "Continue"))) as ToolExecutorResult.Failed
         assertTrue(refused.detail.startsWith("TARGET_OFFSCREEN:"))
-        assertTrue(refused.detail.contains("ui_scroll"))
+        assertTrue(refused.detail.contains("mobile_scroll"))
         assertTrue(refused.sideEffectFree)
         assertFalse(refused.requiresReview)
         assertTrue(port.nodeRequests.isEmpty())
@@ -1305,24 +1167,12 @@ class AutomationToolsTest {
 
     @Test
     fun imeCapabilityRefusalProjectsRecoveryWithoutAutomaticReplay() {
-        port.actionResult = AutomationActionResult(AutomationActionStatus.IME_ENTER_UNAVAILABLE)
-        val combined =
-            buildJsonObject {
-                put("token", JsonPrimitive(TOKEN))
-                put("text", JsonPrimitive("query"))
-                put("submit", JsonPrimitive(true))
-            }
-        val calls = listOf(AutomationTools.SET_TEXT to combined, AutomationTools.IME_ENTER to args("token" to TOKEN))
-        for ((name, input) in calls) {
-            val failed = execute(name, input) as ToolExecutorResult.Failed
-            assertTrue(failed.sideEffectFree)
-            assertFalse(failed.requiresReview)
-            val facts = listOf("canImeEnter=false", "dispatched neither", "editableValue", "without submit", "verify")
-            for (fact in facts) {
-                assertTrue(failed.detail.contains(fact))
-            }
-        }
-        assertEquals(2, port.nodeRequests.size)
+        port.actionResult = AutomationActionResult(AutomationActionStatus.IME_ACTION_UNAVAILABLE)
+        val failed = execute(AutomationTools.IME_ACTION, freshTarget()) as ToolExecutorResult.Failed
+        assertTrue(failed.sideEffectFree)
+        assertFalse(failed.requiresReview)
+        assertTrue(failed.detail.startsWith("IME_ACTION_UNAVAILABLE"))
+        assertEquals(1, port.nodeRequests.size)
         assertEquals(0, port.snapshots)
     }
 
@@ -1330,45 +1180,31 @@ class AutomationToolsTest {
     fun uncertainPlatformOutcomesNeverAdvertiseSafeTechnicalRetry() {
         for (status in listOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)) {
             port.actionResult = AutomationActionResult(status)
-            for (name in listOf(AutomationTools.CLICK, AutomationTools.BACK, AutomationTools.HOME)) {
-                val result =
-                    execute(
-                        name,
-                        if (name ==
-                            AutomationTools.CLICK
-                        ) {
-                            freshTarget()
-                        } else {
-                            args()
-                        },
-                    ) as ToolExecutorResult.Failed
-                assertTrue(result.detail.startsWith("${status.name}:"))
-                assertTrue("effect is unknown" in result.detail)
-                assertTrue("mobile_screen" in result.detail)
-                assertTrue("Read-only observation:" in result.detail)
-                assertFalse(result.sideEffectFree)
-                assertTrue(result.requiresReview)
-            }
+            val result = execute(AutomationTools.CLICK, freshTarget()) as ToolExecutorResult.Failed
+            assertTrue(result.detail.startsWith("${status.name}:"))
+            assertTrue("effect is unknown" in result.detail)
+            assertTrue("mobile_screen" in result.detail)
+            assertTrue("Read-only observation:" in result.detail)
+            assertFalse(result.sideEffectFree)
+            assertTrue(result.requiresReview)
         }
     }
 
     @Test
     fun setTextAndScrollHaveTypedArgumentsAndNoBlindCoordinates() {
-        execute(AutomationTools.SET_TEXT, args("token" to TOKEN, "text" to "hello"))
-        assertFalse(port.nodeRequests.last().submit)
-        assertEquals("hello", port.nodeRequests.last().text)
-        execute(
-            AutomationTools.SET_TEXT,
-            buildJsonObject {
-                put("token", JsonPrimitive(TOKEN))
-                put("text", JsonPrimitive("query"))
-                put("submit", JsonPrimitive(true))
-            },
+        val fill = JsonObject(freshTarget() + ("value" to JsonPrimitive("")))
+        completed(execute(AutomationTools.SET_TEXT, fill))
+        assertEquals("", port.nodeRequests.single().text)
+        assertTrue(
+            execute(
+                AutomationTools.SET_TEXT,
+                JsonObject(fill + ("submit" to JsonPrimitive(true))),
+            ) is ToolExecutorResult.Failed,
         )
-        assertTrue(port.nodeRequests.last().submit)
-        execute(AutomationTools.IME_ENTER, args("token" to TOKEN))
+        completed(execute(AutomationTools.IME_ACTION, freshTarget()))
         assertEquals(AutomationNodeAction.IME_ENTER, port.nodeRequests.last().action)
-        execute(AutomationTools.SCROLL, args("token" to TOKEN, "direction" to "forward"))
+        port.snapshotResult = scrollPage()
+        execute(AutomationTools.SCROLL, args("direction" to "forward"))
         assertEquals(AutomationNodeAction.SCROLL_FORWARD, port.nodeRequests.last().action)
         assertTrue(
             execute(
@@ -1376,13 +1212,6 @@ class AutomationToolsTest {
                 args("token" to TOKEN, "direction" to "diagonal"),
             ) is ToolExecutorResult.Failed,
         )
-    }
-
-    @Test
-    fun globalActionsRemainExplicitAndBounded() {
-        execute(AutomationTools.BACK, buildJsonObject {})
-        execute(AutomationTools.HOME, buildJsonObject {})
-        assertEquals(listOf(AutomationGlobalAction.BACK, AutomationGlobalAction.HOME), port.globalRequests)
     }
 
     @Test fun scrollSchemaOnlyAdmitsDirectionsTheExecutorImplements() {
@@ -1395,7 +1224,6 @@ class AutomationToolsTest {
                 ToolSchemaValidator.validate(
                     schema,
                     args(
-                        "token" to TOKEN,
                         "direction" to it,
                     ),
                 ),
@@ -1405,7 +1233,7 @@ class AutomationToolsTest {
             assertTrue(
                 ToolSchemaValidator.validate(
                     schema,
-                    args("token" to TOKEN, "direction" to it),
+                    args("direction" to it),
                 ) is ToolSchemaValidation.Invalid,
             )
         }
@@ -1422,12 +1250,123 @@ class AutomationToolsTest {
             ),
             direction["enum"],
         )
-        execute(AutomationTools.SCROLL, args("token" to TOKEN, "direction" to "backward"))
+        port.snapshotResult = scrollPage()
+        execute(AutomationTools.SCROLL, args("direction" to "backward"))
         assertEquals(AutomationNodeAction.SCROLL_BACKWARD, port.nodeRequests.last().action)
-        execute(AutomationTools.SCROLL, args("token" to TOKEN, "direction" to "down"))
+        execute(AutomationTools.SCROLL, args("direction" to "down"))
         assertEquals(AutomationNodeAction.SCROLL_DOWN, port.nodeRequests.last().action)
-        execute(AutomationTools.SCROLL, args("token" to TOKEN, "direction" to "left"))
+        execute(AutomationTools.SCROLL, args("direction" to "left"))
         assertEquals(AutomationNodeAction.SCROLL_LEFT, port.nodeRequests.last().action)
+    }
+
+    private fun scrollPage(
+        label: String = "First",
+        directions: Set<AutomationScrollDirection> = AutomationScrollDirection.entries.toSet(),
+    ): AutomationSnapshotResult {
+        val base = successfulSnapshot()
+        val shot = requireNotNull(base.snapshot)
+        val container = shot.nodes.single().copy(text = null, scrollable = true, scrollDirections = directions)
+        val child =
+            container.copy(
+                token = CHILD_TOKEN,
+                parentToken = container.token,
+                depth = 1,
+                scrollable = false,
+                text = label,
+            )
+        return base.copy(snapshot = shot.copy(nodes = listOf(container, child)))
+    }
+
+    @Test fun scrollUntilStopsWithObservedFactsAndNoBlindReplay() {
+        val input = JsonObject(args("direction" to "down") + ("until" to args("text" to "Last")))
+
+        fun check(
+            expected: String,
+            steps: Int,
+            vararg pages: AutomationSnapshotResult,
+            request: JsonObject = input,
+        ) {
+            port.nodeRequests.clear()
+            port.snapshotResults.addAll(pages.toList())
+            val result = received(AutomationTools.SCROLL, request)
+            assertEquals(expected, (result["stopReason"] ?: result.getValue("status")).jsonPrimitive.content)
+            assertEquals(
+                steps,
+                result
+                    .getValue("steps")
+                    .jsonPrimitive.content
+                    .toInt(),
+            )
+            assertEquals(steps, port.nodeRequests.size)
+            assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(MobileScroll.output(), result))
+            if (expected == "target_found") assertTrue(result.getValue("candidates").jsonArray.isNotEmpty())
+        }
+        check("target_found", 0, scrollPage("Last"))
+        check("target_found", 1, scrollPage(), scrollPage("Last"))
+        check("no_progress", 1, scrollPage(), scrollPage())
+        check("edge_reached", 1, scrollPage(), scrollPage("Middle", emptySet()))
+        check(
+            "limit_reached",
+            1,
+            scrollPage(),
+            scrollPage("Middle"),
+            request =
+                JsonObject(input + ("maxSteps" to JsonPrimitive(1))),
+        )
+        check("DIRECTION_UNAVAILABLE", 0, scrollPage(directions = emptySet()))
+        val first = scrollPage()
+        val shot = requireNotNull(first.snapshot)
+        check("INCOMPLETE_OBSERVATION", 0, first.copy(snapshot = shot.copy(truncated = true)))
+        check(
+            "AMBIGUOUS_TARGET",
+            0,
+            first.copy(
+                snapshot =
+                    shot.copy(
+                        nodes =
+                            shot.nodes + shot.nodes.first().copy(token = SECOND_TOKEN),
+                    ),
+            ),
+        )
+        check("TARGET_CHANGED", 1, first, first.copy(snapshot = shot.copy(windowId = shot.windowId + 1)))
+        check("step_completed", 1, first, request = args("direction" to "down"))
+    }
+
+    @Test fun scrollPinsContainerAndKeepsPartialCancellationAndUnknownDispatchDistinct() {
+        val page = scrollPage()
+        val shot = requireNotNull(page.snapshot)
+        val row = shot.nodes.first()
+        val other = row.copy(token = SECOND_TOKEN, viewId = "side")
+        port.snapshotResult = page.copy(snapshot = shot.copy(nodes = shot.nodes + other))
+        val selection = received(AutomationTools.SCROLL, args("direction" to "down"))
+        val ref =
+            selection
+                .getValue("candidates")
+                .jsonArray
+                .last()
+                .jsonObject
+                .getValue("ref")
+        val explicit = JsonObject(args("direction" to "down") + ("container" to buildJsonObject { put("ref", ref) }))
+        assertEquals(JsonPrimitive("step_completed"), received(AutomationTools.SCROLL, explicit)["stopReason"])
+        assertEquals(SECOND_TOKEN, port.nodeRequests.single().token)
+        port.nodeRequests.clear()
+        port.snapshotResult = page
+        val until = JsonObject(args("direction" to "down") + ("until" to args("text" to "Later")))
+        val cancel =
+            object : CancelSignal {
+                override fun isCancelled() = port.nodeRequests.isNotEmpty()
+            }
+        val stopped = execute(AutomationTools.SCROLL, until, cancel) as ToolExecutorResult.CancelledWithEffectTruth
+        assertTrue(stopped.detail.contains("steps=1"))
+        assertTrue(stopped.detail.contains("effect=partial"))
+        assertFalse(stopped.sideEffectFree)
+        assertFalse(stopped.requiresReview)
+        port.nodeRequests.clear()
+        port.actionResult = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        val unknown = execute(AutomationTools.SCROLL, until) as ToolExecutorResult.Failed
+        assertTrue(unknown.requiresReview)
+        assertTrue(unknown.detail.contains("steps=0"))
+        assertEquals(1, port.nodeRequests.size)
     }
 
     private fun execute(
@@ -1643,6 +1582,13 @@ private class FakeAutomationPort : AutomationToolPort {
     var snapshotResult = AutomationSnapshotResult(AutomationSnapshotStatus.NO_ACTIVE_SESSION)
     val snapshotResults = ArrayDeque<AutomationSnapshotResult>()
     var actionResult = AutomationActionResult(AutomationActionStatus.SUCCEEDED)
+    val typed = mutableListOf<String>()
+
+    override fun typeText(text: String): AutomationActionResult {
+        typed += text
+        return actionResult
+    }
+
     val nodeRequests = mutableListOf<AutomationNodeActionRequest>()
     val globalRequests = mutableListOf<AutomationGlobalAction>()
 

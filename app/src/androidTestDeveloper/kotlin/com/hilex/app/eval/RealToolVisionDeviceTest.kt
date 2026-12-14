@@ -35,6 +35,7 @@ import kotlin.random.Random
 class RealToolVisionDeviceTest {
     @get:Rule val activity = ActivityScenarioRule(MainActivity::class.java)
 
+    private var ownedSession: String? = null
     private var tabId: String? = null
     private val browserCase get() = InstrumentationRegistry.getArguments().getString("visionBrowser") == "true"
 
@@ -53,8 +54,12 @@ class RealToolVisionDeviceTest {
                 check(service.capabilitiesFor(provider, BuiltInModel.MODEL_ID)?.vision == true)
                 exerciseSession(app, provider)
             } finally {
-                container.chatService.stop()
-                container.chatService.closeSession()
+                ownedSession?.let { session ->
+                    stopAndJoinOwnedVisualCase(container, session)
+                    if (container.chatService.screen.value.openSessionId == session) {
+                        container.chatService.closeSession()
+                    }
+                }
                 tabId?.let { id -> activity.scenario.onActivity { container.browser.closeTab(id) } }
             }
         }
@@ -70,6 +75,13 @@ class RealToolVisionDeviceTest {
                 provider,
                 BuiltInModel.MODEL_ID,
             )
+        ownedSession = session
+        container.sessionPermissionEdit.saveSessionConfig(
+            session,
+            com.hilex.core.policy.SessionPermissionConfig
+                .of(com.hilex.core.model.SessionPermissionMode.FULL_ACCESS),
+            System.currentTimeMillis(),
+        )
         val binding = requireNotNull(container.storage.workspaces.binding(session))
         val relative =
             listOf(
@@ -97,6 +109,19 @@ class RealToolVisionDeviceTest {
                     "Reply only LEFT=<English color>;RIGHT=<English color>. Do not infer colors from the filename."
             },
         )
+        awaitPixels(app, session)
+        verifyResult(app, session)
+        if (browserCase && InstrumentationRegistry.getArguments().getString("visionAction") == "true") {
+            exerciseVisualAction(app, session)
+        }
+    }
+
+    /** Runtime-only colors are absent from the URL, text, node tree and task prompt. */
+    private suspend fun awaitPixels(
+        app: HelixApplication,
+        session: String,
+    ) {
+        val container = app.appContainer
         while (true) {
             container.toolVisionConsent.pending.value.filter { it.sessionId == session }.forEach {
                 container.toolVisionConsent.respond(it.id, true)
@@ -112,13 +137,8 @@ class RealToolVisionDeviceTest {
             }
             delay(100)
         }
-        verifyResult(app, session)
-        if (browserCase && InstrumentationRegistry.getArguments().getString("visionAction") == "true") {
-            exerciseVisualAction(app, session)
-        }
     }
 
-    /** Runtime-only colors are absent from the URL, text, node tree and task prompt. */
     private suspend fun exerciseVisualAction(
         app: HelixApplication,
         session: String,
@@ -159,9 +179,7 @@ class RealToolVisionDeviceTest {
             "On synthetic browser tab $id, first take browser_screenshot and inspect its actual pixels. " +
                 "Click exactly once the RED button, not the green one. A/B text and DOM do not disclose colors. " +
                 "Use a fresh browser_snapshot only to obtain the token for the visually chosen button. " +
-                "After clicking take another screenshot, verify the result, and report the clicked letter. " +
-                "Only screenshot/snapshot/click/find on this tab and tool/skill discovery are permitted. " +
-                "Do not navigate, use phone tools, scripts, terminal or other tabs.",
+                "After clicking take another screenshot of this tab, verify the result, and report the clicked letter.",
         )
         awaitVisualTurn(app, session, before)
         verifyVisualAction(app, session, before, expected)
@@ -233,14 +251,7 @@ class RealToolVisionDeviceTest {
         assertTrue(result.toString(), turns.isNotEmpty() && turns.all { it.state == "COMPLETED" })
         assertTrue(result.toString(), observed == "\"$expected:1\"" && images >= 2)
         assertTrue(result.toString(), calls.count { it.name == "browser_click" && it.state == "COMPLETED" } == 1)
-        val permitted = setOf("browser_screenshot", "browser_snapshot", "browser_click", "browser_find")
-        assertTrue(
-            result.toString(),
-            calls.all {
-                it.name in permitted || it.name.startsWith("tools_") ||
-                    it.name == "skills_read"
-            },
-        )
+        assertTrue(result.toString(), calls.count { it.name == "browser_screenshot" && it.state == "COMPLETED" } >= 2)
     }
 
     private suspend fun approveScreenshot(

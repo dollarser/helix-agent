@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.hilex.app.HelixApplication
 import com.hilex.app.eval.MobileUseEvaluationSelection
 import com.hilex.app.eval.OwnedAccessibilityBackend
+import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
 
 class MobileUseUnknownTurnDeviceTest : MobileUseUnknownTurnContract() {
     override suspend fun withMobileUse(
@@ -19,7 +20,8 @@ class MobileUseUnknownTurnDeviceTest : MobileUseUnknownTurnContract() {
                 service.setEnabled(record.id, true)
                 MobileUseEvaluationSelection(app).use { selection ->
                     selection.useMainDisplay()
-                    check(selection.select(session, setOf(app.packageName), wholePhone = false))
+                    check(selection.select(session, emptySet(), wholePhone = true))
+                    check(AutomationPermissionCenter(app).conversationGrant(session)?.scope?.allApplications == true)
                     check(service.catalog.selectionId(session, "mobile-use") != null)
                     block()
                 }

@@ -25,7 +25,24 @@ internal class AutomationBackgroundBackend(
         allowed: () -> Boolean,
     ): AutomationDeviceReply {
         preflightRefusal()?.let { return AutomationDeviceReply(it.name, action = AutomationActionResult(it)) }
-        return requireNotNull(shell).device(request.copy(background = route), allowed)
+        val reply = requireNotNull(shell).device(request.copy(background = route), allowed)
+        // These identity/binding checks run before any transaction carrying the launch request.
+        return if (request.operation == AutomationDeviceOperation.LAUNCH &&
+            reply.status in
+            setOf(
+                "ADB_HELPER_UNAVAILABLE",
+                "ROOT_UNAVAILABLE",
+                "ROOT_IDENTITY_UNAVAILABLE",
+                "SHIZUKU_USER_SERVICE_UNAVAILABLE",
+            )
+        ) {
+            AutomationDeviceReply(
+                reply.status,
+                action = AutomationActionResult(AutomationActionStatus.BACKGROUND_BACKEND_UNAVAILABLE),
+            )
+        } else {
+            reply
+        }
     }
 
     fun preflightRefusal(): AutomationActionStatus? {

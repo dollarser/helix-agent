@@ -103,7 +103,10 @@ class MobileUsePresentedExecutorTest {
     }
 
     private fun assertWaitSource(source: String) {
-        val result = executor.execute(call.copy(toolName = "ui_wait")) as ToolExecutorResult.CancelledWithEffectTruth
+        val result =
+            executor.execute(
+                call.copy(toolName = "mobile_wait"),
+            ) as ToolExecutorResult.CancelledWithEffectTruth
         assertEquals(source, requireNotNull(result.auditDetail).getValue("cancelSource").jsonPrimitive.content)
         assertEquals(0, calls)
     }
@@ -138,7 +141,7 @@ class MobileUsePresentedExecutorTest {
     }
 
     @Test fun registeredObservationsKeepControlsAndPreserveTakeoverCancellation() {
-        for (name in listOf("mobile_screen", "mobile_find", "ui_wait", "ui_apps")) {
+        for (name in listOf("mobile_screen", "mobile_find", "mobile_wait", "mobile_apps")) {
             assertTrue(retainsMobileUseOverlay(name, call.args))
         }
         assertFalse(
@@ -151,10 +154,12 @@ class MobileUsePresentedExecutorTest {
         )
         for (name in listOf(
             "mobile_capture_series",
-            "ui_gesture",
+            "mobile_gesture",
+            "mobile_swipe",
             "mobile_click",
-            "ui_set_text",
-            "ui_launch",
+            "mobile_set_text",
+            "mobile_type",
+            "mobile_launch",
             "future.read",
         )) {
             assertFalse(retainsMobileUseOverlay(name, call.args))

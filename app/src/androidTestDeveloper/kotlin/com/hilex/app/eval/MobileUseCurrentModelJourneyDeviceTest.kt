@@ -325,7 +325,20 @@ class MobileUseCurrentModelJourneyDeviceTest {
     ) {
         val c = app.appContainer
         val calls = c.storage.toolCalls.listByTurn(turnId)
-        val inputs = setOf("ui_launch", "ui_set_text", "ui_scroll", "mobile_click", "ui_gesture")
+        val inputs =
+            setOf(
+                "mobile_launch",
+                "mobile_set_text",
+                "mobile_type",
+                "mobile_scroll",
+                "mobile_click",
+                "mobile_gesture",
+                "mobile_swipe",
+                "mobile_long_press",
+                "mobile_ime_action",
+                "mobile_set_value",
+                "mobile_system",
+            )
         val actedAt = calls.indexOfLast { it.name in inputs }
         check(actedAt >= 0)
         // A post-action observation in the final input receipt is already visible to the model.
@@ -337,7 +350,7 @@ class MobileUseCurrentModelJourneyDeviceTest {
                 val snapshot =
                     when (call.name) {
                         "mobile_screen" -> JSONObject(content)
-                        in inputs, "ui_wait" -> JSONObject(content).optJSONObject("observation")
+                        in inputs, "mobile_wait" -> JSONObject(content).optJSONObject("observation")
                         else -> null
                     }
                 showsCompletedBackgroundTarget(snapshot)
@@ -350,7 +363,9 @@ class MobileUseCurrentModelJourneyDeviceTest {
         val nodes = snapshot?.optJSONArray("nodes") ?: return false
         val observed = (0 until nodes.length()).map(nodes::getJSONObject)
         return observed.any { it.optString("text") == "BACKGROUND_COUNT:1" } &&
-            observed.any { it.optBoolean("editable") && it.optString("text") == "你好 Helix" }
+            observed.any {
+                it.optJSONObject("state")?.optBoolean("editable") == true && it.optString("text") == "你好 Helix"
+            }
     }
 
     private fun saveJourney(

@@ -25,9 +25,15 @@ class MobileUseEvaluationSelection(
         packages: Set<String>,
         wholePhone: Boolean,
     ): Boolean {
-        config.configureGlobal(packages, wholePhone)
+        val prepared = config.configureGlobal(packages, wholePhone)
         if (record.id !in catalog.selected(session)) selected.add(session)
         catalog.select(session, record.id, true)
+        val grant = checkNotNull(config.find(session)) { "Mobile Use is not selected for the evaluation session" }
+        check(
+            grant.scope.allApplications == wholePhone &&
+                grant.scope.allowedPackages == prepared.scope.allowedPackages,
+        )
+        check(grant.shareScreens && grant.backgroundDisplay == prepared.backgroundDisplay)
         return true
     }
 

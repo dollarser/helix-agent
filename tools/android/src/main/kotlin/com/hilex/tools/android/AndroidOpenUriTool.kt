@@ -34,7 +34,7 @@ object AndroidOpenUriTool {
                     "matter. A homepage may open in a browser. opened only means launch accepted; observe the actual " +
                     "app/page before claiming success. On main_display ask the user to take over. " +
                     "To open an installed app itself, use available authorized " +
-                    "ui_apps then ui_launch. Only opens the link; no navigation or follow-on app control. " +
+                    "mobile_apps then mobile_launch. Only opens the link; no navigation or follow-on app control. " +
                     "Prefer known links over browser typing. Never invent download URLs; prefer an installed app " +
                     "store, otherwise verify the official download URL with fetch/browser first. If unknown-source " +
                     "permission blocks installation, retain the verified APK and use device_open_settings for the " +

@@ -5,6 +5,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.SharedMemory
 import com.hilex.core.model.VisionLimits
+import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceOperation
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceRequest
@@ -83,12 +84,7 @@ internal class PrivilegedDeviceService(
             }
         image.use {
             // Post-action cancellation cannot turn an uncertain input prefix into a clean refusal.
-            val published =
-                if (!request.operation.hasEffect() && !allowed()) {
-                    "AUTHORIZATION_CHANGED"
-                } else {
-                    status
-                }
+            val published = publicationStatus(request, status)
             reply.writeNoException()
             reply.writeString(published)
             PrivilegedDeviceParcel.writeTarget(reply, if (published == status) responseTarget else null)
@@ -97,8 +93,16 @@ internal class PrivilegedDeviceService(
             navigation?.let { reply.writeNavigationReceipt(it) }
             gestureReply?.writeReason(reply)
             if (request.nodeAction?.action == AutomationNodeAction.CLICK) reply.writeString(semanticReply?.diagnostic)
+            if (published == AutomationActionStatus.SUCCEEDED.name) {
+                reply.writeFieldReceipt(request.nodeAction?.action, semanticReply?.receipt)
+            }
         }
     }
+
+    private fun publicationStatus(
+        request: AutomationDeviceRequest,
+        status: String,
+    ): String = if (!request.operation.hasEffect() && !allowed()) "AUTHORIZATION_CHANGED" else status
 
     private fun globalAction(
         request: AutomationDeviceRequest,
@@ -141,6 +145,7 @@ internal class PrivilegedDeviceService(
         val status: String,
         val snapshot: AutomationSnapshotResult? = null,
         val diagnostic: String? = null,
+        val receipt: AutomationActionResult? = null,
     )
 
     private fun changed(stage: PrivilegedClickStage): SemanticReply =
@@ -197,14 +202,15 @@ internal class PrivilegedDeviceService(
                 )
             }
         if (!permitted) return changed(PrivilegedClickStage.CLICK_ANCHOR)
-        val status = engine.action(screen.freshRoot(), action, ::allowed).status
+        val receipt = engine.action(screen.freshRoot(), action, ::allowed)
+        val status = receipt.status
         val reason =
             when (status) {
                 AutomationActionStatus.TARGET_CHANGED -> PrivilegedClickStage.DISPATCH_WINDOW
                 AutomationActionStatus.STALE_TOKEN -> PrivilegedClickStage.DISPATCH_STALE_TOKEN
                 else -> null
             }
-        return SemanticReply(status.name, diagnostic = reason?.name)
+        return SemanticReply(status.name, diagnostic = reason?.name, receipt = receipt)
     }
 
     private fun allowed(): Boolean = ShizukuExecutionGuard.check(guard)
@@ -325,4 +331,35 @@ private class BoundedCaptureOutput(
 private fun Parcel.writeNavigationReceipt(receipt: ExternalNavigationReceipt) {
     writeInt(receipt.requestedDisplayId)
     writeInt(receipt.observedDisplayId ?: -1)
+}
+
+private fun Parcel.writeFieldReceipt(
+    action: AutomationNodeAction?,
+    receipt: AutomationActionResult?,
+) {
+    when (action) {
+        AutomationNodeAction.SET_TEXT -> {
+            writeInt(
+                when (receipt?.valueMatches) {
+                    true -> 1
+                    false -> 0
+                    null -> -1
+                },
+            )
+        }
+
+        AutomationNodeAction.SET_PROGRESS -> {
+            val range = receipt?.observedRange
+            writeInt(if (range == null) 0 else 1)
+            range?.let {
+                writeFloat(it.min)
+                writeFloat(it.max)
+                writeFloat(it.current)
+            }
+        }
+
+        else -> {
+            Unit
+        }
+    }
 }

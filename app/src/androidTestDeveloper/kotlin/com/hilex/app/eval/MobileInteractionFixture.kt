@@ -7,10 +7,8 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.extensions.mobileuse.automation.AutomationPermissionCenter
-import com.hilex.extensions.mobileuse.automation.AutomationPoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 internal class MobileInteractionFixture {
@@ -27,8 +25,9 @@ internal class MobileInteractionFixture {
                 .putExtra("launchId", id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
-        await("fixture first draw and scheduled content") {
-            number("launchId").toInt() == id && number("cx") > 0 && number("ticks") > 0 && number("bx") > 0
+        await("fixture window focus, first draw and scheduled content") {
+            number("launchId").toInt() == id && number("focused") == 1.0 &&
+                number("cx") > 0 && number("ticks") > 0 && number("bx") > 0
         }
     }
 
@@ -44,16 +43,12 @@ internal class MobileInteractionFixture {
         context.contentResolver.call(uri, name, null, null)
     }
 
-    fun center() = AutomationPoint(number("cx").toFloat(), number("cy").toFloat())
-
     fun point(
         x: String,
         y: String,
     ) = "{\"x\":${number(x)},\"y\":${number(y)}}"
 
     fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
-
-    fun frame(token: String) = JsonObject(mapOf("frame" to JsonPrimitive(token)))
 
     fun await(
         label: String,

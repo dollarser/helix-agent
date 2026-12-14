@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -133,23 +134,15 @@ class CurrentScreenGestureDeviceTest {
             println("OBSERVED_DEVICE=$device")
             val capture = dispatch("mobile_screen", buildJsonObject { put("view", "image") })
             assertTrue("$capture", capture is ToolDispatchOutcome.Succeeded)
-            val capturedFrame =
-                Json
-                    .parseToJsonElement((capture as ToolDispatchOutcome.Succeeded).result.payload)
-                    .jsonObject
-                    .getValue("frame")
-                    .jsonPrimitive.content
             val gesture =
                 dispatch(
-                    "ui_gesture",
-                    Json
-                        .parseToJsonElement(
-                            """{"frame":"$capturedFrame","coordinateSpace":"screen","strokes":[
-                                {"points":[{"x":$x,"y":$y}],"durationMillis":100}]}""",
-                        ).jsonObject,
+                    "mobile_click",
+                    Json.parseToJsonElement("""{"target":{"point":{"x":$x,"y":$y}}}""").jsonObject,
                 )
             println("OBSERVED_GESTURE=$gesture")
             assertTrue("$gesture", gesture is ToolDispatchOutcome.Succeeded)
+            val action = Json.parseToJsonElement((gesture as ToolDispatchOutcome.Succeeded).result.payload).jsonObject
+            assertEquals("sent", action["dispatch"]?.jsonPrimitive?.content)
         } finally {
             com.hilex.app.eval
                 .deselectMobileUseForTest(session)

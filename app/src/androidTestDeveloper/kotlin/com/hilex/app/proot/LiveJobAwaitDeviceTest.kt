@@ -110,23 +110,19 @@ class LiveJobAwaitDeviceTest {
                 )
                 val discovery =
                     if (args.getString("liveDiscoveryExplicit") == "true") {
-                        "First call tools_search with query='linux job time await', limit=8. " +
-                            "Use only returned schemas on the next request. " +
-                            "Each successful search REPLACES the discovery window; " +
-                            "do not run separate exact searches in parallel. "
+                        "Use tool discovery to find the Linux job tools. "
                     } else {
                         ""
                     }
                 val manualInstruction =
-                    "Only use tools_search, bash, time_now, jobs_await " +
-                        "and code_linux_job_collect. Start exactly ONE Linux Job with script " +
+                    "Start exactly ONE Linux Job with script " +
                         "`sleep 2; printf $marker > result.txt`, run_in_background=true, " +
                         "leaseSeconds=20 and artifacts=[\"result.txt\"]." +
                         "  Read the time, await the ORIGINAL handle, " +
                         "collect the original result, then reply DONE. Never repeat the script. " +
-                        "A start acceptance is not completion. Do not use other tools."
+                        "Confirm that the original job completed."
                 val autoInstruction =
-                    "Only use tools_search and bash. Start exactly ONE Linux Job " +
+                    "Start exactly ONE Linux Job " +
                         "with script `sleep 2; printf $marker > result.txt`, run_in_background=true, " +
                         "leaseSeconds=20, waitMode=AUTO, waitMillis=15000 and artifacts=[\"result.txt\"]. " +
                         "When executionComplete is true, use that original completed result and reply DONE. " +

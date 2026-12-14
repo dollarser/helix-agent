@@ -12,11 +12,14 @@ class ToolPurposeTest {
     }
 
     @Test fun mobileActionsDescribeTheActualStepWithoutShowingInputPayloads() {
-        assertEquals(ConversationR.string.tool_purpose_launch, ToolPurpose.actionRes("ui_launch"))
+        assertEquals(ConversationR.string.tool_purpose_launch, ToolPurpose.actionRes("mobile_launch"))
         assertEquals(ConversationR.string.tool_purpose_snapshot, ToolPurpose.actionRes("mobile_screen"))
         assertEquals(ConversationR.string.tool_purpose_click, ToolPurpose.actionRes("mobile_click"))
-        assertEquals(ConversationR.string.tool_purpose_input, ToolPurpose.actionRes("ui_set_text"))
-        assertEquals(ConversationR.string.tool_purpose_back, ToolPurpose.actionRes("ui_back"))
+        assertEquals(ConversationR.string.tool_purpose_input, ToolPurpose.actionRes("mobile_set_text"))
+        assertEquals(
+            ConversationR.string.tool_purpose_back,
+            ToolPurpose.actionRes("mobile_system", """{"action":"back"}"""),
+        )
         assertEquals(ConversationR.string.tool_purpose_open_link, ToolPurpose.actionRes("device_open_url"))
         assertEquals(ConversationR.string.tool_purpose_execute, ToolPurpose.actionRes("ui_future_action"))
         assertEquals(ConversationR.string.tool_purpose_execute, ToolPurpose.actionRes("custom_operation"))

@@ -124,9 +124,9 @@ class RegisteredToolModelSchemaDeviceTest {
         names(
             """
             bash code_linux_job_status code_linux_job_cancel code_linux_job_collect code_linux_job_read_log
-            jobs_await skills_run ui_apps ui_launch mobile_screen mobile_find mobile_click
-            mobile_long_press ui_set_text ui_ime_enter ui_set_progress ui_scroll ui_back ui_home ui_wait ui_system
-            ui_gesture mobile_capture_series root_status root_file_read root_package_info root_process_list
+            jobs_await skills_run mobile_apps mobile_launch mobile_screen mobile_find mobile_click
+            mobile_long_press mobile_set_text mobile_ime_action mobile_set_value mobile_scroll mobile_swipe mobile_type mobile_wait mobile_system
+            mobile_gesture mobile_capture_series root_status root_file_read root_package_info root_process_list
             root_log_read
             """,
         )

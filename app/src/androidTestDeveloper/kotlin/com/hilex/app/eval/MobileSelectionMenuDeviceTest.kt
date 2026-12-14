@@ -36,7 +36,7 @@ class MobileSelectionMenuDeviceTest {
         }
         val report = JSONObject()
         try {
-            MobileInteractionSession(app, setOf("com.google.android.documentsui")).use { session ->
+            MobileInteractionSession(app).use { session ->
                 prepareFolder()
                 session.output("mobile_screen", buildJsonObject { put("view", "summary") })
                 SystemClock.sleep(1000)
@@ -52,12 +52,13 @@ class MobileSelectionMenuDeviceTest {
                             } ==
                             true
                     }
-                val token = label.getValue("ref").jsonPrimitive.content
+                val ref = label.getValue("ref").jsonPrimitive.content
                 val action =
                     session.output(
                         "mobile_long_press",
-                        fixture.json("""{"target":{"ref":"$token"}}"""),
+                        fixture.json("""{"target":{"ref":"$ref"}}"""),
                     )
+                assertEquals("sent", action.getValue("dispatch").jsonPrimitive.content)
                 report.put("longClick", JSONObject(action.toString()))
                 SystemClock.sleep(1000)
                 report.put("rawSelected", inspect())
@@ -99,13 +100,15 @@ class MobileSelectionMenuDeviceTest {
                         .any { it.jsonPrimitive.content == "1 selected" }
                 } == true
             }
-        val token = menu.getValue("ref").jsonPrimitive.content
-        val action = session.output("mobile_click", fixture.json("""{"target":{"ref":"$token"}}"""))
+        val ref = menu.getValue("ref").jsonPrimitive.content
+        val action = session.output("mobile_click", fixture.json("""{"target":{"ref":"$ref"}}"""))
+        assertEquals("sent", action.getValue("dispatch").jsonPrimitive.content)
         report.put("menuClick", JSONObject(action.toString()))
-        val expected = """{"condition":"present","text":"Move to","match":"contains","timeoutMillis":3000}"""
-        val wait = session.output("ui_wait", fixture.json(expected))
+        val expected = """{"condition":"present","selector":{"text":"Move to","match":"contains"},"timeoutMs":3000}"""
+        val wait = session.output("mobile_wait", fixture.json(expected))
         report.put("menu", JSONObject(session.output("mobile_screen").toString()))
         report.put("wait", JSONObject(wait.toString()))
+        assertEquals("present", wait.getValue("condition").jsonPrimitive.content)
         assertEquals("FOUND", wait.getValue("status").jsonPrimitive.content)
         assertTrue(
             report

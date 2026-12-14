@@ -18,7 +18,7 @@ class AutomationPrivilegedNavigationTest {
     private val call =
         ExecutableToolCall(
             "call",
-            "ui_launch",
+            "mobile_launch",
             "1",
             JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,
@@ -45,6 +45,39 @@ class AutomationPrivilegedNavigationTest {
         )
         assertEquals(listOf(AutomationDeviceOperation.LAUNCH), backend.calls)
         assertEquals(2, invalidations)
+    }
+
+    @Test fun fallbackRequiresAnUndispatchedRouteRefusal() {
+        val safe =
+            setOf(
+                AutomationActionStatus.BACKGROUND_DISPLAY_UNAVAILABLE,
+                AutomationActionStatus.BACKGROUND_BACKEND_UNAVAILABLE,
+                AutomationActionStatus.BACKGROUND_DISPLAY_STALE,
+                AutomationActionStatus.BACKGROUND_ANDROID_UNSUPPORTED,
+            )
+        assertEquals(safe, AutomationActionStatus.entries.filter { it.permitsDefaultLaunch() }.toSet())
+    }
+
+    @Test fun replacementTurnOrExpiredGrantCannotUseADisplayFailureToLaunch() {
+        val routed = AutomationActionResult(AutomationActionStatus.BACKGROUND_DISPLAY_STALE)
+        var activeTurn = "replacement"
+        var launches = 0
+
+        fun fallback() =
+            defaultLaunchAfterRouteRefusal(routed, true, { activeTurn == call.turnId && !revoked }) { allowed ->
+                performPlatformAutomationAction(allowed) {
+                    launches++
+                    true
+                }
+            }
+        assertEquals(AutomationActionStatus.NO_ACTIVE_SESSION, fallback().status)
+        activeTurn = requireNotNull(call.turnId)
+        revoked = true
+        assertEquals(AutomationActionStatus.NO_ACTIVE_SESSION, fallback().status)
+        assertEquals(0, launches)
+        revoked = false
+        assertEquals(AutomationActionStatus.SUCCEEDED, fallback().status)
+        assertEquals(1, launches)
     }
 
     @Test fun revocationDuringReadPreventsNavigationAndReleasesPhysicalCapacity() {

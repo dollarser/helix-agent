@@ -14,7 +14,13 @@ internal object GuardUiGeometry {
         bounds: Rect,
     ): Boolean {
         if (bounds.isEmpty) return false
-        val strokes = input["strokes"]?.jsonArray.orEmpty()
+        val gesture = input["gesture"] as? JsonObject
+        val strokes =
+            gesture
+                ?.takeIf { it["kind"]?.jsonPrimitive?.content == "paths" }
+                ?.get("strokes")
+                ?.jsonArray
+                .orEmpty()
         return strokes.isNotEmpty() &&
             strokes.all { stroke ->
                 val points = stroke.jsonObject["points"]?.jsonArray.orEmpty()

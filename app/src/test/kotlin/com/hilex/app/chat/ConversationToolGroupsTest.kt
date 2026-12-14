@@ -75,7 +75,7 @@ class ConversationToolGroupsTest {
                 it.copy(
                     value =
                         it.value.copy(
-                            toolName = "ui_scroll",
+                            toolName = "mobile_scroll",
                             resultSummary = """{"observationStatus":"UNSETTLED"}""",
                         ),
                 )

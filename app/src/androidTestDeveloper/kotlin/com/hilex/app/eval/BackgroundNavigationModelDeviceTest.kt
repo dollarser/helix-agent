@@ -136,12 +136,16 @@ class BackgroundNavigationModelDeviceTest {
         val backend = center.preferredBackend(AutomationDeviceOperation.SNAPSHOT)?.name
         evidence.put("backgroundBackendAtBinding", backend)
         check(backend == "SHIZUKU") { "Expected Shizuku at original display binding; got $backend" }
-        val initial = turn(session, "用 ui_launch 打开 Chrome（com.android.chrome），然后调用 mobile_screen 的 summary 和 tree 视图。")
+        val initial =
+            turn(
+                session,
+                "用 mobile_launch 打开 Chrome（com.android.chrome），然后调用 mobile_screen 的 summary 和 tree 视图。",
+            )
         val device = initial.last { it.name == "mobile_screen" && it.args.optString("view") == "summary" }.result
         check(device.getString("clickMatchBackend") == "shizuku" && device.getBoolean("allApplications"))
-        val display = device.getInt("displayId")
+        val display = device.getInt("display")
         val snapshot = initial.last { it.name == "mobile_screen" && it.args.optString("view", "tree") == "tree" }.result
-        check(display > 0 && snapshot.getString("packageName") == CHROME)
+        check(display > 0 && snapshot.getString("package") == CHROME)
         evidence.put("backend", snapshot.getString("backend"))
         check(snapshot.getString("backend") == "task_display")
         val baseline = tasks("baseline")
@@ -172,7 +176,7 @@ class BackgroundNavigationModelDeviceTest {
         val target = if (rendered) browsers.single { it.display == display } else browsers.single()
         verifyReceipt(call, display, target)
         check(served) { "Chrome did not request the unique document" }
-        check(target.display != display || (rendered && snapshot.getString("packageName") == CHROME)) {
+        check(target.display != display || (rendered && snapshot.getString("package") == CHROME)) {
             "Original screen did not show the document"
         }
     }
@@ -196,7 +200,7 @@ class BackgroundNavigationModelDeviceTest {
             }
         verifyReceipt(call, display, target)
         check(call.result.getString("packageName") == CHROME)
-        val settingsVisible = snapshot.getString("packageName") == SETTINGS
+        val settingsVisible = snapshot.getString("package") == SETTINGS
         evidence.put("settingsVisibleOnOriginalDisplay", settingsVisible)
         if (target.display == display) {
             check(settingsVisible)
@@ -206,7 +210,7 @@ class BackgroundNavigationModelDeviceTest {
                     listOf("text", "description").any { node.optString(it).equals("Chrome", ignoreCase = true) }
                 },
             )
-            val toggle = nodes.single { it.optBoolean("checkable") && it.has("checked") }
+            val toggle = nodes.map { it.getJSONObject("state") }.single { it.has("checked") }
             check(toggle.getBoolean("checked") == (mode == "allow"))
         } else {
             check(!settingsVisible && target.display == 0)
@@ -251,7 +255,7 @@ class BackgroundNavigationModelDeviceTest {
                         "view",
                     ) == "summary"
                 }.result
-                .getInt("displayId") ==
+                .getInt("display") ==
                 display,
         )
         return following

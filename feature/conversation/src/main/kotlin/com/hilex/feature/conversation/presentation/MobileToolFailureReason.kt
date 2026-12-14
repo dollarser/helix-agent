@@ -33,12 +33,12 @@ internal fun mobileToolFailureReason(
             MobileToolFailureReason(R.string.tool_reason_target_changed)
         }
 
-        state == ToolCallState.FAILED && tool in setOf("ui_wait", "mobile_click", "mobile_long_press") &&
+        state == ToolCallState.FAILED && tool in setOf("mobile_wait", "mobile_click", "mobile_long_press") &&
             summary == "AUTOMATION_WAIT_CANCELLED" -> {
             MobileToolFailureReason(R.string.tool_reason_wait_cancelled)
         }
 
-        state == ToolCallState.DENIED && tool == "ui_wait" -> {
+        state == ToolCallState.DENIED && tool == "mobile_wait" -> {
             waitSchemaReason(summary)
         }
 

@@ -31,6 +31,7 @@ public final class MobileInteractionFixtureActivity extends Activity {
     private static volatile int taps, maxPointers, semanticClicks, ticks, launchId, cx, cy, bx, by, wx, wy, webY, ime, minSpan;
     private static volatile String result = "Ready";
     private static volatile int longPresses;
+    private static volatile boolean focused;
     private static final java.util.List<String> touchEvents = new java.util.ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout frame;
@@ -39,9 +40,15 @@ public final class MobileInteractionFixtureActivity extends Activity {
     private TextView resultView;
     private View cover;
 
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (active == this) focused = hasFocus;
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         active = this;
+        focused = false;
         minSpan = android.view.ViewConfiguration.get(this).getScaledMinimumScalingSpan();
         launchId = getIntent().getIntExtra("launchId", 0);
         if (state == null) {
@@ -171,10 +178,10 @@ public final class MobileInteractionFixtureActivity extends Activity {
     public static final class StateProvider extends ContentProvider {
         @Override public boolean onCreate() { return true; }
         @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-            MatrixCursor data = new MatrixCursor(new String[]{"scale","angle","threeDy","taps","maxPointers","semanticClicks","ticks","launchId","cx","cy","bx","by","wx","wy","webY","ime","result","minSpan","orientation","longPresses","touchEvents"});
+            MatrixCursor data = new MatrixCursor(new String[]{"scale","angle","threeDy","taps","maxPointers","semanticClicks","ticks","launchId","cx","cy","bx","by","wx","wy","webY","ime","result","minSpan","orientation","longPresses","touchEvents","focused"});
             String touches;
             synchronized (touchEvents) { touches = new org.json.JSONArray(touchEvents).toString(); }
-            data.addRow(new Object[]{scale,angle,threeDy,taps,maxPointers,semanticClicks,ticks,launchId,cx,cy,bx,by,wx,wy,webY,ime,result,minSpan,getContext().getResources().getConfiguration().orientation,longPresses,touches}); return data;
+            data.addRow(new Object[]{scale,angle,threeDy,taps,maxPointers,semanticClicks,ticks,launchId,cx,cy,bx,by,wx,wy,webY,ime,result,minSpan,getContext().getResources().getConfiguration().orientation,longPresses,touches,focused ? 1 : 0}); return data;
         }
         @Override public Bundle call(String method, String arg, Bundle extras) {
             if (!java.util.Arrays.asList("keyboard","rotate","dialog","label","shift-button","cover","reset-touch","image-target").contains(method)) throw new IllegalArgumentException();

@@ -32,8 +32,8 @@ class MobileUseObservationDeviceTest {
         for (partial in listOf(false, true)) {
             val port = SyntheticObservationPort(partial)
             val output = execute(port).output.jsonObject
-            assertEquals("DISPATCHED", output.getValue("status").jsonPrimitive.content)
-            assertEquals("UNVERIFIED", output.getValue("effectStatus").jsonPrimitive.content)
+            assertEquals("sent", output.getValue("dispatch").jsonPrimitive.content)
+            assertEquals("unverified", output.getValue("effect").jsonPrimitive.content)
             assertEquals("UNSETTLED", output.getValue("observationStatus").jsonPrimitive.content)
             val observation = output.getValue("observation").jsonObject
             val node =
@@ -42,7 +42,13 @@ class MobileUseObservationDeviceTest {
                     .jsonArray
                     .single()
                     .jsonObject
-            assertEquals("fresh-${port.reads}", node.getValue("token").jsonPrimitive.content)
+            assertEquals("Loading ${port.reads}", node.getValue("text").jsonPrimitive.content)
+            assertFalse(
+                node
+                    .getValue("ref")
+                    .jsonPrimitive.content
+                    .isBlank(),
+            )
             assertEquals(partial.toString(), observation.getValue("truncated").jsonPrimitive.content)
             assertEquals(1, port.actions)
         }
@@ -52,22 +58,32 @@ class MobileUseObservationDeviceTest {
         val port = SyntheticObservationPort(false)
         port.cancelAfterDispatch = true
         val output = execute(port).output.jsonObject
-        assertEquals("DISPATCHED", output.getValue("status").jsonPrimitive.content)
+        assertEquals("sent", output.getValue("dispatch").jsonPrimitive.content)
         assertEquals("SKIPPED_CANCELLED", output.getValue("observationStatus").jsonPrimitive.content)
         assertFalse(output.containsKey("observation"))
         assertEquals(1, port.actions)
-        assertEquals(0, port.reads)
+        assertEquals(1, port.reads)
     }
 
     @Test fun packageWaitReportsVisibleWindowWithoutClaimingControlReadiness() {
         val port = SyntheticObservationPort(false, transition = true)
-        val output = execute(port, AutomationTools.WAIT, """{"packageName":"synthetic.fixture"}""").output.jsonObject
+        val output =
+            execute(
+                port,
+                AutomationTools.WAIT,
+                """{"condition":"present","package":"synthetic.fixture"}""",
+            ).output.jsonObject
         val schema = AutomationTools(port).descriptors().single { it.name.value == AutomationTools.WAIT }.outputSchema
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, output))
-        assertEquals("FOUND", output.getValue("waitStatus").jsonPrimitive.content)
-        assertEquals("synthetic.fixture", output.getValue("targetPackage").jsonPrimitive.content)
-        assertEquals(0, output.getValue("nodes").jsonArray.size)
-        assertFalse(output.containsKey("matchCount"))
+        assertEquals("FOUND", output.getValue("status").jsonPrimitive.content)
+        assertEquals(
+            "true",
+            output
+                .getValue("evidence")
+                .jsonObject
+                .getValue("windowVisible")
+                .jsonPrimitive.content,
+        )
         val observed = output.getValue("observation").jsonObject
         assertEquals("synthetic.fixture", observed.getValue("packageName").jsonPrimitive.content)
         val control =
@@ -76,16 +92,32 @@ class MobileUseObservationDeviceTest {
                 .jsonArray
                 .single()
                 .jsonObject
-        assertEquals("fresh-2", control.getValue("token").jsonPrimitive.content)
+        assertEquals("Loading 2", control.getValue("text").jsonPrimitive.content)
+        assertFalse(
+            control
+                .getValue("ref")
+                .jsonPrimitive.content
+                .isBlank(),
+        )
         assertFalse(output.containsKey("suggestedClickToken"))
         assertEquals(2, port.reads)
         assertEquals(0, port.actions)
     }
 
+    @Test fun typingAtFocusDoesNotRequireASemanticReadOrSubmitAction() {
+        val port = SyntheticObservationPort(false)
+        val output = execute(port, AutomationTools.TYPE, """{"text":"fixture text"}""").output.jsonObject
+        assertEquals("sent", output.getValue("dispatch").jsonPrimitive.content)
+        assertEquals("unverified", output.getValue("effect").jsonPrimitive.content)
+        assertEquals(listOf("fixture text"), port.typed)
+        assertEquals(0, port.reads)
+        assertEquals(0, port.actions)
+    }
+
     private fun execute(
         port: SyntheticObservationPort,
-        tool: String = AutomationTools.SCROLL,
-        args: String = """{"token":"original","direction":"forward"}""",
+        tool: String = AutomationTools.SET_TEXT,
+        args: String = """{"target":{"selector":{"className":"EditText"}},"value":"updated","after":"snapshot"}""",
     ): ToolExecutorResult.Completed {
         val call =
             ExecutableToolCall(
@@ -108,6 +140,7 @@ private class SyntheticObservationPort(
     private val transition: Boolean = false,
 ) : AutomationToolPort {
     var reads = 0
+    val typed = mutableListOf<String>()
     var actions = 0
     var cancelled = false
     var cancelAfterDispatch = false
@@ -127,19 +160,19 @@ private class SyntheticObservationPort(
                         "fresh-$reads",
                         null,
                         0,
-                        "ScrollView",
+                        "EditText",
                         "Loading $reads",
                         null,
                         "list",
                         AutomationNodeBounds(0, 0, 100, 100),
-                        false,
-                        false,
-                        false,
-                        true,
-                        true,
+                        clickable = false,
+                        longClickable = false,
+                        editable = true,
+                        scrollable = false,
+                        enabled = true,
                     ),
                 ),
-                partial,
+                actions > 0 && partial,
             ),
         )
     }
@@ -147,6 +180,11 @@ private class SyntheticObservationPort(
     override fun nodeAction(request: AutomationNodeActionRequest): AutomationActionResult {
         actions++
         cancelled = cancelAfterDispatch
+        return AutomationActionResult(AutomationActionStatus.SUCCEEDED)
+    }
+
+    override fun typeText(text: String): AutomationActionResult {
+        typed += text
         return AutomationActionResult(AutomationActionStatus.SUCCEEDED)
     }
 

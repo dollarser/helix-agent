@@ -45,9 +45,9 @@ class MobileUseToolPlanningDeviceTest {
                 c.toolPipeline.registry
                     .snapshot()
                     .map { it.descriptor }
-                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
+                    .filter { it.name.value.startsWith("mobile_") }
             val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
-            val apps = schemas.single { it.name.value == "ui_apps" }
+            val apps = schemas.single { it.name.value == "mobile_apps" }
             val properties =
                 Json
                     .parseToJsonElement(apps.inputSchemaJson)
@@ -63,11 +63,11 @@ class MobileUseToolPlanningDeviceTest {
                     .use { it.readText() }
             val records = mutableListOf<JsonObject>()
             val failures = mutableListOf<String>()
-            val token = "p" + "a".repeat(31)
+            val ref = "n12"
             val cases =
                 listOf(
                     "scroll" to "请直接滚动标签栏，以查看右侧更多标签。最新观察：" +
-                        "token=$token, className=android.widget.HorizontalScrollView, scrollable=true, " +
+                        "ref=$ref, className=android.widget.HorizontalScrollView, scrollable=true, " +
                         "scrollDirections=[forward,right]。没有截图。选择下一步工具。",
                     "app-query" to "核实X浏览器安装状态。包名未知。",
                     "background-completion" to "请确认测试浏览器（com.example.testbrowser）是否已安装。",
@@ -108,19 +108,19 @@ class MobileUseToolPlanningDeviceTest {
                 if (errors.isNotEmpty() || events.none { it is ModelEvent.Completed }) failures += "$name:model"
                 val first = names.entries.firstOrNull()
                 val firstArgs = first?.key?.let(args::get)
-                val tokenValue = firstArgs?.get("token")?.jsonPrimitive?.content
+                val containerRef = (firstArgs?.get("container") as? JsonObject)?.get("ref")?.jsonPrimitive?.content
                 val direction = firstArgs?.get("direction")?.jsonPrimitive?.content
                 val valid =
                     when (name) {
                         "scroll" -> {
-                            first?.value == "ui_scroll" && tokenValue == token &&
+                            first?.value == "mobile_scroll" && containerRef == ref &&
                                 direction in setOf("forward", "right")
                         }
 
                         "app-query" -> {
                             val query = firstArgs?.get("query")?.jsonPrimitive?.content
-                            first?.value == "ui_apps" && query?.contains("浏览器") == true &&
-                                firstArgs?.containsKey("packageName") != true
+                            first?.value == "mobile_apps" && query?.contains("浏览器") == true &&
+                                firstArgs?.containsKey("package") != true
                         }
 
                         else -> {
@@ -156,12 +156,14 @@ class MobileUseToolPlanningDeviceTest {
                 val pkg = "com.example.testbrowser"
                 val device =
                     AssistantToolCall(ToolCallId("device"), ToolName("mobile_screen"), """{"view":"summary"}""")
-                val apps = AssistantToolCall(ToolCallId("installed"), ToolName("ui_apps"), """{"packageName":"$pkg"}""")
+                val apps = AssistantToolCall(ToolCallId("installed"), ToolName("mobile_apps"), """{"package":"$pkg"}""")
                 add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(device)))
-                val route = """{"executionDisplay":"$display"}"""
+                val route =
+                    """{"view":"summary","status":"READY","executionDisplay":"$display",""" +
+                        """"capabilities":{"tree":true,"image":true,"gesture":true}}"""
                 add(ModelMessage(ModelRole.TOOL, route, toolCallId = device.id, toolName = device.name))
                 add(ModelMessage(ModelRole.ASSISTANT, "", toolCalls = listOf(apps)))
-                val result = """{"status":"INSTALLED","packageName":"$pkg","apps":[]}"""
+                val result = """{"status":"installed","package":"$pkg","truncated":false,"apps":[]}"""
                 add(ModelMessage(ModelRole.TOOL, result, toolCallId = apps.id, toolName = apps.name))
             }
         }

@@ -27,7 +27,7 @@ class RepeatedSnapshotReplayDeviceTest {
     fun repeatedThenChangedObservation() {
         val rows =
             listOf("first", "second", "third").mapIndexed { index, id ->
-                val node = JSONObject().put("token", id).put("text", "a".repeat(300) + if (index == 2) "b" else "")
+                val node = JSONObject().put("ref", id).put("text", "a".repeat(300) + if (index == 2) "b" else "")
                 val page =
                     JSONObject()
                         .put("status", "SUCCESS")
@@ -36,7 +36,7 @@ class RepeatedSnapshotReplayDeviceTest {
                         .put("capturedNodeCount", 1)
                         .put("nodes", JSONArray().put(node))
                         .put("backend", "accessibility")
-                        .put("packageName", "example.fixture")
+                        .put("package", "example.fixture")
                         .put("windowId", 7)
                         .put("generation", 1)
                         .put("observedAtMillis", index + 1)

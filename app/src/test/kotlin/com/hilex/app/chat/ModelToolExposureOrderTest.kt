@@ -23,17 +23,17 @@ import kotlin.time.Duration.Companion.seconds
 class ModelToolExposureOrderTest {
     private val uiNames =
         setOf(
-            "ui_apps",
-            "ui_launch",
+            "mobile_apps",
+            "mobile_launch",
             "mobile_screen",
             "mobile_find",
             "mobile_click",
-            "ui_set_text",
-            "ui_scroll",
-            "ui_back",
-            "ui_wait",
+            "mobile_set_text",
+            "mobile_scroll",
+            "mobile_system",
+            "mobile_wait",
             "mobile_capture_series",
-            "ui_gesture",
+            "mobile_gesture",
             "device_open_url",
         )
 
@@ -143,13 +143,13 @@ class ModelToolExposureOrderTest {
                 "mobile_screen",
                 "mobile_find",
                 "mobile_click",
-                "ui_set_text",
-                "ui_ime_enter",
-                "ui_scroll",
-                "ui_back",
-                "ui_wait",
+                "mobile_set_text",
+                "mobile_ime_action",
+                "mobile_scroll",
+                "mobile_system",
+                "mobile_wait",
                 "mobile_capture_series",
-                "ui_gesture",
+                "mobile_gesture",
                 "device_open_url",
                 "http_fetch",
             ).map(::descriptor)
@@ -167,7 +167,7 @@ class ModelToolExposureOrderTest {
         assertTrue(exposed.containsAll(ui))
         assertTrue(
             exposed.none {
-                it.name.value in setOf("mobile_long_press", "ui_set_progress", "ui_home")
+                it.name.value in setOf("mobile_long_press", "mobile_set_value", "mobile_swipe")
             },
         )
         assertTrue(exposed.any { it.name.value == "write" })
@@ -175,7 +175,7 @@ class ModelToolExposureOrderTest {
     }
 
     @Test fun priorityNeverReintroducesAnUnavailableContract() {
-        val admitted = listOf(descriptor("ui_back"), descriptor("read"))
+        val admitted = listOf(descriptor("mobile_system"), descriptor("read"))
         assertEquals(admitted.toSet(), ModelToolExposureOrder.prioritize(admitted, preferred = uiNames).toSet())
     }
 
@@ -193,13 +193,13 @@ class ModelToolExposureOrderTest {
                     "write",
                     "edit",
                     "mobile_screen",
-                    "ui_apps",
+                    "mobile_apps",
                     "mobile_find",
                     "mobile_click",
-                    "ui_launch",
-                    "ui_wait",
+                    "mobile_launch",
+                    "mobile_wait",
                     "mobile_capture_series",
-                    "ui_gesture",
+                    "mobile_gesture",
                     "device_open_url",
                 ),
             ),

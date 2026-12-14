@@ -104,7 +104,6 @@ internal object PrivilegedDeviceParcel {
             parcel.writeString(it.text)
             parcel.writeInt(if (it.progress == null) 0 else 1)
             it.progress?.let(parcel::writeDouble)
-            parcel.writeInt(if (it.submit) 1 else 0)
         }
         if (request.operation == AutomationDeviceOperation.NODE_ACTION &&
             request.nodeAction?.action == AutomationNodeAction.CLICK
@@ -123,14 +122,12 @@ internal object PrivilegedDeviceParcel {
             val token = requireNotNull(parcel.readString()).also { require(it.length == 32) }
             val text = parcel.readString()?.also { require(it.length <= 65_536) }
             val progress = if (parcel.readInt() == 1) parcel.readDouble().also { require(it.isFinite()) } else null
-            val submit = parcel.readInt() == 1
             com.hilex.extensions.mobileuse.automation.AutomationNodeActionRequest(
                 com.hilex.extensions.mobileuse.automation.AutomationNodeAction
                     .valueOf(name),
                 token,
                 text,
                 progress,
-                submit,
             )
         }
 
@@ -232,9 +229,10 @@ private fun readStrokes(parcel: Parcel): List<AutomationStroke> {
     return List(count) {
         val start = parcel.readLong()
         val duration = parcel.readLong()
+        val hold = parcel.readLong().also { require(it in 0 until duration) }
         val points = parcel.readInt().also { require(it in 1..512) }
         val coordinates = List(points) { AutomationPoint(parcel.readFloat(), parcel.readFloat()) }
-        AutomationStroke(coordinates, start, duration)
+        AutomationStroke(coordinates, start, duration, hold)
     }
 }
 
@@ -246,6 +244,7 @@ private fun writeStrokes(
     strokes.forEach { stroke ->
         parcel.writeLong(stroke.startMillis)
         parcel.writeLong(stroke.durationMillis)
+        parcel.writeLong(stroke.holdMillis)
         parcel.writeInt(stroke.points.size)
         stroke.points.forEach {
             parcel.writeFloat(it.x)

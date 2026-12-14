@@ -89,7 +89,7 @@ class InstallerTouchFilterDeviceTest {
                 val call =
                     ExecutableToolCall(
                         "installer-touch",
-                        "ui_gesture",
+                        "mobile_click",
                         "1",
                         JsonObject(emptyMap()),
                         ExecutionTargetType.LOCAL_ANDROID,

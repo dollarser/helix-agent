@@ -302,128 +302,82 @@ class AutomationNodeActionExecutorTest {
     }
 
     @Test
-    fun imeEnterAndSetTextSubmitRequireAnEditableImeAction() {
-        var node = ActionFakeNode(editable = true, canImeEnter = true)
-        var token = issue(node, emptyList(), generation = 6)
-        assertEquals(
-            AutomationActionStatus.SUCCEEDED,
-            executor
-                .execute(
-                    node,
-                    session,
-                    6,
-                    AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token),
-                ).status,
-        )
-        assertEquals(1, node.imeEnterCount)
-
-        node = ActionFakeNode(editable = true, canImeEnter = true)
-        token = issue(node, emptyList(), generation = 6)
-        assertEquals(
-            AutomationActionStatus.SUCCEEDED,
-            executor
-                .execute(
-                    node,
-                    session,
-                    6,
-                    AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "weixin.qq.com", submit = true),
-                ).status,
-        )
-        assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), node.performedActions)
-        assertEquals(1, node.imeEnterCount)
-
-        node = ActionFakeNode(editable = true, canImeEnter = false)
-        token = issue(node, emptyList(), generation = 6)
-        assertEquals(
-            AutomationActionStatus.IME_ENTER_UNAVAILABLE,
-            executor
-                .execute(node, session, 6, AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token))
-                .status,
-        )
-        assertEquals(
-            AutomationActionStatus.IME_ENTER_UNAVAILABLE,
-            executor
-                .execute(
-                    node,
-                    session,
-                    6,
-                    AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true),
-                ).status,
-        )
-        assertTrue(node.performedActions.isEmpty())
-        assertEquals(0, node.imeEnterCount)
-    }
-
-    @Test
-    fun grantRefusalAtDispatchSkipsPlatformAndPreservesAnyAcknowledgedText() {
-        for (allowText in listOf(false, true)) {
-            val node = ActionFakeNode(editable = true, canImeEnter = true)
-            val token = issue(node, emptyList(), 6)
-            val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
-            val guarded = AutomationNodeActionExecutor(registry) { allowText && node.performedActions.isEmpty() }
-            val result = guarded.execute(node, session, 6, request)
-            val expected =
-                if (allowText) {
-                    AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED
-                } else {
-                    AutomationActionStatus.ACTION_NOT_DISPATCHED
-                }
-            assertEquals(expected, result.status)
-            val actions = if (allowText) listOf(AccessibilityNodeInfo.ACTION_SET_TEXT) else emptyList()
-            assertEquals(actions, node.performedActions)
+    fun fillingNeverSubmitsAndImeRequiresSeparateAuthorizationAndReceipt() {
+        for (canIme in listOf(false, true)) {
+            val node = ActionFakeNode(editable = true, canImeEnter = canIme)
+            val fill = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, issue(node, emptyList(), 6), "")
+            assertEquals(AutomationActionStatus.SUCCEEDED, executor.execute(node, session, 6, fill).status)
             assertEquals(0, node.imeEnterCount)
-            assertEquals(!allowText, (result.toToolOutcome() as ToolExecutorResult.Failed).sideEffectFree)
+            assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), node.performedActions)
+            val ime = AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, issue(node, emptyList(), 6))
+            val revoked = AutomationNodeActionExecutor(registry) { false }
+            val unavailable = AutomationActionStatus.IME_ACTION_UNAVAILABLE
+            val denied = if (canIme) AutomationActionStatus.ACTION_NOT_DISPATCHED else unavailable
+            assertEquals(denied, revoked.execute(node, session, 6, ime).status)
+            assertEquals(0, node.imeEnterCount)
+            val fresh = ime.copy(token = issue(node, emptyList(), 6))
+            val expected = if (canIme) AutomationActionStatus.SUCCEEDED else unavailable
+            assertEquals(expected, executor.execute(node, session, 6, fresh).status)
+            assertEquals(if (canIme) 1 else 0, node.imeEnterCount)
         }
     }
 
-    @Test
-    fun failedImeAfterTextDispatchRetiresToken() {
-        val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false)
-        val token = issue(node, emptyList(), generation = 6)
-        val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
-        val result = executor.execute(node, session, 6, request)
-        assertEquals(AutomationActionStatus.TEXT_SET_IME_REJECTED, result.status)
-        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
-        assertFalse(receipt.sideEffectFree)
-        assertFalse(receipt.requiresReview)
-        assertTrue(receipt.detail.contains("acknowledged text insertion"))
-        assertEquals(listOf(AccessibilityNodeInfo.ACTION_SET_TEXT), node.performedActions)
-        assertEquals(1, node.imeEnterCount)
-        assertEquals(NodeTokenLookupStatus.RETIRED, registry.lookup(token).status)
+    @Test fun focusTypingRecognizesPasswordVariationsEvenWithInputFlags() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+        for (variation in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+        )) {
+            assertTrue(sensitiveEditorType(text or variation))
+        }
+        val numeric = android.text.InputType.TYPE_CLASS_NUMBER
+        assertTrue(sensitiveEditorType(numeric or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD))
+        assertFalse(sensitiveEditorType(numeric))
+        assertFalse(sensitiveEditorType(text))
     }
 
-    @Test
-    fun rejectedStandaloneImeReturnsAnObservableFailureWithoutInsertingText() {
-        val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false)
-        val token = issue(node, emptyList(), generation = 6)
-        val result =
-            executor.execute(
-                node,
-                session,
-                6,
-                AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token),
+    @Test fun successfulReadbackUsesTheRefreshedTargetAndOmitsMissingOrSensitiveFields() {
+        for (sensitive in listOf(false, true)) {
+            val base = ActionFakeNode(editable = true, text = "old")
+            var refreshed = false
+            val node =
+                object : SnapshotNode by base {
+                    override fun refresh(): Boolean {
+                        refreshed = true
+                        return true
+                    }
+
+                    override val password: Boolean get() = refreshed && sensitive
+                    override val text: String get() = if (refreshed) "new" else "old"
+                }
+            val token = issue(base, emptyList(), 6)
+            val receipt =
+                executor.execute(
+                    node,
+                    session,
+                    6,
+                    AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "new"),
+                )
+            assertEquals(AutomationActionStatus.SUCCEEDED, receipt.status)
+            assertEquals(if (sensitive) null else true, receipt.valueMatches)
+        }
+    }
+
+    @Test fun rejectedAndUnknownImeNeverInsertTextOrPermitBlindReplay() {
+        for (lost in listOf(false, true)) {
+            val node = ActionFakeNode(editable = true, canImeEnter = true, imeResult = false, throwAfterIme = lost)
+            val token = issue(node, emptyList(), 6)
+            val request = AutomationNodeActionRequest(AutomationNodeAction.IME_ENTER, token)
+            val receipt = executor.execute(node, session, 6, request)
+            assertEquals(
+                if (lost) AutomationActionStatus.ACTION_OUTCOME_UNKNOWN else AutomationActionStatus.PLATFORM_REJECTED,
+                receipt.status,
             )
-        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
-        assertEquals(AutomationActionStatus.IME_ENTER_REJECTED, result.status)
-        assertFalse(receipt.requiresReview)
-        assertFalse(receipt.sideEffectFree)
-        assertTrue(receipt.detail.contains("did not insert text"))
-        assertTrue(node.performedActions.isEmpty())
-        assertEquals(1, node.imeEnterCount)
-    }
-
-    @Test
-    fun lostImeAcknowledgementPreservesAcknowledgedTextAndParksTheCall() {
-        val node = ActionFakeNode(editable = true, canImeEnter = true, throwAfterIme = true)
-        val token = issue(node, emptyList(), generation = 6)
-        val request = AutomationNodeActionRequest(AutomationNodeAction.SET_TEXT, token, "query", submit = true)
-        val result = executor.execute(node, session, 6, request)
-        assertEquals(AutomationActionStatus.TEXT_SET_IME_UNKNOWN, result.status)
-        val receipt = result.toToolOutcome() as ToolExecutorResult.Failed
-        assertTrue(receipt.requiresReview)
-        assertFalse(receipt.sideEffectFree)
-        assertTrue(receipt.detail.contains("acknowledged text insertion"))
-        assertEquals(NodeTokenLookupStatus.RETIRED, registry.lookup(token).status)
+            assertFalse((receipt.toToolOutcome() as ToolExecutorResult.Failed).sideEffectFree)
+            assertTrue(node.performedActions.isEmpty())
+            assertEquals(NodeTokenLookupStatus.RETIRED, registry.lookup(token).status)
+        }
     }
 
     @Test
@@ -657,7 +611,13 @@ class AutomationNodeActionExecutorTest {
                 )
             val valid = value.isFinite() && value in 0.0..100.0
             assertEquals(
-                if (valid) AutomationActionStatus.SUCCEEDED else AutomationActionStatus.INVALID_ARGUMENT,
+                if (valid) {
+                    AutomationActionStatus.SUCCEEDED
+                } else if (value.isFinite()) {
+                    AutomationActionStatus.VALUE_OUT_OF_RANGE
+                } else {
+                    AutomationActionStatus.INVALID_ARGUMENT
+                },
                 result.status,
             )
             assertEquals(if (valid) android.R.id.accessibilityActionSetProgress else null, node.performedAction)
@@ -669,10 +629,10 @@ class AutomationNodeActionExecutorTest {
         val range = AutomationNodeRange(0f, 100f, 50f)
         val cases =
             listOf(
-                ActionFakeNode(range = range) to AutomationActionStatus.ACTION_NOT_SUPPORTED,
-                ActionFakeNode(canSetProgress = true) to AutomationActionStatus.ACTION_NOT_SUPPORTED,
+                ActionFakeNode(range = range) to AutomationActionStatus.NOT_ADJUSTABLE,
+                ActionFakeNode(canSetProgress = true) to AutomationActionStatus.NOT_ADJUSTABLE,
                 ActionFakeNode(range = range, canSetProgress = true, enabled = false) to
-                    AutomationActionStatus.ACTION_NOT_SUPPORTED,
+                    AutomationActionStatus.NOT_ADJUSTABLE,
                 ActionFakeNode(
                     range = range,
                     canSetProgress = true,

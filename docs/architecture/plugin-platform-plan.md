@@ -131,7 +131,7 @@ App 装配 → 唯一 PluginRegistry 校验 plugin/runtime 身份
 | 范围 | 本专项应验证 |
 | --- | --- |
 | Manifest/归属 | 支持版本解析、重复插件 ID、已知/未知 runtime、PluginOrigin/contractHash、MobileUsePlugin 全部贡献的来源；默认 Built-in 构造仅在仍保留时测 |
-| 注册集成 | App 级唯一 PluginRegistry，候选批次发布；developer ui_snapshot 的 provenance 为 mobile-use，复用 R1 绑定/撤销测试 |
+| 注册集成 | App 级唯一 PluginRegistry，候选批次发布；developer `mobile_screen` 的 provenance 为 mobile-use，复用 R1 绑定/撤销测试 |
 | Android 行为 | snapshot/find、click/set_text/scroll、stale token、敏感目标/动作、force-stop/许可清理；已授权目标恢复不引入额外周期确认 |
 | 已有 R3 生命周期与剩余验收 | 主体及有限补验见 HXA-235/HXA-251；完整在途引用/撤销/进程死亡组合按主方案验收，不在这里复制一套 oracle |
 

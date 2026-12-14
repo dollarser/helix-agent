@@ -5,10 +5,20 @@ import com.hilex.core.model.SystemClock
 import java.time.Duration
 
 /** One bounded observation primitive; all orchestration and reactions stay with the model. */
-class AutomationWaiter(
-    private val clock: Clock = SystemClock(),
-    private val sleeper: (Duration) -> Unit = { Thread.sleep(it.toMillis()) },
+class AutomationWaiter private constructor(
+    private val clock: Clock,
+    private val sleeper: (Duration) -> Unit,
+    private val selector: ((AutomationSnapshot) -> List<AutomationSnapshotNode>)?,
 ) {
+    constructor(
+        clock: Clock = SystemClock(),
+        sleeper: (Duration) -> Unit = { Thread.sleep(it.toMillis()) },
+    ) : this(clock, sleeper, null)
+
+    internal constructor(selector: ((AutomationSnapshot) -> List<AutomationSnapshotNode>)?) : this(SystemClock(), {
+        Thread.sleep(it.toMillis())
+    }, selector)
+
     @Suppress("ReturnCount", "LongMethod", "CyclomaticComplexMethod")
     fun waitFor(
         query: AutomationFindQuery,
@@ -28,7 +38,8 @@ class AutomationWaiter(
         val deadline = clock.now().plus(timeout)
         if (query.maxResults !in 1..50) return AutomationWaitResult(AutomationWaitStatus.INVALID_ARGUMENT)
         val emptyQuery =
-            listOf(query.text, query.contentDescription, query.viewId, query.className).all { it == null } &&
+            selector == null &&
+                listOf(query.text, query.contentDescription, query.viewId, query.className).all { it == null } &&
                 query.clickable == null &&
                 query.checkable == null &&
                 query.checked == null && query.scrollable == null && query.editable == null
@@ -81,7 +92,7 @@ class AutomationWaiter(
                 if (packagePresence) {
                     return AutomationWaitResult(AutomationWaitStatus.FOUND, observation = latest, pollCount = polls)
                 }
-                val found = AutomationFinder.findAll(snapshot, query)
+                val found = selector?.invoke(snapshot) ?: AutomationFinder.findAll(snapshot, query)
                 if (found == null && (needsQuery || !emptyQuery)) {
                     return AutomationWaitResult(
                         AutomationWaitStatus.INVALID_ARGUMENT,

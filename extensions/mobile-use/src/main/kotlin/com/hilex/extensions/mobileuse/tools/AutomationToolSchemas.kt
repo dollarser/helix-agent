@@ -184,16 +184,3 @@ internal object AutomationToolSchemas {
             put("maxItems", JsonPrimitive(6))
         }
 }
-
-internal fun automationObservationInput() =
-    JsonObject(
-        mapOf("type" to JsonPrimitive("boolean")) +
-            mapOf(
-                "default" to JsonPrimitive(false),
-                "description" to
-                    JsonPrimitive(
-                        "True returns bounded fresh semantic state after dispatch, avoiding a separate snapshot. " +
-                            "Use when the next step needs screen state; omit for vision or no semantic read.",
-                    ),
-            ),
-    )

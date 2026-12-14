@@ -35,13 +35,13 @@ class GestureSchemaAdmissionDeviceTest {
                 c.toolPipeline.registry
                     .snapshot()
                     .map { it.descriptor }
-                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
-            val gesture = descriptors.single { it.name.value == "ui_gesture" }
+                    .filter { it.name.value.startsWith("mobile_") }
+            val gesture = descriptors.single { it.name.value == "mobile_gesture" }
             val schemas = descriptors.map { ToolModelSchemaProjection.project(it) }
             val provider = c.providerService.modelProviderFor(BuiltInModel.PROVIDER_ID, BuiltInModel.MODEL_ID)
             val prompt =
-                "Synthetic schema test. Call ui_gesture exactly once with frame=test_frame, " +
-                    "pattern kind=tap and center x=100,y=100. Do not request a screenshot. " +
+                "Synthetic schema test. Call mobile_gesture exactly once with " +
+                    "gesture kind=double_tap and center x=100,y=100. Do not request a screenshot. " +
                     "The host will inspect arguments only and will NOT execute the call."
             // Built-in Luna routes NONE to Chat Completions and MEDIUM to Responses.
             for (effort in listOf("none", "medium")) {
@@ -64,15 +64,20 @@ class GestureSchemaAdmissionDeviceTest {
                 assertTrue("$effort schema admission failed: $errors", errors.isEmpty())
                 assertTrue("$effort stream incomplete", events.any { it is ModelEvent.Completed })
                 val call = events.filterIsInstance<ModelEvent.ToolCallStarted>().single()
-                assertEquals("ui_gesture", call.name)
+                assertEquals("mobile_gesture", call.name)
                 val arguments =
                     events
                         .filterIsInstance<ModelEvent.ToolArgumentsDelta>()
                         .filter { it.index == call.index }
                         .joinToString("") { it.jsonFragment }
+                val input = Json.parseToJsonElement(arguments)
+                assertEquals(
+                    Json.parseToJsonElement("""{"gesture":{"kind":"double_tap","center":{"x":100,"y":100}}}"""),
+                    input,
+                )
                 assertEquals(
                     ToolSchemaValidation.Valid,
-                    ToolSchemaValidator.validate(gesture.inputSchema, Json.parseToJsonElement(arguments)),
+                    ToolSchemaValidator.validate(gesture.inputSchema, input),
                 )
             }
         }

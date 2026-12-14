@@ -133,6 +133,7 @@ internal class AutomationPrivilegedDeviceHost(
                 emptySet()
             },
         backgroundDisplay = grant.backgroundDisplay,
+        systemScopeAllowed = wholeDisplay(grant.scope),
         allApplications = grant.scope.allApplications,
         screenshotSupported =
             grant.shareScreens && (

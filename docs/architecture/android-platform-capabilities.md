@@ -197,16 +197,16 @@ Helix 当前 `ShizukuHierarchy` 在 shell/Root UID 的特权进程中连接 UiAu
 | `mobile_screen` | `tree`、`summary` 为 READ_ONLY，`image` 为 LOCAL_MUTATION | 默认读取语义树；概况报告窗口、显示和能力；单图通过原调用核验截图授权并发布产物 |
 | `mobile_find` | READ_ONLY | 按选择器立即查找，分别报告已观察的匹配数、采集完整性和返回上限 |
 | `mobile_click` / `mobile_long_press` | EXTERNAL_ACTION | 执行单次点击或长按；选择器须定位到唯一动作控件，采集不完整或匹配歧义时不派发 |
-| `ui_set_text` / `ui_ime_enter` / `ui_set_progress` | EXTERNAL_ACTION | 原生文本输入、IME 提交与滑块；只在节点声明对应能力时执行，拒绝不存在的能力与越界数值 |
-| `ui_scroll` | EXTERNAL_ACTION | 节点 forward/backward 滚动，屏幕手势另走 gesture |
-| `ui_back` / `ui_home` | EXTERNAL_ACTION | 保留原便捷动作入口，可离开暂停目标 |
-| `ui_wait` | READ_ONLY | 等待出现、消失、匹配内容改变、语义稳定；单次最多 60 秒 |
-| `ui_apps` | READ_ONLY | Android 可见且已授权的可启动应用；列表截断明确标记 |
-| `ui_launch` / `ui_system` | EXTERNAL_ACTION | 启动应用；返回/主屏/最近任务、通知/快捷设置、电源菜单/分屏/锁屏、方向键、应用抽屉、媒体/耳机及菜单动作；只调用平台实际支持项 |
-| `ui_gesture` | EXTERNAL_ACTION | 单点点击/长按、路径滑动/拖动、多指缩放；一组 strokes 为一次原生手势 |
+| `mobile_type` | EXTERNAL_ACTION | 在当前焦点输入文字，可替换选区 |
+| `mobile_set_text` / `mobile_ime_action` / `mobile_set_value` | EXTERNAL_ACTION | 以当前引用或唯一选择器定位节点，分别替换文本、触发编辑器动作或设置范围值。空串清空文本；填写与提交分别回执 |
+| `mobile_scroll` | EXTERNAL_ACTION | 依容器支持的方向翻一页；传入 `until` 时先检查当前页，再有界滚动，保留已完成步数、候选与停止原因 |
+| `mobile_wait` | READ_ONLY | 等待 `present` 或 `absent`；仅等包时确认窗口，等待消失须有选择器和完整采集 |
+| `mobile_apps` | READ_ONLY | 按 `query` 查询授权范围内可见的启动项，或按 `package` 查询确切安装状态；列表空不证明未安装 |
+| `mobile_launch` / `mobile_system` | EXTERNAL_ACTION | 按包启动应用，或执行当前 `systemActions` 支持且已授权的动作，包括返回、主页 |
+| `mobile_swipe` / `mobile_gesture` | EXTERNAL_ACTION | `from` 和 `to` 描述一次手指滑动；`gesture` 描述双击、拖动、缩放、旋转或有界多指路径 |
 | `mobile_capture_series` | LOCAL_MUTATION | 按 `count`、`intervalMs` 在原会话所选屏幕连续采集 2–4 帧，发布有序拼图和各次采集时间 |
 
-当前工具清单以插件注册的 descriptor 为准。`ui_system` 枚举 18 种动作，设备可用集合来自 `getSystemActions()`（API 29 使用平台已有基础动作）。`ui_ime_enter` 仅在 API 30+ 且当前可编辑节点实际声明 IME Enter action 时可用；枚举存在不是设备支持证明。`headset_hook` 可接听/挂断电话，`lock_screen` 会暂停物理操作而不删除 Conversation 授权，应由模型按任务意图选择。
+当前工具清单以插件注册的 descriptor 为准。`mobile_system` 枚举 18 种动作，设备可用集合来自 `getSystemActions()`（API 29 使用平台已有基础动作）。`mobile_ime_action` 仅在 API 30+ 且当前可编辑节点实际声明 IME Enter action 时可用；枚举存在不是设备支持证明。`headset_hook` 可接听/挂断电话，`lock_screen` 会暂停物理操作而不删除 Conversation 授权，应由模型按任务意图选择。
 
 手机操作按各工具/参数实际支持能力选择已就绪的 Root → 已连接电脑 ADB helper → Shizuku → Accessibility，不只限于早期精确点击。语义节点 token 绑定原观察后端，执行不能把旧 token 移到另一后端；派发失败或 UNKNOWN 不跨后端重放。工具名称/schema 以当前发布 descriptor 为准，`mobile_screen(view=summary)` 返回实际后端状态及能力，不能把一个后端就绪解释为所有操作均支持。应用启动与系统动作也采用已实现的独立特权路径，合同见 ADR-PERMISSIONS-001 的 2026-10-06 决定。
 
@@ -218,7 +218,7 @@ Mobile Use 的 Root 连接由设置中的明确授权按钮创建，允许切换
 - 新语义观察、动作尝试与授权变化废止旧 token；窗口身份、路径与 fingerprint 仍核验。普通内容事件仅在完整交互上下文严格一致时允许一次有界重验，不重新定位。当前采集预算为 1000 节点/64 Ki 字符，模型投影另限 200 个有意义节点/128 KiB；截断及输出省略分别报告。详见权限 ADR 的 2026-11-09 决定。
 - frame 绑定原范围、后端实例、package/window/display、旋转、尺寸及任务身份，使用一次后失效；截图会发行新的坐标凭据。坐标使用物理像素，执行前检查窗口/几何/遮挡及授权，不再要求全树或局部像素静止，也不做点击前截图。同窗口内容可能改变，动作后需重新观察；语义节点另保留目标 fingerprint。指定应用模式核对路径和覆盖窗口，不能借坐标手势进入未授权 App。全手机模式允许跨应用/系统 UI，但不会授权 Android 不允许的行为。
 - API 30–33 截图仅在全显示范围已授权时使用屏幕 API；API 34+ 指定应用可抓取目标窗口。API 29 没有这条截图后端。`FLAG_SECURE`/系统禁止、未连接和超时返回真实错误，不尝试绕过；无语义节点的 Canvas 可用画面观察与手势，但没有可识别目标窗口时不假装成功。
-- PNG 的 width/height 与模型所见的 imageWidth/imageHeight 分开返回，`ui_gesture` 使用单帧截图凭据时默认按附图像素定位，宿主按已绑定单帧附图尺寸和捕获区域映射整条轨迹。先写入已绑定 session/turn 的产物，再准备规范化图片；无视觉能力仍保留文件，明确说明像素未回填。发送给模型继续使用原有视觉来源/披露机制。截图属于现有会话产物，保留/删除沿用产物机制，不能宣称从未存储。
+- PNG 的 width/height 与模型所见的 imageWidth/imageHeight 分开返回，基于单帧图像的 `mobile_gesture` 由宿主绑定原观察，宿主按已绑定单帧附图尺寸和捕获区域映射整条轨迹。先写入已绑定 session/turn 的产物，再准备规范化图片；无视觉能力仍保留文件，明确说明像素未回填。发送给模型继续使用原有视觉来源/披露机制。截图属于现有会话产物，保留/删除沿用产物机制，不能宣称从未存储。
 - 不新增全局任务锁。仅不能重入的物理手势/截图回调各自拥有执行槽；取消等待不冒充 Android 已退出，迟到回调不能释放新任务的槽。平台已进入但结果不明返回 UNKNOWN，不作为安全自动重试依据。停止立即撤销新动作权限，但不宣称已撤回平台可能执行的动作。
 - 指定范围越界时暂停；回到已授权目标并取得有效观察可恢复。同一授权外的新目标需用户修改范围。等待不暗中恢复过期/停止许可；截断观察不能证明元素不存在或页面稳定，返回结果数限制也不能掩盖其他匹配节点的变化。
 
@@ -348,7 +348,7 @@ API31 起提供本后端；API34+ 请求独立焦点及禁止抢主焦点，以�
 
 显示资源归属原会话/授权，同一有效授权下跨 Turn 复用，单轮完成或取消不回收；授权变化、会话删除、锁屏、Binder/服务死亡后回收；每次执行仍绑定自己的原 Turn、取消与 deadline，原动作退出前不回收仍在执行的物理资源。进程重启不恢复旧 token 或重放未知效果。参考 [Mika 固定源码](../research/topics/mobile-use-device-readiness-and-reliability-2026-09-29.md#mika-automation-review-2026-11-01)，独立实现，无参考代码/二进制复制。平台事实见 [UiAutomation](https://developer.android.com/reference/android/app/UiAutomation)、[DisplayManager](https://developer.android.com/reference/android/hardware/display/DisplayManager)、[AOSP Display flags](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/core/java/android/view/Display.java)、[Home 系统策略](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/services/core/java/com/android/server/policy/PhoneWindowManager.java)。本节是当前实现说明，实际验收范围由本轮收据区分，不能把编译或合成样例当所有 OEM、模型与账号成功率证明。
 
-会话实时状态来自同一显示池创建/释放点及实际 UserService Binder 死亡事件，不轮询截图。创建与释放报告通过原宿主 owner Binder 返回，检查 shell/root 调用 UID、固定消息形状和原路由代际；宿主仅向原会话/Turn 发布显示事实，最近目标另校验原授权与当前应用范围，不发布 route key、displaySession 或授权 proof。释放完成、连接丢失和释放未确认分别表达，旧路由的迟到释放不能覆盖新路由。该进程内 UI 投影不取代 Room 执行事实、不持久恢复为 live；历史 ui_device 观察继续单独标识。
+会话实时状态来自同一显示池创建/释放点及实际 UserService Binder 死亡事件，不轮询截图。创建与释放报告通过原宿主 owner Binder 返回，检查 shell/root 调用 UID、固定消息形状和原路由代际；宿主仅向原会话/Turn 发布显示事实，最近目标另校验原授权与当前应用范围，不发布 route key、displaySession 或授权 proof。释放完成、连接丢失和释放未确认分别表达，旧路由的迟到释放不能覆盖新路由。该进程内 UI 投影不取代 Room 执行事实、不持久恢复为 live；历史 `mobile_screen` 窗口观察继续单独标识。
 
 ### 人工接管与重新交回
 

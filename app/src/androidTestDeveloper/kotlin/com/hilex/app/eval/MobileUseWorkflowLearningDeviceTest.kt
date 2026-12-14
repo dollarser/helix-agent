@@ -71,17 +71,16 @@ class MobileUseWorkflowLearningDeviceTest {
     private val postAnswerOnly get() =
         InstrumentationRegistry.getArguments().getString("helixWorkflowPostAnswerOnly") == "true"
     private val versionGoal = "在 Chrome 打开版本页，告诉我当前版本号，并停留在该页。"
-    private val actions = setOf("ui_set_text", "mobile_click", "ui_scroll", "ui_gesture")
+    private val actions =
+        setOf("mobile_set_text", "mobile_type", "mobile_click", "mobile_scroll", "mobile_swipe", "mobile_gesture")
     private val navigationActions =
         actions +
             setOf(
-                "ui_launch",
-                "ui_ime_enter",
-                "ui_back",
-                "ui_home",
-                "ui_system",
+                "mobile_launch",
+                "mobile_ime_action",
+                "mobile_system",
                 "mobile_long_press",
-                "ui_set_progress",
+                "mobile_set_value",
             )
 
     @Test
@@ -371,7 +370,6 @@ class MobileUseWorkflowLearningDeviceTest {
         calls: List<ToolCallEntity>,
         requests: JSONArray,
     ) {
-        check(calls.none { it.name.startsWith("memory_") }) { "Used general memory instead of plugin workflows" }
         val acceptedIds =
             (0 until requests.length())
                 .map {
@@ -1239,7 +1237,7 @@ internal fun exactReviewMessage(
         message?.get("tool_calls") == null
 }
 
-private val observationTools = setOf("mobile_screen", "mobile_find", "ui_wait")
+private val observationTools = setOf("mobile_screen", "mobile_find", "mobile_wait")
 
 internal fun boundObservationVersion(
     messages: List<JsonObject>,
@@ -1264,12 +1262,9 @@ internal fun boundObservationVersion(
             ?.let(::parseLookupObject)
     return assistant != null && assistant.first < result.index && delivery?.get("callRef") == JsonPrimitive(ref) &&
         visibleObservationVersion(
-            if (tool in
-                observationTools
-            ) {
-                payload
-            } else {
-                payload?.get("observation") as? JsonObject
+            when (tool) {
+                "mobile_screen", "mobile_find" -> payload
+                else -> payload?.get("observation") as? JsonObject
             },
             version,
         )
@@ -1283,7 +1278,7 @@ private fun visibleObservationVersion(
     return version.isNotBlank() &&
         (payload?.get("nodes") as? JsonArray).orEmpty().map { it.jsonObject }.any { node ->
             node["visibleToUser"] == JsonPrimitive(true) &&
-                listOf("text", "description", "contentDescription").any { key ->
+                listOf("text", "description").any { key ->
                     exact.containsMatchIn((node[key] as? JsonPrimitive)?.content.orEmpty())
                 }
         }

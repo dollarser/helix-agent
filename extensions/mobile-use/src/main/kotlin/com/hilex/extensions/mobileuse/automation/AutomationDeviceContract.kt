@@ -33,6 +33,7 @@ data class AutomationStroke(
     val points: List<AutomationPoint>,
     val startMillis: Long,
     val durationMillis: Long,
+    val holdMillis: Long = 0,
 )
 
 data class AutomationApp(
@@ -68,6 +69,7 @@ data class AutomationDeviceObservation(
     val backendReady: Boolean = false,
     val backgroundDisplay: Boolean? = null,
     val targetEvidence: AutomationDisplayIssue? = null,
+    val systemScopeAllowed: Boolean? = null,
 ) {
     val targetAvailable: Boolean get() = frame != null
     val semanticAvailable: Boolean get() = frame?.target?.semanticAvailable == true
@@ -196,6 +198,7 @@ internal fun validateAutomationGesture(
     strokes.forEach { stroke ->
         require(stroke.points.isNotEmpty() && stroke.points.size <= 512) { "GESTURE_POINTS_INVALID" }
         require(stroke.startMillis >= 0 && stroke.durationMillis in 1..maxDuration) { "GESTURE_TIME_INVALID" }
+        require(stroke.holdMillis in 0 until stroke.durationMillis) { "GESTURE_TIME_INVALID" }
         require(stroke.startMillis <= maxDuration - stroke.durationMillis) { "GESTURE_TIME_INVALID" }
         stroke.points.forEach { point ->
             require(point.x.isFinite() && point.y.isFinite()) { "GESTURE_COORDINATE_INVALID" }

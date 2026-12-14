@@ -62,7 +62,7 @@ internal class AutomationPressExecutor(
         val handler = binding.target(action)
         return when {
             binding.offscreen -> {
-                refusal("TARGET_OFFSCREEN: use ui_scroll before selecting this item")
+                refusal("TARGET_OFFSCREEN: use mobile_scroll before selecting this item")
             }
 
             handler.isEmpty() || handler == binding.token -> {
@@ -237,7 +237,7 @@ internal class AutomationPressExecutor(
             val candidates = candidateDetails(call, snapshot, matches)
             val hint =
                 when (error) {
-                    "TARGET_OFFSCREEN" -> "Use ui_scroll on a visible scrollable container."
+                    "TARGET_OFFSCREEN" -> "Use mobile_scroll on a visible scrollable container."
                     "ACTION_UNSUPPORTED" -> "No enabled visible actionable match or ancestor resolved."
                     else -> "Use mobile_find or mobile_screen to identify a unique visible target."
                 }

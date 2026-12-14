@@ -169,7 +169,11 @@ class WorkflowReviewTest {
                 arguments = """{"view":"image"}""",
                 result = { """{"view":"image","packageName":"$pkg","frame":"g"}""" },
             )
-        val gesture = action.copy(name = "ui_gesture", arguments = """{"frame":"g"}""")
+        val gesture =
+            action.copy(
+                name = "mobile_swipe",
+                arguments = """{"frame":"g","from":{"x":1,"y":1},"to":{"x":10,"y":10}}""",
+            )
         assertDirectoryOffer(listOf(device, capture, gesture))
         assertNull(workflowReviewInstructions(grant, listOf(device, gesture)))
     }

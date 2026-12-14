@@ -76,7 +76,11 @@ class AutomationPermissionCenter(
         if (!request.token.startsWith("p") && backgroundSelected()) {
             AutomationActionResult(AutomationActionStatus.STALE_TOKEN)
         } else if (!request.token.startsWith("p")) {
-            withConversation(call) { performNodeAction(request) }
+            withConversation(call) {
+                AutomationServiceController.performNodeAction(
+                    request,
+                ) { session -> accessibilityActionCurrent(call, session) }
+            }
                 ?: AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
         } else {
             AutomationServiceController.withPhysicalOperation {
@@ -103,16 +107,27 @@ class AutomationPermissionCenter(
         call: com.hilex.tools.framework.ExecutableToolCall,
         packageName: String,
     ): AutomationActionResult {
-        val backend = deviceBackend(AutomationDeviceOperation.LAUNCH, call)
-        return if (backend != null) {
-            privilegedNavigation.execute(call, backend, launchPackage = packageName)
-        } else {
-            deviceLease(call)?.let { (service, session) -> service.deviceAccess.launch(session, packageName, call) }
-                ?: AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        val grant = liveDeviceGrant(call)
+        return when {
+            grant == null -> {
+                AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+            }
+
+            !AndroidPackageName.isValid(packageName) -> {
+                AutomationActionResult(AutomationActionStatus.INVALID_ARGUMENT)
+            }
+
+            !grant.scope.permitsPackage(packageName) -> {
+                AutomationActionResult(AutomationActionStatus.TARGET_NOT_ALLOWLISTED)
+            }
+
+            else -> {
+                launchAuthorized(appContext, privilegedNavigation, call, grant, packageName)
+            }
         }
     }
 
-    /** Execute on the original conversation route, with the same live checks as ui_launch. */
+    /** Execute on the original conversation route, with the same live checks as mobile_launch. */
     fun openExternal(
         call: com.hilex.tools.framework.ExecutableToolCall,
         intent: Intent,
@@ -453,13 +468,17 @@ class AutomationPermissionCenter(
         grant: MobileUseGrant,
         capability: AutomationCapability,
     ): Boolean {
-        if (capability == AutomationCapability.APPS) return true
+        if (capability == AutomationCapability.APPS ||
+            (capability == AutomationCapability.LAUNCH && grant.backgroundDisplay)
+        ) {
+            return true
+        }
         val backend = capability.operation?.let { deviceBackend(it) }
         val accessibility = !grant.backgroundDisplay && serviceState() == AutomationServiceState.CONNECTED
-        return if (capability == AutomationCapability.SCREENSHOT) {
-            grant.shareScreens && supportsCapture(grant, accessibility, backend)
-        } else {
-            accessibility || capability.operation in backend?.deviceOperations.orEmpty()
+        return when (capability) {
+            AutomationCapability.TEXT_INPUT -> accessibility && android.os.Build.VERSION.SDK_INT >= 33
+            AutomationCapability.SCREENSHOT -> grant.shareScreens && supportsCapture(grant, accessibility, backend)
+            else -> accessibility || capability.operation in backend?.deviceOperations.orEmpty()
         }
     }
 
@@ -528,6 +547,17 @@ class AutomationPermissionCenter(
         call: com.hilex.tools.framework.ExecutableToolCall,
         block: () -> T,
     ): T? = if (hasLiveSystemGrant()) AutomationServiceController.withConversation(call, block) else null
+
+    internal fun accessibilityActionCurrent(
+        call: com.hilex.tools.framework.ExecutableToolCall,
+        session: ActiveAutomationSession,
+    ): Boolean =
+        !backgroundSelected() && !call.cancel.isCancelled() &&
+            java.time.Instant
+                .now()
+                .isBefore(call.deadline) &&
+            session.conversationId == call.sessionId && session.turnId == call.turnId &&
+            deviceLease()?.second?.id == session.id && AutomationServiceController.pauseReason() == null
 
     internal fun deviceLease(call: com.hilex.tools.framework.ExecutableToolCall) =
         withConversation(call) {
@@ -658,5 +688,65 @@ class AutomationPermissionCenter(
     private companion object {
         // Diagnostic owner identity pairs the process instance with this generation.
         val backgroundGeneration = AtomicLong()
+    }
+}
+
+private fun defaultLaunch(
+    appContext: Context,
+    packageName: String,
+    allowed: () -> Boolean,
+): AutomationActionResult =
+    AutomationServiceController.withPhysicalOperation {
+        if (!allowed()) {
+            return@withPhysicalOperation AutomationActionResult(
+                AutomationActionStatus.NO_ACTIVE_SESSION,
+            )
+        }
+        val intent =
+            appContext.packageManager.getLaunchIntentForPackage(packageName)
+                ?: return@withPhysicalOperation AutomationActionResult(AutomationActionStatus.ACTION_NOT_SUPPORTED)
+        val ticket =
+            AutomationServiceController.physicalInput.acquire()
+                ?: return@withPhysicalOperation AutomationActionResult(AutomationActionStatus.ACTION_NOT_DISPATCHED)
+        try {
+            AutomationServiceController.invalidateObservations()
+            performPlatformAutomationAction(allowed) {
+                appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }
+        } finally {
+            AutomationServiceController.physicalInput.release(ticket)
+        }
+    }
+
+private fun AutomationPermissionCenter.launchAuthorized(
+    appContext: Context,
+    privilegedNavigation: AutomationPrivilegedNavigation,
+    call: com.hilex.tools.framework.ExecutableToolCall,
+    grant: MobileUseGrant,
+    packageName: String,
+): AutomationActionResult {
+    val backend = deviceBackend(AutomationDeviceOperation.LAUNCH, call)
+    val routed =
+        if (backend != null) {
+            privilegedNavigation.execute(call, backend, launchPackage = packageName)
+        } else {
+            deviceLease(call)?.let { (service, session) -> service.deviceAccess.launch(session, packageName, call) }
+                ?: AutomationActionResult(AutomationActionStatus.NO_ACTIVE_SESSION)
+        }
+    val result =
+        defaultLaunchAfterRouteRefusal(routed, grant.backgroundDisplay, { liveDeviceGrant(call) == grant }) {
+            defaultLaunch(appContext, packageName, it)
+        }
+    if (result.status != AutomationActionStatus.ACTION_NOT_SUPPORTED ||
+        liveDeviceGrant(call) != grant
+    ) {
+        return result
+    }
+    val absent = lookupApplication(appContext, packageName).status == "NOT_INSTALLED"
+    return if (absent && liveDeviceGrant(call) == grant) {
+        AutomationActionResult(AutomationActionStatus.APP_NOT_FOUND)
+    } else {
+        result
     }
 }

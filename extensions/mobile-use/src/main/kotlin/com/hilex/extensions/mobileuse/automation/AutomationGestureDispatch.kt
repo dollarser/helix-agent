@@ -23,6 +23,12 @@ internal class AutomationGestureDispatch(
         call: ExecutableToolCall,
         admit: (ActiveAutomationSession) -> AutomationActionStatus?,
     ): AutomationActionResult {
+        // A single Android StrokeDescription traverses a path at constant speed; do not fake a dwell.
+        if (strokes.any { it.holdMillis > 0 }) {
+            return AutomationActionResult(
+                AutomationActionStatus.ACTION_NOT_SUPPORTED,
+            )
+        }
         val gesture = build(displayId, strokes)
         if (!callIsActive(call)) return notDispatched()
         val ticket = inFlight.acquire(AutomationRuntimePresentationFactory.borrow()) ?: return notDispatched()
@@ -56,19 +62,19 @@ internal class AutomationGestureDispatch(
             // Android cancellation may happen after partial motion. Never silently replay it.
             return pending.await(call) ?: AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
         } catch (_: RuntimeException) {
-            if (!entered) {
-                finishPhysicalOperation()
-            }
-            return AutomationActionResult(
-                if (entered) {
-                    AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
-                } else {
-                    AutomationActionStatus.ACTION_NOT_DISPATCHED
-                },
-            )
+            return gestureFailure(entered, finishPhysicalOperation)
         } finally {
             pending.abandon()
         }
+    }
+
+    private fun gestureFailure(
+        entered: Boolean,
+        finish: () -> Unit,
+    ): AutomationActionResult {
+        if (entered) return AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        finish()
+        return notDispatched()
     }
 
     private fun callback(

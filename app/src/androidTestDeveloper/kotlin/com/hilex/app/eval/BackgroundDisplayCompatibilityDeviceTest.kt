@@ -41,7 +41,7 @@ class BackgroundDisplayCompatibilityDeviceTest {
         try {
             check(c.profileStore.profile == com.hilex.core.model.SafetyProfile.ADVANCED)
             c.pluginService.setEnabled(plugin.id, true)
-            store.configureGlobal(setOf("com.hilex.agent.pro.test"), false)
+            store.configureGlobal(emptySet(), wholePhone = true)
             store.configureExecution(background = true, allowMoveFromMain = false)
             val refused =
                 org.junit.Assert.assertThrows(IllegalStateException::class.java) {

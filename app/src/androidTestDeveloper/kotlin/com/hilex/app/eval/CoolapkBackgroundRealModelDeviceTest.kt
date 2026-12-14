@@ -182,7 +182,7 @@ class CoolapkBackgroundRealModelDeviceTest {
                 .mapNotNull { c.storage.toolResults.byToolCall(it.callId) }
                 .mapNotNull { c.storage.toolResults.readContent(it) }
         return turn.state == TurnState.COMPLETED.name &&
-            calls.any { it.name == "ui_launch" && it.state == "COMPLETED" } &&
+            calls.any { it.name == "mobile_launch" && it.state == "COMPLETED" } &&
             results.any { it.contains("\"pixelsAttached\":true") } &&
             results.any { it.contains("文件管理器") }
     }
@@ -202,8 +202,8 @@ class CoolapkBackgroundRealModelDeviceTest {
             "根据工具返回的实际能力选择滚动方向或视觉手势，不要把横向切换标签当作纵向滚动。" +
             "然后搜索“文件管理器”，读出前三条公开结果名称并截图，最后返回酷安首页。" +
             "搜索结果若一屏显示完，不必在那里反复滚动。请实际操作并如实汇报，未确认的结果明确说明。" +
-            "只操作酷安后台屏，不操作主屏Helix；不要下载、安装、登录、点赞、评论、发帖、查看个人资料或修改设置。" +
-            "遇新协议或系统权限说明阻塞，不代为确认。不使用OCR，需要视觉时直接理解截图。" +
+            "在后台屏完成任务，保持主屏 Helix 不受干扰；不要下载、安装、登录、点赞、评论、发帖、查看个人资料或修改设置。" +
+            "遇新协议或系统权限说明阻塞，不代为确认。请根据实际截图核验页面。" +
             "结果未知的动作不要重放。"
 
     private val prompt =
@@ -211,9 +211,9 @@ class CoolapkBackgroundRealModelDeviceTest {
             "观察当前页面，搜索“文件管理器”，读取前三条公开搜索结果的名称，" +
             "向下滚动一次并确认内容变化，最后返回刚打开时的酷安主页面。" +
             "搜索结果页和最终页面都请截图检查。请通过 Mobile Use 实际操作，不要仅给操作建议。" +
-            "只操作酷安的后台屏，不操作或占用主屏上的 Helix。" +
+            "在后台屏完成任务，不操作或占用主屏上的 Helix。" +
             "不要下载、安装、登录注册、点赞评论发帖、查看个人资料或修改设置；" +
             "如果必须接受新协议或授予新的系统权限，说明阻塞，不代为确认。" +
-            "不要使用 OCR；需要视觉时直接理解截图。目标过期先重新观察，不重放结果未知的动作。" +
+            "请根据实际截图核验页面。目标过期先重新观察，不重放结果未知的动作。" +
             "最终如实汇报完成的操作、前三条结果和未完成项，不要把调用成功当业务完成。"
 }

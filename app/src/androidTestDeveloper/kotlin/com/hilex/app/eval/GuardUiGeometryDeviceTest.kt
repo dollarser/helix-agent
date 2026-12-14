@@ -36,13 +36,13 @@ class GuardUiGeometryDeviceTest {
     @Test
     fun everyStrokeAndPointMustRemainInsideNonemptyBounds() {
         assertFalse(GuardUiGeometry.withinBounds(json("{}"), bounds))
-        assertFalse(GuardUiGeometry.withinBounds(json("{\"strokes\":[]}"), bounds))
-        assertFalse(GuardUiGeometry.withinBounds(json("{\"strokes\":[{\"points\":[]}]}"), bounds))
+        assertFalse(GuardUiGeometry.withinBounds(paths("[]"), bounds))
+        assertFalse(GuardUiGeometry.withinBounds(paths("[{\"points\":[]}]"), bounds))
         val inside = gesture("{\"x\":10,\"y\":20},{\"x\":29,\"y\":39}")
         assertTrue(GuardUiGeometry.withinBounds(inside, bounds))
         assertFalse(GuardUiGeometry.withinBounds(inside, Rect()))
         assertFalse(GuardUiGeometry.withinBounds(gesture("{\"x\":10,\"y\":20},{\"x\":30,\"y\":39}"), bounds))
-        val mixed = json("{\"strokes\":[{\"points\":[{\"x\":10,\"y\":20}]},{\"points\":[]}]}")
+        val mixed = paths("[{\"points\":[{\"x\":10,\"y\":20}]},{\"points\":[]}]")
         assertFalse(GuardUiGeometry.withinBounds(mixed, bounds))
     }
 
@@ -68,13 +68,13 @@ class GuardUiGeometryDeviceTest {
 
     @Test
     fun brightnessObservationRequiresSingleVisibleEnabledSlider() {
-        val slider = """{"viewId":"com.android.systemui:id/slider","canSetProgress":true,
-            "enabled":true,"text":"Brightness","bounds":{"left":10,"top":20,"right":30,"bottom":40}}"""
+        val slider = """{"resourceId":"com.android.systemui:id/slider","canSetProgress":true,
+            "state":{"enabled":true},"text":"Brightness","bounds":{"left":10,"top":20,"right":30,"bottom":40}}"""
         assertEquals(bounds, GuardBrightnessGeometry.observedRectangle(json("{\"nodes\":[$slider]}")))
         assertNull(GuardBrightnessGeometry.observedRectangle(json("{\"nodes\":[$slider,$slider]}")))
         assertNull(GuardBrightnessGeometry.observedRectangle(json("{\"truncated\":true,\"nodes\":[$slider]}")))
         for (flag in listOf("redacted", "offscreen")) {
-            val unavailable = slider.replace("\"enabled\":true", "\"enabled\":true,\"$flag\":true")
+            val unavailable = slider.replace("\"state\":", "\"$flag\":true,\"state\":")
             assertNull(GuardBrightnessGeometry.observedRectangle(json("{\"nodes\":[$unavailable]}")))
         }
         val disabled = slider.replace("\"enabled\":true", "\"enabled\":false")
@@ -137,7 +137,9 @@ class GuardUiGeometryDeviceTest {
         y: String,
     ): JsonObject = json("{\"x\":$x,\"y\":$y}")
 
-    private fun gesture(points: String): JsonObject = json("{\"strokes\":[{\"points\":[$points]}]}")
+    private fun gesture(points: String): JsonObject = paths("[{\"startMs\":0,\"durationMs\":300,\"points\":[$points]}]")
+
+    private fun paths(strokes: String) = json("""{"gesture":{"kind":"paths","strokes":$strokes}}""")
 
     private fun json(value: String): JsonObject = Json.parseToJsonElement(value) as JsonObject
 }

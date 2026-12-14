@@ -3,41 +3,23 @@ package com.hilex.extensions.mobileuse.automation
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Deterministic physical-pixel recipes. Dispatch still validates the generated path and original grant. */
 object AutomationGesturePatterns {
-    fun tap(
-        at: AutomationPoint,
-        duration: Long = 80,
-        twice: Boolean = false,
-    ): List<AutomationStroke> {
-        require(duration in 1..10_000 && (!twice || duration <= 120))
-        val first = AutomationStroke(listOf(at), 0, duration)
-        return if (twice) listOf(first, first.copy(startMillis = duration + 80)) else listOf(first)
+    fun doubleTap(at: AutomationPoint): List<AutomationStroke> {
+        val first = AutomationStroke(listOf(at), 0, 80)
+        return listOf(first, first.copy(startMillis = 160))
     }
 
-    fun swipe(
+    fun drag(
         from: AutomationPoint,
         to: AutomationPoint,
         duration: Long,
-        fingers: Int = 1,
-        spacing: Float = 48f,
+        hold: Long = 0,
     ): List<AutomationStroke> {
-        require(fingers in 1..10 && spacing.isFinite() && spacing > 0 && duration in 1..10_000)
-        val length = hypot(to.x - from.x, to.y - from.y)
-        require(length.isFinite() && length > 0)
-        return List(fingers) { index ->
-            val offset = (index - (fingers - 1) / 2f) * spacing
-            val x = -(to.y - from.y) / length * offset
-            val y = (to.x - from.x) / length * offset
-            AutomationStroke(
-                listOf(AutomationPoint(from.x + x, from.y + y), AutomationPoint(to.x + x, to.y + y)),
-                0,
-                duration,
-            )
-        }
+        require(from != to && duration in 1..10_000 && hold in 0..10_000 - duration)
+        return listOf(AutomationStroke(listOf(from, to), 0, duration + hold, hold))
     }
 
     fun pinch(
@@ -46,7 +28,7 @@ object AutomationGesturePatterns {
         scale: Float,
         duration: Long,
     ): List<AutomationStroke> {
-        require(span.isFinite() && span > 0 && scale.isFinite() && scale in 0.1f..10f && scale != 1f)
+        require(span.isFinite() && span > 0 && scale.isFinite() && scale > 0)
         require(duration in 1..10_000)
         return listOf(-1f, 1f).map { side ->
             AutomationStroke(

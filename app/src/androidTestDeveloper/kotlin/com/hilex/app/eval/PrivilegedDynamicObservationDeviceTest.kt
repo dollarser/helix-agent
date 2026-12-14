@@ -86,7 +86,7 @@ class PrivilegedDynamicObservationDeviceTest {
                 SystemClock.sleep(120)
             }
             assertEquals(3, ticks.size)
-            val frame = execute("mobile_screen", """{"view":"summary"}""").getValue("frame").jsonPrimitive.content
+            val frame = execute("mobile_screen", """{"view":"image"}""").getValue("frame")
             println("OVERLAY_PROBE_READY")
             SystemClock.sleep(2500)
             repeat(12) {
@@ -103,15 +103,17 @@ class PrivilegedDynamicObservationDeviceTest {
             }
             val action =
                 dispatch(
-                    "ui_gesture",
-                    """{"frame":"$frame","strokes":[
-                        {"points":[{"x":540,"y":600}],"startMillis":0,"durationMillis":100}]}""",
+                    "mobile_gesture",
+                    """{"frame":$frame,"gesture":{"kind":"paths","strokes":[
+                        {"startMs":0,"durationMs":100,"points":[{"x":540,"y":600}]}]}}""",
                 )
             assertTrue(action is ToolDispatchOutcome.ExecutionFailed)
             val refused = action as ToolDispatchOutcome.ExecutionFailed
-            assertEquals("ACTION_NOT_DISPATCHED", refused.detail)
+            assertTrue(refused.detail, refused.detail.startsWith("STALE_FRAME"))
             assertTrue(refused.sideEffectFree)
-            println("DYNAMIC_OBSERVATION_PASSED:three fresh snapshots, twelve clean captures, stale gesture refused")
+            println(
+                "DYNAMIC_OBSERVATION_PASSED:three fresh snapshots, twelve clean captures, stale image gesture refused",
+            )
         } finally {
             selection.close()
             c.storage.deleteSessionPermanently(session)

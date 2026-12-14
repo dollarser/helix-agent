@@ -32,31 +32,68 @@ object ToolPurpose {
         name: String,
         arguments: String = "{}",
     ): Int =
-        CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: when {
-            name == "documents_edit" -> officeEditActionRes(arguments)
-            isBackgroundBash(name, arguments) -> R.string.tool_job_start
-            name in CommandTitle.launchers -> R.string.tool_run_command
-            isRead(name) -> R.string.tool_purpose_read
-            isInspect(name) -> R.string.tool_purpose_inspect
-            name in searchActions -> R.string.tool_purpose_search
-            name in interactionActions -> R.string.tool_purpose_interact
-            name == "code_javascript_run" -> R.string.tool_purpose_run
-            else -> R.string.tool_purpose_execute
+        CommandTitle.controls[name] ?: fileActions[name] ?: mobileActions[name] ?: contextualAction(name, arguments)
+
+    private fun contextualAction(
+        name: String,
+        arguments: String,
+    ): Int =
+        when {
+            name == "mobile_system" && parseArguments(arguments)?.get("action") == JsonPrimitive("back") -> {
+                R.string.tool_purpose_back
+            }
+
+            name == "documents_edit" -> {
+                officeEditActionRes(arguments)
+            }
+
+            isBackgroundBash(name, arguments) -> {
+                R.string.tool_job_start
+            }
+
+            name in CommandTitle.launchers -> {
+                R.string.tool_run_command
+            }
+
+            name in readActions -> {
+                R.string.tool_purpose_read
+            }
+
+            name in inspectActions -> {
+                R.string.tool_purpose_inspect
+            }
+
+            name in searchActions -> {
+                R.string.tool_purpose_search
+            }
+
+            name in interactionActions -> {
+                R.string.tool_purpose_interact
+            }
+
+            name == "code_javascript_run" -> {
+                R.string.tool_purpose_run
+            }
+
+            else -> {
+                R.string.tool_purpose_execute
+            }
         }
 
     private val mobileActions =
         mapOf(
-            "ui_apps" to R.string.tool_purpose_apps,
-            "ui_launch" to R.string.tool_purpose_launch,
+            "mobile_apps" to R.string.tool_purpose_apps,
+            "mobile_launch" to R.string.tool_purpose_launch,
             "mobile_screen" to R.string.tool_purpose_snapshot,
             "mobile_capture_series" to R.string.tool_purpose_screenshot,
             "mobile_find" to R.string.tool_purpose_find_control,
             "mobile_click" to R.string.tool_purpose_click,
-            "ui_set_text" to R.string.tool_purpose_input,
-            "ui_scroll" to R.string.tool_purpose_scroll,
-            "ui_back" to R.string.tool_purpose_back,
-            "ui_wait" to R.string.tool_purpose_wait,
-            "ui_gesture" to R.string.tool_purpose_gesture,
+            "mobile_set_text" to R.string.tool_purpose_input,
+            "mobile_scroll" to R.string.tool_purpose_scroll,
+            "mobile_type" to R.string.tool_purpose_input,
+            "mobile_swipe" to R.string.tool_purpose_gesture,
+            "mobile_wait" to R.string.tool_purpose_wait,
+            "mobile_gesture" to R.string.tool_purpose_gesture,
             "device_open_url" to R.string.tool_purpose_open_link,
             "device_clipboard_read" to R.string.tool_purpose_clipboard_read,
             "device_clipboard_write" to R.string.tool_purpose_clipboard_write,
@@ -151,23 +188,19 @@ object ToolPurpose {
             "mobile_find",
             "mobile_click",
             "mobile_long_press",
-            "ui_set_text",
-            "ui_ime_enter",
-            "ui_set_progress",
-            "ui_scroll",
-            "ui_back",
-            "ui_home",
-            "ui_wait",
-            "ui_apps",
-            "ui_launch",
-            "ui_system",
-            "ui_gesture",
+            "mobile_set_text",
+            "mobile_ime_action",
+            "mobile_set_value",
+            "mobile_scroll",
+            "mobile_type",
+            "mobile_swipe",
+            "mobile_wait",
+            "mobile_apps",
+            "mobile_launch",
+            "mobile_system",
+            "mobile_gesture",
             "mobile_capture_series",
         )
-
-    private fun isRead(name: String): Boolean = name in readActions
-
-    private fun isInspect(name: String): Boolean = name in inspectActions
 
     fun target(
         arguments: String,

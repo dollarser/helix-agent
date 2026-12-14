@@ -258,7 +258,7 @@ class BrowserObservationModelDeviceTest {
                             calls.none {
                                 it.name in
                                     setOf("browser_click", "browser_type", "browser_open", "browser_navigate") ||
-                                    (it.name.startsWith("ui_") || it.name.startsWith("mobile_"))
+                                    it.name.startsWith("mobile_")
                             }
 
                         fun outputBody(name: String): String =

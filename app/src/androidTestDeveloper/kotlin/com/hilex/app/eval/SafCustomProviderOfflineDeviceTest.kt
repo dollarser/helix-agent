@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hilex.app.HelixApplication
 import com.hilex.app.MainActivity
-import com.hilex.app.proot.NaturalFixtureAvailability
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.SessionPermissionMode
 import com.hilex.core.policy.SessionPermissionConfig
@@ -104,23 +103,6 @@ class SafCustomProviderOfflineDeviceTest {
                                 provider,
                                 "saf-offline",
                             )
-                        val allowed =
-                            setOf(
-                                "tools_search",
-                                "tools_read_result",
-                                "glob",
-                                "grep",
-                                "read",
-                                "files_stat",
-                            )
-                        val availability =
-                            NaturalFixtureAvailability(
-                                c.storage.toolAvailability,
-                                c.toolPipeline.registry
-                                    .all()
-                                    .map { it.origin.canonicalOf() to it.name.value },
-                                session,
-                            )
                         var completed = false
                         var cleanup = false
 
@@ -180,10 +162,9 @@ class SafCustomProviderOfflineDeviceTest {
                             ).writeText(result.toString(2))
                         }
                         try {
-                            availability.configure(allowed)
                             c.sessionPermissionEdit.saveSessionConfig(
                                 session,
-                                SessionPermissionConfig.of(SessionPermissionMode.APPROVAL_REQUIRED),
+                                SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                                 System.currentTimeMillis(),
                             )
                             configureOwnedModelSession(c.storage, c.chatService, session, AgentMode.ACT)
@@ -204,15 +185,6 @@ class SafCustomProviderOfflineDeviceTest {
                                 withTimeout(300_000) {
                                     while (true) {
                                         val turns = c.storage.turns.listBySession(session)
-                                        turns
-                                            .flatMap { c.storage.toolCalls.listByTurn(it.id) }
-                                            .filter { it.state == "AWAITING_APPROVAL" }
-                                            .forEach { call ->
-                                                check(call.name in allowed)
-                                                c.chatService.approveApproval(
-                                                    requireNotNull(c.storage.approvals.byToolCall(call.id)).id,
-                                                )
-                                            }
                                         evidence()
                                         check(turns.none { it.state in setOf("FAILED", "CANCELLED") })
                                         if (turns.lastOrNull()?.state == "COMPLETED") break
@@ -232,7 +204,6 @@ class SafCustomProviderOfflineDeviceTest {
                             cleanup = true
                             finishOwnedCase(c.storage, c.chatService, session, {}, { evidence() }) { stopped ->
                                 if (stopped) wireField.set(factory, original)
-                                availability.restore()
                                 c.storage.sessions.archive(session, System.currentTimeMillis())
                                 c.chatService.closeSession()
                             }

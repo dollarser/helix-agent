@@ -412,7 +412,7 @@ class McpToolDiscoveryTest {
     }
 
     @Test fun compositeQueryFallsBackToRankedPartialMatches() {
-        val click = search.copy(name = ToolName("android_ui_click"), description = "Click Android UI controls")
+        val click = search.copy(name = ToolName("android_mobile_click"), description = "Click Android UI controls")
         val capture = search.copy(name = ToolName("android_screen_capture"), description = "Capture the Android screen")
         val weak = search.copy(name = ToolName("misc_screen_helper"), description = "Screen helper")
         registerFixture(click)
@@ -425,7 +425,11 @@ class McpToolDiscoveryTest {
     }
 
     @Test fun completeTermMatchesRankFirstWithoutHidingComplementaryPartialMatches() {
-        val complete = search.copy(name = ToolName("android_ui_click"), description = "Click a button on Android UI")
+        val complete =
+            search.copy(
+                name = ToolName("android_mobile_click"),
+                description = "Click a button on Android UI",
+            )
         val partial = search.copy(name = ToolName("android_screen"), description = "Inspect Android UI")
         registerFixture(complete)
         registerFixture(partial)
@@ -437,7 +441,11 @@ class McpToolDiscoveryTest {
     }
 
     @Test fun unavailableCompleteMatchesStillAllowAvailablePartialDiscovery() {
-        val complete = search.copy(name = ToolName("android_ui_click"), description = "Click a button on Android UI")
+        val complete =
+            search.copy(
+                name = ToolName("android_mobile_click"),
+                description = "Click a button on Android UI",
+            )
         val partial = search.copy(name = ToolName("android_screen"), description = "Inspect Android UI")
         listOf(complete, partial).forEach(::registerFixture)
         val filtered = McpToolDiscovery(registry) { _, tool -> tool != complete }
@@ -642,15 +650,15 @@ class McpToolDiscoveryTest {
         val origin = ToolOrigin.PluginOrigin("mobile-use", "1", "mobile-use")
         val gesture =
             search.copy(
-                name = ToolName("ui_gesture"),
+                name = ToolName("mobile_gesture"),
                 origin = origin,
-                discoveryCompanions = setOf(ToolName("ui_wait"), ToolName("mobile_screen")),
+                discoveryCompanions = setOf(ToolName("mobile_wait"), ToolName("mobile_screen")),
             )
-        val wait = search.copy(name = ToolName("ui_wait"), origin = origin)
+        val wait = search.copy(name = ToolName("mobile_wait"), origin = origin)
         val device = search.copy(name = ToolName("mobile_screen"), origin = origin)
         listOf(gesture, wait, device).forEach(::registerFixture)
         val filtered = McpToolDiscovery(registry) { _, descriptor -> descriptor != device }
-        assertEquals(listOf(gesture), filtered.search("session", "ui_gesture", 1))
+        assertEquals(listOf(gesture), filtered.search("session", "mobile_gesture", 1))
         val visible = filtered.visible("session", registry.all())
         assertTrue(wait in visible)
         assertFalse(device in visible)

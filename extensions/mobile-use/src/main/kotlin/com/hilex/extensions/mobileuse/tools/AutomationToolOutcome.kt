@@ -2,7 +2,6 @@ package com.hilex.extensions.mobileuse.tools
 
 import com.hilex.extensions.mobileuse.automation.AutomationActionResult
 import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
-import com.hilex.extensions.mobileuse.automation.AutomationWaitStatus
 import com.hilex.tools.framework.ToolExecutorResult
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -14,14 +13,7 @@ internal fun AutomationActionResult.toToolOutcome(coordinateAction: Boolean = fa
     if (status == AutomationActionStatus.SUCCEEDED) {
         ToolExecutorResult.Completed(dispatchedActionPayload())
     } else {
-        val failure =
-            if (status in
-                imeDispatchFailures
-            ) {
-                imeFailureOutcome()
-            } else {
-                otherFailureOutcome(coordinateAction)
-            }
+        val failure = otherFailureOutcome(coordinateAction)
         failure.copy(auditDetail = if (coordinateAction) gestureAuditDetail else clickAuditDetail)
     }
 
@@ -52,35 +44,9 @@ private val AutomationActionResult.gestureAuditDetail: JsonObject?
             }
         }
 
-private fun AutomationActionResult.imeFailureOutcome(): ToolExecutorResult.Failed {
-    val facts =
-        when (status) {
-            AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED -> {
-                "Android acknowledged text insertion. IME submission was not dispatched."
-            }
-
-            AutomationActionStatus.TEXT_SET_IME_REJECTED -> {
-                "Android acknowledged text insertion and returned false for IME submission."
-            }
-
-            AutomationActionStatus.TEXT_SET_IME_UNKNOWN -> {
-                "Android acknowledged text insertion. IME submission acknowledgement was lost. Its effect is unknown."
-            }
-
-            else -> {
-                "Android returned false for IME submission. This call did not insert text."
-            }
-        }
-    return ToolExecutorResult.Failed(
-        "${status.name}: $facts Observe the field and page before choosing a visible control or suggestion. " +
-            "Never blindly repeat text insertion or submission.",
-        sideEffectFree = false,
-        requiresReview = status == AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
-    )
-}
-
 private val uncertainReceipts =
     mapOf(
+        AutomationActionStatus.PLATFORM_REJECTED to "Android rejected the attempted action.",
         AutomationActionStatus.ACTION_FAILED to "Android returned false for the attempted action.",
         AutomationActionStatus.ACTION_OUTCOME_UNKNOWN to "No conclusive action receipt is available.",
     )
@@ -138,14 +104,6 @@ private fun AutomationActionResult.otherFailureOutcome(coordinateAction: Boolean
     return ToolExecutorResult.Failed(message, sideEffectFree = true)
 }
 
-private val imeDispatchFailures =
-    setOf(
-        AutomationActionStatus.IME_ENTER_REJECTED,
-        AutomationActionStatus.TEXT_SET_IME_NOT_DISPATCHED,
-        AutomationActionStatus.TEXT_SET_IME_REJECTED,
-        AutomationActionStatus.TEXT_SET_IME_UNKNOWN,
-    )
-
 /** A completed input operation is not evidence that the target accepted it or the task succeeded. */
 internal fun automationActionOutputSchema(includeBackend: Boolean = false): JsonObject =
     buildJsonObject {
@@ -194,11 +152,13 @@ private fun actionText(maximum: Int) =
 
 private fun inputFailureHint(status: AutomationActionStatus): String? =
     when (status) {
-        AutomationActionStatus.IME_ENTER_UNAVAILABLE -> {
-            "IME_ENTER_UNAVAILABLE: This field exposed canImeEnter=false. This call dispatched neither text nor " +
-                "submission. Use mobile_screen or mobile_find to check editableValue and visible actions. If filling " +
-                "is still needed, use ui_set_text without submit. If already filled, keep the value. Choose a " +
-                "visible submit control or matching suggestion only if observed, then verify the resulting state."
+        AutomationActionStatus.IME_ACTION_UNAVAILABLE -> {
+            "IME_ACTION_UNAVAILABLE: No editor action was dispatched. Observe the page for a visible submit control."
+        }
+
+        AutomationActionStatus.TEXT_INPUT_UNAVAILABLE -> {
+            "TEXT_INPUT_UNAVAILABLE: The selected display or backend has no active " +
+                "input connection. No text was dispatched."
         }
 
         AutomationActionStatus.GESTURE_OCCLUDED -> {
@@ -220,7 +180,9 @@ private fun dispatchedActionPayload() =
         put("observationRequired", JsonPrimitive(true))
         put(
             "nextObservation",
-            JsonPrimitive("ui_wait for expected state; mobile_find or mobile_screen(view=image) for visual results"),
+            JsonPrimitive(
+                "mobile_wait for expected state; mobile_find or mobile_screen(view=image) for visual results",
+            ),
         )
         put(
             "actionHint",
@@ -240,24 +202,13 @@ private const val STALE_COORDINATE_FRAME_HINT =
 
 private fun unsupportedActionHint(): String =
     "ACTION_NOT_SUPPORTED: This action was rejected as unsupported. Observe again with mobile_screen or mobile_find; " +
-        "choose a target supporting the requested action (a scrollable container for ui_scroll). " +
-        "For ui_system, check mobile_screen(view=summary).systemActions; use back to close the shade when " +
+        "choose a target supporting the requested action (a scrollable container for mobile_scroll). " +
+        "For mobile_system, check mobile_screen(view=summary).systemActions; use back to close the shade when " +
         "dismiss_notification_shade is unavailable. " +
         "For scrolling, copy one of its advertised scrollDirections exactly: these " +
         "are viewport directions, " +
         "not finger motion, and a horizontal edge may expose only right/forward or left/backward. " +
         "Do not repeat the same call or guess coordinates."
-
-internal val waitRecoveryHints =
-    mapOf(
-        AutomationWaitStatus.INVALID_ARGUMENT to
-            "For present, supply packageName or a selector. For absent, supply a selector. " +
-            "Use mobile_screen to inspect the current screen immediately.",
-        AutomationWaitStatus.TIMED_OUT to
-            "The requested condition was not observed before the deadline. " +
-            "This does not prove the previous action failed; inspect the current state " +
-            "before selecting another action. Do not repeat unchanged waits or replay an uncertain effect.",
-    )
 
 private val missingServiceStatuses =
     setOf(AutomationActionStatus.SERVICE_NOT_CONNECTED, AutomationActionStatus.PRIVILEGED_SERVICE_UNAVAILABLE)

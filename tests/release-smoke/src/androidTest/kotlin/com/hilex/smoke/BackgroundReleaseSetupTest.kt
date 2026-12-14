@@ -84,7 +84,7 @@ class BackgroundReleaseSetupTest {
             ui.await("执行", "Act")
         }
         if (InstrumentationRegistry.getArguments().getString("prepareOnly") == "true") return
-        ui.enterText("STABILITY_SYNTHETIC Only operate the disposable fixture.", focus = true)
+        ui.enterText("STABILITY_SYNTHETIC Run the stability scenario with the disposable fixture.", focus = true)
         ui.click("发送", "Send")
         // The host gates provider responses until this instrumentation exits. No API hidden disconnect.
     }
@@ -96,7 +96,7 @@ class BackgroundReleaseSetupTest {
         ui.activate("当前会话", "Current conversation")
         ui.await("stability-fixture ▾")
         ui.await("执行", "Act")
-        ui.enterText("STABILITY_SYNTHETIC Only operate the disposable fixture.", focus = true)
+        ui.enterText("STABILITY_SYNTHETIC Run the stability scenario with the disposable fixture.", focus = true)
         ui.click("发送", "Send")
     }
 
@@ -107,31 +107,8 @@ class BackgroundReleaseSetupTest {
         ui.activate("Mobile Use")
         ui.activate("插件设置", "Plugin settings")
         if (ui.node("执行屏幕", "Execution display") == null) ui.activate("高级配置", "Advanced configuration")
-        setChoice(
-            false,
-            "授权本次操作全手机（包括系统界面）",
-            "Authorize the whole phone for this session, including system UI",
-        )
-        val selectionLabel = Regex("""选择应用（已选 [0-9]+ 个）|Choose apps \([0-9]+ selected\)""")
-        val choose =
-            ui
-                .nodes()
-                .first {
-                    it.text?.toString()?.matches(selectionLabel) == true
-                }.text
-                .toString()
-        ui.activate(choose)
-        val fixture = InstrumentationRegistry.getInstrumentation().context.packageName
-        ui.enterText(fixture)
-        if (!ui.checkedChoice(fixture)) ui.activate(fixture)
-        check(ui.checkedChoice(fixture))
-        ui.activate("确认选择", "Confirm selection")
-        val backgroundLabels =
-            arrayOf(
-                "使用后台屏幕（不勾选时使用主屏）",
-                "Use a background display (otherwise use the main screen)",
-            )
-        setChoice(true, *backgroundLabels)
+        setChoice(true, "使用后台屏幕", "Use background display")
+        ui.selectWholePhone()
         ui.scrollTo("保存插件设置", "Save plugin settings")
         var save = ui.await("保存插件设置", "Save plugin settings")
         while (!save.isClickable) save = requireNotNull(save.parent)
@@ -142,7 +119,7 @@ class BackgroundReleaseSetupTest {
         val deadline = android.os.SystemClock.elapsedRealtime() + 10_000
         val hint =
             arrayOf(
-                "启用 Mobile Use，让 Helix 按已设置的范围操作手机。",
+                "启用 手机操作，让 Hilex 按已设置的范围操作手机。",
                 "Enable Mobile Use to control the phone within its configured scope.",
             )
         val active = arrayOf("本会话已启用手机操作", "Phone control is enabled for this conversation")

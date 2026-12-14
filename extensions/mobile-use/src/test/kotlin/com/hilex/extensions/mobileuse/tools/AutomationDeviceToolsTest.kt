@@ -31,6 +31,7 @@ import com.hilex.tools.framework.ToolSchemaValidation
 import com.hilex.tools.framework.ToolSchemaValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -44,18 +45,18 @@ import java.time.Instant
 
 class AutomationDeviceToolsTest {
     @Test fun gestureModelKeepsPatternDurationBoundsAndRequiredStrokeShape() {
-        val model = tools.descriptors().single { it.name.value == "ui_gesture" }.modelInputSchema
+        val model = tools.descriptors().single { it.name.value == "mobile_gesture" }.modelInputSchema
         val fields = model.getValue("properties").jsonObject
         val pattern =
             fields
-                .getValue("pattern")
+                .getValue("gesture")
                 .jsonObject
                 .getValue("properties")
                 .jsonObject
         assertEquals(setOf("type", "enum"), pattern.getValue("kind").jsonObject.keys)
-        assertEquals(setOf("type", "minimum", "maximum"), pattern.getValue("durationMillis").jsonObject.keys)
-        assertEquals(setOf("type"), pattern.getValue("fingers").jsonObject.keys)
-        val strokes = fields.getValue("strokes").jsonObject
+        assertEquals(setOf("type", "minimum", "maximum"), pattern.getValue("durationMs").jsonObject.keys)
+        assertEquals(setOf("type"), pattern.getValue("holdMs").jsonObject.keys)
+        val strokes = pattern.getValue("strokes").jsonObject
         assertEquals(setOf("type", "items"), strokes.keys)
         val stroke = strokes.getValue("items").jsonObject
         assertEquals(setOf("type", "properties", "required"), stroke.keys)
@@ -64,15 +65,19 @@ class AutomationDeviceToolsTest {
             stroke
                 .getValue("properties")
                 .jsonObject
-                .getValue("durationMillis")
+                .getValue("durationMs")
                 .jsonObject.keys,
         )
     }
 
     @Test fun gestureTimeSchemaUsesSemanticBoundsRatherThanStorageExtrema() {
-        val schema = descriptor("ui_gesture").inputSchema
+        val schema = descriptor("mobile_gesture").inputSchema
         val fields =
             schema
+                .getValue("properties")
+                .jsonObject
+                .getValue("gesture")
+                .jsonObject
                 .getValue("properties")
                 .jsonObject
                 .getValue("strokes")
@@ -84,7 +89,7 @@ class AutomationDeviceToolsTest {
         assertEquals(
             "0",
             fields
-                .getValue("startMillis")
+                .getValue("startMs")
                 .jsonObject
                 .getValue("minimum")
                 .jsonPrimitive.content,
@@ -92,20 +97,20 @@ class AutomationDeviceToolsTest {
         assertEquals(
             "1",
             fields
-                .getValue("durationMillis")
+                .getValue("durationMs")
                 .jsonObject
                 .getValue("minimum")
                 .jsonPrimitive.content,
         )
-        assertFalse(fields.getValue("startMillis").jsonObject.containsKey("maximum"))
-        assertFalse(fields.getValue("durationMillis").jsonObject.containsKey("maximum"))
+        assertFalse(fields.getValue("startMs").jsonObject.containsKey("maximum"))
+        assertFalse(fields.getValue("durationMs").jsonObject.containsKey("maximum"))
 
         fun input(
             start: Long,
             duration: Long,
         ) = json(
-            """{"frame":"frame","strokes":[{"points":[{"x":1,"y":1}],
-                "startMillis":$start,"durationMillis":$duration}]}""",
+            """{"gesture":{"kind":"paths","strokes":[{"points":[{"x":1,"y":1}],
+                "startMs":$start,"durationMs":$duration}]}}""",
         )
         for ((start, duration) in listOf(0L to 1L, 0L to 60_000L, 100L to 500L)) {
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, input(start, duration)))
@@ -193,26 +198,37 @@ class AutomationDeviceToolsTest {
                 .discoveryCompanions
                 .map { it.value }
                 .toSet()
-        assertEquals(setOf("mobile_screen", "ui_wait", "mobile_long_press"), companions("ui_gesture"))
+        assertEquals(setOf("mobile_screen", "mobile_wait", "mobile_long_press"), companions("mobile_gesture"))
         assertTrue(companions("mobile_capture_series").isEmpty())
         assertTrue(companions("mobile_screen").isEmpty())
     }
 
     @Test fun newPrimitivesRetainCapabilityAndEffectClassification() {
         val descriptors = tools.descriptors()
-        assertEquals(6, descriptors.size)
+        assertEquals(
+            setOf(
+                "mobile_screen",
+                "mobile_apps",
+                "mobile_launch",
+                "mobile_system",
+                "mobile_swipe",
+                "mobile_gesture",
+                "mobile_capture_series",
+            ),
+            descriptors.map { it.name.value }.toSet(),
+        )
         descriptors.forEach {
             val expected = Capability.MOBILE_USE
             assertEquals(setOf(expected), it.requiredCapabilities)
         }
-        assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor("ui_gesture").operationClass)
+        assertEquals(ToolOperationClass.EXTERNAL_ACTION, descriptor("mobile_gesture").operationClass)
         assertEquals(ToolOperationClass.LOCAL_MUTATION, descriptor("mobile_capture_series").operationClass)
         val screen = descriptor("mobile_screen")
         for (read in listOf("{}", """{"view":"tree"}""", """{"view":"summary"}""")) {
             assertEquals(ToolOperationClass.READ_ONLY, screen.operationClassFor(json(read)))
         }
         assertEquals(ToolOperationClass.LOCAL_MUTATION, screen.operationClassFor(json("""{"view":"image"}""")))
-        assertEquals(ToolOperationClass.READ_ONLY, descriptor("ui_apps").operationClass)
+        assertEquals(ToolOperationClass.READ_ONLY, descriptor("mobile_apps").operationClass)
         assertTrue(
             ToolSchemaValidator.validate(
                 descriptor("mobile_screen").inputSchema,
@@ -222,7 +238,7 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun deviceAndAppOutputsMatchTheirDeclaredSchemas() {
-        for (name in listOf("mobile_screen", "ui_apps")) {
+        for (name in listOf("mobile_screen", "mobile_apps")) {
             val completed =
                 execute(
                     name,
@@ -259,9 +275,9 @@ class AutomationDeviceToolsTest {
             ToolSchemaValidator.validate(descriptor("mobile_screen").outputSchema, device),
         )
         execute(
-            "ui_gesture",
-            """{"frame":"frame","strokes":[
-            {"points":[{"x":885,"y":1380}],"durationMillis":100}]}""",
+            "mobile_gesture",
+            """{"gesture":{"kind":"paths","strokes":[
+            {"points":[{"x":885,"y":1380}],"startMs":0,"durationMs":100}]}}""",
         )
         assertEquals(
             885f,
@@ -305,15 +321,15 @@ class AutomationDeviceToolsTest {
                 acquisitionScopeRef = "grant",
             )
         execute("mobile_screen", """{"view":"image"}""")
-        val args = """{"frame":"s-capture","strokes":[
-            {"points":[{"x":0,"y":0},{"x":0.5,"y":0.5}],"startMillis":80,"durationMillis":120}]}"""
-        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
+        val args = """{"frame":"s-capture","gesture":{"kind":"paths","strokes":[
+            {"points":[{"x":0,"y":0},{"x":0.5,"y":0.5}],"startMs":80,"durationMs":120}]}}"""
+        assertTrue(execute("mobile_gesture", args) is ToolExecutorResult.Completed)
         assertEquals(
             AutomationStroke(listOf(AutomationPoint(70f, 100f), AutomationPoint(540f, 321f)), 80, 120),
             port.strokes.single(),
         )
-        val physical = args.replace("\"strokes\"", "\"coordinateSpace\":\"screen\",\"strokes\"")
-        assertTrue(execute("ui_gesture", physical) is ToolExecutorResult.Completed)
+        val physical = args.replace("\"frame\":\"s-capture\",", "")
+        assertTrue(execute("mobile_gesture", physical) is ToolExecutorResult.Completed)
         assertEquals(
             AutomationPoint(0.5f, 0.5f),
             port.strokes
@@ -322,7 +338,7 @@ class AutomationDeviceToolsTest {
                 .last(),
         )
         port.strokes = emptyList()
-        val gesture = call("ui_gesture", json(args))
+        val gesture = call("mobile_gesture", json(args))
         for (invalid in listOf(
             gesture.copy(sessionId = "other"),
             gesture.copy(turnId = "other"),
@@ -330,7 +346,7 @@ class AutomationDeviceToolsTest {
             gesture.copy(args = json(args.replace("s-capture", "s-unknown"))),
             gesture.copy(args = json(args.replace("0.5", "1.0"))),
         )) {
-            val failure = tools.executor("ui_gesture").execute(invalid) as ToolExecutorResult.Failed
+            val failure = tools.executor("mobile_gesture").execute(invalid) as ToolExecutorResult.Failed
             assertTrue(failure.sideEffectFree)
             if (invalid.args
                     .getValue("frame")
@@ -342,13 +358,13 @@ class AutomationDeviceToolsTest {
         }
         assertTrue(
             ToolSchemaValidator.validate(
-                descriptor("ui_gesture").inputSchema,
+                descriptor("mobile_gesture").inputSchema,
                 json(args.replace("\"strokes\"", "\"imageWidth\":999,\"strokes\"")),
             ) is ToolSchemaValidation.Invalid,
         )
         port.capture = port.capture.copy(frame = "s-next")
         execute("mobile_screen", """{"view":"image"}""")
-        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Failed)
+        assertTrue(execute("mobile_gesture", args) is ToolExecutorResult.Failed)
         assertTrue(port.strokes.isEmpty())
     }
 
@@ -360,14 +376,14 @@ class AutomationDeviceToolsTest {
             execute("mobile_screen", """{"view":"image"}""")
         }
         execute("mobile_screen", """{"view":"image"}""")
-        val args = """{"frame":"s-new","pattern":{"kind":"tap","center":{"x":0,"y":0}}}"""
-        assertTrue(execute("ui_gesture", args.replace("s-new", "s-old")) is ToolExecutorResult.Failed)
+        val args = """{"frame":"s-new","gesture":{"kind":"double_tap","center":{"x":0,"y":0}}}"""
+        assertTrue(execute("mobile_gesture", args.replace("s-new", "s-old")) is ToolExecutorResult.Failed)
         assertTrue(port.strokes.isEmpty())
-        assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
+        assertTrue(execute("mobile_gesture", args) is ToolExecutorResult.Completed)
         assertEquals(
             AutomationPoint(40f, 60f),
             port.strokes
-                .single()
+                .first()
                 .points
                 .first(),
         )
@@ -394,11 +410,11 @@ class AutomationDeviceToolsTest {
             val output =
                 (
                     execute(
-                        "ui_apps",
+                        "mobile_apps",
                         """{"query":"$query"}""",
                     ) as ToolExecutorResult.Completed
                 ).output.jsonObject
-            assertEquals("LISTED", output.getValue("status").jsonPrimitive.content)
+            assertEquals("listed", output.getValue("status").jsonPrimitive.content)
             assertEquals(query, output.getValue("query").jsonPrimitive.content)
             assertEquals(
                 "com.mmbox.xbrowser",
@@ -407,14 +423,14 @@ class AutomationDeviceToolsTest {
                     .jsonArray
                     .single()
                     .jsonObject
-                    .getValue("packageName")
+                    .getValue("package")
                     .jsonPrimitive.content,
             )
             assertEquals(null, port.queriedPackage)
-            assertFalse(output.containsKey("packageName"))
+            assertFalse(output.containsKey("package"))
             assertEquals(
                 ToolSchemaValidation.Valid,
-                ToolSchemaValidator.validate(descriptor("ui_apps").outputSchema, output),
+                ToolSchemaValidator.validate(descriptor("mobile_apps").outputSchema, output),
             )
         }
     }
@@ -429,45 +445,57 @@ class AutomationDeviceToolsTest {
                 ),
                 truncated = true,
             )
-        val found = (execute("ui_apps", """{"query":"browser"}""") as ToolExecutorResult.Completed).output.jsonObject
+        val found =
+            (
+                execute(
+                    "mobile_apps",
+                    """{"query":"browser"}""",
+                ) as ToolExecutorResult.Completed
+            ).output.jsonObject
         assertEquals(2, found.getValue("apps").jsonArray.size)
-        val missing = (execute("ui_apps", """{"query":"unlisted"}""") as ToolExecutorResult.Completed).output.jsonObject
+        val missing =
+            (
+                execute(
+                    "mobile_apps",
+                    """{"query":"unlisted"}""",
+                ) as ToolExecutorResult.Completed
+            ).output.jsonObject
         assertTrue(missing.getValue("apps").jsonArray.isEmpty())
-        assertEquals("LISTED", missing.getValue("status").jsonPrimitive.content)
+        assertEquals("listed", missing.getValue("status").jsonPrimitive.content)
         assertEquals(true, missing.getValue("truncated").jsonPrimitive.boolean)
         assertTrue(
             missing
                 .getValue("recoveryHint")
                 .jsonPrimitive.content
-                .contains("ui_apps with {}"),
+                .contains("mobile_apps with {}"),
         )
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_apps").outputSchema, missing),
+            ToolSchemaValidator.validate(descriptor("mobile_apps").outputSchema, missing),
         )
         assertFalse(found.containsKey("recoveryHint"))
     }
 
     @Test fun appDiscoveryHintIsLimitedToSuccessfulFilteredMisses() {
-        fun lookup(args: String) = (execute("ui_apps", args) as ToolExecutorResult.Completed).output.jsonObject
+        fun lookup(args: String) = (execute("mobile_apps", args) as ToolExecutorResult.Completed).output.jsonObject
         port.catalog = AutomationAppListing("LISTED")
         assertTrue(lookup("""{"query":"example"}""").containsKey("recoveryHint"))
         assertFalse(lookup("{}").containsKey("recoveryHint"))
-        assertFalse(lookup("""{"packageName":"com.example.missing"}""").containsKey("recoveryHint"))
+        assertFalse(lookup("""{"package":"com.example.missing"}""").containsKey("recoveryHint"))
         port.catalog = AutomationAppListing("NO_ACTIVE_SESSION")
-        assertFalse(lookup("""{"query":"example"}""").containsKey("recoveryHint"))
+        assertTrue(execute("mobile_apps", """{"query":"example"}""") is ToolExecutorResult.Failed)
     }
 
     @Test fun invalidAppQueryStopsBeforeCallingThePackageCatalog() {
-        listOf("""{"query":"   "}""", """{"query":"Browser","packageName":"com.example.app"}""").forEach {
-            val result = execute("ui_apps", it) as ToolExecutorResult.Failed
+        listOf("""{"query":"   "}""", """{"query":"Browser","package":"com.example.app"}""").forEach {
+            val result = execute("mobile_apps", it) as ToolExecutorResult.Failed
             assertTrue(result.sideEffectFree)
         }
         assertEquals(0, port.catalogCalls)
         listOf("""{"query":12}""", """{"query":"${"x".repeat(257)}"}""").forEach {
             assertTrue(
                 ToolSchemaValidator.validate(
-                    descriptor("ui_apps").inputSchema,
+                    descriptor("mobile_apps").inputSchema,
                     json(it),
                 ) is ToolSchemaValidation.Invalid,
             )
@@ -475,10 +503,10 @@ class AutomationDeviceToolsTest {
     }
 
     @Test fun packageQueryRetainsExactTargetAndAbsenceFact() {
-        val result = execute("ui_apps", """{"packageName":"com.example.missing"}""") as ToolExecutorResult.Completed
+        val result = execute("mobile_apps", """{"package":"com.example.missing"}""") as ToolExecutorResult.Completed
         assertEquals("com.example.missing", port.queriedPackage)
         assertEquals(
-            "\"NOT_INSTALLED\"",
+            "\"not_installed\"",
             result.output.jsonObject
                 .getValue("status")
                 .toString(),
@@ -486,20 +514,27 @@ class AutomationDeviceToolsTest {
         assertEquals(
             "\"com.example.missing\"",
             result.output.jsonObject
-                .getValue("packageName")
+                .getValue("package")
                 .toString(),
         )
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_apps").outputSchema, result.output),
+            ToolSchemaValidator.validate(descriptor("mobile_apps").outputSchema, result.output),
         )
-        assertEquals(1, descriptor("ui_apps").version.value)
+        assertEquals(1, descriptor("mobile_apps").version.value)
+    }
+
+    @Test fun exactPackageUnknownIsNotReportedAsAbsence() {
+        port.exactStatus = "UNKNOWN"
+        val result = execute("mobile_apps", """{"package":"com.example.hidden"}""") as ToolExecutorResult.Completed
+        assertEquals(JsonPrimitive("unknown"), result.output.jsonObject["status"])
+        assertEquals(JsonPrimitive("com.example.hidden"), result.output.jsonObject["package"])
     }
 
     @Test fun launchGuidanceKeepsCompletionOnTheCurrentScreen() {
-        val guidance = descriptor("ui_launch").description
+        val guidance = descriptor("mobile_launch").description
         assertTrue(guidance.contains("Leave the current screen in place"))
-        assertTrue(guidance.contains("bounded ui_wait"))
+        assertTrue(guidance.contains("after=snapshot"))
     }
 
     @Test fun unavailableTargetReportsOnlyKnownDisplayFacts() {
@@ -546,7 +581,7 @@ class AutomationDeviceToolsTest {
         assertSame(call, publishedCall)
         assertSame(visual, result.visualArtifact)
         assertEquals("capture-bound-frame", output.getValue("frame").toString().trim('"'))
-        assertTrue(output.getValue("actionHint").toString().contains("ui_gesture"))
+        assertTrue(output.getValue("actionHint").toString().contains("mobile_gesture"))
         assertEquals(1, descriptor("mobile_screen").version.value)
         assertEquals("1", output.getValue("imageWidth").toString())
         assertEquals("1", output.getValue("imageHeight").toString())
@@ -603,26 +638,26 @@ class AutomationDeviceToolsTest {
 
     @Test fun integralGestureTimingsPreserveExactRequestedDurations() {
         for (token in listOf("300", "300.0", "3e2", "3000e-1")) {
-            val args = """{"frame":"frame","strokes":[
-                {"points":[{"x":100,"y":200}],"startMillis":1e2,"durationMillis":$token}]}"""
+            val args = """{"gesture":{"kind":"paths","strokes":[
+                {"points":[{"x":100,"y":200}],"startMs":1e2,"durationMs":$token}]}}"""
             assertEquals(
                 ToolSchemaValidation.Valid,
-                ToolSchemaValidator.validate(descriptor("ui_gesture").inputSchema, json(args)),
+                ToolSchemaValidator.validate(descriptor("mobile_gesture").inputSchema, json(args)),
             )
-            assertTrue(execute("ui_gesture", args) is ToolExecutorResult.Completed)
+            assertTrue(execute("mobile_gesture", args) is ToolExecutorResult.Completed)
             assertEquals(100L, port.strokes.single().startMillis)
             assertEquals(300L, port.strokes.single().durationMillis)
         }
     }
 
     @Test fun gesturesArePassedAsOnePhysicalBatchAndUnknownEffectsAreNotReplayable() {
-        val args = """{"frame":"frame","strokes":[
-            {"points":[{"x":100,"y":200},{"x":200,"y":500}],"durationMillis":300}]}"""
+        val args = """{"gesture":{"kind":"paths","strokes":[
+            {"points":[{"x":100,"y":200},{"x":200,"y":500}],"startMs":0,"durationMs":300}]}}"""
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_gesture").inputSchema, json(args)),
+            ToolSchemaValidator.validate(descriptor("mobile_gesture").inputSchema, json(args)),
         )
-        val completed = execute("ui_gesture", args) as ToolExecutorResult.Completed
+        val completed = execute("mobile_gesture", args) as ToolExecutorResult.Completed
         assertEquals(
             "DISPATCHED",
             completed.output.jsonObject
@@ -644,7 +679,7 @@ class AutomationDeviceToolsTest {
         )
         assertEquals(
             ToolSchemaValidation.Valid,
-            ToolSchemaValidator.validate(descriptor("ui_gesture").outputSchema, completed.output),
+            ToolSchemaValidator.validate(descriptor("mobile_gesture").outputSchema, completed.output),
         )
         assertEquals(
             2,
@@ -654,25 +689,82 @@ class AutomationDeviceToolsTest {
         )
         port.result = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
         val observations = port.observations
-        val failed = execute("ui_gesture", args) as ToolExecutorResult.Failed
-        assertEquals(observations + 1, port.observations)
+        val failed = execute("mobile_gesture", args) as ToolExecutorResult.Failed
+        assertEquals(observations + 2, port.observations)
         assertTrue(failed.detail.contains("Observed package com.example.app on display 0."))
         assertTrue("effect is unknown" in failed.detail)
         assertFalse(failed.sideEffectFree)
         assertTrue(failed.requiresReview)
     }
 
+    @Test fun launchDistinguishesDispatchPlacementAndOptionalReadFailure() {
+        val args = """{"package":"com.example.app"}"""
+        val sent = (execute("mobile_launch", args) as ToolExecutorResult.Completed).output.jsonObject
+        assertEquals(JsonPrimitive("unknown"), sent["placement"])
+        assertFalse("observationStatus" in sent)
+        port.result =
+            port.result.copy(
+                navigation =
+                    com.hilex.extensions.mobileuse.automation
+                        .ExternalNavigationReceipt(4, 0),
+            )
+        val observed =
+            (
+                execute(
+                    "mobile_launch",
+                    """{"package":"com.example.app","after":"snapshot"}""",
+                ) as ToolExecutorResult.Completed
+            ).output.jsonObject
+        assertEquals(JsonPrimitive("DISPATCHED"), observed["status"])
+        assertEquals(JsonPrimitive("UNAVAILABLE"), observed["observationStatus"])
+        assertEquals(JsonPrimitive(4), observed["requestedDisplay"])
+        assertEquals(JsonPrimitive(0), observed["actualDisplay"])
+        assertEquals(JsonPrimitive("com.example.app"), observed["actualPackage"])
+        assertEquals(
+            ToolSchemaValidation.Valid,
+            ToolSchemaValidator.validate(descriptor("mobile_launch").outputSchema, observed),
+        )
+        for (bad in listOf(
+            """{"packageName":"com.example.app"}""",
+            """{"package":"bad package"}""",
+            """{"package":"com.example.app","after":true}""",
+        )) {
+            assertTrue(execute("mobile_launch", bad) is ToolExecutorResult.Failed)
+        }
+        assertEquals(2, port.launches)
+    }
+
+    @Test fun systemBackAndHomeRequireCurrentAdvertisementAndNeverReplayUnknownInput() {
+        port.advertisedActions = setOf(AutomationGlobalAction.BACK, AutomationGlobalAction.HOME)
+        for (action in listOf("back", "home")) {
+            assertTrue(execute("mobile_system", """{"action":"$action"}""") is ToolExecutorResult.Completed)
+        }
+        val unavailable = execute("mobile_system", """{"action":"notifications"}""") as ToolExecutorResult.Failed
+        assertTrue(unavailable.detail.startsWith("SYSTEM_ACTION_UNAVAILABLE"))
+        port.systemScopeAllowed = false
+        val denied = execute("mobile_system", """{"action":"notifications"}""") as ToolExecutorResult.Failed
+        assertTrue(denied.detail.startsWith("SCOPE_DENIED"))
+        actions.result = AutomationActionResult(AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
+        val unknown = execute("mobile_system", """{"action":"back"}""") as ToolExecutorResult.Failed
+        assertTrue(unknown.requiresReview)
+        assertTrue(unknown.detail.startsWith("OUTCOME_UNKNOWN"))
+        assertEquals(
+            listOf(AutomationGlobalAction.BACK, AutomationGlobalAction.HOME, AutomationGlobalAction.BACK),
+            actions.performed,
+        )
+    }
+
     @Test fun systemActionsUseExistingPortAndInvalidInputsDoNotAct() {
-        execute("ui_system", """{"action":"recents"}""")
+        execute("mobile_system", """{"action":"recents"}""")
         assertEquals(listOf(AutomationGlobalAction.RECENTS), actions.performed)
-        val bad = execute("ui_system", """{"action":"root"}""") as ToolExecutorResult.Failed
+        val bad = execute("mobile_system", """{"action":"root"}""") as ToolExecutorResult.Failed
         assertTrue(bad.sideEffectFree)
         assertEquals(1, actions.performed.size)
     }
 
     @Test fun expiredCallNeverReachesTheDevicePort() {
         val expired = call("mobile_screen", json("{}")).copy(deadline = Instant.EPOCH)
-        for (name in listOf("mobile_screen", "ui_apps")) {
+        for (name in listOf("mobile_screen", "mobile_apps")) {
             val result =
                 tools
                     .executor(
@@ -688,10 +780,10 @@ class AutomationDeviceToolsTest {
     @Test fun cancelledGestureNeverDispatchesOrClaimsAnEffect() {
         val cancelled =
             call(
-                "ui_gesture",
+                "mobile_gesture",
                 json(
-                    """{"frame":"frame","strokes":[
-                {"points":[{"x":100,"y":200}],"durationMillis":100}]}""",
+                    """{"gesture":{"kind":"paths","strokes":[
+                {"points":[{"x":100,"y":200}],"startMs":0,"durationMs":100}]}}""",
                 ),
             ).copy(
                 cancel =
@@ -699,7 +791,7 @@ class AutomationDeviceToolsTest {
                         override fun isCancelled() = true
                     },
             )
-        val result = tools.executor("ui_gesture").execute(cancelled) as ToolExecutorResult.CancelledWithEffectTruth
+        val result = tools.executor("mobile_gesture").execute(cancelled) as ToolExecutorResult.CancelledWithEffectTruth
         assertTrue(result.sideEffectFree)
         assertFalse(result.requiresReview)
         assertTrue(port.strokes.isEmpty())
@@ -720,31 +812,58 @@ class AutomationDeviceToolsTest {
         val expected = AutomationStroke(listOf(AutomationPoint(12.5f, 90f), AutomationPoint(30f, 4.25f)), 0, 300)
         val inputs =
             listOf(
-                """{"frame":"frame","pattern":{"kind":"swipe","center":$start,"to":$end}}""",
-                """{"frame":"frame","strokes":[{"points":[$start,$end],"durationMillis":300}]}""",
+                "mobile_swipe" to """{"from":$start,"to":$end}""",
+                "mobile_gesture" to
+                    """{"gesture":{"kind":"paths","strokes":[
+                        {"points":[$start,$end],"startMs":0,"durationMs":300}]}}""",
             )
-        for (input in inputs) {
+        for ((name, input) in inputs) {
             port.strokes = emptyList()
-            assertTrue(execute("ui_gesture", input) is ToolExecutorResult.Completed)
+            assertTrue(execute(name, input) is ToolExecutorResult.Completed)
             assertEquals(listOf(expected), port.strokes)
             for (invalid in listOf(input.replace("12.5", "1e100"), input.replace("3e1", "\"30\""))) {
                 port.strokes = emptyList()
-                assertTrue(execute("ui_gesture", invalid) is ToolExecutorResult.Failed)
+                assertTrue(execute(name, invalid) is ToolExecutorResult.Failed)
                 assertTrue(port.strokes.isEmpty())
             }
         }
     }
 
-    @Test fun patternsUseTheOriginalFrameAndRejectAmbiguousOrIncompleteInputs() {
-        val args = """{"frame":"frame","pattern":
-            {"kind":"pinch","center":{"x":500,"y":500},"span":100,"scale":2}}"""
+    @Test fun namedGesturesParseExactShapesAndPreserveDragTiming() {
+        val from = """{"x":80,"y":160}"""
+        val to = """{"x":360,"y":480}"""
+        for (body in listOf(
+            """{"kind":"double_tap","center":$from}""",
+            """{"kind":"drag","from":$from,"to":$to,"durationMs":450}""",
+            """{"kind":"rotate","center":$to,"span":100,"degrees":90,"durationMs":400}""",
+            """{"kind":"paths","strokes":[{"startMs":0,"durationMs":300,"points":[$from]},
+                {"startMs":0,"durationMs":300,"points":[$to]}]}""",
+        )) {
+            val input = """{"gesture":$body}"""
+            assertEquals(
+                ToolSchemaValidation.Valid,
+                ToolSchemaValidator.validate(descriptor("mobile_gesture").inputSchema, json(input)),
+            )
+            assertTrue(execute("mobile_gesture", input) is ToolExecutorResult.Completed)
+        }
+        val drag = """{"gesture":{"kind":"drag","from":$from,"to":$to,"durationMs":450,"holdMs":125}}"""
+        assertTrue(execute("mobile_gesture", drag) is ToolExecutorResult.Completed)
+        assertEquals(125L, port.strokes.single().holdMillis)
+        assertEquals(575L, port.strokes.single().durationMillis)
+    }
+
+    @Test fun pinchPreservesScaleAndRejectsAmbiguousOrIncompleteGestures() {
+        val from = """{"x":80,"y":160}"""
+        val to = """{"x":360,"y":480}"""
+        val drag = """{"gesture":{"kind":"drag","from":$from,"to":$to,"durationMs":450,"holdMs":125}}"""
+        val args = """{"gesture":{"kind":"pinch","durationMs":400,"center":{"x":500,"y":500},"span":100,"scale":2}}"""
         assertTrue(
             ToolSchemaValidator.validate(
-                descriptor("ui_gesture").inputSchema,
+                descriptor("mobile_gesture").inputSchema,
                 json(args),
             ) is ToolSchemaValidation.Valid,
         )
-        tools.executor("ui_gesture").execute(call("ui_gesture", json(args)))
+        tools.executor("mobile_gesture").execute(call("mobile_gesture", json(args)))
         assertEquals(2, port.strokes.size)
         assertEquals(
             450f,
@@ -761,14 +880,23 @@ class AutomationDeviceToolsTest {
                 .x,
         )
         for (bad in listOf(
-            """{"frame":"frame"}""",
-            """{"frame":"frame","strokes":[],"pattern":{"kind":"tap","center":{"x":1,"y":1}}}""",
-            """{"frame":"frame","pattern":{"kind":"swipe","center":{"x":1,"y":1}}}""",
-            """{"frame":"frame","pattern":{"kind":"pinch","center":{"x":1,"y":1},"span":20,"scale":0}}""",
-            """{"frame":"frame","pattern":{"kind":"tap","center":{"x":1,"y":1},"scale":2}}""",
+            """{"gesture":{"kind":"swipe","from":$from,"to":$to}}""",
+            args.replace("pinch", "rotate"),
+            args.replace("\"scale\":2", "\"scale\":0"),
+            args.replace("\"scale\":2", "\"scale\":2,\"degrees\":1"),
+            args.replace("\"durationMs\":400,", ""),
+            drag.replace("125", "-1"),
+            drag.replace("125", "9999"),
+            """{"gesture":{"kind":"paths","strokes":[]}}""",
+            """{"gesture":{"kind":"paths","strokes":[{"startMs":0,"durationMs":10,"points":[]}]}}""",
         )) {
             port.strokes = emptyList()
-            assertTrue(tools.executor("ui_gesture").execute(call("ui_gesture", json(bad))) is ToolExecutorResult.Failed)
+            assertTrue(
+                tools
+                    .executor(
+                        "mobile_gesture",
+                    ).execute(call("mobile_gesture", json(bad))) is ToolExecutorResult.Failed,
+            )
             assertTrue(port.strokes.isEmpty())
         }
     }
@@ -791,6 +919,9 @@ class AutomationDeviceToolsTest {
 }
 
 internal class FakeDevicePort : AutomationDevicePort {
+    var systemScopeAllowed = true
+    var advertisedActions = setOf(AutomationGlobalAction.RECENTS)
+    var launches = 0
     var backgroundDisplay: Boolean? = false
     var frameAvailable = true
     var windowBounds = AutomationNodeBounds(0, 0, 1080, 2400)
@@ -818,11 +949,12 @@ internal class FakeDevicePort : AutomationDevicePort {
                     windowBounds,
                 ),
             ).takeIf { frameAvailable },
-            setOf(AutomationGlobalAction.RECENTS),
+            advertisedActions,
             true,
             true,
             true,
             backgroundDisplay = backgroundDisplay,
+            systemScopeAllowed = systemScopeAllowed,
         )
     }
 
@@ -832,6 +964,7 @@ internal class FakeDevicePort : AutomationDevicePort {
             listOf(AutomationApp("com.helix.agent", "Helix"), AutomationApp("com.helix.agent.developer", "Helix")),
         )
     var catalogCalls = 0
+    var exactStatus = "NOT_INSTALLED"
     var queriedPackage: String? = null
 
     override fun apps(packageName: String?): AutomationAppListing {
@@ -840,14 +973,17 @@ internal class FakeDevicePort : AutomationDevicePort {
         return if (packageName == null) {
             catalog
         } else {
-            AutomationAppListing("NOT_INSTALLED", queriedPackage = packageName)
+            AutomationAppListing(exactStatus, queriedPackage = packageName)
         }
     }
 
     override fun launch(
         packageName: String,
         call: ExecutableToolCall,
-    ) = result
+    ): AutomationActionResult {
+        launches++
+        return result
+    }
 
     override fun press(
         stroke: AutomationStroke,
@@ -880,9 +1016,11 @@ private class FakeSystemPort : AutomationToolPort {
     override fun nodeAction(request: AutomationNodeActionRequest) =
         AutomationActionResult(AutomationActionStatus.SUCCEEDED)
 
+    var result = AutomationActionResult(AutomationActionStatus.SUCCEEDED)
+
     override fun globalAction(action: AutomationGlobalAction): AutomationActionResult {
         performed += action
-        return AutomationActionResult(AutomationActionStatus.SUCCEEDED)
+        return result
     }
 }
 

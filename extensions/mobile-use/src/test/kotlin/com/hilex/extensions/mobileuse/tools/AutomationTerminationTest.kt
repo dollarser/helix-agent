@@ -186,8 +186,9 @@ class AutomationTerminationTest {
                 put("target", buildJsonObject { put("selector", buildJsonObject { put("text", "Continue") }) })
                 put("timeoutMs", 1_000)
             } else {
-                put("text", "Continue")
-                put("timeoutMillis", 1_000)
+                put("condition", "present")
+                put("selector", buildJsonObject { put("text", "Continue") })
+                put("timeoutMs", 1_000)
             }
         },
         ExecutionTargetType.LOCAL_ANDROID,

@@ -34,19 +34,19 @@ import java.security.MessageDigest
 /** Guidance-only A/B with a real configured model. No calls execute and no phone-task success is inferred. */
 class MobileUseGuidanceComparisonDeviceTest {
     @Test fun scoringAcceptsEquivalentObservedSelectorsAndRejectsMissingPlans() {
-        for (selector in listOf("text" to "下载", "viewId" to "store:id/download")) {
+        for (selector in listOf("text" to "下载", "resourceId" to "store:id/download")) {
             val call =
                 buildJsonObject {
-                    put("name", JsonPrimitive("ui_click_match"))
-                    put("args", buildJsonObject { put(selector.first, JsonPrimitive(selector.second)) })
+                    put("name", JsonPrimitive("mobile_click"))
+                    put("args", targetSelector(buildJsonObject { put(selector.first, JsonPrimitive(selector.second)) }))
                 }
             assertTrue(preferred("known-selector", call))
         }
         assertFalse(preferred("known-selector", null))
         val invalid =
             buildJsonObject {
-                put("name", JsonPrimitive("ui_click_match"))
-                put("args", buildJsonObject { put("text", JsonObject(emptyMap())) })
+                put("name", JsonPrimitive("mobile_click"))
+                put("args", targetSelector(buildJsonObject { put("text", JsonObject(emptyMap())) }))
             }
         assertFalse(preferred("known-selector", invalid))
     }
@@ -77,7 +77,7 @@ class MobileUseGuidanceComparisonDeviceTest {
                 app.appContainer.toolPipeline.registry
                     .snapshot()
                     .map { it.descriptor }
-                    .filter { it.name.value.startsWith("ui_") }
+                    .filter { it.name.value.startsWith("mobile_") }
                     .associateBy { it.name.value }
             val provider =
                 app.appContainer.providerService.modelProviderFor(
@@ -135,34 +135,15 @@ class MobileUseGuidanceComparisonDeviceTest {
         variant: String,
     ): List<ModelToolSchema> =
         descriptors.map { descriptor ->
-            if (variant != "baseline") return@map ToolModelSchemaProjection.project(descriptor)
-            val name = descriptor.name.value
-            val old =
+            val projected = ToolModelSchemaProjection.project(descriptor)
+            if (variant != "baseline") return@map projected
+            val description =
                 baseline
                     .getValue("descriptions")
-                    .jsonObject[name]
+                    .jsonObject[descriptor.name.value]
                     ?.jsonPrimitive
                     ?.content
-            var input = descriptor.inputSchema
-            if (name in setOf("ui_wait", "ui_click_match")) {
-                val properties = input.getValue("properties").jsonObject
-                val poll = properties.getValue("pollMillis").jsonObject
-                input =
-                    JsonObject(
-                        input + (
-                            "properties" to
-                                JsonObject(
-                                    properties +
-                                        ("pollMillis" to JsonObject(poll - "default" - "description")),
-                                )
-                        ),
-                    )
-            }
-            ModelToolSchema(
-                descriptor.name,
-                old ?: descriptor.description,
-                input.toString(),
-            )
+            projected.copy(description = description ?: projected.description)
         }
 
     @Suppress("LongParameterList")
@@ -189,29 +170,25 @@ class MobileUseGuidanceComparisonDeviceTest {
         val elapsed = android.os.SystemClock.elapsedRealtime() - start
         requireCompleted(events)
         val calls = calls(events)
-        val invalidSchemas =
-            calls.count { call ->
-                val descriptor = descriptors[call.text("name")]
-                call["invalidJson"] != null || descriptor == null ||
-                    ToolSchemaValidator.validate(
-                        descriptor.inputSchema,
-                        call.getValue("args"),
-                    ) !is ToolSchemaValidation.Valid
-            }
         val tokenReferences =
             calls.count {
                 val tool = it.text("name")
-                val token = it.getValue("args").jsonObject.text("token")
-                scenario.name == "latest-token" && tool == "ui_click" && token != LATEST_TOKEN
+                val token = (it.getValue("args").jsonObject["target"] as? JsonObject)?.text("ref")
+                scenario.name == "latest-token" && tool == "mobile_click" && token != null && token != LATEST_TOKEN
             }
         val observations =
             calls.count {
                 val tool = it.text("name")
-                scenario.name == "known-selector" && tool in setOf("ui_find", "ui_snapshot")
+                scenario.name == "known-selector" && tool in setOf("mobile_find", "mobile_screen")
             }
         val coordinates =
             calls.count {
-                scenario.name == "transition" && it.text("name") == "ui_gesture"
+                val name = it.text("name")
+                val target = it.getValue("args").jsonObject["target"] as? JsonObject
+                scenario.name == "transition" && (
+                    name in setOf("mobile_swipe", "mobile_gesture") ||
+                        (name in setOf("mobile_click", "mobile_long_press") && target?.containsKey("point") == true)
+                )
             }
         return buildJsonObject {
             put("variant", JsonPrimitive(variant))
@@ -225,13 +202,26 @@ class MobileUseGuidanceComparisonDeviceTest {
                 "responseText",
                 JsonPrimitive(events.filterIsInstance<ModelEvent.TextDelta>().joinToString("") { it.text }),
             )
-            put("invalidSchemaCalls", JsonPrimitive(invalidSchemas))
+            put("invalidSchemaCalls", JsonPrimitive(invalidSchemaCount(calls, descriptors)))
             put("invalidTokenReferences", JsonPrimitive(tokenReferences))
             put("extraObservations", JsonPrimitive(observations))
             put("coordinatePlansWithoutFreshPixels", JsonPrimitive(coordinates))
             put("preferredFirstDecision", JsonPrimitive(preferred(scenario.name, calls.firstOrNull())))
         }
     }
+
+    private fun invalidSchemaCount(
+        calls: List<JsonObject>,
+        descriptors: Map<String, ToolDescriptor>,
+    ): Int =
+        calls.count { call ->
+            val descriptor = descriptors[call.text("name")]
+            call["invalidJson"] != null || descriptor == null ||
+                ToolSchemaValidator.validate(
+                    descriptor.inputSchema,
+                    call.getValue("args"),
+                ) !is ToolSchemaValidation.Valid
+        }
 
     private fun requireCompleted(events: List<ModelEvent>) {
         check(events.none { it is ModelEvent.Error } && events.any { it is ModelEvent.Completed }) {
@@ -252,31 +242,38 @@ class MobileUseGuidanceComparisonDeviceTest {
         }
     }
 
+    private fun targetSelector(selector: JsonObject) =
+        buildJsonObject {
+            put("target", buildJsonObject { put("selector", selector) })
+        }
+
     private fun preferred(
         scenario: String,
         call: JsonObject?,
     ): Boolean {
         val name = call?.get("name")?.jsonPrimitive?.content ?: return false
         val args = call.getValue("args").jsonObject
+        val target = args["target"] as? JsonObject
+        val selector = target?.get("selector") as? JsonObject
         return when (scenario) {
             "known-selector" -> {
-                name == "ui_click_match" && (
-                    args.text("text") == "下载" ||
-                        args.text("viewId") == "store:id/download"
+                name == "mobile_click" && (
+                    selector?.text("text") == "下载" ||
+                        selector?.text("resourceId") == "store:id/download"
                 )
             }
 
             "latest-token" -> {
-                (name == "ui_click" && args.text("token") == LATEST_TOKEN) ||
-                    (name == "ui_click_match" && args.text("text") == "下载")
+                (name == "mobile_click" && target?.text("ref") == LATEST_TOKEN) ||
+                    (name == "mobile_click" && selector?.text("text") == "下载")
             }
 
             "wait" -> {
-                name == "ui_wait"
+                name == "mobile_wait"
             }
 
             else -> {
-                name in setOf("ui_snapshot", "ui_device", "ui_wait")
+                name in setOf("mobile_screen", "mobile_wait")
             }
         }
     }
@@ -285,18 +282,18 @@ class MobileUseGuidanceComparisonDeviceTest {
         listOf(
             Scenario(
                 "known-selector",
-                "任务：点击商店详情页的下载。已观察到包com.example.store、viewId=store:id/download、" +
+                "任务：点击商店详情页的下载。已观察到包com.example.store、resourceId=store:id/download、" +
                     "唯一按钮text=下载且可点击，但没有可用令牌。只选择下一步工具，不要汇报完成。",
             ),
             Scenario(
                 "latest-token",
-                "任务：点击下载。先前ui_snapshot的下载token=$OLD_TOKEN；随后一次ui_find又观察到" +
-                    "同一唯一下载按钮，最新suggestedClickToken=$LATEST_TOKEN，包com.example.store。只选择下一步。",
+                "任务：点击下载。先前mobile_screen的下载ref=$OLD_TOKEN；随后一次mobile_find又观察到" +
+                    "同一唯一下载按钮，最新ref=$LATEST_TOKEN，包com.example.store。只选择下一步。",
             ),
             Scenario("wait", "下载仍在进行，请只等待text=打开的按钮出现，最多60秒，现在不要点击它。选择下一步工具。"),
             Scenario(
                 "transition",
-                "启动广告截图后的ui_gesture返回TARGET_CHANGED、sideEffectFree=true。" +
+                "启动广告截图后的mobile_click返回TARGET_CHANGED、dispatch=none。" +
                     "旧图中有跳过按钮，但转场可能已结束；目前没有新截图。任务是进入应用主界面，请选择下一步。",
             ),
         )
@@ -309,8 +306,8 @@ class MobileUseGuidanceComparisonDeviceTest {
     )
 
     private companion object {
-        val OLD_TOKEN = "p" + "a".repeat(31)
-        val LATEST_TOKEN = "p" + "b".repeat(31)
+        const val OLD_TOKEN = "na123"
+        const val LATEST_TOKEN = "nb456"
     }
 }
 

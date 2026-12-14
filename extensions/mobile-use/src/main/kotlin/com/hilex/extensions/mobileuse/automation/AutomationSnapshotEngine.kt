@@ -39,6 +39,8 @@ internal interface SnapshotNode {
         arguments: Bundle? = null,
     ): Boolean
 
+    fun refresh(): Boolean = false
+
     fun setText(value: String): Boolean = false
 
     fun imeEnter(): Boolean = false

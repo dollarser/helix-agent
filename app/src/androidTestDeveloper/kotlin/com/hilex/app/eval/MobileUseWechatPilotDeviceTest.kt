@@ -77,9 +77,9 @@ class MobileUseWechatPilotDeviceTest {
                 check(
                     container.toolPipeline.registry
                         .all()
-                        .any { it.name.value == "ui_ime_enter" },
+                        .any { it.name.value == "mobile_ime_action" },
                 ) {
-                    "ui_ime_enter missing from registered Mobile Use tools"
+                    "mobile_ime_action missing from registered Mobile Use tools"
                 }
 
                 requireWholePhoneForMobileModel(session)
@@ -142,17 +142,14 @@ class MobileUseWechatPilotDeviceTest {
                         )
                         put("usedOpenUri", calls.any { it.name == "device_open_url" })
                         put("usedOpenSettings", calls.any { it.name == "device_open_settings" })
-                        put("usedImeEnter", calls.any { it.name == "ui_ime_enter" })
-                        put(
-                            "usedSetTextSubmit",
-                            calls.any { it.name == "ui_set_text" && it.argsJson.contains("\"submit\":true") },
-                        )
+                        put("usedImeAction", calls.any { it.name == "mobile_ime_action" })
+                        put("usedSetText", calls.any { it.name == "mobile_set_text" })
                         put(
                             "registeredUiTools",
                             JsonArray(
                                 container.toolPipeline.registry
                                     .all()
-                                    .filter { (it.name.value.startsWith("ui_") || it.name.value.startsWith("mobile_")) }
+                                    .filter { it.name.value.startsWith("mobile_") }
                                     .map { JsonPrimitive(it.name.value) },
                             ),
                         )

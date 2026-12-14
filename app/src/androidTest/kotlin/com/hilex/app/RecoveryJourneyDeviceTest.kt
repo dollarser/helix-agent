@@ -394,13 +394,18 @@ class RecoveryJourneyDeviceTest {
         message("USER", "TEXT", "Click the button on the old screen.")
         message("ASSISTANT", "TEXT", "I will click the stale button.")
         val progress = "Old task pending: press the confirmation button."
-        message("ASSISTANT", "TOOL_CALLS", """[{"id":"old-wait","name":"ui_wait","arguments":"{}"}]""")
+        val waitArgs = """{"condition":"present","selector":{"text":"Confirm"},"timeoutMs":500}"""
+        message(
+            "ASSISTANT",
+            "TOOL_CALLS",
+            """[{"id":"old-wait","name":"mobile_wait","arguments":${JSONObject.quote(waitArgs)}}]""",
+        )
         message(
             "TOOL",
             "TOOL_RESULT",
-            """{"id":"old-wait","tool":"ui_wait","status":"FAILED","summary":"Timed out. $progress"}""",
+            """{"id":"old-wait","tool":"mobile_wait","status":"FAILED","summary":"Timed out. $progress"}""",
         )
-        storage.toolCalls.append("$turn-wait", turn, "old-wait", "ui_wait", "1", "{}", "FAILED")
+        storage.toolCalls.append("$turn-wait", turn, "old-wait", "mobile_wait", "1", waitArgs, "FAILED")
         storage.toolResults.append("$turn-timeout", "$turn-wait", "FAILED", "Timed out. $progress", null)
         message(
             "ASSISTANT",

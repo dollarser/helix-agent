@@ -13,6 +13,7 @@ public final class EditableHintFixtureActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(android.view.Gravity.CENTER_VERTICAL);
         layout.setFocusableInTouchMode(true);
         EditText field = new EditText(this);
         field.setContentDescription("Fixture extension");

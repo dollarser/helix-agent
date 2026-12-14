@@ -146,22 +146,22 @@ private val SKILL_TOOLS =
     )
 internal val UI_TOOLS =
     setOf(
-        "ui_apps",
-        "ui_launch",
+        "mobile_apps",
+        "mobile_launch",
         "mobile_screen",
         "mobile_capture_series",
         "mobile_find",
         "mobile_click",
         "mobile_long_press",
-        "ui_set_text",
-        "ui_scroll",
-        "ui_back",
-        "ui_wait",
-        "ui_gesture",
-        "ui_system",
-        "ui_set_progress",
-        "ui_ime_enter",
-        "ui_home",
+        "mobile_set_text",
+        "mobile_scroll",
+        "mobile_type",
+        "mobile_wait",
+        "mobile_gesture",
+        "mobile_swipe",
+        "mobile_set_value",
+        "mobile_ime_action",
+        "mobile_system",
     )
 private val UI_IDENTITY =
     setOf(

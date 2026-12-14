@@ -21,7 +21,6 @@ import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -99,47 +98,25 @@ class AccessibilityTouchReviewDeviceTest {
         awaitInitialPresentation()
         val observation = dispatch("mobile_screen", buildJsonObject { put("view", "summary") })
         assertEquals("accessibility", observation["clickMatchBackend"]?.jsonPrimitive?.content)
-        val frame = observation.getValue("frame").jsonPrimitive.content
-        val gesture =
-            dispatch(
-                "ui_gesture",
-                buildJsonObject {
-                    put("frame", frame)
-                    put(
-                        "strokes",
-                        buildJsonArray {
-                            add(
-                                buildJsonObject {
-                                    put("durationMillis", 100)
-                                    put(
-                                        "points",
-                                        buildJsonArray {
-                                            add(
-                                                buildJsonObject {
-                                                    put("x", before.first)
-                                                    put("y", before.second)
-                                                },
-                                            )
-                                        },
-                                    )
-                                },
-                            )
-                        },
-                    )
-                },
-            )
+        val gesture = pointClick(before.first, before.second)
         SystemClock.sleep(250)
         val after = oracle()
         println("TOUCH_REVIEW mode=$mode point=${before.first},${before.second} result=$gesture oracle=$after")
-        assertEquals("DISPATCHED", gesture["status"]?.jsonPrimitive?.content)
-        assertEquals("UNVERIFIED", gesture["effectStatus"]?.jsonPrimitive?.content)
+        assertEquals("sent", gesture["dispatch"]?.jsonPrimitive?.content)
+        assertEquals("unverified", gesture["effect"]?.jsonPrimitive?.content)
         val acceptsTouch = mode == "normal" || mode == "no-semantics"
         assertEquals(if (acceptsTouch) 1 else 0, after.third.first)
         assertTrue(after.third.second.contains("accepted=$acceptsTouch"))
     }
 
+    private fun pointClick(
+        x: Int,
+        y: Int,
+    ): JsonObject =
+        dispatch("mobile_click", Json.parseToJsonElement("""{"target":{"point":{"x":$x,"y":$y}}}""").jsonObject)
+
     private fun awaitInitialPresentation() {
-        // Drain initial asynchronous window publication before taking the coordinate frame.
+        // Drain initial asynchronous window publication before checking the selected window.
         // This is read-only preparation, never a retry of a dispatched gesture.
         dispatch("mobile_screen", buildJsonObject { put("view", "summary") })
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -152,37 +129,9 @@ class AccessibilityTouchReviewDeviceTest {
         val y = requireNotNull(args.getString("helixTouchY")).toInt()
         require(x in 0..1080 && y in 0..2400)
         val observation = dispatch("mobile_screen", buildJsonObject { put("view", "summary") })
-        assertEquals("com.google.android.packageinstaller", observation["packageName"]?.jsonPrimitive?.content)
+        assertEquals("com.google.android.packageinstaller", observation["package"]?.jsonPrimitive?.content)
         assertEquals("accessibility", observation["clickMatchBackend"]?.jsonPrimitive?.content)
-        val frame = observation.getValue("frame").jsonPrimitive.content
-        val result =
-            dispatch(
-                "ui_gesture",
-                buildJsonObject {
-                    put("frame", frame)
-                    put(
-                        "strokes",
-                        buildJsonArray {
-                            add(
-                                buildJsonObject {
-                                    put("durationMillis", 100)
-                                    put(
-                                        "points",
-                                        buildJsonArray {
-                                            add(
-                                                buildJsonObject {
-                                                    put("x", x)
-                                                    put("y", y)
-                                                },
-                                            )
-                                        },
-                                    )
-                                },
-                            )
-                        },
-                    )
-                },
-            )
+        val result = pointClick(x, y)
         SystemClock.sleep(1000)
         val installed =
             try {
@@ -192,6 +141,8 @@ class AccessibilityTouchReviewDeviceTest {
                 false
             }
         println("TOUCH_INSTALLER point=$x,$y result=$result installed=$installed")
+        assertEquals("sent", result["dispatch"]?.jsonPrimitive?.content)
+        assertEquals("unverified", result["effect"]?.jsonPrimitive?.content)
         assertFalse(installed)
     }
 

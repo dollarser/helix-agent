@@ -6,13 +6,16 @@ import com.hilex.core.model.ToolName
 import com.hilex.core.model.ToolOperationClass
 import com.hilex.core.model.ToolVersion
 import com.hilex.extensions.mobileuse.AutomationTermination
+import com.hilex.extensions.mobileuse.automation.AndroidPackageName
+import com.hilex.extensions.mobileuse.automation.AutomationActionResult
+import com.hilex.extensions.mobileuse.automation.AutomationActionStatus
+import com.hilex.extensions.mobileuse.automation.AutomationAppListing
 import com.hilex.extensions.mobileuse.automation.AutomationDeviceObservation
 import com.hilex.extensions.mobileuse.automation.AutomationDevicePort
 import com.hilex.extensions.mobileuse.automation.AutomationGlobalAction
 import com.hilex.extensions.mobileuse.automation.AutomationNodeBounds
 import com.hilex.extensions.mobileuse.automation.AutomationStroke
 import com.hilex.extensions.mobileuse.automation.AutomationToolPort
-import com.hilex.extensions.mobileuse.automation.isScreenshotToken
 import com.hilex.tools.framework.ExecutableToolCall
 import com.hilex.tools.framework.Idempotency
 import com.hilex.tools.framework.ToolDescriptor
@@ -27,7 +30,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
@@ -42,6 +44,10 @@ class AutomationDeviceTools(
     private val origin: ToolOrigin,
 ) {
     private val screen = AutomationScreen(port, actions, origin, ::deviceJson, ::screenshot)
+
+    private val trees = AutomationTools(actions, origin)
+    private val navigation = DeviceNavigation(port, actions, trees)
+    private val after = choices(listOf("none", "snapshot"))
 
     @Volatile private var imageMapping: ScreenshotGestureMapping? = null
 
@@ -62,58 +68,70 @@ class AutomationDeviceTools(
             descriptor(
                 APPS,
                 ToolOperationClass.READ_ONLY,
-                obj(mapOf("packageName" to str(255), "query" to appQueryInput())),
+                obj(mapOf("package" to str(255), "query" to appQueryInput())),
                 appsOutput(),
                 "Find visible launchable apps by label or package substring with query; do " +
                     "not guess package IDs from app names. " +
-                    "Use query or packageName, not both. A filtered list is discovery, never proof of absence. " +
-                    "Verify installation/uninstallation with the discovered exact packageName: " +
-                    "returns INSTALLED, NOT_INSTALLED, or UNKNOWN " +
+                    "Use query or package, not both. A filtered list is discovery, never proof of absence. " +
+                    "Verify installation/uninstallation with the discovered exact package: " +
+                    "returns installed, not_installed, or unknown " +
                     "for the current Android user. Use the target app package, " +
                     "not the installer or download source package. " +
-                    "UNKNOWN is not proof of absence. " +
-                    "Without packageName, list visible launchable apps only; missing entries do not prove uninstall.",
+                    "unknown is not proof of absence. " +
+                    "Without package, list visible launchable apps only; missing entries do not prove uninstall.",
             ),
             descriptor(
                 LAUNCH,
                 ToolOperationClass.EXTERNAL_ACTION,
-                obj(mapOf("packageName" to str(255)), "packageName"),
-                actionOutput(),
+                obj(mapOf("package" to str(255), "after" to after), "package"),
+                navigationOutput(),
                 "Open an authorized app by its known package name. After dispatch the first read may still " +
-                    "show the previous screen. Use bounded ui_wait(packageName=target) for visibility, then verify " +
+                    "show the previous screen. Use after=snapshot for a bounded read, then verify " +
                     "the expected control. Do not repeat a dispatched launch to wait for it. " +
                     "Leave the current screen in place on completion in both display modes.",
             ),
             descriptor(
                 SYSTEM,
                 ToolOperationClass.EXTERNAL_ACTION,
-                obj(mapOf("action" to choices(AutomationGlobalAction.entries.map(::actionName))), "action"),
-                actionOutput(),
+                obj(
+                    mapOf("action" to choices(AutomationGlobalAction.entries.map(::actionName)), "after" to after),
+                    "action",
+                ),
+                AutomationToolSchemas.actionOutput(false, true, trees.snapshotOutput(withRefs = true)),
                 "Run only a listed mobile_screen(view=summary).systemActions entry. The schema includes actions " +
                     "that some devices do not support. To close the notification/quick-settings shade, " +
                     "use back if dismiss_notification_shade is not listed. Back/home can leave a paused screen. " +
-                    "Other system controls need system/whole-phone scope. " +
+                    "Use after=snapshot for a bounded read. Other system controls need system/whole-phone scope. " +
                     "headset_hook can answer/end a call; lock_screen pauses execution without revoking " +
                     "the conversation grant. After unlocking, obtain fresh observations before acting.",
             ),
             descriptor(
+                SWIPE,
+                ToolOperationClass.EXTERNAL_ACTION,
+                obj(
+                    mapOf(
+                        "from" to AutomationGesturePatternInput.point,
+                        "to" to AutomationGesturePatternInput.point,
+                        "frame" to str(64),
+                    ),
+                    "from",
+                    "to",
+                ),
+                actionOutput(),
+                "Swipe once from one screen pixel to another. " + COORDINATE_GUIDANCE,
+            ),
+            descriptor(
                 GESTURE,
                 ToolOperationClass.EXTERNAL_ACTION,
-                gestureInput(),
+                obj(mapOf("gesture" to AutomationGesturePatternInput.schema(), "frame" to str(64)), "gesture"),
                 actionOutput(),
-                "Use exactly one of strokes or pattern. " +
-                    "tap/double_tap/long_press: center; swipe: center,to plus optional fingers,spacing; " +
-                    "pinch: center,span (finger distance),scale; rotate: center,span,degrees clockwise. " +
-                    "durationMillis is optional. Raw strokes require at least 1 ms. " +
-                    "A point taps/holds; multiple points form a path; " +
-                    "parallel strokes use multiple fingers. Tap 80-120 ms; long press 500+ ms. " +
-                    "Prefer mobile_long_press for longClickable=true nodes; Accessibility holds may be ignored " +
-                    "by custom controls regardless of duration. " +
-                    "Double-tap uses 80 ms strokes at 0 and 160 ms. Root/ADB/Shizuku support 10 strokes/10 seconds. " +
-                    "Point at the target in the attached single image and use its returned frame. " +
-                    "Refresh frame after window/rotation changes. " +
-                    "Content/video changes do not invalidate coordinates; a same-window popup may receive the touch. " +
-                    "DISPATCHED is input only: verify the effect, never replay.",
+                "Choose one kind: double_tap(center); drag(from,to,durationMs[,holdMs]); " +
+                    "pinch(center,span,scale,durationMs); rotate(center,span,degrees,durationMs); paths(strokes). " +
+                    "span is initial finger separation; positive degrees rotate clockwise (up to +/-360). " +
+                    "Each stroke has startMs,durationMs,points (1..512); overlapping strokes are multiple fingers. " +
+                    "Named movements allow up to 10s including hold. A positive drag hold requires Root/ADB/Shizuku. " +
+                    "These backends allow 10 strokes/10s; Accessibility allows platform limits up to 20 strokes/60s. " +
+                    COORDINATE_GUIDANCE,
             ),
             descriptor(
                 CAPTURE_SERIES,
@@ -162,7 +180,7 @@ class AutomationDeviceTools(
                 return try {
                     val result = dispatch(name, call)
                     if (result is ToolExecutorResult.Failed && result.requiresReview &&
-                        name in setOf(LAUNCH, SYSTEM, GESTURE)
+                        name in setOf(LAUNCH, SYSTEM, SWIPE, GESTURE)
                     ) {
                         inspectUnknownDeviceAction(result, call)
                     } else {
@@ -188,21 +206,15 @@ class AutomationDeviceTools(
             }
 
             APPS -> {
-                apps(call)
+                appListing(call.args, port.forCall(call))
             }
 
-            LAUNCH -> {
-                port.forCall(call).launch(text(call.args, "packageName"), call).toToolOutcome()
+            LAUNCH, SYSTEM -> {
+                navigation.execute(name, call)
             }
 
-            SYSTEM -> {
-                val requested = text(call.args, "action").uppercase(Locale.ROOT)
-                val action = AutomationGlobalAction.valueOf(requested)
-                actions.forCall(call).globalAction(action).toToolOutcome()
-            }
-
-            GESTURE -> {
-                gesture(call)
+            SWIPE, GESTURE -> {
+                gesture(name, call)
             }
 
             CAPTURE_SERIES -> {
@@ -215,6 +227,18 @@ class AutomationDeviceTools(
                 ToolExecutorResult.Failed("AUTOMATION_TOOL_UNKNOWN", sideEffectFree = true)
             }
         }
+
+    private fun navigationOutput(): JsonObject {
+        val base = AutomationToolSchemas.actionOutput(false, true, trees.snapshotOutput(withRefs = true))
+        val extra =
+            mapOf(
+                "placement" to choices(listOf("unknown", "observed")),
+                "requestedDisplay" to integer(),
+                "actualDisplay" to integer(),
+                "actualPackage" to str(255),
+            )
+        return JsonObject(base + ("properties" to JsonObject(base.getValue("properties").jsonObject + extra)))
+    }
 
     private fun inspectUnknownDeviceAction(
         failure: ToolExecutorResult.Failed,
@@ -231,7 +255,7 @@ class AutomationDeviceTools(
         val fact =
             when {
                 target == null -> "Current target unavailable (${observed?.status ?: "UNAVAILABLE"})."
-                call.args["packageName"] == JsonPrimitive(target.packageName) -> "The requested package is visible."
+                call.args["package"] == JsonPrimitive(target.packageName) -> "The requested package is visible."
                 else -> "Observed package ${target.packageName} on display ${target.displayId}."
             }
         return if (AutomationTermination.beforeDispatch(call) == null) {
@@ -239,52 +263,6 @@ class AutomationDeviceTools(
         } else {
             failure
         }
-    }
-
-    private fun apps(call: ExecutableToolCall): ToolExecutorResult {
-        val packageName = call.args["packageName"]?.jsonPrimitive?.content
-        val query =
-            call.args["query"]
-                ?.jsonPrimitive
-                ?.content
-                ?.trim()
-        if (query != null && (query.isEmpty() || packageName != null)) {
-            return ToolExecutorResult.Failed(
-                "AUTOMATION_ARGUMENT_INVALID: Use packageName or a nonblank query, not both.",
-                sideEffectFree = true,
-            )
-        }
-        val listing = port.forCall(call).apps(packageName)
-        val matches =
-            listing.apps.filter { app ->
-                query == null || app.label.contains(query, ignoreCase = true) ||
-                    app.packageName.contains(query, ignoreCase = true)
-            }
-        val items =
-            matches.map { app ->
-                buildJsonObject {
-                    put("packageName", JsonPrimitive(app.packageName))
-                    put("label", JsonPrimitive(app.label))
-                }
-            }
-        return ToolExecutorResult.Completed(
-            buildJsonObject {
-                put("status", JsonPrimitive(listing.status))
-                put("truncated", JsonPrimitive(listing.truncated))
-                listing.queriedPackage?.let { put("packageName", JsonPrimitive(it)) }
-                query?.let { put("query", JsonPrimitive(it)) }
-                put("apps", JsonArray(items))
-                if (query != null && listing.status == "LISTED" && items.isEmpty()) {
-                    put(
-                        "recoveryHint",
-                        JsonPrimitive(
-                            "No label or package in the returned list matched this substring. " +
-                                "Call ui_apps with {} to see visible authorized launcher apps and their package names.",
-                        ),
-                    )
-                }
-            },
-        )
     }
 
     // Failed capture and cancelled pre-publication calls do not create artifacts.
@@ -374,37 +352,80 @@ class AutomationDeviceTools(
             },
         )
 
-    private fun gesture(call: ExecutableToolCall): ToolExecutorResult {
-        val frame = text(call.args, "frame")
-        val strokes = gestureStrokes(call.args)
-        val physical =
-            when (call.args["coordinateSpace"]?.jsonPrimitive?.content) {
-                "screen" -> strokes
-                null -> if (isScreenshotToken(frame)) imageMapping?.resolve(call, frame, strokes) else strokes
-                else -> throw IllegalArgumentException("Unknown coordinate space")
-            } ?: return ToolExecutorResult.Failed(
-                "STALE_SCREENSHOT_MAPPING: No gesture was dispatched. To act on image coordinates, " +
-                    "inspect a fresh mobile_screen(view=image) and use its returned frame and matching coordinates.",
-                sideEffectFree = true,
-            )
-        return port.forCall(call).gesture(frame, physical, call).toToolOutcome(coordinateAction = true)
-    }
-
-    private fun gestureStrokes(args: JsonObject): List<AutomationStroke> {
-        require(("strokes" in args) != ("pattern" in args)) { "Use exactly one of strokes or pattern" }
-        return args["pattern"]?.let { AutomationGesturePatternInput.strokes(it.jsonObject) } ?: strokes(args)
-    }
-
-    private fun strokes(args: JsonObject): List<AutomationStroke> =
-        args.getValue("strokes").jsonArray.map { value ->
-            val stroke = value.jsonObject
-            val points = stroke.getValue("points").jsonArray.map { it.jsonObject.gesturePoint() }
-            AutomationStroke(
-                points,
-                if ("startMillis" !in stroke) 0 else requireNotNull(ToolJsonNumbers.longOrNull(stroke["startMillis"])),
-                requireNotNull(ToolJsonNumbers.longOrNull(stroke["durationMillis"])),
-            )
+    private fun gesture(
+        name: String,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult {
+        val strokes = AutomationGesturePatternInput.parse(name, call.args)
+        val device = port.forCall(call)
+        val frame = call.args["frame"]?.jsonPrimitive?.content
+        if (frame == null) {
+            val observed = device.observe()
+            val token = observed.frame?.takeIf { observed.status == "READY" }?.token
+            return token?.let { dispatchGesture(device, it, strokes, call) } ?: refused(observed.status)
         }
+        return try {
+            val physical = imageMapping?.resolve(call, frame, strokes)
+            physical?.let { dispatchGesture(device, frame, it, call) }
+                ?: refused("STALE_FRAME: inspect a fresh mobile_screen(view=image).")
+        } catch (_: IllegalArgumentException) {
+            refused("POINT_OUT_OF_BOUNDS")
+        }
+    }
+
+    private fun dispatchGesture(
+        device: AutomationDevicePort,
+        token: String,
+        physical: List<AutomationStroke>,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult =
+        try {
+            gestureOutcome(device.gesture(token, physical, call))
+        } catch (error: IllegalArgumentException) {
+            when (error.message) {
+                "GESTURE_OUTSIDE_DISPLAY", "GESTURE_OUTSIDE_AUTHORIZED_WINDOW", "GESTURE_COORDINATE_INVALID" -> {
+                    refused("POINT_OUT_OF_BOUNDS")
+                }
+
+                "GESTURE_STROKES_INVALID", "GESTURE_TIME_INVALID" -> {
+                    refused("GESTURE_UNSUPPORTED")
+                }
+
+                else -> {
+                    AutomationActionResult(
+                        AutomationActionStatus.ACTION_OUTCOME_UNKNOWN,
+                    ).toToolOutcome(coordinateAction = true)
+                }
+            }
+        }
+
+    private fun gestureOutcome(result: AutomationActionResult): ToolExecutorResult {
+        val outcome = result.toToolOutcome(coordinateAction = true)
+        if (outcome !is ToolExecutorResult.Failed) return outcome
+        val detail =
+            when (result.status) {
+                AutomationActionStatus.STALE_TOKEN -> {
+                    "STALE_FRAME: no gesture dispatched. Use fresh mobile_screen(view=image) or current screen pixels."
+                }
+
+                AutomationActionStatus.GESTURE_OCCLUDED -> {
+                    "TARGET_OCCLUDED: no gesture dispatched. Observe the window before choosing another action."
+                }
+
+                AutomationActionStatus.ACTION_NOT_SUPPORTED -> {
+                    "GESTURE_UNSUPPORTED: this backend cannot dispatch the requested gesture or timing."
+                }
+
+                AutomationActionStatus.ACTION_OUTCOME_UNKNOWN -> {
+                    "OUTCOME_UNKNOWN: ${outcome.detail}"
+                }
+
+                else -> {
+                    outcome.detail
+                }
+            }
+        return outcome.copy(detail = detail)
+    }
 
     private fun deviceJson(observation: AutomationDeviceObservation) =
         buildJsonObject {
@@ -480,7 +501,7 @@ class AutomationDeviceTools(
                     emptySet()
                 }
 
-                GESTURE -> {
+                SWIPE, GESTURE -> {
                     setOf(
                         ToolName(SCREEN),
                         ToolName(AutomationTools.WAIT),
@@ -498,33 +519,11 @@ class AutomationDeviceTools(
         "limit.minimum",
         "limit.maximum",
         "action.enum",
-        "pattern.kind.enum",
-        "pattern.durationMillis.minimum",
-        "pattern.durationMillis.maximum",
+        "after.enum",
+        "gesture.kind.enum",
+        "gesture.durationMs.minimum",
+        "gesture.durationMs.maximum",
     )
-
-    private fun gestureInput(): JsonObject {
-        val point = obj(mapOf("x" to number(), "y" to number()), "x", "y")
-        val stroke =
-            obj(
-                mapOf(
-                    "points" to array(point, 512),
-                    "startMillis" to gestureTime(0),
-                    "durationMillis" to gestureTime(1),
-                ),
-                "points",
-                "durationMillis",
-            )
-        return obj(
-            mapOf(
-                "frame" to str(64),
-                "coordinateSpace" to choices(listOf("screen")),
-                "strokes" to array(stroke, 20),
-                "pattern" to AutomationGesturePatternInput.schema(),
-            ),
-            "frame",
-        )
-    }
 
     private fun deviceOutput() =
         obj(
@@ -567,18 +566,18 @@ class AutomationDeviceTools(
                 "description",
                 JsonPrimitive(
                     "Filter visible authorized launcher apps by label or package substring, ignoring case. " +
-                        "Use this when only the app name is known. Omit packageName.",
+                        "Use this when only the app name is known. Omit package.",
                 ),
             )
         }
 
     private fun appsOutput(): JsonObject {
-        val entry = obj(mapOf("packageName" to str(255), "label" to str(256)), "packageName", "label")
+        val entry = obj(mapOf("package" to str(255), "label" to str(256)), "package", "label")
         return obj(
             mapOf(
                 "truncated" to bool(),
-                "status" to str(128),
-                "packageName" to str(255),
+                "status" to choices(listOf("listed", "installed", "not_installed", "unknown")),
+                "package" to str(255),
                 "query" to str(256),
                 "apps" to array(entry, 1_000),
                 "recoveryHint" to str(512),
@@ -646,11 +645,6 @@ class AutomationDeviceTools(
             put("bottom", JsonPrimitive(bounds.bottom))
         }
 
-    private fun text(
-        args: JsonObject,
-        key: String,
-    ): String = args.getValue(key).jsonPrimitive.content
-
     private fun str(max: Int) =
         buildJsonObject {
             put("type", JsonPrimitive("string"))
@@ -658,16 +652,6 @@ class AutomationDeviceTools(
         }
 
     private fun bool() = buildJsonObject { put("type", JsonPrimitive("boolean")) }
-
-    private fun number() = buildJsonObject { put("type", JsonPrimitive("number")) }
-
-    // Do not expose Kotlin storage extrema as model-facing constraints. The selected
-    // backend validates its duration limit and the complete start + duration interval.
-    private fun gestureTime(minimum: Int) =
-        buildJsonObject {
-            put("type", JsonPrimitive("integer"))
-            put("minimum", JsonPrimitive(minimum))
-        }
 
     private fun integer() = buildJsonObject { put("type", JsonPrimitive("integer")) }
 
@@ -707,12 +691,185 @@ class AutomationDeviceTools(
 
     companion object {
         const val SCREEN = "mobile_screen"
-        const val APPS = "ui_apps"
-        const val LAUNCH = "ui_launch"
-        const val SYSTEM = "ui_system"
-        const val GESTURE = "ui_gesture"
+        const val APPS = "mobile_apps"
+        const val LAUNCH = "mobile_launch"
+        const val SYSTEM = "mobile_system"
+        const val SWIPE = "mobile_swipe"
+        const val GESTURE = "mobile_gesture"
+        private const val COORDINATE_GUIDANCE =
+            "Without frame use screen pixels. For points in an attached single image, " +
+                "supply its returned frame; never use a series. DISPATCHED is input only: " +
+                "observe the effect, never replay."
         const val CAPTURE_SERIES = "mobile_capture_series"
     }
+}
+
+private class DeviceNavigation(
+    private val port: AutomationDevicePort,
+    private val actions: AutomationToolPort,
+    private val trees: AutomationTools,
+) {
+    fun execute(
+        name: String,
+        call: ExecutableToolCall,
+    ): ToolExecutorResult {
+        val launch = name == AutomationDeviceTools.LAUNCH
+        val key = if (launch) "package" else "action"
+        val value = navigationValue(call.args, key) ?: return refused("INVALID_ARGUMENT")
+        val device = port.forCall(call)
+        val bound = actions.forCall(call)
+        val outcome = if (launch) launch(device, call, value) else system(device, bound, call, value)
+        return if (outcome is ToolExecutorResult.Completed && call.args["after"] == JsonPrimitive("snapshot")) {
+            AutomationPostActionObservation(bound::snapshot, { trees.snapshotWithRefs(it, call) }).attach(outcome, call)
+        } else {
+            outcome
+        }
+    }
+
+    private fun navigationValue(
+        args: JsonObject,
+        key: String,
+    ): String? {
+        val valid =
+            args.keys.all { it == key || it == "after" } &&
+                args["after"] in setOf(null, JsonPrimitive("none"), JsonPrimitive("snapshot"))
+        return (args[key] as? JsonPrimitive)?.takeIf { valid && it.isString }?.content
+    }
+
+    private fun launch(
+        device: AutomationDevicePort,
+        call: ExecutableToolCall,
+        value: String,
+    ): ToolExecutorResult {
+        if (!AndroidPackageName.isValid(value)) return refused("INVALID_ARGUMENT")
+        val result = device.launch(value, call)
+        val outcome = navigationOutcome(result, "APP_NOT_LAUNCHABLE")
+        return if (outcome is ToolExecutorResult.Completed) {
+            val route = result.navigation
+            outcome.withActionOutput(
+                buildJsonObject {
+                    outcome.output.jsonObject.forEach { (key, item) -> put(key, item) }
+                    val placement = if (route?.observedDisplayId == null) "unknown" else "observed"
+                    put("placement", JsonPrimitive(placement))
+                    route?.let { put("requestedDisplay", JsonPrimitive(it.requestedDisplayId)) }
+                    route?.observedDisplayId?.let {
+                        put("actualDisplay", JsonPrimitive(it))
+                        put("actualPackage", JsonPrimitive(value))
+                    }
+                },
+            )
+        } else {
+            outcome
+        }
+    }
+
+    private fun system(
+        device: AutomationDevicePort,
+        bound: AutomationToolPort,
+        call: ExecutableToolCall,
+        value: String,
+    ): ToolExecutorResult {
+        val requested =
+            AutomationGlobalAction.entries.singleOrNull { it.name.lowercase(Locale.ROOT) == value }
+                ?: return refused("INVALID_ARGUMENT")
+        val observation = device.observe()
+        val basic = requested in setOf(AutomationGlobalAction.BACK, AutomationGlobalAction.HOME)
+        return when {
+            !basic && observation.systemScopeAllowed == false -> {
+                refused("SCOPE_DENIED: system controls not authorized")
+            }
+
+            requested !in observation.systemActions -> {
+                refused("SYSTEM_ACTION_UNAVAILABLE: not advertised")
+            }
+
+            else -> {
+                AutomationTermination.beforeDispatch(call)
+                    ?: navigationOutcome(bound.globalAction(requested), "SYSTEM_ACTION_UNAVAILABLE")
+            }
+        }
+    }
+
+    private fun navigationOutcome(
+        action: AutomationActionResult,
+        unsupported: String,
+    ): ToolExecutorResult {
+        val outcome = action.toToolOutcome()
+        if (outcome !is ToolExecutorResult.Failed) return outcome
+        val code =
+            when {
+                outcome.requiresReview -> "OUTCOME_UNKNOWN"
+                action.status == AutomationActionStatus.TARGET_NOT_ALLOWLISTED -> "SCOPE_DENIED"
+                action.status == AutomationActionStatus.ACTION_NOT_SUPPORTED -> unsupported
+                action.status.name.startsWith("BACKGROUND_") -> "DISPLAY_UNAVAILABLE"
+                else -> null
+            }
+        return code?.let { outcome.copy(detail = "$it: ${outcome.detail}") } ?: outcome
+    }
+}
+
+private fun refused(detail: String) = ToolExecutorResult.Failed(detail, sideEffectFree = true)
+
+private fun appListing(
+    args: JsonObject,
+    device: AutomationDevicePort,
+): ToolExecutorResult {
+    val packageName = (args["package"] as? JsonPrimitive)?.content
+    val query = (args["query"] as? JsonPrimitive)?.content?.trim()
+    val validFields =
+        args.size <= 1 &&
+            args.all { (key, value) ->
+                key in setOf("package", "query") && value is JsonPrimitive && value.isString
+            }
+    if (!validFields || packageName?.let(AndroidPackageName::isValid) == false || query?.isEmpty() == true) {
+        return refused("INVALID_ARGUMENT: Use package or a nonblank query, not both.")
+    }
+    return try {
+        val listing = device.apps(packageName)
+        when (listing.status) {
+            "LISTED", "INSTALLED", "NOT_INSTALLED", "UNKNOWN" -> appListingOutput(listing, query)
+            "OUT_OF_SCOPE" -> refused("SCOPE_DENIED: ${listing.status}")
+            else -> refused("PACKAGE_QUERY_UNAVAILABLE: ${listing.status}")
+        }
+    } catch (_: SecurityException) {
+        refused("PACKAGE_QUERY_UNAVAILABLE")
+    }
+}
+
+private fun appListingOutput(
+    listing: AutomationAppListing,
+    query: String?,
+): ToolExecutorResult {
+    val matches =
+        listing.apps.filter { app ->
+            query == null || app.label.contains(query, ignoreCase = true) ||
+                app.packageName.contains(query, ignoreCase = true)
+        }
+    val items =
+        matches.map { app ->
+            buildJsonObject {
+                put("package", JsonPrimitive(app.packageName))
+                put("label", JsonPrimitive(app.label))
+            }
+        }
+    return ToolExecutorResult.Completed(
+        buildJsonObject {
+            put("status", JsonPrimitive(listing.status.lowercase(Locale.ROOT)))
+            put("truncated", JsonPrimitive(listing.truncated))
+            listing.queriedPackage?.let { put("package", JsonPrimitive(it)) }
+            query?.let { put("query", JsonPrimitive(it)) }
+            put("apps", JsonArray(items))
+            if (query != null && listing.status == "LISTED" && items.isEmpty()) {
+                put(
+                    "recoveryHint",
+                    JsonPrimitive(
+                        "No label or package in the returned list matched this substring. " +
+                            "Call mobile_apps with {} to see visible authorized launcher apps and packages.",
+                    ),
+                )
+            }
+        },
+    )
 }
 
 private fun screenshotActionHint(
@@ -726,7 +883,7 @@ private fun screenshotActionHint(
             "before acting. Sampling cannot recover content that ended before this call."
     } else if (pixelsAttached) {
         "Pixels are attached. If this screenshot was taken because semantic targeting failed " +
-            "and the intended visual target is now clear, you may try ui_gesture with this same " +
+            "and the intended visual target is now clear, you may use mobile_gesture with this same " +
             "returned frame and the point you see in the image. " +
             "This frame replaces its input. " +
             "Content may change; execute one action, then observe its result. " +

@@ -18,7 +18,7 @@ class MobileUseToolDiscoveryTest {
     private val origin = ToolOrigin.PluginOrigin("mobile-use", "0.2.0", "mobile-use")
     private val gesture =
         search.copy(
-            name = ToolName("ui_gesture"),
+            name = ToolName("mobile_gesture"),
             origin = origin,
             discoveryCompanions = setOf(ToolName("mobile_screen")),
         )
@@ -52,7 +52,7 @@ class MobileUseToolDiscoveryTest {
 
     @Test fun gestureSearchLoadsItsFrameContractInOnlyTheRequestingConversation() {
         discovery.visible("selected", registry.all())
-        assertEquals(listOf(gesture), discovery.search("selected", "ui_gesture", 1))
+        assertEquals(listOf(gesture), discovery.search("selected", "mobile_gesture", 1))
         assertEquals(setOf(search, gesture, device), discovery.visible("selected", registry.all()).toSet())
         assertEquals(listOf(search), discovery.visible("other", registry.all()))
     }
@@ -60,17 +60,17 @@ class MobileUseToolDiscoveryTest {
     @Test fun disabledOrRevokedFrameContractCannotBeLoadedAsADependency() {
         var allowed = true
         val filtered = McpToolDiscovery(registry) { _, tool -> allowed || tool != device }
-        filtered.search("selected", "ui_gesture", 1)
+        filtered.search("selected", "mobile_gesture", 1)
         assertTrue(device in filtered.visible("selected", registry.all()))
         allowed = false
         assertFalse(device in filtered.visible("selected", registry.all()))
-        filtered.search("selected", "ui_gesture", 1)
+        filtered.search("selected", "mobile_gesture", 1)
         assertFalse(device in filtered.visible("selected", registry.all()))
     }
 
     @Test fun dependencyCannotEscapeTheAdmittedRequestSnapshot() {
         discovery.visible("selected", listOf(search, gesture))
-        discovery.search("selected", "ui_gesture", 1)
+        discovery.search("selected", "mobile_gesture", 1)
         assertEquals(setOf(search, gesture), discovery.visible("selected", listOf(search, gesture)).toSet())
     }
 

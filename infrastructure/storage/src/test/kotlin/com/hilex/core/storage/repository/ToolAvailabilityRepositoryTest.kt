@@ -16,25 +16,32 @@ class ToolAvailabilityRepositoryTest {
 
     @Test fun currentNamesAndStableSourcesKeepScopesAndSourcesSeparate() {
         val source = "plugin:mobile-use:mobile-use"
-        repository.set(source, "ui_click", ToolAvailabilityScope.GLOBAL, "", ToolAvailabilityState.DISABLED, 10)
-        repository.set(source, "ui_click", ToolAvailabilityScope.SESSION, "session", ToolAvailabilityState.ENABLED, 20)
+        repository.set(source, "mobile_click", ToolAvailabilityScope.GLOBAL, "", ToolAvailabilityState.DISABLED, 10)
         repository.set(
             source,
-            "ui_click",
+            "mobile_click",
+            ToolAvailabilityScope.SESSION,
+            "session",
+            ToolAvailabilityState.ENABLED,
+            20,
+        )
+        repository.set(
+            source,
+            "mobile_click",
             ToolAvailabilityScope.WORKSPACE,
             "workspace",
             ToolAvailabilityState.DISABLED,
             30,
         )
-        val states = repository.statesFor(source, "ui_click", "session", "workspace")
+        val states = repository.statesFor(source, "mobile_click", "session", "workspace")
         assertEquals(ToolAvailabilityState.DISABLED, states.global)
         assertEquals(ToolAvailabilityState.ENABLED, states.session)
         assertEquals(ToolAvailabilityState.DISABLED, states.workspace)
-        assertNull(repository.statesFor(source, "ui_click", "another-session", "another-workspace").session)
-        assertNull(repository.statesFor(source, "ui_click", "another-session", "another-workspace").workspace)
+        assertNull(repository.statesFor(source, "mobile_click", "another-session", "another-workspace").session)
+        assertNull(repository.statesFor(source, "mobile_click", "another-session", "another-workspace").workspace)
         assertEquals(
             ToolAvailabilityStates(),
-            repository.statesFor("plugin:other:mobile-use", "ui_click", "session", null),
+            repository.statesFor("plugin:other:mobile-use", "mobile_click", "session", null),
         )
         repository.set(
             "built-in",
@@ -53,14 +60,21 @@ class ToolAvailabilityRepositoryTest {
 
     @Test fun obsoleteKeysRemainDistinctAndAreNotMovedToCurrentIdentities() {
         val obsoleteSource = "plugin:mobile-use:0.2.0:mobile-use"
-        repository.set(obsoleteSource, "ui_click", ToolAvailabilityScope.GLOBAL, "", ToolAvailabilityState.DISABLED, 10)
+        repository.set(
+            obsoleteSource,
+            "mobile_click",
+            ToolAvailabilityScope.GLOBAL,
+            "",
+            ToolAvailabilityState.DISABLED,
+            10,
+        )
         repository.set("built-in", "create_goal", ToolAvailabilityScope.GLOBAL, "", ToolAvailabilityState.DISABLED, 20)
         assertEquals(
             ToolAvailabilityStates(),
-            repository.statesFor("plugin:mobile-use:mobile-use", "ui_click", "session", null),
+            repository.statesFor("plugin:mobile-use:mobile-use", "mobile_click", "session", null),
         )
         assertEquals(ToolAvailabilityStates(), repository.statesFor("built-in", "goal_create", "session", null))
-        assertEquals(1, repository.byTool(obsoleteSource, "ui_click").size)
+        assertEquals(1, repository.byTool(obsoleteSource, "mobile_click").size)
         assertEquals(1, repository.byTool("built-in", "create_goal").size)
     }
 

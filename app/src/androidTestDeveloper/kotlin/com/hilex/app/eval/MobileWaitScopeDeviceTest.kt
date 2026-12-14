@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Opt-in native accessibility observations through the production Dispatcher; never dispatches clicks. */
+/** Opt-in native accessibility observations and target actions through the production Dispatcher. */
 class MobileWaitScopeDeviceTest {
     private val app = ApplicationProvider.getApplicationContext<HelixApplication>()
     private val fixture = MobileInteractionFixture()
@@ -36,141 +36,87 @@ class MobileWaitScopeDeviceTest {
             OwnedAccessibilityBackend(app).use { backend ->
                 backend.connectForMobileTools()
                 androidx.test.core.app.ActivityScenario.launch(com.hilex.app.MainActivity::class.java).use {
-                    MobileInteractionSession(app, setOf(app.packageName, target)).use { session ->
-                        val scope = buildJsonObject { put("packageName", target) }
-                        val launch = session.output("ui_launch", scope)
-                        assertEquals("DISPATCHED", launch.getValue("status").jsonPrimitive.content)
+                    MobileInteractionSession(app).use { session ->
+                        val launch = session.output("mobile_launch", buildJsonObject { put("package", target) })
+                        assertEquals("sent", launch.getValue("dispatch").jsonPrimitive.content)
                         val visible =
                             session.output(
-                                "ui_wait",
-                                buildJsonObject {
-                                    put("packageName", target)
-                                    put("maxResults", 51)
-                                    put("timeoutMillis", 10_000)
-                                },
+                                "mobile_wait",
+                                fixture.json("""{"condition":"present","package":"$target","timeoutMs":10000}"""),
                             )
                         assertWaitSchema(visible)
-                        assertEquals(50, visible.getValue("maxResults").jsonPrimitive.int)
-                        assertEquals(
-                            visible["status"].toString(),
-                            "FOUND",
-                            visible.getValue("waitStatus").jsonPrimitive.content,
+                        assertEquals("FOUND", visible.getValue("status").jsonPrimitive.content)
+                        assertTrue(
+                            visible
+                                .getValue("evidence")
+                                .jsonObject
+                                .getValue("windowVisible")
+                                .jsonPrimitive.boolean,
                         )
-                        assertEquals(target, visible.getValue("targetPackage").jsonPrimitive.content)
-                        val selector =
-                            buildJsonObject {
-                                put("packageName", target)
-                                put("text", "missing fixture button")
-                                put("timeoutMillis", 700)
-                            }
-                        val missing = session.output("ui_wait", selector)
-                        assertEquals("TIMED_OUT", missing.getValue("waitStatus").jsonPrimitive.content)
+                        val missing =
+                            failedWait(
+                                session,
+                                fixture.json(
+                                    """{"condition":"present","package":"$target",""" +
+                                        """"selector":{"text":"missing fixture button"},"timeoutMs":700}""",
+                                ),
+                            )
+                        assertEquals("WAIT_TIMEOUT", missing.getValue("status").jsonPrimitive.content)
                     }
                 }
             }
         }
 
-    @Test fun oversizedWaitWindowReturnsBothFixtureMatches() =
-        kotlinx.coroutines.runBlocking {
-            app.runtimeRecoveryReady.await()
-            OwnedAccessibilityBackend(app).use { backend ->
-                backend.connectForMobileTools()
-                MobileInteractionSession(app, setOf(target)).use { session ->
-                    val visibleTargets = java.util.concurrent.CompletableFuture<Int>()
-                    launchWaitFixture(
-                        object : android.os.ResultReceiver(null) {
-                            override fun onReceiveResult(
-                                resultCode: Int,
-                                resultData: android.os.Bundle?,
-                            ) {
-                                visibleTargets.complete(resultCode)
-                            }
-                        },
-                    )
-                    assertEquals(2, visibleTargets.get(20, java.util.concurrent.TimeUnit.SECONDS).toInt())
-                    val output =
-                        session.output(
-                            "ui_wait",
-                            buildJsonObject {
-                                put("packageName", target)
-                                put("text", "Wait duplicate target")
-                                put("maxResults", 51)
-                            },
-                        )
-                    assertWaitSchema(output)
-                    InstrumentationRegistry.getArguments().getString("helixBackend")?.let { expected ->
-                        assertEquals(expected, output.getValue("backend").jsonPrimitive.content)
-                    }
-                    assertEquals(50, output.getValue("maxResults").jsonPrimitive.int)
-                    assertEquals(output.toString(), "FOUND", output.getValue("waitStatus").jsonPrimitive.content)
-                    assertEquals(target, output.getValue("targetPackage").jsonPrimitive.content)
-                    assertEquals(2, output.getValue("matchCount").jsonPrimitive.int)
-                    assertEquals(2, output.getValue("returnedNodeCount").jsonPrimitive.int)
-                    assertEquals(2, output.getValue("nodes").jsonArray.size)
-                }
-            }
-        }
-
-    @Test fun limitedDuplicateTargetsDoNotSuggestUniqueClick() =
+    @Test fun duplicateTargetsAreCountedWithoutClickingOrLeakingAnotherPackage() =
         exercise("duplicate-targets") { session, evidence ->
             val selector = fixture.json("""{"text":"Wait duplicate target"}""")
-            val before = session.output("mobile_find", buildJsonObject { put("selector", selector) })
-            evidence.put("before", JSONObject(before.toString()))
-            val nodes = before.getValue("nodes").jsonArray
-            assertEquals(2, nodes.size)
-            assertTrue(
-                nodes.all {
-                    it.jsonObject
-                        .getValue("clickable")
-                        .jsonPrimitive.boolean
-                },
-            )
-            val targets =
-                nodes.map {
-                    it.jsonObject
-                        .getValue("ref")
-                        .jsonPrimitive.content
-                }
-            assertTrue(targets.all { it.isNotBlank() })
-            assertEquals(2, targets.distinct().size)
-
-            val partialName = fixture.json("""{"text":"Wait duplicate","match":"contains"}""")
-            val found = session.output("mobile_find", buildJsonObject { put("selector", partialName) })
-            val waited = session.output("ui_wait", partialName)
-            assertEquals(2, found.getValue("observedMatches").jsonPrimitive.int)
-            assertTrue(found.getValue("captureComplete").jsonPrimitive.boolean)
-            assertFalse(found.getValue("hasMoreResults").jsonPrimitive.boolean)
-            assertEquals(2, waited.getValue("matchCount").jsonPrimitive.int)
-            assertFalse(waited.getValue("truncated").jsonPrimitive.boolean)
-            assertFalse(waited.containsKey("suggestedClickToken"))
-            assertWaitSchema(waited)
-
-            fun waitForPackage(packageName: String) =
+            val limited =
                 session.output(
-                    "ui_wait",
-                    fixture.json("""{"text":"Wait duplicate target","maxResults":1,"packageName":"$packageName"}"""),
+                    "mobile_find",
+                    buildJsonObject {
+                        put("selector", selector)
+                        put("limit", 1)
+                    },
                 )
-            val mismatch = waitForPackage("com.other.app")
-            assertEquals("PACKAGE_MISMATCH", mismatch.getValue("waitStatus").jsonPrimitive.content)
-            assertTrue(mismatch.getValue("nodes").jsonArray.isEmpty())
-            assertFalse(mismatch.containsKey("targetPackage"))
-            assertWaitSchema(mismatch)
-            val output = waitForPackage(target)
-            evidence.put("wait", JSONObject(output.toString()))
-            assertEquals("FOUND", output.getValue("waitStatus").jsonPrimitive.content)
-            assertEquals(2, output.getValue("matchCount").jsonPrimitive.int)
-            assertEquals(1, output.getValue("returnedNodeCount").jsonPrimitive.int)
-            assertEquals(1, output.getValue("nodes").jsonArray.size)
-            assertEquals(1, output.getValue("maxResults").jsonPrimitive.int)
-            assertTrue(output.getValue("ambiguous").jsonPrimitive.boolean)
-            assertLimitedCompleteCapture(output)
-            assertFalse(output.containsKey("suggestedClickToken"))
-            assertWaitSchema(output)
-            val after = session.output("mobile_find", buildJsonObject { put("selector", selector) })
-            evidence.put("after", JSONObject(after.toString()))
-            // Each native click listener changes its label, so both unchanged labels also witness no click.
-            assertEquals(2, after.getValue("observedMatches").jsonPrimitive.int)
-            assertEquals(2, after.getValue("nodes").jsonArray.size)
+            assertEquals(2, limited.getValue("observedMatches").jsonPrimitive.int)
+            assertEquals(1, limited.getValue("nodes").jsonArray.size)
+            assertTrue(limited.getValue("captureComplete").jsonPrimitive.boolean)
+            assertTrue(limited.getValue("hasMoreResults").jsonPrimitive.boolean)
+
+            fun scoped(pkg: String) =
+                buildJsonObject {
+                    put("condition", "present")
+                    put("package", pkg)
+                    put("selector", selector)
+                }
+            val mismatch = failedWait(session, scoped("com.other.app"))
+            assertEquals("PACKAGE_MISMATCH", mismatch.getValue("status").jsonPrimitive.content)
+            assertFalse(mismatch.containsKey("observation"))
+            val waited = session.output("mobile_wait", scoped(target))
+            assertWaitSchema(waited)
+            evidence.put("wait", JSONObject(waited.toString()))
+            assertEquals("FOUND", waited.getValue("status").jsonPrimitive.content)
+            assertEquals(
+                2,
+                waited
+                    .getValue("evidence")
+                    .jsonObject
+                    .getValue("matches")
+                    .jsonPrimitive.int,
+            )
+            val observation = waited.getValue("observation").jsonObject
+            InstrumentationRegistry.getArguments().getString("helixBackend")?.let { expected ->
+                assertEquals(expected, observation.getValue("backend").jsonPrimitive.content)
+            }
+            val refs =
+                observation
+                    .getValue("nodes")
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .filter { it["text"]?.jsonPrimitive?.content == "Wait duplicate target" }
+                    .map { it.getValue("ref").jsonPrimitive.content }
+            assertEquals(2, refs.distinct().size)
+            assertTrue(refs.all { it.isNotBlank() })
         }
 
     @Test fun clickMatchMissesCorrelateWithPersistedPollEvidenceWithoutClicking() =
@@ -221,34 +167,30 @@ class MobileWaitScopeDeviceTest {
             }
         }
 
-    @Test fun defaultLimitReportsCompleteCaptureAndLimitedQuery() =
-        exercise("default-limit") { session, evidence ->
-            val output =
-                session.output(
-                    "ui_wait",
-                    fixture.json("""{"condition":"stable","stableMillis":200,"timeoutMillis":5000}"""),
-                )
-            evidence.put("wait", JSONObject(output.toString()))
-            assertEquals("STABLE", output.getValue("waitStatus").jsonPrimitive.content)
-            val captured = output.getValue("capturedNodeCount").jsonPrimitive.int
-            assertTrue(captured > 20)
-            assertEquals(captured, output.getValue("matchCount").jsonPrimitive.int)
-            assertEquals(20, output.getValue("returnedNodeCount").jsonPrimitive.int)
-            assertEquals(20, output.getValue("nodes").jsonArray.size)
-            assertEquals(20, output.getValue("maxResults").jsonPrimitive.int)
-            assertLimitedCompleteCapture(output)
-            assertFalse(output.containsKey("suggestedClickToken"))
-            assertWaitSchema(output)
+    @Test fun absentRequiresACompleteObservation() =
+        exercise("complete-absence") { session, evidence ->
+            val result = session.output("mobile_wait", absentSelector())
+            assertWaitSchema(result)
+            assertEquals("ABSENT", result.getValue("status").jsonPrimitive.content)
+            val facts = result.getValue("evidence").jsonObject
+            assertEquals(0, facts.getValue("matches").jsonPrimitive.int)
+            assertTrue(facts.getValue("captureComplete").jsonPrimitive.boolean)
+            evidence.put("wait", JSONObject(result.toString()))
         }
 
-    private fun assertLimitedCompleteCapture(output: JsonObject) {
-        assertFalse(output.getValue("captureTruncated").jsonPrimitive.boolean)
-        assertTrue(output.getValue("queryTruncated").jsonPrimitive.boolean)
-        assertTrue(output.getValue("truncated").jsonPrimitive.boolean)
+    private fun absentSelector() =
+        fixture.json("""{"condition":"absent","selector":{"text":"missing fixture button"}}""")
+
+    private fun failedWait(
+        session: MobileInteractionSession,
+        args: JsonObject,
+    ): JsonObject {
+        val outcome = session.dispatch("mobile_wait", args) as ToolDispatchOutcome.ExecutionFailed
+        return fixture.json(requireNotNull(outcome.result).payload).also(::assertWaitSchema)
     }
 
     private fun assertWaitSchema(output: JsonObject) {
-        val descriptor = requireNotNull(app.appContainer.toolPipeline.resolveLatest("ui_wait"))
+        val descriptor = requireNotNull(app.appContainer.toolPipeline.resolveLatest("mobile_wait"))
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))
     }
 
@@ -277,6 +219,8 @@ class MobileWaitScopeDeviceTest {
             val observed = observation()
             assertEquals(1, observed.getValue("observedMatches").jsonPrimitive.int)
             assertFalse(observed.getValue("captureComplete").jsonPrimitive.boolean)
+            val absent = failedWait(session, absentSelector())
+            assertEquals("INCOMPLETE_OBSERVATION", absent.getValue("status").jsonPrimitive.content)
             val args = buildJsonObject { put("target", buildJsonObject { put("selector", selector) }) }
             val refused = session.dispatch("mobile_long_press", args) as ToolDispatchOutcome.ExecutionFailed
             assertTrue(refused.detail, refused.sideEffectFree && "INCOMPLETE_OBSERVATION" in refused.detail)
@@ -284,7 +228,6 @@ class MobileWaitScopeDeviceTest {
         }
 
     private fun launchWaitFixture(
-        ready: android.os.ResultReceiver? = null,
         fileTargets: Boolean = false,
         incomplete: Boolean = false,
     ) {
@@ -293,7 +236,6 @@ class MobileWaitScopeDeviceTest {
                 .setComponent(ComponentName(target, ScrollBoundaryFixtureActivity::class.java.name))
                 .putExtra("densePreview", true)
                 .putExtra("waitScopeTargets", true)
-                .putExtra("waitScopeReady", ready)
                 .putExtra("fileTargets", fileTargets)
                 .putExtra("incompleteCapture", incomplete)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
@@ -320,7 +262,7 @@ class MobileWaitScopeDeviceTest {
     ) {
         val evidence = JSONObject()
         try {
-            MobileInteractionSession(app, setOf(target)).use { session ->
+            MobileInteractionSession(app).use { session ->
                 launchWaitFixture(
                     fileTargets = name in setOf("filename-targets", "incomplete-filename"),
                     incomplete =

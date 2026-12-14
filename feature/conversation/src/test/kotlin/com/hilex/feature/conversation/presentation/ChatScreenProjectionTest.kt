@@ -175,7 +175,7 @@ class ChatScreenProjectionTest {
             ConversationToolSnapshot(
                 "turn",
                 "wait",
-                "ui_wait",
+                "mobile_wait",
                 null,
                 "{}",
                 "FAILED",
@@ -207,7 +207,7 @@ class ChatScreenProjectionTest {
         val beforeDispatch = "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH"
         val uncertain = "MOBILE_USE_TIMEOUT_UNCERTAIN"
         assertEquals(R.string.tool_timeout_read_only, reason("mobile_find", "FAILED", readOnly))
-        assertEquals(R.string.tool_timeout_before_dispatch, reason("ui_ime_enter", "FAILED", beforeDispatch))
+        assertEquals(R.string.tool_timeout_before_dispatch, reason("mobile_ime_action", "FAILED", beforeDispatch))
         assertEquals(R.string.tool_timeout_uncertain, reason("mobile_click", "NEEDS_REVIEW", uncertain))
         assertEquals(R.string.tool_timeout_uncertain, reason("mobile_find", "NEEDS_REVIEW", readOnly))
         assertEquals(R.string.tool_timeout_image_unpublished, reason("mobile_capture_series", "FAILED", beforeDispatch))
@@ -217,8 +217,8 @@ class ChatScreenProjectionTest {
             reason("mobile_capture_series", "NEEDS_REVIEW", beforeDispatch),
         )
         assertEquals(null, reason("bash", "FAILED", beforeDispatch))
-        assertEquals(null, reason("ui_wait", "COMPLETED", readOnly))
-        assertEquals(null, reason("ui_wait", "FAILED", "MOBILE_USE_TIMEOUT_READ_ONLY_OTHER"))
+        assertEquals(null, reason("mobile_wait", "COMPLETED", readOnly))
+        assertEquals(null, reason("mobile_wait", "FAILED", "MOBILE_USE_TIMEOUT_READ_ONLY_OTHER"))
     }
 
     @Test fun expandedWindowMerges201CallsWithRepeatedWireIdsByTurn() {

@@ -967,3 +967,9 @@ Android 节点引用对应一次观察。宿主拒绝旧引用时保留仍有效
 ### 2026-12-14 · 多帧截图采样
 
 `mobile_capture_series` 按原调用获取当前授权显示的起始帧。模型指定张数及采样间隔，宿主逐帧核验授权和显示映射。完成后通过既有图像披露路径返回有序拼图及采集时间。映射变化、撤权或中断时丢弃尚未发布的像素。拼图只供观察。[多帧契约与依据](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md)
+
+## Decision history — 2026-12-14 · Mobile Use 的 16 个模型工具
+
+模型按任务选择独立工具。`mobile_type` 向当前焦点输入；`mobile_set_text` 替换目标字段；提交由独立的 `mobile_ime_action` 或按钮点击完成。`mobile_swipe` 执行一次坐标滑动，`mobile_scroll` 可对语义容器翻页或按 `until` 有界查找。`mobile_wait` 等待可观察的出现或消失。坐标映射和节点引用均由宿主绑定原授权及显示。多步操作逐步核验范围、取消与目标身份，保留已完成步骤。
+
+动作回执分别记录 `dispatch`（`none`、`sent`、`unknown`）和 `effect`（`unverified`、`observed`、`partial`、`unknown`）。`after="snapshot"` 的读取问题保留原动作回执。应用窗口出现只能确认窗口；保存、发送等结果须核实对应记录。原调用效果未知时不得自动重发。[完整工具、参数和同层依据](../../research/topics/mobile-use-ui-tool-contract-2026-12-13.md#16-个-ui-工具) · [能力与权限分类](../../architecture/android-platform-capabilities.md#52-工具与操作类型)

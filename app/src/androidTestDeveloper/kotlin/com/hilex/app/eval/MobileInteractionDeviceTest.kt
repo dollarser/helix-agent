@@ -59,7 +59,7 @@ class MobileInteractionDeviceTest {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("helixAdbHelper") == "true")
         awaitComputerAdbHelper()
         fixture.launch()
-        MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+        MobileInteractionSession(app).use { session ->
             assertEquals(
                 "adb",
                 session
@@ -103,69 +103,68 @@ class MobileInteractionDeviceTest {
         }
     }
 
-    @Test fun attachedImageTapReachesFixtureButtonOnce() {
+    @Test fun attachedImageTapReachesFixtureButtonOnce() = verifyImageTap(windowOnly = false)
+
+    @Test fun selectedAppCaptureMapsCroppedWindowToDisplay() = verifyImageTap(windowOnly = true)
+
+    private fun verifyImageTap(windowOnly: Boolean) {
         require(InstrumentationRegistry.getArguments().getString("helixMobileCloseout") == "true")
         val center = AutomationPermissionCenter(app)
         fixture.await("accessibility connection") { center.serviceState() == AutomationServiceState.CONNECTED }
         fixture.launch()
-        MobileInteractionSession(app, setOf(fixture.packageName)).use { session ->
+        MobileInteractionSession(app).use { session ->
+            if (windowOnly) session.selectWindowCaptureScope(fixture.packageName)
             fixture.change("image-target")
             fixture.await("cropped target window") {
                 session
                     .output("mobile_screen", buildJsonObject { put("view", "summary") })["windowBounds"]
                     ?.jsonObject
                     ?.integer("left")
-                    ?.let { it > 0 } == true
+                    ?.let { it == (app.resources.displayMetrics.widthPixels - 900) / 2 } == true
             }
             val image = capture(session)
             val bounds = image.getValue("screenBounds").jsonObject
-            assertTrue(bounds.integer("left") > 0 && bounds.integer("top") > 0)
+            if (windowOnly) {
+                assertTrue(bounds.toString(), bounds.integer("left") > 0 && bounds.integer("top") > 0)
+            } else {
+                assertEquals(0, bounds.integer("left"))
+                assertEquals(0, bounds.integer("top"))
+                assertEquals(app.resources.displayMetrics.widthPixels, bounds.integer("right"))
+            }
             val width = image.integer("imageWidth")
             val height = image.integer("imageHeight")
             assertTrue(width < image.integer("width") && height < image.integer("height"))
-            // The fixture places its only button at the center of the attached image.
-            val x = width / 2
-            val y = height / 2
-            val token = image.getValue("frame").jsonPrimitive.content
-            val args =
-                fixture.json(
-                    """{"frame":"$token","pattern":
-                {"kind":"tap","center":{"x":$x,"y":$y}}}""",
-                )
+            val args = mappedTouch(image)
             val before = fixture.number("semanticClicks")
-            assertEquals(
-                "DISPATCHED",
-                session
-                    .output("ui_gesture", args)
-                    .getValue("status")
-                    .jsonPrimitive.content,
-            )
+            val receipt = session.output("mobile_gesture", args)
+            assertEquals("sent", receipt.getValue("dispatch").jsonPrimitive.content)
+            assertEquals("unverified", receipt.getValue("effect").jsonPrimitive.content)
             fixture.await("one button click") { fixture.number("semanticClicks") == before + 1 }
-            val after = fixture.number("semanticClicks")
-            val stale = session.dispatch("ui_gesture", args) as ToolDispatchOutcome.ExecutionFailed
-            assertTrue(stale.sideEffectFree && stale.detail.startsWith("STALE_TOKEN"))
-            val afterReuse = fixture.number("semanticClicks")
-            assertEquals(before + 1, afterReuse, 0.0)
+            assertStaleImage(session, args)
+            assertEquals(before + 1, fixture.number("semanticClicks"), 0.0)
             save(
-                "attached-image",
+                if (windowOnly) "attached-window" else "attached-image",
                 JSONObject()
                     .put("before", before)
-                    .put("after", after)
-                    .put("afterReuse", afterReuse)
-                    .put("stale", stale.detail)
+                    .put("after", fixture.number("semanticClicks"))
                     .put("captureBounds", JSONObject(bounds.toString()))
-                    .put("pngWidth", image.integer("width"))
-                    .put("pngHeight", image.integer("height"))
-                    .put("imageWidth", width)
-                    .put("imageHeight", height),
+                    .put("imageWidth", image.integer("imageWidth"))
+                    .put("imageHeight", image.integer("imageHeight")),
             )
         }
     }
 
     private fun JsonObject.integer(key: String): Int = getValue(key).jsonPrimitive.int
 
-    private fun frame(session: MobileInteractionSession): String =
-        capture(session).getValue("frame").jsonPrimitive.content
+    private fun mappedTouch(image: JsonObject): JsonObject {
+        val x = image.integer("imageWidth") / 2
+        val y = image.integer("imageHeight") / 2
+        val frame = image.getValue("frame")
+        return fixture.json(
+            """{"frame":$frame,"gesture":{"kind":"paths","strokes":[
+                {"startMs":0,"durationMs":100,"points":[{"x":$x,"y":$y}]}]}}""",
+        )
+    }
 
     private fun capture(session: MobileInteractionSession): JsonObject {
         val deadline = SystemClock.elapsedRealtime() + 12_000
@@ -192,10 +191,20 @@ class MobileInteractionDeviceTest {
         session: MobileInteractionSession,
         pattern: String,
     ) {
-        val token = frame(session)
-        val args = fixture.json("""{"coordinateSpace":"screen","frame":"$token","pattern":$pattern}""")
-        val result = session.output("ui_gesture", args)
-        assertEquals("DISPATCHED", result.getValue("status").jsonPrimitive.content)
+        val result = session.output("mobile_gesture", fixture.json("""{"gesture":$pattern}"""))
+        assertEquals("sent", result.getValue("dispatch").jsonPrimitive.content)
+        assertEquals("unverified", result.getValue("effect").jsonPrimitive.content)
+    }
+
+    private fun pointClick(
+        session: MobileInteractionSession,
+        xKey: String,
+        yKey: String,
+    ) {
+        val point = """{"x":${fixture.number(xKey).toInt()},"y":${fixture.number(yKey).toInt()}}"""
+        val action = session.output("mobile_click", fixture.json("""{"target":{"point":$point}}"""))
+        assertEquals("sent", action.getValue("dispatch").jsonPrimitive.content)
+        assertEquals("unverified", action.getValue("effect").jsonPrimitive.content)
     }
 
     @Suppress("LongMethod") // Each independently read fixture effect is part of the same authorized journey.
@@ -203,48 +212,52 @@ class MobileInteractionDeviceTest {
         val center = fixture.point("cx", "cy")
         // Exercise actual scaling above ViewConfiguration.getScaledMinimumScalingSpan().
         assertTrue("Fixture span must exceed platform threshold", fixture.number("minSpan") < 600)
-        gesture(session, """{"kind":"pinch","center":$center,"span":600,"scale":1.5,"durationMillis":500}""")
+        gesture(session, """{"kind":"pinch","center":$center,"span":600,"scale":1.5,"durationMs":500}""")
         val enlarged = fixture.number("scale")
         assertTrue(
             "Scale detector did not enlarge: $enlarged, pointers=${fixture.number("maxPointers")}",
             enlarged in 1.3..1.7,
         )
-        gesture(session, """{"kind":"pinch","center":$center,"span":900,"scale":0.7,"durationMillis":500}""")
+        gesture(session, """{"kind":"pinch","center":$center,"span":900,"scale":0.7,"durationMs":500}""")
         val reduced = fixture.number("scale") / enlarged
         assertTrue("Scale detector did not reduce: $reduced", reduced in 0.6..0.8)
-        gesture(session, """{"kind":"rotate","center":$center,"span":160,"degrees":90,"durationMillis":500}""")
+        gesture(session, """{"kind":"rotate","center":$center,"span":160,"degrees":90,"durationMs":500}""")
         val rotation = fixture.number("angle")
         assertEquals(90.0, rotation, 8.0)
-        gesture(
-            session,
-            """{"kind":"swipe","center":$center,"to":{"x":${fixture.number(
-                "cx",
-            )},"y":${fixture.number("cy") + 150}},"fingers":3,"durationMillis":400}""",
-        )
+        val cy = fixture.number("cy")
+        val strokes =
+            listOf(-50, 0, 50).joinToString(",") { offset ->
+                val x = fixture.number("cx") + offset
+                """{"startMs":0,"durationMs":400,"points":[{"x":$x,"y":$cy},{"x":$x,"y":${cy + 150}}]}"""
+            }
+        gesture(session, """{"kind":"paths","strokes":[$strokes]}""")
         assertEquals(3.0, fixture.number("maxPointers"), 0.0)
         assertEquals(150.0, fixture.number("threeDy"), 10.0)
-        gesture(session, """{"kind":"tap","center":${fixture.point("bx", "by")}}""")
+        pointClick(session, "bx", "by")
         val expected =
             session.output(
-                "ui_wait",
-                fixture.json("""{"text":"Applied fixture","condition":"present","timeoutMillis":3000}"""),
+                "mobile_wait",
+                fixture.json("""{"selector":{"text":"Applied fixture"},"condition":"present","timeoutMs":3000}"""),
             )
-        assertEquals("FOUND", expected.getValue("waitStatus").jsonPrimitive.content)
+        assertEquals("FOUND", expected.getValue("status").jsonPrimitive.content)
         assertEquals(1.0, fixture.number("semanticClicks"), 0.0)
         val timeout =
-            session.output(
-                "ui_wait",
-                fixture.json("""{"text":"Never appears","condition":"present","timeoutMillis":300}"""),
+            session.dispatch(
+                "mobile_wait",
+                fixture.json("""{"selector":{"text":"Never appears"},"condition":"present","timeoutMs":300}"""),
             )
-        assertEquals("TIMED_OUT", timeout.getValue("waitStatus").jsonPrimitive.content)
+        assertTrue("$timeout", timeout is ToolDispatchOutcome.ExecutionFailed)
+        val receipt = requireNotNull((timeout as ToolDispatchOutcome.ExecutionFailed).result)
+        assertEquals("WAIT_TIMEOUT", JSONObject(receipt.payload).getString("status"))
         assertEquals(1.0, fixture.number("semanticClicks"), 0.0)
         val wx = fixture.number("wx")
         val wy = fixture.number("wy")
-        gesture(
-            session,
-            """{"kind":"swipe","center":{"x":$wx,"y":${wy + 100}},
-                "to":{"x":$wx,"y":${wy - 100}},"durationMillis":400}""",
-        )
+        val swipe =
+            session.output(
+                "mobile_swipe",
+                fixture.json("""{"from":{"x":$wx,"y":${wy + 100}},"to":{"x":$wx,"y":${wy - 100}}}"""),
+            )
+        assertEquals("sent", swipe.getValue("dispatch").jsonPrimitive.content)
         fixture.await("WebView scroll") { fixture.number("webY") > 20 }
         return JSONObject()
             .put("platformMinimumSpan", fixture.number("minSpan"))
@@ -253,7 +266,7 @@ class MobileInteractionDeviceTest {
             .put("rotation", rotation)
             .put("threeFingerDy", fixture.number("threeDy"))
             .put("delayedResult", "FOUND")
-            .put("missingResult", "TIMED_OUT without replay")
+            .put("missingResult", "WAIT_TIMEOUT without replay")
             .put("webScrollY", fixture.number("webY"))
     }
 
@@ -261,30 +274,29 @@ class MobileInteractionDeviceTest {
         fixture.change("keyboard")
         fixture.await("IME shown") { fixture.number("ime") == 1.0 }
         val taps = fixture.number("taps")
-        gesture(session, """{"kind":"tap","center":${fixture.point("cx", "cy")}}""")
+        pointClick(session, "cx", "cy")
         assertEquals(taps + 1, fixture.number("taps"), 0.0)
-        session.output("ui_system", fixture.json("""{"action":"back"}"""))
+        session.output("mobile_system", fixture.json("""{"action":"back"}"""))
         fixture.await("IME hidden") { fixture.number("ime") == 0.0 }
-        val old = frame(session)
-        session.output("ui_system", fixture.json("""{"action":"notifications"}"""))
-        // Global actions deliberately retire the prior coordinate lease before the target is inspected.
-        assertRejected(session, old, setOf("NO_ACTIVE_SESSION"))
+        val old = mappedTouch(capture(session))
+        session.output("mobile_system", fixture.json("""{"action":"notifications"}"""))
+        assertStaleImage(session, old)
         awaitPackage(session, "com.android.systemui")
-        session.output("ui_system", fixture.json("""{"action":"back"}"""))
+        session.output("mobile_system", fixture.json("""{"action":"back"}"""))
         awaitPackage(session, fixture.packageName)
-        val beforeDialog = frame(session)
+        val beforeDialog = mappedTouch(capture(session))
         fixture.change("dialog")
         SystemClock.sleep(500)
-        assertRejected(session, beforeDialog)
-        session.output("ui_system", fixture.json("""{"action":"back"}"""))
+        assertStaleImage(session, beforeDialog)
+        session.output("mobile_system", fixture.json("""{"action":"back"}"""))
         awaitPackage(session, fixture.packageName)
-        val beforeRotation = frame(session)
+        val beforeRotation = mappedTouch(capture(session))
         fixture.change("rotate")
         fixture.await("landscape") {
             fixture.number("orientation").toInt() ==
                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
         }
-        assertRejected(session, beforeRotation)
+        assertStaleImage(session, beforeRotation)
     }
 
     private fun awaitPackage(
@@ -296,44 +308,34 @@ class MobileInteractionDeviceTest {
                 .output(
                     "mobile_screen",
                     buildJsonObject { put("view", "summary") },
-                )["packageName"]
+                )["package"]
                 ?.jsonPrimitive
                 ?.content ==
                 name
         }
     }
 
-    private fun assertRejected(
+    private fun assertStaleImage(
         session: MobileInteractionSession,
-        token: String,
-        statuses: Set<String> = setOf("TARGET_CHANGED", "STALE_TOKEN"),
+        args: JsonObject,
     ) {
         val before = fixture.number("taps")
-        val center = fixture.point("cx", "cy")
-        val pattern = """{"kind":"tap","center":$center}"""
-        val args = fixture.json("""{"frame":"$token","coordinateSpace":"screen","pattern":$pattern}""")
-        val result = session.dispatch("ui_gesture", args)
-        assertTrue(
-            "Old coordinates were not refused at execution: $result",
-            result is ToolDispatchOutcome.ExecutionFailed,
-        )
-        val failed = result as ToolDispatchOutcome.ExecutionFailed
-        assertTrue(
-            "Unexpected refusal: $failed",
-            failed.sideEffectFree && statuses.any(failed.detail::startsWith),
-        )
+        val outcome = session.dispatch("mobile_gesture", args)
+        assertTrue("Old image touch was not refused: $outcome", outcome is ToolDispatchOutcome.ExecutionFailed)
+        val failure = outcome as ToolDispatchOutcome.ExecutionFailed
+        val codes = setOf("STALE_FRAME", "TARGET_CHANGED", "NO_ACTIVE_SESSION")
+        assertTrue("Unexpected refusal: $failure", failure.sideEffectFree && codes.any(failure.detail::startsWith))
         assertEquals(before, fixture.number("taps"), 0.0)
     }
 
     private fun exerciseSemanticLease(session: MobileInteractionSession) {
         fixture.launch()
-        frame(session)
         val retained = semanticToken(session)
         val tick = fixture.number("ticks")
         fixture.await("unrelated comment update") { fixture.number("ticks") > tick }
         SystemClock.sleep(100)
         val result = session.output("mobile_click", fixture.json("""{"target":{"ref":"$retained"}}"""))
-        assertEquals("DISPATCHED", result.getValue("status").jsonPrimitive.content)
+        assertEquals("sent", result.getValue("dispatch").jsonPrimitive.content)
         fixture.await("semantic click effect") { fixture.number("semanticClicks") == 1.0 }
         val changed = semanticToken(session)
         fixture.change("label")
@@ -341,7 +343,6 @@ class MobileInteractionDeviceTest {
         assertSemanticRefused(session, changed)
         assertEquals(1.0, fixture.number("semanticClicks"), 0.0)
         fixture.launch()
-        frame(session)
         val covered = semanticToken(session)
         fixture.change("cover")
         SystemClock.sleep(250)
@@ -350,7 +351,7 @@ class MobileInteractionDeviceTest {
         save(
             "semantic",
             JSONObject()
-                .put("unrelatedComments", "DISPATCHED and one verified click")
+                .put("unrelatedComments", "sent and one verified click")
                 .put("changedLabel", "STALE_REF")
                 .put("cover", "STALE_REF"),
         )
@@ -359,6 +360,7 @@ class MobileInteractionDeviceTest {
     private fun semanticToken(session: MobileInteractionSession): String {
         val deadline = SystemClock.elapsedRealtime() + 12_000
         var last = ""
+        fixture.await("scheduled comment updates after launch") { fixture.number("ticks") >= 4 }
         do {
             val result = session.output("mobile_screen")
             last = result.toString()
@@ -367,7 +369,12 @@ class MobileInteractionDeviceTest {
                     ?.jsonArray
                     ?.map { it.jsonObject }
                     ?.singleOrNull { it["text"]?.jsonPrimitive?.content == "Apply fixture" }
-            if (node != null) return node.getValue("ref").jsonPrimitive.content
+            val bounds = node?.get("bounds")?.jsonObject
+            if (bounds != null && bounds.integer("left") == 0 &&
+                bounds.integer("right") == app.resources.displayMetrics.widthPixels
+            ) {
+                return node.getValue("ref").jsonPrimitive.content
+            }
             check(
                 result["status"]?.jsonPrimitive?.content in setOf("SUCCESS", "TARGET_CHANGED", "TARGET_UNAVAILABLE"),
             ) {

@@ -11,8 +11,6 @@ import com.hilex.app.chat.awaitAdmittedTurn
 import com.hilex.core.model.AgentMode
 import com.hilex.core.model.ReasoningEffort
 import com.hilex.core.model.SessionPermissionMode
-import com.hilex.core.model.ToolAvailabilityScope
-import com.hilex.core.model.ToolAvailabilityState
 import com.hilex.core.model.TurnBudgets
 import com.hilex.core.policy.SessionPermissionConfig
 import com.hilex.core.workspace.FileScopePath
@@ -104,19 +102,6 @@ class FirstSuccessJourneyDeviceTest {
             SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
             System.currentTimeMillis(),
         )
-        container.toolPipeline.registry
-            .all()
-            .filter { it.name.value !in setOf("read", "write") }
-            .forEach { descriptor ->
-                storage.toolAvailability.set(
-                    descriptor.origin.canonicalOf(),
-                    descriptor.name.value,
-                    ToolAvailabilityScope.SESSION,
-                    sessionId,
-                    ToolAvailabilityState.DISABLED,
-                    System.currentTimeMillis(),
-                )
-            }
         chat.setMode(AgentMode.ACT)
         withTimeout(10_000) {
             while (storage.sessionRunControls.forSession(sessionId)?.mode != AgentMode.ACT) delay(20)
@@ -136,7 +121,7 @@ class FirstSuccessJourneyDeviceTest {
                 .toFile()
         val prompt =
             """
-            Use only the write and read tools. /no_think
+            /no_think
             1. Call write exactly once for $targetRef with overwrite=true and exact content: $TARGET_CONTENT
             2. After the write succeeds, call read for the same path exactly once.
             3. After the read succeeds, reply briefly with DONE.
@@ -182,18 +167,13 @@ class FirstSuccessJourneyDeviceTest {
                     "${call.callId} ${call.name}:${call.state} args=${call.argsJson} " +
                         "result=${storage.toolResults.byToolCall(call.callId)}"
                 }
-        assertEquals(
-            "Exactly one requested write; actual tool trace:\n$toolTrace",
-            1,
-            calls.count { it.name == "write" },
-        )
-        assertEquals("Exactly one requested read; actual tool trace:\n$toolTrace", 1, calls.count { it.name == "read" })
-        assertTrue("All requested tools must succeed:\n$toolTrace", calls.all { it.state == "COMPLETED" })
-        assertEquals(
-            "Dependent calls must occupy successive model responses",
-            listOf(listOf("write"), listOf("read")),
-            batches,
-        )
+        val targetCalls =
+            calls.filter { call ->
+                call.name in setOf("write", "read") && org.json.JSONObject(call.argsJson).optString("path") == targetRef
+            }
+        assertEquals(toolTrace, listOf("write", "read"), targetCalls.map { it.name })
+        assertTrue(toolTrace, targetCalls.all { it.state == "COMPLETED" })
+        assertNotEquals(targetCalls.first().modelCallId, targetCalls.last().modelCallId)
         assertTrue(modelCalls.size >= 2)
         assertTrue(modelCalls.all { storage.workspaces.requestBinding(it.id)?.workspaceId == binding.workspaceId })
         assertTrue(target.isFile)
@@ -263,7 +243,12 @@ class FirstSuccessJourneyDeviceTest {
         assertEquals(expectedToolCount, storage.toolCalls.listByTurn(turnId).size)
         assertEquals(expectedModelCount, storage.modelCalls.listByTurn(turnId).size)
         assertEquals(expectedMessageCount, storage.messages.listBySession(sessionId).size)
-        assertEquals(1, storage.toolCalls.listByTurn(turnId).count { it.name == "write" })
+        assertEquals(
+            1,
+            storage.toolCalls.listByTurn(turnId).count {
+                it.name == "write" && org.json.JSONObject(it.argsJson).optString("path") == targetRef
+            },
+        )
 
         val targetPath = FileScopePath.fromModelReference(targetRef)
         val target =

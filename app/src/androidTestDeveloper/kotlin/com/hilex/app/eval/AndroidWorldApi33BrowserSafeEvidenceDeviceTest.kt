@@ -396,8 +396,8 @@ private class AndroidWorldGoalRun(
                     toolCallId = "$owned-apps",
                     turnId = fixtureTurn.id,
                     sessionId = owned,
-                    toolName = ToolName("ui_apps"),
-                    toolVersion = requireNotNull(container.toolPipeline.resolveLatest("ui_apps")).version,
+                    toolName = ToolName("mobile_apps"),
+                    toolVersion = requireNotNull(container.toolPipeline.resolveLatest("mobile_apps")).version,
                     args = buildJsonObject { put("query", expectedPackage) },
                     mode = AgentMode.ACT,
                     profile = container.profileStore.profile,
@@ -407,19 +407,22 @@ private class AndroidWorldGoalRun(
                     uiToken = "chat:${fixtureTurn.id}",
                 ),
             )
-        check(result is ToolDispatchOutcome.Succeeded) { "ui_apps did not succeed: $result" }
-        check(!result.result.truncated) { "ui_apps response was truncated" }
+        check(result is ToolDispatchOutcome.Succeeded) { "mobile_apps did not succeed: $result" }
+        check(!result.result.truncated) { "mobile_apps response was truncated" }
         val listing = Json.parseToJsonElement(result.result.payload).jsonObject
-        check(listing.getValue("status").jsonPrimitive.content == "LISTED") {
-            "ui_apps did not list the session directory: $listing"
+        check(
+            listing.getValue("status").jsonPrimitive.content == "listed" &&
+                listing.getValue("truncated").jsonPrimitive.content == "false",
+        ) {
+            "mobile_apps did not list the session directory: $listing"
         }
         val returned =
             listing.getValue("apps").jsonArray.any {
                 it.jsonObject
-                    .getValue("packageName")
+                    .getValue("package")
                     .jsonPrimitive.content == expectedPackage
             }
-        check(!installed || returned) { "ui_apps omitted installed Markor from the selected whole-phone session" }
+        check(!installed || returned) { "mobile_apps omitted installed Markor from the selected whole-phone session" }
     }
 
     private suspend fun createSession() {

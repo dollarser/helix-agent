@@ -103,8 +103,8 @@ class BackendInstallModelDeviceTest {
                     c.chatService.submitLiveTestMessage(
                         session,
                         task +
-                            "请使用 Mobile Use 实际完成并核查结果，只操作这个测试应用及必要的系统页面，" +
-                            "不使用终端，不操作其他应用或账号。",
+                            "请使用 Mobile Use 安装指定的测试应用并核查结果，" +
+                            "不要安装其他应用或使用账号。",
                     )
                 val turn = awaitModelTurnOutcome(c.storage, turnId)
                 passed = turn.state == "COMPLETED" &&

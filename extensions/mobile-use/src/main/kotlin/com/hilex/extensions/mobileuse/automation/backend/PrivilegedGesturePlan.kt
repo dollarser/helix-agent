@@ -19,12 +19,21 @@ internal fun privilegedGesturePlan(strokes: List<AutomationStroke>): List<Privil
     require(strokes.isNotEmpty() && strokes.size <= 10)
     strokes.forEach {
         require(it.startMillis in 0..10_000 && it.durationMillis in 1..10_000 - it.startMillis)
+        require(it.holdMillis in 0 until it.durationMillis)
         require(it.points.isNotEmpty() && it.points.size <= 512)
     }
     val end = strokes.maxOf { it.startMillis + it.durationMillis }
     val times =
-        ((0L..end step 16) + strokes.flatMap { listOf(it.startMillis, it.startMillis + it.durationMillis) })
-            .distinct()
+        (
+            (0L..end step 16) +
+                strokes.flatMap {
+                    listOf(
+                        it.startMillis,
+                        it.startMillis + it.holdMillis,
+                        it.startMillis + it.durationMillis,
+                    )
+                }
+        ).distinct()
             .sorted()
     val active = mutableListOf<Int>()
     val result = mutableListOf<PrivilegedTouchEvent>()
@@ -39,7 +48,11 @@ internal fun privilegedGesturePlan(strokes: List<AutomationStroke>): List<Privil
                 action,
                 active.map { id ->
                     val stroke = strokes[id]
-                    val fraction = ((time - stroke.startMillis).toFloat() / stroke.durationMillis).coerceIn(0f, 1f)
+                    val fraction =
+                        (
+                            (time - stroke.startMillis - stroke.holdMillis).toFloat() /
+                                (stroke.durationMillis - stroke.holdMillis)
+                        ).coerceIn(0f, 1f)
                     val position = fraction * (stroke.points.size - 1)
                     val index = position.toInt()
                     val from = stroke.points[index]

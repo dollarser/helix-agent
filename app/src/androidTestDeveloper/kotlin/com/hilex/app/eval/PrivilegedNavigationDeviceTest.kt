@@ -86,13 +86,13 @@ class PrivilegedNavigationDeviceTest {
                 assertTrue("$name: $result", result is ToolDispatchOutcome.Succeeded)
                 return Json.parseToJsonElement((result as ToolDispatchOutcome.Succeeded).result.payload).jsonObject
             }
-            execute("ui_launch", """{"packageName":"${app.packageName}"}""")
+            execute("mobile_launch", """{"package":"${app.packageName}"}""")
             SystemClock.sleep(800)
-            execute("ui_home")
+            execute("mobile_system", """{"action":"home"}""")
             SystemClock.sleep(800)
-            execute("ui_system", """{"action":"recents"}""")
+            execute("mobile_system", """{"action":"recents"}""")
             SystemClock.sleep(800)
-            execute("ui_back")
+            execute("mobile_system", """{"action":"back"}""")
             app.startActivity(
                 Intent()
                     .setComponent(

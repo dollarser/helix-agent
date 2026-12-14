@@ -36,7 +36,7 @@ class AutomationPostActionObservationTest {
     private val tools = AutomationTools(port)
 
     private fun call(
-        name: String = AutomationTools.SCROLL,
+        name: String = AutomationTools.SET_TEXT,
         cancel: CancelSignal = NoCancellation,
         deadline: Instant = Instant.now().plusSeconds(30),
     ): ExecutableToolCall =
@@ -44,21 +44,26 @@ class AutomationPostActionObservationTest {
             "call",
             name,
             "1",
-            Json
-                .parseToJsonElement(
-                    if (name == AutomationTools.SET_TEXT) {
-                        """{"token":"original","text":"Hello"}"""
-                    } else {
-                        """{"token":"original","direction":"forward"}"""
-                    },
-                ).jsonObject,
+            JsonObject(emptyMap()),
             ExecutionTargetType.LOCAL_ANDROID,
             deadline,
             cancel,
             sessionId = "original-session",
             turnId = "original-turn",
             authorizationScopeRef = "original-scope",
-        )
+        ).let { original ->
+            if (name == AutomationTools.SET_TEXT || name == AutomationTools.IME_ACTION) {
+                val fields = refArgs(original, "snapshot").toMutableMap()
+                if (name ==
+                    AutomationTools.SET_TEXT
+                ) {
+                    fields["value"] = kotlinx.serialization.json.JsonPrimitive("Hello")
+                }
+                original.copy(args = JsonObject(fields))
+            } else {
+                original
+            }
+        }
 
     private fun execute(call: ExecutableToolCall) = tools.executor(call.toolName).execute(call)
 
@@ -121,18 +126,18 @@ class AutomationPostActionObservationTest {
         assertFalse("fixture" in result.detail)
     }
 
-    @Test fun lostImeReceiptObservesFieldWithoutDisclosingTextOrInferringSubmission() {
+    @Test fun lostFillReceiptObservesFieldWithoutDisclosingTextOrInferringSubmission() {
         val call = call(AutomationTools.SET_TEXT)
         val snapshot = requireNotNull(port.result.snapshot)
         val node = snapshot.nodes.single().copy(text = "Hello", editable = true, isShowingHintText = false)
         port.result = port.result.copy(snapshot = snapshot.copy(nodes = listOf(node)))
-        port.action = AutomationActionStatus.TEXT_SET_IME_UNKNOWN
+        port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
         val result = execute(call) as ToolExecutorResult.Failed
         assertSame(call, port.originalCall)
         assertEquals(1, port.actions)
         assertTrue(port.observations > 0)
         assertTrue(result.detail.contains("An observed editable field contains the requested value."))
-        assertTrue(result.detail.contains("IME submission acknowledgement was lost"))
+        assertTrue(result.detail.contains("effect is unknown"))
         assertFalse(result.detail.contains("Hello"))
         assertTrue(result.requiresReview)
         assertFalse(result.sideEffectFree)
@@ -140,7 +145,7 @@ class AutomationPostActionObservationTest {
 
     @Test fun lostReceiptAfterCancellationDoesNotReadOrLoseOriginalEffectTruth() {
         var stopped = false
-        port.action = AutomationActionStatus.TEXT_SET_IME_UNKNOWN
+        port.action = AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
         port.afterAction = { stopped = true }
         val signal =
             object : CancelSignal {
@@ -225,8 +230,8 @@ class AutomationPostActionObservationTest {
         assertSame(call, port.originalCall)
     }
 
-    @Test fun inputAndScrollReturnFreshStateThroughTheOriginalBoundPort() {
-        for (name in listOf(AutomationTools.SCROLL, AutomationTools.SET_TEXT)) {
+    @Test fun fieldActionsReturnRequestedFreshStateThroughTheOriginalBoundPort() {
+        for (name in listOf(AutomationTools.IME_ACTION, AutomationTools.SET_TEXT)) {
             val call = call(name)
             val output = completed(call)
             assertSame(call, port.originalCall)
@@ -266,7 +271,21 @@ class AutomationPostActionObservationTest {
             val before = port.observations
             port.action = status
             val result = execute(call()) as ToolExecutorResult.Failed
-            assertTrue(result.detail.startsWith(status.name))
+            assertTrue(
+                result.detail.startsWith(
+                    if (status in
+                        setOf(AutomationActionStatus.TOKEN_UNKNOWN, AutomationActionStatus.STALE_TOKEN)
+                    ) {
+                        "STALE_REF"
+                    } else if (status ==
+                        AutomationActionStatus.ACTION_OUTCOME_UNKNOWN
+                    ) {
+                        "OUTCOME_UNKNOWN"
+                    } else {
+                        status.name
+                    },
+                ),
+            )
             val uncertain =
                 status in setOf(AutomationActionStatus.ACTION_FAILED, AutomationActionStatus.ACTION_OUTCOME_UNKNOWN)
             assertEquals(uncertain, result.requiresReview)
@@ -441,7 +460,7 @@ class AutomationPostActionObservationTest {
                         .contains("mobile_screen"),
                 )
             }
-            val schema = tools.descriptors().single { it.name.value == AutomationTools.SCROLL }.outputSchema
+            val schema = tools.descriptors().single { it.name.value == AutomationTools.SET_TEXT }.outputSchema
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, output))
         }
     }
@@ -466,7 +485,7 @@ class AutomationPostActionObservationTest {
             listOf("NODE_LIMIT", "MISSING_CHILD", "OUTPUT_LIMIT"),
             observation.getValue("truncationReasons").jsonArray.map { it.jsonPrimitive.content },
         )
-        val schema = tools.descriptors().single { it.name.value == AutomationTools.SCROLL }.outputSchema
+        val schema = tools.descriptors().single { it.name.value == AutomationTools.SET_TEXT }.outputSchema
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, output))
         assertEquals(1, port.actions)
     }
@@ -482,7 +501,7 @@ class AutomationPostActionObservationTest {
         assertEquals(1, observation.getValue("nodes").jsonArray.size)
         assertEquals(1, port.actions)
         assertEquals(1, port.observations)
-        val schema = tools.descriptors().single { it.name.value == AutomationTools.SCROLL }.outputSchema
+        val schema = tools.descriptors().single { it.name.value == AutomationTools.SET_TEXT }.outputSchema
         assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(schema, output))
     }
 
@@ -506,21 +525,32 @@ class AutomationPostActionObservationTest {
                                 ) {
                                     """{"selector":{"state":{"scrollable":true}}}"""
                                 } else {
-                                    """{"scrollable":true}"""
+                                    """{"condition":"present","selector":{"state":{"scrollable":true}}}"""
                                 },
                             ).jsonObject,
                 )
             val output = completed(call)
-            assertEquals(
-                "fresh",
-                output
-                    .getValue("nodes")
-                    .jsonArray
-                    .single()
-                    .jsonObject
-                    .getValue("token")
-                    .jsonPrimitive.content,
-            )
+            if (name == AutomationTools.WAIT) {
+                assertEquals(
+                    "1",
+                    output
+                        .getValue("evidence")
+                        .jsonObject
+                        .getValue("matches")
+                        .jsonPrimitive.content,
+                )
+            } else {
+                assertEquals(
+                    "fresh",
+                    output
+                        .getValue("nodes")
+                        .jsonArray
+                        .single()
+                        .jsonObject
+                        .getValue("token")
+                        .jsonPrimitive.content,
+                )
+            }
             val descriptor = tools.descriptors().single { it.name.value == name }
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.inputSchema, call.args))
             assertEquals(ToolSchemaValidation.Valid, ToolSchemaValidator.validate(descriptor.outputSchema, output))

@@ -22,8 +22,6 @@ import com.hilex.tools.deviceaccess.DeviceAccess
 import com.hilex.tools.framework.ToolDispatchRequest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -52,7 +50,7 @@ class BackgroundDisplayDeviceTest {
         args: JsonObject = buildJsonObject {},
     ): ToolDispatchOutcome {
         val callId = "$session-${++sequence}"
-        if (name == "ui_gesture" && InstrumentationRegistry.getArguments().getString("helixInFlight") == "true") {
+        if (name == "mobile_gesture" && InstrumentationRegistry.getArguments().getString("helixInFlight") == "true") {
             // The crash case must include the production call journal, not only Dispatcher audit events.
             return container.toolExecution.dispatchToolCall(callId, turn, name, args.toString())
         }
@@ -85,7 +83,7 @@ class BackgroundDisplayDeviceTest {
     }
 
     private fun verifyVerticalScroll() {
-        awaitStablePreviewWindow()
+        awaitVisibleText("Open page")
         val snapshot = readyFixtureSnapshot().getValue("nodes").jsonArray.map { it.jsonObject }
         val container = snapshot.single { it["resourceId"]?.jsonPrimitive?.content == "android:id/list" }
         assertTrue(container.getValue("scrollDirections").jsonArray.any { it.jsonPrimitive.content == "down" })
@@ -122,9 +120,9 @@ class BackgroundDisplayDeviceTest {
         }
         val before = firstVisibleRow(snapshot)
         output(
-            "ui_scroll",
+            "mobile_scroll",
             buildJsonObject {
-                put("token", container.getValue("token").jsonPrimitive.content)
+                put("container", buildJsonObject { put("ref", container.getValue("ref")) })
                 put("direction", "down")
             },
         )
@@ -164,7 +162,7 @@ class BackgroundDisplayDeviceTest {
 
     private fun verifyPreviewPageChanges(value: com.hilex.feature.conversation.presentation.DisplayExecutionUi) {
         repeat(3) { cycle ->
-            awaitStablePreviewWindow()
+            awaitVisibleText("Open page")
             output(
                 "mobile_click",
                 buildJsonObject {
@@ -182,13 +180,7 @@ class BackgroundDisplayDeviceTest {
                     )
                 },
             )
-            output(
-                "ui_wait",
-                buildJsonObject {
-                    put("text", "BACKGROUND_PREVIEW_PAGE")
-                    put("condition", "present")
-                },
-            )
+            awaitVisibleText("BACKGROUND_PREVIEW_PAGE")
             val deadline = SystemClock.elapsedRealtime() + 5_000
             var visible = false
             while (!visible && SystemClock.elapsedRealtime() < deadline) {
@@ -201,7 +193,7 @@ class BackgroundDisplayDeviceTest {
                 if (!visible) SystemClock.sleep(50)
             }
             assertTrue("New page pixels must actually reach the local preview", visible)
-            awaitStablePreviewWindow()
+            awaitVisibleText("Back to fixture")
             output(
                 "mobile_click",
                 buildJsonObject {
@@ -218,28 +210,24 @@ class BackgroundDisplayDeviceTest {
         }
     }
 
-    private fun awaitStablePreviewWindow() {
-        fun observe() =
+    private fun awaitVisibleText(text: String) {
+        val result =
             output(
-                "ui_wait",
+                "mobile_wait",
                 buildJsonObject {
-                    put("condition", "stable")
-                    put("stableMillis", 500)
-                    put("timeoutMillis", 3_000)
+                    put("condition", "present")
+                    put("selector", buildJsonObject { put("text", text) })
+                    put("timeoutMs", 8000)
                 },
             )
-        val deadline = SystemClock.elapsedRealtime() + 8_000
-        var result = observe()
-        // A page transition invalidates the observation target. Only refresh this read;
-        // never repeat the click or accept an unstable/refused snapshot as success.
-        while (result["status"]?.jsonPrimitive?.content == "TARGET_CHANGED" &&
-            result["waitStatus"]?.jsonPrimitive?.content == "SNAPSHOT_REFUSED" &&
-            SystemClock.elapsedRealtime() < deadline
-        ) {
-            SystemClock.sleep(100)
-            result = observe()
-        }
-        assertEquals(result.toString(), "STABLE", result.getValue("waitStatus").jsonPrimitive.content)
+        assertEquals(result.toString(), "FOUND", result.getValue("status").jsonPrimitive.content)
+        assertTrue(
+            result
+                .getValue("evidence")
+                .jsonObject
+                .getValue("matches")
+                .jsonPrimitive.int > 0,
+        )
     }
 
     @Suppress("LongMethod") // One production-boundary journey retains all restoration in finally.
@@ -278,28 +266,43 @@ class BackgroundDisplayDeviceTest {
                 now,
             )
             verifyEmptyTarget()
-            val launch = buildJsonObject { put("packageName", fixturePackage) }
-            assertTrue(dispatch("ui_launch", launch) is ToolDispatchOutcome.Denied)
+            val launch = buildJsonObject { put("package", fixturePackage) }
+            assertTrue(dispatch("mobile_launch", launch) is ToolDispatchOutcome.Denied)
             container.sessionPermissionEdit.saveSessionConfig(
                 session,
                 SessionPermissionConfig.of(SessionPermissionMode.FULL_ACCESS),
                 now + 1,
             )
-            assertEquals("DISPATCHED", output("ui_launch", launch).getValue("status").jsonPrimitive.content)
+            val launched = output("mobile_launch", launch)
+            assertEquals("sent", launched.getValue("dispatch").jsonPrimitive.content)
             var device = output("mobile_screen", buildJsonObject { put("view", "summary") })
             val deadline = SystemClock.elapsedRealtime() + 8_000
-            while (device["frame"] == null && SystemClock.elapsedRealtime() < deadline) {
+            while (device["display"] == null && SystemClock.elapsedRealtime() < deadline) {
                 SystemClock.sleep(100)
                 device = output("mobile_screen", buildJsonObject { put("view", "summary") })
             }
             assertEquals("READY", device.getValue("status").jsonPrimitive.content)
             displayId =
                 device
-                    .getValue("displayId")
+                    .getValue("display")
                     .jsonPrimitive.content
                     .toInt()
             assertTrue(displayId > 0)
-            assertEquals(fixturePackage, device.getValue("packageName").jsonPrimitive.content)
+            when (launched.getValue("placement").jsonPrimitive.content) {
+                "observed" -> {
+                    assertEquals(displayId, launched.getValue("actualDisplay").jsonPrimitive.int)
+                    assertEquals(fixturePackage, launched.getValue("actualPackage").jsonPrimitive.content)
+                }
+
+                "unknown" -> {
+                    assertFalse(launched.containsKey("actualDisplay"))
+                }
+
+                else -> {
+                    error("Unexpected launch placement: $launched")
+                }
+            }
+            assertEquals(fixturePackage, device.getValue("package").jsonPrimitive.content)
             report("BACKGROUND_DISPLAY=$displayId;focus=${device["independentFocus"]}")
             val activePresentation =
                 container.chatService.displayExecutions.value.single {
@@ -341,7 +344,14 @@ class BackgroundDisplayDeviceTest {
                     .groupValues[1]
                     .toInt()
             val nodes = observed.getValue("nodes").jsonArray.map { it.jsonObject }
-            val input = nodes.single { it["editable"]?.jsonPrimitive?.content == "true" }
+            val input =
+                nodes.single {
+                    it["state"]
+                        ?.jsonObject
+                        ?.get("editable")
+                        ?.jsonPrimitive
+                        ?.content == "true"
+                }
             val original = input.getValue("ref").jsonPrimitive.content
             typeAfterReadOnlyRefreshIfStale(observed, displayId)
             assertTrue(
@@ -384,52 +394,7 @@ class BackgroundDisplayDeviceTest {
             displayId = verifyRequestedDisconnect(displayId, fixturePackage)
             verifyCrossTurnRetention(displayId, activePresentation, fixturePackage)
             container.pluginService.catalog.select(session, plugin.id, false)
-            val releaseDeadline = SystemClock.elapsedRealtime() + 5_000
-            val manager = app.getSystemService(DisplayManager::class.java)
-            while (manager.getDisplay(displayId) != null && SystemClock.elapsedRealtime() < releaseDeadline) {
-                SystemClock.sleep(100)
-            }
-            assertEquals(null, manager.getDisplay(displayId))
-            assertEquals(
-                null,
-                com.hilex.app.automation.AutomationModule
-                    .backgroundPreview(activePresentation, 240),
-            )
-            assertEquals("SUCCESS", dispatchLog("$session-1").single { it.terminal }.code)
-
-            fun hostPresentation() =
-                container.chatService.displayExecutions.value.singleOrNull {
-                    it.sessionId == session && it.turnId == activePresentation.turnId
-                }
-            val presentationDeadline = SystemClock.elapsedRealtime() + 5000
-            while (hostPresentation()?.state !in
-                setOf(
-                    com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED,
-                    com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST,
-                ) &&
-                SystemClock.elapsedRealtime() < presentationDeadline
-            ) {
-                SystemClock.sleep(50)
-            }
-            val disconnected =
-                InstrumentationRegistry.getArguments().getString("helixDisconnect") == "true" &&
-                    (
-                        InstrumentationRegistry.getArguments().getString("helixRecovery") != "true" ||
-                            InstrumentationRegistry.getArguments().getString("helixHostCleanup") == "true"
-                    )
-            val expected =
-                if (disconnected) {
-                    com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
-                } else {
-                    com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED
-                }
-            assertEquals(expected, requireNotNull(hostPresentation()).state)
-            report("BACKGROUND_RELEASED=$displayId;dispatches=$sequence;HOST_PRESENTATION=$expected")
-            if (InstrumentationRegistry.getArguments().getString("helixRecovery") ==
-                "true"
-            ) {
-                awaitRecoveryObservation("revoked")
-            }
+            verifyDisplayRelease(displayId, activePresentation)
         } finally {
             try {
                 lines.setLines(MobileUseGrantStore.CONFIG_KEY, savedScope)
@@ -444,6 +409,58 @@ class BackgroundDisplayDeviceTest {
                     primaryHost?.close()
                 }
             }
+        }
+    }
+
+    private fun verifyDisplayRelease(
+        displayId: Int,
+        activePresentation: com.hilex.feature.conversation.presentation.DisplayExecutionUi,
+    ) {
+        val releaseDeadline = SystemClock.elapsedRealtime() + 5_000
+        val manager = app.getSystemService(DisplayManager::class.java)
+        while (manager.getDisplay(displayId) != null && SystemClock.elapsedRealtime() < releaseDeadline) {
+            SystemClock.sleep(100)
+        }
+        assertEquals(null, manager.getDisplay(displayId))
+        assertEquals(
+            null,
+            com.hilex.app.automation.AutomationModule
+                .backgroundPreview(activePresentation, 240),
+        )
+        assertEquals("SUCCESS", dispatchLog("$session-1").single { it.terminal }.code)
+
+        fun hostPresentation() =
+            container.chatService.displayExecutions.value.singleOrNull {
+                it.sessionId == session && it.turnId == activePresentation.turnId
+            }
+        val presentationDeadline = SystemClock.elapsedRealtime() + 5000
+        while (hostPresentation()?.state !in
+            setOf(
+                com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED,
+                com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST,
+            ) &&
+            SystemClock.elapsedRealtime() < presentationDeadline
+        ) {
+            SystemClock.sleep(50)
+        }
+        val disconnected =
+            InstrumentationRegistry.getArguments().getString("helixDisconnect") == "true" &&
+                (
+                    InstrumentationRegistry.getArguments().getString("helixRecovery") != "true" ||
+                        InstrumentationRegistry.getArguments().getString("helixHostCleanup") == "true"
+                )
+        val expected =
+            if (disconnected) {
+                com.hilex.feature.conversation.presentation.DisplayExecutionState.CONNECTION_LOST
+            } else {
+                com.hilex.feature.conversation.presentation.DisplayExecutionState.RELEASED
+            }
+        assertEquals(expected, requireNotNull(hostPresentation()).state)
+        report("BACKGROUND_RELEASED=$displayId;dispatches=$sequence;HOST_PRESENTATION=$expected")
+        if (InstrumentationRegistry.getArguments().getString("helixRecovery") ==
+            "true"
+        ) {
+            awaitRecoveryObservation("revoked")
         }
     }
 
@@ -528,13 +545,23 @@ class BackgroundDisplayDeviceTest {
             assertEquals("root", emptyTarget.getValue("clickMatchBackend").jsonPrimitive.content)
         }
         assertEquals("TARGET_UNAVAILABLE", emptyTarget.getValue("status").jsonPrimitive.content)
-        for (capability in listOf("backendReady", "semanticSupported", "screenshotSupported", "gestureSupported")) {
-            assertEquals(capability, "true", emptyTarget.getValue(capability).jsonPrimitive.content)
+        assertEquals(
+            "NO_WINDOW",
+            emptyTarget
+                .getValue("error")
+                .jsonObject
+                .getValue("code")
+                .jsonPrimitive.content,
+        )
+        assertEquals("true", emptyTarget.getValue("backendReady").jsonPrimitive.content)
+        val capabilities = emptyTarget.getValue("capabilities").jsonObject
+        for (capability in listOf("tree", "image", "gesture")) {
+            assertEquals(capability, "true", capabilities.getValue(capability).jsonPrimitive.content)
         }
         assertFalse(emptyTarget.containsKey("frame"))
         val hint = emptyTarget.getValue("recoveryHint").jsonPrimitive.content
         assertTrue(hint, hint.contains("this scoped read did not use whole-display task lookup"))
-        assertTrue(hint, hint.contains("ui_launch once"))
+        assertTrue(hint, hint.contains("mobile_launch once"))
         val host =
             container.chatService.displayExecutions.value
                 .single { it.sessionId == session && it.turnId == turn }
@@ -572,8 +599,8 @@ class BackgroundDisplayDeviceTest {
         turn = "$session-next-turn"
         container.storage.turns.start(turn, session, System.currentTimeMillis())
         val continued = output("mobile_screen", buildJsonObject { put("view", "summary") })
-        assertEquals(displayId, continued.getValue("displayId").jsonPrimitive.int)
-        assertEquals(fixturePackage, continued.getValue("packageName").jsonPrimitive.content)
+        assertEquals(displayId, continued.getValue("display").jsonPrimitive.int)
+        assertEquals(fixturePackage, continued.getValue("package").jsonPrimitive.content)
         assertTrue(readyFixtureSnapshot().toString().contains(typedText))
         val cancelled = container.storage.turns.resolve(turn)
         val cancelling =
@@ -619,7 +646,6 @@ class BackgroundDisplayDeviceTest {
 
     private fun verifyInFlightDisconnect(displayId: Int) {
         val fresh = output("mobile_screen", buildJsonObject { put("view", "summary") })
-        val frame = fresh.getValue("frame").jsonPrimitive.content
         val bounds = fresh.getValue("windowBounds").jsonObject
         val x = (bounds.getValue("left").jsonPrimitive.int + bounds.getValue("right").jsonPrimitive.int) / 2
         val y = (bounds.getValue("top").jsonPrimitive.int + bounds.getValue("bottom").jsonPrimitive.int) / 2
@@ -635,7 +661,7 @@ class BackgroundDisplayDeviceTest {
             )
             val future =
                 executor.submit<ToolDispatchOutcome> {
-                    dispatch("ui_gesture", longGesture(frame, x, y))
+                    dispatch("mobile_gesture", longGesture(x, y))
                 }
             SystemClock.sleep(500)
             if (future.isDone) {
@@ -678,11 +704,13 @@ class BackgroundDisplayDeviceTest {
         assertTrue(outcome is ToolDispatchOutcome.ExecutionFailed && outcome.requiresReview && !outcome.sideEffectFree)
         val call =
             container.storage.toolCalls.listByTurn(turn).single {
-                it.name == "ui_gesture" && Json
+                it.name == "mobile_gesture" && Json
                     .parseToJsonElement(it.argsJson)
-                    .jsonObject["strokes"]
+                    .jsonObject["gesture"]
+                    ?.jsonObject
+                    ?.get("strokes")
                     ?.jsonArray
-                    ?.any { stroke -> stroke.jsonObject["durationMillis"]?.jsonPrimitive?.int == 8000 } ==
+                    ?.any { stroke -> stroke.jsonObject["durationMs"]?.jsonPrimitive?.int == 8000 } ==
                     true
             }
         assertEquals("NEEDS_REVIEW", call.state)
@@ -696,32 +724,11 @@ class BackgroundDisplayDeviceTest {
     }
 
     private fun longGesture(
-        frame: String,
         x: Int,
         y: Int,
-    ) = buildJsonObject {
-        put("frame", frame)
-        put(
-            "strokes",
-            buildJsonArray {
-                add(
-                    buildJsonObject {
-                        put("durationMillis", 8000)
-                        put(
-                            "points",
-                            buildJsonArray {
-                                add(
-                                    buildJsonObject {
-                                        put("x", x)
-                                        put("y", y)
-                                    },
-                                )
-                            },
-                        )
-                    },
-                )
-            },
-        )
+    ): JsonObject {
+        val stroke = """{"startMs":0,"durationMs":8000,"points":[{"x":$x,"y":$y}]}"""
+        return Json.parseToJsonElement("""{"gesture":{"kind":"paths","strokes":[$stroke]}}""").jsonObject
     }
 
     private fun verifyRequestedDisconnect(
@@ -752,13 +759,18 @@ class BackgroundDisplayDeviceTest {
         fixturePackage: String,
     ): Int {
         val oldSnapshot = readyFixtureSnapshot()
-        val oldToken =
+        val oldRef =
             oldSnapshot
                 .getValue("nodes")
                 .jsonArray
                 .map { it.jsonObject }
-                .single { it["editable"]?.jsonPrimitive?.content == "true" }
-                .getValue("token")
+                .single {
+                    it["state"]
+                        ?.jsonObject
+                        ?.get("editable")
+                        ?.jsonPrimitive
+                        ?.content == "true"
+                }.getValue("ref")
         report("BACKGROUND_DISCONNECT_READY display=$displayId")
         val deadline = SystemClock.elapsedRealtime() + 15_000
         while (requestedHelperConnected() && SystemClock.elapsedRealtime() < deadline) {
@@ -773,15 +785,15 @@ class BackgroundDisplayDeviceTest {
                 buildJsonObject {
                     put("view", "summary")
                 },
-            ).getValue("displayId").jsonPrimitive.int,
+            ).getValue("display").jsonPrimitive.int,
         )
         readyFixtureSnapshot()
         val stale =
             dispatch(
-                "ui_set_text",
+                "mobile_set_text",
                 buildJsonObject {
-                    put("token", oldToken)
-                    put("text", "MUST_NOT_WRITE")
+                    put("target", buildJsonObject { put("ref", oldRef) })
+                    put("value", "MUST_NOT_WRITE")
                 },
             )
         assertTrue(stale is ToolDispatchOutcome.ExecutionFailed && stale.sideEffectFree)
@@ -803,14 +815,14 @@ class BackgroundDisplayDeviceTest {
         stage: String = "primaryRefused",
     ) {
         assertTrue(app.getSystemService(DisplayManager::class.java).getDisplay(displayId) != null)
-        val refused = dispatch("ui_launch", buildJsonObject { put("packageName", fixturePackage) })
+        val refused = dispatch("mobile_launch", buildJsonObject { put("package", fixturePackage) })
         assertTrue(
             "Must preserve the main-display migration setting: $refused",
             refused is ToolDispatchOutcome.ExecutionFailed && refused.sideEffectFree &&
                 refused.detail.startsWith("MAIN_DISPLAY_IN_USE"),
         )
         awaitRecoveryObservation(stage)
-        assertEquals(displayId, awaitReadyRecoveryDevice().getValue("displayId").jsonPrimitive.int)
+        assertEquals(displayId, awaitReadyRecoveryDevice().getValue("display").jsonPrimitive.int)
     }
 
     private fun verifyLostScreenMigration(
@@ -844,13 +856,13 @@ class BackgroundDisplayDeviceTest {
         report("BACKGROUND_EMPTY_REPLACEMENT=$replacement")
         awaitRecoveryObservation("empty")
         assertEquals(
-            "DISPATCHED",
-            output("ui_launch", buildJsonObject { put("packageName", fixturePackage) })
-                .getValue("status")
+            "sent",
+            output("mobile_launch", buildJsonObject { put("package", fixturePackage) })
+                .getValue("dispatch")
                 .jsonPrimitive.content,
         )
         awaitRecoveryObservation("migrationDispatched")
-        assertEquals(replacement, awaitReadyRecoveryDevice().getValue("displayId").jsonPrimitive.int)
+        assertEquals(replacement, awaitReadyRecoveryDevice().getValue("display").jsonPrimitive.int)
         readyFixtureSnapshot()
         InstrumentationRegistry.getInstrumentation().sendStatus(
             0,
@@ -1013,7 +1025,11 @@ class BackgroundDisplayDeviceTest {
 
         fun ready(): Boolean =
             observed["nodes"]?.jsonArray?.any {
-                it.jsonObject["editable"]?.jsonPrimitive?.content == "true"
+                it.jsonObject["state"]
+                    ?.jsonObject
+                    ?.get("editable")
+                    ?.jsonPrimitive
+                    ?.content == "true"
             } == true
         while (!ready() && SystemClock.elapsedRealtime() < deadline) {
             SystemClock.sleep(100)
@@ -1034,27 +1050,37 @@ class BackgroundDisplayDeviceTest {
                     .getValue("nodes")
                     .jsonArray
                     .map { it.jsonObject }
-                    .single { it["editable"]?.jsonPrimitive?.content == "true" }
+                    .single {
+                        it["state"]
+                            ?.jsonObject
+                            ?.get("editable")
+                            ?.jsonPrimitive
+                            ?.content == "true"
+                    }
             val result =
                 dispatch(
-                    "ui_set_text",
+                    "mobile_set_text",
                     buildJsonObject {
-                        put("token", input.getValue("token"))
-                        put("text", typedText)
+                        put("target", buildJsonObject { put("ref", input.getValue("ref")) })
+                        put("value", typedText)
                     },
                 )
-            if (result is ToolDispatchOutcome.Succeeded) return
+            if (result is ToolDispatchOutcome.Succeeded) {
+                val receipt = Json.parseToJsonElement(result.result.payload).jsonObject
+                assertEquals("sent", receipt.getValue("dispatch").jsonPrimitive.content)
+                return
+            }
             check(
                 result is ToolDispatchOutcome.ExecutionFailed && result.sideEffectFree && !result.requiresReview &&
-                    (result.detail.startsWith("STALE_TOKEN") || result.detail.startsWith("TARGET_CHANGED")),
+                    (result.detail.startsWith("STALE_REF") || result.detail.startsWith("TARGET_CHANGED")),
             ) { "Unexpected input outcome; do not replay: $result" }
             println("BACKGROUND_READ_ONLY_REFRESH_AFTER_STALE")
             SystemClock.sleep(300)
             val fresh = output("mobile_screen", buildJsonObject { put("view", "summary") })
-            assertEquals(expectedDisplay, fresh.getValue("displayId").jsonPrimitive.int)
+            assertEquals(expectedDisplay, fresh.getValue("display").jsonPrimitive.int)
             assertEquals(
                 InstrumentationRegistry.getInstrumentation().context.packageName,
-                fresh.getValue("packageName").jsonPrimitive.content,
+                fresh.getValue("package").jsonPrimitive.content,
             )
             observed = readyFixtureSnapshot()
         }

@@ -152,7 +152,7 @@ internal class WorkflowIsolationFixture(
 
     fun verifyUiScope() {
         inFixtureSession { _, turn ->
-            val launch = dispatch(turn, "ui_launch", JSONObject().put("packageName", pkg))
+            val launch = dispatch(turn, "mobile_launch", JSONObject().put("package", pkg))
             check(
                 launch is ToolDispatchOutcome.ExecutionFailed && launch.sideEffectFree &&
                     "TARGET_NOT_ALLOWLISTED" in launch.detail,

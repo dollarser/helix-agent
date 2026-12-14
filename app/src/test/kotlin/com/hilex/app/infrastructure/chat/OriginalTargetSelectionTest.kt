@@ -80,13 +80,17 @@ class OriginalTargetSelectionTest {
 
     @Test fun setTextCanCheckTheReadableFieldButCannotAttestToAClickOrReplayItsValue() {
         val mobile = move.copy(owner = WorkflowReviewTarget.owner, workspace = null)
-        val set = mobile.copy(name = "ui_set_text", args = obj("""{"token":"one","text":"private input"}"""))
+        val set =
+            mobile.copy(
+                name = "mobile_set_text",
+                args = obj("""{"target":{"ref":"one"},"value":"private input"}"""),
+            )
 
         fun snapshot(redacted: Boolean) =
             mobile.copy(name = "mobile_screen", state = "COMPLETED", verified = true) {
                 obj(
-                    """{"view":"tree","status":"SUCCESS","packageName":"com.example.app","nodes":[
-                        {"token":"one","resourceId":"field","editable":true,"redacted":$redacted}]}""",
+                    """{"view":"tree","status":"SUCCESS","package":"com.example.app","nodes":[
+                        {"ref":"one","resourceId":"field","editable":true,"redacted":$redacted}]}""",
                 )
             }
         val selection = OriginalTargetSelection()
@@ -111,7 +115,7 @@ class OriginalTargetSelectionTest {
         assertTrue(selection.targets(set.id).isEmpty())
         val stale = OriginalTargetSelection()
         stale.record(snapshot(false))
-        stale.record(mobile.copy(name = "ui_scroll"))
+        stale.record(mobile.copy(name = "mobile_scroll"))
         stale.record(set)
         assertTrue(stale.targets(set.id).isEmpty())
         val other = OriginalTargetSelection()

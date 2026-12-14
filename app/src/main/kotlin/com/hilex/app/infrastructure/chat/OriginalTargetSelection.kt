@@ -30,7 +30,7 @@ internal class OriginalTargetSelection {
 
                 WorkflowReviewTarget.owner -> {
                     val target = if (call.eligible) uiObservation(call) else null
-                    if (call.name == "ui_set_text") tokens.clear()
+                    if (call.name == "mobile_set_text") tokens.clear()
                     target
                 }
 
@@ -50,8 +50,9 @@ internal class OriginalTargetSelection {
                     }
                 }
 
-                "mobile_find", "ui_wait", "mobile_click", "mobile_long_press", "ui_gesture", "ui_scroll",
-                "ui_back", "ui_home", "ui_system", "ui_launch", "ui_ime_enter", "ui_set_progress",
+                "mobile_find", "mobile_wait", "mobile_click", "mobile_long_press", "mobile_gesture", "mobile_scroll",
+                "mobile_type", "mobile_swipe", "mobile_system",
+                "mobile_launch", "mobile_ime_action", "mobile_set_value",
                 -> {
                     tokens.clear()
                 }
@@ -118,10 +119,10 @@ internal class OriginalTargetSelection {
     private fun uiObservation(call: OriginalCallFact): Pair<String, JsonObject>? {
         if (call.state !in parked) return null
         // Looking at a button again cannot establish that a click submitted or navigated.
-        if (call.name != "ui_set_text") return null
-        val value = call.args.string("text") ?: return null
+        if (call.name != "mobile_set_text") return null
+        val value = call.args.string("value") ?: return null
         if (ForbiddenContentGuard.reasonFor(value) != null) return null
-        val (pkg, viewId) = tokens[call.args.string("token")] ?: return null
+        val (pkg, viewId) = tokens[(call.args["target"] as? JsonObject)?.string("ref")] ?: return null
         return "mobile_find" to
             buildJsonObject {
                 put(
@@ -137,11 +138,11 @@ internal class OriginalTargetSelection {
     private fun rememberSnapshot(body: JsonObject?) {
         tokens.clear()
         if (body?.string("view") != "tree" || body.string("status") != "SUCCESS") return
-        val pkg = body.string("packageName") ?: return
+        val pkg = body.string("package") ?: return
         val nodes = (body["nodes"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         val counts = nodes.groupingBy { it.string("resourceId") }.eachCount()
         nodes.forEach { node ->
-            val token = node.string("token")
+            val token = node.string("ref")
             val view = node.string("resourceId")
             val readable = node["editable"] == JsonPrimitive(true) && node["redacted"] != JsonPrimitive(true)
             if (!token.isNullOrBlank() && !view.isNullOrBlank()) {

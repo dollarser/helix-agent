@@ -22,15 +22,10 @@ internal fun actionPackages(
                     bindings.nodes = observedNodes(call.successBody())
                 }
 
-                AutomationTools.CLICK, AutomationTools.LONG_PRESS -> {
+                in TARGET_ACTIONS -> {
                     val result = call.result()?.let(::parseReviewObject)
-                    if (call.succeeded) add(bindings.pressPackage(call, result))
+                    if (call.succeeded) add(bindings.targetPackage(call, result))
                     bindings.afterAction(result)
-                }
-
-                in TOKEN_ACTIONS -> {
-                    if (call.succeeded) add(bindings.nodes[call.argsString("token")])
-                    bindings.afterAction(call.result()?.let(::parseReviewObject))
                 }
 
                 AutomationDeviceTools.CAPTURE_SERIES -> {
@@ -58,11 +53,12 @@ private class ActionBindings {
         }
     }
 
-    fun pressPackage(
+    fun targetPackage(
         call: PluginReviewCall,
         result: JsonObject?,
     ): String? {
-        val target = call.argsObject()?.get("target") as? JsonObject
+        val field = if (call.name == AutomationTools.SCROLL) "container" else "target"
+        val target = call.argsObject()?.get(field) as? JsonObject
         val bound = nodes[target?.string("ref")]
         val requested = (target?.get("selector") as? JsonObject)?.string("package")
         val actual = result?.string("actionPackage") ?: bound
@@ -71,8 +67,8 @@ private class ActionBindings {
 
     fun displayPackage(call: PluginReviewCall): String? =
         when (call.name) {
-            AutomationDeviceTools.LAUNCH -> call.argsString("packageName")
-            AutomationDeviceTools.GESTURE -> frames[call.argsString("frame")]
+            AutomationDeviceTools.LAUNCH -> call.argsString("package")
+            AutomationDeviceTools.GESTURE, AutomationDeviceTools.SWIPE -> frames[call.argsString("frame")]
             else -> null
         }
 
@@ -88,8 +84,8 @@ private val DISPLAY_ACTIONS =
     setOf(
         AutomationDeviceTools.LAUNCH,
         AutomationDeviceTools.GESTURE,
-        AutomationTools.BACK,
-        AutomationTools.HOME,
+        AutomationDeviceTools.SWIPE,
+        AutomationTools.TYPE,
         AutomationDeviceTools.SYSTEM,
     )
 
@@ -125,15 +121,17 @@ private fun nodeBindings(
 
 private fun postActionNodes(result: JsonObject?): Map<String, String>? {
     val observation = result?.get("observation") as? JsonObject ?: return null
-    return observation.string("packageName")?.let { nodeBindings(observation, it) }.orEmpty()
+    return observation.observedPackage()?.let { nodeBindings(observation, it) }.orEmpty()
 }
 
 private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-private val TOKEN_ACTIONS =
+private val TARGET_ACTIONS =
     setOf(
+        AutomationTools.CLICK,
+        AutomationTools.LONG_PRESS,
         AutomationTools.SET_TEXT,
         AutomationTools.SCROLL,
-        AutomationTools.SET_PROGRESS,
-        AutomationTools.IME_ENTER,
+        AutomationTools.SET_VALUE,
+        AutomationTools.IME_ACTION,
     )

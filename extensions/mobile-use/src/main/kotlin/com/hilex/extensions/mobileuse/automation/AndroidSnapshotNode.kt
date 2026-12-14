@@ -92,6 +92,8 @@ internal class AndroidSnapshotNode(
         arguments: Bundle?,
     ): Boolean = node.performAction(action, arguments)
 
+    override fun refresh(): Boolean = node.refresh()
+
     override fun setText(value: String): Boolean =
         node.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,

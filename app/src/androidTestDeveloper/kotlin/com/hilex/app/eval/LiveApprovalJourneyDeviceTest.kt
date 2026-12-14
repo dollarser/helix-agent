@@ -207,7 +207,7 @@ class LiveApprovalJourneyDeviceTest {
             )
             c.chatService.openTestSessionControl(session, AgentMode.ACT, TurnBudgets(16_384))
             val prompt =
-                "First use ui_apps(packageName=\"${app.packageName}\") once to verify the test installation. " +
+                "First use mobile_apps(package=\"${app.packageName}\") once to verify the test installation. " +
                     "Wait for its result. Then: $objective Discover the named tool if needed. " +
                     "Make the requested call once. On refusal, report the actual error code verbatim and stop."
             val request = ChatSubmission(session, 0, trial, prompt)

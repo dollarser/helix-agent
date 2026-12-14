@@ -1207,7 +1207,7 @@ flowchart TD
 
 ### 23.3 执行协议：复用事实，替换含混接口
 
-以下类型名是目标草案，不是新增一整套并存 API 的要求；现有类型能承担职责就直接改造并删除旧形态。模型继续看到 `read`、`write`、`ui_snapshot`、`ui_click` 等具名 schema 工具，绝不暴露一个万能 `execute(action,args)`。内部 Registry 根据精确 binding 分发 JSON 参数是正常实现；宿主编写的领域 handler 可以使用类型化参数，外部 MCP schema 仍需动态验证。
+以下类型名是目标草案，不是新增一整套并存 API 的要求；现有类型能承担职责就直接改造并删除旧形态。模型继续看到 `read`、`write`、`mobile_screen`、`mobile_click` 等具名 schema 工具，绝不暴露一个万能 `execute(action,args)`。内部 Registry 根据精确 binding 分发 JSON 参数是正常实现；宿主编写的领域 handler 可以使用类型化参数，外部 MCP schema 仍需动态验证。
 
 **一份调用身份。**治理后的 `ExecutionContext` 至少包含下列事实；它由宿主创建，模型只能提供该工具 schema 内的业务参数。
 

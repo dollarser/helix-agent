@@ -138,27 +138,31 @@ class ChatToolPresentationTest {
         val bounds = """$["pollMillis"]: value 1500 is greater than maximum 1000"""
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_reason_wait_field, "pollMillis"),
-            reason("ui_wait", ToolCallState.DENIED, schema + bounds),
+            reason("mobile_wait", ToolCallState.DENIED, schema + bounds),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_reason_wait_field, "selector"),
-            reason("ui_wait", ToolCallState.DENIED, schema + "$: additional property 'selector' is not allowed"),
+            reason("mobile_wait", ToolCallState.DENIED, schema + "$: additional property 'selector' is not allowed"),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_reason_wait_cancelled),
-            reason("ui_wait", ToolCallState.FAILED, "AUTOMATION_WAIT_CANCELLED"),
+            reason("mobile_wait", ToolCallState.FAILED, "AUTOMATION_WAIT_CANCELLED"),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_timeout_read_only),
-            reason("ui_wait", ToolCallState.FAILED, "MOBILE_USE_TIMEOUT_READ_ONLY"),
+            reason("mobile_wait", ToolCallState.FAILED, "MOBILE_USE_TIMEOUT_READ_ONLY"),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_timeout_before_dispatch),
-            reason("ui_home", ToolCallState.FAILED, "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH: interrupted before input"),
+            reason(
+                "mobile_system",
+                ToolCallState.FAILED,
+                "MOBILE_USE_TIMEOUT_BEFORE_DISPATCH: interrupted before input",
+            ),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_timeout_uncertain),
-            reason("ui_gesture", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: lost reply"),
+            reason("mobile_gesture", ToolCallState.NEEDS_REVIEW, "MOBILE_USE_TIMEOUT_UNCERTAIN: lost reply"),
         )
         assertEquals(
             MobileToolFailureReason(ConversationR.string.tool_timeout_image_uncertain),
@@ -170,7 +174,7 @@ class ChatToolPresentationTest {
         )
         assertEquals(null, reason("bash", ToolCallState.FAILED, target))
         assertEquals(null, reason("mobile_click", ToolCallState.NEEDS_REVIEW, target))
-        assertEquals(null, reason("ui_wait", ToolCallState.CANCELLED, "AUTOMATION_WAIT_CANCELLED"))
+        assertEquals(null, reason("mobile_wait", ToolCallState.CANCELLED, "AUTOMATION_WAIT_CANCELLED"))
     }
 
     @Test fun cancellationUsesUiLocaleRatherThanPersistedBusinessDescription() {
